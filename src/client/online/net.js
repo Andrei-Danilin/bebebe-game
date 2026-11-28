@@ -2,6 +2,7 @@
 // session token (kept in this module's memory only: never in localStorage, never a device id — RR-56), the roomState the lobby shows, the auto-reconnect
 // with backoff (1, 2, 4, 8 s), the ping badge, `?lag=<ms>` (debug: every message is delayed both ways) and the errors the screen says in words
 // (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
+import { CORE_BUILD } from "../../core/build.js";
 import { CFG } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
@@ -114,7 +115,7 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
-    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
   sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, net.lag); };

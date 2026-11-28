@@ -113,7 +113,8 @@ export function connect(server, room, { ip, headers } = {}) {
   return c;
 }
 export const issuedTokens = [];   // every session token a test was given (the log spy looks for them)
-export const HELLO = { type: "hello", protocol: 1, clientVersion: "1.0.0", platform: "web", entitlement: "full" };
+import { CORE_BUILD } from "../../src/core/build.js";
+export const HELLO = { type: "hello", protocol: 1, core: CORE_BUILD, clientVersion: "1.0.0", platform: "web", entitlement: "full" };
 
 /** connect and say hello → { c, welcome, state }; the first join of a room created by newRoom() is the creator (it presents the ownerKey) unless `guest` */
 export async function join(server, room, { ip, hello = {}, guest = false } = {}) {

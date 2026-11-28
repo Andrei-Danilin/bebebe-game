@@ -9,6 +9,9 @@ const fs = require("fs");
 const path = require("path");
 const { openGame, frames, ROOT, LANGS, storedSave, reloadGame, step, textFloor } = require("./helpers");
 
+// the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
+const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
+
 const PHONE_CTX = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
 const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "wrangler.js");
 const MOCK = "ws://127.0.0.1:59999";
@@ -234,7 +237,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.slot === 0);
     await expect.poll(types).toEqual(expect.arrayContaining(["hello", "setName", "setLook", "setGear", "setProgress", "ping"]));
     const by = t => mock.sent.find(m => m.type === t);
-    expect(by("hello")).toEqual({ type: "hello", protocol: 1, clientVersion: "1.0.0-dev", platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });
+    expect(by("hello")).toEqual({ type: "hello", protocol: 1, core: CORE_BUILD, clientVersion: "1.0.0-dev", platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });   // core: the fingerprint of this checkout's core, the Room refuses another
     expect(by("setName")).toEqual({ type: "setName", adj: 3, animal: 9 });
     expect(by("setLook").look).toEqual(await page.evaluate(() => { const s = window.__bb.skinSel?.p1 ?? null; return s && { hair: s.hair, hat: s.hat, jacket: s.jacket, pants: s.pants }; }) ?? by("setLook").look);
     expect(by("setGear")).toEqual({ type: "setGear", glove: "mittens", gloveCharges: 3, kisses: 4, kits: 2, upgrades: expect.objectContaining({ fastFeet: 2 }) });

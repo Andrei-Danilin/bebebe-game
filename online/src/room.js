@@ -13,7 +13,7 @@ import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { MessageRate, sha256Hex } from "./limits.js";
 import { log } from "./log.js";
-import { canHost, levelOpenOnMap } from "../../src/core/index.js";
+import { CORE_BUILD, canHost, levelOpenOnMap } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
 import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
@@ -173,6 +173,11 @@ export class Room extends DurableObject {
   }
 
   async hello(ws, me, msg) {
+    if (msg.core !== CORE_BUILD) {                                    // the level is built from the world and its number by BOTH sides: another core would draw another level
+      log("core_mismatch");
+      send(ws, { type: "updateRequired", protocol: PROTOCOL }); this.closing.add(ws); try { ws.close(1008, "updateRequired"); } catch { /* already closed */ }
+      return;
+    }
     if (me.slot !== null || this.helloing.has(ws)) return send(ws, errorMsg("badMessage"));   // a second hello on the same socket (also one that arrives while the first is hashing)
     this.helloing.add(ws);
     try { await this.helloNow(ws, msg); } finally { this.helloing.delete(ws); }

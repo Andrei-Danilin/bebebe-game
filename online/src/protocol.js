@@ -15,6 +15,7 @@ export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onli
 const MAX_SEQ = 2 ** 31 - 1;
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const VERSION_RE = /^[\w.+-]{1,32}$/;
+const CORE_RE = /^[0-9a-f]{10}$/;
 
 // helpers: each returns the normalised value, or `undefined` for a wrong type / out of range (the caller refuses the message)
 const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -74,8 +75,10 @@ const NORMALISE = {
     // token (a rejoin) and ownerKey (the creator's one-time key from POST /rooms) are optional, both random strings of the same shape
     const opt = v => (v === undefined ? undefined : typeof v === "string" && TOKEN_RE.test(v) ? v : null);
     const token = opt(m.token), ownerKey = opt(m.ownerKey);
+    // core: the fingerprint of the client's game core (core/build.js CORE_BUILD); a missing or different one is refused by the Room with updateRequired (it is not a malformed message)
+    const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
     if ([clientVersion, platform, entitlement].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: PROTOCOL, clientVersion, platform, entitlement, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    return { protocol: PROTOCOL, clientVersion, platform, entitlement, core, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {

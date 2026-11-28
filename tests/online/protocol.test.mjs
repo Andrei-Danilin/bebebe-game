@@ -29,12 +29,14 @@ test("every client message type of AC 4 has a validator, and only the owner ones
 });
 
 test("hello: valid, token optional, unknown fields dropped", () => {
-  assert.deepEqual(ok(HELLO), { type: "hello", protocol: 1, clientVersion: "1.0.0", platform: "web", entitlement: "free" });
+  assert.deepEqual(ok(HELLO), { type: "hello", protocol: 1, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "" }, "no core: an empty one (the Room answers updateRequired)");
+  assert.equal(ok({ ...HELLO, core: "0123abcdef" }).core, "0123abcdef", "the core fingerprint of the client");
+  assert.equal(ok({ ...HELLO, core: "NOT-A-HASH!" }).core, "", "a malformed one counts as none");
   const token = "A".repeat(32);
   assert.equal(ok({ ...HELLO, token, extra: "x", platform: "ios", entitlement: "full" }).token, token);
   assert.equal(ok({ ...HELLO, ownerKey: token }).ownerKey, token, "the creator's one-time key");
   bad({ ...HELLO, ownerKey: "short" });
-  assert.deepEqual(Object.keys(ok({ ...HELLO, extra: 1, name: "Ann", deviceId: "d" })).sort(), ["clientVersion", "entitlement", "platform", "protocol", "type"]);
+  assert.deepEqual(Object.keys(ok({ ...HELLO, extra: 1, name: "Ann", deviceId: "d" })).sort(), ["clientVersion", "core", "entitlement", "platform", "protocol", "type"]);
   for (const patch of [{ platform: "tv" }, { entitlement: "gold" }, { clientVersion: 1 }, { clientVersion: "" }, { token: "short" }, { token: 7 }, { token: "!".repeat(32) }, { protocol: undefined }, { protocol: "1" }])
     bad({ ...HELLO, ...patch });
 });
