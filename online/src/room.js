@@ -16,7 +16,7 @@ import { log } from "./log.js";
 import { canHost, levelOpenOnMap } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -156,7 +156,8 @@ export class Room extends DurableObject {
     }
     if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.refuse(ws, "needFull");   // AC 7: the host needs the Full game when enforced
     let slot = hash ? L.slots.findIndex(s => s && s.tokenHash === hash) : -1, token = msg.token;
-    if (slot >= 0) {                                                  // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
+    const rejoined = slot >= 0;
+    if (rejoined) {                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
       for (const other of this.ctx.getWebSockets()) if (other !== ws && att(other).slot === slot) { other.serializeAttachment({ slot: null }); this.closing.add(other); try { other.close(1000, "replaced"); } catch { /* gone */ } }
       L.slots[slot].awayUntil = null;
       log("player_rejoined", { slot });
@@ -173,7 +174,7 @@ export class Room extends DurableObject {
     L.emptySince = null;
     this.touch();
     ws.serializeAttachment({ slot, token });
-    if (this.game) { this.queues[slot] = this.newQueue(); humanJoined(this.game, slot, L.slots[slot]); }   // joining during play takes a bot's slot
+    if (this.game) { this.queues[slot] = this.newQueue(); humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined }); }   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
     await this.save();
     await this.schedule();
     send(ws, { type: "welcome", token, slot });
@@ -249,7 +250,12 @@ export class Room extends DurableObject {
         return;
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
-      case "setGear": { const { type, ...gear } = msg; mine.gear = gear; break; }
+      case "setGear": {
+        const { type, ...gear } = msg, first = !mine.gear;
+        mine.gear = gear;
+        if (this.game && first) humanJoined(this.game, me.slot, mine, { gear: true });   // a kid who came in during the level and had no gear yet: it applies now (never again: his stock is the game's)
+        break;
+      }
       // what the owner can play (AC 12). During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
       case "setProgress": if (L.phase === "play") L.nextMap = msg.worlds; else L.map = msg.worlds; break;
       case "leave": return this.drop(ws, "leave");
@@ -354,6 +360,7 @@ export class Room extends DurableObject {
     if (!game) return;
     this.stopLoop();
     this.game = null;
+    if (L) gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
     if (won && L) {
       this.sendSnapshots(game);
       this.ctx.getWebSockets().forEach(ws => { const a = att(ws); if (a.slot !== null) send(ws, resultOf(game, a.slot, L)); });

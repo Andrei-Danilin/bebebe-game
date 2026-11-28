@@ -25,8 +25,22 @@ export function makeGame(lobby, { seed, auto = false } = {}) {
 }
 const nameOf = s => (s.name ? `${s.name.adj}.${s.name.animal}` : null);   // the picked name's indices; each client words it in its own language
 
-// a slot changes hands in a running game
-export const humanJoined = (game, i, s) => withGame(game, () => setSlotKind(game, i, "player", { look: s.look, name: nameOf(s), upgrades: s.gear?.upgrades }));
+// a slot changes hands in a running game; `gear` (a join, or the first setGear of a kid who has none yet) puts his kisses, kits and glove into his Little One — a look or name
+// change never touches his stock
+const putGear = (l, g) => { l.glove = g.glove === "none" ? null : g.glove ?? null; l.gloveCharges = g.gloveCharges ?? 0; l.kisses = g.kisses ?? 0; l.kits = g.kits ?? 0; };
+export const humanJoined = (game, i, s, { gear = false } = {}) => withGame(game, () => {
+  const changed = setSlotKind(game, i, "player", { look: s.look, name: nameOf(s), upgrades: s.gear?.upgrades });
+  if (gear) putGear(game.littles[i], s.gear ?? {});
+  return changed;
+});
+// the level is over: what each human kid has left (kisses, kits, glove charges) goes back into his slot, so the next level of the room starts with it, not with what he brought
+export function gearBack(game, lobby) {
+  lobby.slots.forEach((s, i) => {
+    const l = game.littles[i];
+    if (!s || s.awayUntil !== null || !l || l.kind !== "player") return;
+    s.gear = { ...(s.gear ?? {}), glove: l.glove ?? "none", gloveCharges: Math.max(0, l.gloveCharges), kisses: Math.max(0, l.kisses), kits: Math.max(0, l.kits) };
+  });
+}
 export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, "bot"));
 
 // the inputs of one kid (SPEC-013 step 5): a message `input` carries the stick and the presses of the client's steps up to its `seq` — seq counts the kid's
@@ -157,6 +171,7 @@ export function resultOf(game, i, lobby = null) {
 export function calmWorld(game, slot) {
   withGame(game, () => {
     game.items = []; game.itemCd = 1e9;
+    game.safeZone = null;   // (a kiss cannot be thrown from the kids' house: a test that spends one needs the house to be no house)
     game.littles.forEach((l, i) => { if (i !== slot) { l.state = "rest"; l.restTimer = 1e9; l.moving = false; } });
     Object.assign(game.big, { stun: 1e6, stunFace: game.big.dir, stunTurn: 0, moving: false });
   });
