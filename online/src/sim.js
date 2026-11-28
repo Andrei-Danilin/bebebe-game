@@ -99,16 +99,18 @@ const kiss = k => ({ id: k.id, o: k.owner, x: r1(k.x), y: r1(k.y), dx: r2(k.dx),
 const shot = s => ({ id: s.id, k: s.kind, x: r1(s.x), y: r1(s.y), dx: r2(s.dx), dy: r2(s.dy), by: s.by });
 
 // the effect queue since the last snapshot, as the events a client plays: sfx names, pop keys (an I18N key and its arguments, never text), bursts,
-// waves, hints and the economy events a client applies (coins, spent). At most MAX_EVENTS per snapshot (the rest is dropped and counted in `lost`)
+// waves, hints and the economy events a client applies (coins, spent). At most MAX_EVENTS COSMETIC events per snapshot (the rest is dropped and counted in `lost`); the economy
+// events (`game`) are never dropped: a coin or a spent kiss that vanished would be a wrong save
 const MAX_EVENTS = 24;
 const KEEP = new Set(["sfx", "pop", "burst", "wave", "shake", "mood", "hint"]);
 export function drainEvents(game) {
   const fx = game.fx ? game.fx.splice(0) : [], out = [];
+  let cosmetic = 0, lost = 0;
   for (const e of fx) {
-    if (KEEP.has(e.type)) out.push({ ...e, ...("x" in e ? { x: r1(e.x), y: r1(e.y) } : {}) });
+    if (KEEP.has(e.type)) { if (cosmetic++ < MAX_EVENTS) out.push({ ...e, ...("x" in e ? { x: r1(e.x), y: r1(e.y) } : {}) }); else lost++; }
     else if (e.type === "game" && (e.e.type === "coins" || e.e.type === "spent")) { const { t, ...rest } = e.e; out.push({ type: "game", e: rest }); }
   }
-  return out.length > MAX_EVENTS ? { events: out.slice(0, MAX_EVENTS), lost: out.length - MAX_EVENTS } : { events: out, lost: 0 };
+  return { events: out, lost };
 }
 
 /** the common part of a snapshot (the Room adds each client's ackSeq) */

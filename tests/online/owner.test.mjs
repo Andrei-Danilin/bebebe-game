@@ -65,16 +65,17 @@ test("setLevel: open levels of the owner's map are accepted, locked ones are not
   a.c.close(); b.c.close();
 });
 
-test("start refuses a level the map no longer allows", async () => {
+test("a new map that no longer allows the chosen level sends the room back to the Park (review fix M6); start then plays a level that is open", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who });
   send(a.c, { type: "setProgress", worlds: map(5) });
   send(a.c, { type: "setLevel", world: "field", n: 4 });
   await until(a.c, "roomState", m => m.n === 4);
   send(a.c, { type: "setProgress", worlds: { park } });                 // a new map: the Field is gone from it
-  await until(a.c, "roomState", m => !m.map.field);
+  const s = await until(a.c, "roomState", m => !m.map.field);
+  assert.deepEqual([s.world, s.n], ["park", 1], "the Field level is gone from the map: back to the first level of the Park");
   send(a.c, { type: "start" });
-  assert.deepEqual(await a.c.recv("error"), { type: "error", code: "levelLocked" });
+  assert.equal((await until(a.c, "roomState", m => m.phase === "play")).world, "park");
   a.c.close();
 });
 

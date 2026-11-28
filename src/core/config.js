@@ -230,7 +230,7 @@ export const CFG = {
   // закрытия комнаты без людей / лобби без действий; ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN — комнат и входов в минуту с одного адреса; SLOW_STEP_MS — шаг игры дольше этого (мс) считается в метрике; NAME_PARTS — сколько слов в каждом из двух списков имён (прилагательные и животные: I18N.onlineAdj / onlineAnimal); INPUT_STEPS — шагов игры в одном сообщении input; TELEPORT_PX — поправка своего героя больше этого — прыжок (сервер переставил его: спасение, старт), меньше — гасится плавно со скоростью CORRECT_RATE (1/сек); ORIGINS — откуда сервер
   // принимает запросы (* вместо порта — любой); SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
-    REJOIN_TIME: 60, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10,
+    REJOIN_TIME: 60, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250,
     ORIGINS: ["https://andrei-danilin.github.io", "http://localhost:*", "capacitor://localhost", "https://localhost"],
     SERVERS: { local: "ws://localhost:8787", staging: "", prod: "" } },
   // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude, проверить с детьми). WORLD_ITEMS_ON 0 — ни в одном мире (игра до SPEC-043);

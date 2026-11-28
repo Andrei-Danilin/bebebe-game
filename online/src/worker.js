@@ -14,6 +14,8 @@ export { Limiter, Room };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
 const DEV_SALT = "bebebe-dev-salt";   // SPEC-014 sets the real one as the IP_SALT secret; the hash is only a daily-rotating bucket name
+// outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
+const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
 
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
@@ -62,6 +64,10 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL }, 200, headers);
+
+    if ((url.pathname === "/rooms" && request.method === "POST") || (url.pathname === "/ws" && request.method === "GET")) {
+      if (!env.IP_SALT && !isDev(env)) { log("ip_salt_missing"); return json({ error: "misconfigured" }, 500, headers); }
+    }
 
     if (url.pathname === "/rooms" && request.method === "POST") {
       // AC 7: hosting needs the Full game when CFG.MONETIZATION.enforce (off in the beta). POST /rooms has no hello, so the body says { entitlement }; the creator's

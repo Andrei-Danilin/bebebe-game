@@ -103,7 +103,7 @@ test("a whole level with five kids: snapshots stay compact, events are keys, the
   }
   assert.ok(isOver(g), "the autopilot wins Park 1");
   assert.ok(max < 2048, `the biggest snapshot is ${max} bytes`);
-  assert.ok(maxEv <= 24);
+  assert.ok(maxEv <= 24 + 8, "cosmetic capped at 24, a few economy events on top");
   assert.ok(n > 50);
   for (const k of kinds) assert.ok(["sfx", "pop", "burst", "wave", "shake", "mood", "hint", "game"].includes(k), k);
   const snap = snapshotOf(g, 1, []);
@@ -125,8 +125,9 @@ test("events: the effect queue becomes pop keys and sounds, capped per snapshot;
   g.fx.push({ type: "game", e: { t: 3, type: "result", win: true } });
   g.fx.push({ type: "weird" });
   const d = drainEvents(g);
-  assert.equal(d.events.length, 24);
-  assert.equal(d.lost, 8, "32 kept events, 24 sent, the rest is counted");
+  assert.equal(d.events.filter(e => e.type !== "game").length, 24);
+  assert.equal(d.events.filter(e => e.type === "game").length, 1, "the economy event is never capped");
+  assert.equal(d.lost, 7, "31 cosmetic events, 24 sent, the rest is counted");
   assert.deepEqual(g.fx, [], "the queue is drained");
   g.fx.push({ type: "pop", key: "whee", args: [], x: 10.123, y: 20.987, color: "#fff" }, { type: "game", e: { t: 3, type: "spent", slot: "p1", kind: "kiss" } }, { type: "game", e: { t: 3, type: "result" } });
   assert.deepEqual(drainEvents(g).events, [{ type: "pop", key: "whee", args: [], x: 10.1, y: 21, color: "#fff" }, { type: "game", e: { type: "spent", slot: "p1", kind: "kiss" } }]);
@@ -189,4 +190,15 @@ test("the test hook _calm: no items, the other kids at rest, Dad stunned for goo
   assert.deepEqual([g.littles[0].x, g.littles[0].y], start, "nobody moved him, and with no input he stands");
   assert.ok(g.littles.slice(1).every(l => l.state === "rest" && !l.moving), "the others rest");
   assert.ok(g.big.stun > 1e5 && !g.big.moving, "Dad is stunned");
+});
+
+test("review fix M4: a flood of cosmetic events never drops an economy event (coins, spent) — those are a kid's save", () => {
+  const g = makeGame(lobby([human(0)]), { seed: 8 });
+  g.fx.length = 0;
+  for (let i = 0; i < 60; i++) g.fx.push({ type: "sfx", name: "pickup", slot: "p1" });
+  for (let i = 0; i < 30; i++) g.fx.push({ type: "game", e: { t: 1, type: i % 2 ? "coins" : "spent", slot: "p1", reason: "star", amount: 1, kind: "kiss" } });
+  const d = drainEvents(g);
+  assert.equal(d.events.filter(e => e.type === "game").length, 30, "all 30 economy events travel");
+  assert.equal(d.events.filter(e => e.type === "sfx").length, 24);
+  assert.equal(d.lost, 36);
 });

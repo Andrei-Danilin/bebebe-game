@@ -10,7 +10,6 @@ import { vrand } from "../../core/util.js";
 import { onlineNameField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
 
-export const PROTOCOL = 1;
 const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts (the last one repeats until REJOIN_TIME has run out)
 const PING_EVERY = 4;                          // s between pings of the badge
 
@@ -115,7 +114,7 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
-    send({ type: "hello", protocol: PROTOCOL, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
   sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, net.lag); };
