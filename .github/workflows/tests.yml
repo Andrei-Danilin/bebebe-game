@@ -104,6 +104,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+          cache: npm
+          # wrangler's lock file, and the root one beside it: a rollback ref from before SPEC-013 has no online/ folder, and setup-node fails only when NONE of the files exists
+          cache-dependency-path: |
+            online/package-lock.json
+            package-lock.json
       # a rollback ref from before SPEC-013 (pages.yml `ref`, docs/release.md) has no online/ folder: both steps are skipped for it
       - name: Install wrangler (online/)
         if: ${{ hashFiles('online/package.json') != '' }}
@@ -145,11 +150,17 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            online/package-lock.json
       - run: npm ci
-      # SPEC-013: the online browser tests (tests/online.spec.js) start the real Worker with wrangler, which lives in online/ only; a rollback ref from before SPEC-013 has no online/ folder
-      - name: Install wrangler (online/) for the online browser tests
+      # SPEC-013 (review fix M9): the online browser tests that start the real Worker (describe "against the real Worker …" of tests/online.spec.js) need wrangler, which lives in online/ only;
+      # it is installed in the shards whose list holds one of them (or the whole online.spec.js) and nowhere else — those tests FAIL, never skip, when CI lacks it. A rollback ref from
+      # before SPEC-013 has no online/ folder.
+      - name: Install wrangler (online/) when this shard has a real-Worker test
         if: ${{ hashFiles('online/package.json') != '' }}
-        run: npm ci --prefix online
+        run: |
+          if node scripts/shards.js list ${{ matrix.shard }} | grep -Eq '^online.spec.js$|against the real Worker'; then npm ci --prefix online; else echo "no real-Worker test in this shard: wrangler not installed"; fi
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"

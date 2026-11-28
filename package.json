@@ -25,7 +25,7 @@
     "serve": "node scripts/serve.js",
     "site": "node scripts/site.js",
     "lint": "node scripts/lint.js",
-    "setup": "npm install && npx playwright install chromium && node scripts/claude-sync.js",
+    "setup": "npm install && npm ci --prefix online && npx playwright install chromium && node scripts/claude-sync.js",
     "precache": "node scripts/precache.js",
     "vendor:three": "node scripts/vendor-three.js",
     "typecheck": "node scripts/typecheck.js",
