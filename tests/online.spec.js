@@ -21,7 +21,11 @@ const online = page => page.evaluate(() => window.__bb.online);
 const drawnOnline = page => page.waitForFunction(() => window.__bb.mode === "online" && window.__bb.online.drawnView === window.__bb.online.view, null, { timeout: 30000 });
 const screen = async page => { await frames(page); await drawnOnline(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows })); };
 const buttonDrawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 });
-const hudText = async (page, id) => (await screen(page)).hud.find(h => h.id === id)?.text;
+// (a rect appears when the frame that draws it has run: wait for it, not for the state that makes it appear)
+const hudText = async (page, id) => {
+  await page.waitForFunction(i => window.__bb.hudRects.some(r => r.id === i), id, { timeout: 30000 });
+  return (await screen(page)).hud.find(h => h.id === id)?.text;
+};
 // a real pointer click on a button of the screen (by id)
 async function click(page, id) {
   await frames(page);
