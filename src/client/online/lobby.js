@@ -6,7 +6,8 @@ import { progress } from "../../core/economy.js";
 import { vrand } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { setOnlineNameField } from "../save.js";
-import { worldOpenNow } from "../entitlement.js";
+import { levelOpenOnMap, mapOfProgress } from "../../core/progress-rules.js";
+import { entitlement } from "../entitlement.js";
 import { ensureName, net, nameMsg, send } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
@@ -37,8 +38,11 @@ export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && n
 export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
 // ---------- the level (the owner's picker) ----------
-// the worlds the owner may pick: open on his own progress (the Room checks his map with the same rule, plus the host's Full game)
-export const openWorlds = () => WORLDS.filter(w => worldOpenNow(w).open);
+// the picker offers exactly what the Room accepts: the Room's own rule (core levelOpenOnMap) on the map this device sends (mapOfProgress of his progress) for his entitlement
+const myMap = () => mapOfProgress(progress, entitlement());
+export const levelOpenForMe = (w, n) => levelOpenOnMap(myMap(), w, n, entitlement());
+// the worlds the owner may pick: those whose first level is open
+export const openWorlds = () => WORLDS.filter(w => levelOpenForMe(w, 1));
 // how far level numbers go in a world: the levels he has unlocked there
 export const unlockedIn = w => Math.max(1, Math.min(levelsPerWorld(), progress.worlds[w].unlocked));
 export const chosen = () => ({ world: net.state ? net.state.world : WORLDS[0], n: net.state ? net.state.n : 1 });

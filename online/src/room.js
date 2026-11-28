@@ -13,10 +13,10 @@ import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { MessageRate, sha256Hex } from "./limits.js";
 import { log } from "./log.js";
-import { canHost } from "../../src/core/index.js";
+import { canHost, levelOpenOnMap } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, levelOpen, makeGame, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -255,7 +255,7 @@ export class Room extends DurableObject {
       case "start": return this.startPlay(ws);
       case "setLevel":
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
-        if (!levelOpen(L.map, msg.world, msg.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));
+        if (!levelOpenOnMap(L.map, msg.world, msg.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));
         L.world = msg.world; L.n = msg.n;
         break;
       case "lock": L.locked = msg.on; break;   // no new joins; the kids who are in rejoin with their token as before
@@ -297,7 +297,7 @@ export class Room extends DurableObject {
   async startPlay(ws) {
     const L = this.lobby;
     if (L.phase !== "lobby" || this.game) return send(ws, errorMsg("badPhase"));
-    if (!levelOpen(L.map, L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
+    if (!levelOpenOnMap(L.map, L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
     this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, dropped: 0 };

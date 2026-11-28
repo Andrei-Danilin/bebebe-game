@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "76adaa29af";
+const SRC_HASH = "114f1b4a1c";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,8 +44,8 @@ const PRECACHE_SRC = [
   "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=778468d28f", "./src/client/fx.js?v=dc5a1e820b",
   "./src/client/input.js?v=b8a37e43c8", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=f65521970e",
   "./src/client/main.js?v=1f2099c3c2", "./src/client/names.js?v=600f088d5b",
-  "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=ff29d379c8",
-  "./src/client/online/net.js?v=be4157c84b", "./src/client/online/play.js?v=71369cd22d",
+  "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=014cd709cf",
+  "./src/client/online/net.js?v=e136a30b81", "./src/client/online/play.js?v=71369cd22d",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
@@ -85,7 +85,7 @@ const PRECACHE_SRC = [
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",
   "./src/core/level/load.js?v=d7e6940cc5", "./src/core/level/report.js?v=a2d244a0ab",
   "./src/core/level/validate.js?v=5137b0bd7a", "./src/core/mood.js?v=65a5548f9d", "./src/core/path.js?v=3b439f4444",
-  "./src/core/practice.js?v=807c98cf2e", "./src/core/progress-rules.js?v=ea518d9b2a",
+  "./src/core/practice.js?v=807c98cf2e", "./src/core/progress-rules.js?v=6d6a7d9d5a",
   "./src/core/rules.js?v=4403790e86", "./src/core/soundloops.js?v=e0783ba66c",
   "./src/core/tricks/aware.js?v=d70aa68ca3", "./src/core/tricks/bell.js?v=d44f4fab96",
   "./src/core/tricks/footprints.js?v=0a24914236", "./src/core/tricks/index.js?v=bd87555130",

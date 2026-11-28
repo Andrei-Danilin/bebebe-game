@@ -204,3 +204,42 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
     worldOpened: MAIN_WORLDS.find(x => !openBefore.includes(x) && isOpen(x, q, entitlement)) ?? null };   // SPEC-030: эта победа открыла следующий главный мир
   return { reward, lines: parts.filter(x => x.reason !== "star"), world: { name: w, n, stars: wp.stars[n], unlocked: wp.unlocked } };
 }
+
+// SPEC-013 (online rooms, the owner's level choice; SPEC-046's seam): the owner's progress as a compact MAP the Room can keep — per world { open, reason, unlocked, won (a bit mask
+// of the won levels: bit n-1), stars (a digit per level, trailing zeros cut) } — and back. One copy of each, for the client that encodes it, the Room that decodes it and the picker
+// that asks "may this level be played?" with the Room's own rule (levelOpenOnMap). Pure.
+export function mapOfProgress(p, entitlement = FULL) {
+  const worlds = {}, levels = levelsPerWorld();
+  for (const w of WORLDS) {
+    const o = worldOpen(w, p, entitlement), wp = p.worlds[w];
+    let won = 0, stars = "";
+    for (let n = 1; n <= levels; n++) { if (wp.won[n]) won |= 1 << (n - 1); stars += String(Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0))); }
+    worlds[w] = { open: o.open, reason: o.reason, unlocked: wp.unlocked, won, stars: stars.replace(/0+$/, "") };
+  }
+  return worlds;
+}
+// the map as the core's progress, so the core's own rules decide what is open — never the map's word alone
+export function progressOfMap(map) {
+  const p = freshProgress(), levels = levelsPerWorld();
+  for (const w of WORLDS) {
+    const m = map?.[w];
+    if (!m) continue;
+    const wp = p.worlds[w];
+    wp.unlocked = m.unlocked;
+    for (let n = 1; n <= levels; n++) {
+      if (m.won & (1 << (n - 1))) wp.won[n] = true;
+      const st = Number(m.stars[n - 1]);
+      if (st > 0) { wp.stars[n] = st; wp.won[n] = true; }
+    }
+  }
+  return p;
+}
+// may a room play level n of a world? The map must call the world open and the level unlocked, and the core must agree for the HOST's entitlement (a free host has only the free
+// worlds when the Full game is enforced; a joiner's never enters). No map yet: a fresh progress (the Park, level 1)
+export function levelOpenOnMap(map, world, n, entitlement = FULL) {
+  if (!WORLDS.includes(world) || !Number.isInteger(n) || n < 1 || n > levelsPerWorld()) return false;
+  const claim = map?.[world];
+  if (claim && !claim.open) return false;
+  if (n > (claim ? claim.unlocked : 1)) return false;
+  return worldOpen(world, progressOfMap(map), entitlement).open;
+}

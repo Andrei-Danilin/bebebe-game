@@ -2,9 +2,10 @@
 // session token (kept in this module's memory only: never in localStorage, never a device id — RR-56), the roomState the lobby shows, the auto-reconnect
 // with backoff (1, 2, 4, 8 s), the ping badge, `?lag=<ms>` (debug: every message is delayed both ways) and the errors the screen says in words
 // (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
-import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
+import { CFG } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
-import { helloFields, worldOpenNow } from "../entitlement.js";
+import { mapOfProgress } from "../../core/progress-rules.js";
+import { entitlement, helloFields } from "../entitlement.js";
 import { vrand } from "../../core/util.js";
 import { onlineNameField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
@@ -58,17 +59,8 @@ export function ensureName() {
   return n;
 }
 export const nameMsg = () => { const n = ensureName(); return { type: "setName", adj: n.adj, animal: n.animal }; };
-// the owner's map (AC 12): per world open / reason / unlocked / won (bit mask of the won levels) / stars (a digit per level) from his progress, as this device sees it
-export function progressMsg() {
-  const worlds = {}, levels = levelsPerWorld();
-  for (const w of WORLDS) {
-    const o = worldOpenNow(w), wp = progress.worlds[w];
-    let won = 0, stars = "";
-    for (let n = 1; n <= levels; n++) { if (wp.won[n]) won |= 1 << (n - 1); stars += String(Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0))); }
-    worlds[w] = { open: o.open, reason: o.reason, unlocked: wp.unlocked, won, stars: stars.replace(/0+$/, "") };
-  }
-  return { type: "setProgress", worlds };
-}
+// the owner's map (AC 12, core/progress-rules.js mapOfProgress: the Room decodes it with the same file) from his progress, as this device sees it
+export const progressMsg = () => ({ type: "setProgress", worlds: mapOfProgress(progress, entitlement()) });
 
 // ---------- the connection ----------
 const later = (fn, ms) => (ms > 0 ? setTimeout(fn, ms) : fn());   // ?lag: both directions are delayed by net.lag ms
