@@ -17,11 +17,15 @@ const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
 const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const online = page => page.evaluate(() => window.__bb.online);
-const screen = async page => { await frames(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows })); };
+// a screen change is drawn only once its pictures are in (the old canvas stays up meanwhile, up to ART_WAIT): a test reads the rects of the screen it means, never the old one
+const drawnOnline = page => page.waitForFunction(() => window.__bb.mode === "online" && window.__bb.online.drawnView === window.__bb.online.view, null, { timeout: 30000 });
+const screen = async page => { await frames(page); await drawnOnline(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows })); };
+const buttonDrawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 });
 const hudText = async (page, id) => (await screen(page)).hud.find(h => h.id === id)?.text;
 // a real pointer click on a button of the screen (by id)
 async function click(page, id) {
   await frames(page);
+  await buttonDrawn(page, id);
   const at = await page.evaluate(k => {
     const b = window.__bb, q = b.buttonRects.find(r => r.id === k), c = document.getElementById("game").getBoundingClientRect(), s = c.width / b.uiSize.w;
     return q && { x: c.left + (q.x + q.w / 2) * s, y: c.top + (q.y + q.h / 2) * s };
@@ -30,7 +34,7 @@ async function click(page, id) {
   await page.mouse.click(at.x, at.y);
   await frames(page);
 }
-const tap = (page, id) => page.evaluate(k => window.__bb.tapButton(k), id);
+const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
 
 // ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
 async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, onHello = null } = {}) {
@@ -61,7 +65,8 @@ test.describe("the menu and the entry screen", () => {
   test("the home screen has Online (a real click opens it); Create room and Join; keys and Back", async ({ page }) => {
     await setUrl(page, MOCK);
     const errors = await openGame(page);
-    const home = await screen(page);
+    await frames(page);
+    const home = { buttons: await page.evaluate(() => window.__bb.buttonRects) };
     const b = home.buttons.find(q => q.id === "home:online");
     expect(b, "the Online button").toBeTruthy();
     expect(b.text).toBe("👥 Online");
@@ -102,7 +107,7 @@ test.describe("the menu and the entry screen", () => {
     await page.keyboard.press("Enter");
     await waitView(page, "lobby");
     const o = await online(page);
-    expect([o.code, o.slot, o.status]).toEqual(["K7QX2", 1, "open"]);
+    expect([o.code, o.slot, o.status], "the code is the one that was typed (the mock answers with its own)").toEqual(["K7QXZ", 1, "open"]);
     expect(mock.sent.find(m => m.type === "hello")).toMatchObject({ protocol: 1, platform: "web", entitlement: "full" });
     expect(mock.sent.find(m => m.type === "hello").ownerKey, "a joiner has no owner key").toBeUndefined();
     expect(errors).toEqual([]);

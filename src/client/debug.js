@@ -125,7 +125,7 @@ export function installDebug() {
     // SPEC-048 AC 9: the frame recorder (recordFrames(true) starts it, false stops it; frameLog = the frames: { n, screen, target, held, late, missing }) and the pictures of the screen now
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
-    get online() { return { ...netInfo(), view: onlineView(), joining: ui.online.joining, ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice() }; },
+    get online() { return { ...netInfo(), view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice() }; },
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,
     get mode() { return mode; }, set mode(v) { if (MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES
