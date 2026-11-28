@@ -11,7 +11,7 @@ import { canHost } from "../entitlement.js";
 import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
-import { cleanCode, configureNet, createRoom, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
+import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
@@ -23,8 +23,8 @@ import { fitText, pWrap, scaledW } from "./text.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
 const c = n => (PHONE ? cpx(n) : n);
-const minMain = () => (PHONE ? minPx("main") : 12);
-const minHint = () => (PHONE ? minPx("hint") : 11);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
+const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
+const minHint = () => (PHONE ? minPx("hint") : O().minHintDesk);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
 const st = () => ui.online;
 
 // ---------- what the screen is showing ----------
@@ -39,6 +39,7 @@ let linkCode = /** @type {string | null} */ (null);
 // called once by main.js: ?lag / ?server are read by net.js; ?room=CODE (the link a grown-up shares) is opened by main.js's frame when the home screen is up
 export function initOnline() {
   configureNet();
+  hooks.notice = code => { const text = L().onlineNotice[code]; if (text) st().toast = { text, t: ui.T }; };   // a refused choice: the Room's word in the kid's own language
   ui.onlineBack = onlineBack;
   try { const q = new URLSearchParams(location.search).get("room"); linkCode = q ? cleanCode(q) || null : null; } catch (e) { linkCode = null; }
 }
@@ -55,6 +56,7 @@ export const hasOnlineLink = () => linkCode !== null;
 export function openOnline() {
   if (net.status !== "idle" || net.error || net.removed) leaveRoom();
   Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null });
+  lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
   if (!serverChoice().url) rejectLocal("unavailable");   // prod has no server yet: say so, connect to nothing
 }
@@ -82,9 +84,9 @@ function askLeaveLevel() {
 // the ping in the corner of an online level (the badge of the online HUD)
 export function drawOnlineBadge() {
   if (net.ping === null) return;
-  const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : 14), w = c(PHONE ? 64 : 76), h = c(PHONE ? 18 : 22), x = c(6), y = c(PHONE ? 52 : 10);
+  const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : O().badgeSize), w = c(PHONE ? O().phoneBadgeW : O().badgeW), h = c(PHONE ? O().phoneBadgeH : O().badgeH), x = c(O().badgeX), y = c(PHONE ? O().phoneBadgeY : O().badgeY);
   rr(x, y, w, h, h / 2); fillStroke(O().pill, c(1.5), M().ink);
-  const f = fitText(text, x + w / 2, y + h / 2 + 1, sz, w - c(8), "center", O().soft, 800, minHint());
+  const f = fitText(text, x + w / 2, y + h / 2 + 1, sz, w - c(O().badgePad), "center", O().soft, 800, minHint());
   rect("online:ping", x, y, w, h, text, { size: f });
 }
 
@@ -295,27 +297,27 @@ function drawLobby() {
   y += cardH + gap;
 
   // row 3: your picked name — 🎲 ◀ adjective ▶ ◀ animal ▶
-  const nm = lobby.myName(), a = B;
+  const nm = lobby.shownName(), a = B;
   const cols = spread(f.X0, W, g, [a, a, null, a, a, null, a]);
-  mk("online:name:dice", cols[0].x, y, a, B, "🎲", M().dice, lobby.diceName, { size: c(PHONE ? 20 : 24) });
-  mk("online:adj:prev", cols[1].x, y, a, B, "◀", M().icon, () => lobby.cycleName("adj", -1), { size: c(PHONE ? 18 : 22) });
-  pill(cols[2].x, y + (B - c(PHONE ? 40 : 44)) / 2, cols[2].w, c(PHONE ? 40 : 44), lobby.namePartText("adj", nm), "online:namepart:adj");
-  mk("online:adj:next", cols[3].x, y, a, B, "▶", M().icon, () => lobby.cycleName("adj", 1), { size: c(PHONE ? 18 : 22) });
-  mk("online:animal:prev", cols[4].x, y, a, B, "◀", M().icon, () => lobby.cycleName("animal", -1), { size: c(PHONE ? 18 : 22) });
-  pill(cols[5].x, y + (B - c(PHONE ? 40 : 44)) / 2, cols[5].w, c(PHONE ? 40 : 44), lobby.namePartText("animal", nm), "online:namepart:animal");
-  mk("online:animal:next", cols[6].x, y, a, B, "▶", M().icon, () => lobby.cycleName("animal", 1), { size: c(PHONE ? 18 : 22) });
+  mk("online:name:dice", cols[0].x, y, a, B, "🎲", M().dice, lobby.diceName, { size: c(PHONE ? O().phoneDiceSize : O().diceSize) });
+  mk("online:adj:prev", cols[1].x, y, a, B, "◀", M().icon, () => lobby.cycleName("adj", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
+  pill(cols[2].x, y + (B - c(PHONE ? O().phonePillH : O().pillH)) / 2, cols[2].w, c(PHONE ? O().phonePillH : O().pillH), lobby.namePartText("adj", nm), "online:namepart:adj");
+  mk("online:adj:next", cols[3].x, y, a, B, "▶", M().icon, () => lobby.cycleName("adj", 1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
+  mk("online:animal:prev", cols[4].x, y, a, B, "◀", M().icon, () => lobby.cycleName("animal", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
+  pill(cols[5].x, y + (B - c(PHONE ? O().phonePillH : O().pillH)) / 2, cols[5].w, c(PHONE ? O().phonePillH : O().pillH), lobby.namePartText("animal", nm), "online:namepart:animal");
+  mk("online:animal:next", cols[6].x, y, a, B, "▶", M().icon, () => lobby.cycleName("animal", 1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   y += B + gap;
 
   // row 4: the owner's level picker; the others wait for him
   if (owner) {
     const ch = lobby.chosen(), rest = W - g * 5 - a * 4, worldW = rest * 0.66, levelW = rest - worldW;
     const r4 = spread(f.X0, W, g, [a, worldW, a, a, levelW, a]);
-    mk("online:world:prev", r4[0].x, y, a, B, "◀", M().icon, () => lobby.pickWorld(-1), { size: c(PHONE ? 18 : 22) });
+    mk("online:world:prev", r4[0].x, y, a, B, "◀", M().icon, () => lobby.pickWorld(-1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
     pill(r4[1].x, y + (B - c(PHONE ? 40 : 44)) / 2, worldW, c(PHONE ? 40 : 44), L().worlds[ch.world], "online:world");
-    mk("online:world:next", r4[2].x, y, a, B, "▶", M().icon, () => lobby.pickWorld(1), { size: c(PHONE ? 18 : 22) });
-    mk("online:level:prev", r4[3].x, y, a, B, "◀", M().icon, () => lobby.pickLevel(-1), { size: c(PHONE ? 18 : 22) });
+    mk("online:world:next", r4[2].x, y, a, B, "▶", M().icon, () => lobby.pickWorld(1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
+    mk("online:level:prev", r4[3].x, y, a, B, "◀", M().icon, () => lobby.pickLevel(-1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
     pill(r4[4].x, y + (B - c(PHONE ? 40 : 44)) / 2, levelW, c(PHONE ? 40 : 44), `${L().lvShort} ${ch.n}`, "online:level");
-    mk("online:level:next", r4[5].x, y, a, B, "▶", M().icon, () => lobby.pickLevel(1), { size: c(PHONE ? 18 : 22) });
+    mk("online:level:next", r4[5].x, y, a, B, "▶", M().icon, () => lobby.pickLevel(1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   } else {
     const w = lobby.ownerName(), text = L().waitOwner(w) + (lobby.locked() ? "  🔒" : "");
     const sz = fitText(text, (f.X0 + f.X1) / 2, y + B / 2, c(PHONE ? O().phoneText + 1 : O().text + 2), W, "center", M().ink, 800, minMain());

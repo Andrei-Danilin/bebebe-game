@@ -284,6 +284,24 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(hellos[1].token, "the token of the session").toBe("t".repeat(32));
   });
 
+  // review fix (low): a busy Room (rateLimited) while we reconnect is one more backoff step, not the end of the session
+  test("rateLimited during a reconnect is another wait, then the lobby comes back", async ({ page }) => {
+    const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
+    let helloCount = 0, mock = null;
+    const welcome = ws => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify(mock.state())); };
+    mock = await mockServer(page, { slots, slot: 1, owner: 0, onHello: ws => { if (++helloCount === 2) { ws.send(JSON.stringify({ type: "error", code: "rateLimited" })); ws.close({ code: 1008, reason: "rateLimited" }); } else welcome(ws); } });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 30000 });
+    expect(helloCount, "the refused try, then one that got in").toBe(3);
+    expect(await page.evaluate(() => window.__bb.online.error), "never the give-up screen").toBeNull();
+  });
+
   test("the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the level picker and the name pickers send their messages", async ({ page }) => {
     const slots = [human(0, 0), human(5, 7), human(9, 9), BOT, BOT];
     const mock = await mockServer(page, { slots, slot: 0, owner: 0 });
@@ -513,6 +531,36 @@ test.describe("the online result screen on a phone, 667×375", () => {
   }
 });
 
+// ---------- review fix M6: a refused choice is said in a toast, in the kid's language, and it fits a phone ----------
+test.describe("a refusal of the Room is a toast, 667×375", () => {
+  test.use(PHONE_CTX);
+  for (const lang of LANGS) {
+    test(`levelLocked and notOwner: the Room's refusal in ${lang}, in the spot the lobby keeps for it, nothing cut (667)`, async ({ page }) => {
+      await setUrl(page, MOCK);
+      const errors = await openGame(page, { query: "?phone=1", lang });
+      let sock = null, mock = null;
+      mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), BOT, BOT, BOT], slot: 1, owner: 0, onHello: ws => { sock = ws; ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify(mock.state())); } });
+      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await waitView(page, "lobby");
+      for (const code of ["levelLocked", "notOwner"]) {
+        const want = await page.evaluate(([l, c]) => window.__bb.I18N[l].onlineNotice[c], [lang, code]);
+        expect(want, `${lang} has words for ${code}`).toBeTruthy();
+        sock.send(JSON.stringify({ type: "error", code }));
+        await page.waitForFunction(w => window.__bb.hudRects.some(r => r.id === "online:toast" && r.text === w), want, { timeout: 30000 });
+        const d = await page.evaluate(() => ({ r: window.__bb.hudRects.find(h => h.id === "online:toast"), ui: window.__bb.uiSize, overflows: window.__bb.textOverflows, hud: window.__bb.hudRects }));
+        expect(d.r.text, `${lang} ${code}: not cut`).not.toMatch(/…/);
+        expect(d.r.x >= -0.01 && d.r.y >= -0.01 && d.r.x + d.r.w <= d.ui.w + 0.01 && d.r.y + d.r.h <= d.ui.h + 0.01, `${lang} ${code}: inside the screen`).toBe(true);
+        const clash = d.hud.filter(h => h.id !== "online:toast" && h.x < d.r.x + d.r.w && h.x + h.w > d.r.x && h.y < d.r.y + d.r.h && h.y + h.h > d.r.y).map(h => h.id);
+        expect(clash, `${lang} ${code}: nothing under the toast`).toEqual([]);
+        expect(d.overflows, `${lang} ${code}: texts that do not fit`).toEqual([]);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
 // ---------- review fix H3: this device's hero, not littles[0] ----------
 // a snapshot as the Room sends it (online/sim.js → core/snapshot.js), five kids; `mine` overrides the fields of the kid at `slot`
 const snapLittle = (i, extra = {}) => ({ i, x: 120 + i * 40, y: 220, d: 0, st: "ok", k: 0, mv: 0, sp: 0, w: 0, dn: 0, rs: 0, dz: 0, ha: 0, iv: 0, fx: [0, 0, 0], ks: 0, kt: 0, gc: 0, ...extra });
@@ -685,6 +733,68 @@ test.describe("errors and offline", () => {
     expect(await noSession(page)).toEqual(IDLE);
   });
 
+  // review fix M7: createRoom's answer belongs to the session that asked — one that arrives after Back opens no socket
+  test("createRoom: an answer that comes after Back is dropped — no socket, nothing left", async ({ page }) => {
+    const sockets = [];
+    page.on("websocket", ws => sockets.push(ws.url()));
+    let release = () => {};
+    const gate = new Promise(r => { release = r; });
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+    await page.route(/127\.0\.0\.1:59999\/rooms/, async route => {
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      await gate;
+      return route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify({ code: "K7QX2", ownerKey: "k".repeat(32) }) });
+    });
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    await tap(page, "home:online"); await frames(page);
+    await click(page, "online:create");
+    await page.waitForFunction(() => window.__bb.online.status === "connecting", null, { timeout: 10000 });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__bb.mode === "home", null, { timeout: 10000 });
+    release();
+    await page.waitForTimeout(1200);
+    expect(sockets, "the late answer opened nothing").toEqual([]);
+    expect(await noSession(page)).toEqual(IDLE);
+    await singlePlayWorks(page);
+    expect(errors).toEqual([]);
+  });
+
+  // review fix (low): a 403 that is the Origin refused is no business of the Full game
+  test("a 403 from POST /rooms that is not needFull says 'something went wrong', not 'needs the Full game'", async ({ page }) => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+    await page.route(/127\.0\.0\.1:59999\/rooms/, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ status: 403, headers: cors, contentType: "application/json", body: JSON.stringify({ error: "originRefused" }) })));
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online"); await frames(page);
+    await click(page, "online:create");
+    await waitView(page, "error");
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    expect(await hudText(page, "online:error")).toBe(words.other);
+    expect(words.other).not.toBe(words.needFull);
+    await click(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+  });
+
+  // review fix (low): only the owner sends his map after a result
+  for (const owner of [true, false]) {
+    test(`after a result ${owner ? "the owner sends his map" : "a guest does not"}`, async ({ page }) => {
+      let sock = null, mock = null;
+      mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), BOT, BOT, BOT], slot: owner ? 0 : 1, owner: 0, onHello: ws => { sock = ws; ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: owner ? 0 : 1 })); ws.send(JSON.stringify(mock.state())); } });
+      await setUrl(page, MOCK);
+      await openGame(page);
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await waitView(page, "lobby");
+      await expect.poll(() => mock.sent.some(m => m.type === "ping")).toBe(true);
+      const before = mock.sent.filter(m => m.type === "setProgress").length;
+      sock.send(JSON.stringify({ type: "result", slot: owner ? 0 : 1, win: false, world: "park", n: 1, time: 5, nobodyOut: true, fast: false, stats: { hugs: 0, playerHugs: 0, rests: 0, starCoins: 0 }, mine: { hugs: 0 } }));
+      await page.waitForFunction(() => window.__bb.online.result !== null, null, { timeout: 20000 });
+      await page.waitForTimeout(500);
+      expect(mock.sent.filter(m => m.type === "setProgress").length - before).toBe(owner ? 1 : 0);
+    });
+  }
+
   test("every refusal of the Room has its own words and Back to menu: wrong code, full, locked, closed, too many tries, needs the Full game", async ({ page }) => {
     await setUrl(page, MOCK);
     await openGame(page);
@@ -709,7 +819,9 @@ test.describe("errors and offline", () => {
 
 // ---------- the real Worker ----------
 test.describe("against the real Worker (wrangler dev --local)", () => {
-  test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
+  // on CI a missing wrangler is a red, never a skip (beforeAll's startServer throws "online/node_modules is missing"; the workflow installs wrangler in every shard that lists one of these tests);
+  // on a laptop it is a skip with the reason
+  if (!process.env.CI) test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
   test.describe.configure({ mode: "serial" });
   let server;
   test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)

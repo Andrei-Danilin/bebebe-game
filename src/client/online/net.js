@@ -22,14 +22,17 @@ const PING_EVERY = 4;                          // s between pings of the badge
 export const net = {
   status: "idle", error: /** @type {string | null} */ (null), server: "", code: /** @type {string | null} */ (null), slot: -1,
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
-  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0
+  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0,
+  awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
-export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null) };
+export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
+  notice: /** @type {null | ((code: string) => void)} */ (null) };   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
 let welcomed = false;   // this connection got its welcome (the hello was accepted)
+let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
 // ---------- which server ----------
 // ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod before SPEC-014
@@ -82,14 +85,18 @@ const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", 
 
 function onMessage(m) {
   switch (m.type) {
-    case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; afterWelcome(); break;
+    case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
     case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner !== net.slot) progressSent = false; break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
-    case "result": net.result = m; if (hooks.result) hooks.result(m); send(progressMsg()); break;   // the owner's map after every result (step 5 applies the reward first)
+    case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
     case "removed": net.removed = true; net.state = null; net.status = "error"; net.error = null; intent = "closed"; token = null; stopTimers(); break;
     case "updateRequired": fail("updateRequired"); break;
-    case "error": if (FATAL.has(m.code)) fail(m.code); else net.notice = m.code; break;
+    case "error":
+      if (m.code === "rateLimited" && token) { net.attempts++; net.notice = m.code; }   // busy while we reconnect: one more backoff step, not the end of the session
+      else if (FATAL.has(m.code)) fail(m.code);
+      else { net.notice = m.code; if (hooks.notice) hooks.notice(m.code); }
+      break;
     default: break;
   }
 }
@@ -107,6 +114,7 @@ function startPing() {
   send({ type: "ping", t: Date.now() });
 }
 function open(code) {
+  if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) { /* closed */ } }   // never two sockets of one session
   const srv = serverChoice();
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
@@ -138,7 +146,8 @@ function closed() {
 function fresh() {
   stopTimers();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0 });
+  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
+  gen++;
   token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; welcomed = false;
 }
 // a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once
@@ -153,19 +162,20 @@ export function joinRoom(code) {
 // a new room: POST /rooms with what the hello says about us (the Full game, AC 7), then the socket with the one-time owner key
 export async function createRoom() {
   fresh();
+  const mine = gen;                                  // an answer that comes after we left (or started another room) is not ours any more
   net.status = "connecting";
   const srv = serverChoice();
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let res;
   try { res = await fetch(`${srv.http}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(helloFields()) }); }
-  catch (e) { if (net.status === "connecting") fail("unreachable"); return; }
-  if (net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
-  if (res.status === 403) { fail("needFull"); return; }
+  catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
+  if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
+  if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game
   if (res.status === 429) { fail("rateLimited"); return; }
   const body = res.ok ? await res.json().catch(() => null) : null;
   if (!body || typeof body.code !== "string") { fail("other"); return; }
-  if (net.status !== "connecting" || intent !== "open") return;
+  if (mine !== gen || net.status !== "connecting" || intent !== "open") return;
   ownerKey = typeof body.ownerKey === "string" ? body.ownerKey : null;
   net.code = body.code;
   open(body.code);

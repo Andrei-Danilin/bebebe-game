@@ -79,18 +79,20 @@ export function syncStock() {
 }
 let unlockDue = false;   // a level opened with the last win: the map's `unlock` sound is due (showOpenedWorld)
 const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });
+// the world change a win brings (computeReward's `world`: the level's stars, the next level): into the save, never lowering what is there — the one place a single game and an online result both use
+function applyWorldGain(w) {
+  const wp = progress.worlds[w.name];
+  if (w.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
+  wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);
+  progress.lastWorld = w.name;
+}
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
 // line (each saved, as before); → the reward the win screen shows, or null (a practice game pays nothing)
 function payLevel(result) {
   G.rewardDue = false;
   if (G.tutorialGame) return null;                          // SPEC-029: тренировка не платит и ничего не открывает
   const c = computeReward(progress, result, entitlement());
-  if (c.world) {
-    const wp = progress.worlds[c.world.name];
-    if (c.world.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
-    wp.stars[c.world.n] = c.world.stars; wp.won[c.world.n] = true; wp.unlocked = c.world.unlocked;
-    progress.lastWorld = c.world.name;
-  }
+  if (c.world) applyWorldGain(c.world);
   for (const ln of c.lines) { addCoins(ln.reason, ln.amount); saveProgress(); }
   return c.reward;
 }
@@ -449,13 +451,7 @@ export function openOnlineLevel(game) {
 export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("online"); }
 // the result of an online level for this kid (online/sim.js resultOf): the coin lines into his save, and for the owner the world's stars and the next level (m.gain)
 export function applyOnlineResult(m) {
-  if (m.gain) {
-    const wp = progress.worlds[m.gain.name];
-    if (m.gain.unlocked > wp.unlocked) unlockDue = true;
-    wp.stars[m.gain.n] = Math.max(wp.stars[m.gain.n] || 0, m.gain.stars); wp.won[m.gain.n] = true; wp.unlocked = Math.max(wp.unlocked, m.gain.unlocked);
-    progress.lastWorld = m.gain.name;
-    saveProgress();
-  }
+  if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
   for (const ln of m.lines || []) { addCoins(ln.reason, ln.amount); saveProgress(); }
   if (m.owner) noteOpenedWorld(m.reward);
 }

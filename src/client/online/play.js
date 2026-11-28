@@ -36,7 +36,6 @@ export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, ste
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
 export const onlinePlaying = () => play.active;
-let awaitLobby = false;   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again
 
 // ---------- start and end ----------
 export function startOnlinePlay() {
@@ -74,7 +73,7 @@ export function backToRoom() {
 export function onlineTick() {
   if (!net.state && !play.active) return;
   const phase = net.state ? net.state.phase : "lobby";
-  if (awaitLobby) { if (phase !== "play") awaitLobby = false; else return; }
+  if (net.awaitLobby) { if (phase !== "play") net.awaitLobby = false; else return; }
   if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
   else if (play.active && (net.error || net.removed || net.status === "idle" || phase !== "play")) endOnlinePlay();
 }
@@ -95,7 +94,7 @@ function onSnapshot(m) {
 function onResult(m) {
   if (!play.active && !ui.onlinePlay) return;
   stopPlay();
-  awaitLobby = true;
+  net.awaitLobby = true;
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to the room"
   applyOnlineResult(m);
   setLastReward(m.reward ?? null);
