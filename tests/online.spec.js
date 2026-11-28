@@ -513,6 +513,57 @@ test.describe("the online result screen on a phone, 667×375", () => {
   }
 });
 
+// ---------- review fix H3: this device's hero, not littles[0] ----------
+// a snapshot as the Room sends it (online/sim.js → core/snapshot.js), five kids; `mine` overrides the fields of the kid at `slot`
+const snapLittle = (i, extra = {}) => ({ i, x: 120 + i * 40, y: 220, d: 0, st: "ok", k: 0, mv: 0, sp: 0, w: 0, dn: 0, rs: 0, dz: 0, ha: 0, iv: 0, fx: [0, 0, 0], ks: 0, kt: 0, gc: 0, ...extra });
+const snapshotOf = (tick, kids, events = []) => ({ type: "snapshot", tick, ackSeq: 0, littles: kids, big: { x: 700, y: 500, d: 0, hp: 3, mhp: 3, st: "patrol", mv: 0, w: 0, stun: 0, slip: 0, sk: 0, bl: 0, kd: 0, fl: 0 },
+  items: [], stars: [], kisses: [], shots: [], hud: { t: 5, hugs: 0, hp: 3, mhp: 3, ph: "play" }, events });
+test.describe("the online level on a phone, 667×375: the buttons are for this device's hero", () => {
+  test.use(PHONE_CTX);
+  test("a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown", async ({ page }) => {
+    test.setTimeout(120_000);
+    await setUrl(page, MOCK);
+    const errors = await openGame(page, { query: "?phone=1", quality: "low" });
+    const slots = [human(0, 0), human(1, 1), human(2, 2), BOT, BOT];
+    const sent = [];
+    let sock = null;
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+      sock = ws;
+      ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        sent.push(m);
+        if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 2 })); ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "play", locked: false, map: null, slots })); }
+        else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
+      });
+    });
+    await page.evaluate(() => { window.__bb.progress.inv.kisses = 0; window.__bb.progress.inv.rescues = 0; });   // the save has no kisses and no kits: the kid's own stock is the Room's
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+    // the Room's picture: kid 2 (this device's hero) lies with 2 kits; kid 0 stands with kisses; a hint for kid 0; a spent kiss of kid 2 (the save has none)
+    let tick = 1;
+    const push = events => { sock.send(JSON.stringify(snapshotOf(tick++, [snapLittle(0, { ks: 3 }), snapLittle(1), snapLittle(2, { st: "down", dn: 20, kt: 2, ks: 0 }), snapLittle(3), snapLittle(4)], events))); };
+    push([{ type: "hint", kind: "kit", slot: "p1" }, { type: "game", e: { type: "spent", slot: "p3", kind: "kiss" } }, { type: "game", e: { type: "spent", slot: "p1", kind: "kiss" } }]);
+    for (let i = 0; i < 6; i++) { await page.waitForTimeout(120); push([]); }
+    await buttonDrawn(page, "kit:2");
+    const d = await page.evaluate(() => ({ ids: window.__bb.buttonRects.map(b => b.id), kits: window.__bb.littles[2].kits, state: window.__bb.littles[2].state, inv: window.__bb.progress.inv.kisses, hint: !!window.__bb.kitHint }));
+    expect(d.state).toBe("down");
+    expect(d.kits, "the hero's own kits from the snapshot").toBe(2);
+    expect(d.ids, "the 🩹 button of THIS device's hero (slot 2), not of littles[0]").toContain("kit:2");
+    expect(d.ids).not.toContain("kit:0");
+    expect(d.hint, "the hint for kid 0 (p1) is not shown on this device").toBe(false);
+    expect(d.inv, "a spent kiss never takes the save below 0 (and only this kid's events are applied)").toBe(0);
+    // the press reaches the Room: the next input message carries kit
+    await page.evaluate(() => window.__bb.tapButton("kit:2"));
+    await expect.poll(() => sent.some(m => m.type === "input" && m.kit === true), { timeout: 20000, message: "an input message with kit: true" }).toBe(true);
+    // the hero stands up on the Room's word: the kiss button takes the place (kisses come from his own stock, 0: none)
+    for (let i = 0; i < 4; i++) { sock.send(JSON.stringify(snapshotOf(tick++, [snapLittle(0), snapLittle(1), snapLittle(2, { ks: 4 }), snapLittle(3), snapLittle(4)]))); await page.waitForTimeout(120); }
+    await buttonDrawn(page, "kiss:2");
+    expect(await page.evaluate(() => window.__bb.buttonRects.some(b => b.id === "kit:2"))).toBe(false);
+    expect(errors).toEqual([]);
+  });
+});
+
 // ---------- AC 16: errors and offline — each a clear screen with Back to menu, and single play is untouched ----------
 // nothing of an online session is left on the page: no room, no token, no level, no error, and (given a moment) no ping
 const noSession = page => page.evaluate(() => { const o = window.__bb.online; return { status: o.status, error: o.error, hasToken: o.hasToken, state: o.state, active: o.play.active, removed: o.removed }; });

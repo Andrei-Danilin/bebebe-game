@@ -56,6 +56,11 @@ export function setMode(v) {
 export function setLastReward(v) { return (lastReward = v); }
 // a kiss or a kit needs the play screen too (pause: the client does not step the game, and the buttons do nothing)
 export const canKitNow = l => mode === "play" && canUseKit(l);
+// the Little Ones THIS DEVICE plays (SPEC-013 H3): online, his one hero (the view game's slot — the other kids are drawn from the Room); otherwise the first G.players kids. The buttons, badges
+// and hints of the HUD read the kid they are for from here — never littles[0]
+export const myHeroes = () => (ui.onlinePlay && ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : G.littles.slice(0, G.players));
+// the charges of the glove a kid holds: online each kid's own count (the Room's, in the snapshot), else the save's
+export const gloveLeft = (l, g) => (ui.onlinePlay ? l.gloveCharges : progress.inv[g]);
 // SPEC-012 AC 3: the 💋 / 🩹 keys and buttons press the player's input slot; the next step fires them (at its start)
 const press = (pi, k) => { if (ui.onlinePress) { if (mode === "play") ui.onlinePress(k); return; } const l = G.littles[pi];   // SPEC-013: online, the Room decides what a press does
    if (mode !== "play" || !l || l.kind !== "player") return; (G.inputs[l.slot] || (G.inputs[l.slot] = newInput()))[k] = true; };
@@ -70,7 +75,7 @@ export function syncStock() {
   if (!G || !G.stock || G.tutorialGame) return;
   const s = G.stock, inv = progress.inv;
   s.kisses = inv.kisses; s.kits = inv.rescues; s.gloves.mittens = inv.mittens; s.gloves.mega = inv.mega;
-  for (const l of G.littles) if (l.kind === "player") l.glove = progress.equip[l.id] ?? "none";
+  for (const l of G.littles) if (l.kind === "player") l.glove = progress.equip[ui.onlinePlay ? 0 : l.id] ?? "none";   // online the one hero is slot k but wears HIS glove (equip[0])
 }
 let unlockDue = false;   // a level opened with the last win: the map's `unlock` sound is due (showOpenedWorld)
 const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });

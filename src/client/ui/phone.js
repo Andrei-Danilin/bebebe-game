@@ -2,7 +2,6 @@
 // out of index.html in Phase C).
 
 import { pauseGame } from "../flow.js";
-import { progress } from "../../core/economy.js";
 import { L } from "../../i18n.js";
 import { ITEM_ART } from "../art.js";
 import { LOOK } from "../look.js";
@@ -17,8 +16,8 @@ import { drawEdgeArrows, drawMinimap } from "./minimap.js";
 import { fitText, fz, labelFit, lastFit, noteText, scaledW } from "./text.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
-import { canKitNow } from "../flow.js";
-import { gameInv, gloveOf } from "../../core/rules.js";
+import { canKitNow, gloveLeft, myHeroes } from "../flow.js";
+import { gloveOf, invOf } from "../../core/rules.js";
 import { textW } from "./measure.js";
 
 // верхняя полоса телефона: слева имя Большого и сердечки, дальше уровень/время, пауза, «во весь экран»;
@@ -73,16 +72,17 @@ export function drawHUDPhone(t) {
     noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint));
   });
   // внизу справа: 💋 (или 🩹, пока герой лежит, хромает домой или отдыхает — SPEC-007) и рукавицы рядом
-  const kitOn = canKitNow(G.littles[0]), kissOn = mode === "play" && !kitOn && gameInv().kisses > 0;
-  if (kitOn) kitButton(0, t); else if (kissOn) kissButton(0);
-  if (mode === "play") tiptoeButton(0, t);               // SPEC-032 AC 1: 👣 левее 💋 (его место — и когда 💋 нет)
-  const gl = gloveOf(0), gh = cpx(44), gEach = cpx(80);
+  const hero = myHeroes()[0], pi = hero ? hero.id : 0;   // SPEC-013 H3: online the one hero is not littles[0]
+  const kitOn = !!hero && canKitNow(hero), kissOn = !!hero && mode === "play" && !kitOn && invOf(hero).kisses > 0;
+  if (kitOn) kitButton(pi, t); else if (kissOn) kissButton(pi);
+  if (mode === "play") tiptoeButton(pi, t);               // SPEC-032 AC 1: 👣 левее 💋 (его место — и когда 💋 нет)
+  const gl = hero ? gloveOf(pi) : null, gh = cpx(44), gEach = cpx(80);
   let rightEdge = mode === "play" ? tiptoeBtnRect(0).x - gap : UW - m;
   if (gl) {
     const gx0 = rightEdge - gEach, gy0 = UH - m - gh;
     plate("gloves", gx0, gy0, gEach, gh);
     drawArtFit(ITEM_ART[gl], gx0 + cpx(22), gy0 + gh / 2, cpx(36)) || drawMitten(gx0 + cpx(22), gy0 + gh / 2, cpx(28), gl);
-    noteText("main", fitText("×" + progress.inv[gl], gx0 + cpx(54), gy0 + gh / 2 + 1, main, gEach - cpx(40), "center", OUT, 900, main));
+    noteText("main", fitText("×" + gloveLeft(hero, gl), gx0 + cpx(54), gy0 + gh / 2 + 1, main, gEach - cpx(40), "center", OUT, 900, main));
     rightEdge = gx0 - gap;
   }
   drawSticks();

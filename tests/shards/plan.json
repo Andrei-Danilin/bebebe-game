@@ -13,7 +13,7 @@
    ["audio.spec.js"],
    ["lifecycle.spec.js"],
    ["menus.spec.js"],
-   ["storyfit.spec.js"]
+   ["music.spec.js"]
   ],
   [
    ["balance.spec.js"],
@@ -66,13 +66,13 @@
    ["phone.spec.js","tablet","an iPad-sized touch screen is not a phone"],
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["quality.spec.js"],
-   ["worlditems.spec.js"]
+   ["switches.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
-   ["music.spec.js"],
    ["perf.spec.js"],
-   ["smoke.spec.js"]
+   ["smoke.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
    ["fixedstep.spec.js"],
@@ -93,15 +93,15 @@
   [
    ["art.spec.js"],
    ["noflash.spec.js"],
-   ["online.spec.js"],
-   ["switches.spec.js"]
+   ["storyfit.spec.js"],
+   ["tutorial.spec.js"]
   ],
   [
    ["input-safety.spec.js"],
    ["invariants.spec.js"],
    ["music-resilience.spec.js"],
-   ["pwa.spec.js"],
-   ["tutorial.spec.js"]
+   ["online.spec.js"],
+   ["pwa.spec.js"]
   ],
   [
    ["assets.spec.js"],

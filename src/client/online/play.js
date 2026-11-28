@@ -42,7 +42,7 @@ let awaitLobby = false;   // a result came: the Room says "lobby" right after it
 export function startOnlinePlay() {
   const st = net.state, me = net.slot;
   if (!st || me < 0) return;
-  const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? s.look : botOutfit(i)), glove: "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
+  const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? s.look : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
   slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: BIG_SKINS[DAD_SKIN] }));
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true });
   const hero = game.littles[me];
@@ -53,7 +53,7 @@ export function startOnlinePlay() {
   resetInterp();
   hooks.snapshot = onSnapshot;
   hooks.result = onResult;
-  ui.onlinePlay = true; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
+  ui.onlinePlay = true; ui.onlineSlot = me; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
   ui.onlineDone = backToRoom; ui.onlineStop = endOnlinePlay;
   openOnlineLevel(game);
 }
@@ -61,7 +61,7 @@ export function startOnlinePlay() {
 function stopPlay() {
   play.active = false; play.game = null; play.hero = null; play.pending = null;
   hooks.snapshot = null; hooks.result = null;
-  ui.onlinePlay = false; ui.onlinePress = null;
+  ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
 }
 export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
 // "Back to the room" on the result screen
@@ -88,6 +88,7 @@ function onSnapshot(m) {
   if (!g.fx) return;
   for (const e of m.events) {
     if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
+    else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
   }
 }
