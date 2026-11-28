@@ -23,8 +23,13 @@ const screen = async page => { await frames(page); await drawnOnline(page); retu
 const buttonDrawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 });
 // (a rect appears when the frame that draws it has run: wait for it, not for the state that makes it appear)
 const hudText = async (page, id) => {
-  await page.waitForFunction(i => window.__bb.hudRects.some(r => r.id === i), id, { timeout: 30000 });
-  return (await screen(page)).hud.find(h => h.id === id)?.text;
+  await page.waitForFunction(i => window.__bb.hudRects.some(r => r.id === i), id, { timeout: 30000 }).catch(async e => {
+    const o = await page.evaluate(() => ({ status: window.__bb.online.status, view: window.__bb.online.view, rects: window.__bb.hudRects.map(r => r.id) })).catch(() => null);
+    throw new Error(`hudText: "${id}" was never drawn within 30 s (online: ${JSON.stringify(o)}): ${e.message}`);
+  });
+  const text = (await screen(page)).hud.find(h => h.id === id)?.text;
+  if (text === undefined) throw new Error(`hudText: "${id}" was drawn but is gone now (the screen changed between the two looks)`);
+  return text;
 };
 // a real pointer click on a button of the screen (by id)
 async function click(page, id) {
@@ -252,7 +257,11 @@ test.describe("the lobby and the messages a client sends", () => {
 
   test("a dropped connection: 'Reconnecting…' on the screen, the same token with the next hello (1 s backoff); the lobby comes back", async ({ page }) => {
     const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
-    const mock = await mockServer(page, { slots, slot: 1, owner: 0 });
+    // the reconnect's welcome is held until the test has seen the banner on the screen (on a slow software-GL page the 1 s backoff would otherwise win the race against the frame that draws it)
+    let helloCount = 0, release = () => {}, mock = null;
+    const held = new Promise(r => { release = r; });
+    const welcome = ws => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify(mock.state())); };
+    mock = await mockServer(page, { slots, slot: 1, owner: 0, onHello: (ws) => { if (++helloCount === 1) welcome(ws); else held.then(() => welcome(ws)); } });
     await setUrl(page, MOCK);
     await openGame(page);
     await tap(page, "home:online");
@@ -263,6 +272,8 @@ test.describe("the lobby and the messages a client sends", () => {
     await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
     expect(await hudText(page, "online:banner")).toContain("Reconnecting…");
     expect(await online(page).then(o => o.view), "the lobby stays on screen").toBe("lobby");
+    expect(await page.evaluate(() => window.__bb.online.status), "still reconnecting: the welcome is held").toBe("reconnecting");
+    release();
     await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 10000 });
     expect(mock.sockets.length).toBe(n + 1);
     const hellos = mock.sent.filter(m => m.type === "hello");
