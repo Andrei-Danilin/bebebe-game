@@ -653,6 +653,8 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
     try {
       await setUrl(a, server.ws);
       const errors = await openGame(a, { quality: "low", query: "?lag=150" });
+      // a slow device: the page runs at a quarter of its speed, its frames come late and its steps in bursts (CI's software renderer did this on its own and found the Room holding a stale stick)
+      await (await ctx.newCDPSession(a)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
       expect(await online(a).then(o => o.lag)).toBe(150);
       await tap(a, "home:online"); await frames(a);
       await click(a, "online:create");

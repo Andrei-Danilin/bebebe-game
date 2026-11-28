@@ -16,7 +16,8 @@ const calm = g => Object.assign(g.big, { x: 900, y: 600, state: "look", timer: 9
 // the client's own walking: a direction that changes every second (the stick is a unit vector or short)
 const walk = k => { const a = Math.floor(k / 60) * 1.3, m = k % 180 < 150 ? 1 : 0.4; return { mx: Math.cos(a) * m, my: Math.sin(a) * m, tiptoe: false }; };
 
-function run({ lagMs, jitterMs = 0, seconds = 10, warm = 1 }) {
+// frameEvery: the client draws a frame every that many game steps (1 = 60 fps; 6 = a frame every 100 ms; 15 = every 250 ms, as a slow phone or a software renderer): its steps come in bursts
+function run({ lagMs, jitterMs = 0, seconds = 10, warm = 1, events = {}, frameEvery = 1 }) {
   const lobby = { world: "park", n: 1, slots: [human(0), null, null, null, null] };
   const server = makeGame(lobby, { seed: 5 });
   calm(server);
@@ -28,32 +29,41 @@ function run({ lagMs, jitterMs = 0, seconds = 10, warm = 1 }) {
   const q = new InputQueue(), toServer = [], toClient = [];
   let seed = 7;
   const jit = () => (jitterMs ? ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * jitterMs : 0);
-  const errors = [];
-  let cur = walk(0);
+  const errors = [], log = [];
+  let cur = walk(0), pending = null;
   for (let step = 1; step <= seconds * 60; step++) {
     const t = step * DT * 1000;
-    // the client: one step, a message every INPUT_STEPS steps
-    const k = predictor.n + 1;
-    if ((k - 1) % CFG.ONLINE.INPUT_STEPS === 0) cur = walk(k);
-    predictStep(view, hero, cur);
-    if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) toServer.push({ at: t + lagMs + jit(), m: { seq: predictor.n, ...cur, kiss: false, kit: false } });
+    if (events[step]) events[step](server);   // the Room moves the kid on its own (a push, a rescue to the house)
+    // the client: on a frame, the steps that came due (a burst when frames are slow); a message every INPUT_STEPS steps
+    const frame = step % frameEvery === 0;
+    for (let s = 0; frame && s < frameEvery; s++) {
+      const k = predictor.n + 1;
+      if ((k - 1) % CFG.ONLINE.INPUT_STEPS === 0) cur = walk(k);
+      predictStep(view, hero, cur);
+      if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) toServer.push({ at: t + lagMs + jit(), m: { seq: predictor.n, ...cur, kiss: false, kit: false } });
+    }
     // the Room: what arrived, one input into the game step, the step, a snapshot every third step
-    for (let i = toServer.length - 1; i >= 0; i--) if (toServer[i].at <= t) { q.push(toServer[i].m); toServer.splice(i, 1); }
-    toServer.sort((a, b) => a.at - b.at);
+    toServer.sort((a, b) => a.at - b.at || a.m.seq - b.m.seq);   // in order, as a socket delivers them
+    while (toServer.length && toServer[0].at <= t) q.push(toServer.shift().m);
     applyControls(server, 0, q.next());
     stepGame(server);
     if (step % 3 === 0) { const d = drainEvents(server), s = snapshotOf(server, step, d.events); toClient.push({ at: t + lagMs + jit(), s: { ...s, ackSeq: q.consumed } }); }
-    // the client: the snapshots that arrived
+    // the client: a frame takes the newest snapshot that arrived (the ones before it are dropped, as play.js does)
     toClient.sort((a, b) => a.at - b.at);
-    while (toClient.length && toClient[0].at <= t) {
-      const { s } = toClient.shift(), me = s.littles[0];
+    let newest = null;
+    while (toClient.length && toClient[0].at <= t) newest = toClient.shift().s;
+    if (newest) pending = newest;
+    if (frame && pending) {
+      const me = pending.littles[0];
       hero.state = me.st;
-      const e = reconcile(view, hero, { x: me.x, y: me.y }, s.ackSeq);
+      const e = reconcile(view, hero, { x: me.x, y: me.y }, pending.ackSeq);
+      pending = null;
       if (t / 1000 > warm) errors.push(e);
-      shownPosition(DT);
+      log.push({ step, err: e, jumps: predictor.jumps, off: Math.hypot(predictor.off.x, predictor.off.y) });
     }
+    if (frame) shownPosition(DT * frameEvery);
   }
-  return { errors, hero, server: sp, predictor };
+  return { errors, hero, server: sp, predictor, log };
 }
 
 test("with 150 ms lag the own hero moves without jumps: the error after each reconciliation stays under 8 logic px over 10 s", tc => {
@@ -123,4 +133,33 @@ test("interpolation: the others are drawn INTERP_MS behind, between the two snap
   assert.deepEqual(moved.map(o => [o.id, o.x, o.y]), [[1, 2.5, 5], [2, 5, 5]], "a thing in both moves; one only in the older stays while k < 0.5; a new one waits");
   const later = lerpList([{ id: 2, x: 5, y: 5 }], [{ id: 3, x: 1, y: 1 }], 0.75);
   assert.deepEqual(later.map(o => o.id), [3]);
+});
+
+test("a rescue or a Dad push that moves the kid on the Room: a far move (sent home) is a jump — the screen snaps, nothing is eased across the map; a small one is eased and never a jump", () => {
+  // the Room carries him 300 px away at 5 s (a rescue to the house, the level's start): one jump, and right after it nothing is left to ease
+  const far = run({ lagMs: 150, events: { 300: s => { s.littles[0].x = Math.min(900, s.littles[0].x + 300); s.littles[0].y = 40; } } });
+  const jumped = far.log.filter((e, i) => e.jumps > (far.log[i - 1]?.jumps ?? 0));
+  assert.equal(far.predictor.jumps, 1, "exactly one jump");
+  assert.equal(jumped.length, 1);
+  assert.ok(jumped[0].err > CFG.ONLINE.TELEPORT_PX, "the error at the jump was " + jumped[0].err.toFixed(0) + " px");
+  assert.equal(jumped[0].off, 0, "a jump leaves no offset: the hero is drawn where the Room has him at once");
+  // a push: Dad's knock-back moves him about 50 px (under TELEPORT_PX): eased, the offset shrinks over the next snapshots, no jump
+  const push = run({ lagMs: 150, events: { 300: s => { s.littles[0].x += 40; s.littles[0].y += 30; } } });
+  assert.equal(push.predictor.jumps, 0);
+  const at = push.log.findIndex(e => e.err > 20);
+  assert.ok(at >= 0, "the correction was seen");
+  assert.ok(push.log[at].off > 20, "first kept as an offset");
+  assert.ok(push.log[at + 12].off < push.log[at].off * 0.2, "and gone a quarter of a second later");
+});
+
+test("slow frames do not make the prediction wrong: a frame every 100 ms and every 250 ms (bursts of steps, one snapshot taken per frame) keep the error under 8 px", () => {
+  for (const frameEvery of [6, 15]) {
+    for (const lagMs of [0, 150]) {
+      const r = run({ lagMs, frameEvery, seconds: 12 });
+      const max = Math.max(...r.errors);
+      assert.ok(r.errors.length > 10, `${r.errors.length} reconciles`);
+      assert.ok(max < 8, `frames every ${frameEvery * 16.7} ms, lag ${lagMs}: the largest error is ${max.toFixed(2)} px`);
+      assert.equal(r.predictor.jumps, 0);
+    }
+  }
 });

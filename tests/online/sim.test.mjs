@@ -56,16 +56,18 @@ test("InputQueue: a message covers the steps up to its seq; one step each in ord
   const got = [q.next(), q.next(), q.next()];
   assert.deepEqual(got.map(x => [x.mx, x.kiss]), [[1, true], [1, false], [-1, false]], "the press is on the first step of its entry only");
   assert.equal(q.consumed, 3, "consumed = the ackSeq");
-  for (let i = 0; i < 6; i++) assert.equal(q.next().mx, -1, "an empty queue holds the last stick for a moment");
-  assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false }, "then the kid stops");
-  assert.equal(q.consumed, 3, "the held steps are not acknowledged");
-  // a burst: more than INPUT_MAX_QUEUE steps waiting — the oldest are dropped and count as consumed
+  for (let i = 0; i < 6; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false }, "an empty queue: the kid stands (a stick held past the client's steps is movement it cannot replay)");
+  assert.equal(q.consumed, 3, "the steps with nothing to play are not acknowledged");
+  // a burst of up to half a second is kept whole (a slow client sends its steps together); beyond INPUT_MAX_QUEUE the oldest are dropped and count as consumed
+  const kept = new InputQueue();
+  for (let s = 1; s <= 24; s++) kept.push(m(s));
+  assert.equal(kept.consumed, 0, "24 steps waiting: nothing is shed");
   const b = new InputQueue();
-  for (let s = 1; s <= 30; s++) b.push(m(s));
-  assert.ok(b.consumed >= 17, "the oldest were shed: " + b.consumed);
+  for (let s = 1; s <= 60; s++) b.push(m(s));
+  assert.ok(b.consumed >= 30, "the oldest were shed: " + b.consumed);
   const first = b.next();
   assert.equal(first.mx, 1);
-  assert.equal(b.consumed + b.q.reduce((x, e) => x + e.n, 0) + b.rem, 30, "consumed + still waiting = all 30 steps");
+  assert.equal(b.consumed + b.q.reduce((x, e) => x + e.n, 0) + b.rem, 60, "consumed + still waiting = all 60 steps");
   // a long silence: only INPUT_MAX_STEPS are played, the rest counts as passed
   const s = new InputQueue();
   s.push(m(100));

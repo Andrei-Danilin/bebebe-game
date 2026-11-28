@@ -32,11 +32,12 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // the inputs of one kid (SPEC-013 step 5): a message `input` carries the stick and the presses of the client's steps up to its `seq` — seq counts the kid's
 // steps since the level began, so a message covers (the last seq .. seq] steps (1 when it comes every step, 2 at 30 messages a second). The Room plays them back one
 // per game step, in order, so the server walks the kid exactly as the client predicted he would (the client replays the steps after `consumed`, the ackSeq of the
-// snapshot). A queue longer than MAX_QUEUE steps (a network burst) drops its oldest steps (they count as consumed); an empty queue holds the last stick for
-// HOLD_STEPS steps, then stops the kid (a client that went quiet does not walk on).
-export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 12, INPUT_HOLD_STEPS = 6;
+// snapshot). So the Room moves the kid by acknowledged steps ONLY: when the queue runs dry (a client with slow frames sends its steps in bursts) he stands still — a stick
+// held on the Room past what the client has stepped would be movement the client cannot replay (a 250 ms frame gap made a 30 px error: SPEC-013 step 6). A queue longer than
+// MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
+export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor() { this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; }
+  constructor() { this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; }
   /** @param {{ seq: number, mx: number, my: number, kiss: boolean, kit: boolean, tiptoe: boolean }} m → false: stale (a seq not beyond the last) */
   push(m) {
     const n = m.seq - this.last;
@@ -53,13 +54,12 @@ export class InputQueue {
   next() {
     if (this.rem === 0) { const e = this.q.shift(); if (e) { this.cur = e; this.rem = e.n; this.first = true; } }
     if (this.rem > 0) {
-      this.rem--; this.consumed++; this.starved = 0;
+      this.rem--; this.consumed++;
       const e = this.cur, out = { mx: e.mx, my: e.my, tiptoe: e.tiptoe, kiss: this.first && e.kiss, kit: this.first && e.kit };
       this.first = false;
       return out;
     }
-    if (this.cur && this.starved++ < INPUT_HOLD_STEPS) return { mx: this.cur.mx, my: this.cur.my, tiptoe: this.cur.tiptoe, kiss: false, kit: false };
-    return this.cur ? { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false } : null;
+    return this.cur ? { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false } : null;   // nothing to play: he stands (never walks on a stale stick)
   }
 }
 // one step's controls into the kid's input slot: the stick as given, the 💋 / 🩹 presses stay set until the step consumes them
