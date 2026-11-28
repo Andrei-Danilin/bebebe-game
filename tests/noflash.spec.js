@@ -155,8 +155,10 @@ test.describe("a picture that is slow, late or gone", () => {
     expect(first, "the card was drawn").toBeTruthy();
     // (a frame has to fall into the wait to see the picture missing: when software frames are longer than the wait, none does)
     if (r.gap < r.wait) expect(first.late, "drawn when the wait ran out, with the picture missing").toBe(true);
-    expect(first.t - r.t0, "after ART_WAIT, not before and not much after").toBeGreaterThanOrEqual(r.wait - 50);
-    expect(first.t - r.t0).toBeLessThanOrEqual(r.wait + 2 * r.gap + 200);   // (+ the frames: a software-GL frame can take a second)
+    // the wait runs from the first frame that held the old screen (the game takes the time of its frames, not of this test's clock: a frame's own timestamp can lie before t0 by a long software frame)
+    const held0 = r.log.find(f => f.held), from = held0 ? held0.t : r.t0;
+    expect(first.t - from, "after ART_WAIT, not before and not much after").toBeGreaterThanOrEqual(r.wait - 50);
+    expect(first.t - from).toBeLessThanOrEqual(r.wait + 2 * r.gap + 200);   // (+ the frames: a software-GL frame can take a second)
     expect(r.log.filter(f => f.held).length, "the old screen stayed on meanwhile").toBeGreaterThan(0);
     expect(r.art, "the picture came").toBe("image");
     const fades = r.log.filter(f => !f.held && f.screen === "scene:tutorial_intro:0" && f.missing.length === 0).map(f => f.fade);
