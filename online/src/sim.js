@@ -37,7 +37,7 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
 export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor() { this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; }
+  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; }
   /** @param {{ seq: number, mx: number, my: number, kiss: boolean, kit: boolean, tiptoe: boolean }} m → false: stale (a seq not beyond the last) */
   push(m) {
     const n = m.seq - this.last;
@@ -47,7 +47,7 @@ export class InputQueue {
     this.last = m.seq;
     this.q.push({ mx: m.mx, my: m.my, tiptoe: m.tiptoe, kiss: m.kiss, kit: m.kit, n: steps });
     let queued = this.q.reduce((x, e) => x + e.n, 0) + this.rem;
-    while (queued > INPUT_MAX_QUEUE && this.q.length > 1) { const e = this.q.shift(); this.consumed += e.n; queued -= e.n; }
+    while (queued > this.max && this.q.length > 1) { const e = this.q.shift(); this.consumed += e.n; queued -= e.n; }
     return true;
   }
   /** the controls for the next game step: { mx, my, tiptoe, kiss, kit } or null (nothing to apply: stopped) */
@@ -176,6 +176,15 @@ export function levelOpen(map, world, n, entitlement = FULL) {
 
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs and stars[i] star pickups for kid i — so a test can check the
 // rewards without playing a level
+// tests only (TEST_HOOKS, the message _calm): a world that does nothing to the kid in `slot` — no items to pick up, the other kids at rest, Dad stunned for good — so a test can measure what the
+// client predicts against what the Room plays without the Room's own pushes and contacts (those are corrections the client cannot know of, by design)
+export function calmWorld(game, slot) {
+  withGame(game, () => {
+    game.items = []; game.itemCd = 1e9;
+    game.littles.forEach((l, i) => { if (i !== slot) { l.state = "rest"; l.restTimer = 1e9; l.moving = false; } });
+    Object.assign(game.big, { stun: 1e6, stunFace: game.big.dir, stunTurn: 0, moving: false });
+  });
+}
 export function forceWin(game, spec = {}) {
   withGame(game, () => {
     (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });

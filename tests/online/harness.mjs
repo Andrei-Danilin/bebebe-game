@@ -20,7 +20,7 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**
  * Start the Worker. `vars` are extra --var values (TEST_HOOKS=1 is always on: ?_ip= and ?_codes= in the tests; with it the Room also reads
- * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier) and TEST_AUTO=1 (the autopilot plays the kids)).
+ * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier), TEST_AUTO=1 (the autopilot plays the kids) and TEST_CATCHUP=1 (the Room never drops game time after a stall nor sheds a burst of queued steps: a loaded test machine)).
  * Returns { http, ws, logs() (everything wrangler printed, across restarts), restart() (kills the process and starts it again on the same port with
  * the same Durable Object state: a deploy or an eviction), stop() }.
  */

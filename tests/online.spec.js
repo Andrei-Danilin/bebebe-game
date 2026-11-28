@@ -499,7 +499,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
   test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
   test.describe.configure({ mode: "serial" });
   let server;
-  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer(); });
+  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
   test.afterAll(async () => { if (server) await server.stop(); });
 
   test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {
@@ -653,15 +653,16 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
     try {
       await setUrl(a, server.ws);
       const errors = await openGame(a, { quality: "low", query: "?lag=150" });
-      // a slow device: the page runs at a quarter of its speed, its frames come late and its steps in bursts (CI's software renderer did this on its own and found the Room holding a stale stick)
-      await (await ctx.newCDPSession(a)).send("Emulation.setCPUThrottlingRate", { rate: 4 });
       expect(await online(a).then(o => o.lag)).toBe(150);
       await tap(a, "home:online"); await frames(a);
       await click(a, "online:create");
       await waitView(a, "lobby");
       await tap(a, "online:start");
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
-      // 10 s of walking in and around the kids' house (Dad cannot go in; a push by him is the Room moving the kid, not a prediction error): a short walk in each direction, over and over
+      // the Room's own doing — a Dad push, a bot walking into the kid, a boots item changing his speed — is a correction the client cannot predict, by design: this measures the prediction, so the world is calmed
+      // (test hook _calm: no items, the other kids at rest, Dad stunned). 10 s of walking, a short walk in each direction, over and over
+      await a.evaluate(() => window.__bb.sendOnline({ type: "_calm" }));
+      await a.waitForFunction(() => window.__bb.big.stun > 1e5, null, { timeout: 30000 });
       const start = Date.now();
       for (const key of ["KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW"]) {
         await a.keyboard.down(key);

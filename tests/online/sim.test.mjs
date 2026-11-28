@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { InputQueue, applyControls, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, resultOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, resultOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -178,4 +178,14 @@ test("every world's trick fits the snapshot budget with five kids over a whole l
     assert.ok(max < CFG.ONLINE.MAX_MSG, `${world} ${n} (${name}): the biggest snapshot is ${max} bytes`);
     assert.ok(name, `${world} has a trick`);
   }
+});
+
+test("the test hook _calm: no items, the other kids at rest, Dad stunned for good — nothing but the kid's own input moves him over 20 s", () => {
+  const g = makeGame(lobby([human(0)]), { seed: 5 });
+  calmWorld(g, 0);
+  const start = [g.littles[0].x, g.littles[0].y];
+  for (let i = 0; i < 20 * 60; i++) { stepGame(g); if (g.items.length) assert.fail("an item appeared"); }
+  assert.deepEqual([g.littles[0].x, g.littles[0].y], start, "nobody moved him, and with no input he stands");
+  assert.ok(g.littles.slice(1).every(l => l.state === "rest" && !l.moving), "the others rest");
+  assert.ok(g.big.stun > 1e5 && !g.big.moving, "Dad is stunned");
 });
