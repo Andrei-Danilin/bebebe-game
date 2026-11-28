@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, REWARD, computeReward, createGame, freshProgress, levelResult, logEvent, progressOfMap, setSlotKind, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, REWARD, computeReward, createGame, freshProgress, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 const r1 = v => Math.round(v * 10) / 10;
@@ -130,16 +130,20 @@ export function trickSnap(T) {
 // (stars, the next level's unlock); everybody else: only the coins of his own hugs and the star coins he picked up — no stars, no unlocks, even when the level is open
 // in his own save. `lines` are the coin lines to put into the save (the star coins are already in it: they were paid as they were picked up), `gain` the world change
 // (the owner's only), `reward` what the result screen shows (the team's stars for everybody)
-export function resultOf(game, i, lobby = null, entitlement = FULL) {
+// the reward owner is pinned when the level STARTS (pinPlay → lobby.play): the crown may pass at once when the owner drops, the level's reward stays with the kid who started it — the
+// same kid at the end (his slot holds his token hash, so a rejoin counts), on the map and the host entitlement of that moment; anybody else gets the guest rule
+export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash: lobby.owner === null ? null : lobby.slots[lobby.owner]?.tokenHash ?? null, map: lobby.map ?? null, entitlement });
+export function resultOf(game, i, lobby = null) {
   const r = withGame(game, () => levelResult(game.phase === "won"));
   const { perSlot, ...level } = r, mine = perSlot[slotName(i)] ?? null;
   const base = { type: "result", slot: i, ...level, mine };
   if (!lobby || !level.win) return base;
   const stats = { ...level.stats, playerHugs: mine ? mine.hugs : 0, starCoins: mine ? mine.starCoins : 0 };
-  const owner = lobby.owner === i;
+  const play = lobby.play ?? null, owner = !!play && play.hash !== null && play.slot === i && lobby.slots[i]?.tokenHash === play.hash;
+  const entitlement = play?.entitlement ?? FULL;
   if (owner) {
-    const c = computeReward(progressOfMap(lobby.map), { ...level, stats }, entitlement);
-    return { ...base, owner: true, reward: c.reward, lines: c.lines, gain: c.world };
+    const c = computeReward(progressOfMap(play.map), { ...level, stats }, entitlement);
+    return { ...base, owner: true, reward: c.reward, lines: c.lines, gain: levelOpenOnMap(play.map, level.world, level.n, entitlement) ? c.world : null };   // a gain only for a level that was open on the pinned map
   }
   const team = computeReward(freshProgress(), { ...level, stats }, entitlement).reward, hugs = (mine ? mine.hugs : 0) * REWARD.PER_HUG, sc = stats.starCoins;
   const parts = [...(hugs ? [{ reason: "hugs", amount: hugs }] : []), ...(sc ? [{ reason: "star", amount: sc }] : [])];

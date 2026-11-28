@@ -16,7 +16,7 @@ import { log } from "./log.js";
 import { canHost, levelOpenOnMap } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -73,7 +73,7 @@ export class Room extends DurableObject {
       if (live.has(i) && s.awayUntil !== null) { s.awayUntil = null; changed = true; }
       else if (!live.has(i) && s.awayUntil === null) { s.awayUntil = now + this.t.rejoin * 1000; changed = true; }
     });
-    if (L.phase !== "lobby") { L.phase = "lobby"; L.lastAction = now; changed = true; }
+    if (L.phase !== "lobby") { this.leavePlay(L); L.lastAction = now; changed = true; }
     if (this.connected() === 0 && !L.emptySince) { L.emptySince = now; changed = true; }
     if (changed) { await this.save(); this.broadcast(); }
     await this.schedule();
@@ -250,7 +250,8 @@ export class Room extends DurableObject {
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
       case "setGear": { const { type, ...gear } = msg; mine.gear = gear; break; }
-      case "setProgress": L.map = msg.worlds; break;   // what the owner can play (AC 12); the Room picks levels from it in a later step
+      // what the owner can play (AC 12). During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
+      case "setProgress": if (L.phase === "play") L.nextMap = msg.worlds; else L.map = msg.worlds; break;
       case "leave": return this.drop(ws, "leave");
       case "start": return this.startPlay(ws);
       case "setLevel":
@@ -302,6 +303,7 @@ export class Room extends DurableObject {
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
     this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, dropped: 0 };
     L.phase = "play";
+    L.play = pinPlay(L, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
     this.touch();
     await this.changed();
     this.startLoop();
@@ -354,13 +356,19 @@ export class Room extends DurableObject {
     this.game = null;
     if (won && L) {
       this.sendSnapshots(game);
-      this.ctx.getWebSockets().forEach(ws => { const a = att(ws); if (a.slot !== null) send(ws, resultOf(game, a.slot, L, this.hostEntitlement())); });
+      this.ctx.getWebSockets().forEach(ws => { const a = att(ws); if (a.slot !== null) send(ws, resultOf(game, a.slot, L)); });
     }
     log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, dropped_steps: this.metrics.dropped });
     if (!L) return;
-    L.phase = "lobby";
+    this.leavePlay(L);
     this.touch();
     await this.changed();
+  }
+  // back to the lobby: the pin goes, the map sent during the level becomes the room's
+  leavePlay(L) {
+    L.phase = "lobby";
+    delete L.play;
+    if (L.nextMap) { L.map = L.nextMap; delete L.nextMap; }
   }
 
   broadcast() {

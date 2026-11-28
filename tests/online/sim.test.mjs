@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, resultOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -136,6 +136,7 @@ test("events: the effect queue becomes pop keys and sounds, capped per snapshot;
 test("rewards per slot (AC 12): the owner gets the level's coins, his hugs and the world change; the others only their own hugs and star coins — no stars, no unlocks", () => {
   const world = (unlocked, won, stars) => ({ open: true, reason: "start", unlocked, won, stars });
   const lob = { ...lobby([human(0), human(1), human(2)]), n: 3, owner: 0, map: { park: world(3, 0b11, "31") } };
+  lob.play = pinPlay(lob);   // pinned at Start
   const g = makeGame(lob, { seed: 11 });
   forceWin(g, { hugs: [2, 3, 0], stars: [1, 2, 0] });
   const [o, a, b, bot] = [0, 1, 2, 3].map(i => resultOf(g, i, lob));
