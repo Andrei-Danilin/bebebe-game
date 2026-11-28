@@ -55,6 +55,12 @@ A batch of small fixes collected in `specs/BACKLOG.md`, plus three new icons and
    - check that the middle stays empty enough for the 20 stops: the map test that checks stops against the background still passes;
    - screenshots of the six maps in the report.
 
+9b. **The boss and ending pictures with the world houses** (Andrei, 2026-11-28):
+   - run this AC only if master has a commit "art: boss and ending pictures with the world houses" (the redrawn `art/9_1_boss_park`, `9_2_boss_field`, `9_3_boss_city`, `9_4_boss_school`, `26_1_bonus_beach`, `26_2_bonus_winter`, `10_end`). Otherwise skip it and add a BACKLOG row;
+   - regenerate those story sprites with `npm run assets` (same names, same crops and size classes, the art budget of 5 MB);
+   - screenshots of the boss card and the story chapter of each world and of the ending in the report;
+   - `11_win` keeps the classic house pair (Andrei's decision): no change.
+
 ### Backlog housekeeping
 10. **Strike through in `specs/BACKLOG.md`:**
     - with "done in SPEC-049": the rows for AC 1, 3, 4, 5, 6, 7, the ⏭ art row and the `18_map_bg` art row (if AC 9 ran);
@@ -71,7 +77,7 @@ A batch of small fixes collected in `specs/BACKLOG.md`, plus three new icons and
 2. AC 6, AC 7.
 3. AC 1 (the tutorial comes back).
 4. AC 2 (screen sizes in tests and docs).
-5. Art: AC 8, AC 5, AC 9 if the art is there.
+5. Art: AC 8, AC 5, AC 9 and AC 9b if the art is there.
 6. Backlog housekeeping, docs, reviews, merge.
 
 ## Texts
