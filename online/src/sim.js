@@ -3,11 +3,9 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, REWARD, computeReward, createGame, freshProgress, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
-const r1 = v => Math.round(v * 10) / 10;
-const r2 = v => Math.round(v * 100) / 100;
 
 // the game of a lobby: the five Little One slots in order, a human in each slot a human holds (a dropped one's slot is a bot while he is away),
 // a bot in every other; each kid spends his own gear (kisses, kits, glove charges: fields of his Little One, rules.js invOf — SPEC-013 step 5)
@@ -89,15 +87,7 @@ export const stepGame = (game, dt = CFG.STEP) => step(game, dt);
 export const isOver = game => game.phase === "won";
 
 // ---------- snapshots ----------
-const little = l => ({ i: l.id, x: r1(l.x), y: r1(l.y), d: r2(l.dir), st: l.state, k: l.kind === "player" ? 1 : 0, mv: l.moving ? 1 : 0, sp: r2(l.speedFrac), w: r1(l.walk),
-  dn: r1(l.downTimer), rs: r2(l.rescue), dz: r1(l.dizzy), ha: r2(l.hugAnim), iv: l.invuln > 0 ? 1 : 0, fx: [r1(l.fx.boots), r1(l.fx.cloak), r1(l.fx.shield)], ks: l.kisses, kt: l.kits, gc: l.gloveCharges });
-const big = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,
-  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash) });
-const item = it => ({ id: it.id, k: it.kind, x: r1(it.x), y: r1(it.y), t: r1(it.t), lf: r1(it.life) });
-const star = s => ({ id: s.id, x: r1(s.x), y: r1(s.y), t: r1(s.t), lf: r1(s.life) });
-const kiss = k => ({ id: k.id, o: k.owner, x: r1(k.x), y: r1(k.y), dx: r2(k.dx), dy: r2(k.dy) });
-const shot = s => ({ id: s.id, k: s.kind, x: r1(s.x), y: r1(s.y), dx: r2(s.dx), dy: r2(s.dy), by: s.by });
-
+// the encoders are core/snapshot.js (the client decodes with the same file); the Room adds the events and each client's ackSeq
 // the effect queue since the last snapshot, as the events a client plays: sfx names, pop keys (an I18N key and its arguments, never text), bursts,
 // waves, hints and the economy events a client applies (coins, spent). At most MAX_EVENTS COSMETIC events per snapshot (the rest is dropped and counted in `lost`); the economy
 // events (`game`) are never dropped: a coin or a spent kiss that vanished would be a wrong save
@@ -114,32 +104,7 @@ export function drainEvents(game) {
 }
 
 /** the common part of a snapshot (the Room adds each client's ackSeq) */
-export function snapshotOf(game, tick, events, lost = 0) {
-  const s = game.stats;
-  return { type: "snapshot", tick, littles: game.littles.map(little), big: big(game.big), items: game.items.map(item), stars: game.bonusStars.map(star),
-    kisses: game.kisses.map(kiss), shots: game.shots.map(shot),
-    hud: { t: r1(s.time), hugs: s.hugs, hp: game.big.hp, mhp: game.big.maxHp, ph: game.phase },
-    ...(game.trick ? { trick: trickSnap(game.trick) } : {}), events, ...(lost ? { lost } : {}) };
-}
-// the world trick's moving state, as little as the 3D needs it (the pieces themselves come from the level both sides build): puddles — who is wet; sprinklers — each head's phase;
-// the truck — where it is; the bell — its phase and the rings; the waves — up and how far; the footprints — the prints made since the last snapshot. fz / mk: the freeze level and Dad's mark
-// the footprints are sent as the prints made since the last snapshot of this game (the client keeps them and lets them age out like the core does): a whole trail would not fit
-const printMemo = new WeakMap();
-export function trickSnap(T) {
-  const st = T.st ?? {};
-  let o = {};
-  if (T.name === "puddles") o = { wet: st.wet, loud: st.loud, bw: st.bigWet ? 1 : 0 };
-  else if (T.name === "sprinklers") o = { ph: st.ph };
-  else if (T.name === "truck") o = { x: r1(st.x), y: r1(st.y), dir: r2(st.dir), h: st.horizontal ? 1 : 0, sp: st.stopped ? 1 : 0 };
-  else if (T.name === "bell") o = { ph: st.ph, rings: st.rings };
-  else if (T.name === "waves") o = { up: st.up ? 1 : 0, k: r2(st.k ?? 0) };
-  else if (T.name === "footprints") {
-    const since = printMemo.get(T) ?? -1, fresh = (st.prints ?? []).filter(p => p.t > since);
-    if (fresh.length) printMemo.set(T, fresh[fresh.length - 1].t);
-    o = { p: fresh.map(p => [r1(p.x), r1(p.y), r2(p.t), p.id, r2(p.dir), p.side]) };
-  }
-  return { n: T.name, t: r1(T.t), st: o, fz: T.fx?.freeze ?? 0, mk: T.fx?.mark ?? "" };
-}
+export const snapshotOf = encodeSnapshot;
 
 // the owner's compact map (setProgress) as the core's progress, level choice … (above); the result of the level for each kid (AC 12): the level's facts, his own counts, and
 // what his save gets — the OWNER: computeReward on his own progress (the map he sent) with the level's coins, his own hugs and the stars he picked up, and the world change

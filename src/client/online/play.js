@@ -13,6 +13,7 @@ import { G } from "../../core/active.js";
 import { CFG } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { frameSteps, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
@@ -102,11 +103,7 @@ function onResult(m) {
 }
 
 // ---------- the state of the view game from a snapshot ----------
-// discrete things of a kid (not where he is): state, timers, effects
-function kidState(l, s) {
-  l.state = s.st; l.downTimer = s.dn; l.restTimer = s.rt ?? 0; l.rescue = s.rs; l.dizzy = s.dz; l.hugAnim = s.ha; l.invuln = s.iv ? 0.5 : 0;
-  l.fx.boots = s.fx[0]; l.fx.cloak = s.fx[1]; l.fx.shield = s.fx[2];
-}
+// the decoders are core/snapshot.js (the Room encodes with the same file); here only what is sampled between two snapshots is blended
 // the others and everything that moves, sampled at now − INTERP_MS
 function applySample(s) {
   const g = play.game, { a, b, k } = s;
@@ -116,35 +113,18 @@ function applySample(s) {
     if (i === play.slot) return;                          // your hero is predicted
     l.x = lerp(la.x, lb.x, k); l.y = lerp(la.y, lb.y, k); l.dir = lerpAngle(la.d, lb.d, k);
     const n = k < 0.5 ? la : lb;
-    kidState(l, n); l.moving = !!n.mv; l.speedFrac = n.sp; l.walk = lerp(la.w, lb.w, k);
+    decodeLittle(l, n); l.moving = !!n.mv; l.speedFrac = n.sp; l.walk = lerp(la.w, lb.w, k);
   });
   const ba = a.big, bb = b.big, B = g.big;
-  B.x = lerp(ba.x, bb.x, k); B.y = lerp(ba.y, bb.y, k); B.dir = lerpAngle(ba.d, bb.d, k);
-  const nb = k < 0.5 ? ba : bb;
-  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.walk = lerp(ba.w, bb.w, k); B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl;
+  B.x = lerp(ba.x, bb.x, k); B.y = lerp(ba.y, bb.y, k); B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
+  decodeBig(B, k < 0.5 ? ba : bb);
   const near = k < 0.5 ? a : b;
-  g.items = near.items.map(it => ({ id: it.id, kind: it.k, x: it.x, y: it.y, t: it.t, life: it.lf }));
-  g.bonusStars = near.stars.map(st => ({ id: st.id, x: st.x, y: st.y, t: st.t, life: st.lf }));
-  g.kisses = lerpList(a.kisses, b.kisses, k).map(q => ({ id: q.id, owner: q.o, x: q.x, y: q.y, dx: q.dx, dy: q.dy, travel: 0 }));
-  g.shots = lerpList(a.shots, b.shots, k).map(q => ({ id: q.id, kind: q.k, x: q.x, y: q.y, dx: q.dx, dy: q.dy, by: q.by, t: 0, left: 0, bounces: 0, seen: true }));
-  g.stats.time = near.hud.t; g.stats.hugs = near.hud.hugs; g.phase = near.hud.ph;
-  g.pendingWin = near.hud.ph === "play" ? 0 : 1;
-  const T = g.trick, ts = near.trick;
-  if (T && ts) { T.t = ts.t; applyTrick(T, ts); T.fx.freeze = ts.fz; T.fx.mark = ts.mk; }
-}
-// the world trick's moving state (online/sim.js trickSnap says what each trick sends)
-function applyTrick(T, ts) {
-  const o = ts.st || {};
-  if (ts.n === "puddles") { T.st.wet = o.wet ?? {}; T.st.loud = o.loud ?? {}; T.st.bigWet = !!o.bw; }
-  else if (ts.n === "sprinklers") T.st.ph = o.ph ?? T.st.ph;
-  else if (ts.n === "truck") Object.assign(T.st, { x: o.x, y: o.y, dir: o.dir, horizontal: !!o.h, stopped: !!o.sp });
-  else if (ts.n === "bell") { T.st.ph = o.ph; T.st.rings = o.rings; }
-  else if (ts.n === "waves") { T.st.up = !!o.up; T.st.k = o.k; }
-  else if (ts.n === "footprints") {                       // the prints made since the last snapshot join the trail; the old ones age out like the core's
-    const life = CFG.TRICKS.footprints.life, list = T.st.prints ?? (T.st.prints = []);
-    for (const p of o.p ?? []) list.push({ x: p[0], y: p[1], t: p[2], id: p[3], dir: p[4], side: p[5] });
-    while (list.length && T.t - list[0].t > life) list.shift();
-  }
+  g.items = near.items.map(decodeItem);
+  g.bonusStars = near.stars.map(decodeStar);
+  g.kisses = lerpList(a.kisses, b.kisses, k).map(decodeKiss);
+  g.shots = lerpList(a.shots, b.shots, k).map(decodeShot);
+  decodeHud(g, near.hud);
+  if (g.trick && near.trick) decodeTrick(g.trick, near.trick);
 }
 
 // ---------- the frame ----------
@@ -176,7 +156,7 @@ export function onlineFrame(frameTime) {
     play.pending = null;
     const me = snap.littles[play.slot];
     if (me) {
-      kidState(hero, me);
+      decodeLittle(hero, me);
       if (!canAct(hero)) { hero.dir = me.d; hero.moving = false; hero.speedFrac = 0; }
       reconcile(g, hero, { x: me.x, y: me.y }, snap.ackSeq);
     }

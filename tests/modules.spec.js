@@ -362,7 +362,7 @@ test("online tests run in Node on every Tests run", { tag: "@fast" }, () => {
   const online = JSON.parse(readRoot("online/package.json"));
   expect(Object.keys(online.devDependencies), "wrangler is the only dependency of online/").toEqual(["wrangler"]);
   expect(online.devDependencies.wrangler, "wrangler is pinned to an exact 4.x").toMatch(/^4\.\d+\.\d+$/);
-  expect(online.scripts.dev).toBe("wrangler dev --local --port 8787");
+  expect(online.scripts.dev).toBe("wrangler dev --local --port 8787 --var DEV:1");   // (DEV:1: a local server needs no IP_SALT secret; a deployed one without it answers 500)
   expect(Object.keys({ ...root.dependencies, ...root.devDependencies }), "no wrangler in the root package.json").not.toContain("wrangler");
   const toml = readRoot("online/wrangler.toml");
   expect(toml).toMatch(/main = "src\/worker\.js"/);

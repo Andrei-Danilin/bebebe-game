@@ -1,0 +1,75 @@
+// SPEC-013 review fix M1: the snapshot has ONE encoder/decoder module (core/snapshot.js). A round trip: a running game of the Room → the compact snapshot (through JSON, as on the wire) → the
+// client's view game by the same module — every field the client draws must come out as it went in (to the rounding the encoder says), and the snapshot must stay under MAX_MSG.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CFG, createGame } from "../../src/core/index.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
+import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+
+const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
+
+// the view game as the client builds it: the same world and level, no stepping
+function viewOf(world, n) {
+  const slots = [0, 1, 2, 3, 4].map(i => ({ slot: slotName(i), kind: i === 0 ? "player" : "bot", look: { hair: i, hat: 1, jacket: 1, pants: 1 } }));
+  return createGame({ world, n, mode: "online-a", seed: 1, slots, fx: false });
+}
+// what the client does with a snapshot (play.js: the pose is sampled, the rest is decoded)
+function apply(view, s) {
+  s.littles.forEach((q, i) => { const l = view.littles[i]; l.x = q.x; l.y = q.y; l.dir = q.d; l.walk = q.w; l.moving = !!q.mv; l.speedFrac = q.sp; decodeLittle(l, q); });
+  const B = view.big; B.x = s.big.x; B.y = s.big.y; B.dir = s.big.d; B.walk = s.big.w; decodeBig(B, s.big);
+  view.items = s.items.map(decodeItem); view.bonusStars = s.stars.map(decodeStar); view.kisses = s.kisses.map(decodeKiss); view.shots = s.shots.map(decodeShot);
+  decodeHud(view, s.hud);
+  if (view.trick && s.trick) decodeTrick(view.trick, s.trick);
+}
+
+for (const [world, n] of [["park", 1], ["city", 2], ["winter", 1], ["beach", 1]]) {
+  test(`${world} ${n}: every field the client draws survives the snapshot, and it fits MAX_MSG`, () => {
+    const server = makeGame({ world, n, slots: [0, 1, 2, 3, 4].map(i => human(i)), owner: 0 }, { seed: 31, auto: true });
+    const view = viewOf(world, n);
+    let max = 0;
+    const seen = { down: 0, rest: 0, danger: 0, kiss: 0, big: 0, items: 0 };
+    for (let step = 1; step <= 60 * 50; step++) {
+      stepGame(server);
+      if (step % 3) continue;
+      const d = drainEvents(server), snap = JSON.parse(JSON.stringify(snapshotOf(server, step, d.events, d.lost)));
+      max = Math.max(max, JSON.stringify(snap).length);
+      apply(view, snap);
+      server.littles.forEach((l, i) => {
+        const v = view.littles[i];
+        near(v.x, l.x, 0.06, "x"); near(v.y, l.y, 0.06, "y"); near(v.dir, l.dir, 0.006, "dir"); near(v.walk, l.walk, 0.06, "walk"); near(v.speedFrac, l.speedFrac, 0.006, "speedFrac");
+        assert.equal(v.moving, !!l.moving, "moving"); assert.equal(v.state, l.state, "state");
+        near(v.downTimer, l.downTimer, 0.06, "downTimer"); near(v.restTimer, l.restTimer ?? 0, 0.06, "restTimer"); near(v.rescue, l.rescue, 0.006, "rescue"); near(v.dizzy, l.dizzy, 0.06, "dizzy");
+        near(v.hugAnim, l.hugAnim, 0.006, "hugAnim"); assert.equal(v.invuln > 0, l.invuln > 0, "invuln");
+        for (const k of ["boots", "cloak", "shield"]) near(v.fx[k], l.fx[k], 0.06, "fx." + k);
+        assert.deepEqual([v.kisses, v.kits, v.gloveCharges], [l.kisses, l.kits, l.gloveCharges], "stock");
+        near(v.dangerT, l.dangerT, 0.006, "dangerT (the 3-2-1 in Dad's house)"); near(v.kissCd, l.kissCd, 0.006, "kissCd"); assert.equal(v.helped, !!l.helped, "helped");
+        if (l.state === "down") seen.down++; if (l.state === "rest") seen.rest++; if (l.dangerT > 0) seen.danger++;
+      });
+      const b = server.big, B = view.big;
+      near(B.x, b.x, 0.06, "big x"); near(B.y, b.y, 0.06, "big y"); near(B.dir, b.dir, 0.006, "big dir"); near(B.walk, b.walk, 0.06, "big walk");
+      assert.deepEqual([B.hp, B.maxHp, B.state, B.moving, B.slipKind, B.kind], [b.hp, b.maxHp, b.state, !!b.moving, b.slipKind, !!b.kind], "big");
+      for (const k of ["stun", "slip", "blush", "flash"]) near(B[k], b[k], 0.06, "big " + k);
+      assert.deepEqual(view.items.map(it => [it.id, it.kind]), server.items.map(it => [it.id, it.kind]), "items");
+      assert.deepEqual(view.bonusStars.map(it => it.id), server.bonusStars.map(it => it.id), "stars");
+      assert.deepEqual(view.kisses.map(it => it.id), server.kisses.map(it => it.id), "kisses");
+      assert.deepEqual(view.shots.map(it => [it.id, it.kind, it.by]), server.shots.map(it => [it.id, it.kind, it.by]), "shots");
+      near(view.stats.time, server.stats.time, 0.06, "time"); assert.equal(view.stats.hugs, server.stats.hugs); assert.equal(view.phase, server.phase);
+      if (server.trick && view.trick && server.trick.name !== "footprints") assert.deepEqual(JSON.parse(JSON.stringify(encodeTrick(view.trick))), JSON.parse(JSON.stringify(encodeTrick(server.trick))), "trick " + server.trick.name);
+      if (server.items.length) seen.items++; if (server.kisses.length) seen.kiss++;
+      if (server.phase === "won") break;
+    }
+    assert.ok(max < CFG.ONLINE.MAX_MSG, `the biggest snapshot is ${max} bytes`);
+    assert.ok(seen.items > 0 || seen.down > 0 || seen.danger > 0 || seen.kiss > 0, "the level was lively enough to mean something: " + JSON.stringify(seen));
+    console.log(`  ${world} ${n}: biggest snapshot ${max} B, ${JSON.stringify(seen)}`);
+  });
+}
+
+test("the two fields that drifted: the rest timer and the danger timer are sent when they are not zero", () => {
+  const g = makeGame({ world: "park", n: 1, slots: [human(0)] }, { seed: 3 });
+  const l = g.littles[0];
+  l.state = "rest"; l.restTimer = 12.34; l.dangerT = 1.5; l.helped = true; l.kissCd = 0.5;
+  const s = JSON.parse(JSON.stringify(snapshotOf(g, 1, [])));
+  assert.deepEqual([s.littles[0].rt, s.littles[0].dg, s.littles[0].he, s.littles[0].kc], [12.3, 1.5, 1, 0.5]);
+  assert.equal("rt" in s.littles[1], false, "a zero is left out (the budget)");
+});
