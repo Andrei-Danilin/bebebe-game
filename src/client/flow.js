@@ -155,6 +155,7 @@ export function goBack() {
   else if (mode === "pause") resumeGame();
   else if (mode === "win" || mode === "lose") toMap();
   else if (mode === "home") { if (ui.homeBack) ui.homeBack(); }   // SPEC-033: "Leave the game?" (back.js)
+  else if (mode === "online") { if (ui.onlineBack) ui.onlineBack(); }   // SPEC-013: the online screens go back one step (ui/online.js)
   else if (mode === "lang") { answerLang(); setMode("home"); }   // SPEC-032: Escape on the language screen keeps English (the default) — answered
 }
 // клиент: награда уровня (payLevel по levelResult) и мир, который она открыла

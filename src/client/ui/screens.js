@@ -17,6 +17,7 @@ import { fitButton } from "./buttons.js";
 import { addButton, drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
+import { drawOnline } from "./online.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
 import { drawLevelCard, drawMap } from "./map.js";
@@ -30,6 +31,7 @@ function drawOverlayPhone() {
   const c = cpx;
   if (mode === "home") drawHome();
   else if (mode === "lang") drawLangScreen();   // SPEC-032
+  else if (mode === "online") drawOnline();   // SPEC-013
   else if (mode === "story") drawStory();
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
@@ -52,6 +54,7 @@ function drawOverlay() {
   if (PHONE) { drawOverlayPhone(); return; }
   if (mode === "home") drawHome();
   else if (mode === "lang") drawLangScreen();   // SPEC-032
+  else if (mode === "online") drawOnline();   // SPEC-013
   else if (mode === "story") drawStory();
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {

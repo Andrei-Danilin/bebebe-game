@@ -39,6 +39,10 @@ export const ui = {
   screenSeq: 0,
   buttonsGen: 0,
   resetArmed: false,
+  // SPEC-013: the online screens (ui/online.js): joining — the code is being typed; focus / ring — the button the keys and the pad stand on (null: the screen's main one); code — what was typed;
+  // toast — a short note { text, t }; view — the view drawn last; shared — what Share did last { how, url, text } (the probe); onlineBack — what Escape does there (online.js sets it)
+  online: { joining: false, focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
+  onlineBack: /** @type {null | (() => void)} */ (null),
   homeBack: /** @type {null | (() => void)} */ (null),   // SPEC-033: what goBack does on the home screen (back.js sets it: the Leave dialog); null — nothing
   kitHintRect: null,
   heardHintRect: null,
@@ -119,7 +123,7 @@ export function screenChanged() { ui.screenSeq++; }
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню; SPEC-032: lang — the language screen
 export let mode = "home";
 export function setModeValue(v) { mode = v; return mode; }
-export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang"]);
-const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang"]);
+export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online"]);
+const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online"]);
 export const inMenus = () => MENU_MODES.includes(mode);
 export const inWardrobe = () => mode === "shop" && ui.shopTab === "wardrobe";

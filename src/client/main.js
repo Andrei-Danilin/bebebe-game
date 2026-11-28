@@ -42,6 +42,7 @@ import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
 import { warmBuild, warmUpload } from "./warm.js";
 import { showDueNote } from "./ui/grownups.js";
+import { hasOnlineLink, initOnline, openOnlineLink, takeOnlineLink } from "./ui/online.js";
 import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
@@ -69,6 +70,8 @@ async function boot() {
   if (!isOpenNow(G.world)) { G.world = WORLDS[0]; G.level = worldProgress().unlocked; }   // SPEC-045: a saved last world the purchase closes (a free device): the menu opens on the Park
   try { adoptErrorLog(readErrorLog()); } catch (e) { /* the log never stops the start */ }   // SPEC-039: the stored log joins this run's (was inside loadSave)
   initInput();
+  // SPEC-013: ?lag, ?room=CODE, the Back of the online screens
+  initOnline();
   earlyQuality();                             // SPEC-040 AC 7: the tier the renderer is made with (a pinned or saved one; MSAA is part of it)
   initThree();
   fit();
@@ -125,6 +128,7 @@ function tick(now) {
   artKeep(mapBgArt(G.world)); artSweep(now);   // SPEC-040 AC 1: фон карты текущего мира в памяти; остальные не постоянные картинки уходят, когда их не рисуют
   if (langDue && mode === "home" && !document.getElementById("loading")) { langDue = false; openLangScreen(); }   // SPEC-032: язык — до комикса
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)
+  if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();

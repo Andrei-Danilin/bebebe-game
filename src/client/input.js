@@ -14,6 +14,7 @@ import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { homeActions } from "./ui/home.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
+import { onlineKey, onlinePad } from "./ui/online.js";
 import { cpx } from "./ui/layout.js";
 import { G } from "../core/active.js";
 import { newInput } from "../core/game.js";
@@ -35,6 +36,8 @@ function onKey(code) {
     if (code === "ArrowRight") moveLangSel(1);
     if (code === "ArrowUp" || code === "ArrowDown") moveLangSel(2);
     if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); chooseLang(); }
+  } else if (mode === "online") {                            // SPEC-013: the online screens — arrows move the ring, Enter / Space press it
+    if (onlineKey(code)) tap();
   } else if (mode === "home") {
     const a = homeActions().find(q => q.keys.includes(code));   // SPEC-017: Enter = «Играть», S — история, B — магазин
     if (a) { tap(); a.act(); }
@@ -170,6 +173,8 @@ function onPadButton(b, pad = 0) {
     if (b === 15) moveLangSel(1);
     if (b === 12 || b === 13) moveLangSel(2);
     if (b === 0 || b === 9) { tap(); chooseLang(); }
+  } else if (mode === "online") {                            // SPEC-013: the cross moves the ring, A / Start press it, B goes back
+    if (onlinePad(b)) tap();
   } else if (mode === "home") {
     const a = homeActions().find(q => q.pad.includes(b));   // SPEC-017: A — «Играть», X — история, Y — магазин
     if (a) { tap(); a.act(); }

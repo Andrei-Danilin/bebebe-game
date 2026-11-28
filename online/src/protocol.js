@@ -11,7 +11,7 @@ export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 export const PHASES = Object.freeze(["lobby", "play"]);
 // why a world is open or closed on the owner's map (progress-rules.js worldOpen: start, previous, bonus, played, locked; SPEC-045: purchase)
 export const MAP_REASONS = Object.freeze(["start", "previous", "bonus", "played", "locked", "purchase"]);
-export const NAME_PARTS = 16;               // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
+export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
 const MAX_SEQ = 2 ** 31 - 1;
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const VERSION_RE = /^[\w.+-]{1,32}$/;

@@ -1,0 +1,200 @@
+// SPEC-013 AC 13 / 16 (client): the WebSocket client of the online rooms — which server, creating and joining a room, the hello / welcome handshake, the
+// session token (kept in this module's memory only: never in localStorage, never a device id — RR-56), the roomState the lobby shows, the auto-reconnect
+// with backoff (1, 2, 4, 8 s), the ping badge, `?lag=<ms>` (debug: every message is delayed both ways) and the errors the screen says in words
+// (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
+import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
+import { progress } from "../../core/economy.js";
+import { helloFields, worldOpenNow } from "../entitlement.js";
+import { onlineNameField } from "../save.js";
+import { skinSel } from "../outfits.js";
+
+export const PROTOCOL = 1;
+const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts (the last one repeats until REJOIN_TIME has run out)
+const PING_EVERY = 4;                          // s between pings of the badge
+
+/**
+ * The state the screens read (a copy of it is __bb.online).
+ * status: idle (no room) · connecting · open · reconnecting · error (see `error`); error: a key of I18N.onlineErr or null; state: the last roomState; slot: our slot;
+ * removed: the owner took us out; result: the last `result` message; snapshot: the last snapshot (step 5 draws from it); ping: ms of the last pong, or null.
+ */
+export const net = {
+  status: "idle", error: /** @type {string | null} */ (null), server: "", code: /** @type {string | null} */ (null), slot: -1,
+  state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
+  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0
+};
+// memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
+let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
+let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
+let welcomed = false;   // this connection got its welcome (the hello was accepted)
+
+// ---------- which server ----------
+// ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod before SPEC-014
+// fills it) means "not available yet": the screen says so and nothing connects
+export function serverChoice(search = location.search, loc = location) {
+  let name = new URLSearchParams(search).get("server");
+  if (!name || !Object.hasOwn(CFG.ONLINE.SERVERS, name)) name = loc.protocol === "http:" && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") ? "local" : "prod";
+  // tests (window.__bbOnlineUrl, set by an init script like __bbSeed): the address of the local wrangler they started, in place of CFG.ONLINE.SERVERS.local
+  const forced = name === "local" && typeof window !== "undefined" && typeof window.__bbOnlineUrl === "string" ? window.__bbOnlineUrl : "";
+  const url = forced || CFG.ONLINE.SERVERS[name] || "";
+  return { name, url, http: url.replace(/^ws/, "http") };
+}
+
+// ---------- what the hello and the lobby messages carry ----------
+const clientVersion = () => { try { return document.querySelector('meta[name="game-version"]')?.getAttribute("content") || "0"; } catch (e) { return "0"; } };
+// the outfit he wears (paid wardrobe items included) and his own gear — the server trusts them, clamped to the shop's maximums (AC 11)
+export const lookMsg = () => ({ type: "setLook", look: { hair: skinSel.p1.hair, hat: skinSel.p1.hat, jacket: skinSel.p1.jacket, pants: skinSel.p1.pants } });
+export function gearMsg() {
+  const glove = progress.equip[0] ?? "none", inv = progress.inv;
+  return { type: "setGear", glove, gloveCharges: glove === "none" ? 0 : inv[glove] ?? 0, kisses: inv.kisses, kits: inv.rescues, upgrades: { ...progress.upgrades } };
+}
+// the picked online name (indices into I18N.onlineAdj / onlineAnimal); lobby.js writes it into the save when there is none
+export const nameMsg = () => { const n = onlineNameField(); return n ? { type: "setName", adj: n.adj, animal: n.animal } : null; };
+// the owner's map (AC 12): per world open / reason / unlocked / won (bit mask of the won levels) / stars (a digit per level) from his progress, as this device sees it
+export function progressMsg() {
+  const worlds = {}, levels = levelsPerWorld();
+  for (const w of WORLDS) {
+    const o = worldOpenNow(w), wp = progress.worlds[w];
+    let won = 0, stars = "";
+    for (let n = 1; n <= levels; n++) { if (wp.won[n]) won |= 1 << (n - 1); stars += String(Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0))); }
+    worlds[w] = { open: o.open, reason: o.reason, unlocked: wp.unlocked, won, stars: stars.replace(/0+$/, "") };
+  }
+  return { type: "setProgress", worlds };
+}
+
+// ---------- the connection ----------
+const later = (fn, ms) => (ms > 0 ? setTimeout(fn, ms) : fn());   // ?lag: both directions are delayed by net.lag ms
+export function send(msg) {
+  if (!ws || ws.readyState !== 1) return false;
+  const text = JSON.stringify(msg), sock = ws;
+  net.sent++;
+  later(() => { if (sock.readyState === 1) sock.send(text); }, net.lag);
+  return true;
+}
+function stopTimers() { clearTimeout(retryTimer); clearInterval(pingTimer); retryTimer = 0; pingTimer = 0; }
+// the room cannot be used (any more): the screen says why (error), the token is forgotten, the socket closed
+export function fail(code) {
+  net.error = code; net.status = "error";
+  intent = "closed"; token = null; ownerKey = null; stopTimers();
+  if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
+}
+const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed"]);
+
+function onMessage(m) {
+  switch (m.type) {
+    case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; afterWelcome(); break;
+    case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner !== net.slot) progressSent = false; break;
+    case "snapshot": net.snapshot = m; net.snapshots++; break;
+    case "result": net.result = m; send(progressMsg()); break;   // the owner's map after every result (step 5 applies the reward first)
+    case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
+    case "removed": net.removed = true; net.state = null; net.status = "error"; net.error = null; intent = "closed"; token = null; stopTimers(); break;
+    case "updateRequired": fail("updateRequired"); break;
+    case "error": if (FATAL.has(m.code)) fail(m.code); else net.notice = m.code; break;
+    default: break;
+  }
+}
+let progressSent = false;
+// after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
+function afterWelcome() {
+  const n = nameMsg();
+  if (n) send(n);
+  send(lookMsg());
+  send(gearMsg());
+}
+function startPing() {
+  clearInterval(pingTimer);
+  pingTimer = setInterval(() => send({ type: "ping", t: Date.now() }), PING_EVERY * 1000);
+  send({ type: "ping", t: Date.now() });
+}
+function open(code) {
+  const srv = serverChoice();
+  net.server = srv.name;
+  if (!srv.url) { fail("unavailable"); return; }
+  let sock;
+  try { sock = new WebSocket(`${srv.url}/ws?room=${code}`); } catch (e) { fail("unreachable"); return; }
+  ws = sock; welcomed = false;
+  sock.onopen = () => {
+    if (ws !== sock) return;
+    send({ type: "hello", protocol: PROTOCOL, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    startPing();
+  };
+  sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, net.lag); };
+  sock.onerror = () => { /* onclose follows */ };
+  sock.onclose = () => { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); };
+}
+// the socket closed without our asking: never connected → the server is unreachable (or told us why just before: net.error); had a session → reconnect with the token
+function closed() {
+  if (intent !== "open" || net.error || net.removed) return;
+  if (!token || !welcomed && net.status === "connecting") { fail("unreachable"); return; }
+  if (!droppedAt) droppedAt = Date.now();
+  if (Date.now() - droppedAt > CFG.ONLINE.REJOIN_TIME * 1000) { fail("unreachable"); return; }   // the Room has given our slot away by now
+  net.status = "reconnecting";
+  const wait = BACKOFF[Math.min(net.attempts, BACKOFF.length - 1)];
+  net.attempts++;
+  retryTimer = setTimeout(() => { if (intent === "open" && token) { net.status = "reconnecting"; open(net.code); } }, wait * 1000);
+}
+
+// ---------- the actions of the screens ----------
+function fresh() {
+  stopTimers();
+  if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
+  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0 });
+  token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; welcomed = false;
+}
+// a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once
+export function rejectLocal(code) { fresh(); net.status = "connecting"; fail(code); }
+// a room to join by its code (typed, or from a link): upper-cased and cut to the alphabet by the caller (cleanCode); a wrong shape is the same "no such room" the server says
+export function joinRoom(code) {
+  fresh();
+  net.code = code; net.status = "connecting";
+  if (!validCode(code)) { fail("roomNotFound"); return; }
+  open(code);
+}
+// a new room: POST /rooms with what the hello says about us (the Full game, AC 7), then the socket with the one-time owner key
+export async function createRoom() {
+  fresh();
+  net.status = "connecting";
+  const srv = serverChoice();
+  net.server = srv.name;
+  if (!srv.url) { fail("unavailable"); return; }
+  let res;
+  try { res = await fetch(`${srv.http}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(helloFields()) }); }
+  catch (e) { if (net.status === "connecting") fail("unreachable"); return; }
+  if (net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
+  if (res.status === 403) { fail("needFull"); return; }
+  if (res.status === 429) { fail("rateLimited"); return; }
+  const body = res.ok ? await res.json().catch(() => null) : null;
+  if (!body || typeof body.code !== "string") { fail("other"); return; }
+  if (net.status !== "connecting" || intent !== "open") return;
+  ownerKey = typeof body.ownerKey === "string" ? body.ownerKey : null;
+  net.code = body.code;
+  open(body.code);
+}
+// leave the room (the Leave button, Back): the Room frees the slot at once; everything of the session is forgotten
+export function leaveRoom() {
+  if (ws && ws.readyState === 1 && welcomed) { try { ws.send(JSON.stringify({ type: "leave" })); } catch (e) { /* closing */ } }
+  intent = "closed";
+  fresh();
+  intent = "open";
+}
+export const alphabet = () => CFG.ONLINE.CODE_ALPHABET;
+// what a player typed: upper-cased, the characters outside the alphabet dropped, at most CODE_LEN
+export const cleanCode = s => Array.from(String(s ?? "").toUpperCase()).filter(c => alphabet().includes(c)).slice(0, CFG.ONLINE.CODE_LEN).join("");
+export const validCode = c => typeof c === "string" && c.length === CFG.ONLINE.CODE_LEN && Array.from(c).every(ch => alphabet().includes(ch));
+// the room has a link a grown-up can share (the page's own address with ?room=CODE)
+export function shareLink(code = net.code) {
+  const u = new URL(location.href);
+  u.search = ""; u.hash = "";
+  u.searchParams.set("room", code);
+  const srv = new URLSearchParams(location.search).get("server");
+  if (srv) u.searchParams.set("server", srv);
+  return u.toString();
+}
+// called once by ui/online.js's initOnline: ?lag=<ms> (debug)
+export function configureNet(search = location.search) {
+  const lag = Number(new URLSearchParams(search).get("lag"));
+  net.lag = Number.isFinite(lag) && lag > 0 ? Math.min(2000, Math.round(lag)) : 0;
+}
+// the last message of the Room the game may need again (a test or the debug object reads a copy)
+export const netInfo = () => ({ status: net.status, error: net.error, server: net.server, code: net.code, slot: net.slot, removed: net.removed, ping: net.ping, lag: net.lag,
+  notice: net.notice, attempts: net.attempts, sent: net.sent, snapshots: net.snapshots, hasToken: token !== null, state: net.state ? JSON.parse(JSON.stringify(net.state)) : null,
+  result: net.result ? JSON.parse(JSON.stringify(net.result)) : null });
