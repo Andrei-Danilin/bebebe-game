@@ -43,6 +43,7 @@ import { initUpdates } from "./update.js";
 import { warmBuild, warmUpload } from "./warm.js";
 import { showDueNote } from "./ui/grownups.js";
 import { hasOnlineLink, initOnline, openOnlineLink, takeOnlineLink } from "./ui/online.js";
+import { onlineFrame, onlineTick } from "./online/play.js";
 import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
@@ -132,11 +133,12 @@ function tick(now) {
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();
+  onlineTick();                             // SPEC-013: the Room says play → the view game of its level; the level over → back (online/play.js)
   syncStock();                              // SPEC-012: the local stock follows the saves (shop, tests)
   if (!inWardrobe() && endTryOn()) redress();   // SPEC-009/017: ушли из вкладки «Гардероб» (друзья — её часть) — примерка кончилась
   pauseForWall();                           // SPEC-038 AC 2: the phone turned upright — the sticks go, a level pauses (turned back: the pause menu, no auto-resume)
   mapTick(dt);
-  if (mode === "play") runFrame(Math.max(0, real));           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
+  if (mode === "play") { if (ui.onlinePlay) onlineFrame(Math.max(0, real)); else runFrame(Math.max(0, real)); }           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
   else { drainEvents(); viewTick(dt); if (inMenus()) ui.menuSpin += dt * 0.8; }   // SPEC-047: no level, no loops   // SPEC-012 AC 1d: the Big One turns in the menus — a view angle, not game state
   audioTick();                               // SPEC-047: the music follows the screen, the loops follow the level (sound.js: the one owner; a failure is logged once, never stops the frame)
   warmBuild();                               // SPEC-040 AC 4: the game and the 3D of the open card's level, a stage a frame (warm.js; it uses the game's rng, so outside the guard)

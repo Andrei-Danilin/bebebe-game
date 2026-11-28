@@ -5,7 +5,8 @@
 import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
 import { helloFields, worldOpenNow } from "../entitlement.js";
-import { onlineNameField } from "../save.js";
+import { vrand } from "../../core/util.js";
+import { onlineNameField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
 
 export const PROTOCOL = 1;
@@ -22,6 +23,8 @@ export const net = {
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
   ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0
 };
+// online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
+export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null) };
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
@@ -48,7 +51,13 @@ export function gearMsg() {
   return { type: "setGear", glove, gloveCharges: glove === "none" ? 0 : inv[glove] ?? 0, kisses: inv.kisses, kits: inv.rescues, upgrades: { ...progress.upgrades } };
 }
 // the picked online name (indices into I18N.onlineAdj / onlineAnimal); lobby.js writes it into the save when there is none
-export const nameMsg = () => { const n = onlineNameField(); return n ? { type: "setName", adj: n.adj, animal: n.animal } : null; };
+// (a kid who never opened the lobby screen has none yet: one is picked at random and stored, so everybody in a room has a name)
+export function ensureName() {
+  let n = onlineNameField();
+  if (!n) { n = { adj: Math.floor(vrand() * CFG.ONLINE.NAME_PARTS), animal: Math.floor(vrand() * CFG.ONLINE.NAME_PARTS) }; setOnlineNameField(n.adj, n.animal); }
+  return n;
+}
+export const nameMsg = () => { const n = ensureName(); return { type: "setName", adj: n.adj, animal: n.animal }; };
 // the owner's map (AC 12): per world open / reason / unlocked / won (bit mask of the won levels) / stars (a digit per level) from his progress, as this device sees it
 export function progressMsg() {
   const worlds = {}, levels = levelsPerWorld();
@@ -83,8 +92,8 @@ function onMessage(m) {
   switch (m.type) {
     case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; afterWelcome(); break;
     case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner !== net.slot) progressSent = false; break;
-    case "snapshot": net.snapshot = m; net.snapshots++; break;
-    case "result": net.result = m; send(progressMsg()); break;   // the owner's map after every result (step 5 applies the reward first)
+    case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
+    case "result": net.result = m; if (hooks.result) hooks.result(m); send(progressMsg()); break;   // the owner's map after every result (step 5 applies the reward first)
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
     case "removed": net.removed = true; net.state = null; net.status = "error"; net.error = null; intent = "closed"; token = null; stopTimers(); break;
     case "updateRequired": fail("updateRequired"); break;

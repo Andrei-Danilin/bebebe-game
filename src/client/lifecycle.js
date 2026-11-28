@@ -9,7 +9,7 @@ import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
 import { flushErrorLog, hideCard, showCard } from "./errors.js";
 import { resumeGame, setMode, settleDecidedWin } from "./flow.js";
-import { mode } from "./state.js";
+import { mode, ui } from "./state.js";
 import { clearSticks, closeNameInput, nameInput } from "./devices.js";
 import { saveProgress } from "./progress.js";
 import { rotateWall } from "./screen.js";
@@ -19,7 +19,7 @@ import { rebuild3D } from "./three/characters.js";
 import { gradTex } from "./three/materials.js";
 import { scene } from "./three/setup.js";
 
-const pauseIfPlaying = () => { if (mode === "play") setMode("pause"); };
+const pauseIfPlaying = () => { if (mode === "play" && !ui.onlinePlay) setMode("pause"); };   // SPEC-013: an online level goes on (the Room does not wait)
 // SPEC-038 AC 2 (RR-72): the phone turned upright ("turn your device" wall): the fingers on the sticks are dropped, an open name
 // input closes (name kept), a level in play pauses — and stays paused when the phone is turned back (the pause menu, no auto-resume).
 // Called by main.js every frame (drawing changes no state, SPEC-012 AC 1f)

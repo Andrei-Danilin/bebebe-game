@@ -283,5 +283,8 @@
  "joinOnline": "function",
  "createOnline": "function",
  "leaveOnline": "function",
- "cleanCode": "function"
+ "cleanCode": "function",
+ "onlineFrames": "function",
+ "onlineTick": "function",
+ "sendOnline": "function"
 }

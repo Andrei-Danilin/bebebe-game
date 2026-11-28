@@ -444,6 +444,52 @@ test.describe("the lobby on a computer, 960×640", () => {
   for (const lang of ["en", "ru"]) test(`everything fits, in ${lang} (960)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, false); });
 });
 
+// ---------- the result screen of an online level, on a phone (AC 12: reuses the win screen with one way on: back to the room) ----------
+test.describe("the online result screen on a phone, 667×375", () => {
+  test.use(PHONE_CTX);
+  for (const lang of LANGS) {
+    test(`the win screen of a room has one button, Back to the room, and fits in ${lang} (667)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await setUrl(page, MOCK);
+      await openGame(page, { query: "?phone=1", lang });
+      const reward = { win: true, coins: 16, starCoins: 0, stars: 2, nobodyOut: true, fast: false, target: 60, first: true, base: 20, newStars: 2, newBest: true, world: "park", level: 1, worldDone: false,
+        parts: [{ reason: "firstWin", amount: 14 }, { reason: "hugs", amount: 2 }], bonusUnlocked: false, worldOpened: null };
+      const state = { type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "play", locked: false, map: null, slots: [human(0, 0), BOT, BOT, BOT, BOT] };
+      await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        if (m.type !== "hello") return;
+        ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 }));
+        ws.send(JSON.stringify(state));
+        setTimeout(() => ws.send(JSON.stringify({ type: "result", slot: 0, win: true, world: "park", n: 1, time: 30, nobodyOut: true, fast: false, stats: { hugs: 3, playerHugs: 2, rests: 0, starCoins: 0 }, mine: { hugs: 2 },
+          owner: true, reward, lines: [{ reason: "firstWin", amount: 14 }, { reason: "hugs", amount: 2 }], gain: { name: "park", n: 1, stars: 2, unlocked: 2 } })), 1500);
+        setTimeout(() => ws.send(JSON.stringify({ ...state, phase: "lobby" })), 1550);   // the Room is a lobby again right after the result
+      }));
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+      await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+      await frames(page);
+      const d = await page.evaluate(() => ({ buttons: window.__bb.buttonRects, overflows: window.__bb.textOverflows, ui: window.__bb.uiSize, sizes: window.__bb.textSizes, floors: window.__bb.textFloors }));
+      const s = d.ui.scale, out = [];
+      for (const b of d.buttons) {
+        if (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);
+        if (/…/.test(b.text)) out.push(`${b.id} text cut "${b.text}"`);
+        if (b.textW > b.w + 0.5) out.push(`${b.id} text wider`);
+      }
+      for (const [cat, px] of Object.entries(d.sizes)) if (px * s < textFloor(d.floors, cat) - 0.05) out.push(`smallest ${cat} text ${px * s} CSS px`);
+      expect(out, `${lang}: the online win screen`).toEqual([]);
+      expect(d.overflows).toEqual([]);
+      const back = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].backToRoom);
+      expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + back]);
+      // Enter goes back to the room
+      await page.keyboard.press("Enter");
+      await waitView(page, "lobby");
+      expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
+    });
+  }
+});
+
 // ---------- the real Worker ----------
 test.describe("against the real Worker (wrangler dev --local)", () => {
   test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
@@ -524,6 +570,105 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(errB, "errors of B").toEqual([]);
       await d.close();
     } finally { await ctxA.close(); await ctxB.close(); }
+  });
+
+  // two browsers play one level: the Room's picture reaches both, the owner's hero walks on the friend's screen, a forced result pays each kid his own reward (AC 12, 14, 15)
+  test("play: both see the level, the owner's hero moves on the friend's screen, the result pays each kid his own — the owner's save gains the stars and the next level, the friend's gains only his hugs", async ({ browser }) => {
+    test.setTimeout(300_000);
+    const ctxA = await browser.newContext({ viewport: { width: 640, height: 400 } }), ctxB = await browser.newContext({ viewport: { width: 640, height: 400 } });
+    const a = await ctxA.newPage(), b = await ctxB.newPage();
+    try {
+      await setUrl(a, server.ws); await setUrl(b, server.ws);
+      const errA = await openGame(a, { quality: "low" }), errB = await openGame(b, { quality: "low", lang: "ru" });
+      // the friend's own save has the Park open to the end and level 1 with one star: a win in the room must not touch it
+      await b.evaluate(() => { const p = window.__bb.progress.worlds.park; p.unlocked = 20; p.won = { 1: true }; p.stars = { 1: 1 }; window.__bb.save.flush(); });
+      const coinsB = await b.evaluate(() => window.__bb.progress.coins), coinsA = await a.evaluate(() => window.__bb.progress.coins);
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      const code = await online(a).then(o => o.code);
+      await tap(b, "home:online");
+      await b.evaluate(c => window.__bb.joinOnline(c), code);
+      await waitView(b, "lobby");
+      await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human", null, { timeout: 20000 });
+      await tap(a, "online:start");
+      for (const p of [a, b]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
+      for (const p of [a, b]) {
+        const g = await p.evaluate(() => ({ world: window.__bb.world, level: window.__bb.level, kids: window.__bb.littles.length }));
+        expect([g.world, g.level, g.kids], "the same level on both screens").toEqual(["park", 1, 5]);
+      }
+      expect(await a.evaluate(() => window.__bb.littles.map(l => l.kind)), "on his own screen only his hero is a player").toEqual(["player", "bot", "bot", "bot", "bot"]);
+      expect(await b.evaluate(() => window.__bb.littles.map(l => l.kind))).toEqual(["bot", "player", "bot", "bot", "bot"]);
+      // the friend's picked name on the owner's screen, in the owner's language
+      const friend = await a.evaluate(() => { const s = window.__bb.online.state.slots[1].name; return { shown: window.__bb.nameOf(window.__bb.littles[1]), want: window.__bb.I18N.en.onlineName(s.adj, s.animal) }; });
+      expect(friend.shown).toBe(friend.want);
+      // the owner walks right: his hero moves at once (prediction) and, a moment later, on the friend's screen (from the snapshots)
+      // the owner walks: his hero moves at once (prediction) and, a moment later, on the friend's screen (from the snapshots). A bot or a wall may stand in one direction: turn on
+      const hero = p => p.evaluate(() => ({ x: window.__bb.littles[0].x, y: window.__bb.littles[0].y }));
+      const h0 = await hero(a), b0 = await hero(b);
+      let seen = false;
+      for (let round = 0; round < 12 && !seen; round++) {
+        const key = ["KeyD", "KeyS", "KeyA", "KeyW"][round % 4];
+        await a.keyboard.down(key);
+        seen = await b.waitForFunction(o => Math.hypot(window.__bb.littles[0].x - o.x, window.__bb.littles[0].y - o.y) > 25, b0, { timeout: 8000 }).then(() => true, () => false);
+        await a.keyboard.up(key);
+      }
+      const moved = await hero(a);
+      expect(Math.hypot(moved.x - h0.x, moved.y - h0.y), "his hero walked on his own screen").toBeGreaterThan(20);
+      expect(seen, "and on the friend's screen").toBe(true);
+      const info = await a.evaluate(() => window.__bb.online.play);
+      expect(info.snaps, "snapshots were reconciled (a frame takes the newest one: a software-GL page does few)").toBeGreaterThan(0);
+      expect(info.jumps, "no jump").toBe(0);
+      // the level ends now (a test hook of the Room): the owner did 2 hugs, his friend 3
+      await a.evaluate(() => window.__bb.sendOnline({ type: "_win", hugs: [2, 3], stars: [1, 2] }));
+      for (const p of [a, b]) await p.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 60000 });
+      const ra = await online(a).then(o => o.result), rb = await online(b).then(o => o.result);
+      expect([ra.owner, rb.owner]).toEqual([true, false]);
+      expect(ra.gain).toMatchObject({ name: "park", n: 1, unlocked: 2 });
+      expect(rb.gain, "nothing of the world for a friend").toBeNull();
+      const sumA = ra.lines.reduce((s, l) => s + l.amount, 0), sumB = rb.lines.reduce((s, l) => s + l.amount, 0);
+      expect(sumB, "his 3 hugs").toBe(3);
+      await expect.poll(() => a.evaluate(() => window.__bb.progress.worlds.park.unlocked)).toBe(2);
+      expect(await a.evaluate(() => window.__bb.progress.worlds.park.stars[1]), "the owner's stars").toBeGreaterThanOrEqual(1);
+      expect(await a.evaluate(() => window.__bb.progress.coins) - coinsA, "the owner's coins: the level, his hugs").toBe(sumA);
+      expect(await b.evaluate(() => window.__bb.progress.coins) - coinsB, "the friend's coins: his own hugs only").toBe(3);
+      expect(await b.evaluate(() => { const p = window.__bb.progress.worlds.park; return [p.unlocked, p.stars[1], Object.keys(p.won).join()]; }), "the friend's save: no stars, no unlock, even though the level is open in it").toEqual([20, 1, "1"]);
+      expect((await storedSave(a)).progress.worlds.park.unlocked, "the owner's save is written").toBe(2);
+      // the win screen has one way on: back to the room (Enter); then the lobby again, the owner's new map reaches the friend
+      for (const p of [a, b]) await p.keyboard.press("Enter");
+      for (const p of [a, b]) await waitView(p, "lobby", 30000);
+      await b.waitForFunction(() => window.__bb.online.state.map?.park?.unlocked === 2, null, { timeout: 20000 });
+      expect(errA, "errors of A").toEqual([]);
+      expect(errB, "errors of B").toEqual([]);
+    } finally { await ctxA.close(); await ctxB.close(); }
+  });
+
+  test("with 150 ms lag the own hero moves without jumps: the prediction error after reconciling stays under 8 logic px over 10 s", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const ctx = await browser.newContext({ viewport: { width: 480, height: 320 } }), a = await ctx.newPage();
+    try {
+      await setUrl(a, server.ws);
+      const errors = await openGame(a, { quality: "low", query: "?lag=150" });
+      expect(await online(a).then(o => o.lag)).toBe(150);
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      await tap(a, "online:start");
+      await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
+      // 10 s of walking in and around the kids' house (Dad cannot go in; a push by him is the Room moving the kid, not a prediction error): a short walk in each direction, over and over
+      const start = Date.now();
+      for (const key of ["KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW"]) {
+        await a.keyboard.down(key);
+        await a.waitForTimeout(620);
+        await a.keyboard.up(key);
+      }
+      expect(Date.now() - start).toBeGreaterThan(10_000);
+      const info = await a.evaluate(() => window.__bb.online.play);
+      expect(info.snaps, "snapshots were reconciled the whole time (one per frame at most)").toBeGreaterThan(10);
+      expect(info.jumps, "no jump").toBe(0);
+      expect(info.maxWarm, "the largest error after reconciling, after the first second").toBeLessThan(8);
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
   });
 
   test("an unknown code on the real server: 'no room with this code', Back to menu", async ({ page }) => {

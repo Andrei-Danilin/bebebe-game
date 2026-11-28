@@ -6,13 +6,14 @@
 import { HAIRS, HATS, JACKETS, PANTS } from "../../core/wardrobe.js";
 import { L } from "../../i18n.js";
 import { openCodeInput } from "../devices.js";
+import { hideCard, showCard } from "../errors.js";
 import { canHost } from "../entitlement.js";
 import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { cleanCode, configureNet, createRoom, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE } from "../screen.js";
-import { ui } from "../state.js";
+import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
 import { fillStroke, rr } from "./draw.js";
 import { parentGate } from "./grownups.js";
@@ -66,10 +67,25 @@ export function openOnlineLink(code) {
 }
 // Escape / pad B / the back buttons: where "back" leads from this view
 export function onlineBack() {
+  if (ui.onlinePlay && mode === "play") { askLeaveLevel(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
   const v = onlineView();
   if (v === "joining") { st().joining = false; st().focus = null; return; }
   if (v !== "entry") leaveRoom();
   setMode("home");
+}
+
+// "Leave the room?" over the level (a card: Yes / No; Enter and the pad press the highlighted button like on the other cards). Yes frees the kid's slot (a bot plays it) and goes home
+function askLeaveLevel() {
+  if (document.getElementById("leaveRoom")) return;
+  showCard("leaveRoom", L().leaveRoomAsk, [[L().yes, () => { hideCard("leaveRoom"); leaveRoom(); if (ui.onlineStop) ui.onlineStop(); setMode("home"); }], [L().no, () => hideCard("leaveRoom")]]);
+}
+// the ping in the corner of an online level (the badge of the online HUD)
+export function drawOnlineBadge() {
+  if (net.ping === null) return;
+  const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : 14), w = c(PHONE ? 64 : 76), h = c(PHONE ? 18 : 22), x = c(6), y = c(PHONE ? 52 : 10);
+  rr(x, y, w, h, h / 2); fillStroke(O().pill, c(1.5), M().ink);
+  const f = fitText(text, x + w / 2, y + h / 2 + 1, sz, w - c(8), "center", O().soft, 800, minHint());
+  rect("online:ping", x, y, w, h, text, { size: f });
 }
 
 // ---------- actions ----------

@@ -5,20 +5,16 @@ import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
 import { vrand } from "../../core/util.js";
 import { L } from "../../i18n.js";
-import { onlineNameField, setOnlineNameField } from "../save.js";
+import { setOnlineNameField } from "../save.js";
 import { worldOpenNow } from "../entitlement.js";
-import { net, nameMsg, send } from "./net.js";
+import { ensureName, net, nameMsg, send } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
 const wrap = (v, n) => ((v % n) + n) % n;
 
 // ---------- the picked name (AC 10) ----------
 // the stored name; none yet → one is picked at random and stored (the kid changes it with 🎲 and ◀ ▶). Typed local names are never sent
-export function myName() {
-  let n = onlineNameField();
-  if (!n) { n = { adj: Math.floor(vrand() * PARTS()), animal: Math.floor(vrand() * PARTS()) }; setOnlineNameField(n.adj, n.animal); }
-  return n;
-}
+export const myName = () => ensureName();
 // the name in this client's language ("Fast Penguin" / "Pingüino Rápido" / "Pinguim Rápido" / "Быстрый Пингвин"); null (not chosen yet) → "…"
 export const nameText = n => (n && Number.isInteger(n.adj) && Number.isInteger(n.animal) ? L().onlineName(n.adj, n.animal) : "…");
 export const namePartText = (part, n) => L()[part === "adj" ? "onlineAdj" : "onlineAnimal"][n[part]];

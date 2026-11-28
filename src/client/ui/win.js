@@ -76,6 +76,7 @@ function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
 // (после последнего уровня мира — Карта · Персонаж), проигрыш — Ещё раз · Персонаж · Карта
 function endActions(m) {
   const M = LOOK.MENU_LOOK, map = ["🗺 " + L().map, M.back, toMap];
+  if (ui.onlineResult) return [["◀ " + L().backToRoom, M.ok, () => { if (ui.onlineDone) ui.onlineDone(); }]];   // SPEC-013: an online level ends back in the room
   if (m === "win") {
     const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032 AC 17: «Персонаж» (значок menu_character), не «Магазин»
     if (G.level >= levelsPerWorld()) return [["🗺 " + L().map, M.ok, toMap], shop];   // мир пройден: дальше — карта
@@ -181,7 +182,7 @@ export function winDesktop() {
   drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
   drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
   const acts = endActions("win");
-  const geo = acts.length === 3 ? [[UW / 2 - 360, 440, 260, 66, 24], [UW / 2 - 85, 440, 200, 66, 22], [UW / 2 + 130, 440, 200, 66, 22]]
+  const geo = acts.length === 1 ? [[UW / 2 - 170, 440, 340, 66, 24]] : acts.length === 3 ? [[UW / 2 - 360, 440, 260, 66, 24], [UW / 2 - 85, 440, 200, 66, 22], [UW / 2 + 130, 440, 200, 66, 22]]
     : [[UW / 2 - 240, 440, 260, 66, 24], [UW / 2 + 40, 440, 200, 66, 22]];
   acts.forEach(([txt, col, act], i) => { const [x, y, w, h, sz] = geo[i]; addButton(x, y, w, h, txt, col, act, sz); });
 }
