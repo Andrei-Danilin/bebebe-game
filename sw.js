@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "b7b822bcec";
+const SRC_HASH = "483640586d";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -78,14 +78,14 @@ const PRECACHE_SRC = [
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=6895dd7bfd", "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b",
   "./src/core/config.js?v=a4d305518e", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=e3d6023dec",
-  "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=c074418036", "./src/core/grid.js?v=a38c7b977b",
+  "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505", "./src/core/grid.js?v=a38c7b977b",
   "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61", "./src/core/index.js?v=0efe704e7d",
   "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",
   "./src/core/level/load.js?v=d7e6940cc5", "./src/core/level/report.js?v=a2d244a0ab",
   "./src/core/level/validate.js?v=5137b0bd7a", "./src/core/mood.js?v=65a5548f9d", "./src/core/path.js?v=3b439f4444",
   "./src/core/practice.js?v=807c98cf2e", "./src/core/progress-rules.js?v=ea518d9b2a",
-  "./src/core/rules.js?v=ca1bb0b29f", "./src/core/soundloops.js?v=e0783ba66c",
+  "./src/core/rules.js?v=4403790e86", "./src/core/soundloops.js?v=e0783ba66c",
   "./src/core/tricks/aware.js?v=d70aa68ca3", "./src/core/tricks/bell.js?v=d44f4fab96",
   "./src/core/tricks/footprints.js?v=0a24914236", "./src/core/tricks/index.js?v=bd87555130",
   "./src/core/tricks/kit.js?v=d7fcfb99ab", "./src/core/tricks/puddles.js?v=18cc245880",

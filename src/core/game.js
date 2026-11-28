@@ -219,21 +219,24 @@ export function readInputs(dt) {
     inp.act = false;                                      // SPEC-015 gives it a meaning
   }
 }
-function updatePlayers(dt) {
-  for (const l of G.littles) {
-    if (l.kind !== "player") continue;
-    l.moving = false; l.speedFrac = 0;
-    if (!canAct(l)) continue;
-    const v = stickOf(G.inputs[l.slot], G.autoMove[l.id]), m = Math.hypot(v.x, v.y);
-    if (m > 0.05) {
-      const sp = moveSpeed(l);
-      moveEntity(l, v.x * sp, v.y * sp, dt);
-      l.dir = Math.atan2(v.y, v.x);
-      l.walk += dt * 12 * m;
-      l.moving = true;
-      l.speedFrac = m;                      // SPEC-019: доля своей скорости (≤ TIPTOE_MULT — на цыпочках, тихо)
-    }
+// one step of a player's own walking from his controls inp (and the autopilot's stick ap): the movement code of the game — SPEC-013's client runs it for the hero
+// it predicts (online/predict.js), on the view game of the same level
+/** @param {any} l @param {Input | undefined} inp @param {{ x: number, y: number } | undefined} ap @param {number} dt */
+export function movePlayer(l, inp, ap, dt) {
+  l.moving = false; l.speedFrac = 0;
+  if (!canAct(l)) return;
+  const v = stickOf(inp, ap), m = Math.hypot(v.x, v.y);
+  if (m > 0.05) {
+    const sp = moveSpeed(l);
+    moveEntity(l, v.x * sp, v.y * sp, dt);
+    l.dir = Math.atan2(v.y, v.x);
+    l.walk += dt * 12 * m;
+    l.moving = true;
+    l.speedFrac = m;                      // SPEC-019: доля своей скорости (≤ TIPTOE_MULT — на цыпочках, тихо)
   }
+}
+function updatePlayers(dt) {
+  for (const l of G.littles) if (l.kind === "player") movePlayer(l, G.inputs[l.slot], G.autoMove[l.id], dt);
 }
 
 /** @param {number} dt */

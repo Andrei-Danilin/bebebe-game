@@ -62,7 +62,7 @@ function push(t, wide = false) {
   t.kx = Math.cos(a) * 360; t.ky = Math.sin(a) * 360;
   if (G.attackToken === t) G.attackToken = null;
   // первый раз за уровень упал игрок со спасалками — короткая подсказка «Нажми 🩹» (SPEC-007)
-  if (t.kind === "player" && !G.kitHintDone && gameInv().kits > 0) { G.kitHintDone = true; emit("hint", { kind: "kit", slot: t.slot }); }
+  if (t.kind === "player" && !G.kitHintDone && invOf(t).kits > 0) { G.kitHintDone = true; emit("hint", { kind: "kit", slot: t.slot }); }
   G.big.pushCd = CFG.PUSH_STAND;
   G.big.noPush = pushRecover();             // передышка: какое-то время никого не толкает (SPEC-029: в тренировке 2 — дольше)
   emit("burst", { kind: "dust", x: t.x, y: t.y, n: 10, color: "#e5d3a1" });
@@ -77,7 +77,7 @@ function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
   const gl = l.kind === "player" ? gloveOf(l.id) : null;
-  if (gl) { power = GLOVES[gl].power; G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
+  if (gl) { power = GLOVES[gl].power; if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
   const mood0 = bigMood();
   G.big.hp = Math.max(0, G.big.hp - power); G.big.hugCd = CFG.HUG_STUN + 0.3; G.big.stun = CFG.HUG_STUN; G.big.stunFace = a; G.big.flash = 0.3;
   G.big.stunTurn = Math.abs(normAng(a - G.big.dir)) / CFG.HUG_STUN;   // медленно поворачивается, пока в шоке
@@ -104,7 +104,10 @@ function winSoon() { G.pendingWin = CFG.HUG_ANIM; G.big.stun = 99; G.phase = "hu
 // SPEC-012 AC 2 / 6b: the stock the game spends from — a practice game's own, else the game's (local play: the shared pool the client
 // keeps equal to the saves); the glove of player pi (his slot's, while the stock has its charges; none in practice)
 export const gameInv = () => (G.tutorialGame ? G.tutorialInv : G.stock);
-export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && G.stock.gloves[g] > 0 ? g : null; };
+// SPEC-013: an online game spends per kid — his own kisses, kits and glove charges are fields of his Little One (the slot's gear); every other game has the one shared stock
+const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
+export const invOf = l => (perKid() ? l : gameInv());
+export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
 // SPEC-012 AC 6: what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
 // reward reads; perSlot: per slot (display only: never paid) hugs, pushes, star coins, kisses / kits / glove charges used, rests
 export function levelResult(win) {
@@ -137,10 +140,10 @@ export function winNow() {
 // ---------- Воздушные поцелуи: летят прямо, полсердечка, Большой краснеет ----------
 export function throwKiss(pi) {
   const l = G.littles[pi];
-  if (G.phase === "won" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || gameInv().kisses <= 0) return false;
+  if (G.phase === "won" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || invOf(l).kisses <= 0) return false;
   if (inSafe(l)) { emit("pop", { key: "noKissHome", args: [], x: l.x, y: l.y - 40, color: "#fca5a5" }); return false; }   // из домика нельзя
   if (l.kissCd > 0) return false;
-  gameInv().kisses--;
+  invOf(l).kisses--;
   if (!G.tutorialGame) logEcon("spent", { slot: l.slot, kind: "kiss" });   // SPEC-029: запас тренировки — свой
   if (G.tutorialGame === 2 && l.id === G.littles[0].id) G.tut.did[3] = true;   // SPEC-029: подсказка «пошли поцелуй» сделана
   l.kissCd = CFG.KISS_COOLDOWN;
@@ -341,11 +344,11 @@ export function checkContacts() {
 const KIT_STATES = Object.freeze(["down", "home", "rest"]);
 // одно правило для кнопки, подсказки и useRescueKit: идёт игра (победа ещё не наступает), игрок лежит/хромает/отдыхает;
 // пауза — у клиента (SPEC-012: canKitNow, kitNow в flow.js)
-export const canUseKit = l => G.phase !== "won" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && gameInv().kits > 0;
+export const canUseKit = l => G.phase !== "won" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && invOf(l).kits > 0;
 export function useRescueKit(pi) {
   const l = G.littles[pi];
   if (!canUseKit(l)) return false;                       // боты, игрок на ногах, нет спасалок, пауза — ничего
-  gameInv().kits--;
+  invOf(l).kits--;
   if (!G.tutorialGame) logEcon("spent", { slot: l.slot, kind: "kit" });
   logEvent("kit", { who: l.id });
   emit("hint", { kind: "kitOff", slot: l.slot });            // встал — его подсказка «Нажми 🩹» больше не нужна

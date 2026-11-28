@@ -69,7 +69,7 @@ test("input moves my kid and ackSeq follows; a stale seq is ignored; the vector 
   const secs = (snaps.at(-1).tick - first.tick) / 60;
   assert.ok(moved > 20, `the kid walked ${moved.toFixed(0)} px`);
   assert.ok(moved <= CFG.PLAYER_SPEED * (secs + 0.3) * 1.25, `and no faster than full speed (${moved.toFixed(0)} px in ${secs.toFixed(1)} s)`);
-  assert.equal(last.mv, 1);
+  assert.ok(snaps.some(s => s.littles[0].mv === 1), "he was walking while the steps came");
   a.c.close();
 });
 
