@@ -3,6 +3,7 @@
 // (only levels open on his own map, the check the Room makes), Lock, Remove, Start. No drawing (ui/online.js). Client module.
 import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
+import { vrand } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { onlineNameField, setOnlineNameField } from "../save.js";
 import { worldOpenNow } from "../entitlement.js";
@@ -15,7 +16,7 @@ const wrap = (v, n) => ((v % n) + n) % n;
 // the stored name; none yet → one is picked at random and stored (the kid changes it with 🎲 and ◀ ▶). Typed local names are never sent
 export function myName() {
   let n = onlineNameField();
-  if (!n) { n = { adj: Math.floor(Math.random() * PARTS()), animal: Math.floor(Math.random() * PARTS()) }; setOnlineNameField(n.adj, n.animal); }
+  if (!n) { n = { adj: Math.floor(vrand() * PARTS()), animal: Math.floor(vrand() * PARTS()) }; setOnlineNameField(n.adj, n.animal); }
   return n;
 }
 // the name in this client's language ("Fast Penguin" / "Pingüino Rápido" / "Pinguim Rápido" / "Быстрый Пингвин"); null (not chosen yet) → "…"
@@ -23,7 +24,7 @@ export const nameText = n => (n && Number.isInteger(n.adj) && Number.isInteger(n
 export const namePartText = (part, n) => L()[part === "adj" ? "onlineAdj" : "onlineAnimal"][n[part]];
 const store = (adj, animal) => { setOnlineNameField(adj, animal); const m = nameMsg(); if (m) send(m); };   // saved, and told to the room when we are in one
 export function cycleName(part, d) { const n = myName(); store(part === "adj" ? wrap(n.adj + d, PARTS()) : n.adj, part === "animal" ? wrap(n.animal + d, PARTS()) : n.animal); }
-export function diceName() { store(Math.floor(Math.random() * PARTS()), Math.floor(Math.random() * PARTS())); }
+export function diceName() { store(Math.floor(vrand() * PARTS()), Math.floor(vrand() * PARTS())); }
 
 // ---------- the slots ----------
 /** @returns {{ i: number, kind: "human" | "bot", name: string, look: any, owner: boolean, you: boolean, away: boolean }[]} */

@@ -393,45 +393,50 @@ test.describe("online.name in the save", () => {
 });
 
 // ---------- the lobby fits a phone (AC 13: phone texts not below PHONE_TEXT) ----------
+// the lobby of an owner with the five longest names of the language, nothing cut, nothing on anything; on a phone also the 44 CSS px buttons and the text floors
+async function fitLobby(page, lang, phone) {
+  await setUrl(page, MOCK);
+  await openGame(page, { query: phone ? "?phone=1" : "", lang });
+  // the five longest picked names of this language
+  const names = await page.evaluate(() => { const I = window.__bb.I18N[window.__bb.lang]; const all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); });
+  const slots = names.map(([a, b], i) => human(a, b, { hair: i, hat: i + 1, jacket: i, pants: i }, i === 4 ? { connected: false } : {}));
+  await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 1, locked: true });
+  await page.evaluate(() => { const b = window.__bb; Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) }); });
+  await page.evaluate(([a, c]) => window.__bb.setOnlineName(a, c), names[0]);
+  await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+  await tap(page, "home:online");
+  await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+  await waitView(page, "lobby");
+  const d = await (async () => { await frames(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")), hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, sizes: window.__bb.textSizes, floors: window.__bb.textFloors, ui: window.__bb.uiSize, scale: window.__bb.uiSize.scale })); })();
+  const s = d.ui.scale, overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
+  const out = [], inside = r => r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= d.ui.w + 0.01 && r.y + r.h <= d.ui.h + 0.01;
+  for (const b of d.buttons) {
+    if (phone && (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05)) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);
+    if (!inside(b)) out.push(`${b.id} outside`);
+    if (/…/.test(b.text)) out.push(`${b.id} text cut "${b.text}"`);
+    if (b.textW > b.w + 0.5) out.push(`${b.id} text wider (${b.textW} > ${b.w})`);
+    for (const h of d.hud) if (overlaps(b, h)) out.push(`${b.id} on ${h.id}`);
+  }
+  d.buttons.forEach((a, i) => d.buttons.slice(i + 1).forEach(b => { if (overlaps(a, b, 8 / s - 0.05)) out.push(`${a.id} and ${b.id} closer than 8 CSS px`); }));
+  d.hud.forEach((a, i) => { if (!inside(a)) out.push(`${a.id} outside`); if (/…/.test(a.text || "")) out.push(`${a.id} cut "${a.text}"`); d.hud.slice(i + 1).forEach(b => { if (overlaps(a, b)) out.push(`${a.id} on ${b.id}`); }); });
+  for (const [cat, px] of phone ? Object.entries(d.sizes) : []) if (px * s < textFloor(d.floors, cat) - 0.05) out.push(`smallest ${cat} text ${px * s} CSS px`);
+  expect(out, `${lang}: the lobby at 667×375`).toEqual([]);
+  expect(d.overflows, `${lang}: texts that do not fit`).toEqual([]);
+  for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slot:" + i), `slot ${i}`).toBeTruthy();
+  expect(d.hud.find(h => h.id === "online:slot:4").away, "the 📶 slot").toBe(true);
+  // the lock button says what it will do (the room is locked: Unlock)
+  const lockText = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].unlockRoom);
+  expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + lockText);
+}
 test.describe("the lobby on a phone, 667×375", () => {
   test.use(PHONE_CTX);
   for (const lang of LANGS) {
-    test(`everything fits, in ${lang}: the five longest names and the owner's controls (667)`, async ({ page }) => {
-      test.setTimeout(90_000);
-      await setUrl(page, MOCK);
-      await openGame(page, { query: "?phone=1", lang });
-      // the five longest picked names of this language
-      const names = await page.evaluate(() => { const I = window.__bb.I18N[window.__bb.lang]; const all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); });
-      const slots = names.map(([a, b], i) => human(a, b, { hair: i, hat: i + 1, jacket: i, pants: i }, i === 4 ? { connected: false } : {}));
-      await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 1, locked: true });
-      await page.evaluate(() => { const b = window.__bb; Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) }); });
-      await page.evaluate(([a, c]) => window.__bb.setOnlineName(a, c), names[0]);
-      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
-      await tap(page, "home:online");
-      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
-      await waitView(page, "lobby");
-      const d = await (async () => { await frames(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")), hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, sizes: window.__bb.textSizes, floors: window.__bb.textFloors, ui: window.__bb.uiSize, scale: window.__bb.uiSize.scale })); })();
-      const s = d.ui.scale, overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
-      const out = [], inside = r => r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= d.ui.w + 0.01 && r.y + r.h <= d.ui.h + 0.01;
-      for (const b of d.buttons) {
-        if (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);
-        if (!inside(b)) out.push(`${b.id} outside`);
-        if (/…/.test(b.text)) out.push(`${b.id} text cut "${b.text}"`);
-        if (b.textW > b.w + 0.5) out.push(`${b.id} text wider (${b.textW} > ${b.w})`);
-        for (const h of d.hud) if (overlaps(b, h)) out.push(`${b.id} on ${h.id}`);
-      }
-      d.buttons.forEach((a, i) => d.buttons.slice(i + 1).forEach(b => { if (overlaps(a, b, 8 / s - 0.05)) out.push(`${a.id} and ${b.id} closer than 8 CSS px`); }));
-      d.hud.forEach((a, i) => { if (!inside(a)) out.push(`${a.id} outside`); if (/…/.test(a.text || "")) out.push(`${a.id} cut "${a.text}"`); d.hud.slice(i + 1).forEach(b => { if (overlaps(a, b)) out.push(`${a.id} on ${b.id}`); }); });
-      for (const [cat, px] of Object.entries(d.sizes)) if (px * s < textFloor(d.floors, cat) - 0.05) out.push(`smallest ${cat} text ${px * s} CSS px`);
-      expect(out, `${lang}: the lobby at 667×375`).toEqual([]);
-      expect(d.overflows, `${lang}: texts that do not fit`).toEqual([]);
-      for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slot:" + i), `slot ${i}`).toBeTruthy();
-      expect(d.hud.find(h => h.id === "online:slot:4").away, "the 📶 slot").toBe(true);
-      // the lock button says what it will do (the room is locked: Unlock)
-      const lockText = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].unlockRoom);
-      expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + lockText);
-    });
+    test(`everything fits, in ${lang}: the five longest names and the owner's controls (667)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true); });
   }
+});
+test.describe("the lobby on a computer, 960×640", () => {
+  test.use({ viewport: { width: 960, height: 640 } });
+  for (const lang of ["en", "ru"]) test(`everything fits, in ${lang} (960)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, false); });
 });
 
 // ---------- the real Worker ----------

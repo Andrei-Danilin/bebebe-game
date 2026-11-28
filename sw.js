@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "77cdd4c4ee";
+const SRC_HASH = "b7b822bcec";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=3afce8a173", "./src/client/fx.js?v=3bceabb270",
   "./src/client/input.js?v=3d2859dd87", "./src/client/lifecycle.js?v=42d6c088ba", "./src/client/look.js?v=f65521970e",
   "./src/client/main.js?v=8b08f08219", "./src/client/names.js?v=dff85cded6",
-  "./src/client/online/interp.js?v=210cef7058", "./src/client/online/lobby.js?v=d76f66a2aa",
+  "./src/client/online/interp.js?v=210cef7058", "./src/client/online/lobby.js?v=3ad41f8ace",
   "./src/client/online/net.js?v=0a08d01330", "./src/client/online/predict.js?v=2082be82f3",
   "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
@@ -71,7 +71,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/lang.js?v=568a4dc213", "./src/client/ui/layout.js?v=834fe7f487",
   "./src/client/ui/level-preview.js?v=5df4dce907", "./src/client/ui/map.js?v=a0bb9d31ca",
   "./src/client/ui/measure.js?v=7c174e9035", "./src/client/ui/menu.js?v=5cdc85b5f1",
-  "./src/client/ui/minimap.js?v=e900bbfee9", "./src/client/ui/online.js?v=404b7f7326",
+  "./src/client/ui/minimap.js?v=e900bbfee9", "./src/client/ui/online.js?v=001073b603",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=10df6a6f47",
   "./src/client/ui/screens.js?v=613f76ec05", "./src/client/ui/story.js?v=f5644b4621",
   "./src/client/ui/text.js?v=fe5b98f9e4", "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=f1b1933411",

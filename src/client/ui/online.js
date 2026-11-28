@@ -23,6 +23,7 @@ import { fitText, pWrap, scaledW } from "./text.js";
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
 const c = n => (PHONE ? cpx(n) : n);
 const minMain = () => (PHONE ? minPx("main") : 12);
+const minHint = () => (PHONE ? minPx("hint") : 11);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
 const st = () => ui.online;
 
 // ---------- what the screen is showing ----------
@@ -240,7 +241,7 @@ function drawCard(s, x, y, w, h, owner) {
   const ny = y + pad + pic + c(2), words = s.name.split(" ");
   const lines = rows === 2 ? [words[0], words.slice(1).join(" ")] : [s.name];
   let drawn = 0;
-  lines.forEach((ln, i) => { drawn = Math.max(drawn, fitText(ln, x + w / 2, ny + lineH * (i + 0.5), nameSz, w - pad, "center", you ? O().cardYou : O().ink, 800, minMain())); });
+  lines.forEach((ln, i) => { drawn = Math.max(drawn, fitText(ln, x + w / 2, ny + lineH * (i + 0.5), nameSz, w - pad, "center", you ? O().cardYou : O().ink, 800, minHint())); });
   rect("online:slot:" + s.i, x + pad / 2, ny, w - pad, lineH * lines.length, s.name, { size: drawn, you, owner: s.owner, bot: s.kind === "bot", away: s.away, tags });
   if (removable) mk("online:remove:" + s.i, x + pad, y + h - pad - removeH, w - 2 * pad, removeH, L().removePlayer, M().back, () => lobby.removeKid(s.i), { size: c(PHONE ? O().phoneBtn : O().btn - 4) });
 }
@@ -255,7 +256,7 @@ function drawLobby() {
 
   // row 1: caption · the big code · Share (behind the gate)
   const shareText = "🔗 " + L().shareRoom, shareSize = c(PHONE ? O().phoneBtn : O().btn - 2);
-  const code = net.code || "", shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), need(shareText, shareSize))), capW = c(PHONE ? 130 : 170);
+  const code = net.code || "", shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), need(shareText, shareSize))), capW = Math.min(W * 0.3, Math.max(c(PHONE ? 130 : 170), need(L().roomCode, c(PHONE ? O().phoneText : O().text))));
   const reconnecting = net.status === "reconnecting", capH = net.ping !== null && !reconnecting ? codeH / 2 : codeH;
   const toasting = !!(st().toast && ui.T - st().toast.t < O().toast);
   if (!reconnecting && !toasting) {

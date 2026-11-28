@@ -2,6 +2,7 @@
  "shards": 10,
  "entries": [
   [
+   ["assets.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of a world draws at most 30% more calls than today's house (desktop view, the busiest levels)"],
@@ -9,23 +10,24 @@
    ["switches.spec.js"]
   ],
   [
-   ["assets.spec.js"],
-   ["audio-offline.spec.js"],
    ["audio.spec.js"],
+   ["fixedstep.spec.js"],
+   ["invariants.spec.js"],
+   ["lifecycle.spec.js"],
    ["menus.spec.js"],
-   ["online.spec.js"],
-   ["wardrobe.spec.js"]
+   ["saves.spec.js"]
   ],
   [
+   ["env.spec.js"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["lifecycle.spec.js"],
-   ["story.spec.js"],
-   ["storyfit.spec.js"]
+   ["levels.spec.js"],
+   ["offline.spec.js"],
+   ["story.spec.js"]
   ],
   [
    ["back.spec.js"],
-   ["levels.spec.js"],
    ["music.spec.js"],
+   ["online.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -69,19 +71,18 @@
   ],
   [
    ["entitlement.spec.js"],
-   ["env.spec.js"],
-   ["fixedstep.spec.js"],
+   ["music-resilience.spec.js"],
    ["perf.spec.js"],
    ["quality.spec.js"],
-   ["saves.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
    ["gameplay.spec.js"],
    ["grownups.spec.js"],
-   ["invariants.spec.js"],
    ["modules.spec.js"],
    ["names.spec.js"],
-   ["smoke.spec.js"]
+   ["smoke.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["i18n.spec.js"],
@@ -99,15 +100,14 @@
   [
    ["bosses.spec.js"],
    ["economy.spec.js"],
-   ["music-resilience.spec.js"],
    ["noflash.spec.js"],
-   ["tooling.spec.js"],
+   ["storyfit.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
+   ["audio-offline.spec.js"],
    ["balance.spec.js"],
    ["errors.spec.js"],
-   ["offline.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
