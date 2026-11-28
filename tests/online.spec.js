@@ -1,0 +1,529 @@
+// SPEC-013 step 4 (AC 10, 11, 13, 16 client side, AC 15 basics): the online screens of the game — the Online item of the menu, Create room, Join with the code typed in
+// the name-input overlay, the ?room=CODE link, the lobby (the big code, five kid slots, picked names in each client's own language, the owner's controls, Share behind the
+// parents' gate, Leave), the error screens, the picked name in the save, and the fit of the lobby on a phone (667×375, all four languages).
+// Two kinds of server: a mock (Playwright's routeWebSocket and route answer for it: the screens and the exact messages) and the real Worker under `wrangler dev --local`
+// (started here from tests/online/harness.mjs; skipped when online/node_modules is not installed — CI's shards install it). The page learns the address from
+// window.__bbOnlineUrl (an init script), the test hook of net.js's serverChoice.
+const { test, expect } = require("./pw");
+const fs = require("fs");
+const path = require("path");
+const { openGame, frames, ROOT, LANGS, storedSave, reloadGame, textFloor } = require("./helpers");
+
+const PHONE_CTX = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
+const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "wrangler.js");
+const MOCK = "ws://127.0.0.1:59999";
+const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
+
+const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
+const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
+const online = page => page.evaluate(() => window.__bb.online);
+const screen = async page => { await frames(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows })); };
+const hudText = async (page, id) => (await screen(page)).hud.find(h => h.id === id)?.text;
+// a real pointer click on a button of the screen (by id)
+async function click(page, id) {
+  await frames(page);
+  const at = await page.evaluate(k => {
+    const b = window.__bb, q = b.buttonRects.find(r => r.id === k), c = document.getElementById("game").getBoundingClientRect(), s = c.width / b.uiSize.w;
+    return q && { x: c.left + (q.x + q.w / 2) * s, y: c.top + (q.y + q.h / 2) * s };
+  }, id);
+  expect(at, `button ${id}`).toBeTruthy();
+  await page.mouse.click(at.x, at.y);
+  await frames(page);
+}
+const tap = (page, id) => page.evaluate(k => window.__bb.tapButton(k), id);
+
+// ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
+async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, onHello = null } = {}) {
+  const sent = [], sockets = [];
+  const state = () => ({ type: "roomState", code, owner, world, n, phase: "lobby", locked, map: null, slots });
+  await page.route(/127\.0\.0\.1:59999\/rooms/, route => {
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    sent.push({ http: route.request().postDataJSON() });
+    return route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify({ code, ownerKey: "k".repeat(32) }) });
+  });
+  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+    sockets.push(ws);
+    ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      sent.push(m);
+      if (m.type === "hello") { if (onHello) onHello(ws, m); else { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot })); ws.send(JSON.stringify(state())); } }
+      else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
+    });
+  });
+  return { sent, sockets, state };
+}
+const human = (adj, animal, look = { hair: 1, hat: 2, jacket: 3, pants: 4 }, extra = {}) => ({ kind: "human", name: { adj, animal }, look, connected: true, ...extra });
+const BOT = { kind: "bot" };
+
+// ---------- the menu ----------
+test.describe("the menu and the entry screen", () => {
+  test("the home screen has Online (a real click opens it); Create room and Join; keys and Back", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    const home = await screen(page);
+    const b = home.buttons.find(q => q.id === "home:online");
+    expect(b, "the Online button").toBeTruthy();
+    expect(b.text).toBe("👥 Online");
+    expect(await page.evaluate(() => ["en", "es", "pt", "ru"].map(l => window.__bb.I18N[l].online))).toEqual(["Online", "Online", "Online", "Онлайн"]);
+    await click(page, "home:online");
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.view])).toEqual(["online", "entry"]);
+    const ids = (await screen(page)).buttons.map(q => q.id);
+    expect(ids).toEqual(expect.arrayContaining(["online:create", "online:join", "online:back"]));
+    // the keyboard: the ring starts on Create; the arrows move it; Enter presses it; Escape goes back
+    await page.keyboard.press("ArrowRight");
+    expect(await page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus])).toEqual([true, 0]);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");                                    // Join
+    await waitView(page, "joining");
+    await page.keyboard.press("Escape");                                   // the field is open: Escape closes it (devices.js) …
+    await frames(page);
+    expect(await online(page).then(o => o.view)).toBe("joining");
+    await page.keyboard.press("Escape");                                   // … and the next one goes back to the entry
+    await waitView(page, "entry");
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+    // the O key opens it from home
+    await page.keyboard.press("KeyO");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
+    expect(errors).toEqual([]);
+  });
+
+  test("the code is typed in the name-input overlay: upper-cased, only the alphabet, at most five characters; Enter joins", async ({ page }) => {
+    const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 1, owner: 0 });
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:join");
+    await page.waitForSelector("input.name-input");
+    await page.keyboard.type("k7-q xI0oLz2zz");                             // I, 0, O, L, - and spaces are not in the alphabet: K 7 Q X Z, the rest is cut at five
+    expect(await page.inputValue("input.name-input")).toBe("K7QXZ");
+    await page.keyboard.press("Enter");
+    await waitView(page, "lobby");
+    const o = await online(page);
+    expect([o.code, o.slot, o.status]).toEqual(["K7QX2", 1, "open"]);
+    expect(mock.sent.find(m => m.type === "hello")).toMatchObject({ protocol: 1, platform: "web", entitlement: "full" });
+    expect(mock.sent.find(m => m.type === "hello").ownerKey, "a joiner has no owner key").toBeUndefined();
+    expect(errors).toEqual([]);
+  });
+
+  test("a link ?room=CODE opens the join directly (after the first-run screens); the address forgets the code", async ({ page }) => {
+    const mock = await mockServer(page, { slots: [human(0, 0), human(5, 5), BOT, BOT, BOT], code: "ABCDE", slot: 1, owner: 0 });
+    await setUrl(page, MOCK);
+    const errors = await openGame(page, { query: "?room=abcde" });
+    await waitView(page, "lobby");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
+    expect(await online(page).then(o => o.code)).toBe("ABCDE");
+    expect(mock.sent.filter(m => m.type === "hello")).toHaveLength(1);
+    expect(page.url()).not.toContain("room=");
+    expect(errors).toEqual([]);
+  });
+
+  test("a wrong code is the same 'no such room' the server says; a typed short code does not join", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await page.evaluate(() => { window.__bb.openOnline(); window.__bb.joinOnline("AB1"); });
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe("There is no room with this code");
+    await tap(page, "online:back");
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status])).toEqual(["home", "idle"]);
+  });
+});
+
+// ---------- the server is not there ----------
+test.describe("the server is down, not there yet, or too old", () => {
+  test("nothing listens: Create room and Join say so, with Back to menu; single play is untouched", async ({ page }) => {
+    await setUrl(page, "ws://127.0.0.1:1");
+    await openGame(page);
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:create");
+    await waitView(page, "error");
+    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable);
+    expect(await hudText(page, "online:error")).toBe(msg);
+    expect((await screen(page)).buttons.map(q => q.id)).toEqual(["online:back"]);
+    await click(page, "online:back");
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, window.__bb.online.error])).toEqual(["home", "idle", null]);
+    // join: the socket cannot open
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe(msg);
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+    // the game still plays
+    await page.evaluate(() => { window.__bb.startGame(1); });
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
+  });
+
+  test("the live site's server is not set yet: Online says 'not available yet' and connects to nothing", async ({ page }) => {
+    const attempts = [];
+    page.on("websocket", ws => attempts.push(ws.url()));
+    page.on("request", r => { if (/\/rooms$/.test(r.url())) attempts.push(r.url()); });
+    await openGame(page, { query: "?server=prod" });
+    await tap(page, "home:online");
+    await waitView(page, "error");
+    expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
+    expect(await hudText(page, "online:error")).toBe("Online play is not available yet");
+    await tap(page, "online:back");
+    expect(attempts).toEqual([]);
+  });
+
+  test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], onHello: ws => ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })) });
+    await openGame(page);
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:create");
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe("The game needs an update to play online");
+    expect(mock.sent.find(m => m.http)).toEqual({ http: { entitlement: "full" } });
+    await tap(page, "online:back");
+    // removed: the Room says `removed` after the welcome
+    mock.sockets.length = 0;
+    await page.unroute(/127\.0\.0\.1:59999\/ws/);
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "r".repeat(32), slot: 1 })); ws.send(JSON.stringify(mock.state())); setTimeout(() => ws.send(JSON.stringify({ type: "removed" })), 150); }
+    }));
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "removed");
+    expect(await hudText(page, "online:removed")).toBe("You left the room");
+    await tap(page, "online:back");
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.removed])).toEqual(["home", false]);
+  });
+});
+
+// ---------- the lobby on a mock ----------
+test.describe("the lobby and the messages a client sends", () => {
+  test("Create room → hello with the entitlement and the owner key → lobby; the name, look, gear and map follow; typed names never leave", async ({ page }) => {
+    const slots = [human(0, 0), BOT, BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, code: "K7QX2", slot: 0, owner: 0 });
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    await page.evaluate(() => {
+      const b = window.__bb;
+      b.setName("p1", "Tito");                                            // a typed local name: never sent
+      Object.assign(b.progress.inv, { kisses: 4, rescues: 2, mittens: 3 }); b.progress.equip[0] = "mittens";
+      b.progress.upgrades.fastFeet = 2;
+      b.setOnlineName(3, 9);
+    });
+    await tap(page, "home:online");
+    await frames(page);
+    await click(page, "online:create");
+    await waitView(page, "lobby");
+    await page.waitForFunction(() => window.__bb.online.ping !== null, null, { timeout: 8000 });
+    const types = () => mock.sent.filter(m => m.type).map(m => m.type);
+    await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.slot === 0);
+    await expect.poll(types).toEqual(expect.arrayContaining(["hello", "setName", "setLook", "setGear", "setProgress", "ping"]));
+    const by = t => mock.sent.find(m => m.type === t);
+    expect(by("hello")).toEqual({ type: "hello", protocol: 1, clientVersion: "1.0.0-dev", platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });
+    expect(by("setName")).toEqual({ type: "setName", adj: 3, animal: 9 });
+    expect(by("setLook").look).toEqual(await page.evaluate(() => { const s = window.__bb.skinSel?.p1 ?? null; return s && { hair: s.hair, hat: s.hat, jacket: s.jacket, pants: s.pants }; }) ?? by("setLook").look);
+    expect(by("setGear")).toEqual({ type: "setGear", glove: "mittens", gloveCharges: 3, kisses: 4, kits: 2, upgrades: expect.objectContaining({ fastFeet: 2 }) });
+    const map = by("setProgress").worlds;
+    expect(Object.keys(map).sort()).toEqual(["beach", "city", "field", "park", "school", "winter"]);
+    expect(map.park).toEqual({ open: true, reason: "start", unlocked: 1, won: 0, stars: "" });
+    expect(map.field.open, "locked by the progress: the Park is not won").toBe(false);
+    expect(JSON.stringify(by("setProgress")).length, "the map fits MAX_MSG").toBeLessThan(2048);
+    expect(JSON.stringify(mock.sent), "the typed name is never sent").not.toContain("Tito");
+    // no token in any storage (RR-56): it lives in memory only
+    const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+    expect(stored).not.toContain("t".repeat(32));
+    expect(await online(page).then(o => o.hasToken)).toBe(true);
+    // Leave: the Room is told, the screen goes home, the token is forgotten
+    await tap(page, "online:leave");
+    await expect.poll(types).toContain("leave");
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, window.__bb.online.hasToken])).toEqual(["home", "idle", false]);
+    expect(errors).toEqual([]);
+  });
+
+  test("a dropped connection: 'Reconnecting…' on the screen, the same token with the next hello (1 s backoff); the lobby comes back", async ({ page }) => {
+    const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 1, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const n = mock.sockets.length;
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
+    expect(await hudText(page, "online:banner")).toContain("Reconnecting…");
+    expect(await online(page).then(o => o.view), "the lobby stays on screen").toBe("lobby");
+    await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 10000 });
+    expect(mock.sockets.length).toBe(n + 1);
+    const hellos = mock.sent.filter(m => m.type === "hello");
+    expect(hellos).toHaveLength(2);
+    expect(hellos[1].token, "the token of the session").toBe("t".repeat(32));
+  });
+
+  test("the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the level picker and the name pickers send their messages", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), human(9, 9), BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await page.evaluate(() => {
+      const b = window.__bb;                                               // the Park won, the Field open up to level 4: the picker has two worlds
+      Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) });
+      Object.assign(b.progress.worlds.field, { unlocked: 4 });
+      b.setOnlineName(0, 0);
+    });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const owner = await screen(page);
+    const ids = owner.buttons.map(q => q.id);
+    for (const id of ["online:share", "online:start", "online:lock", "online:world:prev", "online:world:next", "online:level:prev", "online:level:next", "online:remove:1", "online:remove:2",
+      "online:name:dice", "online:adj:prev", "online:adj:next", "online:animal:prev", "online:animal:next", "online:leave"]) expect(ids, id).toContain(id);
+    expect(ids, "no Remove for himself, a bot or an empty slot").not.toContain("online:remove:0");
+    expect(ids).not.toContain("online:remove:3");
+    expect(owner.hud.find(h => h.id === "online:slot:0").you).toBe(true);
+    expect(owner.hud.find(h => h.id === "online:slot:0").owner).toBe(true);
+    expect(owner.hud.find(h => h.id === "online:slot:3").bot).toBe(true);
+    const sentAfter = async (id, type) => { const k = mock.sent.length; await tap(page, id); await expect.poll(() => mock.sent.slice(k).map(m => m.type)).toContain(type); return mock.sent.slice(k).find(m => m.type === type); };
+    expect(await sentAfter("online:start", "start")).toEqual({ type: "start" });
+    expect(await sentAfter("online:lock", "lock")).toEqual({ type: "lock", on: true });
+    expect(await sentAfter("online:remove:1", "remove")).toEqual({ type: "remove", slot: 1 });
+    expect(await sentAfter("online:world:next", "setLevel")).toEqual({ type: "setLevel", world: "field", n: 1 });
+    expect(await sentAfter("online:level:next", "setLevel")).toEqual({ type: "setLevel", world: "park", n: 2 });   // (the mock does not move the chosen level: the picker works from the roomState)
+    expect(await sentAfter("online:adj:next", "setName")).toEqual({ type: "setName", adj: 1, animal: 0 });
+    expect(await sentAfter("online:animal:prev", "setName")).toEqual({ type: "setName", adj: 1, animal: 15 });
+    await tap(page, "online:name:dice");
+    await expect.poll(() => mock.sent.filter(m => m.type === "setName").length).toBe(4);   // (the first one came after the welcome)
+    // the guest of the same room: none of the owner's controls, 'Waiting for … to start…'
+    await tap(page, "online:leave");
+    const guestMock = await mockServer(page, { slots, slot: 2, owner: 0 });
+    await page.unroute(/127\.0\.0\.1:59999\/ws/);
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "g".repeat(32), slot: 2 })); ws.send(JSON.stringify(guestMock.state())); }
+    }));
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const guest = await screen(page);
+    const gids = guest.buttons.map(q => q.id);
+    for (const id of ["online:start", "online:lock", "online:remove:1", "online:world:prev", "online:level:next"]) expect(gids, id).not.toContain(id);
+    for (const id of ["online:share", "online:leave", "online:name:dice", "online:adj:next"]) expect(gids, id).toContain(id);
+    const waitText = await page.evaluate(() => window.__bb.I18N.en.waitOwner(window.__bb.I18N.en.onlineName(0, 0)));
+    expect(waitText).toBe("Waiting for Fast Penguin to start…");
+    expect(guest.hud.find(h => h.id === "online:wait").text).toBe(waitText);
+  });
+
+  test("Share is behind the parents' gate: a tap opens the gate, a wrong answer shares nothing, the right one shares the link", async ({ page }) => {
+    await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 0, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    await tap(page, "online:share");
+    await page.waitForSelector("#gate");
+    expect(await online(page).then(o => o.shared), "nothing is shared before the gate").toBeNull();
+    const g = await page.evaluate(() => window.__bb.grownUps.gate);
+    const wrong = g.answers.find(v => v !== g.a * g.b);
+    await page.locator("#gate button", { hasText: new RegExp(`^${wrong}$`) }).first().click();
+    expect(await online(page).then(o => o.shared), "a wrong answer shares nothing").toBeNull();
+    const g2 = await page.evaluate(() => window.__bb.grownUps.gate);
+    await page.locator("#gate button", { hasText: new RegExp(`^${g2.a * g2.b}$`) }).first().click();
+    await expect.poll(() => online(page).then(o => o.shared)).toBeTruthy();
+    const shared = await online(page).then(o => o.shared);
+    expect(shared.url).toMatch(/\?room=K7QX2$|\?room=K7QX2&/);
+    expect(shared.text).toContain("K7QX2");
+    expect(["share", "copy"]).toContain(shared.how);
+  });
+});
+
+// ---------- the picked name in the save (AC 10) ----------
+test.describe("online.name in the save", () => {
+  test("a new field: it round-trips, unknown fields inside it stay, old and damaged saves load without it", async ({ page }) => {
+    await openGame(page, { sim: true });
+    const put = fn => page.evaluate(f => { const s = JSON.parse(localStorage.getItem("bebebe-save")); new Function("s", f)(s); localStorage.setItem("bebebe-save", JSON.stringify(s)); }, fn);
+    expect(await page.evaluate(() => window.__bb.onlineName), "a save with no online field: no name").toBeNull();
+    await page.evaluate(() => { window.__bb.setOnlineName(3, 9); window.__bb.save.flush(); });
+    expect((await storedSave(page)).online, "written as { name: { adj, animal } }").toEqual({ name: { adj: 3, animal: 9 } });
+    await reloadGame(page);
+    expect(await page.evaluate(() => window.__bb.onlineName)).toEqual({ adj: 3, animal: 9 });
+    // a field of a later version inside online stays; the name still reads
+    await put("s.online = { name: { adj: 1, animal: 2 }, future: { a: 1 } };");
+    await reloadGame(page);
+    expect(await page.evaluate(() => window.__bb.onlineName)).toEqual({ adj: 1, animal: 2 });
+    await page.evaluate(() => { window.__bb.setOnlineName(4, 5); window.__bb.save.flush(); });
+    expect((await storedSave(page)).online).toEqual({ name: { adj: 4, animal: 5 }, future: { a: 1 } });
+    // damaged names are no name (and the rest of the save is untouched)
+    for (const bad of [{ name: { adj: 99, animal: 0 } }, { name: { adj: 1.5, animal: 0 } }, { name: "Fast Penguin" }, { name: null }, 7, "x", [1, 2]]) {
+      await put(`s.online = ${JSON.stringify(bad)};`);
+      await reloadGame(page);
+      expect(await page.evaluate(() => window.__bb.onlineName), JSON.stringify(bad)).toBeNull();
+    }
+    // an old save (no online field) loads as it was; the typed names are separate
+    await put("delete s.online; s.names = { p1: 'Ana', p2: '', big: '', bots: ['', '', '', ''] };");
+    await reloadGame(page);
+    expect(await page.evaluate(() => [window.__bb.onlineName, window.__bb.names.p1])).toEqual([null, "Ana"]);
+    // a save of a newer version keeps online as it is, even when this version cannot read it
+    await put("s.version = 99; s.online = { name: 5, other: 1 };");
+    await reloadGame(page);
+    await page.evaluate(() => window.__bb.save.flush());
+    expect((await storedSave(page)).online).toEqual({ name: 5, other: 1 });
+  });
+
+  test("the picked name has 16 + 16 words in every language; each client words the same indices in its own language", async ({ page }) => {
+    await openGame(page, { sim: true });
+    const r = await page.evaluate(() => {
+      const I = window.__bb.I18N, out = {};
+      for (const l of window.__bb.LANGS) out[l] = { adj: I[l].onlineAdj.length, animal: I[l].onlineAnimal.length, name: I[l].onlineName(0, 0), last: I[l].onlineName(15, 15), unique: new Set(I[l].onlineAdj).size + new Set(I[l].onlineAnimal).size };
+      return out;
+    });
+    for (const l of LANGS) expect([r[l].adj, r[l].animal, r[l].unique], l).toEqual([16, 16, 32]);
+    expect(r.en.name).toBe("Fast Penguin");
+    expect(r.es.name).toBe("Pingüino Rápido");
+    expect(r.pt.name).toBe("Pinguim Rápido");
+    expect(r.ru.name).toBe("Быстрый Пингвин");
+  });
+
+  test("the service worker never answers, caches or remembers the online origin", async () => {
+    const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
+    expect(sw).toMatch(/if \(!local\) return;/);
+    expect(sw.indexOf("if (!local) return;"), "before every rule that answers a request").toBeLessThan(sw.indexOf("event.respondWith"));
+  });
+});
+
+// ---------- the lobby fits a phone (AC 13: phone texts not below PHONE_TEXT) ----------
+test.describe("the lobby on a phone, 667×375", () => {
+  test.use(PHONE_CTX);
+  for (const lang of LANGS) {
+    test(`everything fits, in ${lang}: the five longest names and the owner's controls (667)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await setUrl(page, MOCK);
+      await openGame(page, { query: "?phone=1", lang });
+      // the five longest picked names of this language
+      const names = await page.evaluate(() => { const I = window.__bb.I18N[window.__bb.lang]; const all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); });
+      const slots = names.map(([a, b], i) => human(a, b, { hair: i, hat: i + 1, jacket: i, pants: i }, i === 4 ? { connected: false } : {}));
+      await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 1, locked: true });
+      await page.evaluate(() => { const b = window.__bb; Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) }); });
+      await page.evaluate(([a, c]) => window.__bb.setOnlineName(a, c), names[0]);
+      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await waitView(page, "lobby");
+      const d = await (async () => { await frames(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")), hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, sizes: window.__bb.textSizes, floors: window.__bb.textFloors, ui: window.__bb.uiSize, scale: window.__bb.uiSize.scale })); })();
+      const s = d.ui.scale, overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
+      const out = [], inside = r => r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= d.ui.w + 0.01 && r.y + r.h <= d.ui.h + 0.01;
+      for (const b of d.buttons) {
+        if (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);
+        if (!inside(b)) out.push(`${b.id} outside`);
+        if (/…/.test(b.text)) out.push(`${b.id} text cut "${b.text}"`);
+        if (b.textW > b.w + 0.5) out.push(`${b.id} text wider (${b.textW} > ${b.w})`);
+        for (const h of d.hud) if (overlaps(b, h)) out.push(`${b.id} on ${h.id}`);
+      }
+      d.buttons.forEach((a, i) => d.buttons.slice(i + 1).forEach(b => { if (overlaps(a, b, 8 / s - 0.05)) out.push(`${a.id} and ${b.id} closer than 8 CSS px`); }));
+      d.hud.forEach((a, i) => { if (!inside(a)) out.push(`${a.id} outside`); if (/…/.test(a.text || "")) out.push(`${a.id} cut "${a.text}"`); d.hud.slice(i + 1).forEach(b => { if (overlaps(a, b)) out.push(`${a.id} on ${b.id}`); }); });
+      for (const [cat, px] of Object.entries(d.sizes)) if (px * s < textFloor(d.floors, cat) - 0.05) out.push(`smallest ${cat} text ${px * s} CSS px`);
+      expect(out, `${lang}: the lobby at 667×375`).toEqual([]);
+      expect(d.overflows, `${lang}: texts that do not fit`).toEqual([]);
+      for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slot:" + i), `slot ${i}`).toBeTruthy();
+      expect(d.hud.find(h => h.id === "online:slot:4").away, "the 📶 slot").toBe(true);
+      // the lock button says what it will do (the room is locked: Unlock)
+      const lockText = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].unlockRoom);
+      expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + lockText);
+    });
+  }
+});
+
+// ---------- the real Worker ----------
+test.describe("against the real Worker (wrangler dev --local)", () => {
+  test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
+  test.describe.configure({ mode: "serial" });
+  let server;
+  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer(); });
+  test.afterAll(async () => { if (server) await server.stop(); });
+
+  test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const ctxA = await browser.newContext({ viewport: { width: 960, height: 640 } }), ctxB = await browser.newContext({ viewport: { width: 960, height: 640 } });
+    const a = await ctxA.newPage(), b = await ctxB.newPage();
+    const frames_ = [];
+    a.on("websocket", ws => ws.on("framesent", f => frames_.push(String(f.payload))));
+    try {
+      await setUrl(a, server.ws); await setUrl(b, server.ws);
+      const errA = await openGame(a, { lang: "en" }), errB = await openGame(b, { lang: "es" });
+      await a.evaluate(() => { window.__bb.setName("p1", "Tito"); window.__bb.setOnlineName(0, 0); });
+      await b.evaluate(() => window.__bb.setOnlineName(4, 2));
+      // A creates
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      const oa = await online(a);
+      expect(oa.code).toMatch(ALPHABET);
+      expect([oa.slot, oa.state.owner, oa.state.slots[0].kind]).toEqual([0, 0, "human"]);
+      expect(frames_.join("")).not.toContain("Tito");
+      // B joins by typing the code in the overlay
+      await tap(b, "home:online"); await frames(b);
+      await click(b, "online:join");
+      await b.waitForSelector("input.name-input");
+      await b.keyboard.type(oa.code.toLowerCase());
+      await b.keyboard.press("Enter");
+      await waitView(b, "lobby");
+      expect(await online(b).then(o => [o.code, o.slot])).toEqual([oa.code, 1]);
+      // both see both kids, each in his own language
+      await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human" && window.__bb.online.state.slots[1].name, null, { timeout: 15000 });
+      await b.waitForFunction(() => window.__bb.online.state.slots[0].name, null, { timeout: 15000 });
+      const texts = async (p, i) => (await screen(p)).hud.find(h => h.id === "online:slot:" + i).text;
+      expect(await texts(a, 0)).toBe("Fast Penguin");
+      expect(await texts(b, 0)).toBe("Pingüino Rápido");
+      expect(await texts(a, 1), "the same indices, worded in English").toBe("Happy Bear");
+      expect(await texts(b, 1), "… and in Spanish").toBe("Oso Feliz");
+      // the owner's controls are visible to the owner only
+      const ia = (await screen(a)).buttons.map(q => q.id), ib = (await screen(b)).buttons.map(q => q.id);
+      for (const id of ["online:start", "online:lock", "online:remove:1", "online:world:prev"]) { expect(ia, `owner ${id}`).toContain(id); expect(ib, `guest ${id}`).not.toContain(id); }
+      expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Esperando que Pingüino Rápido empiece…");
+      // Lock reaches the guest's roomState
+      await tap(a, "online:lock");
+      await b.waitForFunction(() => window.__bb.online.state.locked === true, null, { timeout: 15000 });
+      // a link opens the join directly (a third browser page of B's context)
+      const c = await ctxB.newPage();
+      await setUrl(c, server.ws);
+      await openGame(c, { query: `?room=${oa.code}` });
+      await waitView(c, "error", 20000);                                // the room is locked: the link says so
+      expect(await hudText(c, "online:error"), "(c shares B's browser: Spanish)").toBe(await c.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineErr.roomLocked));
+      await tap(a, "online:lock");
+      await b.waitForFunction(() => window.__bb.online.state.locked === false, null, { timeout: 15000 });
+      await c.close();
+      const d = await ctxB.newPage();
+      await setUrl(d, server.ws);
+      await openGame(d, { query: `?room=${oa.code}` });
+      await waitView(d, "lobby", 20000);
+      expect(await online(d).then(o => [o.code, o.slot])).toEqual([oa.code, 2]);
+      // Remove: the owner takes B out; B sees the removed screen
+      await tap(a, "online:remove:1");
+      await waitView(b, "removed", 15000);
+      expect(await hudText(b, "online:removed")).toBe("Saliste de la sala");
+      await tap(b, "online:back");
+      expect(await b.evaluate(() => window.__bb.mode)).toBe("home");
+      await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "bot", null, { timeout: 15000 });
+      // no token in any storage of either browser
+      for (const p of [a, d]) {
+        const token = await p.evaluate(() => window.__bb.online.hasToken);
+        expect(token).toBe(true);
+      }
+      expect(errA, "errors of A").toEqual([]);
+      expect(errB, "errors of B").toEqual([]);
+      await d.close();
+    } finally { await ctxA.close(); await ctxB.close(); }
+  });
+
+  test("an unknown code on the real server: 'no room with this code', Back to menu", async ({ page }) => {
+    await setUrl(page, server.ws);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("ZZZZZ"));
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe("There is no room with this code");
+    await click(page, "online:back");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+  });
+});

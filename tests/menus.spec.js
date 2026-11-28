@@ -28,7 +28,7 @@ const test = base.test.extend({
 test.afterAll(async () => { await shared.close(); });
 
 const overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
-const HOME_BUTTONS = ["home:lang", "home:music", "home:play", "home:shop", "home:sound", "home:story"];
+const HOME_BUTTONS = ["home:lang", "home:music", "home:online", "home:play", "home:shop", "home:sound", "home:story"];
 const all20 = () => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
 
 // a real click on a button registered this frame (by id), desktop or phone
@@ -86,7 +86,7 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   expect(d.hint, "the install hint is gone (Andrei: remove it completely)").toEqual([false, false, false, false]);
   expect(d.hintShown, "no installHintShown in __bb").toBe(false);
   expect(d.texts.some(t => /Skins|🎨/.test(t)), "no Skins button").toBe(false);
-  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang"]);   // SPEC-022: + the story scenes; SPEC-032: + the language screen
+  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online"]);   // SPEC-013: + the online screens; SPEC-022: + the story scenes; SPEC-032: + the language screen
   // one centred column, in this order: Play (green), Story (pink), Character (orange); Play the biggest
   const btn = id => d.rects.find(q => q.id === id), col = ["home:play", "home:story", "home:shop"].map(btn);
   for (const q of col) {
@@ -95,7 +95,7 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   }
   expect(col[0].y < col[1].y && col[1].y < col[2].y, "Play, Story, Character from the top").toBe(true);
   expect(col[0].h, "Play is the big one").toBeGreaterThan(col[1].h);
-  expect(d.home.paper, "paper buttons: green, pink, orange").toEqual(["btn_green", "btn_pink", "btn_orange"]);
+  expect(d.home.paper.slice(0, 3), "paper buttons: green, pink, orange (the fourth, Online, has none yet)").toEqual(["btn_green", "btn_pink", "btn_orange"]);
   // without art the code-drawn buttons have the same colours (hue of the fill: green 90–160°, pink 300–350°, orange 20–45°)
   const hue = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
     const h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4; return (h * 60 + 360) % 360; };

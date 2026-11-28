@@ -146,6 +146,10 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      # SPEC-013: the online browser tests (tests/online.spec.js) start the real Worker with wrangler, which lives in online/ only; a rollback ref from before SPEC-013 has no online/ folder
+      - name: Install wrangler (online/) for the online browser tests
+        if: ${{ hashFiles('online/package.json') != '' }}
+        run: npm ci --prefix online
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
