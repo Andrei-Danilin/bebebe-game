@@ -670,3 +670,26 @@ test("an online start re-fetches a sprite missing from the cache", async ({ page
   const art = await page.evaluate(async n => (await (await caches.open(n)).keys()).map(r => r.url), CACHE_ASSETS);
   expect(swList("PRECACHE_ASSETS").filter(u => !art.includes(HTTP_BASE + u.slice(2)))).toEqual([]);
 });
+
+// SPEC-013 AC 16: the service worker never answers, caches or remembers the online origin — a request to another origin is the page's own, to the network every time
+test("an online request is never served from a cache: it goes to the network each time and no cache of the worker holds it", async ({ page }) => {
+  const http = require("http");
+  let hits = 0;
+  const srv = http.createServer((req, res) => {
+    hits++;
+    res.writeHead(200, { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "max-age=3600" });
+    res.end(JSON.stringify({ ok: true, protocol: 1, n: hits }));
+  });
+  await new Promise(r => srv.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${srv.address().port}/health`;
+  try {
+    await openGameHttp(page);
+    await waitForSW(page);
+    const get = () => page.evaluate(u => fetch(u, { cache: "no-store" }).then(r => r.json()), url);
+    expect((await get()).n).toBe(1);
+    expect((await get()).n, "the second request reached the server too (a cached answer would repeat n)").toBe(2);
+    const held = await page.evaluate(async u => { for (const k of await caches.keys()) if (await (await caches.open(k)).match(u)) return k; return null; }, url);
+    expect(held, "no cache of the worker holds the online origin").toBeNull();
+    expect(hits).toBe(2);
+  } finally { srv.close(); }
+});

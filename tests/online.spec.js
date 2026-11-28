@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, LANGS, storedSave, reloadGame, textFloor } = require("./helpers");
+const { openGame, frames, ROOT, LANGS, storedSave, reloadGame, step, textFloor } = require("./helpers");
 
 const PHONE_CTX = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
 const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "wrangler.js");
@@ -142,7 +142,7 @@ test.describe("the menu and the entry screen", () => {
 
 // ---------- the server is not there ----------
 test.describe("the server is down, not there yet, or too old", () => {
-  test("nothing listens: Create room and Join say so, with Back to menu; single play is untouched", async ({ page }) => {
+  test("server down shows a message: nothing listens, Create room and Join say so, with Back to menu; single play is untouched", async ({ page }) => {
     await setUrl(page, "ws://127.0.0.1:1");
     await openGame(page);
     await tap(page, "home:online");
@@ -459,18 +459,23 @@ test.describe("the online result screen on a phone, 667×375", () => {
       const reward = { win: true, coins: 16, starCoins: 0, stars: 2, nobodyOut: true, fast: false, target: 60, first: true, base: 20, newStars: 2, newBest: true, world: "park", level: 1, worldDone: false,
         parts: [{ reason: "firstWin", amount: 14 }, { reason: "hugs", amount: 2 }], bonusUnlocked: false, worldOpened: null };
       const state = { type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "play", locked: false, map: null, slots: [human(0, 0), BOT, BOT, BOT, BOT] };
+      let sendResult = () => {};
       await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
         const m = JSON.parse(String(raw));
         if (m.type !== "hello") return;
         ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 }));
         ws.send(JSON.stringify(state));
-        setTimeout(() => ws.send(JSON.stringify({ type: "result", slot: 0, win: true, world: "park", n: 1, time: 30, nobodyOut: true, fast: false, stats: { hugs: 3, playerHugs: 2, rests: 0, starCoins: 0 }, mine: { hugs: 2 },
-          owner: true, reward, lines: [{ reason: "firstWin", amount: 14 }, { reason: "hugs", amount: 2 }], gain: { name: "park", n: 1, stars: 2, unlocked: 2 } })), 1500);
-        setTimeout(() => ws.send(JSON.stringify({ ...state, phase: "lobby" })), 1550);   // the Room is a lobby again right after the result
+        // the result goes out when the test sees the page in the level (a fixed delay raced the slow start of a software-GL page)
+        sendResult = () => {
+          ws.send(JSON.stringify({ type: "result", slot: 0, win: true, world: "park", n: 1, time: 30, nobodyOut: true, fast: false, stats: { hugs: 3, playerHugs: 2, rests: 0, starCoins: 0 }, mine: { hugs: 2 },
+            owner: true, reward, lines: [{ reason: "firstWin", amount: 14 }, { reason: "hugs", amount: 2 }], gain: { name: "park", n: 1, stars: 2, unlocked: 2 } }));
+          setTimeout(() => ws.send(JSON.stringify({ ...state, phase: "lobby" })), 50);   // the Room is a lobby again right after the result
+        };
       }));
       await tap(page, "home:online");
       await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
       await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+      sendResult();
       await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
       await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
       await frames(page);
@@ -492,6 +497,149 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
     });
   }
+});
+
+// ---------- AC 16: errors and offline — each a clear screen with Back to menu, and single play is untouched ----------
+// nothing of an online session is left on the page: no room, no token, no level, no error, and (given a moment) no ping
+const noSession = page => page.evaluate(() => { const o = window.__bb.online; return { status: o.status, error: o.error, hasToken: o.hasToken, state: o.state, active: o.play.active, removed: o.removed }; });
+const IDLE = { status: "idle", error: null, hasToken: false, state: null, active: false, removed: false };
+// single play after the menu: a level starts and plays (the game steps) and the page logs no error
+async function singlePlayWorks(page) {
+  await page.evaluate(() => window.__bb.startGame(1));
+  expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
+  await step(page, 1.5);
+  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.game.stats.time > 1, window.__bb.online.play.active])).toEqual(["play", true, false]);
+}
+
+test.describe("errors and offline", () => {
+  test("the browser is offline before Create or Join: 'can't reach the server' with Back to menu; then a single-play level starts and plays", async ({ page, context }) => {
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    await context.setOffline(true);
+    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable);
+    await tap(page, "home:online"); await frames(page);
+    await click(page, "online:create");
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe(msg);
+    expect((await screen(page)).buttons.map(b => b.id), "Back to menu is the way on").toEqual(["online:back"]);
+    await click(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe(msg);
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+    await context.setOffline(false);
+    expect(await noSession(page)).toEqual(IDLE);
+    await singlePlayWorks(page);
+    expect(errors.filter(e => !/WebSocket connection to|net::ERR_/.test(e)), "(the browser logs the sockets it could not open itself)").toEqual([]);
+  });
+
+  // a socket that opens and answers like the Room the first time and is closed at once afterwards (the server went away)
+  async function dropsAfterWelcome(page, { phase }) {
+    const sent = [], sockets = [];
+    const slots = [human(0, 0), human(2, 3), BOT, BOT, BOT];
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+      sockets.push(ws);
+      if (sockets.length > 1) { ws.close({ code: 1006, reason: "gone" }); return; }
+      ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        sent.push(m);
+        if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase, locked: false, map: null, slots })); }
+        else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
+      });
+    });
+    return { sent, sockets };
+  }
+  const shortRejoin = page => page.evaluate(() => { window.__bb.CFG.ONLINE.REJOIN_TIME = 3; });   // (the page is thrown away after the test: nothing to restore)
+
+  test("the connection drops mid-lobby and does not come back within REJOIN_TIME: 'Reconnecting…', then the give-up screen with Back to menu; nothing is left behind", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    const mock = await dropsAfterWelcome(page, { phase: "lobby" });
+    await shortRejoin(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 5000 });
+    expect(await hudText(page, "online:banner")).toContain("Reconnecting…");
+    await waitView(page, "error", 30000);
+    expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable));
+    expect(await page.evaluate(() => window.__bb.online.hasToken), "the token is forgotten when we give up").toBe(false);
+    await click(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+    // no timer is left: no new socket and no ping goes out after the menu
+    const n = mock.sockets.length, sentBefore = mock.sent.length;
+    await page.waitForTimeout(5000);
+    expect([mock.sockets.length, mock.sent.length]).toEqual([n, sentBefore]);
+    await singlePlayWorks(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("the connection drops mid-play past REJOIN_TIME: the level ends on this screen, the give-up screen says why, Back to menu, single play works", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const errors = await openGame(page);
+    const mock = await dropsAfterWelcome(page, { phase: "play" });
+    await shortRejoin(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await waitView(page, "error", 30000);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.online.hasToken])).toEqual(["online", false, false]);
+    expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable));
+    await click(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+    await singlePlayWorks(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("the room is gone when we come back (the Room restarted without its lobby): the reconnect is answered 'no such room' and the screen says so", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page);
+    const sockets = [];
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+      sockets.push(ws);
+      ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        if (m.type !== "hello") return;
+        if (sockets.length === 1) { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 })); ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "lobby", locked: false, map: null, slots: [human(0, 0), BOT, BOT, BOT, BOT] })); }
+        else { ws.send(JSON.stringify({ type: "error", code: "roomNotFound" })); ws.close({ code: 1008, reason: "roomNotFound" }); }
+      });
+    });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    sockets[0].close({ code: 1006, reason: "gone" });
+    await waitView(page, "error", 20000);
+    expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N.en.onlineErr.roomNotFound));
+    expect(await page.evaluate(() => window.__bb.online.hasToken)).toBe(false);
+    await click(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+  });
+
+  test("every refusal of the Room has its own words and Back to menu: wrong code, full, locked, closed, too many tries, needs the Full game", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page);
+    let code = "roomFull";
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      if (JSON.parse(String(raw)).type === "hello") { ws.send(JSON.stringify({ type: "error", code })); ws.close({ code: 1008, reason: code }); }
+    }));
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    for (const c of ["roomFull", "roomLocked", "roomNotFound", "roomClosed", "rateLimited", "needFull"]) {
+      code = c;
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await waitView(page, "error");
+      expect(await hudText(page, "online:error"), c).toBe(words[c]);
+      expect((await screen(page)).buttons.map(b => b.id), `${c}: Back to menu only`).toEqual(["online:back"]);
+      await click(page, "online:back");
+      expect(await noSession(page), c).toEqual(IDLE);
+    }
+    expect(await page.evaluate(() => Object.keys(window.__bb.I18N.en.onlineErr).sort())).toEqual(expect.arrayContaining(["roomFull", "roomLocked", "roomNotFound", "unreachable", "updateRequired", "unavailable", "needFull", "roomClosed", "rateLimited", "other"]));
+  });
 });
 
 // ---------- the real Worker ----------
@@ -676,6 +824,72 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(info.maxWarm, "the largest error after reconciling, after the first second").toBeLessThan(8);
       expect(errors).toEqual([]);
     } finally { await ctx.close(); }
+  });
+
+  // AC 17: three browsers — create, join by code and by link, start, play, a guest leaves (a bot takes his slot), the result. Small pages, low quality: light for SwiftShader
+  test("three browsers: create, join by code and by link, start, play; three picked names on every screen, bots in the other slots; a guest leaving mid-play becomes a bot for the others; the result reaches the two who stayed", async ({ browser }) => {
+    test.setTimeout(420_000);
+    const ctxs = await Promise.all([0, 1, 2].map(() => browser.newContext({ viewport: { width: 400, height: 280 } })));
+    const [a, b, c] = await Promise.all(ctxs.map(x => x.newPage()));
+    try {
+      for (const p of [a, b, c]) await setUrl(p, server.ws);
+      const errs = [await openGame(a, { quality: "low", lang: "en" }), await openGame(b, { quality: "low", lang: "es" })];
+      const names = [[0, 0], [4, 2], [7, 9]];
+      await a.evaluate(n => window.__bb.setOnlineName(n[0], n[1]), names[0]);
+      await b.evaluate(n => window.__bb.setOnlineName(n[0], n[1]), names[1]);
+      // A creates
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      const code = await online(a).then(o => o.code);
+      // B joins by the code
+      await tap(b, "home:online");
+      await b.evaluate(k => window.__bb.joinOnline(k), code);
+      await waitView(b, "lobby");
+      // C joins by the link (a new page: its own picked name is set before the link opens by an init script)
+      // C picks his name in the save first, then follows the link (a reload of the page at ?room=CODE: the name is read at the join)
+      const errC = await openGame(c, { quality: "low", lang: "ru" });
+      errs.push(errC);
+      await c.evaluate(n => { window.__bb.setOnlineName(n[0], n[1]); window.__bb.save.flush(); }, names[2]);
+      await c.goto(c.url().replace(/[?#].*$/, "") + `?room=${code}`);
+      await c.waitForFunction(() => window.__bbReady === true, null, { timeout: 60000 });
+      await waitView(c, "lobby", 30000);
+      expect(await online(c).then(o => o.slot)).toBe(2);
+      // three distinct picked names on every screen, each in that screen's language; the other two slots are bots
+      for (const [p, lang] of [[a, "en"], [b, "es"], [c, "ru"]]) {
+        await p.waitForFunction(() => window.__bb.online.state.slots.slice(0, 3).every(s => s.kind === "human" && s.name) && window.__bb.online.state.slots[2].name.adj === 7, null, { timeout: 30000 });
+        const seen = await p.evaluate(() => window.__bb.online.state.slots.map(s => (s.kind === "human" ? s.name.adj + "," + s.name.animal : "bot")));
+        expect(seen, `${lang}: three humans and two bots`).toEqual(["0,0", "4,2", "7,9", "bot", "bot"]);
+        const text = await p.evaluate(() => window.__bb.online.state.slots.slice(0, 3).map(s => window.__bb.I18N[window.__bb.lang].onlineName(s.name.adj, s.name.animal)));
+        expect(new Set(text).size, `${lang}: three distinct names ${text}`).toBe(3);
+      }
+      // A starts; everyone plays
+      await tap(a, "online:start");
+      for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
+      for (const [p, i] of [[a, 0], [b, 1], [c, 2]]) {
+        const g = await p.evaluate(() => ({ kinds: window.__bb.littles.map(l => l.kind), names: window.__bb.littles.map(l => window.__bb.nameOf(l)), lang: window.__bb.lang }));
+        expect(g.kinds, `screen ${i}: only his own hero is a player`).toEqual([0, 1, 2, 3, 4].map(k => (k === i ? "player" : "bot")));
+        const sayings = [0, 1, 2].map(k => g.names[k]);
+        expect(new Set(sayings).size, `screen ${i}: three distinct names in the team ${sayings}`).toBe(3);
+      }
+      // C leaves in the middle of the level (the card asks, Yes): the others see a bot in his slot, he is back in the menu with nothing left
+      await c.keyboard.press("Escape");
+      await c.waitForSelector("#leaveRoom");
+      await c.locator("#leaveRoom button", { hasText: /^(Yes|Sí|Sim|Да)$/ }).first().click();
+      await c.waitForFunction(() => window.__bb.mode === "home", null, { timeout: 20000 });
+      expect(await noSession(c)).toEqual(IDLE);
+      for (const p of [a, b]) await p.waitForFunction(() => window.__bb.online.state.slots[2].kind === "bot" && window.__bb.online.state.phase === "play", null, { timeout: 30000 });
+      // the level ends (the Room's test hook): both who stayed get their own result; the one who left gets none
+      await a.evaluate(() => window.__bb.sendOnline({ type: "_win", hugs: [1, 2, 0], stars: [0, 0, 0] }));
+      for (const p of [a, b]) await p.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 60000 });
+      const ra = await online(a).then(o => o.result), rb = await online(b).then(o => o.result);
+      expect([ra.owner, rb.owner, ra.mine.hugs, rb.mine.hugs]).toEqual([true, false, 1, 2]);
+      expect(await online(c).then(o => o.result)).toBeNull();
+      for (const p of [a, b]) await p.keyboard.press("Enter");
+      for (const p of [a, b]) await waitView(p, "lobby", 30000);
+      expect(await a.evaluate(() => window.__bb.online.state.slots.map(s => s.kind))).toEqual(["human", "human", "bot", "bot", "bot"]);
+      for (const e of errs) expect(e).toEqual([]);
+    } finally { await Promise.all(ctxs.map(x => x.close())); }
   });
 
   test("an unknown code on the real server: 'no room with this code', Back to menu", async ({ page }) => {

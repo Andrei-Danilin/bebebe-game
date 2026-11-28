@@ -2,31 +2,29 @@
  "shards": 10,
  "entries": [
   [
-   ["fixedstep.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of a world draws at most 30% more calls than today's house (desktop view, the busiest levels)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
+   ["site.spec.js"],
    ["worlds.spec.js"]
   ],
   [
    ["audio.spec.js"],
-   ["bosses.spec.js"],
    ["lifecycle.spec.js"],
    ["menus.spec.js"],
-   ["saves.spec.js"],
-   ["wardrobe.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
-   ["env.spec.js"],
+   ["balance.spec.js"],
+   ["bosses.spec.js"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
    ["levels.spec.js"],
-   ["offline.spec.js"],
-   ["site.spec.js"],
+   ["saves.spec.js"],
    ["story.spec.js"]
   ],
   [
-   ["noflash.spec.js"],
+   ["back.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -68,45 +66,48 @@
    ["phone.spec.js","tablet","an iPad-sized touch screen is not a phone"],
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["quality.spec.js"],
-   ["storyfit.spec.js"]
-  ],
-  [
-   ["input-safety.spec.js"],
-   ["perf.spec.js"],
-   ["smoke.spec.js"],
-   ["switches.spec.js"]
-  ],
-  [
-   ["gameplay.spec.js"],
-   ["grownups.spec.js"],
-   ["look3d.spec.js"],
-   ["modules.spec.js"],
-   ["names.spec.js"],
-   ["tooling.spec.js"]
-  ],
-  [
-   ["i18n.spec.js"],
-   ["online.spec.js"],
-   ["tricks.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
-   ["art.spec.js"],
    ["entitlement.spec.js"],
-   ["invariants.spec.js"],
-   ["music-resilience.spec.js"],
-   ["tip.spec.js"]
+   ["music.spec.js"],
+   ["perf.spec.js"],
+   ["smoke.spec.js"]
   ],
   [
-   ["back.spec.js"],
-   ["economy.spec.js"],
-   ["music.spec.js"],
+   ["fixedstep.spec.js"],
+   ["gameplay.spec.js"],
+   ["look3d.spec.js"],
+   ["offline.spec.js"],
+   ["tricks.spec.js"],
+   ["wardrobe.spec.js"]
+  ],
+  [
+   ["grownups.spec.js"],
+   ["i18n.spec.js"],
+   ["modules.spec.js"],
+   ["names.spec.js"],
+   ["tip.spec.js"],
+   ["tooling.spec.js"]
+  ],
+  [
+   ["art.spec.js"],
+   ["noflash.spec.js"],
+   ["online.spec.js"],
+   ["switches.spec.js"]
+  ],
+  [
+   ["input-safety.spec.js"],
+   ["invariants.spec.js"],
+   ["music-resilience.spec.js"],
+   ["pwa.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
    ["assets.spec.js"],
    ["audio-offline.spec.js"],
-   ["balance.spec.js"],
+   ["economy.spec.js"],
+   ["env.spec.js"],
    ["errors.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -122,8 +123,7 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["pwa.spec.js"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
   ]
  ]
 }
