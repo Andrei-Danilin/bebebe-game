@@ -12,6 +12,9 @@
 # when a shard failed or a test ran twice or not at all (SPEC-039 AC 1: `scripts/shards.js --ran`).
 # A failing shard also uploads its test-results/ (error context, failure screenshots) as
 # `test-results-<shard>` (error context + failure screenshots; no traces are recorded). On CI the browser draws with SwiftShader (tests/test-env.js: process.env.CI).
+# SPEC-058: the whole suite runs ONCE per spec. The first job, `plan` (scripts/ci-plan.js), says full or quick: a push of a spec branch is quick (lint, typecheck, core, online and
+# stall only; the 10 shards and the merged report are skipped, not failed) until the spec is closed in the tree (the `SPEC-NNN: close` commit), the head commit message says
+# `[full ci]`, or the event is not a push (Dependabot, by hand, called from release.yml): those are full, exactly the run described above. Anything unclear is full.
 name: Tests
 
 on:
@@ -39,6 +42,28 @@ concurrency:
   cancel-in-progress: ${{ github.workflow == 'Tests' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 
 jobs:
+  # SPEC-058 AC 1: quick or full (scripts/ci-plan.js, tests/core/ci-plan.test.mjs). `test` and `report` below run only on full=true; the other jobs always run.
+  # Called from release.yml github.workflow is the caller's name and `inputs.ref` is set: always full. A ref from before SPEC-058 has no script: full.
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          CALLED: ${{ github.workflow != 'Tests' || inputs.ref != '' }}
+          BRANCH: ${{ github.ref_name }}
+        run: node scripts/ci-plan.js --event "$EVENT" --called "$CALLED" --branch "$BRANCH" >> "$GITHUB_OUTPUT" || echo "full=true" >> "$GITHUB_OUTPUT"
+
   # SPEC-011 AC 11b: ESLint (npm run lint = scripts/lint.js) once per run, beside the shards; a lint error fails the run
   # (and, called from release.yml, blocks the deploy)
   lint:
@@ -136,6 +161,8 @@ jobs:
 
   test:
     name: shard ${{ matrix.shard }}/10
+    needs: plan
+    if: ${{ needs.plan.outputs.full == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -222,8 +249,8 @@ jobs:
 
   report:
     name: merge reports
-    if: ${{ !cancelled() }}
-    needs: test
+    if: ${{ !cancelled() && needs.plan.outputs.full == 'true' }}
+    needs: [plan, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

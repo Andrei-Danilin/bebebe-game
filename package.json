@@ -31,6 +31,7 @@
     "precache": "node scripts/precache.js",
     "vendor:three": "node scripts/vendor-three.js",
     "typecheck": "node scripts/typecheck.js",
+    "prepush": "npm run lint && npm run typecheck && npm run test:core",
     "format": "node scripts/lint.js --format",
     "release": "node scripts/release.js"
   },

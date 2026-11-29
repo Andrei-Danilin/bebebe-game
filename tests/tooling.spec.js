@@ -207,7 +207,7 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
     expect(t, `${job}: then the smoke of its own server, which must say this commit`).toMatch(new RegExp(`run: node scripts/online-smoke\\.js --env ${smoke} --sha "\\$\\{\\{ needs\\.resolve\\.outputs\\.sha \\}\\}"\\n`));
     expect(t.indexOf("wrangler deploy"), `${job}: deploy before smoke`).toBeLessThan(t.indexOf("online-smoke.js"));
     expect(t).toMatch(/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}\n\s+CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
-    expect(jobs[job].if, `${job}: only when the online code changed`).toBe("${{ needs.resolve.outputs.online == 'true' }}");
+    expect(jobs[job].if, `${job}: only when the online code changed (SPEC-058: and the tests passed or were skipped because tested; tests/core/workflows.test.mjs checks the guard)`).toContain("needs.resolve.outputs.online == 'true'");
   }
   // the server decision: from what production RUNS (its /health: core, protocol, the commit it was deployed from), never from the diff of the last push (scripts/release-scope.js, tests/online/scope.test.mjs)
   const scope = jobs.resolve.text;
@@ -245,7 +245,7 @@ test("SPEC-014 AC 2 / 14: the per-push GitHub Pages deploy is gone; the farewell
   expect(jobs.farewell.text).toMatch(/run: npm run site -- --farewell --stamp[\s\S]*?configure-pages[\s\S]*?upload-pages-artifact[\s\S]*?path: _site[\s\S]*?deploy-pages/);
   expect(jobs.farewell.text).toMatch(/permissions:\n {6}contents: read\n {6}pages: write\n {6}id-token: write/);
   // a farewell run skips the train (the tests and the build), so nothing else follows from it
-  expect(jobs.test.if).toBe("${{ !inputs.farewell }}");
+  expect(jobs.test.if).toBe("${{ !inputs.farewell && needs.resolve.outputs.tested != 'true' }}");   // SPEC-058: also skipped when the merged tree was tested on the branch
   expect(jobs.build.if).toBe("${{ !inputs.farewell }}");
   for (const j of ["resolve", "staging", "production", "deploy-site", "live-smoke"]) expect(jobs[j].text, `${j} does not read the farewell input itself`).not.toMatch(/inputs\.farewell/);
   // no workflow still names pages.yml (the tests-only comments say release.yml)
@@ -315,5 +315,5 @@ test("SPEC-039 AC 2: the install of the system libraries is limited to 4 minutes
   expect(y.slice(drop, y.indexOf("(apt, 4 min limit)"))).toMatch(/\/etc\/apt\/sources\.list\.d\/\*[\s\S]*ubuntu\*\) ;; \*\) sudo rm -f/);
   expect(y, "the browsers still come from a cache").toMatch(/path: ~\/\.cache\/ms-playwright/);
   expect(y, "a shard runs its own test list").toMatch(/node scripts\/shards\.js list \$\{\{ matrix\.shard \}\} > shard-list\.txt/);
-  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);
+  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);
 });
