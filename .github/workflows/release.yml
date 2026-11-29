@@ -248,6 +248,8 @@ jobs:
   # offline (the service worker). The browser tests of tests.yml never run against the live site.
   live-smoke:
     needs: [resolve, deploy-site]
+    # explicit: a skip up the chain (`test` skipped by tested=true, staging or production skipped on a site-only release) must not skip the smoke silently; only a deployed site is smoked
+    if: ${{ !cancelled() && needs.deploy-site.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

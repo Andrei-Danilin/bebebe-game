@@ -64,6 +64,8 @@ if (require.main === module) {
   const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   const d = plan({ event: arg("--event"), called: arg("--called") === "true", branch: arg("--branch"), cwd: path.resolve(arg("--cwd") || ROOT) });
   console.error(`ci-plan: ${d.reason}`);
+  // the reason on the run's summary page (the plan job decides what a whole run does: say why)
+  if (process.env.GITHUB_STEP_SUMMARY) { try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `ci-plan: ${d.reason.replace(/[\r\n]+/g, " ")}\n`); } catch { /* the summary is a courtesy */ } }
   console.log(`full=${d.full}`);
   console.log(`reason=${d.reason.replace(/[\r\n]+/g, " ")}`);
 }

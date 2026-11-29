@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -89,6 +89,16 @@ test("the command prints full=false for an open spec and full=true for a closed 
     assert.equal(out(run(["--event", "workflow_dispatch", "--branch", "SPEC-058-x", "--cwd", a], ROOT)).full, "true");
     assert.equal(out(run(["--event", "push", "--branch", "master", "--cwd", a], ROOT)).full, "true");
   } finally { for (const d of [a, b, c]) rmSync(d, { recursive: true, force: true }); }
+});
+
+test("the command writes its reason to $GITHUB_STEP_SUMMARY when that is set", () => {
+  const a = repo({ "specs/SPEC-058-x.md": "x", "specs/_archive/SPEC-001-y.md": "y" }, "SPEC-058: work"), dir = mkdtempSync(path.join(tmpdir(), "ci-plan-sum-")), file = path.join(dir, "summary.md");
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT, "--event", "push", "--branch", "SPEC-058-x", "--cwd", a], { cwd: ROOT, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: file } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(readFileSync(file, "utf8"), /^ci-plan: quick: SPEC-058 is still open/);
+    assert.equal(spawnSync(process.execPath, [SCRIPT, "--event", "push", "--branch", "SPEC-058-x", "--cwd", a], { cwd: ROOT, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: path.join(dir, "no", "such", "file") } }).status, 0, "an unwritable summary never fails the job");
+  } finally { for (const d of [a, dir]) rmSync(d, { recursive: true, force: true }); }
 });
 
 test("the command never fails and never says quick when it cannot read: no repository, a missing folder, no arguments", () => {
