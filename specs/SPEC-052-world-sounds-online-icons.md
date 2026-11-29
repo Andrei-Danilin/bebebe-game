@@ -15,6 +15,7 @@ Decided by:
 - Everything else: Claude (spec author).
 
 ## Context
+- SPEC-050 added `PENDING_SPEC_052` in tests/audio/manifest.test.mjs; remove it when the sounds are mapped.
 - SPEC-047 pipeline: `scripts/audio.json`, `npm run audio`, `assets/audio/`, `playSound(name)` in `src/client/audio/sfx.js`. A name with a file plays the file, else its beep (`SYNTH_OF` / `SFX`).
 - SPEC-042/043 already call these names, and today they are beeps of their own name: `munch`, `kick`, `bonk`, `whee`, `freeze`, `bell`, `sprinkler`, `truck`, `wave`, `crunch`, `splash`. With a manifest entry they play the files with no code change.
 - New names with no caller yet: `join` and `leave` (online lobby), `coin_rain` (SPEC-051's rain start).
