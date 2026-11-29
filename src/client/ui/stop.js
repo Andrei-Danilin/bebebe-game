@@ -5,6 +5,7 @@
 // ring on the chosen one. The button of a stop is the caller's. Client module.
 import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
+import { EMOJI_ART } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { drawArtFit, fillT } from "./artdraw.js";
@@ -14,8 +15,12 @@ import { textW } from "./measure.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
 
 const EMOJI = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-/** An emoji centred at (x, y) in the lobby's ink. */
-export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) { ctx.font = `${size}px system-ui, ${EMOJI}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; ctx.fillText(text, x, y); }
+/** An emoji centred at (x, y) in the lobby's ink — SPEC-052: its picture of EMOJI_ART (the world icons, the padlock, the gift) when it is loaded, the emoji as text if not. */
+export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) {
+  const pic = EMOJI_ART[text.replace("\uFE0F", "")];
+  if (pic && drawArtFit(pic, x, y, size * LOOK.ONLINE_UI.emojiArt)) return;
+  ctx.font = `${size}px system-ui, ${EMOJI}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; ctx.fillText(text, x, y);
+}
 
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
 export const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);

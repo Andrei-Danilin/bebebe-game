@@ -11,8 +11,8 @@ sound plays its old synth beep (or nothing, if it has none).
 |---|---|---|
 | `audio/wav/` | the WAV masters, on Andrei's machine only | **never** (gitignored) |
 | `audio/src/` | MP3 320 kbps copies of the masters, 48 kHz stereo, + `SOURCES.md` (which tool made each file) | yes; the pipeline reads these, never `audio/wav/`, never writes there |
-| `scripts/audio.json` | one entry per source: `name`, `kind`, `gain` (dB, default 0) | yes |
-| `assets/audio/` | the game's files (`<name>.mp3`) + `manifest.json` `{ files: [{ name, kind, file, dur, bytes, loop, srcHash }] }` | yes (CI never needs ffmpeg) |
+| `scripts/audio.json` | one entry per source: `name`, `kind`, `gain` (dB, default 0) and, for an `sfx` only, `limit: true` (SPEC-052: a true-peak limiter after the gain; only `splash` has it) | yes |
+| `assets/audio/` | the game's files (`<name>.mp3`) + `manifest.json` `{ files: [{ name, kind, file, dur, bytes, loop, srcHash, peak, rms }] }` (`peak` / `rms`: dBFS of the shipped MP3, the level report; a `limit: true` sound also `rmsPlain` — its RMS made plainly, no gain, no limiter) | yes (CI never needs ffmpeg) |
 | `sw.js` | the block `// audio:start … // audio:end`: `AUDIO_HASH`, `TRACKS_HASH`, `PRECACHE_AUDIO` | yes, written by `npm run audio` |
 
 ## The pipeline: `npm run audio`
@@ -26,7 +26,7 @@ size) and warns about a sound longer than 2.5 s, a music cut of more than 15 s, 
 
 | Kind | Files | What it does | Encoded |
 |---|---|---|---|
-| `sfx` | the one-shots | mono; silence under −50 dBFS trimmed (10 ms kept before, 30 ms after), 20 ms fade-out; peak −3 dBFS + `gain` | 96 kbps, 44.1 kHz |
+| `sfx` | the one-shots | mono; silence under −50 dBFS trimmed (10 ms kept before, 30 ms after), 20 ms fade-out; peak −3 dBFS + `gain`; with `limit: true` a true-peak limiter (4× oversampled reading, 2 ms lookahead, ceiling −1.3 dBFS so the shipped MP3 stays under −1 dBFS) holds the peak after the gain instead of clipping | 96 kbps, 44.1 kHz |
 | `loop` | `rescue_loop`, `run_steps`, `tiptoe_steps`, `dizzy`, `danger_tick` | mono, not trimmed; a 50 ms equal-power crossfade of the tail into the head is baked in (no click at the seam); peak −3 dBFS + `gain` | 96 kbps |
 | `jingle` | `win`, `lose`, `boss_sting`, `world_open` | stereo, silence trimmed; longer than `AUDIO.JINGLE_MAX` (5 s) is cut with a 0.5 s fade-out; peak −2 dBFS + `gain` | 112 kbps |
 | `music` | `theme`, `world_field`, `world_city`, `world_school`, `world_beach`, `world_winter`, `boss`, `story` | stereo; **the ending fade is cut** (in the last 20 s, the first point where the 1 s RMS falls 6 dB under the track's median and stays under); two-pass `loudnorm` to −18 LUFS (+ `gain`), true peak −1.5 dBTP | 112 kbps, 44.1 kHz |
@@ -106,8 +106,18 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | bought / not enough coins or a locked level | `buy` / `nope` | client |
 | a level opens on the map / a new world opens | `unlock` / `world_open` | client |
 | the card before a boss | `boss_sting` | client |
+| Park: a running kid crosses a puddle / Dad steps in one | `splash` (SPEC-052: **+4 dB and the limiter** — Andrei: a real splash, louder; the kid's `slot` = full volume on his device, others × `OTHERS` — Dad's splash (`slot` "big") is therefore at `OTHERS` too (accepted); at most one per kid every `CFG.TRICKS.puddles.splashGap` 0.25 s, the pop and drops are not limited) / `splash` (`slot` "big") | core (`tricks/puddles.js`) |
+| Field: a sprinkler starts to spray | `sprinkler` | core (`tricks/sprinklers.js`) |
+| City: the ice-cream truck's tune | `truck` | core (`tricks/truck.js`) |
+| School: the bell rings | `bell` | core (`tricks/bell.js`) |
+| Beach: a wave comes up | `wave` | core (`tricks/waves.js`) |
+| Winter: a player steps in the snow | `crunch` (`slot` = the kid's: another player's is × `OTHERS`) | core (`tricks/footprints.js`) |
+| a kid kicks the ball (and when it bounces off a wall) / the paper plane takes off | `kick` / `whee` | core (`worlditems.js`; `slot` = the kicker's) |
+| Dad eats the cupcake / the ball bonks him / the snowball freezes him | `munch` / `bonk` / `freeze` | core (`worlditems.js`; `slot` "big") |
+| a kid joins the lobby (or comes back after a drop) / leaves or drops | `join` / `leave` — quiet (`AUDIO.OTHERS`), **only while the room is a lobby** (both roomStates `phase: "lobby"`; a level in play makes none); not for our own join; not on the owner's own screen for the kid he pressed Remove on (and the removed kid's state is cleared, so he hears nothing). The Room sends no reason for a freed slot, so other guests hear `leave` for a Remove until it does (BACKLOG) | client (`ui/online.js` `hooks.roomState`, `online/lobby.js` `presenceChanges`) |
+| the coin rain starts (SPEC-051) | `coin_rain` — in the manifest; SPEC-051 plays it | client |
 
-Sounds with no file keep their synth beeps: `munch`, `kick`, `bonk`, `whee`, `freeze`, and the tricks' `bell`, `sprinkler`, `truck`, `wave`, `crunch`, `splash` (SPEC-042 / 043).
+SPEC-052: the tricks' and items' sounds have files now (the beeps of SPEC-042 / 043 stay as the fallback in `sound.js`).
 A banana is never picked up by a kid (only Dad slips on it), so the banana `pickup` of the spec has no source.
 
 **The loop protocol.** Loops are not events but a pure query of the game state, `wantedLoops(localSlots?)` in `src/core/soundloops.js` (no rng, nothing written; `[]` outside play):

@@ -309,13 +309,15 @@ export function drawFx() {
   ctx.globalAlpha = 1;
 }
 
+// the button drawn by code (a colour with no paper sticker: the violet of Share and of the home Online button; and every button when the pictures are not there)
+export function plainButton(x, y, w, h, color) {
+  ctx.fillStyle = "rgba(0,0,0,.3)"; rr(x + 3, y + 5, w, h, 18); ctx.fill();
+  rr(x, y, w, h, 18); fillStroke(color, 4);
+  ctx.fillStyle = "rgba(255,255,255,.25)"; rr(x + 8, y + 6, w - 16, h * 0.35, 10); ctx.fill();
+}
 export function addButton(x, y, w, h, text, color, act, size = 24) {
   const paper = paperUI() && PAPER_BTN[color];                            // SPEC-020: бумажная кнопка, если есть картинка
-  if (!(paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner))) {
-    ctx.fillStyle = "rgba(0,0,0,.3)"; rr(x + 3, y + 5, w, h, 18); ctx.fill();
-    rr(x, y, w, h, 18); fillStroke(color, 4);
-    ctx.fillStyle = "rgba(255,255,255,.25)"; rr(x + 8, y + 6, w - 16, h * 0.35, 10); ctx.fill();
-  }
+  if (!(paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner))) plainButton(x, y, w, h, color);
   label(text, x + w / 2, y + h / 2 + 1, size, "#fff");
   if (PHONE) noteText("main", size);
   const b = { x, y, w, h, act, text, textW: textW(text) };

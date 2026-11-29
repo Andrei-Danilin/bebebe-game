@@ -201,6 +201,17 @@ test("footprints: a running kid leaves a print every 0.4 s, alternating feet; th
   assert.equal(F.every, 0.4);
 });
 
+// SPEC-052 review: a step's crunch carries the kid's slot (his own at full volume, another player's × AUDIO.OTHERS)
+test("footprints: the crunch of a player's step carries his slot; a bot's step makes none", () => {
+  const g = clearField("winter"), [a, b] = g.littles;
+  Object.assign(a, { x: 300, y: 300, moving: true, speedFrac: 1, dir: 0, kind: "player" });
+  Object.assign(b, { x: 300, y: 500, moving: true, speedFrac: 1, dir: 0, kind: "bot" });
+  g.fx.length = 0;
+  for (let i = 0; i < 61; i++) { a.x += 1; b.x += 1; tick(g, 1); }
+  const crunches = g.fx.filter(e => e.type === "sfx" && e.name === "crunch");
+  assert.equal(crunches.length, 3);
+  assert.deepEqual([...new Set(crunches.map(e => e.slot))], [a.slot]);
+});
 test("footprints: a print fades over 8 s and is gone; at most max are kept; none in the kids' house", () => {
   const g = clearField("winter"), l = g.littles[0];
   Object.assign(l, { x: 300, y: 300, moving: true, speedFrac: 1 });

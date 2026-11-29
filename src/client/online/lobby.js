@@ -9,7 +9,7 @@ import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../sav
 import { validShare } from "../../core/online-reward.js";
 import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
-import { ensureName, net, nameMsg, send, shareMsg } from "./net.js";
+import { ensureName, net, nameMsg, removedByMe, send, shareMsg } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
 const wrap = (v, n) => ((v % n) + n) % n;
@@ -37,8 +37,27 @@ export const isOwner = () => !!net.state && net.state.owner === net.slot && net.
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };
 export const locked = () => !!(net.state && net.state.locked);
 export const toggleLock = () => { if (isOwner()) send({ type: "lock", on: !locked() }); };
-export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") send({ type: "remove", slot: i }); }
+export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
 export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
+
+// SPEC-052 AC 4: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped
+// kid is connected again) → joined; a kid goes (a human slot is a bot now, or a connected kid dropped) → left. Our own slot is never counted. The slot of a kid this owner pressed Remove on is
+// not a `left` (his own screen shows it; the Room does not say why a slot was freed, so a guest hears `leave` for it): the entry is dropped when the slot really changes (another kid, a bot).
+/** @returns {{ joined: number, left: number }} the counts */
+export function presenceChanges(prev, next, me = net.slot) {
+  const out = { joined: 0, left: 0 };
+  if (!prev || !next || prev.phase !== "lobby" || next.phase !== "lobby" || !Array.isArray(prev.slots) || !Array.isArray(next.slots)) return out;
+  const live = q => !!q && q.kind === "human" && q.connected !== false;
+  const same = (a, b) => !!a && !!b && a.kind === "human" && b.kind === "human" && JSON.stringify(a.name) === JSON.stringify(b.name);
+  for (let i = 0; i < next.slots.length; i++) {
+    if (i === me) continue;
+    const a = prev.slots[i], b = next.slots[i], mine = removedByMe.has(i) && !same(a, b);
+    if (mine) removedByMe.delete(i);
+    if (!live(a) && live(b)) out.joined++;
+    else if (live(a) && !live(b) && !mine) out.left++;
+  }
+  return out;
+}
 
 // ---------- the host's map (SPEC-046 AC 7) ----------
 // everybody sees the OWNER's map (the Room's roomState.map: the one he sent, with his wins applied at once); the owner taps a level of it and then Start. Before the owner's map has come (or

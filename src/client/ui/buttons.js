@@ -6,7 +6,7 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { art9Visible, drawArt9, drawArtFit, fillT } from "./artdraw.js";
-import { addButton, regButton } from "./draw.js";
+import { addButton, plainButton, regButton } from "./draw.js";
 import { cpx } from "./layout.js";
 import { paperUI } from "./paper.js";
 import { fitLine, label, noteText } from "./text.js";
@@ -44,15 +44,15 @@ export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, size, min, i
 // Возвращает геометрию для __bb.homeInfo.buttons: { id, x, y, w, h, gap, icon: { x, y, w, h }, label: { x, w, cx, size, shifted } }
 export function homeButton(x, y, w, h, a, size, min) {
   const D = LOOK.MENU_LOOK.home, paper = PAPER_BTN[a.color], pic = artPick(a.icon), pad = (PHONE ? cpx(1) : 1) * D.btnPad / 2;
-  if (!paperUI() || !paper || !pic || !art(paper)) return null;
+  if (!paperUI() || !pic || (paper && !art(paper))) return null;   // SPEC-052: a colour with no sticker (Online: the violet of Share) is a code-drawn button with the same icon and label
   // SPEC-032 AC 6: от видимого края нарисованной кнопки (не от прозрачного поля картинки) — btnIconGap × её высоты, значок btnIcon × высоты
-  const corner = Math.min(w, h) * LOOK.PAPER.btnCorner, vis = art9Visible(paper, x, y, w, h, corner);
+  const corner = Math.min(w, h) * LOOK.PAPER.btnCorner, vis = paper ? art9Visible(paper, x, y, w, h, corner) : { x, y, w, h };
   const gap = h * D.btnIconGap, ic = h * D.btnIcon, ix = vis.x + gap, clear = ix + ic + h * D.btnLabelGap;   // левее clear надпись не начинается
   const right = vis.x + vis.w - pad;
   let f = fitLine(a.text, size, min, w - 2 * pad);
   if (x + w / 2 - f.w / 2 < clear && clear + f.w > right) f = fitLine(a.text, f.sz, min, right - clear);   // и сдвиг не помог
   const cx = Math.max(x + w / 2, clear + f.w / 2), shifted = cx > x + w / 2;
-  drawArt9(paper, x, y, w, h, corner);
+  if (paper) drawArt9(paper, x, y, w, h, corner); else plainButton(x, y, w, h, a.color);
   drawArtFit(pic, ix + ic / 2, y + h / 2, ic);
   label(f.text, cx, y + h / 2 + 1, f.sz, "#fff", "center");
   if (PHONE) noteText("main", f.sz);

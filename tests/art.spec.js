@@ -345,6 +345,93 @@ test.describe("on a phone (SPEC-032)", () => {
   });
 });
 
+// SPEC-052 AC 7 / 8 / 9: the online icons (art/43). The home Online button carries menu_online like Play, Story and Character; the online screens — the Online menu, Create and Join,
+// the lobby's Map and Friends tabs (owner, bot, reconnecting and locked states) and the online win screen with the friends bonus line — draw no emoji as text with the art loaded
+const MOCK_ONLINE = "ws://127.0.0.1:59999";
+const kidOf = (adj, animal, extra = {}) => ({ kind: "human", name: { adj, animal }, look: { hair: 1, hat: 2, jacket: 3, pants: 4 }, connected: true, ...extra });
+async function onlineMock(page) {
+  const sockets = [];
+  let room = { type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "lobby", locked: false, share: 50, map: null,
+    slots: [kidOf(0, 0), kidOf(5, 7, { connected: false }), { kind: "bot" }, { kind: "bot" }, { kind: "bot" }] };
+  await page.addInitScript(u => { window.__bbOnlineUrl = u; }, MOCK_ONLINE);
+  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+    sockets.push(ws);
+    ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 })); ws.send(JSON.stringify(room)); }
+      else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
+    });
+  });
+  return { set(patch) { room = { ...room, ...patch }; for (const ws of sockets) ws.send(JSON.stringify(room)); } };
+}
+async function onlineEmojiLeft(page, mock) {
+  await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+  const left = new Set();
+  const scan = async (name, fn, want = []) => {
+    if (fn) await page.evaluate(fn);
+    await page.waitForFunction(() => { const a = window.__bb.artInfo; return a.pending === 0 && !a.holding; }, null, { timeout: 20_000 });   // the online icons are lazy: in, and the screen drawn with them
+    await frames(page);
+    for (const t of await drawnTexts(page)) for (const e of t.match(ANY_EMOJI) || []) if (!EMOJI_OK[e]) left.add(`${name}: ${e} in "${t}"`);
+    const u = await page.evaluate(() => window.__bb.artUse);
+    for (const n of want) if (!u[n]) left.add(`${name}: ${n} is not drawn`);
+  };
+  const reset = async fn => { await page.evaluate(fn); await frames(page); await page.evaluate(() => window.__bb.resetArtUse()); };
+  const view = v => page.waitForFunction(x => window.__bb.online.view === x && window.__bb.online.drawnView === x, v, { timeout: 20_000 });
+  await page.evaluate(() => window.__bb.toHome()); await frames(page); await page.evaluate(() => window.__bb.resetArtUse());
+  await scan("home", () => {}, ["menu_online"]);
+  await page.evaluate(() => window.__bb.tapButton("home:online")); await view("entry");
+  await scan("online menu", () => {}, ["ui_plus", "ui_key"]);
+  await page.evaluate(() => window.__bb.tapButton("online:join")); await view("joining");
+  await scan("join", () => {});
+  await page.evaluate(() => window.__bb.tapButton("online:back")); await view("entry");
+  await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await view("lobby");
+  await frames(page);
+  await page.evaluate(() => { const b = window.__bb; if (b.online.tab !== "map") b.tapButton("online:tab:map"); });
+  await reset(() => {});
+  await scan("lobby map", () => {});
+  await page.evaluate(() => window.__bb.tapButton("online:tab:friends"));
+  await page.waitForFunction(() => window.__bb.online.tab === "friends");
+  await reset(() => {});
+  await scan("lobby friends", () => {}, ["ui_crown", "ui_bot", "ui_reconnect", "ui_link"]);
+  mock.set({ locked: true });
+  await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.state.locked === true);
+  await reset(() => {});
+  await scan("lobby locked", () => {}, ["ui_unlock"]);
+  await page.evaluate(() => window.__bb.tapButton("online:tab:map")); await page.waitForFunction(() => window.__bb.online.tab === "map");
+  await reset(() => {});
+  await scan("lobby map locked", () => {});
+  // the online win screen: the friends bonus line (👫)
+  await scan("online win", () => {
+    const b = window.__bb;
+    b.startGame(1); b.giveReward(true);
+    b.lastReward.parts = [{ reason: "onlineLevel", amount: 20 }, { reason: "onlineBonus", amount: 20 }, { reason: "onlineToFriends", amount: -20 }, { reason: "hugs", amount: 2 }];
+    b.mode = "win";
+  }, ["ui_friends_bonus"]);
+  return [...left];
+}
+test("SPEC-052 AC 8: EMOJI_ART maps the online emoji to the pictures of sheet 43; 👥 keeps ui_friends; the Online button's picture has a fallback @fast", async () => {
+  const table = INDEX_SRC.match(/export const EMOJI_ART = \{([\s\S]*?)\};/)[1];
+  const pairs = { "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus", "👥": "ui_friends" };
+  expect(Object.entries(pairs).filter(([e, n]) => !table.includes(`"${e}": "${n}"`))).toEqual([]);
+  expect(INDEX_SRC).toContain('menu_online: "ui_friends"');                // the home button: menu_online, else the old friends icon
+  expect(INDEX_SRC).toMatch(/id: "home:online", icon: "menu_online"/);
+});
+test("SPEC-052: the home Online button has menu_online; the online screens draw no emoji as text with the art loaded", async ({ page }) => {
+  const mock = await onlineMock(page);
+  const errors = await openGame(page);
+  expect(await onlineEmojiLeft(page, mock)).toEqual([]);
+  expect(errors.filter(e => !failedLoads(e))).toEqual([]);
+});
+test.describe("on a phone (SPEC-052)", () => {
+  test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+  test("SPEC-052: the online screens draw no emoji as text with the art loaded (667)", async ({ page }) => {
+    const mock = await onlineMock(page);
+    const errors = await openGame(page, { query: "?phone=1" });
+    expect(await onlineEmojiLeft(page, mock)).toEqual([]);
+    expect(errors.filter(e => !failedLoads(e))).toEqual([]);
+  });
+});
+
 test("home, level map and level card are drawn with the art", async ({ page }) => {
   const errors = await openGame(page, { lang: "ru" });
   await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
@@ -521,7 +608,7 @@ test("the loading screen shows within 1 s on a cold cache @fast", async ({ page 
 // btnIconGap (0.3) × the button height from the button art's *visible* left edge (the painted sticker, not its transparent margin;
 // homeInfo.buttons[].vis), icon height btnIcon (0.8) × the button height, vertically centred; the label centred in the whole button,
 // or (a long label, after shrinking) shifted right just enough to clear the icon plus btnLabelGap × the height. Every language of I18N
-// (the spec asks en and pt), phone 667×375 and desktop 1280×720
+// (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online on a code-drawn violet button), is measured the same way
 for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, query: "?phone=1" }],
   ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "" }]]) {
   test.describe(name, () => {
@@ -537,7 +624,7 @@ for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 
         await frames(page);
         const r = await page.evaluate(() => ({ info: window.__bb.homeInfo, D: window.__bb.CFG.MENU_LOOK.home }));
         const btns = r.info.buttons, D = r.D;
-        if (btns.map(b => b.id).join() !== "home:play,home:story,home:shop") bad.push(`${lang}: buttons ${btns.map(b => b.id)}`);
+        if (btns.map(b => b.id).join() !== "home:play,home:story,home:shop,home:online") bad.push(`${lang}: buttons ${btns.map(b => b.id)}`);
         for (const b of btns) {
           const at = `${lang} ${b.id}`, near = (p, q) => Math.abs(p - q) < 0.5, v = b.vis, ic = b.icon;
           if (!v || v.x < b.x - 0.01 || v.x > b.x + b.h * 0.2) { bad.push(`${at}: no visible box ${JSON.stringify(v)}`); continue; }

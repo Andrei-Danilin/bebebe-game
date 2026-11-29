@@ -110,7 +110,7 @@ function flyStep(s, px) {
     if (bx || !by) s.dx = -s.dx;
     if (by || !bx) s.dy = -s.dy;
     s.bounces++;
-    emit("sfx", { name: "kick" });
+    emit("sfx", { name: "kick", slot: G.littles.find(k => k.id === s.by)?.slot });   // the kicker's slot: another kid's bounce is quieter here
   } else s.left = 0;                                         // the plane and the snowball stop at a wall
 }
 export function updateShots(dt) {

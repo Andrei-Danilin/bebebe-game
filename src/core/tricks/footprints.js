@@ -34,7 +34,7 @@ export const footprints = Object.freeze({
       st.tick[l.id] -= C.every;
       st.prints.push({ x: l.x, y: l.y, t: T.t, id: l.id, dir: l.dir, side: st.n++ % 2 ? 1 : -1 });
       if (st.prints.length > C.max) st.prints.shift();
-      if (l.kind === "player") emit("sfx", { name: "crunch" });
+      if (l.kind === "player") emit("sfx", { name: "crunch", slot: l.slot });
     }
   },
   bigStep(T) {

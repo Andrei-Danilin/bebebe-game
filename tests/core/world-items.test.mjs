@@ -143,6 +143,20 @@ test("football: it bounces off a wall once (the direction turns, the distance is
   assert.ok(xs.at(-1) > 170, "…but the left wall stopped it before it got through");
   assert.equal(g.shots.length, 0);
 });
+// SPEC-052 review: the ball's bounce sound is the kicker's (his slot), so another kid's bounce plays quieter on this device
+test("football: the bounce sound carries the slot of the kid who kicked it", () => {
+  const g = clearGame("field");
+  Object.assign(g.big, { x: 40, y: 600 });
+  for (let j = 0; j < 80; j++) g.moveGrid[j * 120 + 60] = 1;
+  const it = addItem(g, "football", 400, 300), l = g.littles[1];
+  runInto(g, l, it, 0);
+  g.fx.length = 0;
+  tick(g);
+  flight(g);
+  const kicks = g.fx.filter(e => e.type === "sfx" && e.name === "kick");
+  assert.equal(kicks.length, 2, "the kick, then the bounce");
+  assert.deepEqual(kicks.map(e => e.slot), [l.slot, l.slot]);
+});
 test("football: it hits Dad — he is stunned 1.5 s (a pop and a sound), huggable from any side, and never chases in that time", () => {
   const g = clearGame("field");
   const it = addItem(g, "football", 300, 320), l = g.littles[0];

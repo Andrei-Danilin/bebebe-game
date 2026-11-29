@@ -7,7 +7,9 @@
       "dur": 0.453,
       "bytes": 6269,
       "loop": false,
-      "srcHash": "6969ee7b670cadfe"
+      "srcHash": "6969ee7b670cadfe",
+      "peak": -3.3,
+      "rms": -16.1
     },
     {
       "name": "back",
@@ -16,7 +18,31 @@
       "dur": 0.256,
       "bytes": 3761,
       "loop": false,
-      "srcHash": "8217560654e8c6e5"
+      "srcHash": "8217560654e8c6e5",
+      "peak": -3.3,
+      "rms": -26.7
+    },
+    {
+      "name": "bell",
+      "kind": "sfx",
+      "file": "bell.mp3",
+      "dur": 1.176,
+      "bytes": 15046,
+      "loop": false,
+      "srcHash": "ad0f1e4859fa0897",
+      "peak": -4,
+      "rms": -24.2
+    },
+    {
+      "name": "bonk",
+      "kind": "sfx",
+      "file": "bonk.mp3",
+      "dur": 0.643,
+      "bytes": 8463,
+      "loop": false,
+      "srcHash": "f609b50da676a3d0",
+      "peak": -3.3,
+      "rms": -22.2
     },
     {
       "name": "boots",
@@ -25,7 +51,9 @@
       "dur": 0.57,
       "bytes": 7523,
       "loop": false,
-      "srcHash": "6b422858d8ecde66"
+      "srcHash": "6b422858d8ecde66",
+      "peak": -3.5,
+      "rms": -17.1
     },
     {
       "name": "boss",
@@ -34,7 +62,9 @@
       "dur": 74.72,
       "bytes": 1047039,
       "loop": false,
-      "srcHash": "2e5632b8873ed60d"
+      "srcHash": "2e5632b8873ed60d",
+      "peak": -5.2,
+      "rms": -21.1
     },
     {
       "name": "boss_sting",
@@ -43,7 +73,9 @@
       "dur": 4.091,
       "bytes": 58148,
       "loop": false,
-      "srcHash": "2dfbb85ee6f76b19"
+      "srcHash": "2dfbb85ee6f76b19",
+      "peak": -2.4,
+      "rms": -24
     },
     {
       "name": "buy",
@@ -52,7 +84,9 @@
       "dur": 0.762,
       "bytes": 10031,
       "loop": false,
-      "srcHash": "20481a85c02a68ba"
+      "srcHash": "20481a85c02a68ba",
+      "peak": -2.1,
+      "rms": -22.7
     },
     {
       "name": "cloak",
@@ -61,7 +95,9 @@
       "dur": 0.713,
       "bytes": 9404,
       "loop": false,
-      "srcHash": "d44460549f57117a"
+      "srcHash": "d44460549f57117a",
+      "peak": -3.8,
+      "rms": -22.5
     },
     {
       "name": "coin",
@@ -70,7 +106,31 @@
       "dur": 0.361,
       "bytes": 5015,
       "loop": false,
-      "srcHash": "970abb8d658b92e2"
+      "srcHash": "970abb8d658b92e2",
+      "peak": -3.1,
+      "rms": -20.4
+    },
+    {
+      "name": "coin_rain",
+      "kind": "sfx",
+      "file": "coin_rain.mp3",
+      "dur": 1.298,
+      "bytes": 16300,
+      "loop": false,
+      "srcHash": "98f8e513b6a0f4dd",
+      "peak": -3.8,
+      "rms": -21.2
+    },
+    {
+      "name": "crunch",
+      "kind": "sfx",
+      "file": "crunch.mp3",
+      "dur": 0.471,
+      "bytes": 6582,
+      "loop": false,
+      "srcHash": "5f63745df56acc71",
+      "peak": -3.1,
+      "rms": -18.3
     },
     {
       "name": "danger_tick",
@@ -79,7 +139,9 @@
       "dur": 0.95,
       "bytes": 12225,
       "loop": true,
-      "srcHash": "4d5adbbfdcffaa87"
+      "srcHash": "4d5adbbfdcffaa87",
+      "peak": -3.5,
+      "rms": -27
     },
     {
       "name": "dizzy",
@@ -88,7 +150,9 @@
       "dur": 2.43,
       "bytes": 30093,
       "loop": true,
-      "srcHash": "bb8d752f4bdda658"
+      "srcHash": "bb8d752f4bdda658",
+      "peak": -3.5,
+      "rms": -21
     },
     {
       "name": "fall",
@@ -97,7 +161,20 @@
       "dur": 0.952,
       "bytes": 12225,
       "loop": false,
-      "srcHash": "061324951949dc86"
+      "srcHash": "061324951949dc86",
+      "peak": -3.3,
+      "rms": -19.2
+    },
+    {
+      "name": "freeze",
+      "kind": "sfx",
+      "file": "freeze.mp3",
+      "dur": 0.788,
+      "bytes": 10344,
+      "loop": false,
+      "srcHash": "f2cabbb8e0f0968e",
+      "peak": -3.9,
+      "rms": -19.7
     },
     {
       "name": "growl",
@@ -106,7 +183,9 @@
       "dur": 1.044,
       "bytes": 13165,
       "loop": false,
-      "srcHash": "1efe16074d305495"
+      "srcHash": "1efe16074d305495",
+      "peak": -3.4,
+      "rms": -20.5
     },
     {
       "name": "heard",
@@ -115,7 +194,9 @@
       "dur": 0.42,
       "bytes": 5955,
       "loop": false,
-      "srcHash": "f71d77cdefc9a727"
+      "srcHash": "f71d77cdefc9a727",
+      "peak": -3.4,
+      "rms": -17.2
     },
     {
       "name": "hug",
@@ -124,7 +205,9 @@
       "dur": 1.852,
       "bytes": 22883,
       "loop": false,
-      "srcHash": "71bd13fc61717132"
+      "srcHash": "71bd13fc61717132",
+      "peak": -3.5,
+      "rms": -25
     },
     {
       "name": "hug_mega",
@@ -133,7 +216,31 @@
       "dur": 2.829,
       "bytes": 34795,
       "loop": false,
-      "srcHash": "909c0943338eb44a"
+      "srcHash": "909c0943338eb44a",
+      "peak": -3.4,
+      "rms": -22.4
+    },
+    {
+      "name": "join",
+      "kind": "sfx",
+      "file": "join.mp3",
+      "dur": 0.968,
+      "bytes": 12538,
+      "loop": false,
+      "srcHash": "82cc0edaf3b21e1a",
+      "peak": -3.5,
+      "rms": -21.2
+    },
+    {
+      "name": "kick",
+      "kind": "sfx",
+      "file": "kick.mp3",
+      "dur": 0.206,
+      "bytes": 3134,
+      "loop": false,
+      "srcHash": "8a49eda0731ccd04",
+      "peak": -3.2,
+      "rms": -18.1
     },
     {
       "name": "kind",
@@ -142,7 +249,9 @@
       "dur": 2.134,
       "bytes": 26331,
       "loop": false,
-      "srcHash": "eab07663124f25bd"
+      "srcHash": "eab07663124f25bd",
+      "peak": -3.4,
+      "rms": -17.5
     },
     {
       "name": "kiss",
@@ -151,7 +260,9 @@
       "dur": 0.529,
       "bytes": 7209,
       "loop": false,
-      "srcHash": "8078913897a01e37"
+      "srcHash": "8078913897a01e37",
+      "peak": -3,
+      "rms": -24.7
     },
     {
       "name": "kiss_hit",
@@ -160,7 +271,9 @@
       "dur": 0.821,
       "bytes": 10658,
       "loop": false,
-      "srcHash": "7181bfdeb7c5a21a"
+      "srcHash": "7181bfdeb7c5a21a",
+      "peak": -3.7,
+      "rms": -21.7
     },
     {
       "name": "kit",
@@ -169,7 +282,20 @@
       "dur": 0.424,
       "bytes": 5955,
       "loop": false,
-      "srcHash": "08289f51e3223427"
+      "srcHash": "08289f51e3223427",
+      "peak": -2.8,
+      "rms": -23.6
+    },
+    {
+      "name": "leave",
+      "kind": "sfx",
+      "file": "leave.mp3",
+      "dur": 0.437,
+      "bytes": 5955,
+      "loop": false,
+      "srcHash": "a36d8b2126a45238",
+      "peak": -3.5,
+      "rms": -16.4
     },
     {
       "name": "lose",
@@ -178,7 +304,20 @@
       "dur": 4.135,
       "bytes": 58879,
       "loop": false,
-      "srcHash": "1d5c88d5aa24b175"
+      "srcHash": "1d5c88d5aa24b175",
+      "peak": -2.4,
+      "rms": -16.8
+    },
+    {
+      "name": "munch",
+      "kind": "sfx",
+      "file": "munch.mp3",
+      "dur": 1.021,
+      "bytes": 13165,
+      "loop": false,
+      "srcHash": "78a90eb4795d0211",
+      "peak": -3.5,
+      "rms": -22.9
     },
     {
       "name": "nope",
@@ -187,7 +326,9 @@
       "dur": 0.413,
       "bytes": 5642,
       "loop": false,
-      "srcHash": "479e6e0030cacc6c"
+      "srcHash": "479e6e0030cacc6c",
+      "peak": -3.4,
+      "rms": -17.7
     },
     {
       "name": "out",
@@ -196,7 +337,9 @@
       "dur": 1.48,
       "bytes": 18494,
       "loop": false,
-      "srcHash": "d2dec444c7c01e2f"
+      "srcHash": "d2dec444c7c01e2f",
+      "peak": -3.5,
+      "rms": -15.5
     },
     {
       "name": "page",
@@ -205,7 +348,9 @@
       "dur": 0.487,
       "bytes": 6582,
       "loop": false,
-      "srcHash": "9bc59a088db37af2"
+      "srcHash": "9bc59a088db37af2",
+      "peak": -3.4,
+      "rms": -29.7
     },
     {
       "name": "pickup",
@@ -214,7 +359,9 @@
       "dur": 0.464,
       "bytes": 6269,
       "loop": false,
-      "srcHash": "3d8a776dedd20e7d"
+      "srcHash": "3d8a776dedd20e7d",
+      "peak": -3.3,
+      "rms": -21.3
     },
     {
       "name": "push",
@@ -223,7 +370,9 @@
       "dur": 1.165,
       "bytes": 14733,
       "loop": false,
-      "srcHash": "2e0f03658e6952d1"
+      "srcHash": "2e0f03658e6952d1",
+      "peak": -3,
+      "rms": -23.9
     },
     {
       "name": "rescue",
@@ -232,7 +381,9 @@
       "dur": 0.88,
       "bytes": 11284,
       "loop": false,
-      "srcHash": "8385e76d421374d3"
+      "srcHash": "8385e76d421374d3",
+      "peak": -3.1,
+      "rms": -24
     },
     {
       "name": "rescue_loop",
@@ -241,7 +392,9 @@
       "dur": 2.95,
       "bytes": 36049,
       "loop": true,
-      "srcHash": "954ec5ccb2ddbb1a"
+      "srcHash": "954ec5ccb2ddbb1a",
+      "peak": -3.4,
+      "rms": -9.8
     },
     {
       "name": "run_steps",
@@ -250,7 +403,9 @@
       "dur": 1.95,
       "bytes": 24137,
       "loop": true,
-      "srcHash": "b6c537fdacaf9db1"
+      "srcHash": "b6c537fdacaf9db1",
+      "peak": -3.5,
+      "rms": -31.6
     },
     {
       "name": "shield",
@@ -259,7 +414,9 @@
       "dur": 0.398,
       "bytes": 5642,
       "loop": false,
-      "srcHash": "29513e72e58962cb"
+      "srcHash": "29513e72e58962cb",
+      "peak": -3.4,
+      "rms": -24
     },
     {
       "name": "slip",
@@ -268,7 +425,32 @@
       "dur": 0.506,
       "bytes": 6896,
       "loop": false,
-      "srcHash": "4d4aec567ca8c721"
+      "srcHash": "4d4aec567ca8c721",
+      "peak": -3.3,
+      "rms": -14.3
+    },
+    {
+      "name": "splash",
+      "kind": "sfx",
+      "file": "splash.mp3",
+      "dur": 0.693,
+      "bytes": 9090,
+      "loop": false,
+      "srcHash": "1325976ea46f23cc",
+      "peak": -1.5,
+      "rms": -21.9,
+      "rmsPlain": -25.4
+    },
+    {
+      "name": "sprinkler",
+      "kind": "sfx",
+      "file": "sprinkler.mp3",
+      "dur": 1.447,
+      "bytes": 18181,
+      "loop": false,
+      "srcHash": "4bb8b19f79a98dc8",
+      "peak": -2.8,
+      "rms": -18.3
     },
     {
       "name": "star",
@@ -277,7 +459,9 @@
       "dur": 0.609,
       "bytes": 8150,
       "loop": false,
-      "srcHash": "1f10605e6de361d9"
+      "srcHash": "1f10605e6de361d9",
+      "peak": -3.5,
+      "rms": -18.2
     },
     {
       "name": "star_1",
@@ -286,7 +470,9 @@
       "dur": 0.34,
       "bytes": 5015,
       "loop": false,
-      "srcHash": "fffec2e8eec118ea"
+      "srcHash": "fffec2e8eec118ea",
+      "peak": -3.3,
+      "rms": -25
     },
     {
       "name": "star_2",
@@ -295,7 +481,9 @@
       "dur": 0.407,
       "bytes": 5642,
       "loop": false,
-      "srcHash": "f2c247a18a500d91"
+      "srcHash": "f2c247a18a500d91",
+      "peak": -3.3,
+      "rms": -23.8
     },
     {
       "name": "star_3",
@@ -304,7 +492,9 @@
       "dur": 0.422,
       "bytes": 5955,
       "loop": false,
-      "srcHash": "f036e8e09bd1ce06"
+      "srcHash": "f036e8e09bd1ce06",
+      "peak": -3.7,
+      "rms": -24.5
     },
     {
       "name": "story",
@@ -313,7 +503,9 @@
       "dur": 80.9,
       "bytes": 1133348,
       "loop": false,
-      "srcHash": "de1c18d84d356c6c"
+      "srcHash": "de1c18d84d356c6c",
+      "peak": -5.4,
+      "rms": -20.6
     },
     {
       "name": "tap",
@@ -322,7 +514,9 @@
       "dur": 0.2,
       "bytes": 3134,
       "loop": false,
-      "srcHash": "9af3eff155f45616"
+      "srcHash": "9af3eff155f45616",
+      "peak": -3.3,
+      "rms": -28
     },
     {
       "name": "theme",
@@ -331,7 +525,9 @@
       "dur": 82.4,
       "bytes": 1154559,
       "loop": false,
-      "srcHash": "24661852f2a2fa92"
+      "srcHash": "24661852f2a2fa92",
+      "peak": -6.2,
+      "rms": -20.3
     },
     {
       "name": "theme_song",
@@ -340,7 +536,9 @@
       "dur": 79.6,
       "bytes": 1115428,
       "loop": false,
-      "srcHash": "e5a4fded21f44db3"
+      "srcHash": "e5a4fded21f44db3",
+      "peak": -4.9,
+      "rms": -21.3
     },
     {
       "name": "thrown_out",
@@ -349,7 +547,9 @@
       "dur": 0.797,
       "bytes": 10344,
       "loop": false,
-      "srcHash": "412d8d57ec3bb82d"
+      "srcHash": "412d8d57ec3bb82d",
+      "peak": -3.6,
+      "rms": -20.2
     },
     {
       "name": "tiptoe_steps",
@@ -358,7 +558,20 @@
       "dur": 1.95,
       "bytes": 24137,
       "loop": true,
-      "srcHash": "d0a8a9c60daf2b81"
+      "srcHash": "d0a8a9c60daf2b81",
+      "peak": -3.4,
+      "rms": -27
+    },
+    {
+      "name": "truck",
+      "kind": "sfx",
+      "file": "truck.mp3",
+      "dur": 2.56,
+      "bytes": 31346,
+      "loop": false,
+      "srcHash": "d9970da9af9a0df2",
+      "peak": -3.5,
+      "rms": -16.8
     },
     {
       "name": "unlock",
@@ -367,7 +580,31 @@
       "dur": 0.509,
       "bytes": 6896,
       "loop": false,
-      "srcHash": "178f55159a9ff3a1"
+      "srcHash": "178f55159a9ff3a1",
+      "peak": -3.6,
+      "rms": -21.6
+    },
+    {
+      "name": "wave",
+      "kind": "sfx",
+      "file": "wave.mp3",
+      "dur": 1.22,
+      "bytes": 15360,
+      "loop": false,
+      "srcHash": "bfd16057d7190bec",
+      "peak": -3.1,
+      "rms": -20.2
+    },
+    {
+      "name": "whee",
+      "kind": "sfx",
+      "file": "whee.mp3",
+      "dur": 1.177,
+      "bytes": 15046,
+      "loop": false,
+      "srcHash": "c553dd74df150ed9",
+      "peak": -3.4,
+      "rms": -28.3
     },
     {
       "name": "wide_push",
@@ -376,7 +613,9 @@
       "dur": 1.2,
       "bytes": 15046,
       "loop": false,
-      "srcHash": "00b6bc1a162288bc"
+      "srcHash": "00b6bc1a162288bc",
+      "peak": -3.4,
+      "rms": -19.5
     },
     {
       "name": "win",
@@ -385,7 +624,9 @@
       "dur": 4.602,
       "bytes": 65462,
       "loop": false,
-      "srcHash": "912c062441c7e55d"
+      "srcHash": "912c062441c7e55d",
+      "peak": -2.3,
+      "rms": -21
     },
     {
       "name": "world_beach",
@@ -394,7 +635,9 @@
       "dur": 115.2,
       "bytes": 1613530,
       "loop": false,
-      "srcHash": "8d8c58a87b33531a"
+      "srcHash": "8d8c58a87b33531a",
+      "peak": -6.8,
+      "rms": -20.7
     },
     {
       "name": "world_city",
@@ -403,7 +646,9 @@
       "dur": 72.4,
       "bytes": 1014490,
       "loop": false,
-      "srcHash": "91e4bb2ba4293cc8"
+      "srcHash": "91e4bb2ba4293cc8",
+      "peak": -4.5,
+      "rms": -20.2
     },
     {
       "name": "world_field",
@@ -412,7 +657,9 @@
       "dur": 78.8,
       "bytes": 1104090,
       "loop": false,
-      "srcHash": "fb2f9c79ebb4b7a2"
+      "srcHash": "fb2f9c79ebb4b7a2",
+      "peak": -6.5,
+      "rms": -21.6
     },
     {
       "name": "world_open",
@@ -421,7 +668,9 @@
       "dur": 3.962,
       "bytes": 56319,
       "loop": false,
-      "srcHash": "294714eae39737a2"
+      "srcHash": "294714eae39737a2",
+      "peak": -2.3,
+      "rms": -19.6
     },
     {
       "name": "world_school",
@@ -430,7 +679,9 @@
       "dur": 63.1,
       "bytes": 884296,
       "loop": false,
-      "srcHash": "5d775e9e893fa605"
+      "srcHash": "5d775e9e893fa605",
+      "peak": -6.5,
+      "rms": -20.8
     },
     {
       "name": "world_winter",
@@ -439,7 +690,9 @@
       "dur": 84.7,
       "bytes": 1186742,
       "loop": false,
-      "srcHash": "42dd4f0f02805edd"
+      "srcHash": "42dd4f0f02805edd",
+      "peak": -5.5,
+      "rms": -20.5
     }
   ]
 }
