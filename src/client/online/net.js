@@ -30,7 +30,8 @@ export const net = {
 export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
-  share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null) };   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
+  share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),
+  roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052): told with the old and the new roomState just before the new one is kept — who joined or left the lobby gets its sound   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
@@ -91,7 +92,7 @@ const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", 
 function onMessage(m) {
   switch (m.type) {
     case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
-    case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
+    case "roomState": if (hooks.roomState) hooks.roomState(net.state, m); net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
     case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room

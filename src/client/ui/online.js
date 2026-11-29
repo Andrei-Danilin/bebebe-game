@@ -14,6 +14,7 @@ import * as lobby from "../online/lobby.js";
 import { CFG } from "../../core/config.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
+import { playSound } from "../sound.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
 import { drawHostMap, hostMapGeom, textRows } from "./online-map.js";
@@ -62,6 +63,11 @@ export function initOnline() {
   configureNet();
   hooks.notice = code => { const text = L().onlineNotice[code]; if (text) st().toast = { text, t: ui.T }; };   // a refused choice: the Room's word in the kid's own language
   hooks.share = m => { st().toast = { text: L().shareChanged(lobby.slotNameText(m.by), m.pct), t: ui.T }; };   // SPEC-046 AC 9: the owner changed the share — everybody is told
+  hooks.roomState = (prev, next) => {   // SPEC-052 AC 4: a kid joined / left the lobby — a quiet sound each (a friend's, so AUDIO.OTHERS)
+    const c = lobby.presenceChanges(prev, next);
+    if (c.joined) playSound("join", { other: true });
+    if (c.left) playSound("leave", { other: true });
+  };
   ui.onlineBack = onlineBack;
   try { const q = new URLSearchParams(location.search).get("room"); linkCode = q ? cleanCode(q) || null : null; } catch (e) { linkCode = null; }
 }

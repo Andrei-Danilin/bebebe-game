@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "0f9b377b12";
+const SRC_HASH = "5fae6f6607";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,8 +44,8 @@ const PRECACHE_SRC = [
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=060de9a375", "./src/client/fx.js?v=9add21547a",
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=552d13b7cf",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
-  "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
-  "./src/client/online/net.js?v=b35fa20d66", "./src/client/online/play.js?v=a4fa012684",
+  "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=f472e9b0c1",
+  "./src/client/online/net.js?v=a4422092e9", "./src/client/online/play.js?v=a4fa012684",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
@@ -73,14 +73,14 @@ const PRECACHE_SRC = [
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=11940a1311", "./src/client/ui/measure.js?v=7c174e9035",
   "./src/client/ui/menu.js?v=5cdc85b5f1", "./src/client/ui/minimap.js?v=e900bbfee9",
-  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=3ed1805791",
+  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=069b880ccd",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=f73d4aad50",
   "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=e542147968",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=fe5b98f9e4",
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",
-  "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=37be083525",
-  "./src/core/config.js?v=4ebe9f7a1b", "./src/core/deploy.js?v=14f3cc6654", "./src/core/difficulty.js?v=72aff2bd1e",
+  "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=3ed4872276",
+  "./src/core/config.js?v=f2a0cca07f", "./src/core/deploy.js?v=14f3cc6654", "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js?v=e3d6023dec", "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
   "./src/core/index.js?v=e1bd52c167", "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",
@@ -92,7 +92,7 @@ const PRECACHE_SRC = [
   "./src/core/snapshot.js?v=4e9743e4ca", "./src/core/soundloops.js?v=e0783ba66c",
   "./src/core/tricks/aware.js?v=d70aa68ca3", "./src/core/tricks/bell.js?v=d44f4fab96",
   "./src/core/tricks/footprints.js?v=0a24914236", "./src/core/tricks/index.js?v=bd87555130",
-  "./src/core/tricks/kit.js?v=d7fcfb99ab", "./src/core/tricks/puddles.js?v=18cc245880",
+  "./src/core/tricks/kit.js?v=d7fcfb99ab", "./src/core/tricks/puddles.js?v=fdebcc51ce",
   "./src/core/tricks/query.js?v=f5070ac764", "./src/core/tricks/sprinklers.js?v=d0d67dc091",
   "./src/core/tricks/truck.js?v=6da8d905c4", "./src/core/tricks/waves.js?v=2bc3aa5809",
   "./src/core/util.js?v=0542262dcc", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=011be2182f",
@@ -166,21 +166,25 @@ const PRECACHE_ASSETS = [
 // assets:end
 // SPEC-047: written by npm run audio (scripts/audio.js) — do not edit by hand
 // audio:start
-const AUDIO_HASH = "b39d5f091b10";
+const AUDIO_HASH = "8e80bb058ec6";
 const TRACKS_HASH = "e0fe325a3773";
 const PRECACHE_AUDIO = [
-  "./assets/audio/manifest.json", "./assets/audio/alert.mp3", "./assets/audio/back.mp3", "./assets/audio/boots.mp3",
-  "./assets/audio/boss_sting.mp3", "./assets/audio/buy.mp3", "./assets/audio/cloak.mp3", "./assets/audio/coin.mp3",
-  "./assets/audio/danger_tick.mp3", "./assets/audio/dizzy.mp3", "./assets/audio/fall.mp3", "./assets/audio/growl.mp3",
-  "./assets/audio/heard.mp3", "./assets/audio/hug.mp3", "./assets/audio/hug_mega.mp3", "./assets/audio/kind.mp3",
-  "./assets/audio/kiss.mp3", "./assets/audio/kiss_hit.mp3", "./assets/audio/kit.mp3", "./assets/audio/lose.mp3",
-  "./assets/audio/nope.mp3", "./assets/audio/out.mp3", "./assets/audio/page.mp3", "./assets/audio/pickup.mp3",
-  "./assets/audio/push.mp3", "./assets/audio/rescue.mp3", "./assets/audio/rescue_loop.mp3",
-  "./assets/audio/run_steps.mp3", "./assets/audio/shield.mp3", "./assets/audio/slip.mp3", "./assets/audio/star.mp3",
+  "./assets/audio/manifest.json", "./assets/audio/alert.mp3", "./assets/audio/back.mp3", "./assets/audio/bell.mp3",
+  "./assets/audio/bonk.mp3", "./assets/audio/boots.mp3", "./assets/audio/boss_sting.mp3", "./assets/audio/buy.mp3",
+  "./assets/audio/cloak.mp3", "./assets/audio/coin.mp3", "./assets/audio/coin_rain.mp3", "./assets/audio/crunch.mp3",
+  "./assets/audio/danger_tick.mp3", "./assets/audio/dizzy.mp3", "./assets/audio/fall.mp3", "./assets/audio/freeze.mp3",
+  "./assets/audio/growl.mp3", "./assets/audio/heard.mp3", "./assets/audio/hug.mp3", "./assets/audio/hug_mega.mp3",
+  "./assets/audio/join.mp3", "./assets/audio/kick.mp3", "./assets/audio/kind.mp3", "./assets/audio/kiss.mp3",
+  "./assets/audio/kiss_hit.mp3", "./assets/audio/kit.mp3", "./assets/audio/leave.mp3", "./assets/audio/lose.mp3",
+  "./assets/audio/munch.mp3", "./assets/audio/nope.mp3", "./assets/audio/out.mp3", "./assets/audio/page.mp3",
+  "./assets/audio/pickup.mp3", "./assets/audio/push.mp3", "./assets/audio/rescue.mp3",
+  "./assets/audio/rescue_loop.mp3", "./assets/audio/run_steps.mp3", "./assets/audio/shield.mp3",
+  "./assets/audio/slip.mp3", "./assets/audio/splash.mp3", "./assets/audio/sprinkler.mp3", "./assets/audio/star.mp3",
   "./assets/audio/star_1.mp3", "./assets/audio/star_2.mp3", "./assets/audio/star_3.mp3", "./assets/audio/story.mp3",
   "./assets/audio/tap.mp3", "./assets/audio/theme.mp3", "./assets/audio/thrown_out.mp3",
-  "./assets/audio/tiptoe_steps.mp3", "./assets/audio/unlock.mp3", "./assets/audio/wide_push.mp3",
-  "./assets/audio/win.mp3", "./assets/audio/world_open.mp3"
+  "./assets/audio/tiptoe_steps.mp3", "./assets/audio/truck.mp3", "./assets/audio/unlock.mp3",
+  "./assets/audio/wave.mp3", "./assets/audio/whee.mp3", "./assets/audio/wide_push.mp3", "./assets/audio/win.mp3",
+  "./assets/audio/world_open.mp3"
 ];
 // audio:end
 const srcCacheName = hash => CACHE_PREFIX + "b" + SW_BUILD + "-src-" + hash;   // SPEC-039: no semver in the name

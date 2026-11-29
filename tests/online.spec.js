@@ -558,6 +558,58 @@ test.describe("the lobby and the messages a client sends", () => {
     await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:shareInfo")?.text).toBe("Fast Penguin shares 70% of the level's coins");
   });
 
+  // SPEC-052 AC 4: `join` for everybody already in the lobby when a kid joins (or comes back), `leave` when a kid leaves or drops — both quiet (OTHERS); none for our own
+  // join (the first roomState), none for a kid the owner removes (his own screen says it; the owner who pressed Remove hears nothing either)
+  test("the lobby plays join when a kid joins and leave when one leaves or drops (quiet), not for our own join and not for a kid the owner removed", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 1 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await page.mouse.click(5, 5);                                                               // the first gesture: the audio engine and the files
+    await page.waitForFunction(() => window.__bb.audio.loaded.includes("join") && window.__bb.audio.loaded.includes("leave"), null, { timeout: 30000 });
+    await tap(page, "home:online");
+    const mark = () => page.evaluate(() => { const l = window.__bb.audio.log; return l.length ? l[l.length - 1].n : 0; });
+    const since = n => page.evaluate(n0 => window.__bb.audio.log.filter(e => e.n > n0 && (e.name === "join" || e.name === "leave")).map(e => [e.name, !!e.other]), n);
+    const before = await mark();
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    expect(await since(before), "our own join: no sound").toEqual([]);
+    const say = async list => { for (const ws of mock.sockets) ws.send(JSON.stringify({ ...mock.state(), slots: list })); await frames(page); };
+    const next = async (list, want) => {
+      const n = await mark();
+      await say(list);
+      await expect.poll(() => since(n), { timeout: 5000 }).toEqual(want);
+      await page.waitForTimeout(120);                                                          // (a second sound of the same name within RETRIGGER is one)
+    };
+    await next([human(0, 0), human(5, 7), human(2, 2), BOT, BOT], [["join", true]]);            // a kid joins
+    await next([human(0, 0), human(5, 7), human(2, 2, undefined, { connected: false }), BOT, BOT], [["leave", true]]);   // he drops
+    await next([human(0, 0), human(5, 7), human(2, 2), BOT, BOT], [["join", true]]);            // and comes back
+    await next([human(0, 0), human(5, 7), BOT, BOT, BOT], [["leave", true]]);                  // he leaves
+    const n = await mark();                                                                   // a state with no kid change (the share moved): silent
+    await say([human(0, 0), human(5, 7), BOT, BOT, BOT]);
+    expect(await since(n)).toEqual([]);
+  });
+
+  test("the owner who removes a kid hears no leave (his own screen shows the removal), a guest does", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 1 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await page.mouse.click(5, 5);
+    await page.waitForFunction(() => window.__bb.audio.loaded.includes("leave"), null, { timeout: 30000 });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    await tap(page, "online:tab:friends");
+    await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:remove:1"));
+    const leaves = () => page.evaluate(() => window.__bb.audio.log.filter(e => e.name === "leave").length);
+    await tap(page, "online:remove:1");
+    for (const ws of mock.sockets) ws.send(JSON.stringify({ ...mock.state(), slots: [human(0, 0), BOT, BOT, BOT, BOT] }));   // the Room: slot 1 is a bot now
+    await frames(page);
+    await page.waitForTimeout(300);
+    expect(await leaves(), "the owner pressed Remove: no leave sound").toBe(0);
+  });
+
   // SPEC-050 AC 6: the lobby paints its stops with the menu map's paintStop — the boss marker on level 20 of a world with a boss, the "done" stamp on a won level
   test("the lobby map shows the boss marker on level 20 and the done stamp on won levels, like the menu map", async ({ page }) => {
     const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
