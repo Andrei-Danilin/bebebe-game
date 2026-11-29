@@ -12,6 +12,7 @@
     "test:stall": "node --test --test-concurrency=1 \"tests/stall/*.test.mjs\"",
     "test:online": "node --test --test-concurrency=1 \"tests/online/*.test.mjs\"",
     "online:dev": "npm --prefix online run dev",
+    "load": "node scripts/load.js",
     "bench:core": "node scripts/bench-core.js",
     "test:headed": "playwright test --headed",
     "claude:sync": "node scripts/claude-sync.js",

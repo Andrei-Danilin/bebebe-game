@@ -42,7 +42,7 @@ class Client {
       this.send({ type: "setLook", look: { hair: this.index % 8, hat: 1, jacket: this.index % 6, pants: 0 } });
       this.send({ type: "setGear", glove: "none", gloveCharges: 0, kisses: 3, kits: 1 });
       // the server echoes a whole number back: microseconds
-      this.pingTimer = setInterval(() => { this.send({ type: "ping", t: Math.round(performance.now() * 1000) }); }, 1000);
+      this.pingTimer = setInterval(() => { this.send({ type: "ping", t: Math.round(performance.now() * 1000) }); }, this.opts.pingMs || 1000);
       joined(this);
     } else if (m.type === "roomState") {
       this.state = m;
@@ -50,6 +50,13 @@ class Client {
       if (m.phase === "lobby" && this.playing) { this.playing = false; clearInterval(this.walkTimer); }
     } else if (m.type === "snapshot") {
       this.stats.snapshots++; this.stats.snapshotBytes.push(size);
+      // SPEC-014 AC 7: the gap between two snapshots of this client (nominal 1000 / SNAP_HZ ms; a late Room timer or a slow network makes it longer) and the snapshots that never came
+      // (the Room numbers them by game tick: SNAP_EVERY ticks apart, so a jump of more than that is a snapshot lost on the way or never sent)
+      const now = performance.now();
+      if (this.lastSnapAt) this.stats.snapshotGaps.push(now - this.lastSnapAt);
+      if (typeof m.tick === "number" && this.lastTick !== undefined) { const every = this.opts.snapEvery || 3, d = m.tick - this.lastTick; if (d > every && d % every === 0) this.stats.missedSnapshots += d / every - 1; }   // (the Room sends one every SNAP_EVERY = 3 ticks)
+      this.lastSnapAt = now; this.lastTick = typeof m.tick === "number" ? m.tick : this.lastTick;
+      if (typeof m.tick === "number") { this.tickFirst ??= { tick: m.tick, at: now }; this.tickLast = { tick: m.tick, at: now }; }   // the game ticks the Room has played between the first and the last snapshot: its step rate (60 a second when it keeps up)
       if (!this.stats.firstSnapshotAt) this.stats.firstSnapshotAt = performance.now();
     } else if (m.type === "pong") {
       if (typeof m.t === "number") this.stats.rtt.push(performance.now() - m.t / 1000);
@@ -78,7 +85,7 @@ class Client {
 async function run(options = {}) {
   const opts = { ...DEFAULTS, ...options };
   const http = opts.url.replace(/^ws/, "http");
-  const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
+  const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const all = [], started = [];
   for (let r = 0; r < opts.rooms; r++) {
     const ip = opts.spreadIps ? `10.99.${r >> 8}.${r & 255}` : "";
@@ -98,11 +105,12 @@ async function run(options = {}) {
   const playedSeconds = stats.firstSnapshotAt ? (performance.now() - stats.firstSnapshotAt) / 1000 : (performance.now() - t0) / 1000;
   for (const c of all) c.stop();
   await new Promise(resolve => setTimeout(resolve, 100));
-  const n = Math.max(1, all.length), bytes = stats.snapshotBytes;
+  const n = Math.max(1, all.length), bytes = stats.snapshotBytes, gap = p => (percentile(stats.snapshotGaps, p) === null ? null : Math.round(percentile(stats.snapshotGaps, p)));
   return {
     rooms: started.length, clients: all.length, seconds: Number(playedSeconds.toFixed(1)),
     sentPerSecondPerClient: Number((stats.sent / n / playedSeconds).toFixed(1)), receivedPerSecondPerClient: Number((stats.received / n / playedSeconds).toFixed(1)),
     snapshotsPerSecondPerClient: Number((stats.snapshots / n / playedSeconds).toFixed(1)),
+    snapshotGapMs: { p50: gap(0.5), p95: gap(0.95), p99: gap(0.99), max: stats.snapshotGaps.length ? Math.round(Math.max(...stats.snapshotGaps)) : null }, missedSnapshots: stats.missedSnapshots,
     snapshotBytes: { mean: bytes.length ? Math.round(bytes.reduce((a, b) => a + b, 0) / bytes.length) : 0, max: bytes.length ? Math.max(...bytes) : 0 },
     megabytesReceived: Number((stats.bytes / 1e6).toFixed(2)),
     rttMs: { p50: percentile(stats.rtt, 0.5) === null ? null : Math.round(percentile(stats.rtt, 0.5)), p95: percentile(stats.rtt, 0.95) === null ? null : Math.round(percentile(stats.rtt, 0.95)), count: stats.rtt.length },
@@ -122,7 +130,7 @@ function args(argv) {
   return out;
 }
 
-module.exports = { run, args, DEFAULTS };
+module.exports = { run, args, DEFAULTS, Client, createRoom, rng, percentile };
 
 if (require.main === module) {
   let opts;
