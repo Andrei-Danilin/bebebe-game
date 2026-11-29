@@ -99,7 +99,7 @@ and the first step of `deploy-site` fails unless production's `/health.core` is 
 **The protocol grace is smaller than it looks.** The Room accepts the previous `protocol` for 30 days after a bump (AC 8), but it also requires the exact `CORE_BUILD`: any change of the core or the texts refuses
 older clients whatever the protocol. Installed apps (no `Update now` button in a store build) that have not updated cannot play online until they do. See BACKLOG "serve the previous core".
 
-**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of
+**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of **Online play (SPEC-059):** a tag from before the SPEC-059 merge ships `/ws` server addresses, so no online room can be created on it, and its live smoke has no room step; the oldest target with working online play is the first tag after the SPEC-059 merge (the v1.0.0 release).
 `resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
 same migrations just redeploys; a migration is never edited, renamed or removed.
 

@@ -26,8 +26,9 @@ const pct = (list, p, d = 0) => (list.length ? round(percentile(list, p), d) : n
 const loadConfig = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG);
 
 // "wss://host" or "ws://127.0.0.1:8787" (the CFG.ONLINE.SERVERS form; a trailing /ws or / is tolerated, as serverUrls of src/core/deploy.js does) → { base: "wss://host" (what fake-clients wants: it builds /rooms and /ws with serverUrls), http: "https://host" (/metrics)}
-function addresses(url) {
-  const base = String(url).replace(/\/+$/, "").replace(/\/ws$/, "");
+async function addresses(url) {
+  const { serverUrls } = await import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "deploy.js")).href);   // SPEC-059: the client's own helper (a trailing / or /ws is dropped)
+  const base = serverUrls(url).base;
   return { base, http: base.replace(/^ws/, "http") };
 }
 async function fetchMetrics(http) {
@@ -49,7 +50,7 @@ function paceFor(players, cfg, spreadIps) {
  */
 async function measure(o) {
   const CFG = await loadConfig();
-  const { base } = addresses(o.url);
+  const { base } = await addresses(o.url);
   const snapEvery = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));
   const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const clientOpts = { url: base, pingMs: o.pingMs, snapEvery, protocol: CFG.ONLINE.PROTOCOL };
@@ -137,7 +138,7 @@ function summarize(raws, { opts, CFG, http, metricsBefore, metricsAfter, peak, p
 async function loadTest(o) {
   const CFG = await loadConfig();
   const opts = { rooms: 50, players: 5, seconds: 300, spreadIps: false, pingMs: 2000, workers: 1, log: () => {}, ...o };
-  const { http } = addresses(opts.url), peak = { roomsLive: 0, playersLive: 0 };
+  const { http } = await addresses(opts.url), peak = { roomsLive: 0, playersLive: 0 };
   const basePace = opts.paceMs ?? paceFor(opts.players, CFG.ONLINE, opts.spreadIps), workers = Math.max(1, Math.min(opts.workers, opts.rooms));
   const metricsBefore = await fetchMetrics(http);
   const poll = async () => { const m = await fetchMetrics(http); if (m) { peak.roomsLive = Math.max(peak.roomsLive, m.roomsLive); peak.playersLive = Math.max(peak.playersLive, m.playersLive); } };

@@ -23,20 +23,23 @@ const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms
 /** SPEC-059 AC 4: the room step of the smoke → problems. `calls` collects the page's POST /rooms answers (see smokeSite); `lines` gets the ok line. */
 async function roomStep(page, lines, calls) {
   const was = calls.length, said = () => (calls.length > was ? ` (${calls.slice(was).join("; ")})` : "");
+  // every way out after Create goes through here: the way back to the menu is tried first (a lobby or an error screen both have a leave / back button), then the problem is returned
+  const back = async problem => { await page.evaluate(() => { const b = window.__bb; if (!b.tapButton("online:leave")) b.tapButton("online:back"); }); await until(page, () => window.__bb.mode === "home", null, 10_000); return [problem]; };
   const tapped = await page.evaluate(() => window.__bb.tapButton("home:online"));
   if (!tapped) return ["there is no Online button on the home screen (or the page has no server address)"];
   if (!(await until(page, () => window.__bb.mode === "online" && window.__bb.buttonRects.some(b => b.id === "online:create"), null, 20_000))) return ["Online opened no screen with a Create room button"];
   await page.evaluate(() => window.__bb.tapButton("online:create"));
   const reached = await until(page, () => { const o = window.__bb.online; return o.view === "lobby" || !!o.error; }, null, 30_000);
   const o = await page.evaluate(() => ({ view: window.__bb.online.view, error: window.__bb.online.error, code: window.__bb.online.code, server: window.__bb.online.server }));
-  if (!reached) return [`creating a room: no lobby after 30 s${said()}`];
-  if (o.error || o.view !== "lobby") return [`creating a room failed: the game says "${o.error}" (server ${o.server})${said() || " (no POST /rooms answer seen)"}`];
-  if (!/^[A-Z0-9]{5}$/.test(o.code || "")) return [`the lobby has no room code: ${JSON.stringify(o.code)}${said()}`];
+  if (!reached) return back(`creating a room: no lobby after 30 s${said()}`);
+  if (o.error || o.view !== "lobby") return back(`creating a room failed: the game says "${o.error}" (server ${o.server})${said() || " (no POST /rooms answer seen)"}`);
+  if (!/^[A-Z0-9]{5}$/.test(o.code || "")) return back(`the lobby has no room code: ${JSON.stringify(o.code)}${said()}`);
   const made = calls.slice(was).find(c => c.includes("→ 200"));
   await page.evaluate(() => window.__bb.tapButton("online:leave"));
   const left = await until(page, () => window.__bb.mode === "home" && window.__bb.online.status === "idle", null, 20_000);
-  lines.push(`a room is created: the lobby shows its code, and leaving closes it${made ? ` (${made})` : ""}`);
-  return left ? [] : ["leaving the room did not return to the menu"];
+  if (!left) return ["leaving the room did not return to the menu"];
+  lines.push(`a room is created: the lobby shows its code; left the room (the empty room closes itself after EMPTY_ROOM_TTL)${made ? ` (${made})` : ""}`);
+  return [];
 }
 
 /**

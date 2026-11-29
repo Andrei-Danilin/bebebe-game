@@ -668,7 +668,7 @@ for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 
       for (const q of small) if (!near(q.h, small[0].h) || !near(q.vis.h, small[0].vis.h, small[0].h * 0.1)) bad.push(`${q.id}: height ${q.h} (painted ${q.vis.h}) ≠ ${small[0].h} (${small[0].vis.h})`);
       if (!(b[0].h > small[0].h)) bad.push("Play is not the big one");
       expect(bad).toEqual([]);
-      expect(r.names.resident, "the resident sprites include the two new buttons").toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.__bb.ART_RESIDENT), "btn_purple is a resident sprite").toContain("btn_purple");
       expect(errors).toEqual([]);
     });
   });

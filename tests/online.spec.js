@@ -1896,6 +1896,6 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
     const { smokeSite } = require("../scripts/live-smoke");
     const r = await smokeSite({ url: HTTP_BASE, onlineUrl: server.ws });
     expect(r.problems).toEqual([]);
-    expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a room is created: the lobby shows its code, and leaving closes it \(POST http:\/\/127\.0\.0\.1:\d+\/rooms → 200\)[\s\S]*a practice level starts/);
+    expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a room is created: the lobby shows its code; left the room \(the empty room closes itself after EMPTY_ROOM_TTL\) \(POST http:\/\/127\.0\.0\.1:\d+\/rooms → 200\)[\s\S]*a practice level starts/);
   });
 });
