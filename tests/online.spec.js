@@ -174,12 +174,42 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
   });
 
-  test("the live site's server is not set yet: Online says 'not available yet' and connects to nothing", async ({ page }) => {
+  // SPEC-050 AC 2: no server address for the mode (the live site until SPEC-014: CFG.ONLINE.SERVERS.prod is empty) — the home screen has no Online button and its key (O) and pad button (LB) do nothing;
+  // a page served from localhost uses the local server (?server=local, or no ?server at all) and shows it
+  test("no server for the mode: the home screen has no Online button and the O key and the pad's LB do nothing", async ({ page }) => {
+    await openGame(page, { query: "?server=prod" });
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
+    const ids = await page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
+    expect(ids, "the other home buttons are all there").toEqual(expect.arrayContaining(["home:play", "home:story", "home:shop", "home:sound", "home:music", "home:lang"]));
+    expect(ids, "no Online button").not.toContain("home:online");
+    expect(await page.evaluate(() => window.__bb.homeInfo.colors.length), "three buttons in the column: Play, Story, Character").toBe(3);
+    await page.keyboard.press("KeyO");
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.mode), "the O key does nothing").toBe("home");
+    const pads = down => page.evaluate(d => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: d && i === 4, value: 0 })) }]; }, down);
+    await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
+    await pads(false);
+    await frames(page);
+    for (const down of [true, false]) { await pads(down); await frames(page); }
+    expect(await page.evaluate(() => window.__bb.mode), "the pad's LB does nothing").toBe("home");
+  });
+
+  test("?server=local (a dev server address) shows Online on the home screen and the O key opens it", async ({ page }) => {
+    await openGame(page, { query: "?server=local" });
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "local", url: "ws://localhost:8787" });
+    expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "?server=local shows Online").toContain("home:online");
+    await page.keyboard.press("KeyO");
+    expect(await page.evaluate(() => window.__bb.mode), "and its key opens it").toBe("online");
+  });
+
+  test("the live site's server is not set yet: a shared link (openOnline) says 'not available yet' and connects to nothing", async ({ page }) => {
     const attempts = [];
     page.on("websocket", ws => attempts.push(ws.url()));
     page.on("request", r => { if (/\/rooms$/.test(r.url())) attempts.push(r.url()); });
     await openGame(page, { query: "?server=prod" });
-    await tap(page, "home:online");
+    await page.evaluate(() => { window.__bb.openOnline(); });   // (a ?room=CODE link; the home screen has no button for it now)
     await waitView(page, "error");
     expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
     expect(await hudText(page, "online:error")).toBe("Online play is not available yet");
