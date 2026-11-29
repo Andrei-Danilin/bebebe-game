@@ -65,6 +65,24 @@ test("SPEC-049: howto_card has no arrow fragment at its bottom left, the crop an
   expect(dark(130, 640, 330, 700), "the spiral beside it is untouched").toBeGreaterThan(300);
 });
 
+// SPEC-050 AC 3: the six boss / bonus story pictures are made from the redrawn art (the world houses); same names, no crop, the background size class; `10_end` and `11_win` are unchanged
+test("SPEC-050: story_park, _field, _city, _school, _beach and _winter are the redrawn art/9_1…9_4, 26_1, 26_2; story_end and story_win are as they were @fast", async () => {
+  const pairs = [["9_1_boss_park", "story_park"], ["9_2_boss_field", "story_field"], ["9_3_boss_city", "story_city"], ["9_4_boss_school", "story_school"], ["26_1_bonus_beach", "story_beach"], ["26_2_bonus_winter", "story_winter"], ["10_end", "story_end"], ["11_win", "story_win"]];
+  const off = [];
+  for (const [art, name] of pairs) {
+    const s = manifest.sources.find(q => q.src === art + ".webp");
+    expect(s && [s.name, s.size, s.mode, s.crop], `${art}: the manifest entry (name, size class, mode, no crop)`).toEqual([name, "background", "paper", undefined]);
+    const sprite = path.join(ASSETS, name + ".webp"), m = await sharp(sprite).metadata();
+    const a = await sharp(path.join(ROOT, "art", art + ".webp")).resize(m.width, m.height, { fit: "fill" }).removeAlpha().raw().toBuffer();
+    const b = await sharp(sprite).removeAlpha().raw().toBuffer();
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+    const mean = sum / a.length;
+    if (mean > 3) off.push(`${name}: mean difference ${mean.toFixed(1)}/255 from art/${art}.webp (the old picture?)`);
+    expect(fs.statSync(sprite).size, `${name}: within the background size class (≤ 250 KB)`).toBeLessThanOrEqual(250 * 1024);
+  }
+  expect(off).toEqual([]);
+});
 
 // SPEC-029 AC 6: the tutorial sheets (paper, one picture each; A4's stray words erased) and sheet 30 (11 items in reading
 // order) — sheet 30 replaces every crop of the old v1/staff.webp, whose entry is gone

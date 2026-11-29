@@ -3,16 +3,18 @@
 // world chip or a level (they are buttons: `online:world:<name>`, `online:stop:<n>`); a guest sees the very same drawing, read-only (no buttons). A locked level or world — also the
 // "purchase" lock of the Full game, a 🎁 — looks locked for everybody. The menu map itself (ui/map.js) reads the local progress and the active game, so it is not called here: the lobby shows
 // somebody else's map. The pictures of the menu map are not used (the lobby screen has no picture list to wait for): code-drawn chips and cells. Client module.
-import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
+import { levelsPerWorld, WORLDS } from "../../core/config.js";
+import { bossFor } from "../../core/mood.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { rowsAt } from "./buttons.js";
-import { drawStar, fillStroke, regButton, rr } from "./draw.js";
+import { fillStroke, regButton, rr } from "./draw.js";
 import { cpx, minPx } from "./layout.js";
-import { fitText, noteRows, noteText } from "./text.js";
+import { paintStop, emojiAt } from "./stop.js";
+import { noteRows, noteText } from "./text.js";
 import { textW } from "./measure.js";
 
 const O = () => LOOK.ONLINE_UI, K = () => LOOK.ONLINE_UI.map, A = () => LOOK.MENU_LOOK.map, M = () => LOOK.MENU_LOOK;
@@ -45,27 +47,14 @@ export function hostMapGeom(f, y0, y1) {
   };
 }
 
-const EMOJI = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-const emojiAt = (text, x, y, size) => { ctx.font = `${size}px system-ui, ${EMOJI}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = K().ink; ctx.fillText(text, x, y); };
 const ring = (x, y, s) => { const p = c(K().ringPad); rr(x - p, y - p, s + 2 * p, s + 2 * p, s * K().ringR); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); };
 // one world chip: the world's icon on its ground colour, a lock (🔒) or a gift (🎁, the Full game) on a world that is shut, a ring on the chosen world
 function worldChip(w, x, y, s, info, sel) {
   rr(x, y, s, s, s * K().r); fillStroke(info.open ? THEMES[w].g1 : A().closed, c(K().line), M().ink);
-  ctx.globalAlpha = info.open ? 1 : K().dim; emojiAt(WORLD_ICONS[w], x + s / 2, y + s / 2 + s / K().ref, s * K().icon); ctx.globalAlpha = 1;
-  if (!info.open) emojiAt(info.reason === "purchase" ? "🎁" : "🔒", x + s * K().markAt, y + s * K().markAt, s * K().mark);
+  ctx.globalAlpha = info.open ? 1 : K().dim; emojiAt(WORLD_ICONS[w], x + s / 2, y + s / 2 + s / K().ref, s * K().icon, K().ink); ctx.globalAlpha = 1;
+  if (!info.open) emojiAt(info.reason === "purchase" ? "🎁" : "🔒", x + s * K().markAt, y + s * K().markAt, s * K().mark, K().ink);
   if (sel) ring(x, y, s);
 }
-// one level cell: its number, the stars under it (a locked level shows a 🔒 instead), the ring on the chosen level, the "next to play" colour on the level the host has just opened
-function levelCell(q, info, chosen, next) {
-  const s = q.w, min = PHONE ? minPx("main") : O().minMainDesk;
-  rr(q.x, q.y, s, s, s * K().r); fillStroke(info.locked ? A().closed : next ? A().next : A().open, c(K().line), M().ink);
-  const sz = fitText(String(q.n), q.x + s / 2, q.y + s * K().numY, Math.max(s * K().num, min), s - c(K().numPad), "center", info.locked ? M().lockedInk : M().ink, 900, min);
-  if (info.locked) emojiAt("🔒", q.x + s / 2, q.y + s * K().lowY, s * K().lock);
-  else for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStar(q.x + s / 2 + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * s * K().starDx, q.y + s * K().lowY, s * K().starR, i < info.stars);
-  if (chosen) ring(q.x, q.y, s);
-  return sz;
-}
-
 /**
  * Draw the host's map into the geometry `G` (hostMapGeom). The owner's chips and cells are buttons (`act`), a guest's are only drawn; `rect(id, x, y, w, h, text, extra)` records a text for the tests.
  * Writes `ui.online.mapInfo` (what is drawn: for tests and __bb.online.map). `titleOpen`: the title may be drawn (no toast or reconnecting pill is using its place).
@@ -83,13 +72,13 @@ export function drawHostMap(G, io) {
   });
   if (io.titleOpen) textRows("online:hostMap", io.title, G.title.x + c(K().titlePad), G.title.y, G.title.w - c(K().titlePad), G.title.h, c((PHONE ? O().phoneText : O().text) + K().titleBoost), 900, M().ink);
   G.cells.forEach(q => {
-    const info = lobby.stopInfo(ch.world, q.n, view), isChosen = q.n === ch.n, next = !info.locked && q.n === winfo[ch.world].unlocked && !info.won;
-    const sz = levelCell(q, info, isChosen, next);
+    const info = lobby.stopInfo(ch.world, q.n, view), isChosen = q.n === ch.n, boss = !!bossFor(ch.world, q.n), next = !info.locked && q.n === winfo[ch.world].unlocked && !info.won;
+    const { size: sz } = paintStop({ ...q, boss: boss }, { ...info, sel: isChosen, next }, { shape: "cell", cell: K() });
     if (owner) {
       const b = regButton(q.x, q.y, q.w, q.h, String(q.n), () => { ui.online.ring = false; if (!lobby.pickStop(q.n)) io.tapLocked(); }, "online:stop:" + q.n, textW(String(q.n)));
       b.size = sz;
     } else io.rect("online:stop:" + q.n, q.x, q.y, q.w, q.h, String(q.n), { size: sz });
-    stops.push({ n: q.n, locked: info.locked, stars: info.stars, chosen: isChosen, next });
+    stops.push({ n: q.n, locked: info.locked, stars: info.stars, chosen: isChosen, next, boss: boss, won: !!info.won });
   });
   ui.online.mapInfo = { world: ch.world, n: ch.n, readOnly: !owner, host: lobby.ownerName(), worlds, stops };
 }

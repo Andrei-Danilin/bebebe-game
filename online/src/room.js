@@ -104,10 +104,12 @@ export class Room extends DurableObject {
     const L = this.lobby, o = L.owner === null ? null : L.slots[L.owner];
     return o && L.mapFor && o.tokenHash === L.mapFor ? L.map : null;
   }
-  // the chosen level must be open on the owner's map; when the owner changed (or his map did) and it is not, the room goes back to the first level of the Park (always open)
+  // the chosen level must be open on the owner's map; when the owner changed (or his map did) and it is not, the room goes back to the first level of the Park (always open).
+  // SPEC-050 AC 4: while the current owner's map has not arrived (the crown has just passed: ownerMap() is null) there is nothing to check against — the choice stays, and the check
+  // runs when his setProgress comes (that message ends in changed() → fixLevel). Start and setLevel still check against ownerMap(), so nothing unchecked is played meanwhile
   fixLevel() {
-    const L = this.lobby;
-    if (L.phase !== "lobby" || levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return false;
+    const L = this.lobby, map = this.ownerMap();
+    if (L.phase !== "lobby" || map === null || levelOpenOnMap(map, L.world, L.n, this.hostEntitlement())) return false;
     L.world = "park"; L.n = 1;
     return true;
   }

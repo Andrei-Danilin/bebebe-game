@@ -64,6 +64,7 @@ export const I18N = {
     slots: { hair: "Hair", hat: "Hat", jacket: "Jacket", pants: "Pants", look: "Look" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
     backToRoom: "Back to map",
+    nextStarted: n => `${n} started the next level!`, joinNow: "Join", joinIn: n => `Joining in ${n}…`,   // SPEC-050 AC 7
     hostMap: n => `${n}'s map`, shareLabel: "Coins for friends", shareInfo: (n, p) => `${n} shares ${p}% of the level's coins`, shareChanged: (n, p) => `${n} now shares ${p}%`, rLevel: "Level", rFriendsBonus: "Friends bonus", rToFriends: "To friends", rYourShare: "Your share", openedForHost: (n, k) => `${n}: level ${k} is open!`, lateCoins: n => `From the level you missed: +${n} coins`, levelOpenNow: k => `Level ${k} is open!`, leaveRoomAsk: "Leave the room?",
     onlineAdj: ["Fast","Brave","Funny","Sleepy","Happy","Clever","Kind","Sneaky","Strong","Tiny","Fluffy","Lucky","Sparkly","Calm","Jolly","Golden"],
     onlineAnimal: ["Penguin","Wolf","Bear","Lion","Tiger","Rabbit","Dolphin","Hedgehog","Dragon","Dinosaur","Elephant","Octopus","Hippo","Beaver","Cat","Moose"],
@@ -187,6 +188,7 @@ export const I18N = {
     slots: { hair: "Pelo", hat: "Gorro", jacket: "Campera", pants: "Pantalón", look: "Aspecto" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
     backToRoom: "Volver al mapa",
+    nextStarted: n => `¡${n} empezó el siguiente nivel!`, joinNow: "Entrar", joinIn: n => `Entrando en ${n}…`,
     hostMap: n => `Mapa de ${n}`, shareLabel: "Monedas para amigos", shareInfo: (n, p) => `${n} comparte el ${p}% de las monedas del nivel`, shareChanged: (n, p) => `${n} ahora comparte el ${p}%`, rLevel: "Nivel", rFriendsBonus: "Bonus de amigos", rToFriends: "Para los amigos", rYourShare: "Tu parte", openedForHost: (n, k) => `${n}: ¡nivel ${k} abierto!`, lateCoins: n => `Del nivel que te perdiste: +${n} monedas`, levelOpenNow: k => `¡Nivel ${k} abierto!`, leaveRoomAsk: "¿Salir de la sala?",
     onlineAdj: ["Rápido","Valiente","Divertido","Dormilón","Feliz","Listo","Bondadoso","Sigiloso","Fuerte","Pequeño","Peludo","Afortunado","Brillante","Tranquilo","Alegre","Dorado"],
     onlineAnimal: ["Pingüino","Lobo","Oso","León","Tigre","Conejo","Delfín","Erizo","Dragón","Dinosaurio","Elefante","Pulpo","Hipopótamo","Castor","Gato","Alce"],
@@ -302,6 +304,7 @@ export const I18N = {
     slots: { hair: "Cabelo", hat: "Chapéu", jacket: "Jaqueta", pants: "Calça", look: "Visual" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
     backToRoom: "Voltar ao mapa",
+    nextStarted: n => `${n} começou o próximo nível!`, joinNow: "Entrar", joinIn: n => `Entrando em ${n}…`,
     hostMap: n => `Mapa de ${n}`, shareLabel: "Moedas para amigos", shareInfo: (n, p) => `${n} divide ${p}% das moedas da fase`, shareChanged: (n, p) => `${n} agora divide ${p}%`, rLevel: "Fase", rFriendsBonus: "Bônus de amigos", rToFriends: "Para os amigos", rYourShare: "Sua parte", openedForHost: (n, k) => `${n}: fase ${k} liberada!`, lateCoins: n => `Da fase que você perdeu: +${n} moedas`, levelOpenNow: k => `Fase ${k} liberada!`, leaveRoomAsk: "Sair da sala?",
     onlineAdj: ["Rápido","Corajoso","Divertido","Sonolento","Feliz","Esperto","Bondoso","Sorrateiro","Forte","Pequeno","Fofinho","Sortudo","Brilhante","Tranquilo","Alegre","Dourado"],
     onlineAnimal: ["Pinguim","Lobo","Urso","Leão","Tigre","Coelho","Golfinho","Ouriço","Dragão","Dinossauro","Elefante","Polvo","Hipopótamo","Castor","Gato","Alce"],
@@ -416,6 +419,7 @@ export const I18N = {
     slots: { hair: "Причёска", hat: "Головной убор", jacket: "Куртка", pants: "Штаны", look: "Вид" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
     backToRoom: "Назад на карту",
+    nextStarted: n => `${n}: начинается следующий уровень!`, joinNow: "Войти", joinIn: n => `Входим через ${n}…`,
     hostMap: n => `Карта: ${n}`, shareLabel: "Монетки друзьям", shareInfo: (n, p) => `${n} делится ${p}% монеток уровня`, shareChanged: (n, p) => `Теперь ${n} делится ${p}%`, rLevel: "Уровень", rFriendsBonus: "Бонус за друзей", rToFriends: "Друзьям", rYourShare: "Твоя доля", openedForHost: (n, k) => `${n}: открылся уровень ${k}!`, lateCoins: n => `За уровень, который ты пропустил: +${n} монеток`, levelOpenNow: k => `Открылся уровень ${k}!`, leaveRoomAsk: "Выйти из комнаты?",
     onlineAdj: ["Быстрый","Храбрый","Весёлый","Сонный","Счастливый","Умный","Добрый","Хитрый","Сильный","Крошечный","Пушистый","Везучий","Яркий","Спокойный","Радостный","Золотой"],
     onlineAnimal: ["Пингвин","Волк","Медведь","Лев","Тигр","Кролик","Дельфин","Ёж","Дракон","Динозавр","Слон","Осьминог","Бегемот","Бобр","Кот","Лось"],

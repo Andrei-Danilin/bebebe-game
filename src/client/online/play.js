@@ -23,7 +23,7 @@ import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, se
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
-import { applied, hooks, net, send } from "./net.js";
+import { applied, hooks, leaveRoom, net, send } from "./net.js";
 import { nameText, slotNameText } from "./lobby.js";
 import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
@@ -34,7 +34,7 @@ const DAD_SKIN = BIG_SKINS.findIndex(q => q.id === "dad");
 // what the module keeps (a copy of the readable part is in __bb.online.play)
 // called once by main.js: the hook of the results stays for the whole session — a result can come with no level on this screen (a kid still on his win screen, a result kept for a kid who was away)
 export function initOnlinePlay() { hooks.result = onResult; }
-const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0 };
+const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null) };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
@@ -50,7 +50,7 @@ export function startOnlinePlay() {
   const hero = game.littles[me];
   hero.controls = KEYS;
   st.slots.forEach((s, i) => { game.littles[i].onlineName = s.kind === "human" ? nameText(s.name) : undefined; });
-  Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0 });
+  Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0, lobbyAt: null });
   resetPredict(hero.x, hero.y);
   resetInterp();
   play.round = st.round;
@@ -61,27 +61,41 @@ export function startOnlinePlay() {
 }
 // the level is over for this screen (the result, a lost connection, everybody left): the view game goes, the menus' showcase comes back
 function stopPlay() {
-  play.active = false; play.game = null; play.hero = null; play.pending = null;
+  play.active = false; play.game = null; play.hero = null; play.pending = null; play.lobbyAt = null;
   hooks.snapshot = null;
   ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
 }
 export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
 // "Back to map" on the result screen
 export function backToRoom() {
-  ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null;
+  ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null; ui.onlineNext = null;
   ui.online.tab = "map";   // everybody lands on the host's map, the level the win opened highlighted (SPEC-046 AC 10)
   stopPlay();
   closeOnlineLevel();
 }
 // every frame (main.js): the lobby screen turns into the level when the Room says "play", and back when the level is over for another reason than a result
 export function onlineTick() {
+  nextOffer();
   if (!net.state && !play.active) return;
   const phase = net.state ? net.state.phase : "lobby";
   if (net.awaitLobby) { if (phase !== "play") net.awaitLobby = false; else return; }
   if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
-  else if (play.active && (net.error || net.removed || net.status === "idle" || phase !== "play")) endOnlinePlay();
+  else if (play.active && (net.error || net.removed || net.status === "idle")) endOnlinePlay();
+  // SPEC-050 AC 5: the Room tells the lobby and sends the result right after: the level stays on screen for the result (it ends the level itself); only a result that never comes ends it here
+  else if (play.active && phase !== "play") { play.lobbyAt ??= performance.now(); if (performance.now() - play.lobbyAt >= CFG.ONLINE.RESULT_WAIT * 1000) endOnlinePlay(); }
   else if (play.active && net.state && net.state.round !== play.round && net.status === "open") endOnlinePlay();   // another level of the room is running (a kid back from an absence): the next frame starts it
 }
+
+// SPEC-050 AC 7: a friend still on his win screen when the host starts the next level: the card "{name} started the next level!" (ui/online.js) counts CFG.ONLINE.JOIN_COUNTDOWN s down, then he goes
+// in (Join: at once); Leave leaves the room. The win screen is the one of an online level (ui.onlineResult) with the Room running a level — his own level is over, so it is a new one
+function nextOffer() {
+  const on = mode === "win" && ui.onlineResult && !play.active && !!net.state && net.state.phase === "play" && net.status === "open" && !net.error && !net.removed;
+  if (!on) { ui.onlineNext = null; return; }
+  if (!ui.onlineNext) ui.onlineNext = { at: performance.now(), join: backToRoom, leave: leaveNext };
+  else if (performance.now() - ui.onlineNext.at >= CFG.ONLINE.JOIN_COUNTDOWN * 1000) backToRoom();   // → the online screen with the Room playing: the next frame starts his level (onlineTick)
+}
+// the card's Leave: out of the room and home (as Back on the lobby)
+function leaveNext() { backToRoom(); leaveRoom(); setMode("home"); }
 
 // ---------- what arrives ----------
 function onSnapshot(m) {
@@ -182,7 +196,7 @@ export function onlineFrame(frameTime) {
   if (!play.active || mode !== "play" || G !== play.game) return;
   const g = play.game, hero = play.hero, dt = Math.min(0.1, Math.max(0, frameTime));
   play.frames++;
-  const { n, acc } = frameSteps(ui.acc, frameTime, null)   // SPEC-049: no frame lock online — the Room steps in real time, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift;
+  const { n, acc } = frameSteps(ui.acc, frameTime, null);   // SPEC-049: no frame lock online — the Room steps in real time, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift
   ui.acc = acc;
   for (let i = 0; i < n; i++) clientStep();
   const snap = play.pending;

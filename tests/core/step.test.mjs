@@ -81,8 +81,8 @@ test("a new game's accumulator phase keeps 60 and 120 Hz smooth under timestamp 
 
 // SPEC-049 AC 3: a real panel is not exactly 60 Hz. 59.94 Hz drifts the remainder across the step boundary every ~13 s and the jitter of
 // the timestamps (here ±0.5 ms, rounded to 0.1 ms) flips the frames there between 0 and 2 steps (43 / 34 such frames in 120 s before the lock).
-function panel(hz, seconds, lock, jitter = 0.0005) {
-  const rnd = mulberry32(49), stamp = t => Math.round(t * 10000) / 10000;
+function panel(hz, seconds, lock, jitter = 0.0005, seed = 49) {
+  const rnd = mulberry32(seed), stamp = t => Math.round(t * 10000) / 10000;
   const frames = Math.round(seconds * hz), out = []; let acc = CFG.STEP_PHASE * CFG.STEP, prev = 0;
   for (let i = 1; i <= frames; i++) {
     const ts = stamp(i / hz + (rnd() * 2 - 1) * jitter);
@@ -91,7 +91,7 @@ function panel(hz, seconds, lock, jitter = 0.0005) {
   return out;
 }
 test("59.94 and 60.05 Hz panels with ±0.5 ms jitter: at most 2 frames in 120 s with 0 or 2 steps (the frame lock)", () => {
-  assert.ok(CFG.SNAP_TOL > 0 && CFG.SNAP_TOL < 0.01 && CFG.SNAP_HOLD > 1 && CFG.SNAP_FRAME > 0 && CFG.SNAP_EMA > 0 && CFG.SNAP_EMA < 1);
+  assert.ok(CFG.SNAP_TOL > 0 && CFG.SNAP_TOL < 0.01 && CFG.SNAP_RECHECK > 0 && CFG.SNAP_FRAME > 0 && CFG.SNAP_EMA > 0 && CFG.SNAP_EMA < 1);
   for (const hz of [59.94, 60.05, 60]) {
     const f = panel(hz, 120, newFrameLock());
     const odd = f.filter(n => n !== 1).length;
@@ -103,6 +103,35 @@ test("59.94 and 60.05 Hz panels with ±0.5 ms jitter: at most 2 frames in 120 s 
   // without the lock the same panels do stall (why it exists)
   assert.ok(panel(59.94, 120, null).filter(n => n !== 1).length > 10);
   assert.ok(panel(60.05, 120, null).filter(n => n !== 1).length > 10);
+});
+// SPEC-050 AC 8: the lock is checked against the running average every CFG.SNAP_RECHECK s and released when the average is out of SNAP_TOL: a panel 0.4 % off (59.76 Hz) may pass inside the tolerance on its way
+// (the average starts from one frame) but must not stay locked — a locked 59.76 Hz screen would run its game 0.4 % slow (0.48 s in 120 s). Over 30 jitter seeds none holds the lock for the whole run.
+test("a panel 0.4 % off a multiple (59.76, 119.52, 30.12 Hz) does not hold the frame lock: game time follows real time within 0.05 s in 120 s, whatever the jitter", () => {
+  assert.equal(CFG.SNAP_RECHECK, 2);
+  for (const hz of [59.76, 119.52, 30.12]) for (let seed = 1; seed <= 30; seed++) {
+    const f = panel(hz, 120, newFrameLock(), 0.0005, seed), total = f.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total / 60 - 120) < 0.05, `${hz} Hz, seed ${seed}: ${(total / 60).toFixed(3)} s of game time in 120 s`);
+  }
+  // the lock itself: engaged on a 60 Hz run, it is released at the next check once the average has moved out of the tolerance
+  const lock = newFrameLock(); let acc = 0;
+  for (let i = 0; i < 300; i++) acc = frameSteps(acc, CFG.STEP, lock).acc;
+  assert.ok(lock.on, "locked at 60 Hz");
+  const slow = CFG.STEP * 1.004;   // the panel changes to 0.4 % slow frames
+  let at = -1;
+  for (let i = 0; i < 60 * 6 && at < 0; i++) { acc = frameSteps(acc, slow, lock).acc; if (!lock.on) at = i * slow; }
+  assert.ok(at > 0 && at <= CFG.SNAP_RECHECK * 3 + 1, `released ${at} s after the change`);
+});
+// review fix: after a release the lock engages again only when the average has been under SNAP_TOL for a whole SNAP_RECHECK — a panel at the edge of the tolerance (here its offset swings 0.2 ± 0.2 % every 3 s,
+// the average ± 0.08 % around SNAP_TOL) does not flip the lock on and off every other check
+test("a panel at the edge of the tolerance does not flicker the lock: at most 2 changes in 120 s (engaged once, released once)", () => {
+  const lock = newFrameLock(); let acc = 0, t = 0, changes = 0, was = false;
+  for (let i = 0; i < 120 * 60; i++) {
+    const swing = 0.002 + 0.002 * Math.sin(2 * Math.PI * t / 3);                       // the frame's offset from STEP, as a share
+    const dt = CFG.STEP * (1 + swing);
+    acc = frameSteps(acc, dt, lock).acc; t += dt;
+    if (lock.on !== was) { changes++; was = lock.on; }
+  }
+  assert.ok(changes <= 2, `${changes} lock changes in 120 s`);
 });
 test("the frame lock leaves other screens alone: 144, 100 and 90 Hz keep their own time; a long frame is real time", () => {
   for (const hz of [144, 100, 90, 75]) {

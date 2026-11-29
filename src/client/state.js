@@ -20,7 +20,7 @@ export const ui = {
   particles: [],
   music: true, sfx: true,    // SPEC-047 AC 9: the Music and Sounds switches (the save's settings.music / settings.sfx: save.js writes them at load, setSoundSetting changes them)
   shake: 0,
-  frameLock: /** @type {null | { ema: number, on: boolean }} */ (null),   // SPEC-049: the screen's rate lock of frameSteps (a 59.94 / 60.05 Hz panel counts as 60); buildLocal / openOnlineLevel make it with each game, unlocked (null: no snapping)
+  frameLock: /** @type {null | { ema: number, on: boolean, since: number, released: boolean }} */ (null),   // SPEC-049: the screen's rate lock of frameSteps (a 59.94 / 60.05 Hz panel counts as 60); buildLocal / openOnlineLevel make it with each game, unlocked (null: no snapping)
   acc: 0,                    // SPEC-034: the game-time accumulator of live play (s; < CFG.STEP between frames); a new game starts it at CFG.STEP_PHASE × CFG.STEP
   // SPEC-012 AC 5: the client's timers of the core's hints (who, how long still) and the wide-push rings { x, y, t, r }
   kitHintT: 0, kitHintPi: 0, heardHintT: 0, heardHintPi: 0, waves: [],
@@ -46,6 +46,8 @@ export const ui = {
   onlineBack: /** @type {null | (() => void)} */ (null),
   // SPEC-013 step 5 (online/play.js): an online level is on this device (the view game: nothing pauses, the 💋 / 🩹 presses go to the Room), its result screen is up, and what the buttons do
   onlinePlay: false, onlineSlot: -1, onlineResult: false, onlineNote: /** @type {null | string} */ (null), onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),
+  // SPEC-050 AC 7: the host started the next level while this friend is on his win screen: { at (performance.now), join, leave } — the card with the countdown (ui/online.js drawNextStarted)
+  onlineNext: /** @type {null | { at: number, join: () => void, leave: () => void }} */ (null),
   homeBack: /** @type {null | (() => void)} */ (null),   // SPEC-033: what goBack does on the home screen (back.js sets it: the Leave dialog); null — nothing
   kitHintRect: null,
   heardHintRect: null,

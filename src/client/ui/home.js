@@ -7,6 +7,7 @@ import { worldComplete } from "../../core/progress-rules.js";
 import { L, lang } from "../../i18n.js";
 import { art, PAPER_BTN } from "../art.js";
 import { nextLang, openMap, openShop, openStory, toggleMusic, toggleSound } from "../flow.js";
+import { serverChoice } from "../online/net.js";
 import { openOnline } from "./online.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
@@ -55,7 +56,7 @@ export const homeActions = () => {
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
     { id: "home:online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
-  ];
+  ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050 AC 2: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
 };
 // маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
 // SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка

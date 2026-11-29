@@ -187,7 +187,7 @@ export const CFG = {
   // «Близкий» судит скользящее среднее (EMA) отклонений кадров от кратного, а не один кадр: дрожание в среднем гаснет, а настоящая частота (144, 100, 90 Гц) среднее держит далеко — там кадры идут как есть.
   SNAP_TOL: 0.002,           // доля кадра (k × STEP/2) — среднее отклонение кадров от кратного меньше этого: экран «в замке», кадры берутся точными кратными. Доля, не секунды: 59.94 / 60.05 Гц — 0.1 %, а 59, 61, 116, 117 Гц (1.6–3.5 %) в замок не попадают
   SNAP_FRAME: 0.002,         // сек — кадр дальше этого от кратного (долгий кадр, провал) не считается в среднем и идёт как есть
-  SNAP_HOLD: 3,              // замок отпускает, когда среднее отклонение дальше SNAP_HOLD × SNAP_TOL (гистерезис: у края замок не мигает)
+  SNAP_RECHECK: 2,           // SPEC-050: сек — раз в столько замок сверяется со скользящим средним и отпускается, если среднее ушло за SNAP_TOL (панель на 0.2–0.6 % мимо кратного не держит замок весь уровень: среднее начинается с одного кадра и по пути к настоящему смещению проходит под SNAP_TOL)
   SNAP_EMA: 0.015625,        // вес нового кадра в скользящем среднем (1/64); среднее начинается с первого кадра рядом с кратным — до него и пока оно далеко от кратного (144, 130, 65 Гц) замка нет
   EVENT_LOG_MAX: 5000,       // SPEC-008: событий в __bb.events не больше (старые выпадают); очищается в начале уровня
   // SPEC-008: проверка баланса (npm run balance, тест-выборка в CI). Прогон: SEEDS сидов careful-автопилота на уровень,
@@ -241,8 +241,9 @@ export const CFG = {
   // PROTOCOL_HISTORY — версии протокола по порядку с днём (UTC), когда сервер начал их требовать; PROTOCOL — последняя, а ПРЕДЫДУЩУЮ сервер принимает ещё PROTOCOL_GRACE_DAYS дней после дня
   // следующей (SPEC-014 AC 8: приложения из магазинов обновляются медленно), потом updateRequired; чтобы поднять протокол: PROTOCOL + 1 и новая запись с сегодняшним днём;
   // SERVERS — адреса серверов (?server=local|staging|prod; сайт и приложения — prod); SHARE_BASE — адрес сайта: ссылка на комнату ведёт на него (из приложения тоже; на localhost — на сам localhost)
+  // RESULT_WAIT — SPEC-050: сек, сколько клиент ждёт результат уровня после того, как комната стала лобби (результат идёт сразу за ним; без ожидания на кадр мелькало лобби); JOIN_COUNTDOWN — SPEC-050: сек обратного отсчёта «{имя} начал следующий уровень» у друга на экране победы, потом он входит в уровень сам; SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
-    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, QUICK_DROP: 5, PROTOCOL_GRACE_DAYS: 30,
+    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5, QUICK_DROP: 5, PROTOCOL_GRACE_DAYS: 30,
     PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }],
     ORIGINS: ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "capacitor://localhost", "https://localhost"],
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" },

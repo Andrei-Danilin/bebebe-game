@@ -18,9 +18,3 @@ export function askTutorialResume() {
   const el = showCard(ID, L().tutorialResume, [[L().tutorialResumeYes, () => { hideCard(ID); resumeTutorial(stop); }], [L().tutorialResumeLater, () => hideCard(ID)]]);
   /** @type {HTMLElement} */ (el.querySelectorAll("button")[1]).dataset.back = "1";   // back.js: a system Back on a card presses its [data-back] button — Later
 }
-// Escape and pad B on the open card = Later; false when it is not open
-export function tutorialResumeCancel() {
-  if (!resumeOpen()) return false;
-  hideCard(ID);
-  return true;
-}
