@@ -11,6 +11,7 @@
 //   "Back to the room". Client module.
 import { G } from "../../core/active.js";
 import { CFG } from "../../core/config.js";
+import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
 import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
@@ -23,7 +24,7 @@ import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
 import { hooks, net, send } from "./net.js";
-import { nameText } from "./lobby.js";
+import { nameText, slotNameText } from "./lobby.js";
 import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
 
@@ -65,7 +66,8 @@ function stopPlay() {
 export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
 // "Back to the room" on the result screen
 export function backToRoom() {
-  ui.onlineResult = false; ui.onlineDone = null;
+  ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null;
+  ui.online.tab = "map";   // everybody lands on the host's map, the level the win opened highlighted (SPEC-046 AC 10)
   stopPlay();
   closeOnlineLevel();
 }
@@ -91,12 +93,26 @@ function onSnapshot(m) {
     else g.fx.push(e);
   }
 }
+// SPEC-046 AC 11: each result id is applied once per session (kept in memory: the token is not stored either, so a rejoin only happens within the same session); the key has the room's code
+// because every room counts its results from 1
+const applied = new Set();
+// what the win opened for the room, in words (a level of this world, or the first level of the next world)
+function openedNote(m) {
+  const o = m.opened;
+  if (!o) return null;
+  if (o.world !== m.world) return L().worldOpened(o.world);
+  return m.owner ? L().levelOpenNow(o.n) : L().openedForHost(slotNameText(m.host), o.n);
+}
 function onResult(m) {
-  if (!play.active && !ui.onlinePlay) return;
+  if (!play.active && !ui.onlinePlay && !(net.state && net.slot >= 0)) return;   // (a result that was kept for a kid who was away comes after his welcome: no level is on his screen)
+  const key = net.code + "#" + m.id;
+  if (m.id !== undefined && applied.has(key)) return;
+  applied.add(key);
   stopPlay();
   net.awaitLobby = true;
-  ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to the room"
+  ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
   applyOnlineResult(m);
+  ui.onlineNote = openedNote(m);
   setLastReward(m.reward ?? null);
   ui.onlineResult = true;
   setMode("win");

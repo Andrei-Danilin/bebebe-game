@@ -450,8 +450,11 @@ export function openOnlineLevel(game) {
 // the level is over on this screen: the menus' showcase game is back and the online screens show the lobby
 export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("online"); }
 // the result of an online level for this kid (online/sim.js resultOf): the coin lines into his save, and for the owner the world's stars and the next level (m.gain)
+// SPEC-046 AC 11: the owner applies `gain` through the single-play path and adds "onlineLevel" and "hugs"; a friend adds "onlineShare" and "hugs"; no negative line ("To friends" is on the screen only),
+// no zero line. The star coins were paid as picked up
+const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs"]);
 export function applyOnlineResult(m) {
   if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
-  for (const ln of m.lines || []) { addCoins(ln.reason, ln.amount); saveProgress(); }
+  for (const ln of m.lines || []) { if (ONLINE_LINES.includes(ln.reason) && Number.isInteger(ln.amount) && ln.amount > 0) { addCoins(ln.reason, ln.amount); saveProgress(); } }
   if (m.owner) noteOpenedWorld(m.reward);
 }

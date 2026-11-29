@@ -58,7 +58,8 @@ export const I18N = {
     player1: "Player 1", player2: "Player 2", ok: "OK",
     slots: { hair: "Hair", hat: "Hat", jacket: "Jacket", pants: "Pants", look: "Look" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
-    backToRoom: "Back to the room", leaveRoomAsk: "Leave the room?",
+    backToRoom: "Back to map",
+    hostMap: n => `${n}'s map`, shareLabel: "Coins for friends", shareInfo: (n, p) => `${n} shares ${p}% of the level's coins`, shareChanged: (n, p) => `${n} now shares ${p}%`, rLevel: "Level", rFriendsBonus: "Friends bonus", rToFriends: "To friends", rYourShare: "Your share", openedForHost: (n, k) => `${n}: level ${k} is open!`, levelOpenNow: k => `Level ${k} is open!`, leaveRoomAsk: "Leave the room?",
     onlineAdj: ["Fast","Brave","Funny","Sleepy","Happy","Clever","Kind","Sneaky","Strong","Tiny","Fluffy","Lucky","Sparkly","Calm","Jolly","Golden"],
     onlineAnimal: ["Penguin","Wolf","Bear","Lion","Tiger","Rabbit","Dolphin","Hedgehog","Dragon","Dinosaur","Elephant","Octopus","Hippo","Beaver","Cat","Moose"],
     onlineName: (a, b) => `${I18N.en.onlineAdj[a] ?? ""} ${I18N.en.onlineAnimal[b] ?? ""}`.trim(),
@@ -176,7 +177,8 @@ export const I18N = {
     player1: "Jugador 1", player2: "Jugador 2", ok: "Listo",
     slots: { hair: "Pelo", hat: "Gorro", jacket: "Campera", pants: "Pantalón", look: "Aspecto" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
-    backToRoom: "Volver a la sala", leaveRoomAsk: "¿Salir de la sala?",
+    backToRoom: "Volver al mapa",
+    hostMap: n => `Mapa de ${n}`, shareLabel: "Monedas para amigos", shareInfo: (n, p) => `${n} comparte el ${p}% de las monedas del nivel`, shareChanged: (n, p) => `${n} ahora comparte el ${p}%`, rLevel: "Nivel", rFriendsBonus: "Bonus de amigos", rToFriends: "Para los amigos", rYourShare: "Tu parte", openedForHost: (n, k) => `${n}: ¡nivel ${k} abierto!`, levelOpenNow: k => `¡Nivel ${k} abierto!`, leaveRoomAsk: "¿Salir de la sala?",
     onlineAdj: ["Rápido","Valiente","Divertido","Dormilón","Feliz","Listo","Bondadoso","Sigiloso","Fuerte","Pequeño","Peludo","Afortunado","Brillante","Tranquilo","Alegre","Dorado"],
     onlineAnimal: ["Pingüino","Lobo","Oso","León","Tigre","Conejo","Delfín","Erizo","Dragón","Dinosaurio","Elefante","Pulpo","Hipopótamo","Castor","Gato","Alce"],
     onlineName: (a, b) => `${I18N.es.onlineAnimal[b] ?? ""} ${I18N.es.onlineAdj[a] ?? ""}`.trim(),
@@ -286,7 +288,8 @@ export const I18N = {
     player1: "Jogador 1", player2: "Jogador 2", ok: "OK",
     slots: { hair: "Cabelo", hat: "Chapéu", jacket: "Jaqueta", pants: "Calça", look: "Visual" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
-    backToRoom: "Voltar para a sala", leaveRoomAsk: "Sair da sala?",
+    backToRoom: "Voltar ao mapa",
+    hostMap: n => `Mapa de ${n}`, shareLabel: "Moedas para amigos", shareInfo: (n, p) => `${n} divide ${p}% das moedas da fase`, shareChanged: (n, p) => `${n} agora divide ${p}%`, rLevel: "Fase", rFriendsBonus: "Bônus de amigos", rToFriends: "Para os amigos", rYourShare: "Sua parte", openedForHost: (n, k) => `${n}: fase ${k} liberada!`, levelOpenNow: k => `Fase ${k} liberada!`, leaveRoomAsk: "Sair da sala?",
     onlineAdj: ["Rápido","Corajoso","Divertido","Sonolento","Feliz","Esperto","Bondoso","Sorrateiro","Forte","Pequeno","Fofinho","Sortudo","Brilhante","Tranquilo","Alegre","Dourado"],
     onlineAnimal: ["Pinguim","Lobo","Urso","Leão","Tigre","Coelho","Golfinho","Ouriço","Dragão","Dinossauro","Elefante","Polvo","Hipopótamo","Castor","Gato","Alce"],
     onlineName: (a, b) => `${I18N.pt.onlineAnimal[b] ?? ""} ${I18N.pt.onlineAdj[a] ?? ""}`.trim(),
@@ -395,7 +398,8 @@ export const I18N = {
     player1: "Игрок 1", player2: "Игрок 2", ok: "Готово",
     slots: { hair: "Причёска", hat: "Головной убор", jacket: "Куртка", pants: "Штаны", look: "Вид" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
-    backToRoom: "Назад в комнату", leaveRoomAsk: "Выйти из комнаты?",
+    backToRoom: "Назад на карту",
+    hostMap: n => `Карта: ${n}`, shareLabel: "Монетки друзьям", shareInfo: (n, p) => `${n} делится ${p}% монеток уровня`, shareChanged: (n, p) => `Теперь ${n} делится ${p}%`, rLevel: "Уровень", rFriendsBonus: "Бонус за друзей", rToFriends: "Друзьям", rYourShare: "Твоя доля", openedForHost: (n, k) => `${n}: открылся уровень ${k}!`, levelOpenNow: k => `Открылся уровень ${k}!`, leaveRoomAsk: "Выйти из комнаты?",
     onlineAdj: ["Быстрый","Храбрый","Весёлый","Сонный","Счастливый","Умный","Добрый","Хитрый","Сильный","Крошечный","Пушистый","Везучий","Яркий","Спокойный","Радостный","Золотой"],
     onlineAnimal: ["Пингвин","Волк","Медведь","Лев","Тигр","Кролик","Дельфин","Ёж","Дракон","Динозавр","Слон","Осьминог","Бегемот","Бобр","Кот","Лось"],
     onlineName: (a, b) => `${I18N.ru.onlineAdj[a] ?? ""} ${I18N.ru.onlineAnimal[b] ?? ""}`.trim(),

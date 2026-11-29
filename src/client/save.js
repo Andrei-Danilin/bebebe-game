@@ -36,7 +36,7 @@ import { localBackend, wrapBackend } from "./storage.js";
  * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id (AC 3c)
  * @typedef {{ version: number, progress: Progress,
  *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string }, names: { p1: string, p2: string, big: string, bots: string[] },
- *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number } },
+ *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
 export const SAVE_VERSION = 1;              // the shape of bebebe-save (a schema id, not a tunable number)
@@ -395,6 +395,13 @@ export function onlineNameField() {
   return plainObj(n) && Number.isInteger(n.adj) && n.adj >= 0 && n.adj < CFG.ONLINE.NAME_PARTS && Number.isInteger(n.animal) && n.animal >= 0 && n.animal < CFG.ONLINE.NAME_PARTS ? { adj: n.adj, animal: n.animal } : null;
 }
 export function setOnlineNameField(adj, animal) { onlineRaw = { ...onlineRaw, name: { adj, animal } }; queueSave(); }
+// SPEC-046 AC 4 / 8: the share of an online level's coins that goes to the friends (a percent, 0…100 in steps of CFG.ONLINE.SHARE_STEP): a new inner field of online (fields are only added;
+// unknown ones stay); a missing or damaged value reads as the default CFG.ONLINE.SHARE_DEFAULT
+export function onlineShareField() {
+  const v = onlineRaw && onlineRaw.share;
+  return Number.isInteger(v) && v >= 0 && v <= 100 && v % CFG.ONLINE.SHARE_STEP === 0 ? v : CFG.ONLINE.SHARE_DEFAULT;
+}
+export function setOnlineShareField(pct) { onlineRaw = { ...onlineRaw, share: pct }; queueSave(); }
 export function answerLang() { if (langAsked === false) { langAsked = true; queueSave(); } }
 
 // ---------- copies for the grown-ups page (AC 4, 6b) ----------

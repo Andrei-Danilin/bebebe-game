@@ -8,7 +8,7 @@ import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
 import { entitlement, helloFields } from "../entitlement.js";
 import { vrand } from "../../core/util.js";
-import { onlineNameField, setOnlineNameField } from "../save.js";
+import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
 
 const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts (the last one repeats until REJOIN_TIME has run out)
@@ -27,7 +27,8 @@ export const net = {
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
-  notice: /** @type {null | ((code: string) => void)} */ (null) };   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
+  notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
+  share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null) };   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
@@ -64,6 +65,8 @@ export function ensureName() {
 export const nameMsg = () => { const n = ensureName(); return { type: "setName", adj: n.adj, animal: n.animal }; };
 // the owner's map (AC 12, core/progress-rules.js mapOfProgress: the Room decodes it with the same file) from his progress, as this device sees it
 export const progressMsg = () => ({ type: "setProgress", worlds: mapOfProgress(progress, entitlement()) });
+// SPEC-046 AC 4: the owner's saved share of the level's coins for the friends (the Room validates it again)
+export const shareMsg = (pct = onlineShareField()) => ({ type: "setShare", pct });
 
 // ---------- the connection ----------
 const later = (fn, ms) => (ms > 0 ? setTimeout(fn, ms) : fn());   // ?lag: both directions are delayed by net.lag ms
@@ -86,7 +89,8 @@ const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", 
 function onMessage(m) {
   switch (m.type) {
     case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
-    case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner !== net.slot) progressSent = false; break;
+    case "roomState": net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
+    case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
     case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
@@ -100,7 +104,7 @@ function onMessage(m) {
     default: break;
   }
 }
-let progressSent = false;
+let progressSent = false, shareSent = false;
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
 function afterWelcome() {
   const n = nameMsg();
@@ -148,7 +152,7 @@ function fresh() {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
   gen++;
-  token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; welcomed = false;
+  token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false;
 }
 // a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once
 export function rejectLocal(code) { fresh(); net.status = "connecting"; fail(code); }
@@ -168,7 +172,7 @@ export async function createRoom() {
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let res;
-  try { res = await fetch(`${srv.http}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(helloFields()) }); }
+  try { res = await fetch(`${srv.http}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField() }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
   catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game

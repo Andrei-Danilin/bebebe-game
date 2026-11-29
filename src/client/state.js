@@ -41,10 +41,10 @@ export const ui = {
   resetArmed: false,
   // SPEC-013: the online screens (ui/online.js): joining — the code is being typed; focus / ring — the button the keys and the pad stand on (null: the screen's main one); code — what was typed;
   // toast — a short note { text, t }; view — the view drawn last; shared — what Share did last { how, url, text } (the probe); onlineBack — what Escape does there (online.js sets it)
-  online: { joining: false, focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
+  online: { joining: false, tab: "map", mapInfo: /** @type {any} */ (null), focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
   onlineBack: /** @type {null | (() => void)} */ (null),
   // SPEC-013 step 5 (online/play.js): an online level is on this device (the view game: nothing pauses, the 💋 / 🩹 presses go to the Room), its result screen is up, and what the buttons do
-  onlinePlay: false, onlineSlot: -1, onlineResult: false, onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),
+  onlinePlay: false, onlineSlot: -1, onlineResult: false, onlineNote: /** @type {null | string} */ (null), onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),
   homeBack: /** @type {null | (() => void)} */ (null),   // SPEC-033: what goBack does on the home screen (back.js sets it: the Leave dialog); null — nothing
   kitHintRect: null,
   heardHintRect: null,
