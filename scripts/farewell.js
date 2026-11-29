@@ -10,10 +10,10 @@ const { siteUrl } = require("./site-url.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const FILES = ["manifest.webmanifest", "icons"];   // copied as they are
-const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint"];
+const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint", "moveCodeHint", "moveCopy", "moveCopied"];
 const LANGS = ["en", "es", "pt", "ru"];
 
-/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint }, … }, moveMax } */
+/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint, moveCodeHint, moveCopy, moveCopied }, … }, moveMax } */
 async function farewellInputs(over = {}) {
   const [{ I18N }, { CFG }] = await Promise.all(["src/i18n.js", "src/core/config.js"].map(f => import(pathToFileURL(path.join(ROOT, f)).href)));
   const texts = Object.fromEntries(LANGS.map(l => [l, Object.fromEntries(TEXT_KEYS.map(k => [k, I18N[l][k]]))]));

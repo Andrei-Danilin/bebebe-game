@@ -55,7 +55,7 @@ export function initMove() {
   if (!r.ok || !r.save) return;
   if (hasOwnProgress()) { pending = r.save; return; }
   try {
-    importSave(r.save);
+    importSave(r.save, { withSettings: true });
     answerLang();
     G.world = progress.lastWorld;                    // the menu opens on the moved last world, at its next level (as loadSave does)
     G.level = worldProgress().unlocked;
@@ -88,7 +88,7 @@ function showChoice(save) {
 
 function useMoved(save) {
   try {
-    importSave(save);
+    importSave(save, { withSettings: true });
     answerLang();
     progressReplaced();
   } catch (e) { /* an import never stops the game */ }

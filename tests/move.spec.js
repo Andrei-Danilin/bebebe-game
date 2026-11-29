@@ -44,6 +44,7 @@ async function playedSave(browser, over = {}) {
     s.progress.owned.hats = [...new Set([...s.progress.owned.hats, o.hat])];
     s.progress.seen.intro = true;
     s.outfits.p1.hat = o.hat; s.names.p1 = o.name; s.lang = o.lang;
+    s.settings = { music: false, sfx: true };   // the kid switched the music off
     return s;
   } finally { await ctx.close(); }
 }
@@ -75,10 +76,10 @@ test("the farewell build is self-contained: four files and the icons, relative p
   expect(html).toContain(`MOVE_MAX = ${MOVE_MAX}`);
   // the texts are those of the game's own table (I18N), exactly the spec's
   expect(inputs.texts).toEqual({
-    en: { siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again" },
-    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Toca para continuar", reinstallHint: "Abre el nuevo enlace y vuelve a agregar el juego a tu pantalla de inicio" },
-    pt: { siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial" },
-    ru: { siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран" }
+    en: { siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again", moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!" },
+    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Toca para continuar", reinstallHint: "Abre el nuevo enlace y vuelve a agregar el juego a tu pantalla de inicio", moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!" },
+    pt: { siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial", moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!" },
+    ru: { siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран", moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!" }
   });
   expect(JSON.parse(fs.readFileSync(path.join(dirs[1], "manifest.webmanifest"), "utf8")).start_url).toBe("./");
   expect(fs.readFileSync(path.join(dirs[1], "version.txt"), "utf8")).toBe("test\n");
@@ -144,6 +145,8 @@ test("two origins: a save with stars, coins, wardrobe items, a name and the lang
     const stored = await storedSave(page);
     expect([stored.progress.coins, starsOf(stored), stored.lang, stored.names.p1, stored.outfits.p1.hat]).toEqual([777, 8, "es", "Mila", "crown"]);
     expect(stored.progress.owned.hats).toContain("crown");
+    expect(stored.settings, "the music switch comes along (SPEC-014 AC 13 lists the settings)").toMatchObject({ music: false, sfx: true });
+    expect(await page.evaluate(() => [window.__bb.audio.settings.music, window.__bb.audio.settings.sfx]), "and is applied").toEqual([false, true]);
     expect(await page.evaluate(() => window.__bb.save.info.copies.import), "the save before the import is kept (an undo)").toBeTruthy();
     expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
     expect(await page.locator("#gate, #moveChoice").count(), "a device with no progress is not asked").toBe(0);
@@ -223,6 +226,8 @@ test("a device with progress: the grown-ups' gate, then 'Which progress do we ke
     const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, lang: window.__bb.lang, hats: [...window.__bb.progress.owned.hats] }));
     expect([r.coins, r.lang]).toEqual([777, "es"]);
     expect(r.hats).toContain("crown");
+    expect((await storedSave(page)).settings, "Use the moved one takes the moved music switch too").toMatchObject({ music: false, sfx: true });
+    expect(await page.evaluate(() => window.__bb.audio.settings.music)).toBe(false);
     expect((await storedSave(page)).progress.coins).toBe(777);
     // the save before is the before-import copy: Restore a copy → import brings it back
     const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("bebebe-save-before-import")));
@@ -243,6 +248,7 @@ test("Keep this one changes nothing, and it is not asked again; closing the gate
     const stored = await storedSave(keep.page);
     expect([stored.progress.coins, starsOf(stored), stored.lang]).toEqual([50, 1, "en"]);
     expect(stored.progress.owned.hats).not.toContain("crown");
+    expect(stored.settings?.music, "Keep this one keeps this device's switches").not.toBe(false);
     expect(await keep.page.evaluate(() => window.__bb.save.info.copies.import), "no import, no copy").toBeFalsy();
     await keep.page.reload();
     await ready(keep.page);
@@ -277,6 +283,80 @@ for (const lang of ["en", "es", "pt", "ru"]) test(`the choice card fits a 640×3
     expect(fit.scrolls, "the card does not scroll").toBe(false);
     for (const b of fit.bs) { expect(b.left, "a button inside the card").toBeGreaterThanOrEqual(0); expect(b.right).toBeGreaterThanOrEqual(0); expect(b.over, "no clipped text").toBe(false); expect(b.h, "a button big enough to tap").toBeGreaterThanOrEqual(44); }
   } finally { await own.ctx.close(); }
+});
+
+// ---------- the code on the farewell page (iOS: a home-screen app's storage is apart from Safari's) ----------
+test("the farewell page shows the parents' code with a Copy button, in four languages; the code is the one the link carries and imports on the new site through the grown-ups page", async ({ browser }) => {
+  const save = await playedSave(browser), ctx = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] }), page = await ctx.newPage();
+  const fresh = await browser.newContext(), device = await fresh.newPage();
+  try {
+    for (const lang of ["es", "ru"]) {
+      await plantOld(page, { "bebebe-save": { ...save, lang } });
+      await page.goto(farewell.base + "index.html");
+      await expect(page.locator("#codehint")).toHaveText(inputs.texts[lang].moveCodeHint);
+      await expect(page.locator("#copy")).toHaveText(inputs.texts[lang].moveCopy);
+    }
+    await plantOld(page, { "bebebe-save": save });
+    await page.goto(farewell.base + "index.html");
+    const code = await page.evaluate(() => window.__farewell.pack(window.__farewell.collect()));
+    await expect(page.locator("#code")).toHaveValue(code);
+    await page.locator("#copy").click();
+    await expect(page.locator("#copy"), "the button says it was copied").toHaveText(inputs.texts.es.moveCopied);
+    expect(await page.evaluate(() => navigator.clipboard.readText()), "the clipboard holds the code").toBe(code);
+    await expect(page.locator("#copy"), "and goes back").toHaveText(inputs.texts.es.moveCopy, { timeout: 5000 });
+    // the new site: the grown-ups page, "paste a code", import
+    await bootFlags(device);
+    await openGame(device, { base: game.base, sim: true });
+    await device.evaluate(() => { window.__bb.grownUps.open(); });
+    await passGate(device);
+    await device.locator('#grownups button[data-act="pasteCode"]').click();
+    await device.locator("#code-text").fill(code);
+    await device.locator('#grownups button[data-act="importCode"]').click();
+    await device.locator('#grownups button[data-act="importYes"]').click();
+    await device.waitForFunction(() => window.__bb.progress.coins === 777);
+    const r = await device.evaluate(() => ({ coins: window.__bb.progress.coins, hats: [...window.__bb.progress.owned.hats], lang: window.__bb.lang, stars: window.__bb.progress.worlds.park.stars }));
+    expect([r.coins, r.lang, r.stars]).toEqual([777, "es", FIRST.stars]);
+    expect(r.hats).toContain("crown");
+    // nothing saved: no code box at all
+    await plantOld(page, {});
+    await page.goto(farewell.base + "index.html");
+    await expect(page.locator("#codebox")).toBeHidden();
+  } finally { await ctx.close(); await fresh.close(); }
+});
+
+test("the farewell page fits a 640×360 phone and a portrait phone in every language (the code box included), nothing scrolls the page", async ({ browser }) => {
+  const save = await playedSave(browser);
+  for (const viewport of [{ width: 640, height: 360 }, { width: 375, height: 667 }]) {
+    const ctx = await browser.newContext({ viewport }), page = await ctx.newPage();
+    try {
+      for (const lang of ["en", "es", "pt", "ru"]) {
+        await plantOld(page, { "bebebe-save": { ...save, lang } });
+        await page.goto(farewell.base + "index.html");
+        const fit = await page.evaluate(() => {
+          const main = document.querySelector("main"), r = main.getBoundingClientRect();
+          const parts = ["#title", "#go", "#codehint", "#code", "#copy"].map(q => { const b = document.querySelector(q).getBoundingClientRect(); return { q, inside: b.left >= r.left - 1 && b.right <= r.right + 1, w: b.width, h: b.height }; });
+          return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, mainScrolls: main.scrollHeight > main.clientHeight + 1, pageScrolls: document.documentElement.scrollHeight > innerHeight + 1, parts };
+        });
+        const label = `${viewport.width}×${viewport.height} ${lang}`;
+        expect(fit.inside, `${label}: the card is on the screen`).toBe(true);
+        expect(fit.mainScrolls || fit.pageScrolls, `${label}: nothing scrolls`).toBe(false);
+        for (const p of fit.parts) { expect(p.inside, `${label}: ${p.q} inside the card`).toBe(true); expect(p.h, `${label}: ${p.q} is drawn`).toBeGreaterThan(8); }
+        for (const q of ["#go", "#copy"]) expect(fit.parts.find(p => p.q === q).h, `${label}: ${q} is a tap target`).toBeGreaterThanOrEqual(44);
+      }
+    } finally { await ctx.close(); }
+  }
+});
+
+test("page.html covers every key of save.js that holds a whole save (SAVE_KEYS: the save, the copies — not the broken copy, the error log or the probe); it keeps the game's caches only by name; no var", { tag: "@fast" }, async () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "src", "client", "save.js"), "utf8");
+  const keys = src.match(/SAVE_KEYS = Object\.freeze\(\{([\s\S]*?)\}\);/)[1].match(/"bebebe-[a-z0-9-]+"/g).map(k => k.slice(1, -1));
+  const NOT_A_SAVE = ["bebebe-save-broken", "bebebe-errors", "bebebe-probe"];   // raw text of a save that failed to load, the error log, the storage probe
+  const html = fs.readFileSync(path.join(__dirname, "..", "scripts", "farewell", "page.html"), "utf8");
+  const listed = [html.match(/save: "(bebebe-save)"/)[1], ...[...html.match(/copies: \[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map(m => m[1])];
+  expect(keys.length, "SAVE_KEYS was read").toBeGreaterThan(8);
+  expect(listed.sort(), "page.html lists exactly the save keys of save.js that hold a save").toEqual(keys.filter(k => !NOT_A_SAVE.includes(k)).sort());
+  expect(html.match(/\bvar\b/g) || [], "let / const in the page, not var").toEqual([]);
+  expect(fs.readFileSync(path.join(__dirname, "..", "scripts", "farewell", "sw.js"), "utf8"), "the worker deletes only the game's caches").toMatch(/key\.startsWith\("bebebe-"\)/);
 });
 
 // ---------- a broken or oversized fragment is ignored ----------
@@ -337,7 +417,7 @@ test("the farewell page drops a device's own records and never sends a save over
     expect(code).toMatch(/^BB1\./);
     const json = Buffer.from(code.split(".")[1], "base64url").toString("utf8");
     expect(code.split(".")[2], "the checksum is the game's").toBe(fnv(json));
-    expect(Object.keys(JSON.parse(json)).sort(), "only what a move carries").toEqual(["lang", "names", "outfits", "progress", "version"]);
+    expect(Object.keys(JSON.parse(json)).sort(), "only what a move carries").toEqual(["lang", "names", "outfits", "progress", "settings", "version"]);
     expect(Object.keys(save).filter(k => !["lang", "names", "outfits", "progress", "version", "settings", "online"].includes(k)), "the device's own records were in the save").toEqual(expect.arrayContaining(["migrated"]));
     await plantOld(page, { "bebebe-save": { ...save, progress: { ...save.progress, junk: "z".repeat(MOVE_MAX) } } });
     await page.goto(farewell.base + "index.html");
@@ -360,26 +440,21 @@ test.describe("the farewell worker", () => {
       await ready(page);
       // the old game registered its worker and filled its caches
       await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active) && (await caches.keys()).length > 0; }, null, { timeout: 60_000 });
-      const before = await page.evaluate(async () => ({ caches: (await caches.keys()).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
+      await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
+      const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);
       // the address now serves the farewell build (same origin: the same port)
       old.closeAllConnections(); await new Promise(r => old.close(r));
       next = makeServer({ root: dirs[1] });
       await listen(next, port);
       await page.goto(`http://localhost:${port}/index.html`);   // a navigation: the browser fetches sw.js, finds the farewell one, installs and activates it
-      // the browser checks sw.js on a navigation and at least every 24 h; a headless test does not wait for its schedule, so the check is asked for until it has run (the same fetch and install)
       // the farewell worker installs and activates at once, clears the old game's caches, unregisters and reloads the open page (a page that is being reloaded
       // makes an evaluate throw: that poll counts as "not yet")
       await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update().catch(() => {}); return !!(await navigator.serviceWorker.getRegistration()); }).catch(() => "navigating"),
         { timeout: 60_000, message: "the old game's worker was replaced and unregistered" }).toBe(false);
       await expect(page.locator("#title"), "the open page shows the farewell").toHaveText(inputs.texts.en.siteMoved, { timeout: 30_000 });
-      expect(await page.evaluate(async () => (await caches.keys()).length), "the old game's caches are gone").toBe(0);
+      expect(await page.evaluate(async () => await caches.keys()), "the old game's caches (bebebe-…) are gone; another cache of the origin is not touched").toEqual(["other-app-cache"]);
       expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())), "and nothing is registered").toBe(false);
-      let last = null;
-      try {
-        await expect.poll(async () => (last = await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update().catch(() => {}); return { reg: !!(await navigator.serviceWorker.getRegistration()), caches: (await caches.keys()).length }; })), { timeout: 40_000, message: "caches cleared and unregistered" }).toEqual({ reg: false, caches: 0 });
-      } catch (e) { console.log("DEBUGSW", JSON.stringify({ last, url: page.url(), body: await page.evaluate(() => document.body.innerText.slice(0, 80)).catch(String) })); throw e; }
-      await expect(page.locator("#title")).toHaveText(inputs.texts.en.siteMoved);
     } finally {
       await ctx.close();
       if (next) { next.closeAllConnections(); await new Promise(r => next.close(r)); } else { old.closeAllConnections(); old.close(); }

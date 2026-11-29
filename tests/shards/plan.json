@@ -3,28 +3,29 @@
  "entries": [
   [
    ["back.spec.js"],
+   ["bosses.spec.js"],
    ["menus.spec.js"],
    ["site.spec.js"],
    ["switches.spec.js"]
   ],
   [
+   ["audio-offline.spec.js"],
+   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
-   ["offline.spec.js"],
-   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
+   ["env.spec.js"],
    ["i18n.spec.js"],
-   ["move.spec.js"],
    ["music-resilience.spec.js"],
-   ["storyfit.spec.js"],
-   ["wardrobe.spec.js"]
+   ["noflash.spec.js"],
+   ["saves.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
    ["modules.spec.js"],
-   ["noflash.spec.js"],
+   ["move.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -75,8 +76,7 @@
    ["smoke.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["balance.spec.js"],
+   ["invariants.spec.js"],
    ["lifecycle.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad Start on the card joins"],
@@ -120,14 +120,15 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
+   ["storyfit.spec.js"],
    ["tip.spec.js"]
   ],
   [
-   ["assets.spec.js"],
+   ["balance.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
    ["look3d.spec.js"],
-   ["saves.spec.js"]
+   ["offline.spec.js"]
   ],
   [
    ["art.spec.js"],
@@ -137,9 +138,7 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["errors.spec.js"],
-   ["invariants.spec.js"],
    ["music.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -156,10 +155,11 @@
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["tutorial.spec.js"]
+   ["tutorial.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
-   ["env.spec.js"],
+   ["assets.spec.js"],
    ["input-safety.spec.js"],
    ["levels.spec.js"],
    ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
@@ -186,7 +186,6 @@
    ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"]
   ],
   [
-   ["fixedstep.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -229,6 +228,7 @@
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["quality.spec.js"],
    ["story.spec.js"],
+   ["tooling.spec.js"],
    ["tricks.spec.js"]
   ]
  ]

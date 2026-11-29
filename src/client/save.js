@@ -504,10 +504,13 @@ export function readCode(code) {
   return { ok: true, save: s };
 }
 // import: a snapshot first (undo through restoreCopy("import")), then the code's save through the normal schema
-export function importSave(s) {
+// `withSettings` (SPEC-014 AC 13, the move from the old address): the music and sound switches of the imported save are taken too — a parents' code leaves them out (they are a device's), a moved
+// save is the same device's game on a new address, so its switches come along
+export function importSave(s, { withSettings = false } = {}) {
   flushSaves();
   write(SAVE_KEYS.import, wrapCopy(JSON.stringify(saveObject())));
   replaceWith(s); clearBroken();
+  if (withSettings) { const moved = settingsOf(s); if (moved) { settings = moved; applySettings(); } }
   queueSave(); flushSaves();
 }
 
