@@ -130,12 +130,15 @@ test.describe("a picture that is slow, late or gone", () => {
       b.openFirstTutorial();
       for (let i = 0; i < 400 && !b.frameLog.some(f => f.screen === "scene:tutorial_intro:0" && !f.held); i++) await new Promise(r => requestAnimationFrame(r));
       const log = b.frameLog, f = log.find(q => q.screen === "scene:tutorial_intro:0" && !q.held);
-      return { ms: f ? f.t - t0 : null, wait, f, art: b.sceneInfo && b.sceneInfo.art, gap: Math.max(...log.slice(1).map((q, i) => q.t - log[i].t)) };
+      return { ms: f ? f.t - t0 : null, wait, f, art: b.sceneInfo && b.sceneInfo.art, artName: b.sceneInfo && b.sceneInfo.artName, gap: Math.max(...log.slice(1).map((q, i) => q.t - log[i].t)) };
     });
     expect(r.f, "the card was drawn").toBeTruthy();
     expect(r.ms, `shown ${r.ms} ms after the change`).toBeLessThanOrEqual(r.wait + 2 * r.gap + 200);   // (+ the frames: a software-GL frame can take a second)
     expect(r.f.missing, "a failed picture is not missing: the screen has its fallback").toEqual([]);
-    expect(["fallback", "placeholder"]).toContain(r.art);
+    // without howto_card the card draws the A1 cell of tutorial_a (SPEC-033 AC 2): an "image" once that sheet is in (a fast runner), else the code-drawn fallback
+    expect(["fallback", "placeholder", "image"]).toContain(r.art);
+    expect(r.artName, "never the failed picture").not.toBe("howto_card");
+    if (r.art === "image") expect(r.artName).toBe("tutorial_a");
     expect(errors.filter(e => !/howto_card|Failed to load resource|404/.test(e))).toEqual([]);
   });
 
