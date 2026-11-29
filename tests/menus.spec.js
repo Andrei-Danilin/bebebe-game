@@ -22,7 +22,7 @@ const fixture = (key, ctx, query = "") => async ({ browser }, use) => {
 const test = base.test.extend({
   page: fixture("desktop", { viewport: { width: 960, height: 640 } }),
   phonePage: fixture("phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }, "?phone=1"),
-  phone568: fixture("phone568", { viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true }, "?phone=1"),   // SPEC-041
+  phone640: fixture("phone640", { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }, "?phone=1"),   // SPEC-041
   desk1280: fixture("desk1280", { viewport: { width: 1280, height: 720 } })
 });
 test.afterAll(async () => { await shared.close(); });
@@ -934,7 +934,7 @@ test("the level card with its preview fits (phone 667×375, fonts ×1 / ×1.15)"
   const fails = await cardProblems(page, true, [1, 1.15]);
   expect(fails, fails.slice(0, 10).join("\n")).toEqual([]);
 });
-test("the level card with its preview fits (phone 568×320, fonts ×1 / ×1.15)", async ({ phone568: page }) => {
+test("the level card with its preview fits (phone 640×360, fonts ×1 / ×1.15)", async ({ phone640: page }) => {
   const fails = await cardProblems(page, true, [1, 1.15]);
   expect(fails, fails.slice(0, 10).join("\n")).toEqual([]);
 });

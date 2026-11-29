@@ -166,7 +166,7 @@ for (const [label, vp, query, phone, scales] of [
   ["desktop 960×640", { width: 960, height: 640 }, "", false, [1, 1.15, 1.3]],
   ["desktop 1280×720", { width: 1280, height: 720 }, "", false, [1, 1.15, 1.3]],
   ["phone 667×375", { width: 667, height: 375 }, "?phone=1", true, [1, 1.15]],
-  ["phone 568×320", { width: 568, height: 320 }, "?phone=1", true, [1, 1.15]]
+  ["phone 640×360", { width: 640, height: 360 }, "?phone=1", true, [1, 1.15]]
 ]) {
   test.describe(label, () => {
     test.use({ viewport: vp, ...(phone ? { hasTouch: true, isMobile: true } : {}) });

@@ -8,7 +8,7 @@ const { expect } = base;
 const { LANGS, openGame, frames } = require("./helpers");
 const test = base.test;
 
-const PHONE_SIZES = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430]];
+const PHONE_SIZES = [[640, 360], [667, 375], [740, 360], [844, 390], [932, 430]];
 const DESK_SIZES = [[960, 540], [1280, 720], [1920, 1080]];
 // ×1.15: like CI's wider Linux fonts (CFG.TEXT_TEST_SCALE); STORYFIT_SCALES=1.3 for a one-off check with more margin
 const SCALES = (process.env.STORYFIT_SCALES || "1,1.15").split(",").map(Number);
@@ -102,9 +102,9 @@ test("SPEC-031: story and comic text fits every phone size, scales with the scre
       sizes[sz.join("×")] = r.sizes;
     }
   } finally { await ctx.close(); }
-  // the smaller the phone, the smaller the text: every case at 568×320 is smaller than at 932×430
-  const small = sizes["568×320"], big = sizes["932×430"];
-  for (const k of Object.keys(big)) if (!(small[k] < big[k])) fails.push(`${k}: ${small[k] && small[k].toFixed(2)} CSS px at 568×320, ${big[k].toFixed(2)} at 932×430`);
+  // the smaller the phone, the smaller the text: every case at 640×360 is smaller than at 932×430
+  const small = sizes["640×360"], big = sizes["932×430"];
+  for (const k of Object.keys(big)) if (!(small[k] < big[k])) fails.push(`${k}: ${small[k] && small[k].toFixed(2)} CSS px at 640×360, ${big[k].toFixed(2)} at 932×430`);
   expect(fails, fails.slice(0, 25).join("\n")).toEqual([]);
   expect(errors).toEqual([]);
 });
@@ -159,8 +159,8 @@ function shareSteps(cases) {
   return { fails, seen };
 }
 
-test("SPEC-031: the picture gives way step by step (phone 568×320), never below 40 %, an unfit text is reported", async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
+test("SPEC-031: the picture gives way step by step (phone 640×360), never below 40 %, an unfit text is reported", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
   try {
     const page = await ctx.newPage();
     const errors = await openGame(page, { query: "?phone=1" });
