@@ -1,0 +1,86 @@
+{
+  "server": "bebebe-online-staging.bebebe-atrapar.workers.dev",
+  "startedAt": "2026-11-29T14:32:36.317Z",
+  "endedAt": "2026-11-29T14:33:36.438Z",
+  "playSeconds": 60.1,
+  "setupSeconds": 814.4,
+  "paceMs": 16500,
+  "processes": 5,
+  "rooms": {
+    "requested": 50,
+    "made": 50
+  },
+  "kids": {
+    "requested": 250,
+    "joined": 250
+  },
+  "joinFailures": 0,
+  "joinFailureSamples": [],
+  "connectionsLostDuringPlay": 0,
+  "resultsReceived": 0,
+  "generator": {
+    "eventLoopDelayMs": {
+      "p99": 170.9,
+      "max": 1116.7
+    },
+    "socketsPerProcess": 50,
+    "clientLimited": true
+  },
+  "stepRate": {
+    "nominalPerSecond": 60,
+    "kidsMeasured": 250,
+    "p5": 51.8,
+    "p50": 51.9,
+    "min": 51.7
+  },
+  "snapshots": {
+    "total": 258164,
+    "perSecondPerKid": 17.2,
+    "nominalPerSecond": 20,
+    "gapMs": {
+      "nominal": 50,
+      "p50": 12,
+      "p95": 218,
+      "p99": 496,
+      "max": 2436
+    },
+    "missed": 0,
+    "missedPercent": 0,
+    "bytes": {
+      "mean": 1243,
+      "max": 1746
+    }
+  },
+  "pingMs": {
+    "p50": 367,
+    "p95": 13035,
+    "p99": 14027,
+    "count": 6374
+  },
+  "traffic": {
+    "sentPerSecondPerKid": 20.4,
+    "receivedPerSecondPerKid": 17.6,
+    "megabytesReceived": 321.22,
+    "incomingMessages": 306900
+  },
+  "billedRequestsEstimate": 15595,
+  "serverMetrics": {
+    "before": {
+      "roomsLive": 3,
+      "playersLive": 0,
+      "roomsCreatedToday": 61,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    },
+    "after": null,
+    "peak": {
+      "roomsLive": 53,
+      "playersLive": 250
+    },
+    "delta": null
+  },
+  "errors": [],
+  "errorCount": 0,
+  "kidsPlaying": 250
+}

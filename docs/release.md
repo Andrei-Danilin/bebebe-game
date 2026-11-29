@@ -85,3 +85,39 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
   build is unplayable.
 - The installed app follows the deployed site: `index.html` is network-first, so the next online launch runs the
   redeployed version (`tests/pwa.spec.js` "a broken shell is replaced on the next online launch").
+
+## CI minutes if the repository becomes private (SPEC-014 AC 15)
+
+GitHub Free gives a **private** repository 2,000 Actions minutes a month on standard runners (a public one is free). Measured on 2026-11-29 with `node scripts/ci-minutes.js --days 8`
+from the real runs of `tests.yml`, the Pages workflow (now `release.yml`) and `balance.yml`, billed as GitHub bills: **each job rounded up to a whole minute**, a cancelled run for the
+time it ran, a skipped job for nothing. (A public repository's own timing endpoint reports 0 billable ms, so the durations come from the jobs' start and end times.)
+
+| What                                                         | Runs in 8 days                             | Billable minutes | Per run                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------ | ---------------- | ----------------------------------------------------------------------------------- |
+| Tests on a push of a spec branch                             | 193 (43 cancelled by a newer push, 50 red) | 10,630           | 55 on average; **89 for a full run** (30 of them), 58 for a green one               |
+| Tests on a Dependabot PR                                     | 2                                          | 144              | 72                                                                                  |
+| Pages deploys on a push to `master` (tests + build + deploy) | 75                                         | 2,768            | 37 on average, **88 for a full one** (7 of them: the early deploys ran fewer tests) |
+| Pages deploys by hand (rollbacks, re-runs)                   | 10                                         | 339              | 34                                                                                  |
+| Balance report                                               | 29                                         | 55               | 2                                                                                   |
+| **All**                                                      | **309**                                    | **13,936**       |                                                                                     |
+
+A full Tests run is 10 Playwright shards (6 to 11 billable minutes each: 315 to 601 s), the online job (124 s), the stall guard (39 s), lint, typecheck, core and the report: about 90 minutes.
+At the pace of that week — a spec a day, several pushes each, red runs included (71 red runs billed 4,001 minutes) — the repository would use about **52,000 minutes a month, 26 times the
+2,000**. A steadier pace is easier to count: one spec = about 6 branch pushes (some cancelled, some red: ~55 each ≈ 330) + the merge's run (~90) ≈ **420 minutes**, so 2,000 minutes
+are **about 5 specs a month**. The release train adds, per merge to `master`, the `resolve`, `build`, `deploy-site` and `live-smoke` jobs and, when the server changed, `staging` and
+`production`: about 10 to 15 minutes more (estimated from the jobs' steps; the first `release.yml` runs will say).
+
+**Over 1,500 a month, so these cuts are proposed (none is made by SPEC-014):**
+
+1. **Do not test `master` again.** A merge to `master` runs the whole suite on a tree that the spec branch's last green run already tested (the run templates merge `master` into the
+   branch first, so the merge result is what was tested). `release.yml` could look up a green Tests run of the same tree (`git rev-parse HEAD^{tree}`, `gh run list --workflow tests.yml`)
+   and skip its `test` job; a revert, a rollback and a dispatch keep the full run. About 90 minutes saved per merge: a fifth of a spec's 420 minutes.
+2. **Shards only on the last push of a spec branch.** The other pushes run lint, typecheck, core and online (about 10 minutes: `lint`, `typecheck`, `core`, `online` took 16, 17, 14 and 124 s)
+   and the Playwright shards run when the commit message is `SPEC-NNN: close` or by `workflow_dispatch` (the orchestrator already runs the changed tests locally). 193 runs of 55 minutes
+   would have been about 30 full runs and 160 short ones: roughly 2,700 + 1,600 = 4,300 instead of 10,630.
+3. **Fewer red runs.** 71 of 309 runs were red and billed 4,001 minutes (29 %): the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md are what catches them before a push.
+4. **Make a long job shorter or fewer.** Shards of 9 to 10 minutes: the slowest tests (the real-Worker browser tests, SwiftShader pages) could move to the `master` run only.
+5. Not a CI change: keep the repository public (nothing is billed), or GitHub Pro / Team for more minutes. SPEC-014 AC 14 leaves visibility to Andrei.
+
+With 1 and 2 together a spec costs about 6 × 12 (short pushes) + 90 (the last push) + 12 (the merge's train) ≈ **175 minutes**: about **11 specs a month** inside 2,000.
+Re-measure with `node scripts/ci-minutes.js --days 14` after the first weeks on `release.yml`.

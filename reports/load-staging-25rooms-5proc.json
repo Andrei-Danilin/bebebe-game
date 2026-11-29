@@ -1,0 +1,98 @@
+{
+  "server": "bebebe-online-staging.bebebe-atrapar.workers.dev",
+  "startedAt": "2026-11-29T14:44:56.163Z",
+  "endedAt": "2026-11-29T14:45:36.206Z",
+  "playSeconds": 40,
+  "setupSeconds": 402.1,
+  "paceMs": 16500,
+  "processes": 5,
+  "rooms": {
+    "requested": 25,
+    "made": 25
+  },
+  "kids": {
+    "requested": 125,
+    "joined": 125
+  },
+  "joinFailures": 0,
+  "joinFailureSamples": [],
+  "connectionsLostDuringPlay": 0,
+  "resultsReceived": 0,
+  "generator": {
+    "eventLoopDelayMs": {
+      "p99": 24.8,
+      "max": 30
+    },
+    "socketsPerProcess": 25,
+    "clientLimited": false
+  },
+  "stepRate": {
+    "nominalPerSecond": 60,
+    "kidsMeasured": 125,
+    "p5": 60.1,
+    "p50": 60.2,
+    "min": 60
+  },
+  "snapshots": {
+    "total": 99082,
+    "perSecondPerKid": 19.8,
+    "nominalPerSecond": 20,
+    "gapMs": {
+      "nominal": 50,
+      "p50": 0,
+      "p95": 214,
+      "p99": 224,
+      "max": 256
+    },
+    "missed": 0,
+    "missedPercent": 0,
+    "bytes": {
+      "mean": 1223,
+      "max": 1738
+    }
+  },
+  "pingMs": {
+    "p50": 315,
+    "p95": 406,
+    "p99": 434,
+    "count": 2486
+  },
+  "traffic": {
+    "sentPerSecondPerKid": 27.1,
+    "receivedPerSecondPerKid": 20.3,
+    "megabytesReceived": 121.36,
+    "incomingMessages": 135626
+  },
+  "billedRequestsEstimate": 6906,
+  "serverMetrics": {
+    "before": {
+      "roomsLive": 16,
+      "playersLive": 21,
+      "roomsCreatedToday": 121,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    },
+    "after": {
+      "roomsLive": 31,
+      "playersLive": 47,
+      "roomsCreatedToday": 146,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    },
+    "peak": {
+      "roomsLive": 31,
+      "playersLive": 125
+    },
+    "delta": {
+      "roomsCreatedToday": 25,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    }
+  },
+  "errors": [],
+  "errorCount": 0,
+  "kidsPlaying": 125
+}
