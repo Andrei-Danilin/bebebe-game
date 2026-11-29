@@ -788,8 +788,8 @@ test("the level stops and their stars keep off the houses of the map picture, ev
   test.setTimeout(120_000);
   expect(await keepOutProblems(page, "667×375")).toEqual([]);
 });
-test("the keep-out areas are measured on the map pictures (their size, two houses per world)", async ({ page }) => {
-  const A = await page.evaluate(() => JSON.parse(JSON.stringify(window.__bb.CFG.MENU_LOOK.map)));
+test("the keep-out areas are measured on the map pictures (their size, two houses per world)", async () => {   // (no page: look.js is imported in Node)
+  const A = (await import(require("url").pathToFileURL(path.join(ROOT, "src", "client", "look.js")).href)).LOOK.MENU_LOOK.map;
   const sharp = require("sharp");
   for (const w of ["park", "field", "city", "school", "beach", "winter"]) {
     const meta = await sharp(path.join(ROOT, "assets", `map_bg_${w}.webp`)).metadata();

@@ -493,6 +493,37 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(d.art.stamp_done ?? 0, "no stamp").toBe(0);
   });
 
+  // review fix: the boss face and the done stamp sit in the corners of a cell and never cover its number (two digits, the widest), desktop and phone
+  for (const [label, query, ctx] of [["960×640", "", null], ["667×375", "?phone=1", PHONE_CTX]]) {
+    test(`the lobby cell's boss face and done stamp do not cover its number, levels 10–20 (${label})`, async ({ browser }) => {
+      const context = await browser.newContext(ctx || { viewport: { width: 960, height: 640 } }), page = await context.newPage();
+      try {
+        const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+        const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
+        const lock = world(false, "locked", 1, 0, "");
+        const map = { park: world(true, "start", 20, 2 ** 19 - 1, "3333333333333333333"), field: lock, city: lock, school: lock, beach: lock, winter: lock };   // levels 1–19 won
+        await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 20, share: 30, map });
+        await setUrl(page, MOCK);
+        await openGame(page, { query });
+        await tap(page, "home:online");
+        await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+        await waitView(page, "lobby");
+        const { LOOK } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "client", "look.js")).href), K = LOOK.ONLINE_UI.map;
+        const d = await screen(page), problems = [];
+        const overlap = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+        for (let n = 10; n <= 20; n++) {
+          const r = d.hud.find(h => h.id === "online:stop:" + n), s = r.w;
+          const num = { x: r.x + s / 2 - 0.62 * r.size, y: r.y + s * K.numY - 0.36 * r.size, w: 1.24 * r.size, h: 0.72 * r.size };   // two digits: 0.62 em each, cap height 0.72 em
+          const box = (cx, size) => ({ x: r.x + s * cx - s * size / 2, y: r.y + s * K.markAtY - s * size / 2, w: s * size, h: s * size });
+          if (n === 20 && overlap(num, box(K.markAtX, K.markSize))) problems.push(`${n}: the boss face covers the number`);
+          if (n < 20 && overlap(num, box(1 - K.markAtX, K.stampSize))) problems.push(`${n}: the stamp covers the number`);
+        }
+        expect(problems).toEqual([]);
+        expect((await online(page)).map.stops.filter(q => q.won).length, "levels 1–19 are won").toBe(19);
+      } finally { await context.close(); }
+    });
+  }
+
   test("Share is behind the parents' gate: a tap opens the gate, a wrong answer shares nothing, the right one shares the link", async ({ page }) => {
     await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 0, owner: 0 });
     await setUrl(page, MOCK);
@@ -791,9 +822,9 @@ test.describe("a friend on the win screen when the host starts the next level", 
       }
     });
   }
-  test("the texts in the four languages", async ({ page }) => {
-    await openGame(page);
-    expect(await page.evaluate(() => ["en", "es", "pt", "ru"].map(l => { const I = window.__bb.I18N[l]; return [I.nextStarted("{name}"), I.joinNow, I.joinIn("{n}")]; }))).toEqual([
+  test("the texts in the four languages", async () => {   // (no page: src/i18n.js is shared data, imported in Node)
+    const { I18N } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "i18n.js")).href);
+    expect(["en", "es", "pt", "ru"].map(l => { const I = I18N[l]; return [I.nextStarted("{name}"), I.joinNow, I.joinIn("{n}")]; })).toEqual([
       ["{name} started the next level!", "Join", "Joining in {n}…"], ["¡{name} empezó el siguiente nivel!", "Entrar", "Entrando en {n}…"],
       ["{name} começou o próximo nível!", "Entrar", "Entrando em {n}…"], ["{name}: начинается следующий уровень!", "Войти", "Входим через {n}…"]]);
   });
