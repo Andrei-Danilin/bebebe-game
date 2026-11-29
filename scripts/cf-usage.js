@@ -4,11 +4,13 @@
 //   node scripts/cf-usage.js … --introspect     lists the fields each dataset really has (when a query below is refused: fix the CANDIDATES table)
 // The token (a read-analytics one is enough: Account Analytics: Read) and the account id come from the ENVIRONMENT only: never an argument, never printed, never written — every text
 // that leaves this script (errors included) has both values scrubbed out of it. Prints JSON: per dataset the rows, the totals and the query that worked (or why it did not), and
-// `derived`: the requests Cloudflare bills (invocations + incoming WebSocket messages / 20) and the Durable Object duration in GB-s (128 MB × the object's active time).
+// `derived`: the requests Cloudflare bills and the Durable Object duration in GB-s (128 MB × the object's active time). The invocations dataset's `requests` is RAW: every incoming WebSocket message
+// and every connection of a hibernating Room is one (measured, docs/server-capacity.md); the pricing bills 20 messages as 1, so billed ≈ requests / 20 (the periodic dataset's own inbound count reads 0 for
+// hibernating Rooms, which Cloudflare documents: those messages are in the invocations).
 // The GraphQL schema of the Durable Object datasets is not fully documented: each dataset asks for its CANDIDATE fields, and when the API says one does not exist the script drops it
 // and asks again (up to 8 times), so a renamed field costs a column, not the run. Node 22+ (fetch), no dependency.
 const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
-const GB_PER_OBJECT = 0.125;   // every Durable Object is billed for 128 MB, whatever it uses (Cloudflare, Durable Objects pricing)
+const GB_PER_OBJECT = 0.128;   // every Durable Object is billed for 128 MB, whatever it uses (Cloudflare, Durable Objects pricing); read from the data: duration = active time × 0.128 to the digit
 
 // dataset → what to ask: `filterScript` (the dataset can be filtered by script name), `sum`, `dims` (grouping), `max`
 const CANDIDATES = {
@@ -106,7 +108,11 @@ function derive(sets) {
   const doRequests = sum(inv, "requests"), inbound = sum(per, "inboundWebsocketMsgCount");
   if (doRequests !== null) d.durableObjectRequests = doRequests;
   if (inbound !== null) d.inboundWebSocketMessages = inbound;
-  if (doRequests !== null || inbound !== null) d.durableObjectBilledRequests = Math.round((doRequests ?? 0) + (inbound ?? 0) / 20);   // 20 incoming messages = 1 request; hibernating connections' messages are already in the invocations
+  if (doRequests !== null || inbound !== null) {
+    // inbound > 0: Rooms that do not hibernate count their messages in the periodic dataset, apart from the invocations; inbound 0: they are all in the invocations' requests (the hibernation API)
+    d.durableObjectBilledRequests = Math.round(inbound > 0 ? (doRequests ?? 0) + inbound / 20 : (doRequests ?? 0) / 20);
+    d.billedReading = inbound > 0 ? "requests + inbound WebSocket messages / 20" : "requests / 20 (the messages of hibernating Rooms are inside the invocations' requests; connections are counted as messages, a difference of under 2 %)";
+  }
   const active = sum(per, "activeTime"), duration = sum(per, "duration");
   if (duration !== null) d.durableObjectDurationRaw = duration;
   if (active !== null) d.durableObjectGbSecondsFromActiveTime = Number(((active / 1e6) * GB_PER_OBJECT).toFixed(2));   // activeTime is in microseconds
@@ -131,7 +137,7 @@ async function usage({ since, until, script, token, account, fetchImpl = fetch, 
   const ctx = { ...win, accountTag: account, scriptName: script };
   const sets = {};
   for (const name of only || Object.keys(CANDIDATES)) sets[name] = await askDataset(name, ctx, post);
-  return { window: win, script: script || null, datasets: sets, derived: derive(sets), note: "billed = invocations + incoming WebSocket messages / 20; GB-s = 128 MB × active time. Periodic groups may not be filterable by script: see filteredByScript." };
+  return { window: win, script: script || null, datasets: sets, derived: derive(sets), note: "billed ≈ requests / 20 when the periodic inbound count is 0 (hibernating Rooms), else requests + inbound / 20; GB-s = 0.128 × active time. Periodic groups may not be filterable by script: see filteredByScript." };
 }
 
 // --introspect: the fields of each dataset (names only), so a refused query can be fixed

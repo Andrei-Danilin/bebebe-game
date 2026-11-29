@@ -74,11 +74,22 @@ test("usage: asks the four datasets, drops a field the API refuses (and a filter
   assert.equal(out.datasets.durableObjectsInvocationsAdaptiveGroups.filteredByScript, true);
   assert.equal(out.datasets.durableObjectsStorageGroups.ok, false, "a dataset that fails does not stop the others");
   assert.deepEqual(out.datasets.durableObjectsStorageGroups.errors, ["storage is not available to this token"]);
-  assert.deepEqual([out.derived.durableObjectRequests, out.derived.inboundWebSocketMessages, out.derived.durableObjectBilledRequests, out.derived.workerRequests], [1000, 200_000, 11_000, 70], "1000 + 200000 / 20");
-  assert.equal(out.derived.durableObjectGbSecondsFromActiveTime, 1, "8 s of active time × 128 MB = 1 GB-s");
+  assert.deepEqual([out.derived.durableObjectRequests, out.derived.inboundWebSocketMessages, out.derived.durableObjectBilledRequests, out.derived.workerRequests], [1000, 200_000, 11_000, 70], "1000 + 200000 / 20 (a periodic inbound count above 0: the messages are not in the invocations)");
+  assert.equal(out.derived.durableObjectGbSecondsFromActiveTime, 1.02, "8 s of active time × 0.128 GB");
+  assert.match(out.derived.billedReading, /inbound/);
   assert.deepEqual(out.derived.freeDailyLimits, { durableObjectRequests: 100_000, durableObjectGbSeconds: 13_000 });
   assert.ok(calls.length >= 6);
   assert.ok(!JSON.stringify(out).includes(TOKEN) && !JSON.stringify(out).includes(ACCOUNT), "nothing secret in the output");
+});
+
+test("derive: hibernating Rooms (the periodic inbound count is 0) are billed at requests / 20; the free limits are stated; a missing dataset gives no number", () => {
+  const ok = totals => ({ ok: true, totals: { sum: totals } });
+  const d = cf.derive({ durableObjectsInvocationsAdaptiveGroups: ok({ requests: 1_149_198 }), durableObjectsPeriodicGroups: ok({ inboundWebsocketMsgCount: 0, activeTime: 11_037_078_215, duration: 1412.7 }), workersInvocationsAdaptive: ok({ requests: 1299 }) });
+  assert.deepEqual([d.durableObjectRequests, d.durableObjectBilledRequests, d.workerRequests], [1_149_198, 57_460, 1299]);
+  assert.equal(d.durableObjectGbSecondsFromActiveTime, 1412.75, "11,037 s × 0.128 = the dataset's own 1,412.7");
+  assert.match(d.billedReading, /requests \/ 20/);
+  const none = cf.derive({ durableObjectsInvocationsAdaptiveGroups: { ok: false, errors: ["x"] } });
+  assert.equal(none.durableObjectBilledRequests, undefined);
 });
 
 test("the token and the account id never leave: an API message that echoes them, a network error and a missing variable are scrubbed or refused", async () => {

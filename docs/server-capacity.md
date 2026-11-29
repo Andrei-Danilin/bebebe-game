@@ -13,10 +13,11 @@ How many rooms the online server (`online/`, Cloudflare Durable Objects) carries
 - **The generator is the first thing to run out.** One Node process holding 250 sockets (run A) and five holding 50 each (run C) fell behind: their own event loops were late by 170 ms and the pings
   queued for 13 to 46 s, so those two runs measure the laptop, not the server (they read 5.7 and 17.2 snapshots a second and a Room clock of 51.9). They are kept below as the evidence for that.
 - **The Free plan is small:** a room of five kids playing costs **27,225 billed requests an hour** (30 messages a second per kid, 20 messages = 1 request). The Free limit of 100,000 requests a day is
-  **3.7 room-hours a day** (about 22 ten-minute games of five kids); duration (28.9 room-hours a day) is not the limit. **Workers Paid costs about $9.7 per 1,000 room-hours** beyond what the $5 includes.
+  **3.7 room-hours a day** (about 22 ten-minute games of five kids); duration is not the limit (**24 room-hours a day**: measured 532 GB-s per room-hour against 13,000). **Workers Paid costs about
+  $10.7 per 1,000 room-hours** beyond what the $5 includes.
 - **Switch to Workers Paid** when usage is above 70 % of a free daily limit (70,000 requests or 9,100 GB-s) on 3 days.
-- A load test spends the same account-wide daily budget as the kids (see "Free plan"): **the six runs of the table below together used about half of a day** (about 49,000 billed requests); a 5-minute test of 50 × 5 would use 112,000 requests
-  and stop every Durable Object of the account until 00:00 UTC.
+- A load test spends the same account-wide daily budget as the kids: **the six runs below used 58,400 billed requests (58 % of a day) and 1,413 GB-s (11 %)**, read from Cloudflare's analytics. A 5-minute test of
+  50 × 5 would use 112,000 requests and stop every Durable Object of the account until 00:00 UTC.
 
 ## How it was measured
 
@@ -57,20 +58,46 @@ handles 150 incoming messages a second against the soft limit of 1,000 requests 
 
 ## Cloudflare usage of the load test
 
-`TODO(orchestrator)`: run `scripts/cf-usage.js` for these windows and paste its output here (the runs above, UTC):
+Read with `scripts/cf-usage.js` (the Cloudflare GraphQL analytics; staging's script `bebebe-online-staging`; the numbers are the dashboard's):
 
 ```
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/cf-usage.js --since 2026-11-29T13:55:00Z --until 2026-11-29T15:01:00Z --script bebebe-online-staging
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/cf-usage.js --since 2026-11-29T14:59:50Z --until 2026-11-29T15:00:35Z --script bebebe-online-staging     # run F's play window only
 ```
 
-| What | Window (UTC) | Durable Object requests | Incoming WebSocket messages | Billed requests (requests + messages / 20) | Duration (GB-s) | Workers requests |
-|---|---|---|---|---|---|---|
-| All six runs | 13:55 → 15:01 | `TODO(orchestrator)` | `TODO(orchestrator)` | `TODO(orchestrator)` (the script's estimate for the six runs: about 49,000 from the play windows plus about 2,000 for the lobbies) | `TODO(orchestrator)` | `TODO(orchestrator)` |
-| Run F's play window | 14:59:50 → 15:00:35 | `TODO(orchestrator)` | `TODO(orchestrator)` | `TODO(orchestrator)` (the script says 11,327) | `TODO(orchestrator)` | `TODO(orchestrator)` |
+| What | All six runs, 13:55 → 15:01 | Run F's play window, 14:59:50 → 15:00:35 | Production, whole of 2026-11-29 |
+|---|---|---|---|
+| Durable Object requests (`durableObjectsInvocationsAdaptiveGroups`, by script) | **1,149,198** | **222,835** | 393 |
+| of which my count of the kids' messages | 971,441 in play + 176,811 in the lobbies and setup + 946 connections ≈ 1,149,198 | 222,113 + 722 | n/a |
+| Billed requests (messages ÷ 20, connections 1 each) | **≈ 58,400** (57,413 + 946) | ≈ 11,400 | ≈ 393 |
+| Duration, GB-s (`durableObjectsPeriodicGroups`: the whole account, not by script) | **1,412.7** (active time 11,037 s × 0.128 GB) | 88.9 (active time 695 s) | 1,417 (the account: the same figure, production used almost nothing) |
+| CPU time of the objects | 299 s | 19.5 s | 300 s (account) |
+| Outgoing WebSocket messages (free) | 1,184,348 | 70,126 | 1,185,420 (account) |
+| Exceeded CPU / memory / fatal errors | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| Workers requests (`workersInvocationsAdaptive`: the HTTP `/rooms`, `/health`, `/metrics`) | 1,299 (0 errors; CPU p50 1.0 ms, p99 2.0 ms) | 2 | 6 |
 
-`TODO(orchestrator)`: say whether the dashboard's figures agree with the 20:1 estimate (the script's `billedRequestsEstimate` counts the kids' messages, not the pings of the lobby or Limiter and Stats calls),
-and what share of the Free daily limits (100,000 requests, 13,000 GB-s) 2026-11-29 used in total.
+**How it was read.**
+- **`requests` of the Durable Object dataset is raw: every incoming WebSocket message and every connection is one.** The six runs sent 971,441 messages in play (the script's own count), plus 176,811 pings and
+  setup messages in the lobbies (the generator pings every 2 s; the game's client every 4 s), plus 946 connections: 1,149,198 — the dataset's figure to the unit of the lobby traffic (run F alone: 222,113 + 722
+  against 222,835). It is **not** divided by 20; the 20:1 ratio of the pricing page is applied when billing, so **billed requests ≈ (requests − connections) ÷ 20 + connections ≈ 58,400**, which is 58 % of the Free
+  day. That the limit counts the billed figure is confirmed by the day itself: the raw count was 1.15 million and no operation failed.
+- **`inboundWebsocketMsgCount` read 0, and that is documented, not a fault:** Cloudflare puts "incoming messages on hibernating connections" in the invocations dataset, and the Rooms use the hibernation API.
+  The script therefore divides the invocations' `requests` by 20 when the periodic count is 0 (`durableObjectBilledRequests`) and says so (`billedReading`).
+- **The periodic dataset has no script name:** its duration is the whole account's (production's 1,417 GB-s is the same figure as staging's window: production ran nothing). It was 1,417 GB-s by the end of the day,
+  11 % of the 13,000.
+- **Duration is active time × 0.128 GB** (694.7 s × 0.128 = 88.9, to the digit): a Room is billed for 128 MB read as 0.128 GB. A lobby's Room hibernates and costs no duration: the active time of all six runs
+  (11,037 s) is the play time (9,553 room-seconds) and a tail.
+
+### The room-hour model against the measurements
+
+| | Model (before) | Measured |
+|---|---|---|
+| Billed requests per room-hour of five kids | 27,225 (30 messages a second per kid) | the generator sent 20 to 27 messages a second per kid (its timers slip under load): 101.7 messages a second a room, 18,300 an hour at 20:1; **the game's client sends 30, so 27,225 stays the figure to plan with** |
+| Lobby | 225 requests an hour (the game pings every 4 s) | 4 times that in the test (pings every 2 s): 176,811 messages = 8,800 billed requests, which I had put at 2,000 |
+| Duration per room-hour | 450 GB-s (128 MB read as 0.125 GB) | **532 GB-s**: 1,412.7 GB-s for 9,553 room-seconds of play (2.65 room-hours). That is 3,600 × 0.128 = 461 and 15 % more for the Room's active time outside the level (start, result, the tail after the kids leave) |
+| Free room-hours a day by duration | 28.9 | **24.4** |
+
+The requests are still the limit: 3.7 room-hours a day against 24.4.
 
 ## Capacity on the Free plan
 
@@ -85,38 +112,38 @@ A room that is being played, from the game's own traffic (the client sends the s
 |---|---|---|---|
 | Incoming messages | 544,500 | 217,800 | 108,900 |
 | Billed requests (÷ 20) | **27,225** | 10,890 | 5,445 |
-| Duration | 450 GB-s (128 MB × 3,600 s) | 450 | 450 |
+| Duration (measured) | 532 GB-s | 532 | 532 |
 | Room-hours a day on Free by requests (100,000) | **3.7** | 9.2 | 18.4 |
-| Room-hours a day on Free by duration (13,000 GB-s) | 28.9 | 28.9 | 28.9 |
+| Room-hours a day on Free by duration (13,000 GB-s) | 24.4 | 24.4 | 24.4 |
 
 **Requests are the limit, not duration: about 3.7 room-hours a day of five kids — about 22 ten-minute games — then every Durable Object of the account fails until midnight UTC**, kids' rooms included.
-A lobby costs almost nothing (the Room hibernates; five kids' pings are about 225 requests an hour). Measured here: 250 kids sent 20 to 27 messages a second each (the fake kids' timers slipped under load);
+A lobby costs almost nothing (the Room hibernates: no duration; five kids' pings are about 225 requests an hour). Measured here: 250 kids sent 20 to 27 messages a second each (the fake kids' timers slipped under load);
 the game's 30 is the figure to plan with.
 
-**A load test is a day of kids:** the runs above (about 49,000 billed requests from the play windows, more with the lobbies) used about half of the day's 100,000. Run load tests on Workers Paid, or keep them
-under 20,000 requests (50 rooms × 5 kids for 15 seconds is 5,600), or at the end of the UTC day.
+**A load test is a day of kids:** the six runs above used **about 58,400 billed requests (58 % of the day's 100,000) and 1,413 GB-s (11 % of 13,000)**, lobbies included. Run load tests on Workers Paid, or keep them
+under 20,000 requests (50 rooms × 5 kids for 15 seconds is 5,600, plus the lobbies at 4 s pings), or at the end of the UTC day.
 
 ## Cost on Workers Paid
 
 Prices (checked 2026-11-29): **$5 a month** per account, including **1 million requests** (then $0.15 per million) and **400,000 GB-s** (then $12.50 per million GB-s) of Durable Objects, plus SQLite rows
 (25 billion read, 50 million written, a room writes a handful) and 5 GB of storage. Rounded up to the billing unit.
 
-Per **1,000 room-hours of five kids**: 27.2 million requests × $0.15 = $4.08, and 450,000 GB-s × $12.50 per million = $5.63 — **about $9.7**, of which the plan's included usage covers the first 36 room-hours of
-requests and 889 of duration each month. As a month's bill (the $5 included):
+Per **1,000 room-hours of five kids**: 27.2 million requests × $0.15 = $4.08, and 532,000 GB-s × $12.50 per million = $6.65 — **about $10.7**, of which the plan's included usage covers the first 36 room-hours of
+requests and 752 of duration each month. As a month's bill (the $5 included):
 
 | Room-hours a month (five kids) | Requests | GB-s | Bill |
 |---|---|---|---|
-| 100 | 2.7 M | 45,000 | $5.26 |
-| 1,000 | 27.2 M | 450,000 | **$9.56** |
-| 10,000 | 272 M | 4.5 M | $96.94 |
+| 100 | 2.7 M | 53,200 | $5.26 |
+| 1,000 | 27.2 M | 532,000 | **$10.58** |
+| 10,000 | 272 M | 5.3 M | $107.19 |
 
-With two kids a room, requests fall to 10,890 an hour and a 1,000-room-hour month costs about $7.3; duration does not depend on the kids. A spending limit can be set in the dashboard.
+With two kids a room, requests fall to 10,890 an hour and a 1,000-room-hour month costs about $8.1; duration does not depend on the kids. A spending limit can be set in the dashboard.
 
 ## When to switch
 
 **Switch to Workers Paid when any daily figure — requests or GB-s — is above 70 % of the Free limit (70,000 requests, 9,100 GB-s) on 3 days.** At 27,225 requests an hour that is about 2.6 room-hours of five kids a
 day. Check it from the dashboard (Workers & Pages → Durable Objects → Metrics) or with `scripts/cf-usage.js --since <00:00 UTC> --until <now> --script bebebe-online`. The cost of waiting is real:
-at 100 % the rooms fail for the rest of the UTC day. Until then the switch costs $5 a month for 1 million requests and 400,000 GB-s.
+at 100 % the rooms fail for the rest of the UTC day. (70 % of the duration limit, 9,100 GB-s, is 17 room-hours at the measured 532 GB-s.) Until then the switch costs $5 a month for 1 million requests and 400,000 GB-s.
 
 ## Sources (read 2026-11-29)
 
