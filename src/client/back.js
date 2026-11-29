@@ -56,6 +56,7 @@ export function askLeave() {
   if (leaveOpen()) return;
   const el = showCard("leave", L().leaveAsk, [[L().yes, leave], [L().no, stay]]);
   const buttons = [...el.querySelectorAll("button")], no = buttons[1];
+  no.dataset.back = "1";                                          // SPEC-050: Escape, pad B and the system Back press it (errors.js cardCancel)
   buttons.forEach(b => b.classList.toggle("hl", b === no));
   no.focus({ preventScroll: true });
 }

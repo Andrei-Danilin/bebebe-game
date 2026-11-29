@@ -29,7 +29,7 @@ import { warmInfo } from "./warm.js";
 import { artHolding, frameLog, recordFrames, screenArt } from "./screen-art.js";
 import { art, ART_FALLBACK, artBytes, artCount, artLazy, artLoad, artDone, artVersion, EMOJI_ART, FX_ART, HEART_ART, ITEM_ART, mapBgArt, PAPER_BTN, POP_ART, SHOP_TAB_ART, STORY_ART, UPG_ART, WARDROBE_ART, worldArt } from "./art.js";
 import { orderedEvents } from "../core/events.js";
-import { bannerAlpha, chapterOpen, chooseStop, cycleWorld, goBack, nextLevel, closeShop, giveReward, lastReward, mapTick, openFriends, openMap, openScene, openShop, openStory, openTip, closeTip, okTip, playCard, tipDue, resetMenus, resetWorld, rngDraws, sceneNext, scenePageCount, scenePages, sceneSkip, seedRandom, selectWorld, setLastReward, setMode, setShopTab, shopAfterWin, showBanner, showCard, startGame, tapWorldTab, toHome, toMap } from "./flow.js";
+import { bannerAlpha, chapterOpen, chooseStop, cycleWorld, goBack, myHeroes, nextLevel, closeShop, giveReward, lastReward, mapTick, openFriends, openMap, openScene, openShop, openStory, openTip, closeTip, okTip, playCard, tipDue, resetMenus, resetWorld, rngDraws, sceneNext, scenePageCount, scenePages, sceneSkip, seedRandom, selectWorld, setLastReward, setMode, setShopTab, shopAfterWin, showBanner, showCard, startGame, tapWorldTab, toHome, toMap } from "./flow.js";
 import { errorLog, reportError } from "./errors.js";
 import { glRestored } from "./lifecycle.js";
 import { audioContext, audioDebug, clickSound } from "./sound.js";
@@ -127,8 +127,8 @@ export function installDebug() {
     // SPEC-048 AC 9: the frame recorder (recordFrames(true) starts it, false stops it; frameLog = the frames: { n, screen, target, held, late, missing }) and the pictures of the screen now
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
-    get online() { return { ...netInfo(), view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, tab: ui.online.tab, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
-    onlineFrames, onlineTick, sendOnline: send,
+    get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, tab: ui.online.tab, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
+    onlineFrames, onlineTick, sendOnline: send, myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,

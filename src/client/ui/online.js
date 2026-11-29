@@ -11,8 +11,9 @@ import { canHost } from "../entitlement.js";
 import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
+import { CFG } from "../../core/config.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
-import { ctx, PHONE, UW } from "../screen.js";
+import { ctx, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
 import { drawHostMap, hostMapGeom, textRows } from "./online-map.js";
@@ -27,6 +28,25 @@ const c = n => (PHONE ? cpx(n) : n);
 const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
 const minHint = () => (PHONE ? minPx("hint") : O().minHintDesk);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
 const st = () => ui.online;
+
+// SPEC-050 AC 7 (called by screens.js over the win screen of a friend while ui.onlineNext is set, online/play.js): the card "{name} started the next level!", the countdown ("Joining in 5…") and the
+// buttons Join (goes in now) and Leave (leaves the room). The win screen below is dimmed and not pressable (the caller empties the buttons)
+export function drawNextStarted() {
+  const n = ui.onlineNext, K = O().nextCard;
+  if (!n) return;
+  const w = Math.min(UW - 2 * c(K.margin), c(PHONE ? K.phoneW : K.w)), pad = c(K.pad), g = c(K.gap), B = c(PHONE ? K.phoneBtn : K.btn);
+  const tSize = c(PHONE ? K.phoneText : K.text), cSize = c(PHONE ? K.phoneCount : K.count), textH = 2 * tSize * 1.2, countH = cSize * 1.3;
+  const h = pad + textH + g + countH + g + B + pad, x = UW / 2 - w / 2, y = UH / 2 - h / 2;
+  ctx.fillStyle = M().dim; ctx.fillRect(0, 0, UW, UH);
+  rr(x, y, w, h, c(K.r)); fillStroke(O().card, c(O().cardLine), M().ink);
+  textRows("online:next", L().nextStarted(lobby.ownerName()), x + pad, y + pad, w - 2 * pad, textH, tSize, 900, O().ink);
+  const left = Math.max(1, Math.ceil(CFG.ONLINE.JOIN_COUNTDOWN - (performance.now() - n.at) / 1000)), cy = y + pad + textH + g;
+  const sz = fitText(L().joinIn(left), x + w / 2, cy + countH / 2, cSize, w - 2 * pad, "center", O().soft, 800, minMain());
+  rect("online:next:count", x + pad, cy, w - 2 * pad, countH, L().joinIn(left), { size: sz });
+  const by = cy + countH + g, bw = (w - 2 * pad - g) / 2;
+  mk("online:next:join", x + pad, by, bw, B, L().joinNow, M().ok, n.join, { main: true });
+  mk("online:next:leave", x + pad + bw + g, by, bw, B, L().leaveRoom, M().back, n.leave);
+}
 
 // ---------- what the screen is showing ----------
 export function onlineView() {

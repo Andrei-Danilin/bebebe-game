@@ -141,6 +141,14 @@ export function showCard(id, text, buttons = [], onTap = null) {
   return el;
 }
 export function hideCard(id) { const el = document.getElementById(id); if (el) el.remove(); }
+// SPEC-050 AC 8: Escape, pad B (input.js) and the system Back (back.js) on an open card press its [data-back] button ("No", "Later"…) — one place instead of a branch per card; false when no open card has one
+// (the Oops card has none and stays). A card marks its way out with `el.querySelector("button").dataset.back = "1"`
+export function cardCancel() {
+  const b = /** @type {HTMLElement | null} */ (document.querySelector(".bb-card [data-back]"));
+  if (!b) return false;
+  b.click();
+  return true;
+}
 
 // a start that cannot go on (kind: "noWebGL" | "startFailed"): logged, and the loading screen says it (index.html)
 export function failStart(kind, err) {

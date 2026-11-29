@@ -58,7 +58,8 @@ export function setLastReward(v) { return (lastReward = v); }
 export const canKitNow = l => mode === "play" && canUseKit(l);
 // the Little Ones THIS DEVICE plays (SPEC-013 H3): online, his one hero (the view game's slot — the other kids are drawn from the Room); otherwise the first G.players kids. The buttons, badges
 // and hints of the HUD read the kid they are for from here — never littles[0]
-export const myHeroes = () => (ui.onlinePlay && ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : G.littles.slice(0, G.players));
+// SPEC-050 AC 8: online with no hero of this device on screen (the result screen: onlineSlot is -1 while onlinePlay is still true) — none, not the first G.players kids of the menus' showcase game
+export const myHeroes = () => (ui.onlinePlay ? (ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : []) : G.littles.slice(0, G.players));
 // the charges of the glove a kid holds: online each kid's own count (the Room's, in the snapshot), else the save's
 export const gloveLeft = (l, g) => (ui.onlinePlay ? l.gloveCharges : progress.inv[g]);
 // SPEC-012 AC 3: the 💋 / 🩹 keys and buttons press the player's input slot; the next step fires them (at its start)
