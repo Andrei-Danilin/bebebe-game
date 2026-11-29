@@ -5,6 +5,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { CFG } from "../../src/core/config.js";
@@ -122,10 +123,10 @@ test("AC 6: GET /metrics is open in dev and staging (METRICS_OPEN 1), closed in 
   for (const v of [toml.vars, toml.env.staging.vars, toml.env.production.vars]) assert.equal(v.METRICS_KEY, undefined, "METRICS_KEY is a secret (wrangler secret put), never a var");
 });
 
-test("AC 3: CFG.ONLINE.SERVERS.staging / prod are the wss://…/ws addresses of the two Workers; the site address is one place", async () => {
+test("AC 3: CFG.ONLINE.SERVERS.staging / prod are the wss:// bases (no path) of the two Workers; the site address is one place", async () => {
   const { staging, prod, local } = CFG.ONLINE.SERVERS;
-  assert.equal(staging, "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws");
-  assert.equal(prod, "wss://bebebe-online.bebebe-atrapar.workers.dev/ws");
+  assert.equal(staging, "wss://bebebe-online-staging.bebebe-atrapar.workers.dev");   // SPEC-059: no /ws — the client adds /rooms and /ws itself
+  assert.equal(prod, "wss://bebebe-online.bebebe-atrapar.workers.dev");
   assert.equal(local, "ws://localhost:8787");
   assert.equal(new URL(staging).hostname, `${ENVS.staging}.bebebe-atrapar.workers.dev`, "the Worker name of wrangler.toml is the host");
   assert.equal(new URL(prod).hostname, `${ENVS.production}.bebebe-atrapar.workers.dev`);
@@ -168,11 +169,49 @@ test("AC 1: the production Worker refuses a page on localhost and answers the si
 
 test("AC 2: the deploy smoke (scripts/online-smoke.js) plays one short room against the Worker and is green; a wrong address or protocol fails", async () => {
   const { smoke } = require("../../scripts/online-smoke.js");
-  const ok = await smoke({ url: staging.ws + "/ws", seconds: 4, protocol: PROTOCOL });
+  const ok = await smoke({ url: staging.ws, seconds: 4, protocol: PROTOCOL });   // SPEC-059: the server base, as CFG.ONLINE.SERVERS holds it
   assert.deepEqual(ok.problems, []);
   assert.match(ok.lines.join("\n"), /\/health ok[\s\S]*room played: 2 kids/);
-  const wrongProtocol = await smoke({ url: staging.ws + "/ws", seconds: 1, protocol: PROTOCOL + 1, healthWaitMs: 0 });
+  const wrongProtocol = await smoke({ url: staging.ws, seconds: 1, protocol: PROTOCOL + 1, healthWaitMs: 0 });
   assert.match(wrongProtocol.problems.join(), /\/health protocol 1, this checkout speaks 2/);
-  const gone = await smoke({ url: "ws://127.0.0.1:1/ws", seconds: 1, healthWaitMs: 0 });
+  const gone = await smoke({ url: "ws://127.0.0.1:1", seconds: 1, healthWaitMs: 0 });
   assert.match(gone.problems.join(), /GET \/health failed/);
+});
+
+test("SPEC-059 AC 5: the smoke still takes an old address that ends in /ws (the same room is played)", async () => {
+  const { smoke } = require("../../scripts/online-smoke.js");
+  const ok = await smoke({ url: staging.ws + "/ws", seconds: 2, protocol: PROTOCOL });
+  assert.deepEqual(ok.problems, []);
+});
+
+test("SPEC-059 AC 5: the smoke makes its room with the client's own URLs: a server whose /rooms is a 404 (what the live site saw as /ws/rooms) fails it with the URL and the status", async () => {
+  const { smoke } = require("../../scripts/online-smoke.js");
+  const seen = [];
+  const fake = createServer((req, res) => {
+    seen.push(`${req.method} ${req.url}`);
+    res.setHeader("Content-Type", "application/json");
+    if (req.url === "/health") res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: null }));
+    else { res.statusCode = 404; res.end(JSON.stringify({ error: "notFound" })); }   // the Worker's answer to any other path, /ws/rooms included
+  });
+  await new Promise(r => fake.listen(0, "127.0.0.1", r));
+  try {
+    const base = `ws://127.0.0.1:${fake.address().port}`;
+    const r = await smoke({ url: base, seconds: 1, protocol: PROTOCOL, healthWaitMs: 0 });
+    assert.match(r.problems.join(" "), /POST http:\/\/127\.0\.0\.1:\d+\/rooms → 404/);
+    assert.deepEqual(seen, ["GET /health", "POST /rooms"], "the room is asked for at <base>/rooms, never under /ws/");
+  } finally { await new Promise(r => fake.close(r)); }
+});
+
+test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live site's exact origin with the allow-origin header (the browser's CORS check), and a preflight too", async () => {
+  const origin = "https://play.bebebe-atrapar.workers.dev";
+  assert.equal(origin, SITE_ORIGIN, "the live site (CFG.ONLINE.SHARE_BASE) is that origin");
+  const r = await fetch(production.http + "/rooms?_ip=10.0.0.59", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full" }) });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("access-control-allow-origin"), origin);
+  assert.match((await r.json()).code, /^[A-Z0-9]{5}$/);
+  const pre = await fetch(production.http + "/rooms", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" } });
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("access-control-allow-origin"), origin);
+  assert.match(pre.headers.get("access-control-allow-methods"), /POST/);
+  assert.match(pre.headers.get("access-control-allow-headers") || "", /content-type/i);
 });

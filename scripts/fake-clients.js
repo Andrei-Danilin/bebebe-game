@@ -2,6 +2,8 @@
 // the level, then every client walks (a new direction every second or two, now and then a 💋) and answers nothing else — against a URL (default: `npm run online:dev`).
 // It is the load generator SPEC-014 uses (Node only, no dependency: Node's own WebSocket and fetch).
 //   node scripts/fake-clients.js [--rooms N] [--clients M] [--seconds S] [--url ws://host:port] [--spread-ips]
+// --url is the server BASE (wss://host, no path; a trailing /ws is tolerated): the URLs of POST /rooms and the socket come from serverUrls of src/core/deploy.js, the helper the real client
+// (src/client/online/net.js) uses (SPEC-059: this tool used to strip a /ws the client could not, so a wrong address passed here and failed in the game).
 // Prints: messages per second (sent / received, per client), snapshots per second and their bytes, the round trip time of a ping (p50 / p95) and the errors; exit 1 on any error.
 // --spread-ips gives each room its own fake address (?_ip=…): only a test server (TEST_HOOKS=1, wrangler dev --var TEST_HOOKS:1) honours it; without it every room comes from this
 // machine's one address and the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN) apply — as they will to a real load test from one machine.
@@ -9,6 +11,8 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (the Room refuses another: updateRequired)
 // the protocol this checkout speaks (CFG.ONLINE.PROTOCOL): the Room refuses a hello of one it does not serve (SPEC-014 review fix: it was a literal 1)
+// the real client's URL builder (src/core/deploy.js serverUrls: ESM, so loaded with import())
+const urlsOf = base => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));
 const loadProtocol = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG.ONLINE.PROTOCOL);
 const DEFAULTS = { rooms: 1, clients: 2, seconds: 10, url: "ws://localhost:8787", spreadIps: false };
 const INPUT_HZ = 30, STEP_MS = Math.round(1000 / INPUT_HZ);   // an input message every 33 ms: 2 game steps (CFG.ONLINE.INPUT_STEPS) each
@@ -18,9 +22,11 @@ const percentile = (list, p) => (list.length ? [...list].sort((a, b) => a - b)[M
 // a small deterministic generator, so a run walks the same way twice
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-async function createRoom(http, ip) {
-  const res = await fetch(`${http}/rooms${ip ? `?_ip=${ip}` : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full" }) });
-  if (!res.ok) throw new Error(`POST /rooms ${res.status}`);
+/** POST <base>/rooms → { code, ownerKey }; `base` is the server base (CFG.ONLINE.SERVERS form) */
+async function createRoom(base, ip) {
+  const { rooms } = await urlsOf(base);
+  const res = await fetch(`${rooms}${ip ? `?_ip=${ip}` : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full" }) });
+  if (!res.ok) throw new Error(`POST ${rooms} → ${res.status}`);
   return res.json();
 }
 
@@ -28,9 +34,10 @@ class Client {
   constructor(opts, stats, room, index, ownerKey, rand) {
     Object.assign(this, { opts, stats, room, index, ownerKey, rand, seq: 0, dir: [0, 0], dirUntil: 0, ws: null, playing: false, done: false });
   }
-  open(code, ip) {
+  async open(code, ip) {
+    const { ws: wsUrl } = await urlsOf(this.opts.url);
     return new Promise((resolve, reject) => {
-      const ws = this.ws = new WebSocket(`${this.opts.url}/ws?room=${code}${ip ? `&_ip=${ip}` : ""}`);
+      const ws = this.ws = new WebSocket(`${wsUrl}${code}${ip ? `&_ip=${ip}` : ""}`);
       ws.onopen = () => this.send({ type: "hello", protocol: this.opts.protocol, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
       ws.onerror = () => reject(new Error("socket error"));
       ws.onmessage = e => { this.stats.received++; this.stats.bytes += String(e.data).length; this.onMessage(JSON.parse(e.data), String(e.data).length, resolve); };
@@ -89,13 +96,12 @@ class Client {
 async function run(options = {}) {
   const opts = { ...DEFAULTS, ...options };
   opts.protocol ??= await loadProtocol();
-  const http = opts.url.replace(/^ws/, "http");
   const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const all = [], started = [];
   for (let r = 0; r < opts.rooms; r++) {
     const ip = opts.spreadIps ? `10.99.${r >> 8}.${r & 255}` : "";
     let made;
-    try { made = await createRoom(http, ip); } catch (e) { stats.errors.push(`room ${r}: ${e.message}`); continue; }
+    try { made = await createRoom(opts.url, ip); } catch (e) { stats.errors.push(`room ${r}: ${e.message}`); continue; }
     const clients = Array.from({ length: opts.clients }, (_, i) => new Client(opts, stats, r, i, i === 0 ? made.ownerKey : null, rng(1000 * r + i + 1)));
     all.push(...clients);
     try { await Promise.all(clients.map((c, i) => new Promise(resolve => setTimeout(resolve, i * 40)).then(() => c.open(made.code, ip)))); }   // the owner first, the others a moment later

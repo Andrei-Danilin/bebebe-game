@@ -1,14 +1,18 @@
 // SPEC-014 AC 2: the smoke of a deployed online server (the release train runs it after `wrangler deploy --env staging`, and again after production):
-//   node scripts/online-smoke.js --env staging|prod        (the address is CFG.ONLINE.SERVERS[env]; `--url wss://…` names another)
+//   node scripts/online-smoke.js --env staging|prod        (the address is CFG.ONLINE.SERVERS[env], the server base without a path; `--url wss://host` names another, a trailing /ws is tolerated)
 // 1. GET /health → { ok: true, protocol, core, sha } with this checkout's CFG.ONLINE.PROTOCOL and CORE_BUILD, and (--sha <commit>) the commit the train just deployed (an old server, a wrong Worker or a deploy that
 //    did not take fails here);
-// 2. scripts/fake-clients.js plays one short room against it: two kids join, the owner starts a level, snapshots flow, pings come back, no
+// 2. scripts/fake-clients.js plays one short room against it — the room is made with POST <base>/rooms and joined over <base>/ws?room=, both URLs built by serverUrls of src/core/deploy.js, the helper the
+//    real client uses (SPEC-059: this smoke used to strip a /ws the client could not, and passed while the site called /ws/rooms): two kids join, the owner starts a level, snapshots flow, pings come back, no
 //    error and no `updateRequired` (the Room and this checkout agree on CORE_BUILD). A level lasts minutes, so the room is played for `--seconds` (8)
 //    and then left — the room's own close is covered by the Node tests (tests/online/).
 // Exit 0 = healthy. Prints one line per check; never an IP, a name or a token (it knows none). Needs Node 22+ (WebSocket, fetch) and nothing else.
 const path = require("path");
 const { serverUrl } = require("./site-url.js");
 const { run } = require("./fake-clients.js");
+const { pathToFileURL } = require("url");
+// the real client's URL builder (src/core/deploy.js, SPEC-059)
+const serverUrls = base => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));
 
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 
@@ -37,12 +41,11 @@ async function waitHealth({ http, protocol, core, sha, waitMs = 60_000, everyMs 
 /** → { problems: string[], lines: string[] } */
 async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause }) {
   const problems = [], lines = [];
-  const http = url.replace(/^ws/, "http").replace(/\/ws$/, "");
+  const base = (await serverUrls(url)).base, http = base.replace(/^ws/, "http");   // /health is on the same host
   const h = await waitHealth({ http, protocol, core, sha, waitMs: healthWaitMs, everyMs: healthEveryMs, fetchImpl, sleep });
   if (h.problem) problems.push(h.problem);
   else lines.push(`/health ok (protocol ${h.body.protocol}, core ${h.body.core}${h.body.sha ? `, commit ${h.body.sha.slice(0, 7)}` : ""})`);
   if (problems.length) return { problems, lines };
-  const base = url.replace(/\/ws$/, "");   // fake-clients appends /ws itself
   const r = await run({ rooms, clients, seconds, url: base });
   if (r.errors.length) problems.push(...r.errors);
   if (r.rooms !== rooms) problems.push(`${r.rooms} of ${rooms} rooms were made`);
@@ -58,7 +61,7 @@ if (require.main === module) {
   (async () => {
     const env = arg("--env");
     const url = arg("--url") || (env ? await serverUrl(env) : null);
-    if (!url) { console.error("usage: node scripts/online-smoke.js --env staging|prod  (or --url wss://host/ws)"); process.exit(2); }
+    if (!url) { console.error("usage: node scripts/online-smoke.js --env staging|prod  (or --url wss://host)"); process.exit(2); }
     const { CFG } = await import("../src/core/config.js");
     const seconds = Number(arg("--seconds") || 8);
     console.log(`online smoke: ${url}`);

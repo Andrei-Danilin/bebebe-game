@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "0f9b377b12";
+const SRC_HASH = "108b58ff9d";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -45,7 +45,7 @@ const PRECACHE_SRC = [
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=552d13b7cf",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
-  "./src/client/online/net.js?v=b35fa20d66", "./src/client/online/play.js?v=a4fa012684",
+  "./src/client/online/net.js?v=c1ca2aa291", "./src/client/online/play.js?v=a4fa012684",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
@@ -80,7 +80,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",
   "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=37be083525",
-  "./src/core/config.js?v=4ebe9f7a1b", "./src/core/deploy.js?v=14f3cc6654", "./src/core/difficulty.js?v=72aff2bd1e",
+  "./src/core/config.js?v=4ebe9f7a1b", "./src/core/deploy.js?v=bcebae3d2e", "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js?v=e3d6023dec", "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
   "./src/core/index.js?v=e1bd52c167", "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",

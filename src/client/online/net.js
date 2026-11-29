@@ -4,6 +4,7 @@
 // (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
 import { CORE_BUILD } from "../../core/build.js";
 import { CFG } from "../../core/config.js";
+import { serverUrls } from "../../core/deploy.js";
 import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
 import { entitlement, helloFields } from "../entitlement.js";
@@ -38,6 +39,7 @@ let welcomed = false;   // this connection got its welcome (the hello was accept
 let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
 // ---------- which server ----------
+export { serverUrls };   // SPEC-059: the one builder of /rooms and /ws?room= from a server base (src/core/deploy.js; a Node test and the release smoke use it too)
 // ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod before SPEC-014
 // fills it) means "not available yet": the screen says so and nothing connects
 export function serverChoice(search = location.search, loc = location) {
@@ -46,7 +48,7 @@ export function serverChoice(search = location.search, loc = location) {
   // tests (window.__bbOnlineUrl, set by an init script like __bbSeed): the address of the local wrangler they started, in place of CFG.ONLINE.SERVERS.local
   const forced = name === "local" && typeof window !== "undefined" && typeof window.__bbOnlineUrl === "string" ? window.__bbOnlineUrl : "";
   const url = forced || CFG.ONLINE.SERVERS[name] || "";
-  return { name, url, http: url.replace(/^ws/, "http") };
+  return { name, url: serverUrls(url).base };   // the base (ws:// or wss://, no path); the URLs of /rooms and /ws come from serverUrls
 }
 
 // ---------- what the hello and the lobby messages carry ----------
@@ -125,7 +127,7 @@ function open(code) {
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let sock;
-  try { sock = new WebSocket(`${srv.url}/ws?room=${code}`); } catch (e) { fail("unreachable"); return; }
+  try { sock = new WebSocket(serverUrls(srv.url).ws + code); } catch (e) { fail("unreachable"); return; }
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
@@ -175,7 +177,7 @@ export async function createRoom() {
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let res;
-  try { res = await fetch(`${srv.http}/rooms`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField() }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
+  try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField() }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
   catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game

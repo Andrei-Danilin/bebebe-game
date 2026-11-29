@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, LANGS, storedSave, reloadGame, step, textFloor } = require("./helpers");
+const { openGame, frames, ROOT, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor } = require("./helpers");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
 const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
@@ -229,12 +229,14 @@ test.describe("the server is down, not there yet, or too old", () => {
       return {
         site: net.serverChoice("", site), staging: net.serverChoice("?server=staging", site), prod: net.serverChoice("?server=prod", dev), local: net.serverChoice("", dev), app: net.serverChoice("", app),
         links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L(C.SHARE_BASE + "?server=staging")),
-        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE, pagesOrigin: C.ORIGINS[0]
+        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE, pagesOrigin: C.ORIGINS[0],
+        urls: { rooms: net.serverUrls(net.serverChoice("", site).url).rooms, ws: net.serverUrls(net.serverChoice("", site).url).ws, stagingRooms: net.serverUrls(net.serverChoice("?server=staging", site).url).rooms }
       };
     });
-    expect(r.site).toMatchObject({ name: "prod", url: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" });
-    expect(r.staging).toMatchObject({ name: "staging", url: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws" });
+    expect(r.site).toMatchObject({ name: "prod", url: "wss://bebebe-online.bebebe-atrapar.workers.dev" });   // SPEC-059: the base, no /ws
+    expect(r.staging).toMatchObject({ name: "staging", url: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev" });
     expect(r.prod.name).toBe("prod");
+    expect(r.urls, "SPEC-059: the client calls <base>/rooms and <base>/ws?room= — never /ws/rooms").toEqual({ rooms: "https://bebebe-online.bebebe-atrapar.workers.dev/rooms", ws: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws?room=", stagingRooms: "https://bebebe-online-staging.bebebe-atrapar.workers.dev/rooms" });
     expect(r.local.name).toBe("local");
     expect(r.app.name, "an installed app uses prod").toBe("prod");
     expect(r.base, "the site's address (src/core/deploy.js) is an https address with a trailing slash").toMatch(/^https:\/\/[^/]+\/$/);
@@ -1814,5 +1816,15 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
     expect(await hudText(page, "online:error")).toBe("There is no room with this code");
     await click(page, "online:back");
     expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+  });
+
+  // SPEC-059 AC 4: the release train's live smoke makes a room with the real client: Online → Create → the lobby with its code → Leave. Here against the local Worker (the live site uses prod and needs no address);
+  // the smoke's other steps (menu, practice level, offline reload) run on this checkout's own server. A site whose client calls a wrong path fails it with "POST …/rooms → 404"
+  test("SPEC-059 AC 4: scripts/live-smoke.js creates a room through the Online screen and leaves it", async () => {
+    test.setTimeout(240_000);
+    const { smokeSite } = require("../scripts/live-smoke");
+    const r = await smokeSite({ url: HTTP_BASE, onlineUrl: server.ws });
+    expect(r.problems).toEqual([]);
+    expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a room is created: the lobby shows its code, and leaving closes it \(POST http:\/\/127\.0\.0\.1:\d+\/rooms → 200\)[\s\S]*a practice level starts/);
   });
 });

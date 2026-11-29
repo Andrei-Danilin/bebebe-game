@@ -89,7 +89,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 ## The release train, the server and the rollback (SPEC-014)
 
 **What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it, build the site, then — only when production does not already run this commit's server code — deploy the
-server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL. The smoke plays **8 seconds of a
+server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL (the menu, **a room created through the Online screen and left again** (SPEC-059: a site whose client cannot reach its server is a red release), a practice level, the offline second load). The smoke plays **8 seconds of a
 room, not a whole level** (a level takes minutes; the Room's end of level is covered by the Node tests). "Does the server need a deploy" is decided from **what production runs**, not from the diff of the last push:
 `scripts/release-scope.js` reads `GET /health` of production — `core` (CORE_BUILD), `protocol`, `sha` (the commit `wrangler deploy --var SERVER_SHA:<sha>` gave it) — and deploys when production is unreachable, runs
 another core or protocol, does not say its commit, or when `online/**`, `src/core/**` (`deploy.js` too) or `src/i18n.js` changed since that commit. A red build never pushes the server (`staging` waits for `build`),

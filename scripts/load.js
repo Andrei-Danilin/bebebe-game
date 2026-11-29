@@ -1,5 +1,5 @@
 // SPEC-014 AC 7: the load test of the online server — N rooms × M fake kids (scripts/fake-clients.js's Client) against a deployed server (staging) or a local `wrangler dev`.
-//   npm run load -- --url wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws --rooms 50 --players 5 --minutes 5 [--workers 5] [--out reports/load-staging.json] [--pace-ms N] [--spread-ips]
+//   npm run load -- --url wss://bebebe-online-staging.bebebe-atrapar.workers.dev --rooms 50 --players 5 --minutes 5 [--workers 5] [--out reports/load-staging.json] [--pace-ms N] [--spread-ips]
 // Phases: (1) every room is made and filled, one after the other, paced under the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN: from one machine a real server lets
 // 4 rooms of 5 kids in per minute; --spread-ips gives each room its own fake address on a test server instead); (2) all owners start their level at once; (3) the level is played for
 // --minutes (--seconds for short runs); (4) the summary. Only the play window is measured:
@@ -25,7 +25,7 @@ const round = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v
 const pct = (list, p, d = 0) => (list.length ? round(percentile(list, p), d) : null);
 const loadConfig = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG);
 
-// "wss://host/ws", "wss://host" or "ws://127.0.0.1:8787" → { base: "wss://host" (what fake-clients wants: it adds /ws), http: "https://host" }
+// "wss://host" or "ws://127.0.0.1:8787" (the CFG.ONLINE.SERVERS form; a trailing /ws or / is tolerated, as serverUrls of src/core/deploy.js does) → { base: "wss://host" (what fake-clients wants: it builds /rooms and /ws with serverUrls), http: "https://host" (/metrics)}
 function addresses(url) {
   const base = String(url).replace(/\/+$/, "").replace(/\/ws$/, "");
   return { base, http: base.replace(/^ws/, "http") };
@@ -49,7 +49,7 @@ function paceFor(players, cfg, spreadIps) {
  */
 async function measure(o) {
   const CFG = await loadConfig();
-  const { base, http } = addresses(o.url);
+  const { base } = addresses(o.url);
   const snapEvery = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));
   const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const clientOpts = { url: base, pingMs: o.pingMs, snapEvery, protocol: CFG.ONLINE.PROTOCOL };
@@ -61,7 +61,7 @@ async function measure(o) {
     next = performance.now() + o.paceMs;
     const g = o.roomOffset + r, ip = o.spreadIps ? `10.98.${g >> 8}.${g & 255}` : "";
     let made;
-    try { made = await createRoom(http, ip); } catch (e) { failures.push(`room ${g}: ${e.message}`); continue; }
+    try { made = await createRoom(base, ip); } catch (e) { failures.push(`room ${g}: ${e.message}`); continue; }
     const clients = Array.from({ length: o.players }, (_, i) => new Client(clientOpts, stats, g, i, i === 0 ? made.ownerKey : null, rng(1000 * g + i + 1)));
     let joined = 0;
     for (let i = 0; i < clients.length; i++) {
@@ -187,7 +187,7 @@ function parseArgs(argv) {
     else if (a === "--spread-ips") out.spreadIps = true;
     else throw new Error(`unknown option ${a} (use --url wss://… --rooms N --players M --minutes T [--seconds S] [--workers N] [--out file] [--pace-ms N] [--spread-ips])`);
   }
-  if (!out.url) throw new Error("--url is required (wss://host/ws, or ws://127.0.0.1:8787 for npm run online:dev)");
+  if (!out.url) throw new Error("--url is required (wss://host, or ws://127.0.0.1:8787 for npm run online:dev)");
   if (out.players > 5) throw new Error("a room holds at most 5 kids (CFG.ONLINE.MAX_LITTLES)");
   return out;
 }

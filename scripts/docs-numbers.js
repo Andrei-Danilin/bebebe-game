@@ -103,7 +103,7 @@ const cell = s => String(s).replace(/\|/g, "\\|");
 
 const lf = s => s.replace(/\r\n/g, "\n");
 // config.js merges the deployment settings of src/core/deploy.js into CFG (`...DEPLOY.ONLINE`, `DEPLOY.MOVE_MAX`): an object literal is evaluated with that table in scope
-const DEPLOY = new Function(fs.readFileSync(path.join(ROOT, "src", "core", "deploy.js"), "utf8").replace("export const DEPLOY =", "const DEPLOY =") + "\nreturn DEPLOY;")();
+const DEPLOY = new Function(fs.readFileSync(path.join(ROOT, "src", "core", "deploy.js"), "utf8").replace("export const DEPLOY =", "const DEPLOY =").replace("export function serverUrls", "function serverUrls") + "\nreturn DEPLOY;")();
 const literal = text => new Function("DEPLOY", `return (${text});`)(DEPLOY);
 function rows(src, objects = OBJECTS) {
   src = lf(src);

@@ -7,14 +7,26 @@
 const SHARE_BASE = "https://play.bebebe-atrapar.workers.dev/";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
 
+/**
+ * SPEC-059: the one place that turns an online server's base into the URLs the client calls: { base, rooms: "<https base>/rooms", ws: "<wss base>/ws?room=" } (append the room code to ws).
+ * A base that ends in "/" or "/ws" (a wrong or old address) gives the same URLs instead of a 404; an empty base (no server) gives empty URLs. net.js uses it, and so do the release smoke and the tests.
+ * @param {string} base
+ */
+export function serverUrls(base) {
+  const b = String(base || "").trim().replace(/[/]+$/, "").replace(/[/]ws$/, "").replace(/[/]+$/, "").replace(/^http/, "ws");   // the ws(s):// form, whatever scheme came in
+  if (!b) return { base: "", rooms: "", ws: "" };
+  return { base: b, rooms: `${b.replace(/^ws/, "http")}/rooms`, ws: `${b}/ws?room=` };
+}
+
 export const DEPLOY = {
   ONLINE: {
     // SHARE_BASE — the site's address: a room link points to it (also from an app; on localhost: to localhost itself); ORIGINS — what the online server always accepts (the sites and the app origins;
     // `:*` in place of a port = any port); localhost is added per environment by ORIGINS_EXTRA of online/wrangler.toml (dev, staging: yes; production: no)
     SHARE_BASE,
     ORIGINS: [GITHUB_PAGES_ORIGIN, SHARE_BASE.replace(/[/]+$/, ""), "capacitor://localhost", "https://localhost"],
-    // SERVERS — the online servers (?server=local|staging|prod; the site and the apps use prod)
-    SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" },
+    // SERVERS — the online servers (?server=local|staging|prod; the site and the apps use prod): the BASE of each, scheme and host, no path (SPEC-059: the client adds /rooms and /ws itself,
+    // through serverUrls below — an address that ended in /ws made the live site call /ws/rooms, a 404)
+    SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev" },
     // PROTOCOL_HISTORY — the protocol versions in order, with the UTC day the server began to require each; PROTOCOL (config.js) is the last, and the one before is accepted for PROTOCOL_GRACE_DAYS
     // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. While the Room also requires the exact CORE_BUILD
     // (hello.core), a change of the core or of the texts refuses older clients whatever the protocol: the grace matters once the Room can serve the previous core (BACKLOG)

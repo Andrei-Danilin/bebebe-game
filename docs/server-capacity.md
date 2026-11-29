@@ -21,7 +21,7 @@ How many rooms the online server (`online/`, Cloudflare Durable Objects) carries
 
 ## How it was measured
 
-`npm run load -- --url wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws --rooms 50 --players 5 --minutes 1 --workers 10` (`scripts/load.js`, tested in `tests/online/load.test.mjs`;
+`npm run load -- --url wss://bebebe-online-staging.bebebe-atrapar.workers.dev --rooms 50 --players 5 --minutes 1 --workers 10` (`scripts/load.js`, tested in `tests/online/load.test.mjs`;
 the fake kids are those of `scripts/fake-clients.js`: they join, pick a name and a look, the owner starts the level, then each sends the stick and a 💋 now and then, 30 messages a second, like the game).
 
 1. Every room is made and filled one after the other. **A real server limits one address to 5 rooms and 20 joins a minute** (`CFG.ONLINE.ROOMS_PER_IP_MIN`, `JOINS_PER_IP_MIN`), so one machine can
