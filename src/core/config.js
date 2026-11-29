@@ -237,9 +237,13 @@ export const CFG = {
   // MAX_MSG_RATE — сообщений в секунду, больше — сокет закрывается; REJOIN_TIME — сек, пока место ждёт вернувшегося по токену; EMPTY_ROOM_TTL / IDLE_ROOM_TTL — сек до
   // закрытия комнаты без людей / лобби без действий; ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN — комнат и входов в минуту с одного адреса; SLOW_STEP_MS — шаг игры дольше этого (мс) считается в метрике; NAME_PARTS — сколько слов в каждом из двух списков имён (прилагательные и животные: I18N.onlineAdj / onlineAnimal); INPUT_STEPS — шагов игры в одном сообщении input; TELEPORT_PX — поправка своего героя больше этого — прыжок (сервер переставил его: спасение, старт), меньше — гасится плавно со скоростью CORRECT_RATE (1/сек); ORIGINS — откуда сервер
   // принимает запросы всегда (* вместо порта — любой; SPEC-014: общий список — сайты игры и приложения; localhost добавляют среды dev и staging в ORIGINS_EXTRA своего wrangler.toml, prod — ничего);
+  // QUICK_DROP — сек: слот, который отпал раньше (и не успел поиграть), освобождается сразу, а не ждёт REJOIN_TIME (пять быстрых входов-выходов не занимают комнату; SPEC-014);
+  // PROTOCOL_HISTORY — версии протокола по порядку с днём (UTC), когда сервер начал их требовать; PROTOCOL — последняя, а ПРЕДЫДУЩУЮ сервер принимает ещё PROTOCOL_GRACE_DAYS дней после дня
+  // следующей (SPEC-014 AC 8: приложения из магазинов обновляются медленно), потом updateRequired; чтобы поднять протокол: PROTOCOL + 1 и новая запись с сегодняшним днём;
   // SERVERS — адреса серверов (?server=local|staging|prod; сайт и приложения — prod); SHARE_BASE — адрес сайта: ссылка на комнату ведёт на него (из приложения тоже; на localhost — на сам localhost)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
-    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250,
+    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, QUICK_DROP: 5, PROTOCOL_GRACE_DAYS: 30,
+    PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }],
     ORIGINS: ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "capacitor://localhost", "https://localhost"],
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" },
     SHARE_BASE: "https://play.bebebe-atrapar.workers.dev/" },

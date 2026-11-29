@@ -6,6 +6,18 @@ import { validShare } from "../../src/core/online-reward.js";
 import { HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
 
 export const PROTOCOL = CFG.ONLINE.PROTOCOL;   // defined once, in CFG.ONLINE (the client reads the same number)
+/**
+ * SPEC-014 AC 8: is a client of this protocol version served? The current one always; the PREVIOUS one (the entry before the last of CFG.ONLINE.PROTOCOL_HISTORY) for
+ * PROTOCOL_GRACE_DAYS after the day the current one began (app-store users update slowly); every other number is "updateRequired".
+ * @param {unknown} p @param {number} [now] ms @param {{ PROTOCOL: number, PROTOCOL_HISTORY: { protocol: number, since: string }[], PROTOCOL_GRACE_DAYS: number }} [cfg]
+ */
+export function acceptedProtocol(p, now = Date.now(), cfg = CFG.ONLINE) {
+  if (typeof p !== "number") return false;
+  if (p === cfg.PROTOCOL) return true;
+  const h = cfg.PROTOCOL_HISTORY, last = h.length - 1;
+  if (last < 1 || h[last].protocol !== cfg.PROTOCOL || h[last - 1].protocol !== p) return false;
+  return now < Date.parse(h[last].since + "T00:00:00Z") + cfg.PROTOCOL_GRACE_DAYS * 86_400_000;
+}
 export const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
@@ -71,8 +83,8 @@ function worlds(v) {
 
 // one normaliser per client message type: (raw object) → the message's own fields, or undefined when refused. `type` is added by the caller
 const NORMALISE = {
-  hello(m) {
-    if (m.protocol !== PROTOCOL) return undefined;
+  hello(m, cfg, now) {
+    if (!acceptedProtocol(m.protocol, now, cfg)) return undefined;
     const clientVersion = typeof m.clientVersion === "string" && VERSION_RE.test(m.clientVersion) ? m.clientVersion : undefined;
     const platform = oneOf(m.platform, PLATFORMS), entitlement = oneOf(m.entitlement, ENTITLEMENTS);
     // token (a rejoin) and ownerKey (the creator's one-time key from POST /rooms) are optional, both random strings of the same shape
@@ -81,7 +93,7 @@ const NORMALISE = {
     // core: the fingerprint of the client's game core (core/build.js CORE_BUILD); a missing or different one is refused by the Room with updateRequired (it is not a malformed message)
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
     if ([clientVersion, platform, entitlement].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: PROTOCOL, clientVersion, platform, entitlement, core, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {
@@ -125,18 +137,18 @@ const bytes = text => new TextEncoder().encode(text).length;
 /**
  * Parse and validate one client text. `ok: true` → { msg } with `type` and only that type's fields; `ok: false` → { error } = the code of the
  * `error` message to answer ("tooBig", "badJson", "badMessage", "unknownType") or "updateRequired" (a hello of another protocol version).
- * @param {unknown} text @param {{ MAX_MSG: number }} [cfg]
+ * @param {unknown} text @param {any} [cfg] (CFG.ONLINE: MAX_MSG, the protocol history) @param {number} [now]
  * @returns {{ ok: true, msg: any } | { ok: false, error: string }}
  */
-export function parseClientMessage(text, cfg = CFG.ONLINE) {
+export function parseClientMessage(text, cfg = CFG.ONLINE, now = Date.now()) {
   if (typeof text !== "string") return { ok: false, error: "badMessage" };       // a binary frame is never part of protocol v1
   if (text.length > cfg.MAX_MSG || bytes(text) > cfg.MAX_MSG) return { ok: false, error: "tooBig" };
   let raw;
   try { raw = JSON.parse(text); } catch { return { ok: false, error: "badJson" }; }
   if (!plain(raw) || typeof raw.type !== "string") return { ok: false, error: "badMessage" };
   if (!Object.hasOwn(NORMALISE, raw.type)) return { ok: false, error: "unknownType" };
-  if (raw.type === "hello" && typeof raw.protocol === "number" && raw.protocol !== PROTOCOL) return { ok: false, error: "updateRequired" };
-  const fields = NORMALISE[raw.type](raw);
+  if (raw.type === "hello" && typeof raw.protocol === "number" && !acceptedProtocol(raw.protocol, now, cfg)) return { ok: false, error: "updateRequired" };
+  const fields = NORMALISE[raw.type](raw, cfg, now);
   return fields === undefined ? { ok: false, error: "badMessage" } : { ok: true, msg: { type: raw.type, ...fields } };
 }
 

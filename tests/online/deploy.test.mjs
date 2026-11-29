@@ -62,12 +62,12 @@ test("AC 1: wrangler.toml has the staging and production environments, each its 
 
 test("AC 1: each environment repeats the Durable Object bindings and the migrations (wrangler does not inherit them) — own namespaces", () => {
   const top = toml.durable_objects.bindings, migTop = toml.migrations;
-  assert.deepEqual(top.map(b => [b.name, b.class_name]), [["ROOM", "Room"], ["LIMITER", "Limiter"]]);
+  assert.deepEqual(top.map(b => [b.name, b.class_name]), [["ROOM", "Room"], ["LIMITER", "Limiter"], ["STATS", "Stats"]]);   // SPEC-014 AC 6: the Stats object behind /metrics
   for (const env of Object.keys(ENVS)) {
     const e = toml.env[env];
     assert.deepEqual(e.durable_objects.bindings, top, `${env}: ROOM and LIMITER bound as at the top level`);
     assert.deepEqual(e.migrations, migTop, `${env}: the same migrations (a fresh Worker applies v1)`);
-    assert.deepEqual(e.migrations[0].new_sqlite_classes, ["Room", "Limiter"], `${env}: SQLite-backed classes`);
+    assert.deepEqual(e.migrations.map(m => [m.tag, m.new_sqlite_classes]), [["v1", ["Room", "Limiter"]], ["v2", ["Stats"]]], `${env}: SQLite-backed classes; v2 adds Stats (a new migration, never an edit of v1)`);
     assert.equal(e.durable_objects.bindings.every(b => b.script_name === undefined), true, `${env}: the classes live in the environment's own Worker`);
   }
 });
@@ -89,6 +89,11 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   }
   assert.deepEqual(originsFor({}), [...base], "a missing ORIGINS_EXTRA adds nothing");
   assert.deepEqual(originsFor({ ORIGINS_EXTRA: " http://a.example , ,http://b.example:* " }), [...base, "http://a.example", "http://b.example:*"]);
+});
+
+test("AC 6: GET /metrics is open in dev and staging (METRICS_OPEN 1), closed in production (0: only the METRICS_KEY secret opens it); no secret in the file", () => {
+  assert.deepEqual([toml.vars.METRICS_OPEN, toml.env.staging.vars.METRICS_OPEN, toml.env.production.vars.METRICS_OPEN], ["1", "1", "0"]);
+  for (const v of [toml.vars, toml.env.staging.vars, toml.env.production.vars]) assert.equal(v.METRICS_KEY, undefined, "METRICS_KEY is a secret (wrangler secret put), never a var");
 });
 
 test("AC 3: CFG.ONLINE.SERVERS.staging / prod are the wss://…/ws addresses of the two Workers; the site address is one place", async () => {

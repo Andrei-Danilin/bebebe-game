@@ -249,7 +249,8 @@ function banner(spots) {
     const sz = fitText(text, r.x + r.w / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText : O().text - 2), r.w - c(10), "center", O().ink, 800, minMain());
     rect(id, r.x, r.y, r.w, r.h, text, { size: sz });
   };
-  if (net.status === "reconnecting" && spots.banner) pillAt(spots.banner, "📶 " + L().reconnecting, "online:banner", O().banner);
+  // SPEC-014 AC 4: a drop while this device is online is the server's (a deploy restarts the Rooms): "The server is updating, back in a moment" — only an offline device says plain "Reconnecting…"
+  if (net.status === "reconnecting" && spots.banner) pillAt(spots.banner, "📶 " + (navigator.onLine === false ? L().reconnecting : L().serverRestart), "online:banner", O().banner);
   const t = st().toast;
   if (net.status !== "reconnecting" && t && ui.T - t.t < O().toast && spots.toast) pillAt(spots.toast, t.text, "online:toast", O().banner);
 }

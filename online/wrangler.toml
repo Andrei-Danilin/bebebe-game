@@ -6,6 +6,9 @@
 # CLOUDFLARE_ACCOUNT_ID, a person passes it or logs in. Never put a token in this file.
 # ORIGINS_EXTRA (comma-separated, one entry like CFG.ONLINE.ORIGINS: `:*` in place of the port = any port) is what an environment accepts
 # on top of CFG.ONLINE.ORIGINS (the game's own sites and the app origins): the dev top level and staging add localhost, production adds nothing.
+# METRICS_OPEN = "1" (dev, staging) opens GET /metrics (counts only); in production it is "0" and the route answers only a request with the secret METRICS_KEY in the
+# X-Metrics-Key header (`wrangler secret put METRICS_KEY --env production`; 404 otherwise). SPEC-014 AC 5: the production Worker has Workers Logs OFF; staging has them on without the
+# per-request invocation logs (those hold the URL, and the URL holds the room code). The Worker's own log lines (online/src/log.js) are event names and numbers only.
 # IP_SALT (a secret, per environment: `wrangler secret put IP_SALT --env <name>`) is never in this file; without it a deployed Worker answers
 # `500 misconfigured` to /rooms and /ws (online/src/worker.js).
 # The top level is the dev server only. Its name is not a deployed Worker: a `wrangler deploy` without --env would create `bebebe-online-dev`
@@ -16,6 +19,7 @@ compatibility_date = "2026-10-01"
 
 [vars]
 ORIGINS_EXTRA = "http://localhost:*"
+METRICS_OPEN = "1"
 
 [[durable_objects.bindings]]
 name = "ROOM"
@@ -25,9 +29,17 @@ class_name = "Room"
 name = "LIMITER"
 class_name = "Limiter"
 
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room", "Limiter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]
 
 # ---------- staging: the Worker the release train deploys first and smoke-tests; also what `?server=staging` opens ----------
 [env.staging]
@@ -36,6 +48,13 @@ workers_dev = true
 
 [env.staging.vars]
 ORIGINS_EXTRA = "http://localhost:*"
+METRICS_OPEN = "1"
+
+[env.staging.observability]
+enabled = true
+
+[env.staging.observability.logs]
+invocation_logs = false
 
 [[env.staging.durable_objects.bindings]]
 name = "ROOM"
@@ -45,9 +64,17 @@ class_name = "Room"
 name = "LIMITER"
 class_name = "Limiter"
 
+[[env.staging.durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room", "Limiter"]
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]
 
 # ---------- production: what the live site and the apps connect to ----------
 [env.production]
@@ -56,6 +83,10 @@ workers_dev = true
 
 [env.production.vars]
 ORIGINS_EXTRA = ""
+METRICS_OPEN = "0"
+
+[env.production.observability]
+enabled = false
 
 [[env.production.durable_objects.bindings]]
 name = "ROOM"
@@ -65,6 +96,14 @@ class_name = "Room"
 name = "LIMITER"
 class_name = "Limiter"
 
+[[env.production.durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room", "Limiter"]
+
+[[env.production.migrations]]
+tag = "v2"
+new_sqlite_classes = ["Stats"]
