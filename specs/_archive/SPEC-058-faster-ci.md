@@ -1,6 +1,6 @@
 # SPEC-058 — Faster, cheaper CI: full suite once per spec, no second test of master
 
-Status: ready
+Status: done (merged by "Merge SPEC-058", see git log)
 Complexity: M
 Branch: SPEC-058-faster-ci
 Decided by:
