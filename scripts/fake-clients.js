@@ -5,7 +5,11 @@
 // Prints: messages per second (sent / received, per client), snapshots per second and their bytes, the round trip time of a ping (p50 / p95) and the errors; exit 1 on any error.
 // --spread-ips gives each room its own fake address (?_ip=…): only a test server (TEST_HOOKS=1, wrangler dev --var TEST_HOOKS:1) honours it; without it every room comes from this
 // machine's one address and the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN) apply — as they will to a real load test from one machine.
+const path = require("path");
+const { pathToFileURL } = require("url");
 const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (the Room refuses another: updateRequired)
+// the protocol this checkout speaks (CFG.ONLINE.PROTOCOL): the Room refuses a hello of one it does not serve (SPEC-014 review fix: it was a literal 1)
+const loadProtocol = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG.ONLINE.PROTOCOL);
 const DEFAULTS = { rooms: 1, clients: 2, seconds: 10, url: "ws://localhost:8787", spreadIps: false };
 const INPUT_HZ = 30, STEP_MS = Math.round(1000 / INPUT_HZ);   // an input message every 33 ms: 2 game steps (CFG.ONLINE.INPUT_STEPS) each
 const STEPS = 2;
@@ -27,10 +31,11 @@ class Client {
   open(code, ip) {
     return new Promise((resolve, reject) => {
       const ws = this.ws = new WebSocket(`${this.opts.url}/ws?room=${code}${ip ? `&_ip=${ip}` : ""}`);
-      ws.onopen = () => this.send({ type: "hello", protocol: 1, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
+      ws.onopen = () => this.send({ type: "hello", protocol: this.opts.protocol, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
       ws.onerror = () => reject(new Error("socket error"));
       ws.onmessage = e => { this.stats.received++; this.stats.bytes += String(e.data).length; this.onMessage(JSON.parse(e.data), String(e.data).length, resolve); };
-      ws.onclose = () => { if (!this.done) { this.stats.errors.push(`room ${this.room} client ${this.index}: closed`); this.stop(); } };
+      // a close before the welcome (updateRequired, a refusal) settles the join too: without it the run waited for nothing and Node exited silently (SPEC-014 smoke)
+      ws.onclose = () => { if (!this.done) { this.stats.errors.push(`room ${this.room} client ${this.index}: closed`); this.stop(); } reject(new Error("closed before the welcome")); };
     });
   }
   send(m) { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(m)); this.stats.sent++; } }
@@ -41,7 +46,7 @@ class Client {
       this.send({ type: "setLook", look: { hair: this.index % 8, hat: 1, jacket: this.index % 6, pants: 0 } });
       this.send({ type: "setGear", glove: "none", gloveCharges: 0, kisses: 3, kits: 1 });
       // the server echoes a whole number back: microseconds
-      this.pingTimer = setInterval(() => { this.send({ type: "ping", t: Math.round(performance.now() * 1000) }); }, 1000);
+      this.pingTimer = setInterval(() => { this.send({ type: "ping", t: Math.round(performance.now() * 1000) }); }, this.opts.pingMs || 1000);
       joined(this);
     } else if (m.type === "roomState") {
       this.state = m;
@@ -49,6 +54,13 @@ class Client {
       if (m.phase === "lobby" && this.playing) { this.playing = false; clearInterval(this.walkTimer); }
     } else if (m.type === "snapshot") {
       this.stats.snapshots++; this.stats.snapshotBytes.push(size);
+      // SPEC-014 AC 7: the gap between two snapshots of this client (nominal 1000 / SNAP_HZ ms; a late Room timer or a slow network makes it longer) and the snapshots that never came
+      // (the Room numbers them by game tick: SNAP_EVERY ticks apart, so a jump of more than that is a snapshot lost on the way or never sent)
+      const now = performance.now();
+      if (this.lastSnapAt) this.stats.snapshotGaps.push(now - this.lastSnapAt);
+      if (typeof m.tick === "number" && this.lastTick !== undefined) { const every = this.opts.snapEvery || 3, d = m.tick - this.lastTick; if (d > every && d % every === 0) this.stats.missedSnapshots += d / every - 1; }   // (the Room sends one every SNAP_EVERY = 3 ticks)
+      this.lastSnapAt = now; this.lastTick = typeof m.tick === "number" ? m.tick : this.lastTick;
+      if (typeof m.tick === "number") { this.tickFirst ??= { tick: m.tick, at: now }; this.tickLast = { tick: m.tick, at: now }; }   // the game ticks the Room has played between the first and the last snapshot: its step rate (60 a second when it keeps up)
       if (!this.stats.firstSnapshotAt) this.stats.firstSnapshotAt = performance.now();
     } else if (m.type === "pong") {
       if (typeof m.t === "number") this.stats.rtt.push(performance.now() - m.t / 1000);
@@ -76,8 +88,9 @@ class Client {
 /** run the load: resolves with the summary (see the header). opts as the CLI flags: rooms, clients, seconds, url, spreadIps */
 async function run(options = {}) {
   const opts = { ...DEFAULTS, ...options };
+  opts.protocol ??= await loadProtocol();
   const http = opts.url.replace(/^ws/, "http");
-  const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
+  const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const all = [], started = [];
   for (let r = 0; r < opts.rooms; r++) {
     const ip = opts.spreadIps ? `10.99.${r >> 8}.${r & 255}` : "";
@@ -97,11 +110,12 @@ async function run(options = {}) {
   const playedSeconds = stats.firstSnapshotAt ? (performance.now() - stats.firstSnapshotAt) / 1000 : (performance.now() - t0) / 1000;
   for (const c of all) c.stop();
   await new Promise(resolve => setTimeout(resolve, 100));
-  const n = Math.max(1, all.length), bytes = stats.snapshotBytes;
+  const n = Math.max(1, all.length), bytes = stats.snapshotBytes, gap = p => (percentile(stats.snapshotGaps, p) === null ? null : Math.round(percentile(stats.snapshotGaps, p)));
   return {
     rooms: started.length, clients: all.length, seconds: Number(playedSeconds.toFixed(1)),
     sentPerSecondPerClient: Number((stats.sent / n / playedSeconds).toFixed(1)), receivedPerSecondPerClient: Number((stats.received / n / playedSeconds).toFixed(1)),
     snapshotsPerSecondPerClient: Number((stats.snapshots / n / playedSeconds).toFixed(1)),
+    snapshotGapMs: { p50: gap(0.5), p95: gap(0.95), p99: gap(0.99), max: stats.snapshotGaps.length ? Math.round(Math.max(...stats.snapshotGaps)) : null }, missedSnapshots: stats.missedSnapshots,
     snapshotBytes: { mean: bytes.length ? Math.round(bytes.reduce((a, b) => a + b, 0) / bytes.length) : 0, max: bytes.length ? Math.max(...bytes) : 0 },
     megabytesReceived: Number((stats.bytes / 1e6).toFixed(2)),
     rttMs: { p50: percentile(stats.rtt, 0.5) === null ? null : Math.round(percentile(stats.rtt, 0.5)), p95: percentile(stats.rtt, 0.95) === null ? null : Math.round(percentile(stats.rtt, 0.95)), count: stats.rtt.length },
@@ -121,7 +135,7 @@ function args(argv) {
   return out;
 }
 
-module.exports = { run, args, DEFAULTS };
+module.exports = { run, args, DEFAULTS, Client, createRoom, rng, percentile };
 
 if (require.main === module) {
   let opts;

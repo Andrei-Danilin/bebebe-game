@@ -103,7 +103,7 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-54 | HIGH | Rules text: Dad "pushes you and breaks your leg", "limp home" — done (SPEC-033) | K4 | decision + later |
 | RR-55 | MEDIUM | SPEC-013 "Share" / `?room=` links would leave the app without a gate — done (SPEC-013: Share is behind the parents' gate, `?room=` opens the join only after the first-run screens; the app deep link and ignoring `?server=` in release builds come with the packaging) | K5 | BACKLOG |
 | RR-56 | MEDIUM | SPEC-013 sends a persistent `deviceId` — done (SPEC-013: no `deviceId`; a random per-session token in memory only, the Room keeps only its SHA-256) | K6 | BACKLOG |
-| RR-57 | MEDIUM | Online server data handling not written as a kids' policy needs | K7 | BACKLOG |
+| RR-57 | MEDIUM | Online server data handling not written as a kids' policy needs — done (SPEC-014: `docs/server-privacy.md` — what is kept, where, how long, Cloudflare as processor, text for the policy; production logs off, staging without invocation logs, event names and numbers only, checked by a log-scanning test; the Capacitor origins are in `ORIGINS`) | K7 | BACKLOG |
 | RR-58 | LOW | Error log and handlers must stay local and name-free | K10 | 025 |
 | RR-59 | LOW | `navigator.storage.persist()` prompts in Firefox | K11 | 025 |
 | RR-60 | LOW | Shop wording looks like a purchase screen — done (SPEC-033) | K9 | decision + later |
@@ -545,6 +545,7 @@ Verified today: one third-party request (three.js, RR-29). No analytics, ads, fo
 - **Why:** The IP is inevitable. The policy must state what is processed, why, where (Azure Brazil South) and how long logs are kept (Log Analytics defaults to 30 days). COPPA (amended) needs a written retention policy and security program. `ORIGINS` lacks the Capacitor origins.
 - **Fix:** A server-privacy section, explicit retention, a check that logs never contain IPs, and the app origins in `ORIGINS`.
 - **Spec:** BACKLOG (for SPEC-014 and the online release).
+- **Status (2026-11-29):** done (SPEC-014: the server runs on Cloudflare, not Azure. `docs/server-privacy.md` states what the server keeps (room state until the room closes, held results by token hash, counts), where it runs, retention and the processor, and holds the text for the future policy (D-13). Workers Logs are off in production and have no invocation logs in staging; the Worker logs event names and numbers only, and `tests/online/ops.test.mjs` plays a room and fails if a code, token, owner key, name or address is in the output. The Capacitor origins are in `ORIGINS` since SPEC-013. The store labels and the policy itself are still to write.)
 
 #### RR-58 LOW: The error log and handlers must stay local and name-free [K10]
 - **Fix:** Log entries hold only message, stack head, version, mode and level (no typed names, no save content). The request-audit test runs with an injected error. Copying is possible only behind the gate.

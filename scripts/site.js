@@ -1,9 +1,12 @@
-// SPEC-011 AC 10b: the ONE list of the site's files. `npm run site` copies them into _site/ (gitignored) — what GitHub Pages
-// publishes (.github/workflows/pages.yml) and what tests/site.spec.js serves and plays. Node built-ins only (no npm install).
-//   node scripts/site.js [--out <dir>] [--no-pages] [--stamp <text>]
+// SPEC-011 AC 10b: the ONE list of the site's files. `npm run site` copies them into _site/ (gitignored) — what the site Worker `play` serves
+// (SPEC-014: .github/workflows/release.yml, wrangler.site.toml) and what tests/site.spec.js serves and plays. Node built-ins only (no npm install).
+//   node scripts/site.js [--out <dir>] [--no-pages] [--stamp <text>] [--farewell]
 // --out: _site/ (default), a missing or empty folder, or an earlier site build outside the repo (it is emptied first);
-// --no-pages: without the Pages-only extras; --stamp: writes version.txt with that text (pages.yml: the commit sha, which
-// the deploy's live check compares).
+// --no-pages: without the v1-2d/ extra; --stamp: writes version.txt with that text (release.yml: the commit sha, which
+// the deploy's live check compares); --farewell: the last build GitHub Pages serves (SPEC-014 AC 13: scripts/farewell.js — the "game has moved" page, a
+// worker that clears the old caches, the manifest and icons; no game module, no _headers).
+// SPEC-014 AC 10: a `_headers` file (Cloudflare's static-assets format; any other host serves it as a plain file) makes the files that name the
+// current version never cached: index.html, the worker, version.txt and the manifest.
 // A new site file or folder goes into SITE (and, if the installed app needs it offline, into sw.js's precache list).
 const fs = require("fs");
 const path = require("path");
@@ -18,6 +21,11 @@ const SITE_LATER = [];
 const PAGES_ONLY = ["v1-2d"];
 
 const STAMP = "version.txt";
+const HEADERS = "_headers";
+// SPEC-014 AC 10: Cache-Control: no-cache (= revalidate every time) on what must always be fresh — the shell and the files that name versions. The modules and
+// sprites are cached by their own ?v= hashes, so they are not listed.
+const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"];
+const headersFile = () => NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n`).join("\n");
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
 // where the site may be written (it is emptied first): _site/, a missing or empty folder, or an earlier build outside the repo
 function checkOut(out) {
@@ -25,23 +33,28 @@ function checkOut(out) {
   if (inside(ROOT, out)) throw new Error("site: refusing to write into the repo or a folder above it: " + out);
   const have = fs.existsSync(out) ? fs.readdirSync(out) : [];
   if (!have.length) return;
-  const known = [...SITE, ...SITE_LATER, ...PAGES_ONLY, STAMP];
+  const known = [...SITE, ...SITE_LATER, ...PAGES_ONLY, STAMP, HEADERS];
   if (inside(out, ROOT) || !have.includes("sw.js") || have.some(f => !known.includes(f))) {
     throw new Error("site: refusing to empty " + out + " (not empty and not an earlier site build outside the repo)");
   }
 }
 
 // Copies the site into `out` (emptied first); returns the copied entries (relative paths). stamp → version.txt
-function buildSite({ out = path.join(ROOT, "_site"), pages = true, stamp = null } = {}) {
+function buildSite({ out = path.join(ROOT, "_site"), pages = true, stamp = null, farewell = null } = {}) {
+  // farewell: the inputs of scripts/farewell.js (farewellInputs(): the texts, the new address, the cap — read asynchronously, so the caller passes them in)
+  if (farewell === true) throw new Error("site: --farewell needs its inputs (farewellInputs() of scripts/farewell.js)");
   out = path.resolve(out);
   checkOut(out);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
+  if (farewell) return require("./farewell").writeFarewell(out, farewell, stamp);
   const entries = [...SITE, ...(pages ? PAGES_ONLY : [])];
   for (const e of entries) if (!fs.existsSync(path.join(ROOT, e))) throw new Error(`site: ${e} is missing`);
   entries.push(...SITE_LATER.filter(e => fs.existsSync(path.join(ROOT, e))));
   for (const e of entries) fs.cpSync(path.join(ROOT, e), path.join(out, e), { recursive: true });
   if (stamp != null) { fs.writeFileSync(path.join(out, STAMP), String(stamp) + "\n"); entries.push(STAMP); }
+  fs.writeFileSync(path.join(out, HEADERS), headersFile());
+  entries.push(HEADERS);
   return entries;
 }
 
@@ -54,10 +67,11 @@ if (require.main === module) {
     return v;
   };
   const o = opt("--out"), out = o ? path.resolve(o) : path.join(ROOT, "_site");
-  try {
-    const entries = buildSite({ out, pages: !process.argv.includes("--no-pages"), stamp: opt("--stamp") });
-    console.log(`site: ${entries.join(", ")} → ${path.relative(process.cwd(), out) || "."}`);
-  } catch (e) { console.error(e.message); process.exit(1); }
+  (async () => {
+    const farewell = process.argv.includes("--farewell") ? await require("./farewell").farewellInputs() : null;
+    const entries = buildSite({ out, pages: !process.argv.includes("--no-pages"), stamp: opt("--stamp"), farewell });
+    console.log(`site${farewell ? " (farewell)" : ""}: ${entries.join(", ")} → ${path.relative(process.cwd(), out) || "."}`);
+  })().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { SITE, SITE_LATER, PAGES_ONLY, STAMP, buildSite };
+module.exports = { SITE, SITE_LATER, PAGES_ONLY, STAMP, HEADERS, NO_CACHE, headersFile, buildSite };

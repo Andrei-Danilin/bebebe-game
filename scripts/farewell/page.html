@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BeBeBe">
+<meta name="theme-color" content="#faf4e2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>BeBeBe Atrapar</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #faf4e2; overscroll-behavior: none; }
+  body { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-family: system-ui, "Segoe UI", Arial, sans-serif; color: #2f3f8f; -webkit-user-select: none; user-select: none; }
+  main { display: flex; flex-direction: column; gap: 14px; align-items: center; box-sizing: border-box; max-width: 86%; max-height: 96%; overflow-y: auto; padding: 20px 26px; border: 4px solid #3d2b1f; border-radius: 18px; background: #faf4e2; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  img { width: 88px; height: 88px; border-radius: 22px; flex: none; }
+  h1 { margin: 0; font-size: 28px; font-weight: 800; }
+  button { font: 800 22px system-ui, sans-serif; min-height: 52px; padding: 10px 26px; border: 3px solid #3d2b1f; border-radius: 14px; background: #4ade80; color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 5px solid #2f3f8f; outline-offset: 3px; }
+  p { margin: 0; font-size: 17px; font-weight: 700; }
+  #codebox { display: flex; flex-direction: column; gap: 8px; align-items: center; width: 100%; }
+  #codebox p { font-size: 15px; }
+  #code { box-sizing: border-box; width: min(520px, 100%); height: 3.6em; resize: none; padding: 6px 8px; border: 3px solid #3d2b1f; border-radius: 10px; background: #fff; color: #3d2b1f; font: 12px/1.2 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; -webkit-user-select: text; user-select: text; }
+  #copy { min-width: 200px; background: #ff6fa8; }
+  [hidden] { display: none !important; }
+  @media (max-height: 420px) { main { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 10px 18px; } img { width: 48px; height: 48px; } h1 { font-size: 22px; } button { min-height: 44px; font-size: 18px; padding: 6px 18px; } p { flex-basis: 100%; font-size: 14px; } #codebox { flex-direction: row; flex-wrap: wrap; justify-content: center; } #codebox p { flex-basis: 100%; font-size: 13px; } #code { width: min(360px, 60%); height: 2.6em; font-size: 10px; } #copy { min-width: 120px; } }
+</style>
+</head>
+<body>
+<main>
+  <img src="icons/icon-192.png" alt="">
+  <h1 id="title"></h1>
+  <button id="go" type="button"></button>
+  <p id="hint" hidden></p>
+  <section id="codebox" hidden>
+    <p id="codehint"></p>
+    <textarea id="code" readonly spellcheck="false" aria-label="BB1"></textarea>
+    <button id="copy" type="button"></button>
+  </section>
+</main>
+<script>
+  // SPEC-014 AC 13 — the farewell page of the old address. Self-contained: no game module, no import map. It reads this address's saves (the same keys
+  // src/client/save.js writes), packs them like the parents' code (BB1.<base64url of the UTF-8 JSON>.<FNV-1a hex>) and (1) puts the code into the URL FRAGMENT of the new address
+  // (#move=…: a fragment is never sent to any server) when the child taps to continue, and (2) shows the same code with a Copy button: an iPhone keeps the storage of a home-screen
+  // app apart from Safari's, so the link cannot carry what the app has saved — the grown-up pastes the code on the grown-ups page of the new game. Texts, the new address and the size
+  // cap are filled in by scripts/farewell.js.
+  (function () {
+    const TEXTS = /*TEXTS*/null, SITE = /*SITE*/"", MOVE_MAX = /*MOVE_MAX*/0;
+    // the keys of save.js that hold a whole save (SAVE_KEYS without the broken copy, the error log and the probe: tests/move.spec.js checks this list against save.js)
+    const KEYS = { save: "bebebe-save", copies: ["bebebe-save-backup", "bebebe-save-session", "bebebe-save-before-migration", "bebebe-save-before-reset", "bebebe-save-before-reset-2", "bebebe-save-before-import", "bebebe-save-before-restore"] };
+    const KEPT = ["version", "progress", "outfits", "names", "lang", "settings", "online"];   // what a move carries (a device's own records — quality, entitlement, persist — stay)
+    const read = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const obj = text => { try { const v = JSON.parse(text); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch (e) { return null; } };
+    const valid = s => !!s && Number.isInteger(s.version) && s.version >= 1 && !!s.progress && typeof s.progress === "object" && !Array.isArray(s.progress);
+    // the save to move: bebebe-save; else the NEWEST valid copy (each is { at, save }: the largest `at`); else the old keys of the first build (progress, names, language)
+    function collect() {
+      const s = obj(read(KEYS.save));
+      if (valid(s)) return s;
+      let best = null;
+      for (const k of KEYS.copies) { const c = obj(read(k)); if (c && valid(c.save) && (best === null || (Number(c.at) || 0) > (Number(best.at) || 0))) best = c; }
+      if (best) return best.save;
+      const p = obj(read("bebebe-progress"));
+      if (!p) return null;
+      const old = { version: 1, progress: p }, n = obj(read("bebebe-names")), l = read("bebebe-lang");
+      if (n) old.names = n;
+      if (l) old.lang = l;
+      return old;
+    }
+    function fnv(t) { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("00000000" + h.toString(16)).slice(-8); }
+    function b64url(text) {
+      const bytes = new TextEncoder().encode(text);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    // → the code, or null when there is nothing to move or it is over the cap even without the fields a move does not need
+    function pack(s) {
+      if (!s) return null;
+      let json = JSON.stringify(s);
+      if (new TextEncoder().encode(json).length > MOVE_MAX) {
+        const slim = {};
+        KEPT.forEach(k => { if (k in s) slim[k] = s[k]; });
+        json = JSON.stringify(slim);
+        if (new TextEncoder().encode(json).length > MOVE_MAX) return null;
+      }
+      return "BB1." + b64url(json) + "." + fnv(json);
+    }
+    function pickLang() {
+      const s = obj(read(KEYS.save)), saved = (s && s.lang) || read("bebebe-lang") || (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+      const l = String(saved).slice(0, 2).toLowerCase();
+      return TEXTS[l] ? l : "en";
+    }
+    let standalone = false;
+    try { standalone = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { /* a plain tab */ }
+    const l = pickLang(), t = TEXTS[l], el = id => document.getElementById(id);
+    document.documentElement.lang = l;
+    el("title").textContent = t.siteMoved;
+    el("go").textContent = t.tapContinue;
+    if (standalone) { el("hint").textContent = t.reinstallHint; el("hint").hidden = false; }
+    let code = null;
+    try { code = pack(collect()); } catch (e) { /* nothing to move */ }
+    if (code) {
+      el("codehint").textContent = t.moveCodeHint;
+      el("code").value = code;
+      el("copy").textContent = t.moveCopy;
+      el("codebox").hidden = false;
+      el("copy").addEventListener("click", () => {
+        const done = () => { el("copy").textContent = t.moveCopied; setTimeout(() => { el("copy").textContent = t.moveCopy; }, 2000); };
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(code).then(done, () => { el("code").select(); document.execCommand("copy"); done(); }); return; } } catch (e) { /* the selected text is the fallback */ }
+        el("code").select();
+        try { document.execCommand("copy"); } catch (e) { /* the code stays selected for a long press */ }
+        done();
+      });
+      el("code").addEventListener("focus", () => el("code").select());
+    }
+    el("go").addEventListener("click", () => { location.href = SITE + (code ? "#move=" + code : ""); });
+    window.__farewell = { collect, pack, lang: l, standalone, site: SITE };
+  })();
+</script>
+</body>
+</html>

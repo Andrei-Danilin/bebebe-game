@@ -3,7 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, WORLDS, levelsPerWorld } from "../../src/core/config.js";
 import { CLIENT_TYPES, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
-import { MessageRate, SlidingLimit, dayKey, ipKey, normaliseCode, originAllowed, randomCode, validCode } from "../../online/src/limits.js";
+import { MessageRate, SlidingLimit, dayKey, ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
+// the allowed hosts are read from the config (src/core/deploy.js), not repeated here
+const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
 
 const parse = m => parseClientMessage(typeof m === "string" ? m : JSON.stringify(m));
 const ok = m => { const r = parse(m); assert.equal(r.ok, true, JSON.stringify(r)); return r.msg; };
@@ -16,7 +18,8 @@ test("CFG.ONLINE holds the spec's numbers", () => {
   assert.equal(o.CODE_ALPHABET, "ABCDEFGHJKMNPQRSTUVWXYZ23456789");
   assert.deepEqual([o.MAX_LITTLES, o.SNAP_HZ, o.INTERP_MS, o.MAX_MSG, o.MAX_MSG_RATE], [5, 20, 100, 2048, 60]);
   assert.deepEqual([o.REJOIN_TIME, o.EMPTY_ROOM_TTL, o.IDLE_ROOM_TTL, o.ROOMS_PER_IP_MIN, o.JOINS_PER_IP_MIN], [60, 120, 900, 5, 20]);
-  assert.ok(o.ORIGINS.includes("http://localhost:*") && o.ORIGINS.includes("capacitor://localhost") && o.ORIGINS.includes("https://localhost"));
+  assert.ok(o.ORIGINS.includes("capacitor://localhost") && o.ORIGINS.includes("https://localhost") && o.ORIGINS.includes(SITE_ORIGIN));
+  assert.ok(!o.ORIGINS.some(x => x.startsWith("http://localhost")), "SPEC-014: localhost is per environment (ORIGINS_EXTRA of wrangler.toml), not in the shared list");
   assert.deepEqual(Object.keys(o.SERVERS), ["local", "staging", "prod"]);
   assert.equal(o.SERVERS.local, "ws://localhost:8787");
 });
@@ -145,14 +148,16 @@ test("room codes: the alphabet, the length, no bias, typed text is normalised", 
   assert.equal(code, "AAAAA");
 });
 
-test("Origin: the Pages origin, localhost on any port, the Capacitor origins", () => {
-  for (const o of ["https://andrei-danilin.github.io", "http://localhost:5173", "http://localhost:8123", "http://localhost", "capacitor://localhost", "https://localhost"])
-    assert.equal(originAllowed(o), true, o);
-  for (const o of ["https://evil.example", "http://evil.localhost:3000", "http://localhost.evil.example:80", "https://andrei-danilin.github.io.evil.example", "http://andrei-danilin.github.io",
+test("Origin: the game's sites, the Capacitor origins; localhost on any port only where the environment adds it (dev, staging)", () => {
+  const dev = originsFor({ ORIGINS_EXTRA: "http://localhost:*" });
+  for (const o of [PAGES_ORIGIN, SITE_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o), true, o);
+  for (const o of ["http://localhost:5173", "http://localhost:8123", "http://localhost"]) { assert.equal(originAllowed(o), false, "not in the shared list: " + o); assert.equal(originAllowed(o, dev), true, o); }
+  for (const o of [PAGES_ORIGIN, SITE_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, dev), true, o);
+  for (const o of ["https://evil.example", "http://evil.localhost:3000", "http://localhost.evil.example:80", `${PAGES_ORIGIN}.evil.example`, PAGES_ORIGIN.replace("https:", "http:"),
     "https://other.github.io", "capacitor://evil", "null", "", "http://localhost:99999x", "http://localhost/path", "https://localhost:8443/x"])
-    assert.equal(originAllowed(o), false, o);
+    assert.equal(originAllowed(o, dev), false, o);
   assert.equal(originAllowed(null), false);
-  assert.equal(originAllowed("http://127.0.0.1:8787"), false, "only localhost, as the spec says");
+  assert.equal(originAllowed("http://127.0.0.1:8787", dev), false, "only localhost, as the spec says");
 });
 
 test("SlidingLimit and MessageRate count in memory", () => {

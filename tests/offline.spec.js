@@ -14,8 +14,9 @@ const { openGame, openGameHttp, frames, step, setupHug, ROOT } = require("./help
 const { buildSite } = require("../scripts/site");
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-// SPEC-013: the game's own published origin, which CFG.ONLINE.ORIGINS lists as an origin the online server accepts (a name in a table, never a request target)
-const OWN_ORIGINS = ["https://andrei-danilin.github.io"];
+// SPEC-013 / SPEC-014: the game's own published origins (the old Pages address, the site Worker `play`; CFG.ONLINE.ORIGINS lists them as origins the online server accepts) and the two online
+// servers of CFG.ONLINE.SERVERS (wss, staging and prod; the game connects to them only in the online lobby, never at load): names in tables, never a request target of the load audit below
+const OWN_ORIGINS = ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", "wss://bebebe-online.bebebe-atrapar.workers.dev"];
 // XML namespace names (three.js creates elements in the XHTML namespace, the SVG icon declares its own): identifiers that are
 // never fetched, not addresses of a host
 const NAMESPACES = /^http:\/\/www\.w3\.org\/(1999\/xhtml|2000\/svg|1999\/xlink)$/;
@@ -26,7 +27,7 @@ const TEXT_EXT = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg
 function remoteUrls(file, text) {
   const espree = require("espree");
   const found = [];
-  const scan = (s, where) => { for (const m of s.matchAll(/https?:\/\/[^\s"'`)<>\\]+/g)) found.push({ url: m[0], where }); };
+  const scan = (s, where) => { for (const m of s.matchAll(/(?:https?|wss?):\/\/[^\s"'`)<>\\]+/g)) found.push({ url: m[0], where }); };
   const scanJs = (src, where, module) => {
     let comments;
     try { comments = espree.tokenize(src, { ecmaVersion: "latest", sourceType: module ? "module" : "script", comment: true, range: true }).comments; }

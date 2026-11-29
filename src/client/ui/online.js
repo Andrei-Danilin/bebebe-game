@@ -250,7 +250,24 @@ function drawText(text, id) {
   return mh;
 }
 const drawConnecting = () => drawText(L().connecting, "online:connecting");
-const drawError = () => drawText(L().onlineErr[net.error] || L().onlineErr.other, "online:error");
+// SPEC-014 review fix: on the web (an address the page was fetched from) "The game needs an update" has a way out — the newest version is asked for and the page reloads (index.html is network-first, so the new
+// modules come with the reload). An app from a store has none: the store updates it.
+const webPage = () => /^https?:$/.test(location.protocol);
+export function updateNow() {
+  const reload = () => location.reload();
+  try { Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(r => r && r.update()).catch(() => { /* no worker: the reload is the update */ }).finally(reload); } catch (e) { reload(); }
+}
+function drawError() {
+  const text = L().onlineErr[net.error] || L().onlineErr.other, update = net.error === "updateRequired" && webPage();
+  const f = frame(), th = title(f, L().online);
+  const mh = message(f, f.Y0 + th + c(PHONE ? 8 : 40), text, "online:error");
+  backButton(f, L().backToMenu, !update);
+  if (update) {
+    const w = Math.min(c(PHONE ? 260 : 280), f.X1 - f.X0), h = f.B;
+    mk("online:update", (f.X0 + f.X1) / 2 - w / 2, f.Y1 - h * 2 - c(PHONE ? 8 : 16), w, h, "🔄 " + L().updateNow, M().play, updateNow, { main: true });
+  }
+  return mh;
+}
 const drawRemoved = () => drawText(L().removedFromRoom, "online:removed");
 function drawPlaying() {
   const f = frame(), th = title(f, L().online);
@@ -269,7 +286,8 @@ function banner(spots) {
     const sz = fitText(text, r.x + r.w / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText : O().text - 2), r.w - c(10), "center", O().ink, 800, minMain());
     rect(id, r.x, r.y, r.w, r.h, text, { size: sz });
   };
-  if (net.status === "reconnecting" && spots.banner) pillAt(spots.banner, "📶 " + L().reconnecting, "online:banner", O().banner);
+  // SPEC-014 AC 4: a drop while this device is online is the server's (a deploy restarts the Rooms): "The server is updating, back in a moment" — only an offline device says plain "Reconnecting…"
+  if (net.status === "reconnecting" && spots.banner) pillAt(spots.banner, "📶 " + (navigator.onLine === false ? L().reconnecting : L().serverRestart), "online:banner", O().banner);
   const t = st().toast;
   if (net.status !== "reconnecting" && t && ui.T - t.t < O().toast && spots.toast) pillAt(spots.toast, t.text, "online:toast", O().banner);
 }

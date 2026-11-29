@@ -1,0 +1,4 @@
+[
+  { "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] },
+  { "tag": "v2", "new_sqlite_classes": ["Stats"] }
+]

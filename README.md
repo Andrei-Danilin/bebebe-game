@@ -2,7 +2,10 @@
 
 A top-down arcade game designed by kids: the **Little Ones** team against the **Big One**.
 
-**Play:** https://andrei-danilin.github.io/bebebe-game/
+**Play:** https://play.bebebe-atrapar.workers.dev/ (the game works offline after the first visit; add it to your home screen on a phone).
+The old address `andrei-danilin.github.io/bebebe-game` only shows a "The game has moved!" page that carries your progress over (see "The game moved").
+
+All rights reserved, see `LICENSE`.
 
 - Sneak up **behind** Dad and hug him — he loses an angry heart.
 - If Dad **sees** you (yellow vision cone), he pushes you and you fall down: you can't move.
@@ -30,7 +33,7 @@ A top-down arcade game designed by kids: the **Little Ones** team against the **
   house, use one and you jump up right where you are, with 2 s of protection. Used before the 18 seconds run
   out, it doesn't count as a rest (no coin penalty, the "nobody rested" star stays). Only players use them.
 - 1–2 players + bots (5 Little Ones in total; one player on a phone). Bots mostly rescue fallen friends.
-- **Online rooms** (SPEC-013, works on your own computer for now; the public server comes with SPEC-014): up to 5 kids on separate devices play one level together against Dad. One kid creates a room and reads the 5-letter code aloud, friends tap **Join** and type it, the room shows the creator's map and he picks a level and taps **Start**. The friends play through his levels together, level after level, and only his progress (stars, new levels) changes. Every friend adds a bonus to the level's coins, and the creator chooses how much of them goes to the friends (**Coins for friends**, 50 % to begin with, − / +); each kid also keeps the coins for his own hugs. Empty places are bots; if somebody's internet drops, a bot plays for them until they are back. No chat, names are picked from a list (🎲 ◀ ▶). The creator can lock the room or remove a player; sharing a link is behind the grown-ups question. A friend still on the win screen when the creator starts the next level sees a card saying so, with a 5-second countdown, **Join** and **Leave**. The **Online** button (and the `O` key) shows only where there is a server to talk to: not on the live site yet, but on your own computer with `?server=local`.
+- **Online rooms** (SPEC-013, SPEC-014: live on the public site): up to 5 kids on separate devices play one level together against Dad. One kid creates a room and reads the 5-letter code aloud, friends tap **Join** and type it, the room shows the creator's map and he picks a level and taps **Start**. The friends play through his levels together, level after level, and only his progress (stars, new levels) changes. Every friend adds a bonus to the level's coins, and the creator chooses how much of them goes to the friends (**Coins for friends**, 50 % to begin with, − / +); each kid also keeps the coins for his own hugs. Empty places are bots; if somebody's internet drops, a bot plays for them until they are back. No chat, names are picked from a list (🎲 ◀ ▶). The creator can lock the room or remove a player; sharing a link is behind the grown-ups question. A friend still on the win screen when the creator starts the next level sees a card saying so, with a 5-second countdown, **Join** and **Leave**. Kids in different homes play together on the live site: the creator reads the code (or shares the link) over the phone, everybody opens the game and joins. The **Online** button (and the `O` key) shows only where there is a server to talk to: the live site and the installed app use the public server, your own computer can use `?server=local`.
 
 ## The story, Dad's anger and the bosses
 
@@ -91,7 +94,7 @@ menu offers Continue, Map and Home.
 
 ## Install on iPhone
 
-1. Open https://andrei-danilin.github.io/bebebe-game/ in **Safari**.
+1. Open https://play.bebebe-atrapar.workers.dev/ in **Safari**.
 2. Tap **Share** ⬆️ → **Add to Home Screen** → **Add**.
 3. Start **BeBeBe** from the home screen: full screen, no browser bar. Turn the phone sideways.
 
@@ -373,7 +376,7 @@ The shell `index.html` and the ES modules of `src/` (no build step):
 
 ## Online rooms (SPEC-013)
 
-The game talks to a small server (a Cloudflare Worker with Durable Objects, in `online/`). The public server is deployed in SPEC-014; until then you run it on your own computer.
+The game talks to a small server (a Cloudflare Worker with Durable Objects, in `online/`). The public server runs on Cloudflare (SPEC-014: `bebebe-online` for the live site, `bebebe-online-staging` for tests); to try changes you run it on your own computer. What it keeps (nothing but the room while it is open) is in [`docs/server-privacy.md`](docs/server-privacy.md); what it costs and how many rooms fit: [`docs/server-capacity.md`](docs/server-capacity.md).
 
 ```bash
 npm ci --prefix online     # once (npm run setup does it): wrangler, the tool that runs the server locally — no Cloudflare account needed
@@ -383,10 +386,26 @@ npm run serve              # the game on http://localhost:8123/
 
 Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in each (or press `O`). On localhost the game uses the local server by default. One window taps **Create room** and reads the code; the other taps **Join** and types it (or opens `http://localhost:8123/?room=CODE`); the creator taps **Start**. After a win everybody goes **Back to map**, where the level it opened is marked.
 
-- `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are empty until SPEC-014 and show "not available yet").
+- `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are the Cloudflare servers; the live site always uses `prod`).
 - `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.
 - `npm run test:online` runs the server tests (`tests/online/`, in plain Node against `wrangler dev --local`).
-- `node scripts/fake-clients.js --rooms 2 --clients 3 --seconds 20` plays pretend kids against the running server (messages per second, snapshot sizes, ping; `--url ws://host:port`, `--spread-ips` for a test server). It is the load generator for SPEC-014.
+- `node scripts/fake-clients.js --rooms 2 --clients 3 --seconds 20` plays pretend kids against the running server (messages per second, snapshot sizes, ping; `--url ws://host:port`, `--spread-ips` for a test server). It is the load generator behind `npm run load -- --url wss://… --rooms 50 --players 5 --minutes 5` (SPEC-014, results in `docs/server-capacity.md`).
+
+## The game moved (SPEC-014)
+
+The game lives on Cloudflare now. Progress is saved per web address, so the old GitHub Pages address shows a page with
+**Tap to continue**: it packs the saves of that device (stars, coins, clothes, names, language) into the link of the new
+address (the part after `#`, which never goes to any server) and opens it. A device with no progress of its own takes
+them at once; a device that already has some asks a grown-up which progress to keep ("Keep this one / Use the moved one").
+A game installed on the home screen opens the same page: open the new link and add the game to the home screen again.
+The old address stays up for at least 14 days; the grown-ups page still has the progress code to carry a save by hand.
+
+## How a release goes out
+
+Every merge into `master` is tested and deployed by one workflow, `.github/workflows/release.yml`: the online server first
+(staging, a quick smoke, production, another smoke — only when the server code changed), then the site, then a check of the
+live site. The live site never runs a game newer than the live server. A bad deploy is rolled back by redeploying a tagged
+version; releases, tags and rollbacks: [`docs/release.md`](docs/release.md).
 
 ## Development
 
@@ -401,6 +420,8 @@ npm run test:fast      # the @fast set while working (~1.5 min)
 npm run test:core      # the headless core in plain Node (node --test tests/core/): whole games, determinism (seconds; also a CI job)
 npm run online:dev     # the online rooms server on ws://localhost:8787 (wrangler dev --local; SPEC-013, see "Online rooms")
 npm run test:online    # the online server tests in plain Node (tests/online/, against wrangler dev --local; also a CI job)
+npm run load -- --url wss://… --rooms 50 --players 5 --minutes 5   # the load test: fake kids against a server (SPEC-014; docs/server-capacity.md)
+node scripts/live-smoke.js   # the smoke of the live site: menu, a practice level, the second load offline (the release run does it)
 npm run test:stall     # the Dad stall guard: every level × careful + reckless, 120 s game time each; Dad must never stand still (~1.5 min; its own CI job)
 npm run bench:core     # how fast the core steps 100 games side by side (ms per game step; not a test)
 npx playwright test tests/gameplay.spec.js   # one test file (-g "<name>" for one test)
@@ -417,7 +438,7 @@ npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettie
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)
 npm run typecheck      # type checks from JSDoc (tsc --checkJs; jsconfig.json = src/, jsconfig.core.json = the core, stricter; also a CI job)
 npm run release -- 1.2.0   # set the version, move the CHANGELOG Unreleased lines, run precache (--dry first; see docs/release.md)
-npm run site           # the site files (scripts/site.js, the one list) → _site/, what GitHub Pages publishes
+npm run site           # the site files (scripts/site.js, the one list) → _site/, what the site Worker publishes (--farewell: the page of the old Pages address)
 node scripts/perf.js   # frame times, master vs the working copy (phone + desktop viewports; --rounds N, --grain, --base <ref>)
 # on a device: open the game with ?perf=1 for a small fps / draw-call overlay (or __bb.perf() in the console)
 ```
@@ -464,11 +485,12 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
   `gh run list --workflow tests.yml --commit $(git rev-parse HEAD) --limit 1` (the run of the pushed commit; retry until it
   appears) → `gh run watch <id> --exit-status`; reports: `gh run download <id> -n html-report` (open `index.html`), error
   context + failure screenshots: `-n test-results-<shard>`.
-- **Pages** (`.github/workflows/pages.yml`): every push to `master` runs the same sharded tests and, in parallel, builds the
-  site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `v1-2d/`);
-  when both are green it publishes it to GitHub Pages (two deploy attempts, then a check that the live site serves the commit).
-  A rollback redeploys a known-good tag: `gh workflow run pages.yml --ref master -f ref=vX.Y.Z` (`docs/release.md`).
-  A red deploy with green tests is recovered with `gh run rerun <id> --failed` only when that run's `build` job was green and its commit is still the HEAD of `origin/master` (it reruns only `deploy`, which deploys the artifact `build` uploaded once); otherwise a fresh `gh workflow run pages.yml --ref master`.
+- **Release** (`.github/workflows/release.yml`, SPEC-014): every push to `master` runs the same sharded tests and, in parallel, builds the
+  site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `v1-2d/`, `_headers`);
+  when both are green it deploys the online server if production does not run this commit's server code (staging, smoke, production, smoke),
+  then the site Worker `play` on Cloudflare (two deploy attempts, a check that the live site serves the commit, a Playwright smoke on the live URL).
+  A rollback redeploys a known-good tag: `gh workflow run release.yml --ref master -f ref=vX.Y.Z` (`docs/release.md`; `-f server=auto|skip|force` for the server).
+  A red deploy with green tests is recovered with `gh run rerun <id> --failed` only when that run's `build` job was green and its commit is still the HEAD of `origin/master` (it reruns only the failed deploy jobs, on the artifact `build` uploaded once); otherwise a fresh `gh workflow run release.yml --ref master`.
 - **Balance** (`.github/workflows/balance.yml`): `gh workflow run balance.yml -f ref=<branch>` → `gh run list --workflow balance.yml --limit 5` (the run titled `Balance <branch>`,
   created after the dispatch)
   → `gh run watch <id> --exit-status` → `gh run download <id> -n balance -D reports` (writes `reports/balance.md` and

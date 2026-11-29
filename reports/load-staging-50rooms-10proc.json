@@ -1,0 +1,104 @@
+{
+  "server": "bebebe-online-staging.bebebe-atrapar.workers.dev",
+  "startedAt": "2026-11-29T14:59:52.215Z",
+  "endedAt": "2026-11-29T15:00:32.281Z",
+  "playSeconds": 40.1,
+  "setupSeconds": 819.1,
+  "paceMs": 16500,
+  "processes": 10,
+  "rooms": {
+    "requested": 50,
+    "made": 45
+  },
+  "kids": {
+    "requested": 250,
+    "joined": 221
+  },
+  "joinFailures": 9,
+  "joinFailureSamples": [
+    "room 24 kid 1: socket error",
+    "room 24 kid 2: socket error",
+    "room 24 kid 3: socket error",
+    "room 24 kid 4: socket error",
+    "room 29: fetch failed"
+  ],
+  "connectionsLostDuringPlay": 0,
+  "resultsReceived": 0,
+  "generator": {
+    "eventLoopDelayMs": {
+      "p99": 57.4,
+      "max": 295.2
+    },
+    "socketsPerProcess": 22,
+    "clientLimited": false
+  },
+  "stepRate": {
+    "nominalPerSecond": 60,
+    "kidsMeasured": 221,
+    "p5": 60,
+    "p50": 60.2,
+    "min": 59.9
+  },
+  "snapshots": {
+    "total": 175227,
+    "perSecondPerKid": 19.8,
+    "nominalPerSecond": 20,
+    "gapMs": {
+      "nominal": 50,
+      "p50": 1,
+      "p95": 211,
+      "p99": 258,
+      "max": 830
+    },
+    "missed": 0,
+    "missedPercent": 0,
+    "bytes": {
+      "mean": 1225,
+      "max": 1768
+    }
+  },
+  "pingMs": {
+    "p50": 337,
+    "p95": 719,
+    "p99": 991,
+    "count": 4397
+  },
+  "traffic": {
+    "sentPerSecondPerKid": 25.1,
+    "receivedPerSecondPerKid": 20.3,
+    "megabytesReceived": 214.95,
+    "incomingMessages": 222113
+  },
+  "billedRequestsEstimate": 11327,
+  "serverMetrics": {
+    "before": {
+      "roomsLive": 31,
+      "playersLive": 47,
+      "roomsCreatedToday": 146,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    },
+    "after": {
+      "roomsLive": 53,
+      "playersLive": 81,
+      "roomsCreatedToday": 191,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    },
+    "peak": {
+      "roomsLive": 53,
+      "playersLive": 221
+    },
+    "delta": {
+      "roomsCreatedToday": 45,
+      "slowSteps": 0,
+      "protocolErrors": 0,
+      "rejectedJoins": 0
+    }
+  },
+  "errors": [],
+  "errorCount": 0,
+  "kidsPlaying": 221
+}

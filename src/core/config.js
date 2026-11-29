@@ -1,6 +1,7 @@
 // SPEC-011: the game's numbers — rules, level generator, balance (CFG), the field grid, the shop, rewards, wardrobe tiers,
 // upgrades, the worlds and the bosses. Change them with the kids: docs/game-design.md lists them (npm run docs:numbers).
-// The look/UI numbers are in src/client/look.js. Core module: no DOM, no storage, no three.js; imports nothing (the data leaf).
+// The look/UI numbers are in src/client/look.js. Core module: no DOM, no storage, no three.js; imports only deploy.js (SPEC-014: the deployment settings, merged into CFG below).
+import { DEPLOY } from "./deploy.js";
 
 // =====================================================================
 //  НАСТРОЙКИ ИГРЫ — их удобно менять вместе с детьми
@@ -156,6 +157,8 @@ export const CFG = {
   SAVE_MAX_COINS: 1000000,   // монеток в сохранении не больше (больше — обрезается)
   SAVE_MAX_CHARGES: 9999,    // зарядов каждой вещи запаса (inv.*) не больше
   SAVE_SESSION_DAYS: 1,      // копия начала сессии (bebebe-save-session) обновляется не чаще, чем раз в столько дней
+  MOVE_MAX: DEPLOY.MOVE_MAX,           // SPEC-014 AC 13: самый большой перенос сохранения на новый адрес (#move=…), байт JSON; больше — игнорируется (задаётся в deploy.js)
+  FAREWELL_DAYS: DEPLOY.FAREWELL_DAYS, // SPEC-014 AC 14: сколько дней старый адрес (GitHub Pages) держит страницу переезда, прежде чем репозиторий закроют (deploy.js; для docs)
   RESET_CONFIRM_DELAY: 0.8,  // сек: отдельная кнопка «Да, стереть всё» после первого нажатия не слушает касания
   GATE_MIN: 3,               // «для взрослых»: множители вопроса — от GATE_MIN до GATE_MAX («семь умножить на четыре»)
   GATE_MAX: 9,
@@ -234,11 +237,16 @@ export const CFG = {
   // знаков: I, L, O, 0, 1); MAX_LITTLES — детей в комнате; SNAP_HZ — снимков игры в секунду, INTERP_MS — на сколько мс позади рисуются чужие; MAX_MSG — байт в сообщении,
   // MAX_MSG_RATE — сообщений в секунду, больше — сокет закрывается; REJOIN_TIME — сек, пока место ждёт вернувшегося по токену; EMPTY_ROOM_TTL / IDLE_ROOM_TTL — сек до
   // закрытия комнаты без людей / лобби без действий; ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN — комнат и входов в минуту с одного адреса; SLOW_STEP_MS — шаг игры дольше этого (мс) считается в метрике; NAME_PARTS — сколько слов в каждом из двух списков имён (прилагательные и животные: I18N.onlineAdj / onlineAnimal); INPUT_STEPS — шагов игры в одном сообщении input; TELEPORT_PX — поправка своего героя больше этого — прыжок (сервер переставил его: спасение, старт), меньше — гасится плавно со скоростью CORRECT_RATE (1/сек); ORIGINS — откуда сервер
-  // принимает запросы (* вместо порта — любой); RESULT_WAIT — SPEC-050: сек, сколько клиент ждёт результат уровня после того, как комната стала лобби (результат идёт сразу за ним; без ожидания на кадр мелькало лобби); JOIN_COUNTDOWN — SPEC-050: сек обратного отсчёта «{имя} начал следующий уровень» у друга на экране победы, потом он входит в уровень сам; SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
+  // принимает запросы всегда (* вместо порта — любой; SPEC-014: общий список — сайты игры и приложения; localhost добавляют среды dev и staging в ORIGINS_EXTRA своего wrangler.toml, prod — ничего);
+  // QUICK_DROP — сек: слот, чей ребёнок сказал hello и отпал раньше, НЕ прислав больше ничего (ни имени, ни вида, ни снаряжения, ни хода) и не владелец комнаты, освобождается сразу, а не ждёт REJOIN_TIME
+  // (пять голых входов-выходов не занимают комнату; настоящий клиент сразу после welcome сам шлёт имя, вид и снаряжение — для сервера это уже «играл», так что его слот ждёт REJOIN_TIME; SPEC-014);
+  // PROTOCOL_HISTORY — версии протокола по порядку с днём (UTC), когда сервер начал их требовать; PROTOCOL — последняя, а ПРЕДЫДУЩУЮ сервер принимает ещё PROTOCOL_GRACE_DAYS дней после дня
+  // следующей (SPEC-014 AC 8: приложения из магазинов обновляются медленно), потом updateRequired; чтобы поднять протокол: PROTOCOL + 1 и новая запись с сегодняшним днём;
+  // SERVERS — адреса серверов (?server=local|staging|prod; сайт и приложения — prod); SHARE_BASE — адрес сайта: ссылка на комнату ведёт на него (из приложения тоже; на localhost — на сам localhost)
+  // RESULT_WAIT — SPEC-050: сек, сколько клиент ждёт результат уровня после того, как комната стала лобби (результат идёт сразу за ним; без ожидания на кадр мелькало лобби); JOIN_COUNTDOWN — SPEC-050: сек обратного отсчёта «{имя} начал следующий уровень» у друга на экране победы, потом он входит в уровень сам; SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
-    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5,
-    ORIGINS: ["https://andrei-danilin.github.io", "http://localhost:*", "capacitor://localhost", "https://localhost"],
-    SERVERS: { local: "ws://localhost:8787", staging: "", prod: "" } },
+    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5, QUICK_DROP: 5,
+    ...DEPLOY.ONLINE },   // SPEC-014: ORIGINS, SERVERS, SHARE_BASE, PROTOCOL_HISTORY, PROTOCOL_GRACE_DAYS (deploy.js: not part of CORE_BUILD)
   // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude, проверить с детьми). WORLD_ITEMS_ON 0 — ни в одном мире (игра до SPEC-043);
   // в тренировках их нет всегда. WORLD_ITEM — предмет мира (парк — банан, он и так везде); числа — в WORLD_ITEMS (меняется число — ничего не кэшируется)
   WORLD_ITEMS_ON: 1,         // SPEC-043: 1 — миры спавнят свой предмет (WORLD_ITEM), 0 — как до спеки

@@ -9,6 +9,10 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- The game and its online rooms now live on Cloudflare: kids in different homes can play together at
+  https://play.bebebe-atrapar.workers.dev/, every release goes out in one step (the server first, then the site), the old
+  GitHub address hands each device's progress over to the new one, and the server keeps nothing but the open room
+  (SPEC-014).
 - Online rooms on your own computer: up to five kids on separate devices play one level together against Dad, joined by a
   short room code; empty places are bots, the room creator picks the level and can lock the room or remove a player, and
   friends get the coins for their own hugs. The public server comes next (SPEC-013).

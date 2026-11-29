@@ -70,3 +70,95 @@ test("the game runs from the built site and asks only for files that are in it",
   expect(failed).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// ---------- SPEC-014 AC 10: the site Worker `play` — _headers, the assets-only config, relative paths, a sub-path ----------
+// a small TOML reader for the root wrangler.site.toml (tables and key = value; the fuller one is in tests/online/deploy.test.mjs)
+const parseToml = text => {
+  const root = {}; let cur = root;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^\s*#.*$/, "").trim();
+    if (!line) continue;
+    let m;
+    if ((m = /^\[([^\]]+)\]$/.exec(line))) cur = m[1].split(".").reduce((o, p) => (o[p] ??= {}), root);
+    else if ((m = /^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/.exec(line))) cur[m[1]] = /^(".*"|true|false|\d+)$/.test(m[2].trim()) ? JSON.parse(m[2].trim()) : m[2];
+  }
+  return root;
+};
+const TEXT_FILES = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg", ".txt", ".md"];
+const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+
+test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, () => {
+  const headers = fs.readFileSync(path.join(out, "_headers"), "utf8");
+  for (const p of ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"]) expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: no-cache` || block === `${p}\n  Cache-Control: no-cache\n`), p).toBe(true);
+  expect(headers.match(/Cache-Control/g), "only those five").toHaveLength(5);
+  expect(headers, "the hashed modules and sprites keep the default").not.toMatch(/\/src|\/assets/);
+  expect(entries).toContain("_headers");
+  // a build without the v1-2d extra has it too, and so does a stamped build
+  const out2 = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-site2-"));
+  try {
+    const e = buildSite({ out: out2, pages: false, stamp: "abc" });
+    expect(e).toEqual(expect.arrayContaining(["_headers", "version.txt"]));
+    expect(fs.readFileSync(path.join(out2, "version.txt"), "utf8")).toBe("abc\n");
+    expect(() => buildSite({ out: out2, farewell: true }), "a farewell build needs its inputs (tests/move.spec.js builds it)").toThrow(/--farewell needs its inputs/);
+    expect(fs.existsSync(path.join(out2, "index.html")), "a refused build changes nothing").toBe(true);
+  } finally { fs.rmSync(out2, { recursive: true, force: true }); }
+  const cfg = parseToml(fs.readFileSync(path.join(__dirname, "..", "wrangler.site.toml"), "utf8"));
+  expect(cfg.name, "the site Worker is `play`").toBe("play");
+  expect(cfg.workers_dev).toBe(true);
+  expect(cfg.main, "no Worker script: every request is a free static one").toBeUndefined();
+  expect(cfg.assets).toEqual({ directory: "./_site" });
+  expect(cfg.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  // Cloudflare's Free plan: 20,000 files per version, 25 MiB per file
+  const files = walk(out);
+  expect(files.length, "files in the site").toBeLessThan(20_000);
+  expect(Math.max(...files.map(f => fs.statSync(f).size)), "the biggest file").toBeLessThan(25 * 1024 * 1024);
+});
+
+test("AC 10: the site works at the root and at a sub-path — no absolute /bebebe-game/ (or any root-absolute) path in the site files", { tag: "@fast" }, () => {
+  const bad = [];
+  for (const f of walk(out)) {
+    if (!TEXT_FILES.includes(path.extname(f))) continue;
+    const rel = path.relative(out, f).split(path.sep).join("/"), text = fs.readFileSync(f, "utf8");
+    // an absolute path of the old Pages sub-path: "/bebebe-game/…" not part of a longer address (https://host/bebebe-game/ in prose is the old site, not a path of this one)
+    if (/(?<![\w./-])\/bebebe-game\//.test(text)) bad.push(`${rel}: absolute /bebebe-game/ path`);
+    if (/\.(html|webmanifest)$/.test(f)) for (const m of text.matchAll(/\b(?:href|src|action|start_url|scope)["']?\s*[=:]\s*["']\/(?!\/)([^"']*)["']/g)) bad.push(`${rel}: root-absolute reference /${m[1]}`);
+  }
+  expect(bad).toEqual([]);
+  const manifest = JSON.parse(fs.readFileSync(path.join(out, "manifest.webmanifest"), "utf8"));
+  expect([manifest.start_url, manifest.scope, ...manifest.icons.map(i => i.src)].filter(u => u.startsWith("/")), "the manifest is relative").toEqual([]);
+  const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
+  const listed = ["PRECACHE_LOCAL", "PRECACHE_ASSETS", "PRECACHE_SRC", "PRECACHE_THREE", "PRECACHE_AUDIO"].flatMap(n => swList(sw, n) || []);
+  expect(listed.length, "the worker's precache lists were read").toBeGreaterThan(100);
+  expect(listed.filter(u => !u.startsWith("./")), "the worker's precache lists are relative ('./…')").toEqual([]);
+});
+
+test("AC 10: the built site plays from a sub-path (http://host/games/bebebe/): the game starts and every file it asks for is found under the sub-path", async ({ page }) => {
+  const sub = await startServer({ root: out, prefix: "/games/bebebe/" });
+  try {
+    expect(sub.base).toMatch(/\/games\/bebebe\/$/);
+    const asked = new Set(), failed = [], origin = new URL(sub.base).origin;
+    page.on("request", r => { const u = new URL(r.url()); if (u.origin === origin) asked.add(u.pathname); });
+    page.on("response", r => { if (r.url().startsWith(origin) && r.status() >= 400) failed.push(`${r.status()} ${r.url()}`); });
+    const errors = await openGame(page, { base: sub.base });
+    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 30_000 });
+    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
+    await step(page, 2);
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
+    expect(asked.size, "the game asked the site for files").toBeGreaterThan(5);
+    expect([...asked].filter(p => !p.startsWith("/games/bebebe/")), "everything is asked for under the sub-path").toEqual([]);
+    expect(failed).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await sub.close(); }
+});
+
+test("AC 11: scripts/live-smoke.js passes on the built site over http, with the host redirecting /index.html to / as Cloudflare does: the menu opens, a practice level starts, the second load works offline, and so does a navigation to index.html", async () => {
+  test.setTimeout(240_000);
+  const { smokeSite } = require("../scripts/live-smoke");
+  const host = await startServer({ root: out, redirects: { "/index.html": "/" } });
+  try {
+    const r = await smokeSite({ url: host.base });
+    expect(r.problems).toEqual([]);
+    expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a practice level starts[\s\S]*works offline[\s\S]*navigation to index\.html/);
+  } finally { await host.close(); }
+});

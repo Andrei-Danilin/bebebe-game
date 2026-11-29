@@ -1,0 +1,55 @@
+{
+  "server": "bebebe-online-staging.bebebe-atrapar.workers.dev",
+  "startedAt": "2026-11-29T14:09:32.534Z",
+  "endedAt": "2026-11-29T14:10:33.205Z",
+  "playSeconds": 60.7,
+  "setupSeconds": 815.3,
+  "paceMs": 16500,
+  "rooms": {
+    "requested": 50,
+    "made": 50
+  },
+  "kids": {
+    "requested": 250,
+    "joined": 250
+  },
+  "joinFailures": 0,
+  "joinFailureSamples": [],
+  "connectionsLostDuringPlay": 0,
+  "resultsReceived": 0,
+  "snapshots": {
+    "total": 87075,
+    "perSecondPerKid": 5.7,
+    "nominalPerSecond": 20,
+    "gapMs": {
+      "nominal": 50,
+      "p50": 163,
+      "p95": 378,
+      "p99": 504,
+      "max": 1157
+    },
+    "missed": 0,
+    "missedPercent": 0,
+    "bytes": {
+      "mean": 1154,
+      "max": 1638
+    }
+  },
+  "pingMs": {
+    "p50": 16579,
+    "p95": 45884,
+    "p99": 47110,
+    "count": 2146
+  },
+  "traffic": {
+    "sentPerSecondPerKid": 14.2,
+    "receivedPerSecondPerKid": 5.9,
+    "megabytesReceived": 100.69,
+    "incomingMessages": 215154
+  },
+  "billedRequestsEstimate": 11008,
+  "serverMetrics": null,
+  "errors": [],
+  "errorCount": 0,
+  "kidsPlaying": 250
+}

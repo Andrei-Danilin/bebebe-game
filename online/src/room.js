@@ -23,6 +23,8 @@ const TIMER_MS = 16;                 // the game timer's period; the steps are c
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
 const MAX_CATCHUP = Math.ceil(MAX_ELAPSED / CFG.STEP);   // = 15 steps: the stall limit above and the steps per call agree — a Room that stalls 130 ms must not lose the time (its kids' queues would grow and shed steps the clients had already walked: SPEC-013 step 6)
 const SNAP_EVERY = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));   // steps per snapshot: 60 / 20 = 3
+const STATS_FLUSH_MS = 5000;         // counters for Stats (GET /metrics) are sent in batches this far apart (a test server may shorten it: TEST_STATS_FLUSH_MS)
+const REPORT_REFRESH_MS = 5 * 60_000;  // a room that has not reported for this long reports again at its next change (Stats prunes rooms silent for IDLE_ROOM_TTL + EMPTY_ROOM_TTL)
 const ALARM_SLACK_MS = 50;           // an alarm may run a hair before the time it was set for
 
 // a random string of crypto bytes in URL-safe base64 (24 bytes = 32 characters): tokens, owner keys
@@ -36,7 +38,7 @@ const att = ws => ws.deserializeAttachment() ?? { slot: null };
 function timing(env) {
   const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (v, dflt) => (t && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : dflt);
   return { rejoin: num(env.TEST_REJOIN_TIME, o.REJOIN_TIME), empty: num(env.TEST_EMPTY_TTL, o.EMPTY_ROOM_TTL), idle: num(env.TEST_IDLE_TTL, o.IDLE_ROOM_TTL),
-    speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT),
+    speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
     // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
     mon: t && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION };
@@ -55,7 +57,11 @@ export class Room extends DurableObject {
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
     this.queues = [];                   // per slot: the kid's inputs waiting to be played, one per game step (sim.js InputQueue); its `consumed` is the ackSeq of his snapshots
-    this.metrics = { steps: 0, slow: 0, dropped: 0 };
+    this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
+    this.pend = {};                     // counters waiting to go to the Stats object (batched: flushed at most every STATS_FLUSH_MS)
+    this.pendTimer = null;
+    this.reported = -1;                 // the number of connected kids Stats was last told, and when
+    this.reportedAt = 0;
     ctx.blockConcurrencyWhile(async () => {
       this.lobby = (await ctx.storage.get("lobby")) ?? null;
       if (this.lobby) await this.reconcile();
@@ -83,6 +89,7 @@ export class Room extends DurableObject {
     if (this.connected() === 0 && !L.emptySince) { L.emptySince = now; changed = true; }
     if (changed) { await this.save(); this.broadcast(); }
     await this.schedule();
+    this.reportPlayers();
   }
   async schedule() {
     const L = this.lobby, T = this.t;
@@ -115,12 +122,39 @@ export class Room extends DurableObject {
     if (soon) {
       this.broadcast();
       if (this.writeTimer === null) this.writeTimer = setTimeout(() => { this.writeTimer = null; if (this.lobby) this.save().catch(() => log("save_failed")); }, CFG.ONLINE.LOBBY_WRITE_MS);
+      this.reportPlayers();
       return;
     }
     clearTimeout(this.writeTimer); this.writeTimer = null;
     await this.save(); await this.schedule(); this.broadcast();
+    this.reportPlayers();
   }
   touch() { this.lobby.lastAction = Date.now(); }
+
+  // ---------- counts for GET /metrics (SPEC-014 AC 6): numbers only, sent to the Stats object; a failure never touches a game ----------
+  stats() { return this.env.STATS.get(this.env.STATS.idFromName("global")); }
+  tell(promise) { this.ctx.waitUntil(Promise.resolve(promise).catch(() => { /* metrics are best effort */ })); }
+  // counters (roomsCreated, slowSteps, protocolErrors, rejectedJoins) wait a few seconds and go in one call
+  count(kind, n = 1) {
+    if (!this.env.STATS || n <= 0) return;
+    this.pend[kind] = (this.pend[kind] ?? 0) + n;
+    if (this.pendTimer === null) this.pendTimer = setTimeout(() => this.flushCounts(), this.t.flush);
+  }
+  flushCounts() {
+    clearTimeout(this.pendTimer); this.pendTimer = null;
+    if (!this.env.STATS || !Object.keys(this.pend).length) return;
+    const add = this.pend; this.pend = {};
+    this.tell(this.stats().count(add));
+  }
+  // how many kids are connected: told when it changed (and at the first change after a restart), and again after REPORT_REFRESH_MS without a change — Stats forgets a room that has not reported for
+  // longer than a room can live (stats-rooms.js), so a room that has been quiet this long says it is still here at its next lobby change
+  reportPlayers() {
+    if (!this.env.STATS || !this.lobby) return;
+    const n = this.connected(), now = Date.now();
+    if (n === this.reported && now - this.reportedAt < REPORT_REFRESH_MS) return;
+    this.reported = n; this.reportedAt = now;
+    this.tell(this.stats().report(this.ctx.id.toString(), n));
+  }
 
   async alarm() {
     const L = this.lobby;
@@ -144,6 +178,8 @@ export class Room extends DurableObject {
     this.lobby = null;
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    this.flushCounts();
+    if (this.env.STATS) { this.reported = -1; this.tell(this.stats().closed(this.ctx.id.toString())); }
     log("room_closed", { idle: why === "idle" ? 1 : 0 });
   }
 
@@ -159,13 +195,15 @@ export class Room extends DurableObject {
     await this.save();
     await this.schedule();
     log("room_created");
+    this.count("roomsCreated");
+    this.reportPlayers();
     return ownerKey;
   }
 
   // GET /ws?room=CODE after the Worker's checks: accept the socket (hibernating); an unknown code gets its error at once on a plain socket
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
-    if (!this.lobby) return refusedSocket("roomNotFound");
+    if (!this.lobby) { this.count("rejectedJoins"); return refusedSocket("roomNotFound"); }
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ slot: null, at: Date.now() });
@@ -179,9 +217,13 @@ export class Room extends DurableObject {
     try { ws.close(closeCode, code); } catch { /* already closed */ }
   }
 
+  // a join the Room turns away (full, locked, needs the Full game, gone): counted for GET /metrics, answered as before
+  rejectJoin(ws, code) { this.count("rejectedJoins"); this.refuse(ws, code); }
+
   async hello(ws, me, msg) {
     if (msg.core !== CORE_BUILD) {                                    // the level is built from the world and its number by BOTH sides: another core would draw another level
       log("core_mismatch");
+      this.count("protocolErrors");
       send(ws, { type: "updateRequired", protocol: PROTOCOL }); this.closing.add(ws); try { ws.close(1008, "updateRequired"); } catch { /* already closed */ }
       return;
     }
@@ -195,14 +237,15 @@ export class Room extends DurableObject {
     const freshHash = await sha256Hex(fresh), keyHash = msg.ownerKey ? await sha256Hex(msg.ownerKey) : null;
     const L = this.lobby;
     if (this.closing.has(ws) || att(ws).slot !== null) return;       // the socket closed (or was taken over) while the hello waited: no slot for a socket that is gone
-    if (!L) return this.refuse(ws, "roomNotFound");
+    if (!L) return this.rejectJoin(ws, "roomNotFound");
     if (hash && L.banned.includes(hash)) {                              // the owner removed this kid: his token does not open this room again
       send(ws, { type: "removed" });
+      this.count("rejectedJoins");
       this.closing.add(ws);
       try { ws.close(1000, "removed"); } catch { /* gone */ }
       return;
     }
-    if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.refuse(ws, "needFull");   // AC 7: the host needs the Full game when enforced
+    if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.rejectJoin(ws, "needFull");   // AC 7: the host needs the Full game when enforced
     let slot = hash ? L.slots.findIndex(s => s && s.tokenHash === hash) : -1, token = msg.token;
     const rejoined = slot >= 0;
     let late = [];
@@ -213,11 +256,11 @@ export class Room extends DurableObject {
       L.slots[slot].awayUntil = null;
       log("player_rejoined", { slot });
     } else {
-      if (L.locked) return this.refuse(ws, "roomLocked");
+      if (L.locked) return this.rejectJoin(ws, "roomLocked");
       slot = L.slots.findIndex(s => s === null);
-      if (slot < 0) return this.refuse(ws, "roomFull");
+      if (slot < 0) return this.rejectJoin(ws, "roomFull");
       token = fresh;
-      L.slots[slot] = { name: null, look: null, gear: null, entitlement: msg.entitlement, joined: ++L.seq, tokenHash: freshHash, awayUntil: null };
+      L.slots[slot] = { name: null, look: null, gear: null, entitlement: msg.entitlement, joined: ++L.seq, joinedAt: Date.now(), tokenHash: freshHash, awayUntil: null };
       if (keyHash && keyHash === L.ownerKeyHash) { L.owner = slot; L.ownerKeyHash = null; }       // the creator
       else if (L.owner === null && L.ownerKeyHash === null) L.owner = slot;                            // the creator is gone and nobody else owns the room
       log("player_joined", { slot });
@@ -232,6 +275,7 @@ export class Room extends DurableObject {
     send(ws, { type: "welcome", token, slot });
     this.broadcast();
     for (const m of late) send(ws, { ...m, late: true });             // after the roomState: a returning kid knows whether a level is running when his result comes
+    this.reportPlayers();
   }
 
   // a slot becomes a bot for good (the kid left, or his waiting time ran out): his token is forgotten, ownership moves on
@@ -263,7 +307,10 @@ export class Room extends DurableObject {
     ws.serializeAttachment({ slot: null });
     const i = me.slot;
     if (this.game) { humanGone(this.game, i); this.queues[i] = this.newQueue(); }
-    if (why === "leave") this.freeSlot(i);
+    // SPEC-014: a kid who says hello and drops within QUICK_DROP seconds, having sent nothing (no name, look, gear, input, …), never really played: his slot is free at once (five fast joins and drops must
+    // not fill a room for REJOIN_TIME). Never the owner (the creator who switches to the messenger to fetch the link comes back to his room), never a slot that did anything, never a kid who stayed
+    const quick = why !== "leave" && this.t.quick > 0 && L.owner !== i && !L.slots[i].acted && typeof L.slots[i].joinedAt === "number" && Date.now() - L.slots[i].joinedAt < this.t.quick * 1000;
+    if (why === "leave" || quick) this.freeSlot(i);
     else {
       L.slots[i].awayUntil = Date.now() + this.t.rejoin * 1000;
       if (L.owner === i) { const was = L.owner; this.passOwner(); if (L.owner === null) L.owner = was; }   // nobody else here: he is the owner again when he is back
@@ -273,7 +320,7 @@ export class Room extends DurableObject {
       if (this.game) this.endPlay(false);                           // nobody is left to play
     }
     this.touch();
-    log("player_left", { slot: i, leave: why === "leave" ? 1 : 0 });
+    log("player_left", { slot: i, leave: why === "leave" ? 1 : 0, quick: quick ? 1 : 0 });
     await this.changed();
   }
 
@@ -287,6 +334,7 @@ export class Room extends DurableObject {
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
+      this.count("protocolErrors");
       if (parsed.error === "updateRequired") { send(ws, { type: "updateRequired", protocol: PROTOCOL }); this.closing.add(ws); ws.close(1008, "updateRequired"); }
       else if (parsed.error === "tooBig") { this.refuse(ws, "tooBig", 1009); log("msg_too_big"); }
       else send(ws, errorMsg(parsed.error));
@@ -299,6 +347,7 @@ export class Room extends DurableObject {
     if (me.slot === null) return send(ws, errorMsg("needHello"));
     const L = this.lobby, mine = L.slots[me.slot];
     if (!mine) return send(ws, errorMsg("needHello"));
+    if (msg.type !== "leave") mine.acted = true;                      // he did something beyond hello and ping: his slot is not a hello-then-drop (see drop)
     if (OWNER_TYPES.includes(msg.type) && me.slot !== L.owner) return send(ws, errorMsg("notOwner"));
     // a lobby message that changes nothing writes nothing and tells nobody: the lobby's choices before and after
     const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked]);
@@ -376,7 +425,7 @@ export class Room extends DurableObject {
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
-    this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, dropped: 0 };
+    this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
     L.phase = "play";
     L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
@@ -397,6 +446,7 @@ export class Room extends DurableObject {
     if (!this.game) return this.stopLoop();
     const now = Date.now();
     const dt = (now - this.last) / 1000;
+    if (dt * 1000 > TIMER_MS + CFG.ONLINE.SLOW_STEP_MS) this.metrics.late++;   // a late timer is what a slow step looks like on Workers, where the clock only moves between events (performance.now() inside a step reads 0)
     if (dt > MAX_ELAPSED && !this.t.catchup) this.metrics.dropped += Math.round((dt - MAX_ELAPSED) / CFG.STEP);
     this.acc += (this.t.catchup ? dt : Math.min(dt, MAX_ELAPSED)) * this.t.speed;
     this.last = now;
@@ -436,7 +486,8 @@ export class Room extends DurableObject {
       this.sendSnapshots(game);
       settled = this.settle(game, L);   // results made and the kept ones stored in the lobby (no sending yet)
     }
-    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, dropped_steps: this.metrics.dropped });
+    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped });
+    this.count("slowSteps", this.metrics.slow + this.metrics.late);
     if (!L) return;
     this.leavePlay(L);
     if (settled) this.afterWin(L, settled);

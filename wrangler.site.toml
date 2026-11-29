@@ -1,0 +1,11 @@
+# SPEC-014 AC 10: the site Worker `play` — https://play.bebebe-atrapar.workers.dev/ (the address is CFG.ONLINE.SHARE_BASE, scripts/site-url.js). Assets only: no `main`,
+# no Worker script, so every request is a free static-asset request. The directory is what `npm run site` writes (with `_headers` and `version.txt`;
+# release.yml builds it in the `build` job and downloads it before `wrangler deploy -c wrangler.site.toml`). Deploy by hand (needs CLOUDFLARE_API_TOKEN and
+# CLOUDFLARE_ACCOUNT_ID in the environment, or a login): `npm run site -- --stamp "$(git rev-parse HEAD)"`, then
+# `online/node_modules/.bin/wrangler deploy -c wrangler.site.toml` from the repository root. No account id and no token in this file.
+name = "play"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[assets]
+directory = "./_site"

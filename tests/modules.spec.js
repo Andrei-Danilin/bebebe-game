@@ -65,8 +65,9 @@ test("three.js comes from the import map only", { tag: "@fast" }, () => {
   const code = [["index.html", html.replace(maps[0][0], "")], ...srcFiles(path.join(ROOT, "src")).map(f => [path.relative(ROOT, f), fs.readFileSync(f, "utf8")])];
   const bad = [];
   for (const [name, text] of code) {
-    // SPEC-025: no CDN, no other host (SPEC-013: except the game's own Pages origin, a whole string in CFG.ONLINE.ORIGINS)
-    if (/\bhttps?:\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io")/.test(text)) bad.push(`${name}: names a remote URL`);
+    // SPEC-025: no CDN, no other host (SPEC-013 / SPEC-014: except the game's own origins — the old Pages origin and the site Worker, whole strings in CFG.ONLINE.ORIGINS /
+    // SHARE_BASE — and the two online servers of CFG.ONLINE.SERVERS, wss)
+    if (/\b(?:https?|wss?):\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io"|play\.bebebe-atrapar\.workers\.dev\/?"|bebebe-online(?:-staging)?\.bebebe-atrapar\.workers\.dev\/ws")/.test(text)) bad.push(`${name}: names a remote URL`);
     for (const m of text.matchAll(/\bfrom\s+["']([^"']+)["']/g)) if (/^https?:/.test(m[1]) || /(^|\/)three(\.module)?\.js$/.test(m[1])) bad.push(`${name}: imports ${m[1]}`);
   }
   expect(bad).toEqual([]);
@@ -397,6 +398,7 @@ const CORE_MODULE_STATE = {
   "src/core/economy.js:ledger": "the session coin book: survives startGame, the shop writes it (AC 1b)",
   // constant tables: data the game reads and never writes (CFG and the price tables are tuned by tests through __bb.CFG / __bb.*)
   "src/core/config.js:CFG": "the rule numbers (constant table; tests tune them)",
+  "src/core/deploy.js:DEPLOY": "the deployment settings (constant table merged into CFG: origins, server addresses, MOVE_MAX; tests tune them through __bb.CFG)",
   "src/core/config.js:GLOVES": "constant table", "src/core/config.js:KISSES": "constant table", "src/core/config.js:RESCUE_KIT": "constant table",
   "src/core/config.js:REWARD": "constant table", "src/core/config.js:WARDROBE_TIERS": "constant table", "src/core/config.js:UPGRADES": "constant table",
   "src/core/tricks/index.js:TRICK_MODS": "constant table of the six trick modules (a core test swaps one for a fake and restores it)",

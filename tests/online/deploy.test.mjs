@@ -1,0 +1,178 @@
+// SPEC-014 AC 1 / 2 / 3 (step A): the deployed environments of online/wrangler.toml (names, own Durable Object bindings and migrations, ORIGINS per
+// environment), the server addresses of CFG.ONLINE, the Origin check per environment (a real `wrangler dev --local --env …` of staging and production:
+// production refuses localhost, staging allows it), and the deploy smoke (scripts/online-smoke.js) against the real Worker. No Cloudflare account.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { CFG } from "../../src/core/config.js";
+import { originAllowed, originsFor } from "../../online/src/limits.js";
+import { PROTOCOL } from "../../online/src/protocol.js";
+import { CORE_BUILD } from "../../src/core/build.js";
+import { startServer } from "./harness.mjs";
+// the allowed hosts are read from the config (src/core/deploy.js), not repeated here
+const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const require = createRequire(import.meta.url);
+const read = f => readFileSync(path.join(ROOT, f), "utf8");
+
+// a small TOML reader for what wrangler.toml uses: [tables], [[arrays of tables]], key = "string" | ["list"] | true/false/number, # comments
+export function parseToml(text) {
+  const root = {};
+  let cur = root;
+  const value = v => {
+    v = v.trim();
+    if (/^".*"$/.test(v) || v.startsWith("[")) return JSON.parse(v);
+    if (v === "true" || v === "false") return v === "true";
+    if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+    throw new Error("toml: cannot read " + v);
+  };
+  const walk = (parts, last) => parts.reduce((o, p, i) => (i === parts.length - 1 && last ? last(o, p) : (o[p] ??= {})), root);
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/^\s*#.*$/, "").replace(/\s+#[^"]*$/, "").trim();
+    if (!line) continue;
+    let m;
+    if ((m = /^\[\[([^\]]+)\]\]$/.exec(line))) cur = walk(m[1].split("."), (o, p) => { (o[p] ??= []).push({}); return o[p][o[p].length - 1]; });
+    else if ((m = /^\[([^\]]+)\]$/.exec(line))) cur = walk(m[1].split("."));
+    else if ((m = /^([A-Za-z0-9_.-]+)\s*=\s*(.+)$/.exec(line))) cur[m[1]] = value(m[2]);
+    else throw new Error("toml: cannot read line " + line);
+  }
+  return root;
+}
+// the TOML reader itself (so a wrong reader cannot make the checks below pass)
+test("the test's TOML reader reads tables, arrays of tables, lists and comments", () => {
+  const t = parseToml('a = 1\n# c\nname = "x"  # tail\n[v.w]\nk = ["a", "b"]\n[[v.l]]\nn = "1"\n[[v.l]]\nn = "2"\nflag = true\n');
+  assert.deepEqual(t, { a: 1, name: "x", v: { w: { k: ["a", "b"] }, l: [{ n: "1" }, { n: "2", flag: true }] } });
+});
+
+const toml = parseToml(read("online/wrangler.toml"));
+const ENVS = { staging: "bebebe-online-staging", production: "bebebe-online" };
+
+test("AC 1: wrangler.toml has the staging and production environments, each its own Worker on workers.dev", () => {
+  assert.deepEqual(Object.keys(toml.env).sort(), ["production", "staging"]);
+  for (const [env, name] of Object.entries(ENVS)) {
+    assert.equal(toml.env[env].name, name, env);
+    assert.equal(toml.env[env].workers_dev, true, `${env}: on workers.dev`);
+  }
+  assert.notEqual(toml.name, ENVS.production, "the dev top level is not the production Worker (a bare `wrangler deploy` must never reach production)");
+  assert.notEqual(toml.name, ENVS.staging);
+  assert.equal(new Set([toml.name, ...Object.values(ENVS)]).size, 3);
+  assert.doesNotMatch(read("online/wrangler.toml"), /^\s*(account_id|api_?token|IP_SALT)\s*=/im, "nothing secret, no account in the file");
+});
+
+test("AC 1: each environment repeats the Durable Object bindings and the migrations (wrangler does not inherit them) — own namespaces", () => {
+  const top = toml.durable_objects.bindings, migTop = toml.migrations;
+  assert.deepEqual(top.map(b => [b.name, b.class_name]), [["ROOM", "Room"], ["LIMITER", "Limiter"], ["STATS", "Stats"]]);   // SPEC-014 AC 6: the Stats object behind /metrics
+  for (const env of Object.keys(ENVS)) {
+    const e = toml.env[env];
+    assert.deepEqual(e.durable_objects.bindings, top, `${env}: ROOM and LIMITER bound as at the top level`);
+    assert.deepEqual(e.migrations, migTop, `${env}: the same migrations (a fresh Worker applies v1)`);
+    assert.deepEqual(e.migrations.map(m => [m.tag, m.new_sqlite_classes]), [["v1", ["Room", "Limiter"]], ["v2", ["Stats"]]], `${env}: SQLite-backed classes; v2 adds Stats (a new migration, never an edit of v1)`);
+    assert.equal(e.durable_objects.bindings.every(b => b.script_name === undefined), true, `${env}: the classes live in the environment's own Worker`);
+  }
+});
+
+test("AC 1: ORIGINS per environment — dev and staging add localhost, production adds nothing; the shared list holds the sites and the apps", () => {
+  assert.equal(toml.vars.ORIGINS_EXTRA, "http://localhost:*");
+  assert.equal(toml.env.staging.vars.ORIGINS_EXTRA, "http://localhost:*");
+  assert.equal(toml.env.production.vars.ORIGINS_EXTRA, "");
+  const base = CFG.ONLINE.ORIGINS;
+  for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
+  assert.ok(!base.some(o => o.startsWith("http://localhost")), "the shared list has no http://localhost: only dev and staging add it");
+  const prod = originsFor(toml.env.production.vars), staging = originsFor(toml.env.staging.vars), dev = originsFor(toml.vars);
+  assert.equal(originAllowed("http://localhost:5173", prod), false, "production refuses localhost");
+  assert.equal(originAllowed("http://localhost", prod), false);
+  for (const list of [staging, dev]) for (const o of ["http://localhost:5173", "http://localhost:8123", "http://localhost"]) assert.equal(originAllowed(o, list), true, o);
+  for (const list of [prod, staging, dev]) {
+    for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
+    for (const o of ["https://evil.example", `${SITE_ORIGIN}.evil.example`, SITE_ORIGIN.replace("https:", "http:")]) assert.equal(originAllowed(o, list), false, o);
+  }
+  assert.deepEqual(originsFor({}), [...base], "a missing ORIGINS_EXTRA adds nothing");
+  assert.deepEqual(originsFor({ ORIGINS_EXTRA: " http://a.example , ,http://b.example:* " }), [...base, "http://a.example", "http://b.example:*"]);
+});
+
+// SPEC-014 (review fix): Durable Object migrations are APPEND-ONLY. A tag that is edited, renamed or dropped after it ran on Cloudflare makes the next `wrangler deploy` fail or, worse, lose a class's
+// storage; and a rollback to an older commit works only while the migrations did not change since (wrangler rollback / docs/release.md). tests/fixtures/do-migrations.json is the list that has been
+// committed: the config may add entries at the end, never touch these (add the new entry to the fixture with its commit).
+test("review fix: the three environments carry the same migrations, and the committed list only grows (tests/fixtures/do-migrations.json)", () => {
+  const committed = JSON.parse(read("tests/fixtures/do-migrations.json"));
+  const lists = { dev: toml.migrations, staging: toml.env.staging.migrations, production: toml.env.production.migrations };
+  const plain = l => l.map(m => ({ tag: m.tag, new_sqlite_classes: m.new_sqlite_classes }));
+  for (const [name, l] of Object.entries(lists)) {
+    assert.deepEqual(plain(l), plain(lists.dev), `${name}: the same migrations as the dev top level`);
+    assert.deepEqual(plain(l).slice(0, committed.length), committed, `${name}: the committed migrations are untouched (append-only)`);
+    assert.equal(new Set(l.map(m => m.tag)).size, l.length, `${name}: tags are unique`);
+    assert.deepEqual(l.map(m => m.tag), l.map((_, i) => "v" + (i + 1)), `${name}: v1, v2, … in order`);
+    for (const m of l) assert.ok(Object.keys(m).every(k => ["tag", "new_sqlite_classes"].includes(k)), `${name} ${m.tag}: only new SQLite classes (a rename or delete is a different, deliberate spec)`);
+  }
+  // every class a binding names has a migration that creates it
+  const created = lists.production.flatMap(m => m.new_sqlite_classes);
+  for (const b of toml.env.production.durable_objects.bindings) assert.ok(created.includes(b.class_name), `${b.class_name} is created by a migration`);
+  // the guard works: a list with a tag edited, dropped or reordered is not a continuation of the committed one
+  const edited = [{ tag: "v1", new_sqlite_classes: ["Room"] }, committed[1]], dropped = [committed[1]];
+  assert.notDeepEqual(edited.slice(0, committed.length), committed);
+  assert.notDeepEqual(dropped.slice(0, committed.length), committed);
+});
+
+test("AC 6: GET /metrics is open in dev and staging (METRICS_OPEN 1), closed in production (0: only the METRICS_KEY secret opens it); no secret in the file", () => {
+  assert.deepEqual([toml.vars.METRICS_OPEN, toml.env.staging.vars.METRICS_OPEN, toml.env.production.vars.METRICS_OPEN], ["1", "1", "0"]);
+  for (const v of [toml.vars, toml.env.staging.vars, toml.env.production.vars]) assert.equal(v.METRICS_KEY, undefined, "METRICS_KEY is a secret (wrangler secret put), never a var");
+});
+
+test("AC 3: CFG.ONLINE.SERVERS.staging / prod are the wss://…/ws addresses of the two Workers; the site address is one place", async () => {
+  const { staging, prod, local } = CFG.ONLINE.SERVERS;
+  assert.equal(staging, "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws");
+  assert.equal(prod, "wss://bebebe-online.bebebe-atrapar.workers.dev/ws");
+  assert.equal(local, "ws://localhost:8787");
+  assert.equal(new URL(staging).hostname, `${ENVS.staging}.bebebe-atrapar.workers.dev`, "the Worker name of wrangler.toml is the host");
+  assert.equal(new URL(prod).hostname, `${ENVS.production}.bebebe-atrapar.workers.dev`);
+  const { siteUrl, serverUrl } = require("../../scripts/site-url.js");
+  assert.equal(await siteUrl(), CFG.ONLINE.SHARE_BASE);
+  assert.equal(await serverUrl("prod"), prod);
+  assert.equal(await serverUrl("staging"), staging);
+  await assert.rejects(serverUrl("nope"), /no server "nope"/);
+  assert.ok(CFG.ONLINE.ORIGINS.includes(new URL(await siteUrl()).origin), "the site's own origin is an allowed origin of the servers");
+});
+
+// ---------- the real Worker, per environment ----------
+let staging, production;
+before(async () => {
+  [staging, production] = await Promise.all([startServer({ env: "staging" }), startServer({ env: "production" })]);
+}, { timeout: 150_000 });
+after(async () => { await Promise.all([staging?.stop(), production?.stop()]); });
+
+test("AC 1: the production Worker refuses a page on localhost and answers the site; staging allows localhost too (wrangler dev --env …)", async () => {
+  const site = SITE_ORIGIN, local = "http://localhost:5173";
+  for (const method of ["GET", "OPTIONS", "POST"]) {
+    const p = method === "POST" ? "/rooms?_ip=10.0.0.1" : "/health";
+    const bad = await fetch(production.http + p, { method, headers: { Origin: local } });
+    assert.equal(bad.status, 403, `production ${method} ${p} from localhost`);
+    assert.equal(bad.headers.get("access-control-allow-origin"), null);
+  }
+  const ws = new WebSocket(`${production.ws}/ws?room=ABCDE`, { headers: { Origin: local } });
+  await assert.rejects(new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("refused")); }), /refused/);
+  const good = await fetch(production.http + "/health", { headers: { Origin: site } });
+  assert.equal(good.status, 200);
+  assert.equal(good.headers.get("access-control-allow-origin"), site);
+  assert.deepEqual(await good.json(), { ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: null });
+  for (const origin of [local, site, PAGES_ORIGIN, "capacitor://localhost"]) {
+    const r = await fetch(staging.http + "/health", { headers: { Origin: origin } });
+    assert.equal(r.status, 200, `staging from ${origin}`);
+    assert.equal(r.headers.get("access-control-allow-origin"), origin);
+  }
+  assert.equal((await fetch(staging.http + "/health", { headers: { Origin: "https://evil.example" } })).status, 403);
+});
+
+test("AC 2: the deploy smoke (scripts/online-smoke.js) plays one short room against the Worker and is green; a wrong address or protocol fails", async () => {
+  const { smoke } = require("../../scripts/online-smoke.js");
+  const ok = await smoke({ url: staging.ws + "/ws", seconds: 4, protocol: PROTOCOL });
+  assert.deepEqual(ok.problems, []);
+  assert.match(ok.lines.join("\n"), /\/health ok[\s\S]*room played: 2 kids/);
+  const wrongProtocol = await smoke({ url: staging.ws + "/ws", seconds: 1, protocol: PROTOCOL + 1, healthWaitMs: 0 });
+  assert.match(wrongProtocol.problems.join(), /\/health protocol 1, this checkout speaks 2/);
+  const gone = await smoke({ url: "ws://127.0.0.1:1/ws", seconds: 1, healthWaitMs: 0 });
+  assert.match(gone.problems.join(), /GET \/health failed/);
+});

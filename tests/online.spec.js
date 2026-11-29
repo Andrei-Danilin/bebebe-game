@@ -178,6 +178,7 @@ test.describe("the server is down, not there yet, or too old", () => {
   // a page served from localhost uses the local server (?server=local, or no ?server at all) and shows it
   test("no server for the mode: the home screen has no Online button and the O key and the pad's LB do nothing", async ({ page }) => {
     await openGame(page, { query: "?server=prod" });
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; });   // SPEC-014: the prod server has an address now; a mode with none is what these tests are about (the page is thrown away after the test: nothing to restore)
     await frames(page);
     expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
     const ids = await page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
@@ -209,12 +210,78 @@ test.describe("the server is down, not there yet, or too old", () => {
     page.on("websocket", ws => attempts.push(ws.url()));
     page.on("request", r => { if (/\/rooms$/.test(r.url())) attempts.push(r.url()); });
     await openGame(page, { query: "?server=prod" });
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; });   // SPEC-014: the prod server has an address now; a mode with none is what these tests are about (the page is thrown away after the test: nothing to restore)
     await page.evaluate(() => { window.__bb.openOnline(); });   // (a ?room=CODE link; the home screen has no button for it now)
     await waitView(page, "error");
     expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
     expect(await hudText(page, "online:error")).toBe("Online play is not available yet");
     await tap(page, "online:back");
     expect(attempts).toEqual([]);
+  });
+
+  // SPEC-014 AC 3: the site uses prod, ?server=staging picks staging, a page on localhost uses the local wrangler; the room link points to the web site (SHARE_BASE) except on localhost
+  test("serverChoice: prod by default, ?server=staging, local on localhost; shareLink uses the site address except on localhost", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    const r = await page.evaluate(async () => {
+      const net = await import("./src/client/online/net.js"), C = window.__bb.CFG.ONLINE;
+      const L = href => { const u = new URL(href); return { protocol: u.protocol, hostname: u.hostname, href: u.href, search: u.search }; };
+      const site = L(C.SHARE_BASE), app = L("capacitor://localhost/index.html"), pages = L(C.ORIGINS[0] + "/bebebe-game/?x=1#h"), dev = L("http://localhost:8123/index.html?server=staging&room=OLD");
+      return {
+        site: net.serverChoice("", site), staging: net.serverChoice("?server=staging", site), prod: net.serverChoice("?server=prod", dev), local: net.serverChoice("", dev), app: net.serverChoice("", app),
+        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L(C.SHARE_BASE + "?server=staging")),
+        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE, pagesOrigin: C.ORIGINS[0]
+      };
+    });
+    expect(r.site).toMatchObject({ name: "prod", url: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" });
+    expect(r.staging).toMatchObject({ name: "staging", url: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws" });
+    expect(r.prod.name).toBe("prod");
+    expect(r.local.name).toBe("local");
+    expect(r.app.name, "an installed app uses prod").toBe("prod");
+    expect(r.base, "the site's address (src/core/deploy.js) is an https address with a trailing slash").toMatch(/^https:\/\/[^/]+\/$/);
+    expect(r.links, "the site, an app and the old Pages address all share the new site's link; localhost keeps its own address").toEqual([
+      `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`,
+      "http://localhost:8123/index.html?room=K7QX2&server=staging"]);
+    expect(r.stagingLink, "?server=staging travels with the link").toBe(`${r.base}?room=K7QX2&server=staging`);
+    expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe(`${r.pagesOrigin}/bebebe-game/?room=K7QX2`);
+  });
+
+  // SPEC-014 review fix: on the web the "needs an update" screen has an Update now button (the newest version is asked for, the page reloads); the texts are the spec's, in four languages
+  test("updateNow: the four texts", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    expect(await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].updateNow])))).toEqual({ en: "Update now", es: "Actualizar ahora", pt: "Atualizar agora", ru: "Обновить сейчас" });
+  });
+  for (const [lang, text, viewport] of [["en", "Update now", undefined], ["ru", "Обновить сейчас", { width: 640, height: 360 }]]) {
+    test(`updateRequired on the web: the screen offers "${text}" (${lang}${viewport ? " at 640×360" : ""}) next to Back to menu, it fits, and pressing it reloads the page`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport }), page = await ctx.newPage();
+      try {
+        await setUrl(page, MOCK);
+        await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], onHello: ws => ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })) });
+        await openGame(page, { lang });
+        await tap(page, "home:online");
+        await frames(page);
+        await tap(page, "online:create");
+        await waitView(page, "error");
+        expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineErr.updateRequired));
+        const ids = await page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
+        expect(ids, "an Update now button and Back to menu").toEqual(expect.arrayContaining(["online:update", "online:back"]));
+        const rects = await page.evaluate(() => Object.fromEntries(window.__bb.buttonRects.filter(q => q.id === "online:update" || q.id === "online:back").map(q => [q.id, q])));
+        expect(rects["online:update"].y + rects["online:update"].h, "Update now sits above Back to menu").toBeLessThanOrEqual(rects["online:back"].y + 1);
+        expect((await screen(page)).overflows, "the texts fit").toEqual([]);
+        await page.evaluate(() => { window.__beforeReload = true; });
+        await Promise.all([page.waitForEvent("load"), tap(page, "online:update")]);
+        await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 60000 });
+        expect(await page.evaluate(() => window.__beforeReload), "the page was reloaded").toBeUndefined();
+      } finally { await ctx.close(); }
+    });
+  }
+  test("only \"The game needs an update\" has an Update now button: the 'not available yet' error does not (and a store app, whose page is not on http(s), never shows it: the store updates it)", async ({ page }) => {
+    await openGame(page, { query: "?server=prod" });
+    const prod = await page.evaluate(() => window.__bb.CFG.ONLINE.SERVERS.prod);
+    try {
+      await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; window.__bb.openOnline(); });   // (a mode with no server: its own error screen)
+      await waitView(page, "error");
+      expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "'not available yet' has no Update now").not.toContain("online:update");
+    } finally { await page.evaluate(p => { window.__bb.CFG.ONLINE.SERVERS.prod = p; }, prod); }   // (restored: CFG is shared state)
   });
 
   test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {
@@ -288,7 +355,7 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a dropped connection: 'Reconnecting…' on the screen, the same token with the next hello (1 s backoff); the lobby comes back", async ({ page }) => {
+  test("a dropped connection: 'The server is updating' on the screen, the same token with the next hello (1 s backoff); the lobby comes back", async ({ page }) => {
     const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
     // the reconnect's welcome is held until the test has seen the banner on the screen (on a slow software-GL page the 1 s backoff would otherwise win the race against the frame that draws it)
     let helloCount = 0, release = () => {}, mock = null;
@@ -303,7 +370,7 @@ test.describe("the lobby and the messages a client sends", () => {
     const n = mock.sockets.length;
     mock.sockets[0].close({ code: 1006, reason: "gone" });
     await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
-    expect(await hudText(page, "online:banner")).toContain("Reconnecting…");
+    expect(await hudText(page, "online:banner")).toContain("The server is updating, back in a moment");   // (online, the server's drop; offline it says Reconnecting…: see "AC 4")
     expect(await online(page).then(o => o.view), "the lobby stays on screen").toBe("lobby");
     expect(await page.evaluate(() => window.__bb.online.status), "still reconnecting: the welcome is held").toBe("reconnecting");
     release();
@@ -313,6 +380,31 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(hellos).toHaveLength(2);
     expect(hellos[1].token, "the token of the session").toBe("t".repeat(32));
   });
+
+  // SPEC-014 AC 4: the screen says "The server is updating, back in a moment" in every language (the spec's texts), and only a device that is itself offline says plain "Reconnecting…"
+  test("serverRestart: the four texts of the spec", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    expect(await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].serverRestart])))).toEqual({
+      en: "The server is updating, back in a moment", es: "El servidor se está actualizando, ya volvemos", pt: "O servidor está atualizando, já voltamos", ru: "Сервер обновляется, сейчас вернёмся" });
+  });
+  for (const [lang, offline, text] of [["ru", false, "Сервер обновляется, сейчас вернёмся"], ["es", true, "Reconectando…"]]) {
+    test(`a drop shows ${offline ? "'Reconnecting…' on a device that is offline" : "the server-update text"} (${lang})`, async ({ page }) => {
+      const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
+      let helloCount = 0, mock = null;
+      const welcome = ws => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify(mock.state())); };
+      mock = await mockServer(page, { slots, slot: 1, owner: 0, onHello: ws => { if (++helloCount === 1) welcome(ws); } });   // the reconnect is never welcomed: the banner stays
+      await setUrl(page, MOCK);
+      await openGame(page, { lang });
+      await tap(page, "home:online");
+      await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+      await waitView(page, "lobby");
+      if (offline) await page.evaluate(() => Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true }));
+      mock.sockets[0].close({ code: 1006, reason: "gone" });
+      await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
+      await expect.poll(() => hudText(page, "online:banner")).toContain(text);
+      expect((await screen(page)).overflows, "the text fits its pill").toEqual([]);
+    });
+  }
 
   // review fix (low): a busy Room (rateLimited) while we reconnect is one more backoff step, not the end of the session
   test("rateLimited during a reconnect is another wait, then the lobby comes back", async ({ page }) => {
@@ -1173,7 +1265,7 @@ test.describe("errors and offline", () => {
   }
   const shortRejoin = page => page.evaluate(() => { window.__bb.CFG.ONLINE.REJOIN_TIME = 3; });   // (the page is thrown away after the test: nothing to restore)
 
-  test("the connection drops mid-lobby and does not come back within REJOIN_TIME: 'Reconnecting…', then the give-up screen with Back to menu; nothing is left behind", async ({ page }) => {
+  test("the connection drops mid-lobby and does not come back within REJOIN_TIME: 'The server is updating', then the give-up screen with Back to menu; nothing is left behind", async ({ page }) => {
     await setUrl(page, MOCK);
     const errors = await openGame(page);
     const mock = await dropsAfterWelcome(page, { phase: "lobby" });
@@ -1183,7 +1275,7 @@ test.describe("errors and offline", () => {
     await waitView(page, "lobby");
     mock.sockets[0].close({ code: 1006, reason: "gone" });
     await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 5000 });
-    expect(await hudText(page, "online:banner")).toContain("Reconnecting…");
+    expect(await hudText(page, "online:banner")).toContain("The server is updating, back in a moment");   // (online, the server's drop; offline it says Reconnecting…: see "AC 4")
     await waitView(page, "error", 30000);
     expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable));
     expect(await page.evaluate(() => window.__bb.online.hasToken), "the token is forgotten when we give up").toBe(false);
@@ -1666,6 +1758,51 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       }
       for (const e of errs) expect(e).toEqual([]);
     } finally { await Promise.all(ctxs.map(x => x.close())); }
+  });
+
+  // SPEC-014 AC 4: a deploy restarts the Rooms. The harness kills the server process and starts it again over the same storage (what a deploy does to a Room). The client says
+  // "The server is updating, back in a moment" (here in Spanish), comes back with the token it had, the lobby is restored; a level that was playing is over and the kids are in the lobby.
+  test("a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored", async ({ browser }) => {
+    test.setTimeout(420_000);
+    const ctx = await browser.newContext({ viewport: { width: 480, height: 320 } }), a = await ctx.newPage();
+    try {
+      await setUrl(a, server.ws);
+      const errors = await openGame(a, { lang: "es", quality: "low" });
+      await a.evaluate(() => window.__bb.setOnlineName(2, 3));
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      const before = await online(a);
+      expect(before.hasToken).toBe(true);
+      // (1) mid-lobby
+      const lobbyBack = async () => {
+        await a.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 30000 });
+        expect(await hudText(a, "online:banner"), "while the server is away").toContain("El servidor se está actualizando, ya volvemos");
+        await a.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state, null, { timeout: 120000 });
+      };
+      const restarted = server.restart();
+      await lobbyBack();
+      await restarted;
+      const after = await online(a);
+      expect([after.code, after.slot, after.hasToken, after.error], "the same room, the same slot, a session token kept").toEqual([before.code, before.slot, true, null]);
+      expect([after.state.owner, after.state.phase, after.state.slots[0].kind, after.state.slots[0].connected]).toEqual([0, "lobby", "human", true]);
+      expect(await online(a).then(o => o.view)).toBe("lobby");
+      // (2) mid-level
+      await tap(a, "online:start");
+      await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
+      const restartedAgain = server.restart();
+      await a.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 30000 });
+      await a.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state && window.__bb.online.state.phase === "lobby", null, { timeout: 120000 });
+      await restartedAgain;
+      // (SPEC-050: a lobby with no result after it holds the level on screen for CFG.ONLINE.RESULT_WAIT before it ends)
+      await a.waitForFunction(() => window.__bb.mode === "online" && !window.__bb.online.play.active, null, { timeout: 60000 });
+      await waitView(a, "lobby", 60000);
+      expect(await a.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.online.slot, window.__bb.online.error])).toEqual(["online", false, 0, null]);
+      // and the room works: a new level starts
+      await tap(a, "online:start");
+      await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
+      expect(errors.filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), "no error but the browser's own note of the reconnect attempts that the dead server refused").toEqual([]);
+    } finally { await ctx.close(); }
   });
 
   test("an unknown code on the real server: 'no room with this code', Back to menu", async ({ page }) => {

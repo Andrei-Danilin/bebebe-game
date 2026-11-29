@@ -1,19 +1,21 @@
 // SPEC-013 AC 1 / 2 / 8: the Worker — the only public door. Routes: GET /health, POST /rooms, GET /ws?room=CODE (WebSocket upgrade → the Room
-// named by the code). Every request first passes the Origin check (CFG.ONLINE.ORIGINS) and, for rooms and joins, the per-IP limit kept by the
+// named by the code). Every request first passes the Origin check (CFG.ONLINE.ORIGINS + the environment's ORIGINS_EXTRA, SPEC-014) and, for rooms and joins, the per-IP limit kept by the
 // Limiter Durable Object (named by a salted daily hash of the IP; nothing stored). Nothing here logs an IP, a name or a token (log.js).
 import { CFG } from "../../src/core/config.js";
 import { canHost } from "../../src/core/progress-rules.js";
 import { Limiter } from "./limiter.js";
-import { ipKey, normaliseCode, originAllowed, randomCode, validCode } from "./limits.js";
+import { ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "./limits.js";
 import { log } from "./log.js";
+import { CORE_BUILD } from "../../src/core/build.js";
 import { ENTITLEMENTS, PROTOCOL, shareOf } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
 import { Room } from "./room.js";
+import { Stats } from "./stats.js";
 
-export { Limiter, Room };
+export { Limiter, Room, Stats };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
-const DEV_SALT = "bebebe-dev-salt";   // SPEC-014 sets the real one as the IP_SALT secret; the hash is only a daily-rotating bucket name
+const DEV_SALT = "bebebe-dev-salt";   // deployed environments have the real one as the IP_SALT secret (SPEC-014: put by hand per environment, `wrangler secret put IP_SALT --env <name>`); the hash is only a daily-rotating bucket name
 // outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
 const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
 
@@ -32,6 +34,26 @@ function clientIp(request, url, env) {
 async function allowed(env, request, url, kind) {
   const key = await ipKey(clientIp(request, url, env), env.IP_SALT ?? DEV_SALT);
   return env.LIMITER.get(env.LIMITER.idFromName(key)).hit(kind);
+}
+
+// SPEC-014 AC 6: GET /metrics — counts only ({ roomsLive, playersLive, roomsCreatedToday, slowSteps, protocolErrors, rejectedJoins }, from the Stats object). Open where the environment says so
+// (METRICS_OPEN=1: dev and staging), in production only with the secret METRICS_KEY in the X-Metrics-Key header; anything else is a plain 404 (the route does not announce itself)
+const statsOf = env => env.STATS.get(env.STATS.idFromName("global"));
+function metricsAllowed(request, env) {
+  if (env.METRICS_OPEN === "1") return true;
+  const key = request.headers.get("X-Metrics-Key");
+  return typeof env.METRICS_KEY === "string" && env.METRICS_KEY.length >= 16 && typeof key === "string" && key.length === env.METRICS_KEY.length
+    && [...key].reduce((diff, ch, i) => diff | (ch.charCodeAt(0) ^ env.METRICS_KEY.charCodeAt(i)), 0) === 0;   // (a comparison that takes the same time whatever the first wrong character)
+}
+// the joins this Worker turns away (rate-limited, a code that cannot exist) are counted in this isolate and sent about once a second: best effort, one Stats call per second at most
+let rejectedNow = 0, rejectedSent = 0;
+function noteRejected(env, ctx) {
+  rejectedNow++;
+  const now = Date.now();
+  if (!env.STATS || now - rejectedSent < 1000) return;
+  rejectedSent = now;
+  const n = rejectedNow; rejectedNow = 0;
+  ctx.waitUntil(statsOf(env).count({ rejectedJoins: n }).catch(() => { /* metrics are best effort */ }));
 }
 
 // the POST body ({ "entitlement": "free" | "full", "share": 0…100 }): the creator's entitlement (anything else, or no body, is undefined) and his saved share of the level's coins for
@@ -57,14 +79,19 @@ async function createRoom(env, url, share = CFG.ONLINE.SHARE_DEFAULT) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), origin = request.headers.get("Origin");
     // a browser always sends Origin on a cross-origin request or an upgrade; a request without one (a native client, curl) is not a page of another site
-    if (origin !== null && !originAllowed(origin, CFG.ONLINE.ORIGINS)) { log("origin_refused"); return json({ error: "originRefused" }, 403); }
+    if (origin !== null && !originAllowed(origin, originsFor(env))) { log("origin_refused"); return json({ error: "originRefused" }, 403); }
     const headers = cors(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL }, 200, headers);
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: typeof env.SERVER_SHA === "string" && env.SERVER_SHA ? env.SERVER_SHA : null }, 200, headers);   // SPEC-014: what this server runs — the release train decides from it (scripts/release-scope.js)
+
+    if (url.pathname === "/metrics" && request.method === "GET") {
+      if (!metricsAllowed(request, env)) return json({ error: "notFound" }, 404, headers);
+      return json(await statsOf(env).snapshot(), 200, { ...headers, "Cache-Control": "no-store" });
+    }
 
     if ((url.pathname === "/rooms" && request.method === "POST") || (url.pathname === "/ws" && request.method === "GET")) {
       if (!env.IP_SALT && !isDev(env)) { log("ip_salt_missing"); return json({ error: "misconfigured" }, 500, headers); }
@@ -76,16 +103,16 @@ export default {
       const mon = env.TEST_HOOKS === "1" && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION;
       const body = await readBody(request);
       if (!canHost(body.entitlement, mon)) { log("host_refused"); return json({ error: "needFull" }, 403, headers); }
-      if (!(await allowed(env, request, url, "room"))) { log("rate_limited_rooms"); return json({ error: "rateLimited" }, 429, headers); }
+      if (!(await allowed(env, request, url, "room"))) { noteRejected(env, ctx); log("rate_limited_rooms"); return json({ error: "rateLimited" }, 429, headers); }
       const room = await createRoom(env, url, body.share);
       return room ? json(room, 200, headers) : json({ error: "busy" }, 503, headers);
     }
 
     if (url.pathname === "/ws" && request.method === "GET") {
       if (request.headers.get("Upgrade") !== "websocket") return json({ error: "upgradeRequired" }, 426, headers);
-      if (!(await allowed(env, request, url, "join"))) { log("rate_limited_joins"); return refusedSocket("rateLimited"); }
+      if (!(await allowed(env, request, url, "join"))) { noteRejected(env, ctx); log("rate_limited_joins"); return refusedSocket("rateLimited"); }
       const code = normaliseCode(url.searchParams.get("room"));
-      if (!validCode(code)) return refusedSocket("roomNotFound");
+      if (!validCode(code)) { noteRejected(env, ctx); return refusedSocket("roomNotFound"); }
       return env.ROOM.get(env.ROOM.idFromName(code)).fetch(request);
     }
 

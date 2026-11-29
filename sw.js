@@ -27,10 +27,10 @@ const CACHE_PREFIX = "bebebe-";          // all Pages projects of the account sh
 const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cached copy wins over a slow network
 // SPEC-011: written by npm run precache (scripts/precache.js) — do not edit by hand
 // precache:start
-const SW_BUILD = 14;
-const SW_STRATEGY = "ff9e64b57e";
-const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "639433a409";
+const SW_BUILD = 15;
+const SW_STRATEGY = "be8d096ea1";
+const SW_VERSION = "bebebe-1.0.0-dev-b15";
+const SRC_HASH = "0f9b377b12";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -43,14 +43,14 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=060de9a375", "./src/client/fx.js?v=9add21547a",
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=552d13b7cf",
-  "./src/client/main.js?v=be1f728a9f", "./src/client/names.js?v=600f088d5b",
+  "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
-  "./src/client/online/net.js?v=f50ad78e88", "./src/client/online/play.js?v=a4fa012684",
+  "./src/client/online/net.js?v=b35fa20d66", "./src/client/online/play.js?v=a4fa012684",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
-  "./src/client/save.js?v=791dea8293", "./src/client/screen-art.js?v=be6a82eed6",
+  "./src/client/save.js?v=c9512db603", "./src/client/screen-art.js?v=be6a82eed6",
   "./src/client/screen.js?v=576f0ce0af", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=1137a925eb", "./src/client/storage.js?v=686b11f06c",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
@@ -73,17 +73,17 @@ const PRECACHE_SRC = [
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=11940a1311", "./src/client/ui/measure.js?v=7c174e9035",
   "./src/client/ui/menu.js?v=5cdc85b5f1", "./src/client/ui/minimap.js?v=e900bbfee9",
-  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=368213ca35",
+  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=3ed1805791",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=f73d4aad50",
   "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=e542147968",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=fe5b98f9e4",
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",
-  "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=16f2dd0469",
-  "./src/core/config.js?v=5dc0374c4a", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=e3d6023dec",
-  "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505", "./src/core/grid.js?v=a38c7b977b",
-  "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61", "./src/core/index.js?v=faaa38c612",
-  "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",
+  "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=37be083525",
+  "./src/core/config.js?v=4ebe9f7a1b", "./src/core/deploy.js?v=14f3cc6654", "./src/core/difficulty.js?v=72aff2bd1e",
+  "./src/core/economy.js?v=e3d6023dec", "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505",
+  "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
+  "./src/core/index.js?v=e1bd52c167", "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",
   "./src/core/level/load.js?v=d7e6940cc5", "./src/core/level/report.js?v=a2d244a0ab",
   "./src/core/level/validate.js?v=5137b0bd7a", "./src/core/mood.js?v=65a5548f9d",
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/query.js?v=f5070ac764", "./src/core/tricks/sprinklers.js?v=d0d67dc091",
   "./src/core/tricks/truck.js?v=6da8d905c4", "./src/core/tricks/waves.js?v=2bc3aa5809",
   "./src/core/util.js?v=0542262dcc", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=011be2182f",
-  "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=247983d670", "./src/i18n.js?v=a93cbe6cee",
+  "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=247983d670", "./src/i18n.js?v=81b4dad424",
   "./src/story.js?v=12dba020cc"
 ];
 const THREE_VERSION = "r187";
@@ -307,10 +307,13 @@ function repairArt(event) {
 }
 
 // the cached shell: this worker's own version first (its modules are there), then any other copy
+// SPEC-014 review fix: a host that redirects /index.html to / (Cloudflare's static assets do: 307) makes the install's fetch of ./index.html a REDIRECTED response, and a redirected response cannot answer a
+// navigation (the browser refuses it: "a redirected response was used for a request whose redirect mode is not follow"). The shell is handed out as a plain copy of the same bytes.
+const plain = res => (res && res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res);
 async function cachedShell(request, fallbackUrl) {
   const own = await caches.open(CACHE_SRC);
-  return (await own.match(request, MATCH)) || (fallbackUrl ? await own.match(fallbackUrl) : undefined)
-    || (await caches.match(request, MATCH)) || (fallbackUrl ? await caches.match(fallbackUrl) : undefined);
+  return plain((await own.match(request, MATCH)) || (fallbackUrl ? await own.match(fallbackUrl) : undefined)
+    || (await caches.match(request, MATCH)) || (fallbackUrl ? await caches.match(fallbackUrl) : undefined));
 }
 
 async function networkFirst(event, request, fallbackUrl, save, fromCache) {
@@ -320,7 +323,7 @@ async function networkFirst(event, request, fallbackUrl, save, fromCache) {
   const slow = new Promise(resolve => { timer = setTimeout(resolve, NET_TIMEOUT_MS, "slow"); });
   try {
     const first = await Promise.race([network, slow]);
-    if (first !== "slow") return first.ok ? first : ((await fromCache()) || first);   // 404/503: the cached game is better
+    if (first !== "slow") return first.ok || first.type === "opaqueredirect" ? first : ((await fromCache()) || first);   // 404/503: the cached game is better; a redirect (/index.html → /) is the browser's to follow, online
     return (await fromCache()) || await network;
   } catch (e) {
     const hit = await fromCache();

@@ -38,6 +38,7 @@ import { initPreviews, invalidateSnapshot, previewsOverSnapshot, previewsShown, 
 import { hasWebGL2, initScene, initThree } from "./three/setup.js";
 import { initSync, render3D } from "./three/sync.js";
 import { askTutorialResume, resumeDue as resumeSaved } from "./resume.js";
+import { askMove, initMove, moveDue } from "./move.js";
 import { openFirstTutorial } from "./tutorial.js";
 import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
@@ -70,6 +71,8 @@ async function boot() {
   setHooks({ rebuild: rebuild3D });
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
   await loadSave();
+  // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen
+  initMove();
   if (!isOpenNow(G.world)) { G.world = WORLDS[0]; G.level = worldProgress().unlocked; }   // SPEC-045: a saved last world the purchase closes (a free device): the menu opens on the Park
   try { adoptErrorLog(readErrorLog()); } catch (e) { /* the log never stops the start */ }   // SPEC-039: the stored log joins this run's (was inside loadSave)
   initInput();
@@ -136,6 +139,8 @@ function tick(now) {
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)
   // SPEC-049: the tutorial that was left before its end — asked once, on the home screen after the language screen and the comic (a friend's link goes first: with a ?room= link the card is dropped for this launch and asked at the next one)
   if (resumeDue && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) { resumeDue = false; askTutorialResume(); }
+  // SPEC-014 AC 13: a moved save and a device that has progress of its own — the grown-ups' gate and the choice, once, on the home screen after the first-run screens (the card is the same kind as the tutorial's)
+  if (moveDue() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) askMove();
   if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); resumeDue = false; if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;

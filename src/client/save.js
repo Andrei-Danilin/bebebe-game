@@ -410,11 +410,12 @@ export function answerLang() { if (langAsked === false) { langAsked = true; queu
 export async function listCopies() {
   const raw = {};
   for (const n of COPY_NAMES) raw[SAVE_KEYS[n]] = await backend.get(SAVE_KEYS[n]);
-  return validCopies(raw).map(({ name, at, save }) => {
-    const p = loadProgress(save.progress);
-    return { name, at, coins: p.coins, stars: Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0) };
-  });
+  return validCopies(raw).map(({ name, at, save }) => ({ name, at, ...summaryOf(save) }));
 }
+// what a loaded progress holds, for the pages that show it: the stars and the coins (SPEC-014: also the "which progress do we keep?" card, move.js)
+export const progressSummary = p => ({ coins: p.coins, stars: Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0) });
+// the same for a stored save (a copy, a moved save): its progress goes through the loader first (never throws)
+export const summaryOf = save => progressSummary(loadProgress(save && save.progress));
 // the save of a copy (or null)
 async function copySave(name) {
   const c = parse(await backend.get(SAVE_KEYS[name]));
@@ -503,10 +504,13 @@ export function readCode(code) {
   return { ok: true, save: s };
 }
 // import: a snapshot first (undo through restoreCopy("import")), then the code's save through the normal schema
-export function importSave(s) {
+// `withSettings` (SPEC-014 AC 13, the move from the old address): the music and sound switches of the imported save are taken too — a parents' code leaves them out (they are a device's), a moved
+// save is the same device's game on a new address, so its switches come along
+export function importSave(s, { withSettings = false } = {}) {
   flushSaves();
   write(SAVE_KEYS.import, wrapCopy(JSON.stringify(saveObject())));
   replaceWith(s); clearBroken();
+  if (withSettings) { const moved = settingsOf(s); if (moved) { settings = moved; applySettings(); } }
   queueSave(); flushSaves();
 }
 
