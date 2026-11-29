@@ -1,6 +1,6 @@
 # SPEC-013 — Online play on Cloudflare Durable Objects: private rooms, kids vs the AI Dad (mode A)
 
-Status: ready
+Status: done (merged by "Merge SPEC-013", see git log)
 Complexity: L
 Branch: SPEC-013-online-rooms
 Decided by:
