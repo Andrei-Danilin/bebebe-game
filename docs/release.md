@@ -161,6 +161,21 @@ are **about 5 specs a month**. The release train adds, per merge to `master`, th
 4. **Not done: move the slowest browser tests to the `master` run.** With cut 1 `master` usually does not run the suite at all, so those tests would never run.
 5. Not a CI change: keep the repository public (nothing is billed), or GitHub Pro / Team for more minutes. SPEC-014 AC 14 leaves visibility to Andrei.
 
+**Tried and dropped (SPEC-058 AC 11): the shards in the Playwright container image.** The `test` job was run in `mcr.microsoft.com/playwright:v1.65.1-noble` (pinned by digest, the default sans checked to be DejaVu
+Sans: it was, and no test changed). Measured on two full runs of the same commit with the same shard plan (average of the 10 shard jobs, start to end):
+
+| Step (average per shard job)                      | Runner, run 46309987549 | Runner, release run 46306966873 | Container, run 46312015053 |
+| ------------------------------------------------- | ----------------------- | ------------------------------- | -------------------------- |
+| apt libraries (`playwright install-deps`)         | 16.7 s                  | 10.8 s                          | none                       |
+| browser cache restore (Chromium itself is cached) | 4.2 s                   | 3.6 s                           | none                       |
+| checkout + setup-node + `npm ci`                  | about 10 s              | about 6.5 s                     | about the same             |
+| the tests of the shard                            | 361 to 858 s            | 403 to 603 s                    |                            |
+| **whole shard job, average**                      | **553.2 s**             | **531 s**                       | **559.7 s**                |
+
+Container shard jobs: 776, 641, 509, 628, 425, 603, 504, 487, 502, 522 s. The image saved the 15 to 21 s of apt and cache restore and spent more than that on pulling its 1 GB (compressed), so the jobs were 6.5 s
+**slower** than the baseline, against the bar of at least 60 s saved. **Decision: dropped**, nothing else changed. The apt step is only 11 to 17 s and the browsers are cached, so there was little to win;
+the apt-hang protection of SPEC-039 (a 4 minute limit and one retry, then the runner's third-party apt sources dropped) stays. The experiment is in git history (`b797091`, reverted).
+
 **A spec now costs** about 6 quick pushes × 10 (60) + the close run (about 90) + the merge's train without tests (about 12) ≈ **160 minutes** (before SPEC-058: about 420), so 2,000 minutes are about **12 specs a month**.
 One `[full ci]` run before the close, allowed once for a spec that changed many screens or shared UI code, adds about 90 (≈ 250). An estimate from the numbers above, not a measurement.
 Re-measure with `node scripts/ci-minutes.js --days 14` after two weeks on the new rules (BACKLOG).
