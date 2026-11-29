@@ -1,0 +1,90 @@
+# Online server: what it keeps (SPEC-014 AC 5, RR-57)
+
+What the BeBeBe Atrapar online server (`online/`, Cloudflare Workers + Durable Objects) knows, where it runs, how long it keeps it, and who processes it. Written from
+the code; the tests that check each claim are named. When the server changes what it keeps, this file changes in the same spec.
+
+## In one paragraph
+
+A room is a few kids' choices (a picked name made of two numbers, an outfit, some counts) kept for as long as the room lives, at most 15 minutes after the last action.
+The server never receives a typed name, a save file, an account or a device id, never writes an IP address anywhere, and logs only event names and numbers.
+There is no analytics and no third-party script in the game. Cloudflare runs it and processes the connections.
+
+## What the client sends
+
+The `hello` carries the protocol version, the game's version and platform (`web`, `ios`, `android`), the core build (a hash of the game rules), and the kid's entitlement
+claim (`free` or `full`), plus the session token when he comes back. After it: a **picked** name (two indices into the game's own word lists, `setName`), the outfit
+(four indices), the gear counts (kisses, kits, glove charges, upgrade levels), his own stick and button presses while a level is played, and — from the room's owner — the compact
+map of what he may play and the choices of level, share and lock. A name a child types on his device is **never sent** (`tests/online/ops.test.mjs`: a name where the
+picked indices belong is a refused message and appears in no log). The save, the progress code and the wardrobe stay on the device.
+
+## What the server keeps
+
+| Where | What | How long |
+|---|---|---|
+| **Room** Durable Object (one per room code), storage | The lobby: the code, who owns the room, per kid: picked name (two numbers), outfit, gear counts, entitlement claim, join order and join time, the **SHA-256 of his random session token** (never the token), a "waiting for him" time after a drop; the owner's compact map, the chosen level, the lock flag, the share of the level's coins for friends, a counter, up to 200 hashes of kids the owner removed, the hash of the creator's one-time key | until the room closes: 2 minutes after the last kid left, 15 minutes after the last action in the lobby; storage and alarm are then deleted (`closeRoom`), and the code is free again |
+| Room, storage | **Held results**: a level's coins, hugs and stars for a kid who was away when it ended, keyed by the hash of his token (SPEC-046 AC 6) | until he comes back with his token (then it is sent and deleted), or his slot is freed (he leaves, his 60 s run out, he is removed), or the room closes |
+| Room, memory only | The level being played (the core game, the kids' queued inputs), the sockets | until the level ends; a restart of the Room ends it. Nothing of a level is stored |
+| **Limiter** Durable Object (one per salted daily hash of an IP), memory only | Two counters (rooms made, joins tried in the last minute) | a minute; nothing is written to storage, an evicted object starts at zero. The IP is never stored: the object is *named* by `SHA-256(IP_SALT \| UTC day \| IP)`, so the same address gets a new name every day |
+| **Stats** Durable Object, storage | Counts only: how many kids each live room has (the room is known by the hash that is its Durable Object id, not by its code), and today's (UTC) number of rooms created, slow steps, protocol errors, refused joins | the room's entry goes when it closes; the day's counts when the day changes. Read by `GET /metrics` (staging: open; production: only with a secret header) |
+| Logs | Event names and numbers (`room_created`, `player_joined` with a slot number, `level_end` with counts, `rate_limited_joins`, …) | **Production: Workers Logs are off.** Staging: on, without per-request invocation logs (the request address contains the room code). `wrangler tail` shows the same lines |
+
+The session token a kid gets in `welcome` lives in his browser's memory for the session and in the open socket; it is not written to his device. The server can recognise a
+returning kid after a deploy or a short drop only by comparing the hash. It is a random value per session, not an identifier of a person or a device.
+
+**Never kept, never logged:** an IP address, a typed name, a room code in a log line, a session token or its raw value, the owner's key, a save, an email, an account, a
+location, a cookie. `tests/online/ops.test.mjs` plays a room (create, join, names, rejoin with the token, leave), then reads everything the Worker printed and fails if the code,
+a token, the owner key, a picked-name word, a typed name or the client address is in it; it also checks that every Worker log line is `{ ev, numbers }` and nothing else.
+`tests/online/server.test.mjs` ("log spy") does the same for the limits. The game itself loads no third-party script and talks to no host but its own and the online server
+(`tests/offline.spec.js`: the shipped files name no other host, and the request audit blocks every other host while the game is played).
+
+## Where it runs, and who processes it
+
+- **Cloudflare, Inc.** runs everything (Workers, Durable Objects, static hosting of the site) as our **processor**. We use the standard Cloudflare terms and its data processing
+  addendum; no other processor or sub-processor is added by us. The account holder is Andrei Danilin.
+- A room's Durable Object runs in the Cloudflare data centre nearest to the request that created it (Cloudflare decides; there is no choice of country and no guarantee of one).
+  A kid in another region connects to that location.
+- Cloudflare, like any network provider, sees the connections that reach it (addresses, request sizes and times) to deliver them and protect the service. We do not receive,
+  store or log those addresses; the Worker reads the address only to name the Limiter object above, and discards it.
+- The site (`https://play.bebebe-atrapar.workers.dev/`) is static files. It sets no cookie. The save stays in the browser's own storage.
+
+## Retention in short
+
+| Data | Kept for |
+|---|---|
+| A room's lobby | until the room closes (≤ 2 min empty, ≤ 15 min idle), then deleted |
+| A held result | until the kid returns or his slot is freed or the room closes |
+| Limiter counters | one minute, memory only |
+| Stats counts | today (UTC), plus a count of live rooms |
+| Logs | none in production; staging: Cloudflare's Workers Logs retention for event names and numbers only |
+| Backups | none |
+
+## Secrets
+
+`IP_SALT` (per environment) keys the daily address hash; `METRICS_KEY` (production) opens `/metrics`. Both are Cloudflare secrets (`wrangler secret put … --env <name>`),
+never in the repository. The deploy token lives only in the repository's secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
+
+## Text for the future privacy policy (D-13)
+
+*Draft in plain English; the Spanish, Portuguese and Russian versions follow it when the policy is written. Change "we" to the publisher's name there.*
+
+> **Playing together online**
+> You can play with friends in a room. To make that work, our server keeps, for the time of the room only, the choices you make in it: the name you picked from the lists in the game
+> (we never ask for a name you type), your outfit, the items you bring to the level, and which level you are playing. The room is deleted when everybody has left or after
+> 15 minutes without activity. If you lose your connection for a short time, a random code kept only for your visit lets you come back to your place; the server keeps a scrambled
+> version of it, not the code itself.
+>
+> **What we do not collect**
+> We do not ask for your name, e-mail, location or any account. We do not store your internet address and we do not write it in any log. We do not use cookies, advertising or analytics,
+> and the game shows no third-party content. Your progress, coins, stars and clothes stay on your own device; they are not sent to the server.
+>
+> **Who runs it**
+> The online server and this website run on Cloudflare, which acts for us as a service provider. Cloudflare sees the connections that reach its network in order to deliver and
+> protect the service; we do not receive that information. A room runs in the Cloudflare location nearest to the person who made it.
+>
+> **Counts**
+> To keep the service healthy we count, without any personal information, how many rooms and players are online, how many rooms were made today, and how many times a connection was
+> turned away or sent something the game could not read.
+>
+> **Children**
+> The game is made for children and for families to play together. Grown-ups decide what is stored on the device (the progress code, the copies and "Erase all data" are on the
+> grown-ups' page), and nothing a child types is sent to the server.

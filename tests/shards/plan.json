@@ -24,37 +24,34 @@
   ],
   [
    ["gameplay.spec.js"],
-   ["invariants.spec.js"],
+   ["levels.spec.js"],
    ["move.spec.js"],
    ["smoke.spec.js"],
-   ["tricks.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["names.spec.js"],
    ["noflash.spec.js"],
    ["pwa.spec.js"],
    ["tip.spec.js"],
-   ["worlditems.spec.js"]
+   ["tricks.spec.js"]
   ],
   [
    ["assets.spec.js"],
    ["audio-offline.spec.js"],
    ["economy.spec.js"],
    ["input-safety.spec.js"],
-   ["tutorial.spec.js"]
-  ],
-  [
-   ["art.spec.js"],
-   ["audio.spec.js"],
-   ["errors.spec.js"],
    ["online.spec.js","online.name in the save","a new field: it round-trips, unknown fields inside it stay, old and damaged saves load without it"],
    ["online.spec.js","online.name in the save","online.share is a new inner field: it round-trips next to the name, unknown fields stay, a damaged value reads as the default 50"],
    ["online.spec.js","online.name in the save","the picked name has 16 + 16 words in every language; each client words the same indices in its own language"],
    ["online.spec.js","online.name in the save","the service worker never answers, caches or remembers the online origin"],
-   ["online.spec.js","the lobby and the messages a client sends","a dropped connection: 'Reconnecting…' on the screen, the same token with the next hello (1 s backoff); the lobby comes back"],
+   ["online.spec.js","the lobby and the messages a client sends","a drop shows 'Reconnecting…' on a device that is offline (es)"],
+   ["online.spec.js","the lobby and the messages a client sends","a drop shows the server-update text (ru)"],
+   ["online.spec.js","the lobby and the messages a client sends","a dropped connection: 'The server is updating' on the screen, the same token with the next hello (1 s backoff); the lobby comes back"],
    ["online.spec.js","the lobby and the messages a client sends","a guest sees the host's map read-only with the owner's level highlighted, locked levels and worlds look locked, and a share change shows a toast with the owner's name"],
    ["online.spec.js","the lobby and the messages a client sends","Create room → hello with the entitlement and the owner key → lobby; the name, look, gear and map follow; typed names never leave"],
    ["online.spec.js","the lobby and the messages a client sends","rateLimited during a reconnect is another wait, then the lobby comes back"],
+   ["online.spec.js","the lobby and the messages a client sends","serverRestart: the four texts of the spec"],
    ["online.spec.js","the lobby and the messages a client sends","Share is behind the parents' gate: a tap opens the gate, a wrong answer shares nothing, the right one shares the link"],
    ["online.spec.js","the lobby and the messages a client sends","the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the host's map, the share and the name pickers send their messages"],
    ["online.spec.js","the lobby and the messages a client sends","the share and the map work from the keyboard: the ring walks over the buttons, Enter presses the one it is on (− + and a level)"],
@@ -73,25 +70,29 @@
    ["online.spec.js","the menu and the entry screen","the code is typed in the name-input overlay: upper-cased, only the alphabet, at most five characters; Enter joins"],
    ["online.spec.js","the menu and the entry screen","the home screen has Online (a real click opens it); Create room and Join; keys and Back"],
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in en (667)"],
-   ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in en (667)"],
-   ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the server is down, not there yet, or too old","an empty server address: Online says 'not available yet' and connects to nothing"],
    ["online.spec.js","the server is down, not there yet, or too old","server down shows a message: nothing listens, Create room and Join say so, with Back to menu; single play is untouched"],
    ["online.spec.js","the server is down, not there yet, or too old","serverChoice: prod by default, ?server=staging, local on localhost; shareLink uses the site address except on localhost"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
-   ["wardrobe.spec.js"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"]
   ],
   [
-   ["levels.spec.js"],
+   ["art.spec.js"],
+   ["audio.spec.js"],
+   ["fixedstep.spec.js"],
+   ["storyfit.spec.js"],
+   ["tutorial.spec.js"]
+  ],
+  [
+   ["balance.spec.js"],
    ["look3d.spec.js"],
-   ["names.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in ru, in the spot the lobby keeps for it, nothing cut (667)"],
+   ["online.spec.js","against the real Worker (wrangler dev --local)","a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","an unknown code on the real server: 'no room with this code', Back to menu"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","play through together: create with share 30, two friends join, the share line and toast, a win — the split's totals, the host's save gets stars and the next level, the guests' only coins, the opened level on all three maps"],
@@ -104,14 +105,16 @@
    ["online.spec.js","errors and offline","createRoom: an answer that comes after Back is dropped — no socket, nothing left"],
    ["online.spec.js","errors and offline","every refusal of the Room has its own words and Back to menu: wrong code, full, locked, closed, too many tries, needs the Full game"],
    ["online.spec.js","errors and offline","the browser is offline before Create or Join: 'can't reach the server' with Back to menu; then a single-play level starts and plays"],
-   ["online.spec.js","errors and offline","the connection drops mid-lobby and does not come back within REJOIN_TIME: 'Reconnecting…', then the give-up screen with Back to menu; nothing is left behind"],
+   ["online.spec.js","errors and offline","the connection drops mid-lobby and does not come back within REJOIN_TIME: 'The server is updating', then the give-up screen with Back to menu; nothing is left behind"],
    ["online.spec.js","errors and offline","the connection drops mid-play past REJOIN_TIME: the level ends on this screen, the give-up screen says why, Back to menu, single play works"],
    ["online.spec.js","errors and offline","the room is gone when we come back (the Room restarted without its lobby): the reconnect is answered 'no such room' and the screen says so"],
    ["online.spec.js","results that arrive with no level on screen, 667×375","a friend still on his win screen when the next level ends: the new result is applied exactly once and is the screen"],
    ["online.spec.js","results that arrive with no level on screen, 667×375","the owner is back from an absence while the next level runs: his kept result is applied once, a toast says the coins, he plays the running level (no result screen)"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
+   ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
+   ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
@@ -130,10 +133,12 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
+   ["worlditems.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["errors.spec.js"],
+   ["invariants.spec.js"],
    ["music.spec.js"],
    ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
    ["perf.spec.js","AC 15: disposeTree frees the textures of own materials, never a shared one"],
@@ -156,8 +161,7 @@
    ["perf.spec.js","SPEC-040 AC 4: the warm-up does not change the game Play starts; Play before its end starts the level; a Retry builds nothing"],
    ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
    ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
-   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"],
-   ["storyfit.spec.js"]
+   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"]
   ],
   [
    ["back.spec.js"],
