@@ -618,7 +618,7 @@ const hostResult = () => ({ type: "result", id: 1, slot: 0, host: 0, friends: 2,
 const friendResult = () => ({ ...hostResult(), slot: 1, owner: false, mine: { hugs: 1 }, coins: { share: 10, hugs: 1, total: 11 }, lines: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], gain: null,
   reward: { win: true, coins: 11, starCoins: 0, stars: 2, nobodyOut: true, fast: false, target: 60, first: false, base: 20, newStars: 0, newBest: false, world: "park", level: 1, worldDone: false,
     parts: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], bonusUnlocked: false, worldOpened: null } });
-async function resultScreen(page, lang, friend) {
+async function resultScreen(page, lang, friend, { bonus = false } = {}) {
   await setUrl(page, MOCK);
   await openGame(page, { query: "?phone=1", lang });
   const map = { park: { open: true, reason: "start", unlocked: 2, won: 1, stars: "2" } };
@@ -631,7 +631,9 @@ async function resultScreen(page, lang, friend) {
     ws.send(JSON.stringify(state("play", 1)));
     // the result goes out when the test sees the page in the level (a fixed delay raced the slow start of a software-GL page)
     sendResult = () => {
-      ws.send(JSON.stringify(friend ? friendResult() : hostResult()));
+      const r = friend ? friendResult() : hostResult();
+      if (bonus) r.reward.bonusUnlocked = true;
+      ws.send(JSON.stringify(r));
       setTimeout(() => ws.send(JSON.stringify(state("lobby", 2))), 50);   // the Room is a lobby again right after the result, the level the win opened is the chosen one
     };
   }));
@@ -678,6 +680,21 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
       await page.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2);
       expect(await online(page).then(o => [o.tab, o.map.stops.filter(q => q.chosen).map(q => q.n)])).toEqual(["map", [2]]);
+    });
+    test(`a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ${lang} (667)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const d = await resultScreen(page, lang, false, { bonus: true });
+      const note = id => d.hud.find(h => h.id === id);
+      const I = await page.evaluate(l => { const q = window.__bb.I18N[l]; return { bonus: "🎁 " + q.bonusUnlocked, opened: "🔓 " + q.levelOpenNow(2) }; }, lang);
+      expect([note("bonus-note")?.text, note("online-note")?.text]).toEqual([I.bonus, I.opened]);
+      const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+      const clash = [];
+      for (const n of [note("bonus-note"), note("online-note")]) {
+        for (const h of d.hud) if (h.id !== n.id && overlaps(n, h)) clash.push(`${n.id} on ${h.id}`);
+        for (const b of d.buttons) if (overlaps(n, b)) clash.push(`${n.id} on ${b.id}`);
+        if (n.x < 0 || n.x + n.w > d.ui.w || n.textW > n.w + 0.5) clash.push(`${n.id} outside or cut`);
+      }
+      expect(clash).toEqual([]);
     });
     test(`a friend's result lines (Your share, Hugs, total) and "{name}: level 2 is open!", no stars saved, in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);

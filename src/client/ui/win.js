@@ -28,18 +28,25 @@ export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().boss
 // SPEC-035: заголовок проигрыша — «<имя> всё ещё сердится…»: имя папы (набранное или по умолчанию), без слов «Большой победил»
 export const loseTitle = () => L().lose(nameFor("big"));
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
+// SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
+// the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins
 function drawBonusNote(cx, cy, maxW, h, css) {
-  const online = ui.onlineResult && ui.onlineNote;   // SPEC-046: an online result says what the win opened for the room ("Level 4 is open!")
-  if (!lastReward || !(lastReward.bonusUnlocked || online)) return;
-  const text = lastReward.bonusUnlocked ? "🎁 " + L().bonusUnlocked : "🔓 " + ui.onlineNote, padX = PHONE ? cpx(24) : 28;
-  const min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
-  const size = fitText(text, -9999, -9999, start, (maxW - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, true);
-  const textW = measuredW(text) * LOOK.TEXT_TEST_SCALE, w = Math.min(maxW, textW + padX), x = cx - w / 2, y = cy - h / 2;
-  rr(x, y, w, h, h / 2); fillStroke("#fde047", PHONE ? cpx(3) : 4, "#db2777");
-  fitText(text, cx, cy + 1, size, Infinity, "center", "#831843", 900, size);
-  if (PHONE) noteText("main", size);
-  ui.bonusNote = { text, x, y, w, h, size, textW };
-  ui.hudRects.push({ id: "bonus-note", x, y, w, h });
+  if (!lastReward) return;
+  const notes = [];
+  if (lastReward.bonusUnlocked) notes.push(["bonus-note", "🎁 " + L().bonusUnlocked]);
+  if (ui.onlineResult && ui.onlineNote) notes.push(["online-note", "🔓 " + ui.onlineNote]);
+  const two = notes.length === 2, gap = PHONE ? cpx(3) : 3, padX = PHONE ? cpx(24) : 28, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
+  notes.forEach(([id, text], i) => {
+    const nh = two ? h * LOOK.WIN_NOTES_TWO : h, nmax = maxW, ncx = cx;
+    const ncy = !two ? cy : PHONE ? cy + h / 2 - nh / 2 - (1 - i) * (nh + gap) : cy - h / 2 + nh / 2 + i * (nh + gap);
+    const size = fitText(text, -9999, -9999, start, (nmax - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, true);
+    const textW = measuredW(text) * LOOK.TEXT_TEST_SCALE, w = Math.min(nmax, textW + padX), x = ncx - w / 2, y = ncy - nh / 2;
+    rr(x, y, w, nh, nh / 2); fillStroke("#fde047", PHONE ? cpx(3) : 4, "#db2777");
+    fitText(text, ncx, ncy + 1, size, Infinity, "center", "#831843", 900, size);
+    if (PHONE) noteText("main", size);
+    if (i === 0) ui.bonusNote = { text, x, y, w, h: nh, size, textW };
+    ui.hudRects.push({ id, x, y, w, h: nh, text, size, textW });
+  });
 }
 function winText() {
   ui.winLine = lastReward && lastReward.worldDone ? L().worldDone(L().worlds[lastReward.world], lastReward.world) : L().winSub;

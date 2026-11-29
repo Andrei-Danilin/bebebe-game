@@ -105,10 +105,13 @@ export const LOOK = {
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
     diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-046: the host's map in the lobby (ui/online-map.js): level cells per row, the size of a world chip / a level cell (a phone one is never under the 44 CSS px button size), the share row
-    cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460 },
+    cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460,
+    // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against
+    map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.38, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44 } },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)
+  WIN_NOTES_TWO: 0.8,                      // SPEC-046: two notes of a win (bonus worlds + an opened level) on a computer — each this part of the usual height
   WIN_GAP: 0.3,                            // зазор между заголовком и строкой под ним — доля кегля строки (не меньше 0,25; запас)
   WIN_STARS: { y: 138, r: 21, gap: 3 },    // ряд звёзд телефона, CSS px: центр по y от верха рамки, радиус, зазор от низа заголовка до верха звёзд
   LOSE_TITLE_DESK: { size: 58, min: 28, pad: 60 },   // SPEC-035: заголовок проигрыша на компьютере: кегль до size, самый мелкий min, запас pad от ширины листа (длинное имя папы мельчает)

@@ -15,7 +15,7 @@ import { cpx, minPx } from "./layout.js";
 import { fitText, noteRows, noteText } from "./text.js";
 import { textW } from "./measure.js";
 
-const O = () => LOOK.ONLINE_UI, A = () => LOOK.MENU_LOOK.map, M = () => LOOK.MENU_LOOK;
+const O = () => LOOK.ONLINE_UI, K = () => LOOK.ONLINE_UI.map, A = () => LOOK.MENU_LOOK.map, M = () => LOOK.MENU_LOOK;
 const c = n => (PHONE ? cpx(n) : n);
 
 /**
@@ -45,24 +45,24 @@ export function hostMapGeom(f, y0, y1) {
   };
 }
 
+const EMOJI = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+const emojiAt = (text, x, y, size) => { ctx.font = `${size}px system-ui, ${EMOJI}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = K().ink; ctx.fillText(text, x, y); };
+const ring = (x, y, s) => { const p = c(K().ringPad); rr(x - p, y - p, s + 2 * p, s + 2 * p, s * K().ringR); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); };
 // one world chip: the world's icon on its ground colour, a lock (🔒) or a gift (🎁, the Full game) on a world that is shut, a ring on the chosen world
 function worldChip(w, x, y, s, info, sel) {
-  const th = THEMES[w], k = s / 44;
-  rr(x, y, s, s, s * 0.28); fillStroke(info.open ? th.g1 : A().closed, c(3), M().ink);
-  ctx.font = `${s * 0.5}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.globalAlpha = info.open ? 1 : 0.55; ctx.fillStyle = "#000"; ctx.fillText(WORLD_ICONS[w], x + s / 2, y + s / 2 + k); ctx.globalAlpha = 1;
-  if (!info.open) { ctx.font = `${s * 0.34}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.fillText(info.reason === "purchase" ? "🎁" : "🔒", x + s * 0.74, y + s * 0.74); }
-  if (sel) { rr(x - c(3), y - c(3), s + c(6), s + c(6), s * 0.34); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); }
+  rr(x, y, s, s, s * K().r); fillStroke(info.open ? THEMES[w].g1 : A().closed, c(K().line), M().ink);
+  ctx.globalAlpha = info.open ? 1 : K().dim; emojiAt(WORLD_ICONS[w], x + s / 2, y + s / 2 + s / K().ref, s * K().icon); ctx.globalAlpha = 1;
+  if (!info.open) emojiAt(info.reason === "purchase" ? "🎁" : "🔒", x + s * K().markAt, y + s * K().markAt, s * K().mark);
+  if (sel) ring(x, y, s);
 }
 // one level cell: its number, the stars under it (a locked level shows a 🔒 instead), the ring on the chosen level, the "next to play" colour on the level the host has just opened
 function levelCell(q, info, chosen, next) {
-  const s = q.w;
-  rr(q.x, q.y, s, s, s * 0.28); fillStroke(info.locked ? A().closed : next ? A().next : A().open, c(3), M().ink);
-  const min = PHONE ? minPx("main") : O().minMainDesk;
-  const sz = fitText(String(q.n), q.x + s / 2, q.y + s * 0.38, Math.max(s * 0.4, min), s - c(8), "center", info.locked ? M().lockedInk : M().ink, 900, min);
-  if (info.locked) { ctx.font = `${s * 0.26}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000"; ctx.fillText("🔒", q.x + s / 2, q.y + s * 0.78); }
-  else for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStar(q.x + s / 2 + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * s * 0.26, q.y + s * 0.78, s * 0.11, i < info.stars);
-  if (chosen) { rr(q.x - c(3), q.y - c(3), s + c(6), s + c(6), s * 0.34); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); }
+  const s = q.w, min = PHONE ? minPx("main") : O().minMainDesk;
+  rr(q.x, q.y, s, s, s * K().r); fillStroke(info.locked ? A().closed : next ? A().next : A().open, c(K().line), M().ink);
+  const sz = fitText(String(q.n), q.x + s / 2, q.y + s * K().numY, Math.max(s * K().num, min), s - c(K().numPad), "center", info.locked ? M().lockedInk : M().ink, 900, min);
+  if (info.locked) emojiAt("🔒", q.x + s / 2, q.y + s * K().lowY, s * K().lock);
+  else for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStar(q.x + s / 2 + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * s * K().starDx, q.y + s * K().lowY, s * K().starR, i < info.stars);
+  if (chosen) ring(q.x, q.y, s);
   return sz;
 }
 
@@ -81,7 +81,7 @@ export function drawHostMap(G, io) {
     else io.rect("online:world:" + w, x, G.strip.y, G.s, G.s, WORLD_ICONS[w], { open: info.open, chosen: sel });
     worlds.push({ world: w, open: info.open, reason: info.reason, chosen: sel });
   });
-  if (io.titleOpen) textRows("online:hostMap", io.title, G.title.x + c(8), G.title.y, G.title.w - c(8), G.title.h, c(PHONE ? O().phoneText + 3 : O().text + 3), 900, M().ink);
+  if (io.titleOpen) textRows("online:hostMap", io.title, G.title.x + c(K().titlePad), G.title.y, G.title.w - c(K().titlePad), G.title.h, c((PHONE ? O().phoneText : O().text) + K().titleBoost), 900, M().ink);
   G.cells.forEach(q => {
     const info = lobby.stopInfo(ch.world, q.n, view), isChosen = q.n === ch.n, next = !info.locked && q.n === winfo[ch.world].unlocked && !info.won;
     const sz = levelCell(q, info, isChosen, next);
