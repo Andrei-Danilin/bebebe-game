@@ -72,7 +72,8 @@ test("M5: choices made in a burst are stored a moment later (LOBBY_WRITE_MS) and
   back.c.close();
 });
 
-test("M6: when the owner changes the level goes back to one open on the new owner's map; his own map then decides what he may choose", async () => {
+// SPEC-050 AC 4: the crown passing does not touch the chosen level — the Room waits for the new owner's setProgress and checks the level against HIS map then
+test("M6 (SPEC-050): when the crown passes the chosen level stays until the new owner's map arrives; it stays if it is open on that map, and goes back to Park 1 only if it is not", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
   const park = world(true, 20, 2 ** 20 - 1, "3".repeat(20));
@@ -81,14 +82,23 @@ test("M6: when the owner changes the level goes back to one open on the new owne
   await until(b.c, "roomState", m => m.world === "field" && m.n === 5);
   a.c.send({ type: "leave" });
   const s = await until(b.c, "roomState", m => m.owner === 1);
-  assert.deepEqual([s.world, s.n, s.map], ["park", 1, null], "A's Field level 5 means nothing for B: back to the Park, and A's map is not B's");
-  b.c.send({ type: "setLevel", world: "field", n: 5 });
-  assert.equal((await b.c.recv("error")).code, "levelLocked", "B has not sent a map: a fresh save");
-  b.c.send({ type: "setProgress", worlds: { park: world(true, 3, 0b11, "31") } });
-  b.c.send({ type: "setLevel", world: "park", n: 3 });
-  const t = await until(b.c, "roomState", m => m.n === 3);
-  assert.deepEqual([t.world, t.map.park.unlocked], ["park", 3]);
-  b.c.close();
+  assert.deepEqual([s.world, s.n, s.map], ["field", 5, null], "the hand-over alone changes nothing: B's map has not arrived, and A's map is not B's");
+  // B's map has the Field open up to level 12: level 5 stays
+  b.c.send({ type: "setProgress", worlds: { park, field: world(true, 12, 0b111, "3") } });
+  const t = await until(b.c, "roomState", m => m.map?.field);
+  assert.deepEqual([t.world, t.n], ["field", 5], "open on the new owner's map: kept");
+  // a third kid, then B hands over and the new owner has no Field: Park 1 — but only when his map arrives
+  const c = await join(server, code, { ip: who });
+  b.c.send({ type: "leave" });
+  const u = await until(c.c, "roomState", m => m.owner === c.welcome.slot);
+  assert.deepEqual([u.world, u.n], ["field", 5], "still the chosen level until C's map arrives");
+  c.c.send({ type: "setProgress", worlds: { park: world(true, 3, 0b11, "31") } });
+  const v = await until(c.c, "roomState", m => m.map?.park?.unlocked === 3);
+  assert.deepEqual([v.world, v.n], ["park", 1], "not open on C's map: back to the Park, level 1");
+  c.c.send({ type: "setLevel", world: "park", n: 3 });
+  const w = await until(c.c, "roomState", m => m.n === 3);
+  assert.deepEqual([w.world, w.map.park.unlocked], ["park", 3]);
+  c.c.close();
 });
 
 test("a socket that never says hello is closed after HELLO_TIMEOUT; one that does is not", async () => {
