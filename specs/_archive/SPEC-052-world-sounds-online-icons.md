@@ -1,6 +1,6 @@
 # SPEC-052 — Real sounds for the world tricks and items, online sounds, online icons
 
-Status: ready
+Status: done (merged by "Merge SPEC-052", see git log)
 Complexity: S
 Branch: SPEC-052-world-sounds-icons
 Decided by:
