@@ -28,17 +28,25 @@ export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().boss
 // SPEC-035: заголовок проигрыша — «<имя> всё ещё сердится…»: имя папы (набранное или по умолчанию), без слов «Большой победил»
 export const loseTitle = () => L().lose(nameFor("big"));
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
+// SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
+// the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins
 function drawBonusNote(cx, cy, maxW, h, css) {
-  if (!lastReward || !lastReward.bonusUnlocked) return;
-  const text = "🎁 " + L().bonusUnlocked, padX = PHONE ? cpx(24) : 28;
-  const min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
-  const size = fitText(text, -9999, -9999, start, (maxW - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, true);
-  const textW = measuredW(text) * LOOK.TEXT_TEST_SCALE, w = Math.min(maxW, textW + padX), x = cx - w / 2, y = cy - h / 2;
-  rr(x, y, w, h, h / 2); fillStroke("#fde047", PHONE ? cpx(3) : 4, "#db2777");
-  fitText(text, cx, cy + 1, size, Infinity, "center", "#831843", 900, size);
-  if (PHONE) noteText("main", size);
-  ui.bonusNote = { text, x, y, w, h, size, textW };
-  ui.hudRects.push({ id: "bonus-note", x, y, w, h });
+  if (!lastReward) return;
+  const notes = [];
+  if (lastReward.bonusUnlocked) notes.push(["bonus-note", "🎁 " + L().bonusUnlocked]);
+  if (ui.onlineResult && ui.onlineNote) notes.push(["online-note", "🔓 " + ui.onlineNote]);
+  const two = notes.length === 2, gap = PHONE ? cpx(3) : 3, padX = PHONE ? cpx(24) : 28, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
+  notes.forEach(([id, text], i) => {
+    const nh = two ? h * LOOK.WIN_NOTES_TWO : h, nmax = maxW, ncx = cx;
+    const ncy = !two ? cy : PHONE ? cy + h / 2 - nh / 2 - (1 - i) * (nh + gap) : cy - h / 2 + nh / 2 + i * (nh + gap);
+    const size = fitText(text, -9999, -9999, start, (nmax - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, true);
+    const textW = measuredW(text) * LOOK.TEXT_TEST_SCALE, w = Math.min(nmax, textW + padX), x = ncx - w / 2, y = ncy - nh / 2;
+    rr(x, y, w, nh, nh / 2); fillStroke("#fde047", PHONE ? cpx(3) : 4, "#db2777");
+    fitText(text, ncx, ncy + 1, size, Infinity, "center", "#831843", 900, size);
+    if (PHONE) noteText("main", size);
+    if (i === 0) ui.bonusNote = { text, x, y, w, h: nh, size, textW };
+    ui.hudRects.push({ id, x, y, w, h: nh, text, size, textW });
+  });
 }
 function winText() {
   ui.winLine = lastReward && lastReward.worldDone ? L().worldDone(L().worlds[lastReward.world], lastReward.world) : L().winSub;
@@ -47,7 +55,10 @@ function winText() {
 // SPEC-009: строки награды на экране победы (компьютер и телефон): значок и название слева, сумма справа, итог с монеткой внизу.
 // Каждый текст меряется с LOOK.TEXT_TEST_SCALE, сжимается не мельче min, потом режется «…»; части — в hudRects
 // (win-line:<reason> — название, win-num:<reason> — сумма; итог — :total), рамка всех строк — winPanel (для тестов).
-const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rests: "😴" };
+const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝" };
+// SPEC-046 AC 10: the lines of an online result (play.js → server/sim.js resultsOf): the I18N key of each
+const RW_ONLINE = Object.freeze({ onlineLevel: "rLevel", onlineBonus: "rFriendsBonus", onlineToFriends: "rToFriends", onlineShare: "rYourShare" });
+const rwName = reason => (RW_ONLINE[reason] ? L()[RW_ONLINE[reason]] : L().rw[reason] || reason);
 // x, y — левый верхний угол, w — ширина; rowH — шаг строк; size/min — кегль строк; big/bigMin — кегль суммы итога (UI px)
 function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
   const parts = rw.parts || [], gap = size * 0.6, totalH = rowH * 1.4, r = size * 0.55;
@@ -58,7 +69,7 @@ function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
     const yy = y + rowH * (i + 0.5), neg = p.amount < 0, col = neg ? endInk("bad", "#fca5a5") : endInk("gold", "#fde047");
     const num = fitLine((neg ? "−" : "+") + Math.abs(p.amount), size, min, w / 3);
     label(num.text, x + w, yy, num.sz, col, "right"); note("main", num.sz); put("win-num:" + p.reason, num, x + w - num.w, yy);
-    const name = fitLine(`${RW_ICONS[p.reason] || "•"} ${L().rw[p.reason] || p.reason}`, size, min, w - num.w - gap);
+    const name = fitLine(`${RW_ICONS[p.reason] || "•"} ${rwName(p.reason)}`, size, min, w - num.w - gap);
     label(name.text, x, yy, name.sz, neg ? endInk("bad", "#fca5a5") : endInk("text", "#fff"), "left"); note("main", name.sz); put("win-line:" + p.reason, name, x, yy);
   });
   const ly = y + rowH * parts.length + gap / 2, ty = ly + gap / 2 + totalH / 2;

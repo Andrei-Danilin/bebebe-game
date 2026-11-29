@@ -1,5 +1,5 @@
 // SPEC-013 AC 13 / 15 / 16 (client): the online screens, one mode ("online") with these views — entry (Create room · Join), joining (the code typed in the
-// name-input overlay), connecting, lobby (the big code, five kid slots, your picked name, the owner's level picker, Lock, Remove, Start, Share behind the
+// name-input overlay), connecting, lobby (two pages: the big code, five kid slots and your picked name · the host's map with the share of the coins; Lock, Remove, Start, Share behind the
 // parents' gate, Leave), playing (a placeholder until step 5), and the plain screens for an error or being removed, each with "Back to menu".
 // Keyboard, gamepad and touch: every button is reachable — ◀ ▶ ▲ ▼ / the D-pad move a ring over the buttons, Enter / A press the ring (or the main button of the
 // screen), Escape / B go back. What each view decides is online/lobby.js's; the connection is online/net.js's. Client module.
@@ -12,9 +12,10 @@ import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
-import { ctx, PHONE } from "../screen.js";
+import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
+import { drawHostMap, hostMapGeom, textRows } from "./online-map.js";
 import { fillStroke, rr } from "./draw.js";
 import { parentGate } from "./grownups.js";
 import { cpx, hudFont, menuFrameGeom, minPx, phoneFrameGeom } from "./layout.js";
@@ -40,6 +41,7 @@ let linkCode = /** @type {string | null} */ (null);
 export function initOnline() {
   configureNet();
   hooks.notice = code => { const text = L().onlineNotice[code]; if (text) st().toast = { text, t: ui.T }; };   // a refused choice: the Room's word in the kid's own language
+  hooks.share = m => { st().toast = { text: L().shareChanged(lobby.slotNameText(m.by), m.pct), t: ui.T }; };   // SPEC-046 AC 9: the owner changed the share — everybody is told
   ui.onlineBack = onlineBack;
   try { const q = new URLSearchParams(location.search).get("room"); linkCode = q ? cleanCode(q) || null : null; } catch (e) { linkCode = null; }
 }
@@ -55,7 +57,7 @@ export const hasOnlineLink = () => linkCode !== null;
 
 export function openOnline() {
   if (net.status !== "idle" || net.error || net.removed) leaveRoom();
-  Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null });
+  Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null, tab: "map" });
   lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
   if (!serverChoice().url) rejectLocal("unavailable");   // prod has no server yet: say so, connect to nothing
@@ -81,8 +83,15 @@ function askLeaveLevel() {
   if (document.getElementById("leaveRoom")) return;
   showCard("leaveRoom", L().leaveRoomAsk, [[L().yes, () => { hideCard("leaveRoom"); leaveRoom(); if (ui.onlineStop) ui.onlineStop(); setMode("home"); }], [L().no, () => hideCard("leaveRoom")]]);
 }
-// the ping in the corner of an online level (the badge of the online HUD)
+// the ping in the corner of an online level (the badge of the online HUD), and the toast of a result kept for a kid who was away (SPEC-046: "from the level you missed: +N")
 export function drawOnlineBadge() {
+  const t = st().toast;
+  if (t && ui.T - t.t < O().toast) {
+    const w = c(PHONE ? O().phoneToastW : O().toastW), h = c(PHONE ? O().phoneBadgeH + 8 : O().badgeH + 10), x = (UW - w) / 2, y = c(O().badgeX) + c(PHONE ? 4 : 8);
+    rr(x, y, w, h, h / 2); fillStroke(O().banner, c(2), M().ink);
+    const f = fitText(t.text, x + w / 2, y + h / 2 + 1, c(PHONE ? O().phoneText : O().text - 2), w - c(O().badgePad), "center", O().ink, 800, minMain());
+    rect("online:toast", x, y, w, h, t.text, { size: f });
+  }
   if (net.ping === null) return;
   const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : O().badgeSize), w = c(PHONE ? O().phoneBadgeW : O().badgeW), h = c(PHONE ? O().phoneBadgeH : O().badgeH), x = c(O().badgeX), y = c(PHONE ? O().phoneBadgeY : O().badgeY);
   rr(x, y, w, h, h / 2); fillStroke(O().pill, c(1.5), M().ink);
@@ -263,16 +272,10 @@ function drawCard(s, x, y, w, h, owner) {
   rect("online:slot:" + s.i, x + pad / 2, ny, w - pad, lineH * lines.length, s.name, { size: drawn, you, owner: s.owner, bot: s.kind === "bot", away: s.away, tags });
   if (removable) mk("online:remove:" + s.i, x + pad, y + h - pad - removeH, w - 2 * pad, removeH, L().removePlayer, M().back, () => lobby.removeKid(s.i), { size: c(PHONE ? O().phoneBtn : O().btn - 4) });
 }
-function drawLobby() {
-  const f = frame(), W = f.X1 - f.X0, g = f.g, B = f.B, owner = lobby.isOwner();
-  const codeH = c(PHONE ? O().phoneCodeH : O().codeH), rowsFixed = codeH + B * 3, avail = f.Y1 - f.Y0;
-  let cardH = avail - rowsFixed - 4 * g;
-  const cardCap = c(PHONE ? 200 : 210);
-  let gap = g;
-  if (cardH > cardCap) { gap = Math.min(c(26), g + (cardH - cardCap) / 4); cardH = cardCap; }
-  let y = f.Y0 + Math.max(0, (avail - (rowsFixed + cardH + 4 * gap)) / 2);
-
-  // row 1: caption · the big code · Share (behind the gate)
+// SPEC-046: the lobby has two pages under a row of two tabs (a phone has no room for the five kids, the picked name AND the host's map at the 44 px button size): Friends (the big code,
+// Share, the five kids, the picked name) and Map (the host's world strip and level cells, the share of the level's coins), and the row of Leave · Lock · Start under both.
+// The map is the page a room opens on: it is what the room plays, and where a kid sees how the coins will be shared.
+function lobbyCodeRow(f, y, codeH, W, g, B) {
   const shareText = "🔗 " + L().shareRoom, shareSize = c(PHONE ? O().phoneBtn : O().btn - 2);
   const code = net.code || "", shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), need(shareText, shareSize))), capW = Math.min(W * 0.3, Math.max(c(PHONE ? 130 : 170), need(L().roomCode, c(PHONE ? O().phoneText : O().text))));
   const reconnecting = net.status === "reconnecting", capH = net.ping !== null && !reconnecting ? codeH / 2 : codeH;
@@ -289,16 +292,21 @@ function drawLobby() {
   const codeSz = fitText(code.split("").join(PHONE ? " " : "  "), f.X0 + capW + g + codeW / 2, y + codeH / 2 + 1, c(PHONE ? O().phoneCode : O().code), codeW, "center", M().ink, 900, minMain());
   rect("online:code", f.X0 + capW + g, y, codeW, codeH, code, { size: codeSz });
   mk("online:share", f.X1 - shareW, y + (codeH - B) / 2, shareW, B, shareText, M().friends, () => parentGate(doShare), { size: shareSize });
+  return { x: f.X0, y: y + (codeH - Math.min(codeH, c(34))) / 2, w: capW, h: Math.min(codeH, c(34)) };   // where the toast / reconnecting pill goes
+}
+function lobbyFriends(f, y0, y1) {
+  const W = f.X1 - f.X0, g = f.g, B = f.B, owner = lobby.isOwner(), codeH = c(PHONE ? O().phoneCodeH : O().codeH), avail = y1 - y0;
+  let cardH = avail - codeH - B - 2 * g, gap = g;
+  const cardCap = c(PHONE ? 200 : 210);
+  if (cardH > cardCap) { gap = Math.min(c(26), g + (cardH - cardCap) / 2); cardH = cardCap; }
+  let y = y0 + Math.max(0, (avail - (codeH + B + cardH + 2 * gap)) / 2);
+  const zone = lobbyCodeRow(f, y, codeH, W, g, B);
   y += codeH + gap;
-
-  // row 2: the five kids
   const sg = c(O().cardGap), cw = (W - sg * 4) / 5, slots = lobby.slotsView();
   slots.forEach((s, i) => drawCard(s, f.X0 + i * (cw + sg), y, cw, cardH, owner));
   y += cardH + gap;
-
-  // row 3: your picked name — 🎲 ◀ adjective ▶ ◀ animal ▶
-  const nm = lobby.shownName(), a = B;
-  const cols = spread(f.X0, W, g, [a, a, null, a, a, null, a]);
+  // your picked name — 🎲 ◀ adjective ▶ ◀ animal ▶
+  const nm = lobby.shownName(), a = B, cols = spread(f.X0, W, g, [a, a, null, a, a, null, a]);
   mk("online:name:dice", cols[0].x, y, a, B, "🎲", M().dice, lobby.diceName, { size: c(PHONE ? O().phoneDiceSize : O().diceSize) });
   mk("online:adj:prev", cols[1].x, y, a, B, "◀", M().icon, () => lobby.cycleName("adj", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   pill(cols[2].x, y + (B - c(PHONE ? O().phonePillH : O().pillH)) / 2, cols[2].w, c(PHONE ? O().phonePillH : O().pillH), lobby.namePartText("adj", nm), "online:namepart:adj");
@@ -306,27 +314,38 @@ function drawLobby() {
   mk("online:animal:prev", cols[4].x, y, a, B, "◀", M().icon, () => lobby.cycleName("animal", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   pill(cols[5].x, y + (B - c(PHONE ? O().phonePillH : O().pillH)) / 2, cols[5].w, c(PHONE ? O().phonePillH : O().pillH), lobby.namePartText("animal", nm), "online:namepart:animal");
   mk("online:animal:next", cols[6].x, y, a, B, "▶", M().icon, () => lobby.cycleName("animal", 1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
-  y += B + gap;
-
-  // row 4: the owner's level picker; the others wait for him
-  if (owner) {
-    const ch = lobby.chosen(), rest = W - g * 5 - a * 4, worldW = rest * 0.66, levelW = rest - worldW;
-    const r4 = spread(f.X0, W, g, [a, worldW, a, a, levelW, a]);
-    mk("online:world:prev", r4[0].x, y, a, B, "◀", M().icon, () => lobby.pickWorld(-1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
-    pill(r4[1].x, y + (B - c(PHONE ? 40 : 44)) / 2, worldW, c(PHONE ? 40 : 44), L().worlds[ch.world], "online:world");
-    mk("online:world:next", r4[2].x, y, a, B, "▶", M().icon, () => lobby.pickWorld(1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
-    mk("online:level:prev", r4[3].x, y, a, B, "◀", M().icon, () => lobby.pickLevel(-1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
-    pill(r4[4].x, y + (B - c(PHONE ? 40 : 44)) / 2, levelW, c(PHONE ? 40 : 44), `${L().lvShort} ${ch.n}`, "online:level");
-    mk("online:level:next", r4[5].x, y, a, B, "▶", M().icon, () => lobby.pickLevel(1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
+  return zone;
+}
+// the share row under the host's map: the owner's "Coins for friends: 50 %" with − and +, a guest's line "{name} shares 50% of the level's coins"
+function shareRow(r) {
+  const B = r.h, g = r.g, pct = lobby.sharePct();
+  if (lobby.isOwner()) {
+    const w = Math.min(r.w, c(O().shareMax)), x = r.x + (r.w - w) / 2, sz = c(PHONE ? O().phoneArrowSize + 4 : O().arrowSize + 4), off = O().disabled;
+    mk("online:share:minus", x, r.y, B, B, "−", pct <= 0 ? off : M().icon, () => lobby.stepShare(-1), { size: sz });
+    mk("online:share:plus", x + w - B, r.y, B, B, "+", pct >= 100 ? off : M().icon, () => lobby.stepShare(1), { size: sz });
+    const text = `${L().shareLabel}: ${pct} %`, px = x + B + g, pw = w - 2 * B - 2 * g, f2 = fitText(text, px + pw / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText + 2 : O().text + 2), pw, "center", M().ink, 900, minMain());
+    rect("online:sharePct", px, r.y, pw, r.h, text, { size: f2, pct });
   } else {
-    const w = lobby.ownerName(), text = L().waitOwner(w) + (lobby.locked() ? "  🔒" : "");
-    const sz = fitText(text, (f.X0 + f.X1) / 2, y + B / 2, c(PHONE ? O().phoneText + 1 : O().text + 2), W, "center", M().ink, 800, minMain());
-    rect("online:wait", f.X0, y, W, B, text, { size: sz });
+    textRows("online:shareInfo", L().shareInfo(lobby.ownerName(), pct), r.x, r.y, r.w, r.h, c(PHONE ? O().phoneText + 2 : O().text + 2), 800, M().ink);
   }
-  y += B + gap;
+}
+function lobbyMap(f, y0, y1) {
+  const G = hostMapGeom(f, y0, y1), reconnecting = net.status === "reconnecting", toasting = !!(st().toast && ui.T - st().toast.t < O().toast);
+  drawHostMap(G, { rect, title: L().hostMap(lobby.ownerName()), titleOpen: !reconnecting && !toasting, tapLocked: () => { st().toast = { text: L().onlineNotice.levelLocked, t: ui.T }; } });
+  shareRow(G.row);
+  return G.title;
+}
+function drawLobby() {
+  const f = frame(), W = f.X1 - f.X0, g = f.g, B = f.B, owner = lobby.isOwner(), bsz = c(PHONE ? O().phoneBtn : O().btn - 2);
+  const tab = st().tab === "friends" ? "friends" : "map", tw = (W - g) / 2;
+  ui.online.mapInfo = null;
+  mk("online:tab:friends", f.X0, f.Y0, tw, B, "👥 " + L().friends, tab === "friends" ? M().play : M().icon, () => { st().tab = "friends"; }, { size: bsz });
+  mk("online:tab:map", f.X0 + tw + g, f.Y0, tw, B, "🗺 " + L().map, tab === "map" ? M().play : M().icon, () => { st().tab = "map"; }, { size: bsz });
+  const y0 = f.Y0 + B + g, y1 = f.Y1 - B - g;
+  const zone = tab === "friends" ? lobbyFriends(f, y0, y1) : lobbyMap(f, y0, y1);
 
-  // row 5: Leave · Lock (owner) · Start (owner)
-  const bsz = c(PHONE ? O().phoneBtn : O().btn - 2), leaveText = "◀ " + L().leaveRoom, startText = "▶ " + L().startLevel;
+  // the last row: Leave · Lock (owner) · Start (owner); a guest has the wait line beside Leave
+  const y = f.Y1 - B, startText = "▶ " + L().startLevel, leaveText = "◀ " + L().leaveRoom;
   let leaveW = Math.max(c(PHONE ? 110 : 160), need(leaveText, bsz)), lockW = 0, startW = 0, lockText = "";
   if (owner) {
     lockText = lobby.locked() ? "🔓 " + L().unlockRoom : "🔒 " + L().lockRoom;
@@ -339,8 +358,10 @@ function drawLobby() {
   if (owner) {
     mk("online:lock", f.X0 + leaveW + g, y, lockW, B, lockText, lobby.locked() ? M().ok : M().shop, lobby.toggleLock, { size: bsz });
     mk("online:start", f.X1 - startW, y, startW, B, startText, M().play, lobby.start, { size: bsz + c(3), main: true });
+  } else {
+    const w = lobby.ownerName(), text = L().waitOwner(w) + (lobby.locked() ? "  🔒" : ""), x = f.X0 + leaveW + g, ww = f.X1 - x;
+    textRows("online:wait", text, x, y, ww, B, c(PHONE ? O().phoneText + 1 : O().text + 2), 800, M().ink);
   }
-  const top = f.Y0 + Math.max(0, (avail - (rowsFixed + cardH + 4 * gap)) / 2), zone = { x: f.X0, y: top + (codeH - Math.min(codeH, c(34))) / 2, w: capW, h: Math.min(codeH, c(34)) };
   banner({ banner: zone, toast: zone });
 }
 

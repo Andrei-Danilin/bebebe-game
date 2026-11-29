@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -106,30 +106,58 @@ export function drainEvents(game) {
 /** the common part of a snapshot (the Room adds each client's ackSeq) */
 export const snapshotOf = encodeSnapshot;
 
-// the owner's compact map (setProgress) as the core's progress, level choice … (above); the result of the level for each kid (AC 12): the level's facts, his own counts, and
-// what his save gets — the OWNER: computeReward on his own progress (the map he sent) with the level's coins, his own hugs and the stars he picked up, and the world change
-// (stars, the next level's unlock); everybody else: only the coins of his own hugs and the star coins he picked up — no stars, no unlocks, even when the level is open
-// in his own save. `lines` are the coin lines to put into the save (the star coins are already in it: they were paid as they were picked up), `gain` the world change
-// (the owner's only), `reward` what the result screen shows (the team's stars for everybody)
-// the reward owner is pinned when the level STARTS (pinPlay → lobby.play): the crown may pass at once when the owner drops, the level's reward stays with the kid who started it — the
-// same kid at the end (his slot holds his token hash, so a rejoin counts), on the map and the host entitlement of that moment; anybody else gets the guest rule
+// the result of the level for each kid (SPEC-013 AC 12, SPEC-046 AC 1-6): the level's facts, his own counts, and what his save gets.
+//  - the OWNER (pinned at Start: pinPlay → lobby.play, the kid who started the level, the same kid at the end — his slot holds his token hash, so a rejoin counts): computeReward on his
+//    own pinned map gives the level's coins (levelCoinsOf), his stars and the next level (`gain`); splitOnlineReward turns them into the pool every friend adds to and the share the
+//    friends get (CFG.ONLINE). `coins` { level, bonus, toFriends, hugs, total } is his piggy bank's gain from the result, `lines` its ledger lines.
+//  - a FRIEND (every other human in the room at the end: connected, or away within his REJOIN_TIME; bots and removed kids are no friends): `coins` { share, hugs, total }, no stars, no unlocks,
+//    even when the level is open in his own save.
+//  - the star coins every kid picked up are already in his save (paid as picked up) and are not in `coins`. `reward` is what the result screen draws (the team's stars for everybody).
+//  - the owner away or gone: away within REJOIN_TIME → his result is built the same (the Room holds it for his return); gone for good → no owner reward and no level coins for anybody.
+//  - `opened` { world, n, by } is what the win opened for the room (the next level, or the first of the next world); `by` is the owner's slot. Display only: only the owner's `gain` changes a save.
+const here = (s, now) => !!s && (s.awayUntil === null || s.awayUntil > now);
 export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash: lobby.owner === null ? null : lobby.slots[lobby.owner]?.tokenHash ?? null, map: lobby.map ?? null, entitlement });
-export function resultOf(game, i, lobby = null) {
+/**
+ * @param {any} game @param {any} lobby @param {{ id?: number, now?: number }} [o]
+ * @returns {{ results: any[], owner: null | { slot: number, hash: string, gain: any, opened: any, entitlement: string, split: any } }} results[i] is slot i's message (the Room sends the ones of kids in the room)
+ */
+export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   const r = withGame(game, () => levelResult(game.phase === "won"));
-  const { perSlot, ...level } = r, mine = perSlot[slotName(i)] ?? null;
-  const base = { type: "result", slot: i, ...level, mine };
-  if (!lobby || !level.win) return base;
-  const stats = { ...level.stats, playerHugs: mine ? mine.hugs : 0, starCoins: mine ? mine.starCoins : 0 };
-  const play = lobby.play ?? null, owner = !!play && play.hash !== null && play.slot === i && lobby.slots[i]?.tokenHash === play.hash;
-  const entitlement = play?.entitlement ?? FULL;
-  if (owner) {
-    const c = computeReward(progressOfMap(play.map), { ...level, stats }, entitlement);
-    return { ...base, owner: true, reward: c.reward, lines: c.lines, gain: levelOpenOnMap(play.map, level.world, level.n, entitlement) ? c.world : null };   // a gain only for a level that was open on the pinned map
+  const { perSlot, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
+  const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
+  if (!level.win) return { results: slots.map(base), owner: null };
+  const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
+  const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
+  const friends = slots.filter(i => i !== ownerSlot && here(lobby.slots[i], now)).length;
+  const statsOf = i => { const m = perSlot[slotName(i)]; return { ...level.stats, playerHugs: m ? m.hugs : 0, starCoins: m ? m.starCoins : 0 }; };
+  const hugsOf = i => (perSlot[slotName(i)] ? perSlot[slotName(i)].hugs : 0) * REWARD.PER_HUG;
+  const team = computeReward(freshProgress(), { ...level, stats: level.stats }, entitlement).reward;   // the team's stars, for the screens of the friends
+  let oc = null, split = null, owner = null;
+  if (ownerSlot !== null) {
+    oc = computeReward(progressOfMap(play.map), { ...level, stats: statsOf(ownerSlot) }, entitlement);
+    split = splitOnlineReward({ levelCoins: levelCoinsOf(oc.reward), friends, share: lobby.share ?? CFG.ONLINE.SHARE_DEFAULT });
   }
-  const team = computeReward(freshProgress(), { ...level, stats }, entitlement).reward, hugs = (mine ? mine.hugs : 0) * REWARD.PER_HUG, sc = stats.starCoins;
-  const parts = [...(hugs ? [{ reason: "hugs", amount: hugs }] : []), ...(sc ? [{ reason: "star", amount: sc }] : [])];
-  return { ...base, owner: false, reward: { ...team, coins: hugs + sc, starCoins: sc, parts, newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null },
-    lines: hugs ? [{ reason: "hugs", amount: hugs }] : [], gain: null };
+  const open = ownerSlot !== null && levelOpenOnMap(play.map, level.world, level.n, entitlement), gain = open ? oc.world : null;
+  let opened = null;
+  if (gain && ownerSlot !== null) {
+    if (gain.unlocked > progressOfMap(play.map).worlds[gain.name].unlocked) opened = { world: gain.name, n: gain.unlocked, by: ownerSlot };
+    else if (oc.reward.worldOpened) opened = { world: oc.reward.worldOpened, n: 1, by: ownerSlot };
+  }
+  if (ownerSlot !== null) owner = { slot: ownerSlot, hash: play.hash, gain, opened, entitlement, split };
+  const results = slots.map(i => {
+    const hugs = hugsOf(i), m = base(i), starCoins = statsOf(i).starCoins, line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []);
+    const part = (reason, amount) => (amount ? [{ reason, amount }] : []);
+    if (i === ownerSlot) {
+      const toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, hugs, total: split.owner + hugs };
+      const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...part("hugs", hugs)];
+      return { ...m, owner: true, host: ownerSlot, friends, coins, lines: [...line("onlineLevel", split.owner), ...line("hugs", hugs)], opened, gain,
+        reward: { ...oc.reward, parts, coins: coins.total, starCoins } };
+    }
+    const share = split ? split.each : 0, coins = { share, hugs, total: share + hugs };
+    return { ...m, owner: false, host: ownerSlot, friends, coins, lines: [...line("onlineShare", share), ...line("hugs", hugs)], opened, gain: null,
+      reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...part("hugs", hugs)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
+  });
+  return { results, owner };
 }
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs and stars[i] star pickups for kid i — so a test can check the
 // rewards without playing a level

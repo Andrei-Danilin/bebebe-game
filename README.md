@@ -30,7 +30,7 @@ A top-down arcade game designed by kids: the **Little Ones** team against the **
   house, use one and you jump up right where you are, with 2 s of protection. Used before the 18 seconds run
   out, it doesn't count as a rest (no coin penalty, the "nobody rested" star stays). Only players use them.
 - 1–2 players + bots (5 Little Ones in total; one player on a phone). Bots mostly rescue fallen friends.
-- **Online rooms** (SPEC-013, works on your own computer for now; the public server comes with SPEC-014): up to 5 kids on separate devices play one level together against Dad. One kid creates a room and reads the 5-letter code aloud, friends tap **Join** and type it, the creator picks the world and level and taps **Start**. Empty places are bots; if somebody's internet drops, a bot plays for them until they are back. No chat, names are picked from a list (🎲 ◀ ▶), and only the creator's progress (stars, new levels) changes; friends get the coins for their own hugs. The creator can lock the room or remove a player; sharing a link is behind the grown-ups question.
+- **Online rooms** (SPEC-013, works on your own computer for now; the public server comes with SPEC-014): up to 5 kids on separate devices play one level together against Dad. One kid creates a room and reads the 5-letter code aloud, friends tap **Join** and type it, the room shows the creator's map and he picks a level and taps **Start**. The friends play through his levels together, level after level, and only his progress (stars, new levels) changes. Every friend adds a bonus to the level's coins, and the creator chooses how much of them goes to the friends (**Coins for friends**, 50 % to begin with, − / +); each kid also keeps the coins for his own hugs. Empty places are bots; if somebody's internet drops, a bot plays for them until they are back. No chat, names are picked from a list (🎲 ◀ ▶). The creator can lock the room or remove a player; sharing a link is behind the grown-ups question.
 
 ## The story, Dad's anger and the bosses
 
@@ -381,7 +381,7 @@ npm run online:dev         # the server on ws://localhost:8787 (wrangler dev --l
 npm run serve              # the game on http://localhost:8123/
 ```
 
-Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in each (or press `O`). On localhost the game uses the local server by default. One window taps **Create room** and reads the code; the other taps **Join** and types it (or opens `http://localhost:8123/?room=CODE`); the creator taps **Start**.
+Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in each (or press `O`). On localhost the game uses the local server by default. One window taps **Create room** and reads the code; the other taps **Join** and types it (or opens `http://localhost:8123/?room=CODE`); the creator taps **Start**. After a win everybody goes **Back to map**, where the level it opened is marked.
 
 - `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are empty until SPEC-014 and show "not available yet").
 - `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.

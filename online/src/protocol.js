@@ -2,6 +2,7 @@
 // types and ranges are checked, the input vector is clamped to length 1, unknown fields are dropped (the result holds only the
 // fields of the message type), a text over CFG.ONLINE.MAX_MSG bytes is refused. Pure (no Workers API), so Node tests import it.
 import { CFG, GLOVES, UPGRADES, WORLDS, levelsPerWorld, upgTop } from "../../src/core/config.js";
+import { validShare } from "../../src/core/online-reward.js";
 import { HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
 
 export const PROTOCOL = CFG.ONLINE.PROTOCOL;   // defined once, in CFG.ONLINE (the client reads the same number)
@@ -23,6 +24,8 @@ const whole = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v 
 const finite = v => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const flag = (v, dflt = false) => (v === undefined ? dflt : typeof v === "boolean" ? v : undefined);
 const oneOf = (v, list) => (list.includes(v) ? v : undefined);
+// SPEC-046 AC 4: the share of the level's coins that goes to the friends — 0…100 in steps of CFG.ONLINE.SHARE_STEP; anything else is undefined
+export const shareOf = v => (validShare(v) ? v : undefined);
 // a count in a gear field: the shop's maximum clamps it (a trusted client may not be honest; SPEC-013 AC 11)
 const count = (v, max) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : undefined);
 
@@ -97,6 +100,7 @@ const NORMALISE = {
     const world = oneOf(m.world, WORLDS), n = whole(m.n, 1, levelsPerWorld());
     return world === undefined || n === undefined ? undefined : { world, n };
   },
+  setShare(m) { const pct = shareOf(m.pct); return pct === undefined ? undefined : { pct }; },
   lock(m) { return typeof m.on === "boolean" ? { on: m.on } : undefined; },
   remove(m) { const slot = whole(m.slot, 0, CFG.ONLINE.MAX_LITTLES - 1); return slot === undefined ? undefined : { slot }; },
   start() { return {}; },
@@ -114,7 +118,7 @@ const NORMALISE = {
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));
 // messages only the room owner may send (SPEC-013 AC 4)
-export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "lock", "remove", "start"]);
+export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "lock", "remove", "start"]);
 
 const bytes = text => new TextEncoder().encode(text).length;
 

@@ -1,14 +1,15 @@
 // SPEC-013 AC 10 / 13 (client): what the lobby shows and does, decided from the Room's roomState (net.js holds it) — the five kid slots, the picked online name
-// (an adjective and an animal: indices, written to the save as online.name, worded by each client in its own language), the owner's world / level picker
-// (only levels open on his own map, the check the Room makes), Lock, Remove, Start. No drawing (ui/online.js). Client module.
+// (an adjective and an animal: indices, written to the save as online.name, worded by each client in its own language), the host's map every kid sees and the owner picks a level on
+// (SPEC-046; the Room checks it), the share of the level's coins for the friends, Lock, Remove, Start. No drawing (ui/online.js, ui/online-map.js). Client module.
 import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
 import { vrand } from "../../core/util.js";
 import { L } from "../../i18n.js";
-import { onlineNameField, setOnlineNameField } from "../save.js";
-import { levelOpenOnMap, mapOfProgress } from "../../core/progress-rules.js";
+import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../save.js";
+import { validShare } from "../../core/online-reward.js";
+import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
-import { ensureName, net, nameMsg, send } from "./net.js";
+import { ensureName, net, nameMsg, send, shareMsg } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
 const wrap = (v, n) => ((v % n) + n) % n;
@@ -39,22 +40,51 @@ export const toggleLock = () => { if (isOwner()) send({ type: "lock", on: !locke
 export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") send({ type: "remove", slot: i }); }
 export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
-// ---------- the level (the owner's picker) ----------
-// the picker offers exactly what the Room accepts: the Room's own rule (core levelOpenOnMap) on the map this device sends (mapOfProgress of his progress) for his entitlement
+// ---------- the host's map (SPEC-046 AC 7) ----------
+// everybody sees the OWNER's map (the Room's roomState.map: the one he sent, with his wins applied at once); the owner taps a level of it and then Start. Before the owner's map has come (or
+// when the Room has none) the owner sees his own progress and a guest a fresh one (the Park, level 1). The Room checks every choice again with the core's rule (levelOpenOnMap)
 const myMap = () => mapOfProgress(progress, entitlement());
-export const levelOpenForMe = (w, n) => levelOpenOnMap(myMap(), w, n, entitlement());
-// the worlds the owner may pick: those whose first level is open
-export const openWorlds = () => WORLDS.filter(w => levelOpenForMe(w, 1));
-// how far level numbers go in a world: the levels he has unlocked there
-export const unlockedIn = w => Math.max(1, Math.min(levelsPerWorld(), progress.worlds[w].unlocked));
+export const hostMap = () => (net.state && net.state.map) || (isOwner() ? myMap() : mapOfProgress(freshProgress()));
 export const chosen = () => ({ world: net.state ? net.state.world : WORLDS[0], n: net.state ? net.state.n : 1 });
-export function pickWorld(d) {
-  const open = openWorlds(), c = chosen(), at = open.indexOf(c.world);
-  if (!open.length) return;
-  const w = open[wrap((at < 0 ? 0 : at) + d, open.length)];
-  send({ type: "setLevel", world: w, n: Math.min(c.n, unlockedIn(w)) });
+// the map and the core's progress of it, made ONCE per draw (or per tap): the core decides what is open (levelOpenOnMap), the map only brings the reason of a shut world
+export const mapView = (map = hostMap()) => ({ map, p: progressOfMap(map) });
+/** @returns {{ open: boolean, reason: string, unlocked: number }} */
+export function worldInfo(w, view = mapView()) {
+  return { open: levelOpenOnMap(view.map, w, 1), reason: view.map[w] ? view.map[w].reason : "previous", unlocked: Math.max(1, Math.min(levelsPerWorld(), view.p.worlds[w].unlocked)) };
 }
-export function pickLevel(d) {
-  const c = chosen(), top = unlockedIn(c.world);
-  send({ type: "setLevel", world: c.world, n: wrap(c.n - 1 + d, top) + 1 });
+/** @returns {{ locked: boolean, stars: number, won: boolean }} */
+export function stopInfo(w, n, view = mapView()) {
+  const wp = view.p.worlds[w];
+  return { locked: !levelOpenOnMap(view.map, w, n), stars: Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0)), won: !!wp.won[n] };
 }
+const inLobby = () => isOwner() && !!net.state && net.state.phase === "lobby";
+// the owner taps a world chip: that world's next level to play; false: it is shut (the screen says so)
+export function pickWorld(w) {
+  if (!inLobby()) return true;
+  const wi = worldInfo(w);
+  if (!wi.open) return false;
+  send({ type: "setLevel", world: w, n: wi.unlocked });
+  return true;
+}
+// the owner taps a level of the chosen world; false: it is locked
+export function pickStop(n) {
+  if (!inLobby()) return true;
+  const w = chosen().world;
+  if (stopInfo(w, n).locked) return false;
+  send({ type: "setLevel", world: w, n });
+  return true;
+}
+
+// ---------- the coins for friends (SPEC-046 AC 8 / 9) ----------
+// the share the Room holds (0…100, steps of CFG.ONLINE.SHARE_STEP; before the first roomState: the default)
+export const sharePct = () => (net.state && Number.isInteger(net.state.share) ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
+// − / +: one step, saved as online.share and told to the Room (the lobby only: a level in play has its split already; the Room refuses it too)
+export function stepShare(d) {
+  if (!inLobby()) return;
+  const p = sharePct() + d * CFG.ONLINE.SHARE_STEP;
+  if (!validShare(p) || p === sharePct()) return;   // (past 0 or 100 there is nothing to do)
+  setOnlineShareField(p);
+  send(shareMsg(p));
+}
+// the name of the kid in slot i, in this client's language ("…" when nobody is there)
+export const slotNameText = i => { const q = net.state && net.state.slots[i]; return q && q.kind === "human" ? nameText(q.name) : "…"; };

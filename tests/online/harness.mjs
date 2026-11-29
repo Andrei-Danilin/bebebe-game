@@ -74,8 +74,8 @@ export const post = (server, p, { ip, headers = {}, query = "", body } = {}) =>
 
 const ownerKeys = new Map();   // room code → the creator's one-time key (the first join() of that code presents it)
 /** POST /rooms → the code (the room is created); its ownerKey is kept for the first join() */
-export async function newRoom(server, ip, entitlement = "full") {
-  const r = await post(server, "/rooms", { ip, body: { entitlement } });
+export async function newRoom(server, ip, entitlement = "full", share = undefined) {
+  const r = await post(server, "/rooms", { ip, body: { entitlement, ...(share === undefined ? {} : { share }) } });
   if (r.status !== 200) throw new Error(`POST /rooms ${r.status}`);
   const { code, ownerKey } = await r.json();
   ownerKeys.set(code, ownerKey);

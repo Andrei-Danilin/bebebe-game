@@ -278,6 +278,8 @@
  "online": "getter",
  "onlineName": "getter",
  "setOnlineName": "function",
+ "onlineShare": "getter",
+ "setOnlineShare": "function",
  "openOnline": "function",
  "openOnlineLink": "function",
  "joinOnline": "function",

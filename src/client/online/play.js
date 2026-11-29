@@ -11,6 +11,7 @@
 //   "Back to the room". Client module.
 import { G } from "../../core/active.js";
 import { CFG } from "../../core/config.js";
+import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
 import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
@@ -22,8 +23,8 @@ import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, se
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
-import { hooks, net, send } from "./net.js";
-import { nameText } from "./lobby.js";
+import { applied, hooks, net, send } from "./net.js";
+import { nameText, slotNameText } from "./lobby.js";
 import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
 
@@ -31,7 +32,9 @@ import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "
 const KEYS = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
 const DAD_SKIN = BIG_SKINS.findIndex(q => q.id === "dad");
 // what the module keeps (a copy of the readable part is in __bb.online.play)
-const play = { active: false, game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0 };
+// called once by main.js: the hook of the results stays for the whole session — a result can come with no level on this screen (a kid still on his win screen, a result kept for a kid who was away)
+export function initOnlinePlay() { hooks.result = onResult; }
+const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0 };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
@@ -50,8 +53,8 @@ export function startOnlinePlay() {
   Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0 });
   resetPredict(hero.x, hero.y);
   resetInterp();
+  play.round = st.round;
   hooks.snapshot = onSnapshot;
-  hooks.result = onResult;
   ui.onlinePlay = true; ui.onlineSlot = me; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
   ui.onlineDone = backToRoom; ui.onlineStop = endOnlinePlay;
   openOnlineLevel(game);
@@ -59,13 +62,14 @@ export function startOnlinePlay() {
 // the level is over for this screen (the result, a lost connection, everybody left): the view game goes, the menus' showcase comes back
 function stopPlay() {
   play.active = false; play.game = null; play.hero = null; play.pending = null;
-  hooks.snapshot = null; hooks.result = null;
+  hooks.snapshot = null;
   ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
 }
 export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
-// "Back to the room" on the result screen
+// "Back to map" on the result screen
 export function backToRoom() {
-  ui.onlineResult = false; ui.onlineDone = null;
+  ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null;
+  ui.online.tab = "map";   // everybody lands on the host's map, the level the win opened highlighted (SPEC-046 AC 10)
   stopPlay();
   closeOnlineLevel();
 }
@@ -76,6 +80,7 @@ export function onlineTick() {
   if (net.awaitLobby) { if (phase !== "play") net.awaitLobby = false; else return; }
   if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
   else if (play.active && (net.error || net.removed || net.status === "idle" || phase !== "play")) endOnlinePlay();
+  else if (play.active && net.state && net.state.round !== play.round && net.status === "open") endOnlinePlay();   // another level of the room is running (a kid back from an absence): the next frame starts it
 }
 
 // ---------- what arrives ----------
@@ -91,15 +96,44 @@ function onSnapshot(m) {
     else g.fx.push(e);
   }
 }
-function onResult(m) {
-  if (!play.active && !ui.onlinePlay) return;
-  stopPlay();
-  net.awaitLobby = true;
-  ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to the room"
-  applyOnlineResult(m);
+// SPEC-046 AC 11: each result id is applied once per session (net.js `applied`, in memory: the token is not stored either, so a rejoin only happens within the same session); the key has the
+// room's code because every room counts its results from 1
+// what the win opened for the room, in words (a level of this world, or the first level of the next world)
+function openedNote(m) {
+  const o = m.opened;
+  if (!o) return null;
+  if (o.world !== m.world) return L().worldOpened(o.world);
+  return m.owner ? L().levelOpenNow(o.n) : L().openedForHost(slotNameText(m.host), o.n);
+}
+const showResult = m => {
+  ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
+  ui.onlineNote = openedNote(m);
   setLastReward(m.reward ?? null);
   ui.onlineResult = true;
   setMode("win");
+};
+// every result of the Room comes here (hooks.result stays installed). A level of this kid is on screen: today's way — its win screen, the lobby follows. Otherwise (the kid sits on an older win
+// screen, or the result was kept for him while he was away: `late`) the coins and the world change are applied at ONCE, never waiting for a level; then: the Room is running a level → a toast with
+// the coins (the next frame starts that level; his result screen would keep him out of it); the Room is in the lobby, or he is on a win screen → this result is the screen
+function onResult(m) {
+  if (!play.active && !(net.state && net.slot >= 0)) return;   // not in a room
+  const key = net.code + "#" + m.id;
+  if (m.id !== undefined && applied.has(key)) return;
+  applied.add(key);
+  if (play.active && !m.late) {
+    stopPlay();
+    net.awaitLobby = true;
+    applyOnlineResult(m);
+    showResult(m);
+    return;
+  }
+  applyOnlineResult(m);
+  if (net.state && net.state.phase === "play" && mode !== "win") {
+    if (m.coins && m.coins.total > 0) ui.online.toast = { text: L().lateCoins(m.coins.total), t: ui.T };
+    return;
+  }
+  if (play.active) stopPlay();
+  showResult(m);
 }
 
 // ---------- the state of the view game from a snapshot ----------

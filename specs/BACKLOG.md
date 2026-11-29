@@ -414,3 +414,16 @@ One line each: what, where it came from. The spec author turns a line into a spe
 - (SPEC-013 fix check, later) When the crown passes in the lobby, `fixLevel` runs before the new owner's `setProgress` arrives (`ownerMap()` is null), so every hand-over sends the room back to Park 1 even when the chosen level is open on the new owner's map: skip `fixLevel` until the new map arrives, or re-check then (`online/src/room.js`).
 - (SPEC-014 note from SPEC-013) `CORE_BUILD` hashes `src/core/**` and `src/i18n.js`: any core or translation change makes old clients and the Room refuse each other with `updateRequired` until both are deployed — deploy the Worker together with Pages, and expect installed PWAs to be refused until they update.
 - (SPEC-013 fix check, LOW) On the online result screen `onlineSlot` is -1 while `onlinePlay` is still true, so `myHeroes()` falls back to `littles.slice(0, G.players)` (`flow.js`); cosmetic only if a HUD is drawn under the win screen.
+- (SPEC-046, decided during the run, check with the kids/Andrei) A friend who is away within `REJOIN_TIME` at the finish counts toward the bonus, and his share is held in the room until he returns (it arrives with "From the level you missed").
+- (SPEC-046, decided during the run, check with the kids/Andrei) If the host is gone for good at the finish, nobody gets the level's coins (each kid keeps his own hugs).
+- (SPEC-046, decided during the run, check with the kids/Andrei) The online lobby has two tabs, Map and Friends.
+- (SPEC-046, decided during the run, check with the kids/Andrei) Tapping a world on the host's map picks its next unplayed level.
+- (SPEC-046, decided during the run, check with the kids/Andrei) After a win, the chosen level moves to the newly opened one.
+- (SPEC-046, decided during the run, check with the kids/Andrei) "Back to the room" was renamed "Back to map".
+- (SPEC-046 review, later) A pure core `onlineCoins({ levelCoins, friends, share, hugs, isOwner })` → coins / lines / parts, for SPEC-015 to reuse (`resultsOf` builds them by hand today).
+- (SPEC-046 review, later) A data-driven `paintStop` shared by `ui/map.js` and `ui/online-map.js`: the lobby map shows no boss marker on level 20 and no "done" stamp, though AC 7 says "as on the menu map".
+- (SPEC-046 review, later) Split the real-Worker block of `tests/online.spec.js` (now ~1400 lines) into its own file.
+- (SPEC-046 review, later) A one-frame flash before the online win screen: the Room sends `roomState` (lobby) before the live result, and `onlineTick` can end the level for one frame; don't end the level on a lobby phase while a result is expected, or send the results before the broadcast.
+- (SPEC-046 review, later) Two win notes on a computer (bonus worlds + an opened level) are not overlap-tested, only at 667.
+- (SPEC-046 review, later) `levelOpenOnMap` decodes the map again per cell (a small cost).
+- (SPEC-014 note from SPEC-046) Held results (counts and coins, keyed by token hash) are new data in Durable Object storage: list them in `docs/server-privacy.md`, and add a restart-with-held test.

@@ -22,8 +22,8 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "start"].sort());
-  assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "start"]);
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
+  assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
 });
@@ -177,4 +177,10 @@ test("the IP key is a salted hash that rotates daily and never holds the address
   assert.notEqual(a, await ipKey("203.0.113.10", "salt", t));
   assert.ok(!a.includes("203"), "no address in the key");
   assert.equal(dayKey(t), "2026-11-28");
+});
+
+test("SPEC-046 AC 4: setShare takes 0…100 in steps of SHARE_STEP and nothing else", () => {
+  for (let pct = 0; pct <= 100; pct += 10) assert.deepEqual(ok({ type: "setShare", pct, extra: 1 }), { type: "setShare", pct });
+  for (const pct of [5, 15, 101, -10, 110, 33.5, "50", null, undefined, NaN, 1e9]) bad({ type: "setShare", pct });
+  assert.ok(OWNER_TYPES.includes("setShare"), "owner only");
 });

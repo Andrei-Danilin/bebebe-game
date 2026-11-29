@@ -9,7 +9,7 @@ import { clearEvents, logEvent } from "../core/events.js";
 import { createGame, newInput, teamSize, useGame } from "../core/game.js";
 import { levelType } from "../core/level/generate.js";
 import { bossFor } from "../core/mood.js";
-import { computeReward, worldComplete } from "../core/progress-rules.js";
+import { applyGain, computeReward, worldComplete } from "../core/progress-rules.js";
 import { trickOf } from "../core/tricks/index.js";
 import { canUseKit, levelResult } from "../core/rules.js";
 import { clamp, newRng, seedRandom as seedStream } from "../core/util.js";
@@ -81,9 +81,7 @@ let unlockDue = false;   // a level opened with the last win: the map's `unlock`
 const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });
 // the world change a win brings (computeReward's `world`: the level's stars, the next level): into the save, never lowering what is there — the one place a single game and an online result both use
 function applyWorldGain(w) {
-  const wp = progress.worlds[w.name];
-  if (w.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
-  wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);
+  if (applyGain(progress, w)) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
   progress.lastWorld = w.name;
 }
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
@@ -450,8 +448,11 @@ export function openOnlineLevel(game) {
 // the level is over on this screen: the menus' showcase game is back and the online screens show the lobby
 export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("online"); }
 // the result of an online level for this kid (online/sim.js resultOf): the coin lines into his save, and for the owner the world's stars and the next level (m.gain)
+// SPEC-046 AC 11: the owner applies `gain` through the single-play path and adds "onlineLevel" and "hugs"; a friend adds "onlineShare" and "hugs"; no negative line ("To friends" is on the screen only),
+// no zero line. The star coins were paid as picked up
+const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs"]);
 export function applyOnlineResult(m) {
   if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
-  for (const ln of m.lines || []) { addCoins(ln.reason, ln.amount); saveProgress(); }
+  for (const ln of m.lines || []) { if (ONLINE_LINES.includes(ln.reason) && Number.isInteger(ln.amount) && ln.amount > 0) { addCoins(ln.reason, ln.amount); saveProgress(); } }
   if (m.owner) noteOpenedWorld(m.reward);
 }

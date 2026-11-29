@@ -41,7 +41,7 @@ import { allNames, nameOf, setName } from "./names.js";
 import { BOSS_LOOKS, botOutfit, buyLook, cloneSkins, cycleBig, cycleOutfit, loadOutfits, LOOK_SLOTS, randomOutfit, resetOutfits, skinKeep, skinSel } from "./outfits.js";
 import { setLang } from "./progress.js";
 import { resetProgress } from "./reset.js";
-import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, setOnlineNameField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, saveState, validSave } from "./save.js";
+import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, setOnlineNameField, setOnlineShareField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, saveState, validSave } from "./save.js";
 import { updateChecks, updateReady } from "./update.js";
 import { CSS_H, CSS_W, fitCount, isStandalone, PHONE, rotateWall, setSimMode, simMode, UH, UW } from "./screen.js";
 import { buyGloves, buyKisses, buyRescueKit, buyUpgrade, setEquip } from "./shop.js";
@@ -126,9 +126,10 @@ export function installDebug() {
     // SPEC-048 AC 9: the frame recorder (recordFrames(true) starts it, false stops it; frameLog = the frames: { n, screen, target, held, late, missing }) and the pictures of the screen now
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
-    get online() { return { ...netInfo(), view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
+    get online() { return { ...netInfo(), view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, tab: ui.online.tab, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
     onlineFrames, onlineTick, sendOnline: send,
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
+    get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,
     get mode() { return mode; }, set mode(v) { if (MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES
     // SPEC-017: экраны меню; wardrobePage — «looks» (наряды) или «friends» (имена друзей) во вкладке «Гардероб»; resetMenus — как при запуске
