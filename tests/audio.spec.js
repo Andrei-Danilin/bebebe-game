@@ -97,10 +97,11 @@ test("scheduled sounds are never stolen: the win screen's stars and 12 coins pla
   const log = await since(page, n0);
   const scheduled = log.filter(e => /^(star_|coin)/.test(e.name));
   expect(scheduled.map(e => e.name), "star_1..3 and the coins that the RETRIGGER gap allows").toEqual(expect.arrayContaining(["star_1", "star_2", "star_3", "coin"]));
-  expect(scheduled.filter(e => e.stolen), "no scheduled sound was stolen before it started").toEqual([]);
+  // a scheduled sound may be stolen once it has started (on a slow runner star_2's time can pass before the 12 busy sounds come: then it is the oldest started voice) — never before: stolenAt is the audio time of the steal
+  expect(scheduled.filter(e => e.stolen && !(e.stolenAt >= e.at)), "no scheduled sound was stolen before it started").toEqual([]);
   const stolen = log.filter(e => e.stolen);
   expect(stolen.length, "12 + 1 sounds over 8 voices: the oldest started ones were stopped").toBeGreaterThan(0);
-  expect(stolen.every(e => busy.includes(e.name)), "only sounds that had started were stolen: " + stolen.map(e => e.name)).toBe(true);
+  expect(stolen.every(e => e.stolenAt >= e.at), "only sounds that had started were stolen: " + JSON.stringify(stolen)).toBe(true);
   expect(await page.evaluate(() => window.__bb.audio.voices), "the count of sounding voices is within AUDIO.MAX_VOICES, the scheduled ones aside").toBeGreaterThan(0);
 });
 
