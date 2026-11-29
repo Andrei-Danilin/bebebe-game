@@ -106,15 +106,15 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | bought / not enough coins or a locked level | `buy` / `nope` | client |
 | a level opens on the map / a new world opens | `unlock` / `world_open` | client |
 | the card before a boss | `boss_sting` | client |
-| Park: a running kid crosses a puddle / Dad steps in one | `splash` (SPEC-052: **+4 dB and the limiter** — Andrei: a real splash, louder; the kid's `slot` = full volume on his device, others × `OTHERS`; at most one per kid every `CFG.TRICKS.puddles.splashGap` 0.25 s, the pop and drops are not limited) / `splash` (`slot` "big") | core (`tricks/puddles.js`) |
+| Park: a running kid crosses a puddle / Dad steps in one | `splash` (SPEC-052: **+4 dB and the limiter** — Andrei: a real splash, louder; the kid's `slot` = full volume on his device, others × `OTHERS` — Dad's splash (`slot` "big") is therefore at `OTHERS` too (accepted); at most one per kid every `CFG.TRICKS.puddles.splashGap` 0.25 s, the pop and drops are not limited) / `splash` (`slot` "big") | core (`tricks/puddles.js`) |
 | Field: a sprinkler starts to spray | `sprinkler` | core (`tricks/sprinklers.js`) |
 | City: the ice-cream truck's tune | `truck` | core (`tricks/truck.js`) |
 | School: the bell rings | `bell` | core (`tricks/bell.js`) |
 | Beach: a wave comes up | `wave` | core (`tricks/waves.js`) |
-| Winter: a kid steps in the snow | `crunch` | core (`tricks/footprints.js`) |
-| a kid kicks the ball / the paper plane takes off | `kick` / `whee` | core (`worlditems.js`; `slot` = the kid's) |
+| Winter: a player steps in the snow | `crunch` (`slot` = the kid's: another player's is × `OTHERS`) | core (`tricks/footprints.js`) |
+| a kid kicks the ball (and when it bounces off a wall) / the paper plane takes off | `kick` / `whee` | core (`worlditems.js`; `slot` = the kicker's) |
 | Dad eats the cupcake / the ball bonks him / the snowball freezes him | `munch` / `bonk` / `freeze` | core (`worlditems.js`; `slot` "big") |
-| a kid joins the lobby (or comes back after a drop) / leaves or drops | `join` / `leave` — quiet (`AUDIO.OTHERS`); not for our own join, not for the kid the owner removed (his screen says it; the owner who pressed Remove hears nothing either) | client (`ui/online.js` `hooks.roomState`, `online/lobby.js` `presenceChanges`) |
+| a kid joins the lobby (or comes back after a drop) / leaves or drops | `join` / `leave` — quiet (`AUDIO.OTHERS`), **only while the room is a lobby** (both roomStates `phase: "lobby"`; a level in play makes none); not for our own join; not on the owner's own screen for the kid he pressed Remove on (and the removed kid's state is cleared, so he hears nothing). The Room sends no reason for a freed slot, so other guests hear `leave` for a Remove until it does (BACKLOG) | client (`ui/online.js` `hooks.roomState`, `online/lobby.js` `presenceChanges`) |
 | the coin rain starts (SPEC-051) | `coin_rain` — in the manifest; SPEC-051 plays it | client |
 
 SPEC-052: the tricks' and items' sounds have files now (the beeps of SPEC-042 / 043 stay as the fallback in `sound.js`).

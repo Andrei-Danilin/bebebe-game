@@ -16,8 +16,6 @@
    ["offline.spec.js"]
   ],
   [
-   ["entitlement.spec.js"],
-   ["invariants.spec.js"],
    ["music-resilience.spec.js"],
    ["noflash.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
@@ -34,6 +32,7 @@
    ["online.spec.js","the lobby and the messages a client sends","a drop shows the server-update text (ru)"],
    ["online.spec.js","the lobby and the messages a client sends","a dropped connection: 'The server is updating' on the screen, the same token with the next hello (1 s backoff); the lobby comes back"],
    ["online.spec.js","the lobby and the messages a client sends","a guest sees the host's map read-only with the owner's level highlighted, locked levels and worlds look locked, and a share change shows a toast with the owner's name"],
+   ["online.spec.js","the lobby and the messages a client sends","a guest who sees a slot become a bot hears one leave (the Room sends no reason: a Remove sounds like a leave to him)"],
    ["online.spec.js","the lobby and the messages a client sends","Create room → hello with the entitlement and the owner key → lobby; the name, look, gear and map follow; typed names never leave"],
    ["online.spec.js","the lobby and the messages a client sends","rateLimited during a reconnect is another wait, then the lobby comes back"],
    ["online.spec.js","the lobby and the messages a client sends","serverRestart: the four texts of the spec"],
@@ -42,8 +41,8 @@
    ["online.spec.js","the lobby and the messages a client sends","the lobby cell's boss face and done stamp do not cover its number, levels 10–20 (960×640)"],
    ["online.spec.js","the lobby and the messages a client sends","the lobby map shows the boss marker on level 20 and the done stamp on won levels, like the menu map"],
    ["online.spec.js","the lobby and the messages a client sends","the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the host's map, the share and the name pickers send their messages"],
-   ["online.spec.js","the lobby and the messages a client sends","the lobby plays join when a kid joins and leave when one leaves or drops (quiet), not for our own join and not for a kid the owner removed"],
-   ["online.spec.js","the lobby and the messages a client sends","the owner who removes a kid hears no leave (his own screen shows the removal), a guest does"],
+   ["online.spec.js","the lobby and the messages a client sends","the lobby plays join when a kid joins and leave when one leaves or drops (quiet), only in the lobby, not for our own join"],
+   ["online.spec.js","the lobby and the messages a client sends","the owner who presses Remove hears no leave on his own screen"],
    ["online.spec.js","the lobby and the messages a client sends","the share and the map work from the keyboard: the ring walks over the buttons, Enter presses the one it is on (− + and a level)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in en (960)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in ru (960)"],
@@ -69,9 +68,13 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["saves.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
+   ["bosses.spec.js"],
+   ["entitlement.spec.js"],
    ["move.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
@@ -118,9 +121,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["saves.spec.js"],
-   ["smoke.spec.js"],
-   ["wardrobe.spec.js"]
+   ["smoke.spec.js"]
   ],
   [
    ["i18n.spec.js"],
@@ -130,9 +131,9 @@
    ["worlds.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
+   ["invariants.spec.js"],
    ["look3d.spec.js"],
    ["storyfit.spec.js"]
   ],

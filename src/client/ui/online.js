@@ -301,7 +301,7 @@ function banner(spots) {
 }
 // SPEC-052 AC 8: a card's tags (owner, bot, reconnecting) are the pictures of EMOJI_ART in a row from (x, y); no picture (not loaded) — the emoji as text, as before
 function drawTags(list, x, y) {
-  const sz = c(PHONE ? 15 : 18), pic = sz * O().tagPic, gap = sz * 0.25;
+  const sz = c(PHONE ? 15 : 18), pic = sz * O().tagPic, gap = sz * O().tagGap;
   list.forEach((e, i) => {
     const cx = x + i * (pic + gap) + pic / 2;
     if (drawArtFit(EMOJI_ART[e], cx, y + pic / 2, pic)) return;

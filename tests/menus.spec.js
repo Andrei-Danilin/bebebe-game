@@ -95,7 +95,7 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   }
   expect(col[0].y < col[1].y && col[1].y < col[2].y, "Play, Story, Character from the top").toBe(true);
   expect(col[0].h, "Play is the big one").toBeGreaterThan(col[1].h);
-  expect(d.home.paper.slice(0, 3), "paper buttons: green, pink, orange (the fourth, Online, has the grey sticker of LOOK.MENU_LOOK.home.onlinePaper, SPEC-052)").toEqual(["btn_green", "btn_pink", "btn_orange"]);
+  expect(d.home.paper.slice(0, 3), "paper buttons: green, pink, orange (the fourth, Online, has no sticker: a code-drawn violet button like the lobby's Share, SPEC-052)").toEqual(["btn_green", "btn_pink", "btn_orange"]);
   // without art the code-drawn buttons have the same colours (hue of the fill: green 90–160°, pink 300–350°, orange 20–45°)
   const hue = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), c = mx - mn;
     const h = mx === r ? ((g - b) / c) % 6 : mx === g ? (b - r) / c + 2 : (r - g) / c + 4; return (h * 60 + 360) % 360; };

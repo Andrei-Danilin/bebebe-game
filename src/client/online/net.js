@@ -27,11 +27,13 @@ export const net = {
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
 // SPEC-046 AC 11: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
+// SPEC-052: the slots this owner pressed Remove on (lobby.js): their `leave` sound is not played; cleared when a room ends (fresh)
+export const removedByMe = /** @type {Set<number>} */ (new Set());
 export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
-  share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),
-  roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052): told with the old and the new roomState just before the new one is kept — who joined or left the lobby gets its sound   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
+  share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
+  roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052): told with the old and the new roomState once the new one is kept — who joined or left the lobby gets its sound   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
@@ -89,10 +91,14 @@ export function fail(code) {
 }
 const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed"]);
 
+// SPEC-052: the sound hook hears the old and the new roomState once the new one is kept; a failure there never touches the lobby
+function tellRoomState(prev, m) {
+  try { if (hooks.roomState) hooks.roomState(prev, m); } catch (e) { /* a sound is not worth the room */ }
+}
 function onMessage(m) {
   switch (m.type) {
     case "welcome": welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
-    case "roomState": if (hooks.roomState) hooks.roomState(net.state, m); net.state = m; if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
+    case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
     case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room
@@ -152,6 +158,7 @@ function closed() {
 // ---------- the actions of the screens ----------
 function fresh() {
   stopTimers();
+  removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
   gen++;

@@ -48,14 +48,14 @@ export function drawPill(p, x, y, maxW) {
 // SPEC-017: кнопки главного экрана — первая крупная («Играть»), остальные под ней; key — клавиши, pad — кнопки геймпада.
 // Одно место для обеих раскладок и для клавиатуры/геймпада (SPEC-013 добавит сюда «Онлайн»). SPEC-026: «Магазин» стал «Персонажем»
 // (та же клавиша B и кнопка Y; id «home:shop» прежний — переименовано только то, что видит игрок); icon — картинка слева от надписи
-// SPEC-052: Online has no colour of its own among the paper buttons (violet): its sticker is MENU_LOOK.home.onlinePaper; (SPEC-027: 28_menu_icons; не загрузилась — прежняя 21_icons_ui, ART_FALLBACK), emoji — вместо неё, когда картинок нет
+// (SPEC-027: 28_menu_icons; не загрузилась — прежняя 21_icons_ui, ART_FALLBACK), emoji — вместо неё, когда картинок нет
 export const homeActions = () => {
   const M = LOOK.MENU_LOOK;
   return [
     { id: "home:play", icon: "menu_play", emoji: "▶ ", text: L().play, color: M.play, act: openMap, keys: ["Enter", "NumpadEnter", "Space"], pad: [0, 9] },
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
-    { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, paper: M.home.onlinePaper, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
+    { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
   ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050 AC 2: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
 };
 // маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
@@ -144,5 +144,5 @@ export function drawHome() {
     y += h + gap;
   });
   if (noteH) drawUpdateNote(edge - noteH, noteH);
-  ui.homeInfo = { bg, col: { x, w: colW }, paper: acts.map(a => a.paper || PAPER_BTN[a.color]), colors: acts.map(a => a.color), buttons: btns };
+  ui.homeInfo = { bg, col: { x, w: colW }, paper: acts.map(a => PAPER_BTN[a.color]), colors: acts.map(a => a.color), buttons: btns };
 }
