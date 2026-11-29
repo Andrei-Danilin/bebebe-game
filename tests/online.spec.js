@@ -990,10 +990,12 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await a.evaluate(() => window.__bb.sendOnline({ type: "_calm" }));
       await a.waitForFunction(() => window.__bb.big.stun > 1e5, null, { timeout: 30000 });
       const start = Date.now();
-      for (const key of ["KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW", "KeyD", "KeyS", "KeyA", "KeyW"]) {
-        await a.keyboard.down(key);
+      // walk until 10 s of wall time have passed (16 × 620 ms of waits alone is 9.92 s: on a fast runner the loop ended at 9995 ms)
+      const keys = ["KeyD", "KeyS", "KeyA", "KeyW"];
+      for (let i = 0; Date.now() - start <= 10_000; i++) {
+        await a.keyboard.down(keys[i % 4]);
         await a.waitForTimeout(620);
-        await a.keyboard.up(key);
+        await a.keyboard.up(keys[i % 4]);
       }
       expect(Date.now() - start).toBeGreaterThan(10_000);
       const info = await a.evaluate(() => window.__bb.online.play);
