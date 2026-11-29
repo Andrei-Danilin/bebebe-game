@@ -762,10 +762,14 @@ async function keepOutProblems(page, size) {
     const m = await mapInfo(page), at = `${size} ${w}`, st = m.stops;
     if (st.length !== 20 || !m.keep || !m.keep.kids || !m.keep.dad) { fails.push(`${at}: ${st.length} stops, keep ${JSON.stringify(m.keep)}`); continue; }
     for (const q of st) {
+      // what is drawn: the glowing picture of the next stop (0.7 side from the centre; the boss has none) and the "done" stamp (0.67), the bounce above, the stars below — the area covers them all
+      const mid = q.x + q.w / 2;
+      const half = q.boss ? 0.66 : 0.69, vert = q.boss ? 0.1 : 0.19;   // (the boss never glows)
+      if (q.area.x > mid - half * q.w || q.area.x + q.area.w < mid + half * q.w || q.area.y > q.y - vert * q.w || q.area.y + q.area.h < q.y + q.h + vert * q.w) fails.push(`${at}: stop ${q.n}: the area does not cover the glow and the stamp`);
       for (const [name, k] of Object.entries(m.keep)) if (overlaps(q.area, k)) fails.push(`${at}: stop ${q.n} (with its stars) on ${name}'s house`);
       if (q.area.x < m.page.x - 0.01 || q.area.y < m.page.y - 0.01 || q.area.x + q.area.w > m.page.x + m.page.w + 0.01 || q.area.y + q.area.h > m.page.y + m.page.h + 0.01) fails.push(`${at}: stop ${q.n} outside the page`);
     }
-    st.forEach((a, i) => st.slice(i + 1).forEach(b => { if (overlaps(a.area, b.area)) fails.push(`${at}: ${a.n} on ${b.n}`); }));
+    st.forEach((a, i) => st.slice(i + 1).forEach(b => { if (overlaps(a, b)) fails.push(`${at}: ${a.n} on ${b.n}`); }));
     // the boss stop (the main worlds only) is the larger one and is checked like the others
     if (!["beach", "winter"].includes(w) && !(st[19].boss && st[19].w > st[0].w * 1.1)) fails.push(`${at}: stop 20 is not the larger boss stop`);
     const cx = q => q.x + q.w / 2, cy = q => q.y + q.h / 2;

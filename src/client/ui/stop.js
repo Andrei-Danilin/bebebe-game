@@ -19,10 +19,21 @@ export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) { ctx.fo
 
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
 export const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
-/** The rectangle a menu stop covers with its stars row: { x, y, w, h } from a stop rect q ({ x, y, w, h }) — what the houses of the page picture must stay clear of. */
+const STAMP_AT = 0.72;   // the stamp's centre: this part of the radius up and to the right of the stop's centre
+/**
+ * How far everything a menu stop draws reaches from its centre (UI px): `hw` sideways, `up` and `down` — the largest of the picture (the glowing one of the next stop), the "done" stamp, the selection ring and
+ * the bounce above it, and the stars row below. What the houses of the page picture must stay clear of (SPEC-050 AC 1). @param {number} s the stop's side @param {number} k CSS px per UI px on a phone, else 1
+ */
+export function stopReach(s, k, boss = false) {
+  const A = LOOK.MENU_LOOK.map, P = LOOK.PAPER, sr = starRadius(s, k), rowW = (CFG.STARS_PER_LEVEL - 1) * sr * 2.2 + 2 * sr;
+  const pic = s * (boss ? P.stop : P.stop * P.glow) / 2, ring = s / 2 + (A.ringPad + A.ringW / 2) * k, stamp = s * (STAMP_AT + P.stamp) / 2;   // (the boss never glows; the stamp is up and to the right)
+  const round = Math.max(pic, ring);
+  return { hw: Math.max(round, stamp, rowW / 2), up: Math.max(round, stamp) + A.bounce * k, down: Math.max(round, s / 2 + sr * 1.4) };
+}
+/** The rectangle a menu stop covers with all it draws ({ x, y, w, h }) from its rect q ({ x, y, w, h, boss }) — see stopReach. */
 export function stopArea(q, k) {
-  const sr = starRadius(q.w, k), step = sr * 2.2, rowW = (CFG.STARS_PER_LEVEL - 1) * step + 2 * sr, w = Math.max(q.w, rowW);
-  return { x: q.x + q.w / 2 - w / 2, y: q.y, w, h: q.h + sr * 1.4 };
+  const r = stopReach(q.w, k, !!q.boss), cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+  return { x: cx - r.hw, y: cy - r.up, w: 2 * r.hw, h: r.up + r.down };
 }
 
 // the "done" stamp: the picture, else a green disc with a tick
@@ -80,11 +91,11 @@ function paintCircle(q, info, look) {
   if (PHONE) noteText("main", numSz);
   if (info.locked) {
     if (drawn && !boss) { /* the padlock is on the picture */ }
-    else if (!drawArtFit("padlock", cx - R * 0.7, cy + R * 0.55, R * 0.62)) emojiAt("🔒", cx + R * 0.7, cy + R * 0.62, R * 0.6, LOOK.ONLINE_UI.map.ink);
+    else if (!drawArtFit("padlock", cx - R * 0.7, cy + R * 0.55, R * 0.62)) emojiAt("🔒", cx + R * 0.7, cy + R * 0.62, R * 0.6, M.ink);
   } else {
     const sr = starRadius(q.w, k), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
     for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
-    if (info.won) stamp(cx + R * 0.72, cy - R * 0.72, q.w * P.stamp, drawn);   // SPEC-020: the "done" stamp
+    if (info.won) stamp(cx + R * STAMP_AT, cy - R * STAMP_AT, q.w * P.stamp, drawn);   // SPEC-020: the "done" stamp
   }
   return { size: numSz };
 }

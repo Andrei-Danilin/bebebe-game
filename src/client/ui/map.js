@@ -21,7 +21,7 @@ import { fitButton, iconOnlyButton, rowsAt } from "./buttons.js";
 import { addButton, drawStarArt, fillStroke, regButton, rr } from "./draw.js";
 import { drawArtFit, noteArt } from "./artdraw.js";
 import { drawPill, homePill } from "./home.js";
-import { paintStop, starRadius, stopArea } from "./stop.js";
+import { paintStop, stopArea, stopReach } from "./stop.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
@@ -60,8 +60,9 @@ function stopRects(MG) {
   const gap = A.keepGap * k, houses = Object.values(keepRects(MG, G.world) || {}).map(r => ({ x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap }));
   const size = i => MG.stop * (bossFor(G.world, i + 1) ? A.boss : 1), out = [];
   for (let r = 0; r < rows; r++) {
-    const ids = Array.from({ length: Math.min(cols, n - r * cols) }, (_, j) => r * cols + j), cy = ay + py * (r + 0.5) - starH / 2;
-    const hs = Math.max(...ids.map(size)) / 2, top = cy - hs, bottom = cy + hs + starRadius(2 * hs, k) * 1.4;
+    const ids = Array.from({ length: Math.min(cols, n - r * cols) }, (_, j) => r * cols + j);
+    const reach = ids.map(i => stopReach(size(i), k, !!bossFor(G.world, i + 1))), hs = Math.max(...reach.map(q => q.hw)), up = Math.max(...reach.map(q => q.up)), down = Math.max(...reach.map(q => q.down));
+    const cy = Math.min(MG.page.y + MG.page.h - down, Math.max(MG.page.y + up, ay + py * (r + 0.5) - starH / 2)), top = cy - up, bottom = cy + down;   // (a row stays on the page with all it draws)
     let free = [[MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2]];             // the centres a stop of this row may have: the page, less each house the row touches
     for (const h of houses) {
       if (h.y >= bottom || h.y + h.h <= top) continue;
