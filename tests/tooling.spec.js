@@ -303,17 +303,16 @@ test("SPEC-039 AC 1: the shard plan runs every test exactly once; the run check 
   expect(shards.ranOnce(report([...flat, { file: "x.spec.js", titles: ["ghost"] }]), flat).join(" ")).toContain("not in the suite");
 });
 
-// SPEC-039 AC 2: the apt step has a 4 minute limit and one retry, as its own named step (it once hung 7m48s on a shard)
-test("SPEC-039 AC 2: the install of the system libraries is limited to 4 minutes and retried once; the stall guard stays its own job", { tag: "@fast" }, () => {
+// SPEC-058 AC 11 (experiment; it replaces the SPEC-039 AC 2 apt-step test: the shards run in the Playwright image, so there is no apt step to limit): the container, the font check, the
+// stall guard stays its own job. The image tag = the locked @playwright/test is checked in tests/core/ci-image.test.mjs.
+test("SPEC-058 AC 11: the shards run in the Playwright image (no apt step, no browser download or cache) and check the default sans; the stall guard stays its own job", { tag: "@fast" }, () => {
   const y = read(".github/workflows/tests.yml");
-  expect(y).toMatch(/- name: Install the system libraries for Chromium \(apt, 4 min limit\)\n\s+id: deps\n\s+timeout-minutes: 4\n\s+continue-on-error: true\n\s+run: npx playwright install-deps chromium/);
-  expect(y).toMatch(/- name: Install the system libraries for Chromium \(apt, retry[^\n]*\n\s+if: steps\.deps\.outcome == 'failure'\n\s+timeout-minutes: 4\n\s+run: \|\n\s+sudo dpkg --configure -a \|\| true\n\s+sleep 5\n\s+npx playwright install-deps chromium/);
-  // CI 45957040604: a third-party source (packages.microsoft.com, 403) failed `apt-get update`: every list but Ubuntu's goes first, before both attempts
-  const drop = y.indexOf("Drop the runner's third-party apt sources");
-  expect(drop, "the sources step comes before the install steps").toBeGreaterThan(0);
-  expect(drop).toBeLessThan(y.indexOf("(apt, 4 min limit)"));
-  expect(y.slice(drop, y.indexOf("(apt, 4 min limit)"))).toMatch(/\/etc\/apt\/sources\.list\.d\/\*[\s\S]*ubuntu\*\) ;; \*\) sudo rm -f/);
-  expect(y, "the browsers still come from a cache").toMatch(/path: ~\/\.cache\/ms-playwright/);
+  expect(y, "the shard job runs in the pinned image").toMatch(/\n {4}container:\n {6}image: mcr\.microsoft\.com\/playwright:v[\d.]+-noble@sha256:[0-9a-f]{64} # v[\d.]+-noble\n/);
+  expect(y, "no apt step, no Chromium download, no browser cache any more").not.toMatch(/install-deps|apt-get install -y chromium|actions\/cache@|path: ~\/\.cache\/ms-playwright/);
+  expect(y, "the default sans is checked: DejaVu Sans, as on the runner (tests/ci-font.js)").toMatch(/- name: Default sans is DejaVu Sans[^\n]*\n\s+run: \|\n\s+fc-match sans-serif[\s\S]*?\|\| \{ echo "::error::[^\n]*exit 1; \}/);
+  expect(y.indexOf("Default sans is DejaVu Sans"), "the font check comes before the tests").toBeLessThan(y.indexOf("- name: Run shard"));
   expect(y, "a shard runs its own test list").toMatch(/node scripts\/shards\.js list \$\{\{ matrix\.shard \}\} > shard-list\.txt/);
-  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);
+  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n(?:\s+#[^\n]*\n)*\s+container:\n\s+image: [^\n]*\n\s+options: [^\n]*\n\s+timeout-minutes: 20/);
+  // the stall guard stays its own job (SPEC-037)
+  expect(y).toMatch(/\n {2}stall:\n[\s\S]*?run: npm run test:stall --if-present\n\n {2}test:/);
 });

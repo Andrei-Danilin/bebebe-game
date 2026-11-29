@@ -167,6 +167,10 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.full != 'false' }}
     runs-on: ubuntu-latest
+    # the image tag is the locked @playwright/test version (tests/core/ci-image.test.mjs fails when package-lock.json moves ahead; docs/process/maintenance.md says how to bump it)
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579 # v1.65.1-noble
+      options: --ipc=host
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -191,41 +195,19 @@ jobs:
         if: ${{ hashFiles('online/package.json') != '' }}
         run: |
           if node scripts/shards.js list ${{ matrix.shard }} | grep -Eq '^online.spec.js$|against the real Worker'; then npm ci --prefix online; else echo "no real-Worker test in this shard: wrangler not installed"; fi
-      - name: Playwright version
-        id: pw
-        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
-      - name: Cache the Playwright browsers
-        id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Download Chromium (not in the cache)
-        if: steps.pw-cache.outputs.cache-hit != 'true'
+      # SPEC-058 AC 11 (experiment): the shards run in the official Playwright image — its browsers (PLAYWRIGHT_BROWSERS_PATH=/ms-playwright) and system libraries are in it, so there is no
+      # apt step, no Chromium download and no browser cache. Its default sans must be DejaVu Sans, as on the runner (tests/ci-font.js, D-3): the step below checks it.
+      - name: Default sans is DejaVu Sans (the text-fit tests depend on it, tests/ci-font.js)
+        run: |
+          fc-match sans-serif
+          if ! fc-match sans-serif | grep -q "DejaVu Sans"; then
+            apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && fc-cache -f
+            fc-match sans-serif
+          fi
+          fc-match sans-serif | grep -q "DejaVu Sans" || { echo "::error::the default sans of this image is not DejaVu Sans: the text-fit tests would differ from the runner's"; exit 1; }
+      # a no-op when the image holds the browser of this checkout's locked Playwright; a rollback ref (release.yml `ref`) from an older Playwright downloads its own (the image's libraries still serve it)
+      - name: "Chromium of this checkout's Playwright (already in the image, nothing to download)"
         run: npx playwright install chromium
-      # SPEC-039 AC 2: the apt step once hung for 7m48s on a shard (SPEC-023): it is its own step with a 4 minute limit and one retry,
-      # so a hang fails (or is retried) fast and says which step it was
-      # CI 45957040604: `apt-get update` failed on the runner's packages.microsoft.com source (403, "no longer signed") — the browser's
-      # libraries come from Ubuntu's own archive, so every other source list is removed first (never fails when there is none)
-      - name: Drop the runner's third-party apt sources (only Ubuntu's are needed)
-        run: |
-          shopt -s nullglob
-          for f in /etc/apt/sources.list.d/*; do
-            case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
-          done
-          true
-      - name: Install the system libraries for Chromium (apt, 4 min limit)
-        id: deps
-        timeout-minutes: 4
-        continue-on-error: true
-        run: npx playwright install-deps chromium
-      - name: Install the system libraries for Chromium (apt, retry after a hang or an error)
-        if: steps.deps.outcome == 'failure'
-        timeout-minutes: 4
-        run: |
-          sudo dpkg --configure -a || true
-          sleep 5
-          npx playwright install-deps chromium
       # a rollback ref from before SPEC-039 (release.yml `ref`) has no shard plan: Playwright's own count split of 10 runs it
       - name: Run shard ${{ matrix.shard }}/10
         run: |
