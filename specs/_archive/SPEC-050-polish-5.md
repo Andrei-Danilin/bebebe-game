@@ -1,6 +1,6 @@
 # SPEC-050 — Polish 5: the boss stop off the kids' house, Online hidden until there is a server, the boss pictures, small online fixes
 
-Status: ready
+Status: done (merged by "Merge SPEC-050", see git log)
 Complexity: M
 Branch: SPEC-050-polish-5
 Decided by:
