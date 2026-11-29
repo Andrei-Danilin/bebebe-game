@@ -21,14 +21,15 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 /**
  * Start the Worker. `vars` are extra --var values (TEST_HOOKS=1 is always on: ?_ip= and ?_codes= in the tests; with it the Room also reads
  * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier), TEST_AUTO=1 (the autopilot plays the kids) and TEST_CATCHUP=1 (the Room never drops game time after a stall nor sheds a burst of queued steps: a loaded test machine)).
+ * SPEC-014: `env` (staging | production) starts that wrangler.toml environment (its own vars, e.g. ORIGINS_EXTRA) instead of the dev top level.
  * Returns { http, ws, logs() (everything wrangler printed, across restarts), restart() (kills the process and starts it again on the same port with
  * the same Durable Object state: a deploy or an eviction), stop() }.
  */
-export async function startServer({ vars = {} } = {}) {
+export async function startServer({ vars = {}, env = null } = {}) {
   if (!existsSync(WRANGLER)) throw new Error("online/node_modules is missing: run `npm ci --prefix online`");
   const [port, inspector] = [await freePort(), await freePort()];
   const state = mkdtempSync(path.join(tmpdir(), "bebebe-online-"));   // a fresh Durable Object state per server: no room survives from an earlier run
-  const args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state];
+  const args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state, ...(env ? ["--env", env] : [])];
   for (const [k, v] of Object.entries({ TEST_HOOKS: "1", ...vars })) args.push("--var", `${k}:${v}`);
   const http = `http://127.0.0.1:${port}`;
   let out = "", child = null, exited = true;

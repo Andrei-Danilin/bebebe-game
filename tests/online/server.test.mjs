@@ -239,6 +239,9 @@ test("Origin: refused for a stranger, allowed for the game's origins, CORS heade
     assert.equal(r.headers.get("access-control-allow-origin"), origin);
     assert.match((await r.json()).code, ALPHABET);
   }
+  const site = await fetch(`${server.http}/rooms?_ip=${ip(17)}`, { method: "POST", headers: { Origin: "https://play.bebebe-atrapar.workers.dev" } });   // SPEC-014: the site Worker's own origin
+  assert.equal(site.status, 200);
+  assert.equal(site.headers.get("access-control-allow-origin"), "https://play.bebebe-atrapar.workers.dev");
   const pre = await fetch(`${server.http}/rooms`, { method: "OPTIONS", headers: { Origin: "http://localhost:5173", "Access-Control-Request-Method": "POST" } });
   assert.equal(pre.status, 204);
   assert.match(pre.headers.get("access-control-allow-methods"), /POST/);

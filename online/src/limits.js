@@ -29,6 +29,10 @@ export function originAllowed(origin, list = CFG.ONLINE.ORIGINS) {
   });
 }
 
+// SPEC-014 AC 1: the origins one environment accepts — the shared list (CFG.ONLINE.ORIGINS: the game's own sites and the app origins) plus the
+// environment's own ORIGINS_EXTRA var of wrangler.toml (comma-separated): localhost in dev and staging, nothing in production. A missing var adds nothing.
+export const originsFor = (env, base = CFG.ONLINE.ORIGINS) => [...base, ...String(env?.ORIGINS_EXTRA ?? "").split(",").map(s => s.trim()).filter(Boolean)];
+
 // ---------- counters ----------
 // at most `limit` hits in any `windowMs`: true when this hit is allowed (and counted)
 export class SlidingLimit {

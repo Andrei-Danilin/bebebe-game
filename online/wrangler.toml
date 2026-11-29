@@ -1,8 +1,21 @@
-# SPEC-013 AC 1: the online rooms Worker. `npm run online:dev` = wrangler dev --local (Miniflare, no Cloudflare account); deploying is SPEC-014.
-# No account id here (SPEC-014 adds the environments and the secrets: IP_SALT).
-name = "bebebe-online"
+# SPEC-013 AC 1: the online rooms Worker. `npm run online:dev` = wrangler dev --local (Miniflare, no Cloudflare account) uses the top level below.
+# SPEC-014 AC 1: two deployed environments — staging (`bebebe-online-staging`) and production (`bebebe-online`) on workers.dev:
+#   wrangler deploy --env staging   |   wrangler deploy --env production      (from online/; .github/workflows/release.yml does it)
+# Wrangler does not inherit Durable Object bindings, migrations or vars into an environment, so each one repeats them; every environment
+# therefore has its own Durable Object namespaces (a Worker's classes are namespaced by its script name). No account id here: CI passes
+# CLOUDFLARE_ACCOUNT_ID, a person passes it or logs in. Never put a token in this file.
+# ORIGINS_EXTRA (comma-separated, one entry like CFG.ONLINE.ORIGINS: `:*` in place of the port = any port) is what an environment accepts
+# on top of CFG.ONLINE.ORIGINS (the game's own sites and the app origins): the dev top level and staging add localhost, production adds nothing.
+# IP_SALT (a secret, per environment: `wrangler secret put IP_SALT --env <name>`) is never in this file; without it a deployed Worker answers
+# `500 misconfigured` to /rooms and /ws (online/src/worker.js).
+# The top level is the dev server only. Its name is not a deployed Worker: a `wrangler deploy` without --env would create `bebebe-online-dev`
+# (with localhost allowed), never touch staging or production.
+name = "bebebe-online-dev"
 main = "src/worker.js"
 compatibility_date = "2026-10-01"
+
+[vars]
+ORIGINS_EXTRA = "http://localhost:*"
 
 [[durable_objects.bindings]]
 name = "ROOM"
@@ -13,5 +26,45 @@ name = "LIMITER"
 class_name = "Limiter"
 
 [[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Limiter"]
+
+# ---------- staging: the Worker the release train deploys first and smoke-tests; also what `?server=staging` opens ----------
+[env.staging]
+name = "bebebe-online-staging"
+workers_dev = true
+
+[env.staging.vars]
+ORIGINS_EXTRA = "http://localhost:*"
+
+[[env.staging.durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[env.staging.durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Limiter"]
+
+# ---------- production: what the live site and the apps connect to ----------
+[env.production]
+name = "bebebe-online"
+workers_dev = true
+
+[env.production.vars]
+ORIGINS_EXTRA = ""
+
+[[env.production.durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[env.production.durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room", "Limiter"]

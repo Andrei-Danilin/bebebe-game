@@ -1,10 +1,10 @@
 // SPEC-013 AC 1 / 2 / 8: the Worker — the only public door. Routes: GET /health, POST /rooms, GET /ws?room=CODE (WebSocket upgrade → the Room
-// named by the code). Every request first passes the Origin check (CFG.ONLINE.ORIGINS) and, for rooms and joins, the per-IP limit kept by the
+// named by the code). Every request first passes the Origin check (CFG.ONLINE.ORIGINS + the environment's ORIGINS_EXTRA, SPEC-014) and, for rooms and joins, the per-IP limit kept by the
 // Limiter Durable Object (named by a salted daily hash of the IP; nothing stored). Nothing here logs an IP, a name or a token (log.js).
 import { CFG } from "../../src/core/config.js";
 import { canHost } from "../../src/core/progress-rules.js";
 import { Limiter } from "./limiter.js";
-import { ipKey, normaliseCode, originAllowed, randomCode, validCode } from "./limits.js";
+import { ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "./limits.js";
 import { log } from "./log.js";
 import { ENTITLEMENTS, PROTOCOL, shareOf } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
@@ -13,7 +13,7 @@ import { Room } from "./room.js";
 export { Limiter, Room };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
-const DEV_SALT = "bebebe-dev-salt";   // SPEC-014 sets the real one as the IP_SALT secret; the hash is only a daily-rotating bucket name
+const DEV_SALT = "bebebe-dev-salt";   // deployed environments have the real one as the IP_SALT secret (SPEC-014: put by hand per environment, `wrangler secret put IP_SALT --env <name>`); the hash is only a daily-rotating bucket name
 // outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
 const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
 
@@ -60,7 +60,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get("Origin");
     // a browser always sends Origin on a cross-origin request or an upgrade; a request without one (a native client, curl) is not a page of another site
-    if (origin !== null && !originAllowed(origin, CFG.ONLINE.ORIGINS)) { log("origin_refused"); return json({ error: "originRefused" }, 403); }
+    if (origin !== null && !originAllowed(origin, originsFor(env))) { log("origin_refused"); return json({ error: "originRefused" }, 403); }
     const headers = cors(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
