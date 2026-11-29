@@ -13,14 +13,18 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // SPEC-049: with a lock (newFrameLock()) a screen whose frames sit on a multiple of STEP / 2 on average (59.94 / 60.05 / 60 Hz, 120 Hz, 30 Hz)
 // gets its frames snapped to exactly that multiple, so the panel's drift and the timestamps' jitter never move the remainder across
 // a step boundary (0 / 2-step frames). A screen that is not on a multiple (144, 100, 90 Hz) is never touched.
-export const newFrameLock = () => ({ ema: CFG.SNAP_FRAME });
+export const newFrameLock = () => ({ ema: NaN, on: false });            // NaN: no average yet — it starts at the first frame near a multiple, so no screen is locked by a start value
 function snapFrame(lock, dt) {
   const h = CFG.STEP / 2, k = Math.round(dt / h), off = dt - k * h;
   if (k < 1 || Math.abs(off) > CFG.SNAP_FRAME) return dt;                 // a long or odd frame: real time, and the average ignores it
-  lock.ema += (off - lock.ema) * CFG.SNAP_EMA;
-  return Math.abs(lock.ema) < CFG.SNAP_TOL ? k * h : dt;
+  lock.ema = Number.isNaN(lock.ema) ? off : lock.ema + (off - lock.ema) * CFG.SNAP_EMA;
+  // the tolerance is a share of the frame: 0.1 % panels lock, 1.6 % ones (59 / 61 Hz) do not; it locks under SNAP_TOL and lets go over SNAP_HOLD × SNAP_TOL
+  // (a lock that flickers at its edge would drop a share of the jitter each time and the remainder would wander)
+  const m = Math.abs(lock.ema) / (k * h);
+  lock.on = lock.on ? m < CFG.SNAP_TOL * CFG.SNAP_HOLD : m < CFG.SNAP_TOL;
+  return lock.on ? k * h : dt;
 }
-/** @param {number} acc @param {number} frameTime @param {{ ema: number } | null} [lock] */
+/** @param {number} acc @param {number} frameTime @param {{ ema: number, on: boolean } | null} [lock] */
 export function frameSteps(acc, frameTime, lock) {
   let dt = clamp(frameTime, 0, CFG.MAX_FRAME);
   if (lock) dt = snapFrame(lock, dt);

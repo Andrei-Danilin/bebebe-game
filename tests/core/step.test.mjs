@@ -91,7 +91,7 @@ function panel(hz, seconds, lock, jitter = 0.0005) {
   return out;
 }
 test("59.94 and 60.05 Hz panels with ±0.5 ms jitter: at most 2 frames in 120 s with 0 or 2 steps (the frame lock)", () => {
-  assert.ok(CFG.SNAP_TOL > 0 && CFG.SNAP_FRAME > CFG.SNAP_TOL && CFG.SNAP_EMA > 0 && CFG.SNAP_EMA < 1);
+  assert.ok(CFG.SNAP_TOL > 0 && CFG.SNAP_TOL < 0.01 && CFG.SNAP_HOLD > 1 && CFG.SNAP_FRAME > 0 && CFG.SNAP_EMA > 0 && CFG.SNAP_EMA < 1);
   for (const hz of [59.94, 60.05, 60]) {
     const f = panel(hz, 120, newFrameLock());
     const odd = f.filter(n => n !== 1).length;
@@ -109,6 +109,16 @@ test("the frame lock leaves other screens alone: 144, 100 and 90 Hz keep their o
     const f = panel(hz, 20, newFrameLock(), 0), total = f.reduce((a, b) => a + b, 0);
     assert.ok(Math.abs(total - 20 * 60) <= 1, `${hz} Hz: ${total} steps in 20 s`);
   }
+  // SPEC-049 review: screens just off a multiple (116 / 117 Hz are 3.5 / 2.6 % off 120, 59 / 61 Hz 1.7 / 1.6 % off 60) are not locked: game time stays within 0.2 % of real time
+  for (const hz of [116, 117, 59, 61]) for (const jitter of [0, 0.0005]) {
+    const f = panel(hz, 60, newFrameLock(), jitter), total = f.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total - 60 * 60) <= 0.002 * 60 * 60, `${hz} Hz (jitter ${jitter}): ${total} steps in 60 s`);
+  }
+  // the lock starts with no average: 144, 130 and 65 Hz are never snapped — every frame gives the steps an unlocked run gives
+  for (const hz of [144, 130, 65]) {
+    const locked = panel(hz, 10, newFrameLock(), 0), plain = panel(hz, 10, null, 0);
+    assert.deepEqual(locked, plain, `${hz} Hz: no frame is snapped`);
+  }
   // 120 and 30 Hz lock to a multiple of STEP / 2 too
   const f120 = panel(120, 60, newFrameLock()), f30 = panel(30, 60, newFrameLock());
   assert.ok(f120.filter((n, i) => n > 1 || (n === 0 && f120[i - 1] === 0)).length <= 2, "120 Hz: one step every other frame");
@@ -116,7 +126,17 @@ test("the frame lock leaves other screens alone: 144, 100 and 90 Hz keep their o
   // a frame 3 ms late is real time: the lock does not swallow a hiccup
   const lock = newFrameLock(); let acc = 0;
   for (let i = 0; i < 200; i++) acc = frameSteps(acc, CFG.STEP, lock).acc;
-  assert.ok(lock.ema < CFG.SNAP_TOL, "locked at 60 Hz");
+  assert.ok(lock.on, "locked at 60 Hz");
   const r = frameSteps(acc, CFG.STEP + 0.003, lock);
   assert.ok(Math.abs(r.acc - 0.003) < 1e-9, "the late frame's 3 ms stay in the accumulator");
+});
+
+// SPEC-049 review: online play keeps real time — the Room steps by the clock, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift
+test("online play never takes the frame lock", () => {
+  const text = fs.readFileSync(path.join(ROOT, "src/client/online/play.js"), "utf8");
+  const code = text.split(/\r?\n/).map(l => l.replace(/\/\/.*$/, "")).join(" ");   // (the comments may say frameLock)
+  const calls = code.match(/frameSteps\([^)]*\)/g) || [];
+  assert.equal(calls.length, 1, "one frameSteps call");
+  assert.match(calls[0], /frameSteps\(ui\.acc, frameTime, null\)/, "no lock passed");
+  assert.ok(!/frameLock/.test(code), "play.js does not touch ui.frameLock");
 });
