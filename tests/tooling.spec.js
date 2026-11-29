@@ -8,7 +8,7 @@
 // - AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and the master ruleset (no force-push, no deletion, no
 //   required checks), both described in CLAUDE.md.
 // - AC 12: package.json version = the game-version meta of index.html (SPEC-039: no module); SW_VERSION derived (version + build counter) by npm run precache.
-// - AC 13: CHANGELOG.md, the release doc with the rollback runbook, pages.yml's `ref` input, the changelog step in the run templates.
+// - AC 13: CHANGELOG.md, the release doc with the rollback runbook, release.yml (SPEC-014: was pages.yml)'s `ref` input, the changelog step in the run templates.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const fs = require("fs");
 const path = require("path");
@@ -152,25 +152,102 @@ test("AC 12: package.json version = the game-version meta of index.html; SW_VERS
   expect(read("CLAUDE.md")).toMatch(/SW_VERSION[^\n]*derived/);
 });
 
-test("AC 13: CHANGELOG, the release doc with the rollback runbook, pages.yml ref input, the changelog step of every run template", { tag: "@fast" }, () => {
+test("AC 13: CHANGELOG, the release doc with the rollback runbook, release.yml ref input, the changelog step of every run template", { tag: "@fast" }, () => {
   const log = read("CHANGELOG.md");
   expect(log).toMatch(/Keep a Changelog/);
   expect(log).toMatch(/^## \[Unreleased\]/m);
   expect(log.length, "what is in the game today, in plain words").toBeGreaterThan(1500);
   const rel = read("docs/release.md");
-  for (const s of [/npm run release/, /git tag -a v/, /## Rollback/, /version\.txt/, /workflow_dispatch|gh workflow run pages\.yml/, /-f ref=v/, /git revert/, /D-7/, /before Phase 2|before phase 2/i, /coins/, /only one pending run/, /push nothing to\s+`master`/, /download all the modules and all the sprites/]) expect(rel).toMatch(s);
-  const pages = read(".github/workflows/pages.yml");
+  for (const s of [/npm run release/, /git tag -a v/, /## Rollback/, /version\.txt/, /workflow_dispatch|gh workflow run release.yml/, /-f ref=v/, /git revert/, /D-7/, /before Phase 2|before phase 2/i, /coins/, /only one pending run/, /push nothing to\s+`master`/, /download all the modules and all the sprites/]) expect(rel).toMatch(s);
+  const pages = read(".github/workflows/release.yml");
   expect(pages).toMatch(/workflow_dispatch:\n\s+inputs:\n\s+ref:/);
   // the ref is resolved to one sha once (a job of its own); tests, build and the live check use that sha only
   expect(pages).toMatch(/\n {2}resolve:\n[\s\S]*?ref: \$\{\{ inputs\.ref \|\| github\.sha \}\}[\s\S]*?git rev-parse HEAD/);
   expect(pages.split("${{ needs.resolve.outputs.sha }}").length - 1, "test, build checkout, stamp, outputs, live check").toBeGreaterThanOrEqual(5);
   expect(pages.match(/\$\{\{ inputs\.ref/g) || [], "inputs.ref is read only by the resolve job").toHaveLength(1);
-  expect(pages).toMatch(/\n {2}test:\n {4}needs: resolve\n[\s\S]*?ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/);
+  expect(pages).toMatch(/\n {2}test:\n {4}needs: resolve\n(?: {4}if: .*\n)?[\s\S]*?ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/);
   expect(read(".github/workflows/tests.yml"), "a rollback ref from before phase 3 still runs").toMatch(/run: npm run typecheck --if-present/);
-  expect(read(".github/workflows/tests.yml"), "tests.yml takes the ref from pages.yml").toMatch(/workflow_call:\n\s+inputs:\n\s+ref:/);
+  expect(read(".github/workflows/tests.yml"), "tests.yml takes the ref from release.yml").toMatch(/workflow_call:\n\s+inputs:\n\s+ref:/);
   expect(PKG.scripts.release).toBe("node scripts/release.js");
   for (const t of ["RUN_S.md", "RUN_M.md", "RUN_L.md"]) expect(read("docs/process/run-templates/" + t), `${t}: the changelog line at the close`).toMatch(/CHANGELOG\.md/);
   expect(exists("THIRD_PARTY_LICENSES.md")).toBe(true);
+});
+
+// ---------- SPEC-014 AC 2 / 14: the release train (release.yml) ----------
+// the jobs of a workflow: { name: { needs: [...], if: "...", text } } (no YAML parser in the repo: a job starts at "  name:" under "jobs:")
+function jobsOf(yml) {
+  const body = yml.slice(yml.indexOf("\njobs:\n") + 6), jobs = {};
+  const starts = [...body.matchAll(/^ {2}([a-z][a-z0-9-]*):\s*$/gm)];
+  starts.forEach((m, i) => {
+    const text = body.slice(m.index, i + 1 < starts.length ? starts[i + 1].index : undefined);
+    const needs = (text.match(/^ {4}needs:\s*(.+)$/m) || [])[1] || "";
+    jobs[m[1]] = { text, needs: needs.replace(/[[\]]/g, "").split(",").map(x => x.trim()).filter(Boolean), if: ((text.match(/^ {4}if:\s*(.+)$/m) || [])[1] || "").trim() };
+  });
+  return jobs;
+}
+
+test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → tests → build → server (staging → production) → site → live check → smoke; a tag alone deploys nothing", { tag: "@fast" }, () => {
+  expect(exists(".github/workflows/pages.yml"), "pages.yml is gone (git mv to release.yml)").toBe(false);
+  const y = read(".github/workflows/release.yml"), jobs = jobsOf(y);
+  expect(y).toMatch(/^name: Release$/m);
+  expect(y, "pushes to master only: no tag trigger, so a tag alone deploys nothing").toMatch(/\non:\n {2}push:\n {4}branches: \[master\]\n {2}workflow_dispatch:\n/);
+  expect(y).not.toMatch(/^\s+tags:/m);
+  expect(y, "the dispatch has the ref input (rollback by tag) and the boolean farewell input, off by default").toMatch(/workflow_dispatch:\n {4}inputs:\n {6}ref:[\s\S]*?default: "master"\n {6}farewell:\n[\s\S]*?type: boolean\n {8}required: false\n {8}default: false\n/);
+  expect(Object.keys(jobs)).toEqual(["resolve", "test", "build", "staging", "production", "deploy-site", "live-smoke", "farewell"]);
+  expect(jobs.test.needs, "the tests run on the resolved commit via tests.yml").toEqual(["resolve"]);
+  expect(jobs.test.text).toMatch(/uses: \.\/\.github\/workflows\/tests\.yml\n {4}with:\n {6}ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/);
+  expect(jobs.build.needs).toEqual(["resolve"]);
+  expect(jobs.build.text, "the site is built once, stamped with the sha, and handed to deploy-site as an artifact").toMatch(/run: npm run site -- --stamp "\$\{\{ needs\.resolve\.outputs\.sha \}\}"[\s\S]*?name: site\n\s+path: _site/);
+  // the server: staging after the tests, production after staging; each deploys its environment and then smokes it
+  expect(jobs.staging.needs).toEqual(["resolve", "test"]);
+  expect(jobs.production.needs).toEqual(["resolve", "test", "staging"]);
+  for (const [job, env, smoke] of [["staging", "staging", "staging"], ["production", "production", "prod"]]) {
+    const t = jobs[job].text;
+    expect(t, `${job}: wrangler deploy --env ${env} from online/`).toMatch(new RegExp(`working-directory: online\\n[\\s\\S]*?run: npx wrangler deploy --env ${env}\\n`));
+    expect(t, `${job}: then the smoke of its own server`).toMatch(new RegExp(`run: node scripts/online-smoke\\.js --env ${smoke}\\n`));
+    expect(t.indexOf("wrangler deploy"), `${job}: deploy before smoke`).toBeLessThan(t.indexOf("online-smoke.js"));
+    expect(t).toMatch(/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}\n\s+CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+    expect(jobs[job].if, `${job}: only when the online code changed`).toBe("${{ needs.resolve.outputs.online == 'true' }}");
+  }
+  // the online-code condition: online/**, src/core/**, src/i18n.js against the first parent; a manual run always deploys the server
+  const scope = jobs.resolve.text;
+  expect(scope).toMatch(/git diff --name-only HEAD\^1 HEAD/);
+  expect(scope).toContain("grep -Eq '^(online/|src/core/|src/i18n\\.js$)' changed.txt");
+  expect(scope).toMatch(/\[ "\$EVENT" = "workflow_dispatch" \][\s\S]*?online=true/);
+  expect(scope, "the diff needs the parent commit").toMatch(/fetch-depth: 2/);
+  expect(scope).toMatch(/online: \$\{\{ steps\.scope\.outputs\.online \}\}/);
+  // the site: after the tests and the build, and never when a server job failed or was cancelled (skipped = not changed is fine)
+  expect(jobs["deploy-site"].needs).toEqual(["resolve", "test", "build", "staging", "production"]);
+  const cond = jobs["deploy-site"].if;
+  for (const part of ["!cancelled()", "needs.test.result == 'success'", "needs.build.result == 'success'", `contains(fromJSON('["success","skipped"]'), needs.staging.result)`, `contains(fromJSON('["success","skipped"]'), needs.production.result)`]) expect(cond, part).toContain(part);
+  const site = jobs["deploy-site"].text;
+  expect((site.match(/run: online\/node_modules\/\.bin\/wrangler deploy -c wrangler\.site\.toml/g) || []).length, "two deploy attempts, neither fails the job by itself").toBe(2);
+  expect(site).toMatch(/name: site\n\s+path: _site/);
+  expect(site, "the live check: version.txt of the site address (scripts/site-url.js) equals the sha").toMatch(/SITE_URL=\$\(node scripts\/site-url\.js\)[\s\S]*?version\.txt\?v=\$\{SHA\}-\$i[\s\S]*?\[ "\$live" = "\$SHA" \]/);
+  expect(jobs["live-smoke"].needs).toEqual(["resolve", "deploy-site"]);
+  expect(jobs["live-smoke"].text).toMatch(/run: node scripts\/live-smoke\.js --expect "\$\{\{ needs\.resolve\.outputs\.sha \}\}"/);
+  // the token and the account id come from the secrets, as the environment of wrangler steps only; no literal anywhere
+  expect((y.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, "staging, production, two site attempts").toBe(4);
+  expect(y).not.toMatch(/CLOUDFLARE_API_TOKEN: [^$\s]/);
+  for (const f of ["online/wrangler.toml", "wrangler.site.toml", ".github/workflows/release.yml", ".github/workflows/tests.yml"]) expect(read(f), `${f}: no token or account id written in`).not.toMatch(/\b[0-9a-f]{32}\b|cfut_|cfat_|api[_-]?token\s*=/i);
+});
+
+test("SPEC-014 AC 2 / 14: the per-push GitHub Pages deploy is gone; the farewell job runs only on a manual run with farewell=true and builds the farewell site", { tag: "@fast" }, () => {
+  const y = read(".github/workflows/release.yml"), jobs = jobsOf(y);
+  expect(jobs.farewell.if).toBe("${{ github.event_name == 'workflow_dispatch' && inputs.farewell }}");
+  expect(jobs.farewell.needs).toEqual(["resolve"]);
+  const train = y.slice(0, y.indexOf("\n  farewell:"));
+  expect(train, "the train deploys nothing to Pages").not.toMatch(/deploy-pages|upload-pages-artifact|configure-pages|github-pages|pages: write/);
+  expect(jobs.farewell.text).toMatch(/run: npm run site -- --farewell --stamp[\s\S]*?configure-pages[\s\S]*?upload-pages-artifact[\s\S]*?path: _site[\s\S]*?deploy-pages/);
+  expect(jobs.farewell.text).toMatch(/permissions:\n {6}contents: read\n {6}pages: write\n {6}id-token: write/);
+  // a farewell run skips the train (the tests and the build), so nothing else follows from it
+  expect(jobs.test.if).toBe("${{ !inputs.farewell }}");
+  expect(jobs.build.if).toBe("${{ !inputs.farewell }}");
+  for (const j of ["resolve", "staging", "production", "deploy-site", "live-smoke"]) expect(jobs[j].text, `${j} does not read the farewell input itself`).not.toMatch(/inputs\.farewell/);
+  // no workflow still names pages.yml (the tests-only comments say release.yml)
+  for (const f of WORKFLOWS) expect(read(".github/workflows/" + f), f).not.toMatch(/pages\.yml/);
+  for (const f of ["scripts/site.js", "docs/release.md"]) expect(read(f), `${f} names release.yml`).not.toMatch(/pages\.yml/);
+  expect(read("docs/release.md")).toMatch(/release\.yml/);
 });
 
 test("AC 13: npm run release — moveUnreleased, and nothing written for a bad version or a dirty tree", { tag: "@fast" }, () => {

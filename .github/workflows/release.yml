@@ -1,17 +1,26 @@
-# Tests (the sharded jobs of tests.yml, SPEC-023) and the site build run in parallel; when both are green the game is
-# published on GitHub Pages (SPEC-001).
-# SPEC-011 AC 10c: the site is built and uploaded in its own `build` job (npm run site = scripts/site.js, the one list of
-# site files: index.html, manifest.webmanifest, sw.js, icons/, assets/, src/, v1-2d/; stamped with the commit sha in
-# version.txt), so `deploy` only deploys: two deploy-pages attempts (30 s apart, 5 min each), then the live check decides —
-# the deployed version.txt must be this commit's sha.
-# A red deploy with green tests: `gh run rerun <id> --failed` only when that run's `build` job was green AND its commit is
-# still the HEAD of origin/master (the rerun deploys the artifact `build` uploaded once; it uploads nothing new); otherwise
-# a fresh `gh workflow run pages.yml --ref master`.
-# SPEC-025 AC 13, SPEC-033 AC 15: a rollback redeploys a known-good tag — `gh workflow run pages.yml --ref master -f ref=vX.Y.Z`
-# (docs/release.md "Rollback"): the `ref` input (default master) is resolved to a commit once; the tests run on that commit
-# first, then its site is built and deployed; version.txt is that commit's sha and the live check waits for exactly it.
+# SPEC-014 AC 2: the release train (it replaced the Pages workflow). Every push to `master` is tested and then deployed in one train:
+#   resolve the commit once → tests (tests.yml) → build the site → [online server: staging → smoke → production → smoke, only when the commit
+#   touched online/**, src/core/** or src/i18n.js] → the site Worker `play` → live check (version.txt = the sha) → Playwright smoke on the live URL.
+# The site never goes live before the prod server it needs: `deploy-site` runs only when staging and production succeeded or were skipped.
+# A tag alone deploys nothing (the workflow has no tag trigger): tags `v*` mark releases and are what a rollback redeploys.
+#
+# SPEC-011 AC 10c: the site is built in its own `build` job (npm run site = scripts/site.js, the one list of site files; stamped with the commit sha in
+# version.txt, plus the _headers file of Cloudflare), so the deploy job only deploys: two `wrangler deploy` attempts (30 s apart), then the live check
+# decides — the deployed version.txt must be this commit's sha. A red site deploy with green tests: `gh run rerun <id> --failed` only when that run's
+# `build` job was green AND its commit is still the HEAD of origin/master (it reruns the failed deploy jobs on the artifact `build` uploaded once);
+# otherwise a fresh `gh workflow run release.yml --ref master`.
+# SPEC-025 AC 13, SPEC-033 AC 15: a rollback redeploys a known-good tag — `gh workflow run release.yml --ref master -f ref=vX.Y.Z` (docs/release.md
+# "Rollback"): the `ref` input (default master) is resolved to a commit once; the tests run on that commit first, then its server and site are
+# deployed (a dispatch always redeploys the server too); version.txt is that commit's sha and the live check waits for exactly it.
 # A broken deploy can also be undone by pushing `git revert -m 1 <merge>` straight to master: this workflow tests it like any push.
-name: Pages
+#
+# Auth (SPEC-014 AC 2): the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts + Durable Objects edit, this account only) and CLOUDFLARE_ACCOUNT_ID,
+# given as the environment of the wrangler steps only. Nothing secret is in the repo. IP_SALT (the server's secret) is put per environment by hand
+# (`wrangler secret put IP_SALT --env <name>`, online/wrangler.toml) and survives every deploy.
+#
+# AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
+# the `farewell` job (the train above is skipped). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
+name: Release
 
 on:
   push:
@@ -23,32 +32,57 @@ on:
         type: string
         required: false
         default: "master"
+      farewell:
+        description: "Deploy only the farewell build to GitHub Pages (the old address hands the saves over, SPEC-014 AC 14); nothing else runs"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: release
   cancel-in-progress: false
 
 jobs:
-  # SPEC-025 AC 13 (review): the commit of this run, resolved once — the pushed sha, or the commit the `ref` input names at the
-  # start. Tests, build and the live check all use this sha, so a branch or tag that moves mid-run cannot deploy an untested commit
+  # SPEC-025 AC 13 (review): the commit of this run, resolved once — the pushed sha, or the commit the `ref` input names at the start. Tests, build, the
+  # deploys and the live check all use this sha, so a branch or tag that moves mid-run cannot deploy an untested commit.
+  # `online`: does the server have to be deployed? true on a manual run (a rollback redeploys the server too), false on a push that changed neither online/**,
+  # src/core/** nor src/i18n.js against the commit's first parent (a merge commit: everything the spec brought) — CORE_BUILD hashes src/core/** and src/i18n.js,
+  # so those files change what the Room and the clients accept (docs/architecture.md "Deployment")
   resolve:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
+      online: ${{ steps.scope.outputs.online }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 2
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "manual run: the server is deployed too"; echo "online=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! git rev-parse --verify -q HEAD^1 > /dev/null; then
+            echo "no parent commit: the server is deployed"; echo "online=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          git diff --name-only HEAD^1 HEAD | tee changed.txt
+          if grep -Eq '^(online/|src/core/|src/i18n\.js$)' changed.txt; then online=true; else online=false; fi
+          echo "online server changed: $online"
+          echo "online=$online" >> "$GITHUB_OUTPUT"
 
-  # SPEC-023: the same sharded test jobs as on spec branches (tests.yml), on the resolved commit
+  # SPEC-023: the same sharded test jobs as on spec branches (tests.yml, with its `online` job: the online Node tests incl. wrangler dev), on the resolved commit
   test:
     needs: resolve
+    if: ${{ !inputs.farewell }}
     uses: ./.github/workflows/tests.yml
     with:
       ref: ${{ needs.resolve.outputs.sha }}
@@ -56,14 +90,10 @@ jobs:
   # SPEC-011 AC 10c: build + upload, in parallel with the tests (Node built-ins only: no npm install)
   build:
     needs: resolve
+    if: ${{ !inputs.farewell }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # configure-pages only reads the Pages settings; `write` is kept because `read` was not verified on this repo
-    permissions:
-      contents: read
-      pages: write
     outputs:
-      base_url: ${{ steps.pages.outputs.base_url }}
       sha: ${{ needs.resolve.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,54 +102,176 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-      - name: Build the site (npm run site → _site/, version.txt = the commit sha)
+      - name: Build the site (npm run site → _site/, version.txt = the commit sha, _headers)
         run: npm run site -- --stamp "${{ needs.resolve.outputs.sha }}"
-      - id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: site
           path: _site
           retention-days: 7
+          overwrite: true
 
-  deploy:
-    needs: [resolve, test, build]
+  # SPEC-014 AC 2: the server, staging first. The online Node tests are the `online` job of the `test` job above (npm run test:online: protocol, limits,
+  # the real Worker under wrangler dev --local), so staging waits for them. Smoke = /health + one short room played by scripts/fake-clients.js.
+  staging:
+    needs: [resolve, test]
+    if: ${{ needs.resolve.outputs.online == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: online/package-lock.json
+      - run: npm ci --prefix online
+      - name: Deploy the staging Worker (bebebe-online-staging)
+        working-directory: online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env staging
+      - name: Smoke the staging server (/health, one short room)
+        run: node scripts/online-smoke.js --env staging
+
+  # production only after staging passed its smoke; the same smoke again
+  production:
+    needs: [resolve, test, staging]
+    if: ${{ needs.resolve.outputs.online == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: online/package-lock.json
+      - run: npm ci --prefix online
+      - name: Deploy the production Worker (bebebe-online)
+        working-directory: online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env production
+      - name: Smoke the production server (/health, one short room)
+        run: node scripts/online-smoke.js --env prod
+
+  # SPEC-014 AC 10: the site Worker `play` (wrangler.site.toml: assets only, no script — every request is a free static request) with the _site/ of `build`.
+  # Runs when the tests and the build are green and the server jobs succeeded or were skipped (not changed): never after a failed or cancelled one.
+  deploy-site:
+    needs: [resolve, test, build, staging, production]
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.staging.result) && contains(fromJSON('["success","skipped"]'), needs.production.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: online/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: _site
+      - run: npm ci --prefix online
+      # wrangler's deploy failed now and then elsewhere with green tests: two attempts; neither fails the job by itself — the live check below does
+      - id: deployment
+        name: Deploy the site Worker (play), attempt 1
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: online/node_modules/.bin/wrangler deploy -c wrangler.site.toml
+      - name: Wait before the second attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment-retry
+        name: Deploy the site Worker (play), attempt 2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: online/node_modules/.bin/wrangler deploy -c wrangler.site.toml
+      # the live site serves this commit: its version.txt is this sha (the address is CFG.ONLINE.SHARE_BASE, scripts/site-url.js)
+      - name: Check the live site serves this commit
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          SITE_URL=$(node scripts/site-url.js)
+          test -n "$SITE_URL" || { echo "no site address"; exit 1; }
+          test -n "$SHA" || { echo "no commit sha from the build job"; exit 1; }
+          for i in $(seq 1 30); do
+            live=$(curl -fsSL -H "Cache-Control: no-cache" "${SITE_URL}version.txt?v=${SHA}-$i" || true)
+            if [ "$live" = "$SHA" ]; then echo "live site serves ${SHA} (attempt $i)"; exit 0; fi
+            echo "attempt $i: live version.txt is '${live}', not ${SHA} yet"; sleep 10
+          done
+          echo "the live site does not serve ${SHA} after 5 min (deploy attempts: ${{ steps.deployment.outcome }}, ${{ steps.deployment-retry.outcome }})"; exit 1
+
+  # SPEC-014 AC 11: a Playwright smoke against the live URL (scripts/live-smoke.js): the menu opens, a practice level starts, and the second load works
+  # offline (the service worker). The browser tests of tests.yml never run against the live site.
+  live-smoke:
+    needs: [resolve, deploy-site]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Drop the runner's third-party apt sources (only Ubuntu's are needed; tests.yml does the same)
+        run: |
+          shopt -s nullglob
+          for f in /etc/apt/sources.list.d/*; do
+            case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
+          done
+          true
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke the live site
+        run: node scripts/live-smoke.js --expect "${{ needs.resolve.outputs.sha }}"
+
+  # SPEC-014 AC 14: by hand only (`-f farewell=true`): the farewell build is the last thing GitHub Pages serves (the old address hands the saves over to the new
+  # site). The train above is skipped for such a run. Removed, with the Pages origin of CFG.ONLINE.ORIGINS, after FAREWELL_DAYS.
+  farewell:
+    needs: resolve
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.farewell }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url || needs.build.outputs.base_url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # the deploy step failed in about 1 of 3 runs with green tests ("Fetching artifact metadata failed" and the like):
-      # two attempts; neither fails the job by itself — the live check below does
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Build the farewell site (npm run site -- --farewell)
+        run: npm run site -- --farewell --stamp "${{ needs.resolve.outputs.sha }}"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+          retention-days: 7
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-        continue-on-error: true
         with:
           timeout: 300000
-      - name: Wait before the second attempt
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 30
-      - id: deployment-retry
-        if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
-        continue-on-error: true
-        with:
-          timeout: 300000
-      # the live site serves this commit: its version.txt is this sha (the Pages CDN may lag: up to ~5 min)
-      - name: Check the live site serves this commit
-        env:
-          PAGE_URL: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url || needs.build.outputs.base_url }}
-          SHA: ${{ needs.resolve.outputs.sha }}
-        run: |
-          test -n "$PAGE_URL" || { echo "no Pages URL"; exit 1; }
-          test -n "$SHA" || { echo "no commit sha from the build job"; exit 1; }
-          for i in $(seq 1 30); do
-            live=$(curl -fsSL -H "Cache-Control: no-cache" "${PAGE_URL%/}/version.txt?v=${SHA}-$i" || true)
-            if [ "$live" = "$SHA" ]; then echo "live site serves ${SHA} (attempt $i)"; exit 0; fi
-            echo "attempt $i: live version.txt is '${live}', not ${SHA} yet"; sleep 10
-          done
-          echo "the live site does not serve ${SHA} after 5 min (deploy attempts: ${{ steps.deployment.outcome }}, ${{ steps.deployment-retry.outcome }})"; exit 1

@@ -2,51 +2,51 @@
  "shards": 10,
  "entries": [
   [
-   ["assets.spec.js"],
-   ["balance.spec.js"],
    ["levels.spec.js"],
    ["menus.spec.js"],
+   ["names.spec.js"],
    ["quality.spec.js"],
-   ["tooling.spec.js"]
+   ["site.spec.js"]
   ],
   [
-   ["env.spec.js"],
    ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
-   ["invariants.spec.js"],
-   ["switches.spec.js"]
-  ],
-  [
-   ["entitlement.spec.js"],
-   ["i18n.spec.js"],
-   ["music-resilience.spec.js"],
-   ["wardrobe.spec.js"],
-   ["worlds.spec.js"]
-  ],
-  [
-   ["gameplay.spec.js"],
-   ["lifecycle.spec.js"],
-   ["smoke.spec.js"],
-   ["worlditems.spec.js"]
+   ["switches.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["bosses.spec.js"],
+   ["entitlement.spec.js"],
+   ["i18n.spec.js"],
+   ["modules.spec.js"],
+   ["music-resilience.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
+   ["errors.spec.js"],
+   ["gameplay.spec.js"],
+   ["lifecycle.spec.js"],
+   ["smoke.spec.js"]
+  ],
+  [
    ["noflash.spec.js"],
    ["pwa.spec.js"],
    ["storyfit.spec.js"],
-   ["tip.spec.js"]
+   ["tip.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["economy.spec.js"],
+   ["env.spec.js"],
    ["input-safety.spec.js"],
-   ["names.spec.js"],
    ["offline.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["look3d.spec.js"],
+   ["audio.spec.js"],
+   ["invariants.spec.js"],
    ["online.spec.js","online.name in the save","a new field: it round-trips, unknown fields inside it stay, old and damaged saves load without it"],
    ["online.spec.js","online.name in the save","online.share is a new inner field: it round-trips next to the name, unknown fields stay, a damaged value reads as the default 50"],
    ["online.spec.js","online.name in the save","the picked name has 16 + 16 words in every language; each client words the same indices in its own language"],
@@ -78,15 +78,14 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
-   ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
+   ["online.spec.js","the server is down, not there yet, or too old","an empty server address: Online says 'not available yet' and connects to nothing"],
    ["online.spec.js","the server is down, not there yet, or too old","server down shows a message: nothing listens, Create room and Join say so, with Back to menu; single play is untouched"],
-   ["online.spec.js","the server is down, not there yet, or too old","the live site's server is not set yet: Online says 'not available yet' and connects to nothing"],
+   ["online.spec.js","the server is down, not there yet, or too old","serverChoice: prod by default, ?server=staging, local on localhost; shareLink uses the site address except on localhost"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
-   ["tricks.spec.js"]
+   ["worlditems.spec.js"]
   ],
   [
-   ["audio.spec.js"],
-   ["errors.spec.js"],
+   ["look3d.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -113,6 +112,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
+   ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -128,11 +128,12 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
+   ["tricks.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
-   ["modules.spec.js"],
+   ["balance.spec.js"],
    ["music.spec.js"],
    ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
    ["perf.spec.js","AC 15: disposeTree frees the textures of own materials, never a shared one"],
@@ -158,6 +159,7 @@
    ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"]
   ],
   [
+   ["assets.spec.js"],
    ["back.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
@@ -200,7 +202,6 @@
    ["phone.spec.js","tablet","an iPad-sized touch screen is not a phone"],
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["saves.spec.js"],
-   ["site.spec.js"],
    ["story.spec.js"]
   ]
  ]

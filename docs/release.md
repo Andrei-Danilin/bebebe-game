@@ -1,7 +1,7 @@
 # Releases and rollback
 
-How a version of BeBeBe Atrapar is released, and how a bad deploy is rolled back (SPEC-025 AC 13). The Pages deploy itself
-does not change: every push to `master` is tested and deployed by `.github/workflows/pages.yml`. A release only gives one
+How a version of BeBeBe Atrapar is released, and how a bad deploy is rolled back (SPEC-025 AC 13). The deploy itself
+does not change: every push to `master` is tested and deployed by `.github/workflows/release.yml` (SPEC-014: the release train, on Cloudflare). A release only gives one
 of those deploys a version number, a changelog entry and a git tag.
 
 ## Versions
@@ -24,8 +24,8 @@ A release runs on its own spec branch, like any other change (CLAUDE.md "Workflo
    `## [X.Y.Z] - <today>` and runs `npm run precache`, which rewrites the game-version meta of `index.html` and `SW_VERSION`. Use `--dry` first to
    see what it would do.
 3. Commit (`package.json`, `CHANGELOG.md`, `index.html`, `sw.js`), push the branch, and wait for a green
-   Tests run. Then merge into `master` as usual. The Pages run deploys it.
-4. When the Pages run is green, tag the merge commit and push the tag (a tag only, never a branch):
+   Tests run. Then merge into `master` as usual. The Release run deploys it.
+4. When the Release run is green, tag the merge commit and push the tag (a tag only, never a branch):
    `git tag -a vX.Y.Z -m "vX.Y.Z" <merge sha>`, then `git push origin vX.Y.Z`. A release tag is never moved or deleted: the
    ruleset `.github/rulesets/tags.json` blocks that once Andrei has applied it (next to the `master` ruleset; CLAUDE.md).
 5. Start the next pre-release on the next spec: `npm run release -- X.Y.(Z+1)-dev`. A pre-release version only changes the
@@ -39,22 +39,22 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 
 ### 1. Which commit is live?
 
-- `curl -s https://andrei-danilin.github.io/bebebe-game/version.txt` prints the sha of the deployed commit (the `build`
-  job stamps it, and the `deploy` job checks it).
+- `curl -s https://play.bebebe-atrapar.workers.dev/version.txt` prints the sha of the deployed commit (the `build`
+  job stamps it, and the `deploy-site` job checks it).
 - `git describe --tags <sha>` gives the nearest release tag. On a device, the "For grown-ups" page shows the version.
-- `gh run list --workflow pages.yml --limit 5` lists the recent deploys and their commits.
+- `gh run list --workflow release.yml --limit 5` lists the recent deploys and their commits.
 
 ### 2. Redeploy a known-good tag (fast, temporary)
 
-`gh workflow run pages.yml --ref master -f ref=vX.Y.Z` (the `ref` input defaults to `master`: a bare `gh workflow run pages.yml --ref master` redeploys `master`'s tested HEAD)
+`gh workflow run release.yml --ref master -f ref=vX.Y.Z` (the `ref` input defaults to `master`: a bare `gh workflow run release.yml --ref master` redeploys `master`'s tested HEAD)
 
 - The workflow comes from `master`. The `ref` input (SPEC-025 AC 13) makes it test, build and deploy that tag. The first job
   resolves the tag to its commit sha once. The sharded tests run on that sha, then its site is built, deployed and checked
   (`version.txt` = that sha).
-- Pages runs share one concurrency group that keeps only one pending run: a push to `master` while the rollback run waits
-  replaces it. Check that the rollback run really starts (`gh run list --workflow pages.yml --limit 3`), and push nothing to
+- Release runs share one concurrency group that keeps only one pending run: a push to `master` while the rollback run waits
+  replaces it. Check that the rollback run really starts (`gh run list --workflow release.yml --limit 3`), and push nothing to
   `master` until it has finished.
-- Watch it: `gh run list --workflow pages.yml --limit 1`, then `gh run watch <id> --exit-status`.
+- Watch it: `gh run list --workflow release.yml --limit 1`, then `gh run watch <id> --exit-status`.
 - This is temporary. The next push to `master` deploys `master` again. Follow it with a revert (3) or a fix.
 - The workflow files are always `master`'s (`--ref master`; `tests.yml` is reused from the same commit). Only the code is
   the ref's. So a commit from before SPEC-025 phase 3 works too, given as a sha (tags start with the first release): it has
@@ -66,7 +66,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 
 - **Decided (D-7, Andrei, 2026-11-26):** when a deploy breaks the game for the kids, a revert of the merge commit may be pushed
   **straight to `master`**: `git revert -m 1 <merge sha>`, message `revert: <what>`, `git push origin master`. No spec branch
-  and no branch run, but the Pages workflow still runs the sharded tests on it before it deploys (a red test stops the deploy),
+  and no branch run, but the Release workflow still runs the sharded tests on it before it deploys (a red test stops the deploy),
   and the deploy's live check waits for that commit. For a faster fix while the tests run, redeploy a known-good tag first (2).
   Never `git push --force`, never rewrite `master`; the real fix afterwards is a normal spec.
 - A revert that is not urgent still goes on a spec branch as any change (CLAUDE.md "Workflow"). CI keeps `retries: 0` (D-15): a

@@ -5,7 +5,7 @@
 # - on every push of a spec branch (SPEC-*): the orchestrator merges only when this run is green;
 # - on pull requests into master (SPEC-025 AC 11: Dependabot's PRs; CLAUDE.md "Dependabot");
 # - by hand (workflow_dispatch);
-# - from pages.yml (workflow_call) before every deploy of master, or of the `ref` a rollback redeploys (SPEC-025 AC 13).
+# - from release.yml (workflow_call) before every deploy of master, or of the `ref` a rollback redeploys (SPEC-025 AC 13).
 # SPEC-025 AC 10: Node is a pinned major and every action is pinned by commit SHA (the tag in the comment; Dependabot keeps them
 # current). `retries` stays 0 (one CI retry is decision D-15).
 # Each shard writes a blob report; the `report` job merges them into one HTML report (artifact `html-report`) and fails
@@ -23,7 +23,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "Commit (pages.yml passes the sha it resolved once), branch or tag to test (empty: the caller's commit)"
+        description: "Commit (release.yml passes the sha it resolved once), branch or tag to test (empty: the caller's commit)"
         type: string
         required: false
         default: ""
@@ -31,16 +31,16 @@ on:
 permissions:
   contents: read
 
-# A newer push of the same spec branch cancels the older run. Called from pages.yml (workflow_call) github.workflow is the
-# caller's name ("Pages") and github.event_name its event ("push"), so such runs get their own group per run and are never
-# cancelled here (pages.yml has its own `pages` group).
+# A newer push of the same spec branch cancels the older run. Called from release.yml (workflow_call) github.workflow is the
+# caller's name ("Release") and github.event_name its event ("push"), so such runs get their own group per run and are never
+# cancelled here (release.yml has its own `release` group).
 concurrency:
   group: ${{ github.workflow == 'Tests' && format('tests-{0}', github.ref) || format('tests-call-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.workflow == 'Tests' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 
 jobs:
   # SPEC-011 AC 11b: ESLint (npm run lint = scripts/lint.js) once per run, beside the shards; a lint error fails the run
-  # (and, called from pages.yml, blocks the deploy)
+  # (and, called from release.yml, blocks the deploy)
   lint:
     name: lint
     runs-on: ubuntu-latest
@@ -57,7 +57,7 @@ jobs:
       - run: npm run lint
 
   # SPEC-025 AC 9 / 10: type checks (npm run typecheck = scripts/typecheck.js: tsc --noEmit --checkJs over src/, the core
-  # strict-ish) once per run, beside the shards; a type error fails the run (and, called from pages.yml, blocks the deploy)
+  # strict-ish) once per run, beside the shards; a type error fails the run (and, called from release.yml, blocks the deploy)
   typecheck:
     name: typecheck
     runs-on: ubuntu-latest
@@ -71,12 +71,12 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      # --if-present: a rollback ref from before SPEC-025 phase 3 has no typecheck script (pages.yml `ref`, docs/release.md)
+      # --if-present: a rollback ref from before SPEC-025 phase 3 has no typecheck script (release.yml `ref`, docs/release.md)
       - run: npm run typecheck --if-present
 
   # SPEC-012 AC 7: the headless core in plain Node (npm run test:core = node --test tests/core/*.test.mjs: whole games,
   # determinism at the fixed step, slots, inputs, results, practice) once per run; it needs no dependency (no npm ci). A red
-  # core test fails the run (and, called from pages.yml, blocks the deploy)
+  # core test fails the run (and, called from release.yml, blocks the deploy)
   core:
     name: core (Node)
     runs-on: ubuntu-latest
@@ -92,7 +92,7 @@ jobs:
 
   # SPEC-013 AC 17: the online rooms server in plain Node (npm run test:online = tests/online/*.test.mjs: the protocol and limit units, the guard that
   # src/core stays bundleable, and the real Worker under `wrangler dev --local` — no Cloudflare account). wrangler lives only in online/ (npm ci
-  # --prefix online); the site and the rest of the suite never see it. Once per run; called from pages.yml it blocks the deploy like the other jobs
+  # --prefix online); the site and the rest of the suite never see it. Once per run; called from release.yml it blocks the deploy like the other jobs
   online:
     name: online (Node + wrangler)
     runs-on: ubuntu-latest
@@ -109,7 +109,7 @@ jobs:
           cache-dependency-path: |
             online/package-lock.json
             package-lock.json
-      # a rollback ref from before SPEC-013 (pages.yml `ref`, docs/release.md) has no online/ folder: both steps are skipped for it
+      # a rollback ref from before SPEC-013 (release.yml `ref`, docs/release.md) has no online/ folder: both steps are skipped for it
       - name: Install wrangler (online/)
         if: ${{ hashFiles('online/package.json') != '' }}
         run: npm ci --prefix online
@@ -119,7 +119,7 @@ jobs:
 
   # SPEC-037 AC 2: the Dad stall guard in plain Node (npm run test:stall = tests/stall/: every level of every world with the careful and the
   # reckless autopilot, 120 s of game time each; a Big One that stands still while he patrols or searches fails the run) once per run, as
-  # its own job because it takes minutes; no dependency (no npm ci). Called from pages.yml it blocks the deploy like the other jobs
+  # its own job because it takes minutes; no dependency (no npm ci). Called from release.yml it blocks the deploy like the other jobs
   stall:
     name: stall guard (Node)
     runs-on: ubuntu-latest
@@ -131,7 +131,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-      # --if-present: a rollback ref from before SPEC-037 has no test:stall script (pages.yml `ref`, docs/release.md)
+      # --if-present: a rollback ref from before SPEC-037 has no test:stall script (release.yml `ref`, docs/release.md)
       - run: npm run test:stall --if-present
 
   test:
@@ -196,7 +196,7 @@ jobs:
           sudo dpkg --configure -a || true
           sleep 5
           npx playwright install-deps chromium
-      # a rollback ref from before SPEC-039 (pages.yml `ref`) has no shard plan: Playwright's own count split of 10 runs it
+      # a rollback ref from before SPEC-039 (release.yml `ref`) has no shard plan: Playwright's own count split of 10 runs it
       - name: Run shard ${{ matrix.shard }}/10
         run: |
           if [ -f scripts/shards.js ]; then
