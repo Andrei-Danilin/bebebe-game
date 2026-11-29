@@ -1,6 +1,6 @@
 # SPEC-059 — Hotfix: the live site cannot create an online room (404 on /ws/rooms); the Online button's look
 
-Status: ready
+Status: done (merged by "Merge SPEC-059", see git log)
 Complexity: S
 Branch: SPEC-059-online-url-hotfix
 Decided by:

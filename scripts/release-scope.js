@@ -83,7 +83,8 @@ if (require.main === module) {
     const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
     const cwd = path.resolve(arg("--cwd") || ROOT), env = arg("--env") || "prod", log = m => console.error(`release-scope: ${m}`);
     const { serverUrl } = require("./site-url.js");
-    const url = arg("--health-url") || (await serverUrl(env)).replace(/^ws/, "http").replace(/\/ws$/, "") + "/health";
+    const serverUrls = base => import(pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));   // SPEC-059: the client's own helper
+    const url = arg("--health-url") || (await serverUrls(await serverUrl(env))).base.replace(/^ws/, "http") + "/health";
     const { CFG } = await import(pathToFileURL(path.join(ROOT, "src", "core", "config.js")).href);
     const headCore = headCoreOf(cwd), headProtocol = CFG.ONLINE.PROTOCOL;
     if (process.argv.includes("--guard")) {

@@ -89,7 +89,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 ## The release train, the server and the rollback (SPEC-014)
 
 **What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it, build the site, then — only when production does not already run this commit's server code — deploy the
-server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL. The smoke plays **8 seconds of a
+server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL (the menu, **a room created through the Online screen and left again** (SPEC-059: a site whose client cannot reach its server is a red release), a practice level, the offline second load). The smoke plays **8 seconds of a
 room, not a whole level** (a level takes minutes; the Room's end of level is covered by the Node tests). "Does the server need a deploy" is decided from **what production runs**, not from the diff of the last push:
 `scripts/release-scope.js` reads `GET /health` of production — `core` (CORE_BUILD), `protocol`, `sha` (the commit `wrangler deploy --var SERVER_SHA:<sha>` gave it) — and deploys when production is unreachable, runs
 another core or protocol, does not say its commit, or when `online/**`, `src/core/**` (`deploy.js` too) or `src/i18n.js` changed since that commit. A red build never pushes the server (`staging` waits for `build`),
@@ -99,7 +99,7 @@ and the first step of `deploy-site` fails unless production's `/health.core` is 
 **The protocol grace is smaller than it looks.** The Room accepts the previous `protocol` for 30 days after a bump (AC 8), but it also requires the exact `CORE_BUILD`: any change of the core or the texts refuses
 older clients whatever the protocol. Installed apps (no `Update now` button in a store build) that have not updated cannot play online until they do. See BACKLOG "serve the previous core".
 
-**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of
+**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of **Online play (SPEC-059):** a tag from before the SPEC-059 merge ships `/ws` server addresses, so no online room can be created on it, and its live smoke has no room step; the oldest target with working online play is the first tag after the SPEC-059 merge (the v1.0.0 release).
 `resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
 same migrations just redeploys; a migration is never edited, renamed or removed.
 

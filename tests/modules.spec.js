@@ -67,7 +67,7 @@ test("three.js comes from the import map only", { tag: "@fast" }, () => {
   for (const [name, text] of code) {
     // SPEC-025: no CDN, no other host (SPEC-013 / SPEC-014: except the game's own origins — the old Pages origin and the site Worker, whole strings in CFG.ONLINE.ORIGINS /
     // SHARE_BASE — and the two online servers of CFG.ONLINE.SERVERS, wss)
-    if (/\b(?:https?|wss?):\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io"|play\.bebebe-atrapar\.workers\.dev\/?"|bebebe-online(?:-staging)?\.bebebe-atrapar\.workers\.dev\/ws")/.test(text)) bad.push(`${name}: names a remote URL`);
+    if (/\b(?:https?|wss?):\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io"|play\.bebebe-atrapar\.workers\.dev\/?"|bebebe-online(?:-staging)?\.bebebe-atrapar\.workers\.dev")/.test(text)) bad.push(`${name}: names a remote URL`);
     for (const m of text.matchAll(/\bfrom\s+["']([^"']+)["']/g)) if (/^https?:/.test(m[1]) || /(^|\/)three(\.module)?\.js$/.test(m[1])) bad.push(`${name}: imports ${m[1]}`);
   }
   expect(bad).toEqual([]);

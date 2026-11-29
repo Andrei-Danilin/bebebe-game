@@ -1,8 +1,9 @@
 /* global window, document, requestAnimationFrame */   // the evaluate bodies run in the page (page.evaluate)
 // SPEC-014 AC 11: the Playwright smoke of a deployed site (release.yml runs it after the live check): with a fresh browser profile
 //   1. the menu opens (the game is ready and shows the home screen) and the page logged no error;
-//   2. a practice level starts (the tutorial's practice game 1) and plays a few seconds;
-//   3. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again — and so does a navigation to index.html
+//   2. (SPEC-059) Online → create a room → the lobby shows its room code → leave: the real client against the real online server (a failure names the URL and the status: `POST …/rooms → 404`);
+//   3. a practice level starts (the tutorial's practice game 1) and plays a few seconds;
+//   4. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again — and so does a navigation to index.html
 //      (Cloudflare redirects /index.html to /: the worker has to hand out the shell as a plain copy; sw.js `plain`).
 //   node scripts/live-smoke.js [--url <site address>] [--expect <sha>]
 // --url: the address to open (default: the live site, scripts/site-url.js); --expect: first checks that its version.txt is this commit's sha.
@@ -16,11 +17,37 @@ const READY_MS = 90_000;
 // flags the game reads before it boots (tests/helpers.js sets the same): no intro comic, no tutorial, no tip cards, the cheap picture tier
 function bootFlags() { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; }
 
+/** wait until `fn` (run in the page) is truthy, else false after `ms` (never throws) */
+const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+
+/** SPEC-059 AC 4: the room step of the smoke → problems. `calls` collects the page's POST /rooms answers (see smokeSite); `lines` gets the ok line. */
+async function roomStep(page, lines, calls) {
+  const was = calls.length, said = () => (calls.length > was ? ` (${calls.slice(was).join("; ")})` : "");
+  // every way out after Create goes through here: the way back to the menu is tried first (a lobby or an error screen both have a leave / back button), then the problem is returned
+  const back = async problem => { await page.evaluate(() => { const b = window.__bb; if (!b.tapButton("online:leave")) b.tapButton("online:back"); }); await until(page, () => window.__bb.mode === "home", null, 10_000); return [problem]; };
+  const tapped = await page.evaluate(() => window.__bb.tapButton("home:online"));
+  if (!tapped) return ["there is no Online button on the home screen (or the page has no server address)"];
+  if (!(await until(page, () => window.__bb.mode === "online" && window.__bb.buttonRects.some(b => b.id === "online:create"), null, 20_000))) return ["Online opened no screen with a Create room button"];
+  await page.evaluate(() => window.__bb.tapButton("online:create"));
+  const reached = await until(page, () => { const o = window.__bb.online; return o.view === "lobby" || !!o.error; }, null, 30_000);
+  const o = await page.evaluate(() => ({ view: window.__bb.online.view, error: window.__bb.online.error, code: window.__bb.online.code, server: window.__bb.online.server }));
+  if (!reached) return back(`creating a room: no lobby after 30 s${said()}`);
+  if (o.error || o.view !== "lobby") return back(`creating a room failed: the game says "${o.error}" (server ${o.server})${said() || " (no POST /rooms answer seen)"}`);
+  if (!/^[A-Z0-9]{5}$/.test(o.code || "")) return back(`the lobby has no room code: ${JSON.stringify(o.code)}${said()}`);
+  const made = calls.slice(was).find(c => c.includes("→ 200"));
+  await page.evaluate(() => window.__bb.tapButton("online:leave"));
+  const left = await until(page, () => window.__bb.mode === "home" && window.__bb.online.status === "idle", null, 20_000);
+  if (!left) return ["leaving the room did not return to the menu"];
+  lines.push(`a room is created: the lobby shows its code; left the room (the empty room closes itself after EMPTY_ROOM_TTL)${made ? ` (${made})` : ""}`);
+  return [];
+}
+
 /**
  * Smoke one site address → { problems: string[], lines: string[] }.
- * @param {{ url: string, expect?: string | null }} o  url with a trailing slash
+ * @param {{ url: string, expect?: string | null, onlineUrl?: string | null, room?: boolean }} o  url with a trailing slash; room: the room step (default true — the release's live smoke always makes a room; only a test that serves the site on localhost with no online server, tests/site.spec.js, passes false); onlineUrl: the base of the online server to use in place of the page's own choice
+ *   (a site served from localhost reads CFG.ONLINE.SERVERS.local; tests/site.spec.js gives it the address of a local wrangler — the live site uses prod and needs none)
  */
-async function smokeSite({ url, expect = null }) {
+async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) {
   const { chromium } = require("@playwright/test");
   const problems = [], lines = [];
   if (expect) {
@@ -32,8 +59,12 @@ async function smokeSite({ url, expect = null }) {
   try {
     const context = await browser.newContext({ viewport: { width: 960, height: 640 }, serviceWorkers: "allow" });
     await context.addInitScript(bootFlags);
+    if (onlineUrl) await context.addInitScript(u => { window.__bbOnlineUrl = u; }, onlineUrl);
     const page = await context.newPage();
     const errors = [], thrown = [];   // console errors; uncaught exceptions
+    const calls = [];                 // the page's requests to the online server (POST /rooms…): "POST <url> → <status>" or "POST <url> failed: <why>"
+    page.on("response", r => { if (r.request().method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} → ${r.status()}`); });
+    page.on("requestfailed", r => { if (r.method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} failed: ${r.failure()?.errorText}`); });
     page.on("pageerror", e => thrown.push(String(e)));
     page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
     // 1. the menu opens
@@ -42,7 +73,10 @@ async function smokeSite({ url, expect = null }) {
     const first = await page.evaluate(() => ({ mode: window.__bb.mode, version: document.querySelector('meta[name="game-version"]')?.content }));
     if (first.mode !== "home") problems.push(`the first screen is "${first.mode}", not the menu`);
     else lines.push(`the menu opens (game ${first.version})`);
-    // 2. a practice level starts
+    // 2. SPEC-059 AC 4: Online → create a room the way a player does → the lobby with its room code → leave (the room is closed by leaving: no test data stays). A site whose client
+    //    cannot reach its server fails here with the URL and the status (`POST …/rooms → 404`, the way the live site once could not make a room)
+    if (room) problems.push(...(await roomStep(page, lines, calls)));
+    // 3. a practice level starts
     const play = await page.evaluate(async () => {
       const b = window.__bb;
       b.seedRandom(29); b.resetWorld(1); b.mode = "home"; b.seedRandom(29); b.openTutorial("map", "game1");
@@ -52,7 +86,7 @@ async function smokeSite({ url, expect = null }) {
     });
     if (play.mode !== "play" || play.step !== "game1" || !play.littles) problems.push(`the practice level did not start: ${JSON.stringify(play)}`);
     else lines.push("a practice level starts and plays");
-    // 3. the second load works offline: wait for the service worker to control the page, cut the network, load again
+    // 4. the second load works offline: wait for the service worker to control the page, cut the network, load again
     await page.reload({ waitUntil: "load" });
     await page.waitForFunction(() => window.__bbReady === true && !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: READY_MS });
     await page.waitForFunction(() => window.__bb.artInfo && window.__bb.artInfo.done, null, { timeout: READY_MS }).catch(() => {});

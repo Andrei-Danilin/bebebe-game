@@ -30,14 +30,14 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "b2cd3a9d7b";
+const SRC_HASH = "a842243bde";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=b16761c9b6",
-  "./src/client/art.js?v=09a5648190", "./src/client/audio/engine.js?v=f0713c3094",
+  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=d27f869c7d",
+  "./src/client/art.js?v=d3bff846c6", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=bdf6f33945", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ace3e25684",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
@@ -45,7 +45,7 @@ const PRECACHE_SRC = [
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=62842dcbb0",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=fdf49a236f",
-  "./src/client/online/net.js?v=51eacbf2c5", "./src/client/online/play.js?v=a4fa012684",
+  "./src/client/online/net.js?v=4c847866fc", "./src/client/online/play.js?v=a4fa012684",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
@@ -64,7 +64,7 @@ const PRECACHE_SRC = [
   "./src/client/three/tier.js?v=0819009bb3", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=af543736b2",
   "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=33befe7bde",
-  "./src/client/ui/buttons.js?v=1c2a39e4e7", "./src/client/ui/canvas.js?v=697f7d0db5",
+  "./src/client/ui/buttons.js?v=3bf35c2ef0", "./src/client/ui/canvas.js?v=697f7d0db5",
   "./src/client/ui/character/items.js?v=2ff7462142", "./src/client/ui/character/progress.js?v=4fe73c181b",
   "./src/client/ui/character/tabs.js?v=bd6c90ad68", "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js?v=83a8b8206a", "./src/client/ui/draw.js?v=1eedad0b48",
@@ -80,7 +80,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",
   "./src/core/big.js?v=608f5e2f6f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=2a33175fd3",
-  "./src/core/config.js?v=f2a0cca07f", "./src/core/deploy.js?v=14f3cc6654", "./src/core/difficulty.js?v=72aff2bd1e",
+  "./src/core/config.js?v=f2a0cca07f", "./src/core/deploy.js?v=bcebae3d2e", "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js?v=e3d6023dec", "./src/core/events.js?v=ad8c019d6e", "./src/core/game.js?v=5fd2753505",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
   "./src/core/index.js?v=e1bd52c167", "./src/core/kindwalk.js?v=71745973b0", "./src/core/level/build.js?v=3d663d2628",
@@ -106,7 +106,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "5cda8aa9d0e4";
+const ASSETS_HASH = "ab804966574a";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -119,21 +119,22 @@ const PRECACHE_ASSETS = [
   "./assets/btn_orange.webp", "./assets/btn_grey.webp", "./assets/round_play.webp", "./assets/round_pause.webp",
   "./assets/round_sound.webp", "./assets/round_restart.webp", "./assets/cloud_heart_full.webp",
   "./assets/cloud_heart_half.webp", "./assets/cloud_heart_fading.webp", "./assets/cloud_heart_empty.webp",
-  "./assets/coin_badge.webp", "./assets/ribbon_star.webp", "./assets/house_messy.webp", "./assets/house_kids.webp",
-  "./assets/house_park_kids.webp", "./assets/house_field_kids.webp", "./assets/house_city_kids.webp",
-  "./assets/house_school_kids.webp", "./assets/house_park_dad.webp", "./assets/house_field_dad.webp",
-  "./assets/house_city_dad.webp", "./assets/house_school_dad.webp", "./assets/house_beach_kids.webp",
-  "./assets/house_winter_kids.webp", "./assets/house_beach_dad.webp", "./assets/house_winter_dad.webp",
-  "./assets/stop_empty.webp", "./assets/stop_current.webp", "./assets/stop_locked.webp", "./assets/stop_boss.webp",
-  "./assets/star_gold.webp", "./assets/star_empty.webp", "./assets/stamp_done.webp", "./assets/padlock.webp",
-  "./assets/world_park.webp", "./assets/world_field.webp", "./assets/world_city.webp", "./assets/world_school.webp",
-  "./assets/world_beach.webp", "./assets/world_winter.webp", "./assets/ui_play.webp", "./assets/ui_back.webp",
-  "./assets/ui_home.webp", "./assets/ui_story.webp", "./assets/ui_bag.webp", "./assets/ui_gear.webp",
-  "./assets/ui_sound_on.webp", "./assets/ui_sound_off.webp", "./assets/ui_fullscreen.webp", "./assets/ui_globe.webp",
-  "./assets/ui_coin.webp", "./assets/ui_gift.webp", "./assets/ui_puddle.webp", "./assets/ui_sprinkler.webp",
-  "./assets/ui_truck.webp", "./assets/ui_bell.webp", "./assets/ui_wave.webp", "./assets/item_football.webp",
-  "./assets/item_paperplane.webp", "./assets/ui_snowprints.webp", "./assets/item_watermelon.webp",
-  "./assets/item_snowball.webp", "./assets/tips_main.webp", "./assets/tips_bonus.webp", "./assets/shop_fast_feet.webp",
+  "./assets/coin_badge.webp", "./assets/ribbon_star.webp", "./assets/btn_purple.webp", "./assets/btn_blue.webp",
+  "./assets/house_messy.webp", "./assets/house_kids.webp", "./assets/house_park_kids.webp",
+  "./assets/house_field_kids.webp", "./assets/house_city_kids.webp", "./assets/house_school_kids.webp",
+  "./assets/house_park_dad.webp", "./assets/house_field_dad.webp", "./assets/house_city_dad.webp",
+  "./assets/house_school_dad.webp", "./assets/house_beach_kids.webp", "./assets/house_winter_kids.webp",
+  "./assets/house_beach_dad.webp", "./assets/house_winter_dad.webp", "./assets/stop_empty.webp",
+  "./assets/stop_current.webp", "./assets/stop_locked.webp", "./assets/stop_boss.webp", "./assets/star_gold.webp",
+  "./assets/star_empty.webp", "./assets/stamp_done.webp", "./assets/padlock.webp", "./assets/world_park.webp",
+  "./assets/world_field.webp", "./assets/world_city.webp", "./assets/world_school.webp", "./assets/world_beach.webp",
+  "./assets/world_winter.webp", "./assets/ui_play.webp", "./assets/ui_back.webp", "./assets/ui_home.webp",
+  "./assets/ui_story.webp", "./assets/ui_bag.webp", "./assets/ui_gear.webp", "./assets/ui_sound_on.webp",
+  "./assets/ui_sound_off.webp", "./assets/ui_fullscreen.webp", "./assets/ui_globe.webp", "./assets/ui_coin.webp",
+  "./assets/ui_gift.webp", "./assets/ui_puddle.webp", "./assets/ui_sprinkler.webp", "./assets/ui_truck.webp",
+  "./assets/ui_bell.webp", "./assets/ui_wave.webp", "./assets/item_football.webp", "./assets/item_paperplane.webp",
+  "./assets/ui_snowprints.webp", "./assets/item_watermelon.webp", "./assets/item_snowball.webp",
+  "./assets/tips_main.webp", "./assets/tips_bonus.webp", "./assets/shop_fast_feet.webp",
   "./assets/shop_long_items.webp", "./assets/shop_quick_help.webp", "./assets/shop_wardrobe.webp",
   "./assets/shop_items.webp", "./assets/shop_upgrades.webp", "./assets/hat_cap.webp", "./assets/hat_beanie.webp",
   "./assets/hat_crown.webp", "./assets/hat_bow.webp", "./assets/hat_flower.webp", "./assets/hat_ears.webp",

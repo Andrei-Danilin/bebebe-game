@@ -11,15 +11,15 @@ let server;
 before(async () => { server = await startServer({ vars: { TEST_CATCHUP: "1" } }); }, { timeout: 120_000 });
 after(async () => { await server?.stop(); });
 
-test("the options: --url --rooms --players --minutes / --seconds --out --pace-ms --spread-ips; a wrong one is refused", () => {
+test("the options: --url --rooms --players --minutes / --seconds --out --pace-ms --spread-ips; a wrong one is refused", async () => {
   assert.deepEqual(parseArgs(["--url", "wss://x.example/ws", "--rooms", "50", "--players", "5", "--minutes", "5", "--out", "r.json"]), { url: "wss://x.example/ws", rooms: 50, players: 5, seconds: 300, out: "r.json" });
   assert.deepEqual(parseArgs(["--url", "ws://l:1", "--seconds", "20", "--spread-ips", "--pace-ms", "0", "--ping-ms", "500", "--workers", "3"]), { url: "ws://l:1", seconds: 20, spreadIps: true, paceMs: 0, pingMs: 500, workers: 3 });
   assert.throws(() => parseArgs([]), /--url is required/);
   assert.throws(() => parseArgs(["--url", "ws://l", "--bogus"]), /unknown option --bogus/);
   assert.throws(() => parseArgs(["--url", "ws://l", "--rooms", "0"]), /positive/);
   assert.throws(() => parseArgs(["--url", "ws://l", "--players", "6"]), /at most 5/);
-  assert.deepEqual(addresses("wss://h.example/ws"), { base: "wss://h.example", http: "https://h.example" });
-  assert.deepEqual(addresses("ws://127.0.0.1:8787/"), { base: "ws://127.0.0.1:8787", http: "http://127.0.0.1:8787" });
+  assert.deepEqual(await addresses("wss://h.example/ws"), { base: "wss://h.example", http: "https://h.example" });
+  assert.deepEqual(await addresses("ws://127.0.0.1:8787/"), { base: "ws://127.0.0.1:8787", http: "http://127.0.0.1:8787" });
 });
 
 test("the pace keeps one machine under the per-IP limits of a real server: 5 kids a room = 16.5 s a room (20 joins a minute); fake addresses need none", () => {
