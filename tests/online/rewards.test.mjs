@@ -45,7 +45,7 @@ test("each kid's gear travels with him, the result comes per kid: the owner's re
   assert.equal(rb.reward.stars, ra.reward.stars, "the team's stars are shown to both");
   await sleep(400);
   const back = drain(a.c, "roomState").at(-1);
-  assert.deepEqual([back.phase, back.n], ["lobby", 3], "the room is a lobby again, level 3 still chosen");
+  assert.deepEqual([back.phase, back.n], ["lobby", 4], "the room is a lobby again, and the level the win opened (4) is the chosen one (SPEC-046)");
   assert.ok(JSON.stringify(ra).length < 2048 && JSON.stringify(rb).length < 2048, "a result fits MAX_MSG");
   // the log counts the level, numbers only
   assert.match(server.logs(), /"ev":"level_end","won":1/);
