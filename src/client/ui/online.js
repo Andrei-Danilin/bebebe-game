@@ -12,7 +12,7 @@ import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
-import { ctx, PHONE } from "../screen.js";
+import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
 import { drawHostMap, hostMapGeom, textRows } from "./online-map.js";
@@ -83,8 +83,15 @@ function askLeaveLevel() {
   if (document.getElementById("leaveRoom")) return;
   showCard("leaveRoom", L().leaveRoomAsk, [[L().yes, () => { hideCard("leaveRoom"); leaveRoom(); if (ui.onlineStop) ui.onlineStop(); setMode("home"); }], [L().no, () => hideCard("leaveRoom")]]);
 }
-// the ping in the corner of an online level (the badge of the online HUD)
+// the ping in the corner of an online level (the badge of the online HUD), and the toast of a result kept for a kid who was away (SPEC-046: "from the level you missed: +N")
 export function drawOnlineBadge() {
+  const t = st().toast;
+  if (t && ui.T - t.t < O().toast) {
+    const w = c(PHONE ? O().phoneToastW : O().toastW), h = c(PHONE ? O().phoneBadgeH + 8 : O().badgeH + 10), x = (UW - w) / 2, y = c(O().badgeX) + c(PHONE ? 4 : 8);
+    rr(x, y, w, h, h / 2); fillStroke(O().banner, c(2), M().ink);
+    const f = fitText(t.text, x + w / 2, y + h / 2 + 1, c(PHONE ? O().phoneText : O().text - 2), w - c(O().badgePad), "center", O().ink, 800, minMain());
+    rect("online:toast", x, y, w, h, t.text, { size: f });
+  }
   if (net.ping === null) return;
   const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : O().badgeSize), w = c(PHONE ? O().phoneBadgeW : O().badgeW), h = c(PHONE ? O().phoneBadgeH : O().badgeH), x = c(O().badgeX), y = c(PHONE ? O().phoneBadgeY : O().badgeY);
   rr(x, y, w, h, h / 2); fillStroke(O().pill, c(1.5), M().ink);

@@ -42,6 +42,7 @@ import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
 import { warmBuild, warmUpload } from "./warm.js";
 import { showDueNote } from "./ui/grownups.js";
+import { initOnlinePlay } from "./online/play.js";
 import { hasOnlineLink, initOnline, openOnlineLink, takeOnlineLink } from "./ui/online.js";
 import { onlineFrame, onlineTick } from "./online/play.js";
 import { updateMinimapFade } from "./ui/minimap.js";
@@ -73,6 +74,7 @@ async function boot() {
   initInput();
   // SPEC-013: ?lag, ?room=CODE, the Back of the online screens
   initOnline();
+  initOnlinePlay();
   earlyQuality();                             // SPEC-040 AC 7: the tier the renderer is made with (a pinned or saved one; MSAA is part of it)
   initThree();
   fit();

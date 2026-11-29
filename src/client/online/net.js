@@ -26,6 +26,8 @@ export const net = {
   awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
+// SPEC-046 AC 11: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
+export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null) };   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
@@ -152,6 +154,7 @@ function fresh() {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
   gen++;
+  applied.clear();
   token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false;
 }
 // a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once

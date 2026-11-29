@@ -73,6 +73,7 @@ export class Room extends DurableObject {
     if (!L.banned) { L.banned = []; changed = true; }
     if (L.share === undefined) { L.share = CFG.ONLINE.SHARE_DEFAULT; changed = true; }
     if (!L.held) { L.held = []; L.resultSeq ??= 0; changed = true; }
+    if (L.round === undefined) { L.round = 0; changed = true; }
     L.slots.forEach((s, i) => {
       if (!s) return;
       if (live.has(i) && s.awayUntil !== null) { s.awayUntil = null; changed = true; }
@@ -152,7 +153,7 @@ export class Room extends DurableObject {
     const ownerKey = randomString(), now = Date.now();
     this.lobby = { code, owner: null, slots: Array(CFG.ONLINE.MAX_LITTLES).fill(null), world: "park", n: 1, locked: false, phase: "lobby", map: null, seq: 0,
       lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [],
-      share, resultSeq: 0, held: [] };
+      share, resultSeq: 0, held: [], round: 0 };
     await this.save();
     await this.schedule();
     log("room_created");
@@ -203,9 +204,9 @@ export class Room extends DurableObject {
     let slot = hash ? L.slots.findIndex(s => s && s.tokenHash === hash) : -1, token = msg.token;
     const rejoined = slot >= 0;
     let late = [];
-    if (rejoined) {
+    if (rejoined) {                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
       late = L.held.filter(h => h.hash === hash).map(h => h.msg);   // SPEC-046 AC 6: the result(s) of a level that ended while he was away
-      if (late.length) L.held = L.held.filter(h => h.hash !== hash);                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
+      if (late.length) L.held = L.held.filter(h => h.hash !== hash);
       for (const other of this.ctx.getWebSockets()) if (other !== ws && att(other).slot === slot) { other.serializeAttachment({ slot: null }); this.closing.add(other); try { other.close(1000, "replaced"); } catch { /* gone */ } }
       L.slots[slot].awayUntil = null;
       log("player_rejoined", { slot });
@@ -227,8 +228,8 @@ export class Room extends DurableObject {
     await this.save();
     await this.schedule();
     send(ws, { type: "welcome", token, slot });
-    for (const m of late) send(ws, { ...m, late: true });
     this.broadcast();
+    for (const m of late) send(ws, { ...m, late: true });             // after the roomState: a returning kid knows whether a level is running when his result comes
   }
 
   // a slot becomes a bot for good (the kid left, or his waiting time ran out): his token is forgotten, ownership moves on
@@ -375,6 +376,7 @@ export class Room extends DurableObject {
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
     this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, dropped: 0 };
     L.phase = "play";
+    L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
     this.touch();
     await this.changed();
@@ -430,27 +432,30 @@ export class Room extends DurableObject {
     let settled = null;
     if (won && L) {
       this.sendSnapshots(game);
-      settled = this.settle(game, L);
+      settled = this.settle(game, L);   // results made and the kept ones stored in the lobby (no sending yet)
     }
     log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, dropped_steps: this.metrics.dropped });
     if (!L) return;
     this.leavePlay(L);
     if (settled) this.afterWin(L, settled);
     this.touch();
-    await this.changed();
+    await this.changed();                                             // the counter, the kept results and the map are written before anybody is told
+    if (settled) this.deliver(settled);
   }
-  // SPEC-046 AC 5 / 6: a result per kid in the room — sent at once to the kids who are connected, kept (lobby.held) for the ones who are away within their REJOIN_TIME
+  // SPEC-046 AC 5 / 6: a result per kid in the room — made here, stored for the kids who cannot get it now (lobby.held: away within REJOIN_TIME, or no live socket), sent by deliver()
   settle(game, L) {
-    const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map();
+    const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map(), now = Date.now(), sendTo = [];
     for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot !== null) live.set(a.slot, ws); }
     L.slots.forEach((s, i) => {
       if (!s) return;
       const ws = live.get(i);
-      if (s.awayUntil === null && ws) send(ws, out.results[i]);
-      else if (s.awayUntil !== null && s.awayUntil > Date.now()) L.held.push({ hash: s.tokenHash, msg: out.results[i] });
+      if (s.awayUntil === null && ws) sendTo.push([ws, out.results[i]]);
+      else if (s.awayUntil === null || s.awayUntil > now) L.held.push({ hash: s.tokenHash, msg: out.results[i] });   // (a slot with no live socket is an away slot)
     });
-    return out;
+    return { ...out, sendTo };
   }
+  // the results of the kids who are connected, after the lobby has been written
+  deliver(out) { for (const [ws, msg] of out.sendTo) send(ws, msg); }
   // the lobby after a win: the owner's world change is on the room's map at once (when the map is still his), and the level just opened is the chosen one, so every screen back on
   // the map shows it highlighted (AC 5, AC 10)
   afterWin(L, out) {
@@ -476,7 +481,7 @@ export class Room extends DurableObject {
   sendState(ws) {
     const L = this.lobby;
     if (!L || att(ws).slot === null) return;
-    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, locked: L.locked, share: L.share, map: this.ownerMap(),
+    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, map: this.ownerMap(),
       slots: L.slots.map(s => (s ? { kind: "human", name: s.name, look: s.look, connected: s.awayUntil === null } : { kind: "bot" })) });
   }
 

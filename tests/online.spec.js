@@ -696,6 +696,83 @@ test.describe("the online result screen on a phone, 667×375", () => {
   }
 });
 
+// ---------- SPEC-046 review fix: a result is applied wherever it arrives (hooks.result stays installed) ----------
+// a result with no level of this kid on screen: a kid back from an absence (his result was kept: `late`), a kid still on an older win screen
+test.describe("results that arrive with no level on screen, 667×375", () => {
+  test.use(PHONE_CTX);
+  const roomState = (phase, round, n = 1) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, round, locked: false, share: 50, map: null, slots: [human(0, 0), human(1, 1), BOT, BOT, BOT] });
+  const ledger = page => page.evaluate(() => window.__bb.ledger().map(e => [e.reason, e.amount]));
+
+  test("the owner is back from an absence while the next level runs: his kept result is applied once, a toast says the coins, he plays the running level (no result screen)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1", quality: "low" });
+    let hellos = 0, sock = null;
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "ping") return ws.send(JSON.stringify({ type: "pong", t: m.t }));
+      if (m.type !== "hello") return;
+      sock = ws;
+      hellos++;
+      ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 }));
+      if (hellos === 1) ws.send(JSON.stringify(roomState("play", 1)));
+      else {                                                     // back: another level (round 2) is running, and the result of round 1 was kept for him
+        ws.send(JSON.stringify(roomState("play", 2)));
+        ws.send(JSON.stringify({ ...hostResult(), late: true }));
+        ws.send(JSON.stringify({ ...hostResult(), late: true }));   // (delivered twice: applied once)
+      }
+    }));
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+    const steps0 = await page.evaluate(() => window.__bb.online.play.steps);
+    sock.close({ code: 1006, reason: "gone" });                  // he drops during round 1 (the level ends without him)
+    await page.waitForFunction(() => window.__bb.progress.worlds.park.unlocked === 2, null, { timeout: 30000 });   // reconnected (1 s backoff), the kept result applied
+    const toast = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].lateCoins(22));
+    await page.waitForFunction(t => window.__bb.hudRects.some(r => r.id === "online:toast" && r.text === t), toast, { timeout: 10000 });   // the coins of the level he missed, over the running level
+    expect(await ledger(page), "applied once").toEqual([["onlineLevel", 20], ["hugs", 2]]);
+    // he is in the running level (round 2): a fresh view game, never the result screen
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 30000 });
+    expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
+    expect(await page.evaluate(() => window.__bb.online.play.steps), "a new view game: his steps start again").toBeLessThan(steps0 + 400);
+    expect(hellos).toBe(2);
+    expect(await ledger(page), "still once").toEqual([["onlineLevel", 20], ["hugs", 2]]);
+  });
+
+  test("a friend still on his win screen when the next level ends: the new result is applied exactly once and is the screen", async ({ page }) => {
+    test.setTimeout(120_000);
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1", quality: "low" });
+    let sock = null;
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "ping") return ws.send(JSON.stringify({ type: "pong", t: m.t }));
+      if (m.type !== "hello") return;
+      sock = ws;
+      ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 }));
+      ws.send(JSON.stringify(roomState("play", 1)));
+    }));
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+    sock.send(JSON.stringify(friendResult()));                   // level 1: share 10, hugs 1
+    sock.send(JSON.stringify(roomState("lobby", 1, 2)));
+    await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+    // the host starts the next level and it ends while he is still looking at the first result: share 7, no hugs
+    sock.send(JSON.stringify(roomState("play", 2, 2)));
+    const second = { ...friendResult(), id: 2, mine: { hugs: 0 }, coins: { share: 7, hugs: 0, total: 7 }, lines: [{ reason: "onlineShare", amount: 7 }],
+      reward: { ...friendResult().reward, coins: 7, parts: [{ reason: "onlineShare", amount: 7 }] } };
+    sock.send(JSON.stringify(second));
+    sock.send(JSON.stringify(second));                           // (twice: once)
+    await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "win-num:total" && r.text === "+7"), null, { timeout: 30000 });
+    expect(await ledger(page)).toEqual([["onlineShare", 10], ["hugs", 1], ["onlineShare", 7]]);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.progress.worlds.park.unlocked]), "still the win screen; a friend's save has no unlock").toEqual(["win", 1]);
+    // Back to map: the running level (round 2) starts for him
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+  });
+});
+
 // ---------- review fix M6: a refused choice is said in a toast, in the kid's language, and it fits a phone ----------
 test.describe("a refusal of the Room is a toast, 667×375", () => {
   test.use(PHONE_CTX);

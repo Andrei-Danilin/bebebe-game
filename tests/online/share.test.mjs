@@ -5,7 +5,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
 import { splitOnlineReward } from "../../src/core/index.js";
-import { drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
+import { HELLO, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 let server, quick;
 before(async () => { server = await startServer(); quick = await startServer({ vars: { TEST_REJOIN_TIME: "2" } }); }, { timeout: 180_000 });
@@ -197,4 +197,43 @@ test("a Room restart keeps the share", async () => {
   const back = await join(server, r.code, { ip: r.who, hello: { token: r.a.welcome.token } });
   assert.equal(back.state.share, 70, "restored from storage");
   back.c.close();
+});
+
+test("SPEC-046 review fix: the owner away at the finish, the new owner starts the next level, the old owner rejoins — the room as it is NOW comes first (a running round 2), then his kept result (round 1's id), once", async () => {
+  const r = await room(1, { share: 50 });
+  const [a, b] = r.all;
+  a.c.close();
+  await until(b.c, "roomState", m => m.slots[0].connected === false && m.owner === 1);
+  win(b.c, [1, 1]);
+  await b.c.recv("result");
+  const lobby = await until(b.c, "roomState", m => m.phase === "lobby");
+  assert.deepEqual([lobby.owner, lobby.round], [1, 1]);
+  b.c.send({ type: "start" });
+  assert.equal((await until(b.c, "roomState", m => m.phase === "play")).round, 2, "the next level is round 2");
+  const c = connect(server, r.code, { ip: r.who });
+  await c.opened;
+  c.send({ ...HELLO, token: a.welcome.token });
+  const order = [];
+  for (let i = 0; i < 3; i++) order.push(await c.recv());
+  assert.deepEqual(order.map(m => m.type), ["welcome", "roomState", "result"], "welcome, the room now, the kept result");
+  assert.deepEqual([order[1].phase, order[1].round], ["play", 2]);
+  assert.deepEqual([order[2].late, order[2].id, order[2].owner, order[2].gain.unlocked], [true, 1, true, 4]);
+  await sleep(300);
+  assert.deepEqual(drain(c, "result"), [], "once");
+  b.c.close(); c.close();
+});
+
+test("SPEC-046 review fix: the counter and the kept results are written before anybody is told (a restart right after the result keeps both)", async () => {
+  const r = await room(1, { share: 50 });
+  const [a, b] = r.all;
+  b.c.close();
+  await until(a.c, "roomState", m => m.slots[1].connected === false);
+  win(a.c, [1, 0]);
+  await a.c.recv("result");
+  await until(a.c, "roomState", m => m.phase === "lobby");
+  await server.restart();
+  const back = await join(server, r.code, { ip: r.who, hello: { token: b.welcome.token } });
+  const m = await back.c.recv("result");
+  assert.deepEqual([m.late, m.id], [true, 1], "his share was kept in the storage");
+  back.c.close(); a.c.close();
 });
