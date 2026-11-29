@@ -2,7 +2,8 @@
 // Serves the repo root on http://localhost:$PORT (default 8123) with the MIME types the PWA needs.
 //   node scripts/serve.js        → then open http://localhost:8123/
 // Tests may also require() it: makeServer({ override, root }) where override(urlPath) returns a body
-// (string) or { status, body } to serve instead of the file, or null; root (default: the repo root) is the folder served.
+// (string) or { status, body } to serve instead of the file, or null; root (default: the repo root) is the folder served;
+// SPEC-014 AC 10: prefix ("/some/sub/path/") serves the root under that sub-path only (anything outside it is a 404), as a host with the game in a folder does.
 // SPEC-011 AC 8b: startServer({ root }) → { base, close } listens on a free port — scripts/balance.js and scripts/perf.js
 // open the game over http with it.
 const http = require("http");
@@ -27,13 +28,17 @@ const TYPES = {
 // run can refuse a server it reuses on the port that serves another checkout (tests/global-setup.js)
 const rootIdOf = root => crypto.createHash("sha1").update(process.platform === "win32" ? path.resolve(root).toLowerCase() : path.resolve(root)).digest("hex").slice(0, 12);
 
-function makeServer({ override = null, root = ROOT } = {}) {
+function makeServer({ override = null, root = ROOT, prefix = "" } = {}) {
   root = path.resolve(root);
   const rootId = rootIdOf(root);
   return http.createServer((req, res) => {
     res.setHeader("X-Bebebe-Root", rootId);
     let rel;
     try { rel = decodeURIComponent(new URL(req.url, "http://localhost").pathname); } catch (e) { rel = "/"; }
+    if (prefix) {
+      if (!rel.startsWith(prefix) && rel + "/" !== prefix) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("not found"); return; }
+      rel = "/" + rel.slice(prefix.length);
+    }
     if (rel.endsWith("/")) rel += "index.html";
     const file = path.join(root, path.normalize(rel));
     // never leave the served root
@@ -71,7 +76,7 @@ function startServer(opts = {}) {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, () => resolve({
-      server, base: `http://localhost:${server.address().port}/`,
+      server, base: `http://localhost:${server.address().port}${opts.prefix || "/"}`,
       close: () => new Promise(done => { server.close(() => done()); server.closeAllConnections(); })
     }));
   });
