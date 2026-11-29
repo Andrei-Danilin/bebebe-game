@@ -276,9 +276,12 @@ test.describe("the server is down, not there yet, or too old", () => {
   }
   test("only \"The game needs an update\" has an Update now button: the 'not available yet' error does not (and a store app, whose page is not on http(s), never shows it: the store updates it)", async ({ page }) => {
     await openGame(page, { query: "?server=prod" });
-    await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; window.__bb.openOnline(); });   // (a mode with no server: its own error screen)
-    await waitView(page, "error");
-    expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "'not available yet' has no Update now").not.toContain("online:update");
+    const prod = await page.evaluate(() => window.__bb.CFG.ONLINE.SERVERS.prod);
+    try {
+      await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; window.__bb.openOnline(); });   // (a mode with no server: its own error screen)
+      await waitView(page, "error");
+      expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "'not available yet' has no Update now").not.toContain("online:update");
+    } finally { await page.evaluate(p => { window.__bb.CFG.ONLINE.SERVERS.prod = p; }, prod); }   // (restored: CFG is shared state)
   });
 
   test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {

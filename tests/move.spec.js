@@ -77,7 +77,7 @@ test("the farewell build is self-contained: four files and the icons, relative p
   // the texts are those of the game's own table (I18N), exactly the spec's
   expect(inputs.texts).toEqual({
     en: { siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again", moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!" },
-    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Toca para continuar", reinstallHint: "Abre el nuevo enlace y vuelve a agregar el juego a tu pantalla de inicio", moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!" },
+    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio", moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!" },
     pt: { siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial", moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!" },
     ru: { siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран", moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!" }
   });

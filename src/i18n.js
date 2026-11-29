@@ -177,7 +177,7 @@ export const I18N = {
     undoReset: "Recuperar el progreso borrado", resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Registro de errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
-    siteMoved: "¡El juego se mudó!", tapContinue: "Toca para continuar", reinstallHint: "Abre el nuevo enlace y vuelve a agregar el juego a tu pantalla de inicio",
+    siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio",
     moveTitle: "¿Qué progreso guardamos?", keepThis: "Quedarme con este", useMoved: "Usar el que llegó",
     moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!", updateNow: "Actualizar ahora",
     win: "¡GANARON!", winSub: "¡Lo abrazaron muchas veces y se fue a su casa!", next: n => `Nivel ${n} ▶`,
