@@ -65,12 +65,19 @@ function homeIcons(x1, y, langW, w, h, size) {
   else fitButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", M.icon, toggleSound, size, size).id = "home:sound";
   // the music switch (SPEC-049: ui_music_on, and ui_music_off — the note crossed out in its own picture; no picture yet: the emoji, crossed out with a red stroke when off)
   const mx = x1 - w - gap - w, K = M.home.musicIcon, glyph = Math.max(size, h * K.glyph), mus = ui.music ? "ui_music_on" : "ui_music_off";
-  const musicArt = drawArtFit(mus, mx + w / 2, y + h / 2, Math.min(w, h) * 1.05);
-  if (musicArt) regButton(mx, y, w, h, "🎵", toggleMusic, "home:music", Math.min(w, h));
-  else fitButton(mx, y, w, h, "🎵", M.icon, toggleMusic, glyph, glyph).id = "home:music";
-  if (!ui.music && !musicArt) {
-    ctx.save(); ctx.strokeStyle = K.ink; ctx.lineWidth = Math.max(K.lineMin, h * K.line); ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(mx + w * K.x0, y + h * K.y0); ctx.lineTo(mx + w * K.x1, y + h * K.y1); ctx.stroke(); ctx.restore();
+  if (art(mus)) {
+    // the note has no round badge of its own like the globe and the sound icon: a white disc with a thin ink ring (K.disc, K.discLine), the note inside (K.noteK)
+    const dm = Math.min(w, h), cx = mx + w / 2, cy = y + h / 2;
+    ctx.save(); ctx.fillStyle = M.pill; ctx.strokeStyle = M.ink; ctx.lineWidth = Math.max(1.5, dm * K.discLine);
+    ctx.beginPath(); ctx.arc(cx, cy, dm * K.disc / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
+    drawArtFit(mus, cx, cy, dm * K.noteK);
+    regButton(mx, y, w, h, "🎵", toggleMusic, "home:music", dm);
+  } else {
+    fitButton(mx, y, w, h, "🎵", M.icon, toggleMusic, glyph, glyph).id = "home:music";
+    if (!ui.music) {
+      ctx.save(); ctx.strokeStyle = K.ink; ctx.lineWidth = Math.max(K.lineMin, h * K.line); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(mx + w * K.x0, y + h * K.y0); ctx.lineTo(mx + w * K.x1, y + h * K.y1); ctx.stroke(); ctx.restore();
+    }
   }
   const lx = mx - gap - langW, code = lang.toUpperCase(), sp = PHONE ? cpx(4) : 4;
   if (art("ui_globe")) {

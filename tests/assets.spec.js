@@ -89,7 +89,8 @@ test("SPEC-029: the tutorial pictures and sheet 30 replace v1/staff @fast", asyn
 test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast", async () => {
   const s = manifest.sources.find(q => q.src === "42_icons_extra.webp");
   expect([s?.mode, s?.size, s?.names], "42_icons_extra.webp").toEqual(["sheet", "icon", ["ui_skip", "ui_music_on", "ui_music_off"]]);
-  expect(s.holeMin, "enclosed key-coloured strokes stay opaque").toBeGreaterThan(0);
+  expect(s.rekey.ui_skip.holeMin, "the skip icon only: enclosed key-coloured strokes stay opaque").toBeGreaterThan(0);
+  expect(s.holeMin, "not the notes: the crossed note's gap between its stems is a real gap").toBeUndefined();
   for (const nm of s.names) expect(fs.existsSync(path.join(ASSETS, nm + ".webp")), nm).toBe(true);
   const meta = {};
   for (const nm of s.names) { const m2 = await sharp(path.join(ASSETS, nm + ".webp")).metadata(); meta[nm] = [m2.width, m2.height]; expect(Math.max(...meta[nm]), `${nm}: icon size class`).toBeLessThanOrEqual(manifest.sizes.icon); }
@@ -109,6 +110,8 @@ test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip ico
   const { data, info } = await sharp(path.join(ASSETS, "ui_music_off.webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let red = 0; for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 200 && data[i * 4] > 180 && data[i * 4 + 1] < 90 && data[i * 4 + 2] < 90) red++;
   expect(red, "ui_music_off: the red line").toBeGreaterThan(500);
+  let green = 0; for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 200 && data[i * 4 + 1] > 120 && data[i * 4 + 1] - Math.max(data[i * 4], data[i * 4 + 2]) > 60) green++;
+  expect(green, "ui_music_off: no patch of the key colour kept in the gap of the note").toBeLessThan(150);
 });
 
 test("no green left at sprite edges @fast", async () => {

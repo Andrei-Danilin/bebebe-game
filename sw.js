@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "c5d63b1887";
+const SRC_HASH = "1b486be923";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -42,7 +42,7 @@ const PRECACHE_SRC = [
   "./src/client/back.js?v=3f05cbf3c2", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=a35517e3df",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=d6ed1c607a", "./src/client/fx.js?v=9add21547a",
-  "./src/client/input.js?v=5d13d51612", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=4aeea437f3",
+  "./src/client/input.js?v=5d13d51612", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=f7b0bc3911",
   "./src/client/main.js?v=7b27d4860e", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
   "./src/client/online/net.js?v=f50ad78e88", "./src/client/online/play.js?v=4b84ab4676",
@@ -68,7 +68,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/character/items.js?v=2ff7462142", "./src/client/ui/character/progress.js?v=4fe73c181b",
   "./src/client/ui/character/tabs.js?v=bd6c90ad68", "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js?v=83a8b8206a", "./src/client/ui/draw.js?v=b968e6465c",
-  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=13dd4a3a80",
+  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=824379c589",
   "./src/client/ui/hud.js?v=2e61557d50", "./src/client/ui/lang.js?v=568a4dc213",
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=a0bb9d31ca", "./src/client/ui/measure.js?v=7c174e9035",
@@ -105,7 +105,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "7c1900150b4e";
+const ASSETS_HASH = "1d0d839ae869";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
