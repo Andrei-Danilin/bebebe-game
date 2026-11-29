@@ -6,7 +6,7 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, RULE_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RULE_ART, STORY_ART, tipArt } from "./art.js";
 import { cardLevel, chapterOpen, scenePages, storyCh, tipDue } from "./flow.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
@@ -47,7 +47,8 @@ export function screenArt() {
     return { sig: `levelCard:${G.world}:${cardLevel}`, now: cardArt(G.world), next: [...levelArt(G.world), ...(cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (mode === "play") return { sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] };
-  if (mode === "win") return { sig: "win", now: [], next: [...cardArt(G.world), ...levelArt(G.world)] };   // the next level's card
+  if (mode === "online") return { sig: "online", now: ONLINE_ART, next: [] };   // SPEC-052: every online view (entry, lobby tabs, cards) draws from the same eight pictures
+  if (mode === "win") return { sig: "win", now: ui.onlineResult ? ONLINE_WIN_ART : [], next: [...cardArt(G.world), ...levelArt(G.world)] };   // the next level's card
   if (mode === "home") return { sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] };   // the first launch's comic comes next
   return { sig: mode, now: [], next: [] };
 }

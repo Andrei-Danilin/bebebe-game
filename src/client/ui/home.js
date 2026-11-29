@@ -55,7 +55,7 @@ export const homeActions = () => {
     { id: "home:play", icon: "menu_play", emoji: "▶ ", text: L().play, color: M.play, act: openMap, keys: ["Enter", "NumpadEnter", "Space"], pad: [0, 9] },
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
-    { id: "home:online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
+    { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
   ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050 AC 2: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
 };
 // маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут

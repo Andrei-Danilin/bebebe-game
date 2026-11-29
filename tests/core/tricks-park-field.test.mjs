@@ -63,6 +63,38 @@ test("puddles: a running kid who crosses one splashes — pop, drops, sound, an 
   assert.equal(g.events.filter(e => e.type === "splash").length, 2);
 });
 
+// SPEC-052 AC 2: the splash sound is the kid's (his slot: full volume on his device, quieter for the others) and at most one per kid every splashGap s, however fast he
+// runs in and out of the puddles; the pop, the drops and the noise are not limited
+test("puddles: the splash sound carries the kid's slot (Dad's: big) and plays at most once per kid per splashGap s", () => {
+  assert.equal(P.splashGap, 0.25);
+  const g = clearField("park", [puddleAt(10.5, 9.5)]);
+  const [a, b] = g.littles, sounds = () => g.fx.filter(e => e.type === "sfx" && e.name === "splash");
+  Object.assign(a, { x: 10.5 * CELL, y: 9.5 * CELL, moving: true, speedFrac: 1 });
+  withGame(g, () => stepTrick(DT));
+  assert.deepEqual(sounds().map(e => e.slot), [a.slot]);
+  // out and in again at once: a second splash for the eyes (event, pop, drops), no second sound
+  for (let k = 0; k < 3; k++) {
+    a.x = 14 * CELL; withGame(g, () => stepTrick(DT));
+    a.x = 10.5 * CELL; withGame(g, () => stepTrick(DT));
+  }
+  assert.equal(g.events.filter(e => e.type === "splash").length, 4);
+  assert.equal(sounds().length, 1, "one sound within splashGap");
+  // another kid in the same moment has his own sound
+  Object.assign(b, { x: 10.5 * CELL, y: 9.5 * CELL, moving: true, speedFrac: 1 });
+  withGame(g, () => stepTrick(DT));
+  assert.deepEqual(sounds().map(e => e.slot), [a.slot, b.slot]);
+  // after splashGap the first kid sounds again
+  for (let i = 0; i < Math.round(P.splashGap / DT) + 2; i++) withGame(g, () => stepTrick(DT));
+  a.x = 14 * CELL; withGame(g, () => stepTrick(DT));
+  a.x = 10.5 * CELL; withGame(g, () => stepTrick(DT));
+  assert.deepEqual(sounds().map(e => e.slot), [a.slot, b.slot, a.slot]);
+  // Dad
+  const h = clearField("park", [puddleAt(15.5, 9.5)]);
+  Object.assign(h.big, { x: 15.5 * CELL, y: 9.5 * CELL, moving: true });
+  withGame(h, () => stepTrick(DT));
+  assert.deepEqual(h.fx.filter(e => e.type === "sfx").map(e => e.slot), ["big"]);
+});
+
 test("puddles: tiptoeing through is silent", () => {
   const g = clearField("park", [puddleAt(10.5, 9.5)]);
   const l = g.littles[0];

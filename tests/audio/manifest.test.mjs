@@ -20,20 +20,18 @@ test("the manifest is fresh: every srcHash matches audio/src/ + scripts/audio.js
   assert.deepEqual(stale, []);
 });
 
-// SPEC-052 maps these sources (Andrei added them to audio/src/ ahead of the spec) and removes this list: until then they are allowed in audio/src/ without a config entry, a manifest entry or an assets/audio/ file
-const PENDING_SPEC_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
+// SPEC-052 AC 1 / AC 3 / AC 5: the world tricks and items, online, the coin rain
+const NEW_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
 test("every file is listed and exists, and the kinds match the config", () => {
-  const all = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
-  assert.deepEqual(all.filter(n => PENDING_SPEC_052.includes(n)), [...PENDING_SPEC_052].sort(), "the pending sources are all there (remove the list when SPEC-052 maps them)");
-  const sources = all.filter(n => !PENDING_SPEC_052.includes(n));
-  assert.equal(sources.length, 49, "audio/src/ holds the 49 mapped sources of SPEC-047 (and the pending ones of SPEC-052)");
+  const sources = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
+  assert.equal(sources.length, 63, "audio/src/ holds the 49 sources of SPEC-047 and the 14 of SPEC-052");
   assert.deepEqual(config.sounds.map(s => s.name).sort(), sources, "one config entry per source file, no entry without a file");
   assert.deepEqual([...byName.keys()].sort(), sources, "one manifest entry per source");
   const onDisk = fs.readdirSync(OUT).filter(f => f.endsWith(".mp3")).sort();
   assert.deepEqual(onDisk, sources.map(n => n + ".mp3"), "no mp3 in assets/audio/ that the manifest does not list");
   for (const s of config.sounds) {
     const e = byName.get(s.name);
-    assert.deepEqual(Object.keys(e), ["name", "kind", "file", "dur", "bytes", "loop", "srcHash"], s.name);
+    assert.deepEqual(Object.keys(e), ["name", "kind", "file", "dur", "bytes", "loop", "srcHash", "peak", "rms", ...(s.limit ? ["rmsPlain"] : [])], s.name);
     assert.equal(e.kind, s.kind, s.name + ": kind");
     assert.equal(e.file, s.name + ".mp3");
     assert.equal(e.loop, s.kind === "loop", s.name + ": loop");
@@ -42,10 +40,23 @@ test("every file is listed and exists, and the kinds match the config", () => {
     assert.equal(typeof s.gain, "number", s.name + ": gain is a number (dB, default 0)");
   }
   const kinds = k => config.sounds.filter(s => s.kind === k).map(s => s.name).sort();
+  assert.deepEqual(kinds("sfx").filter(n => NEW_052.includes(n)), NEW_052, "SPEC-052 AC 1: the 14 new sources are sounds (one per event, not loops)");
   assert.deepEqual(kinds("loop"), ["danger_tick", "dizzy", "rescue_loop", "run_steps", "tiptoe_steps"]);
   assert.deepEqual(kinds("jingle"), ["boss_sting", "lose", "win", "world_open"]);
   assert.deepEqual(kinds("music"), ["boss", "story", "theme", "world_beach", "world_city", "world_field", "world_school", "world_winter"]);
   assert.deepEqual(kinds("song"), ["theme_song"]);
+});
+
+// SPEC-052 AC 2: the splash is remade with gain +4 dB and a true-peak limiter (`limit: true`, only its entry). The manifest's level report (peak / rms of the
+// shipped MP3, rmsPlain = what the plain pipeline — no gain, no limiter — gives) shows it: peak at most -1 dBFS, at least 3 dB RMS louder.
+test("the splash: gain +4 dB and limit: true in its entry only; shipped peak <= -1 dBFS and >= 3 dB RMS louder than the plain version", () => {
+  const entry = config.sounds.find(s => s.name === "splash");
+  assert.deepEqual([entry.kind, entry.gain, entry.limit], ["sfx", 4, true]);
+  assert.deepEqual(config.sounds.filter(s => s.limit !== undefined).map(s => s.name), ["splash"], "only the splash is limited");
+  const m = byName.get("splash");
+  assert.ok(m.peak <= -1, "shipped peak " + m.peak + " dBFS");
+  assert.ok(m.rms - m.rmsPlain >= 3, `louder by ${m.rms - m.rmsPlain} dB RMS (${m.rmsPlain} -> ${m.rms})`);
+  assert.ok(manifest.files.filter(f => f.name !== "splash").every(f => f.rmsPlain === undefined), "only the limited sound has a plain level");
 });
 
 test("the audio numbers are the ones of the spec (the budgets are not loosened quietly)", () => {

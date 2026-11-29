@@ -10,7 +10,7 @@ import { NO_HOOKS } from "./kit.js";
 
 const SPLASH_COLOR = "#4cc9f0";
 const LOOKAHEAD = 0.8;    // cells before a puddle's edge where a bot starts tiptoeing (fx.quiet)
-function drops(x, y, n) { emit("burst", { kind: "splash", x, y, n, color: SPLASH_COLOR }); emit("sfx", { name: "splash" }); }
+function drops(x, y, n, sound = true, slot = "big") { emit("burst", { kind: "splash", x, y, n, color: SPLASH_COLOR }); if (sound) emit("sfx", { name: "splash", slot }); }   // the sound carries the splasher's slot (the client plays others' quieter)
 
 export const puddles = Object.freeze({
   name: "puddles", ...NO_HOOKS,
@@ -26,10 +26,10 @@ export const puddles = Object.freeze({
     return out;
   },
   validate: T => (T.pieces.length < CFG.TRICKS.puddles.count[0] ? ["trick:puddles:count"] : []),
-  // st.wet[kidId] — this crossing already splashed; st.loud[kidId] — s of splash left; st.bigWet — Dad is standing in one
+  // st.wet[kidId] — this crossing already splashed; st.loud[kidId] — s of splash left; st.cool[kidId] — s until his splash may sound again (SPEC-052: splashGap); st.bigWet — Dad is standing in one
   init(T) {
     const C = CFG.TRICKS.puddles;
-    T.st = { wet: {}, loud: {}, bigWet: false };
+    T.st = { wet: {}, loud: {}, cool: {}, bigWet: false };
     T.fx.quiet = T.pieces.map(p => ({ shape: "circle", x: p.cx * CELL, y: p.cy * CELL, r: (p.r + LOOKAHEAD) * CELL }));
     T.fx.quietRange = C.splashMul * CFG.HEAR_RADIUS * CELL;
   },
@@ -38,6 +38,7 @@ export const puddles = Object.freeze({
     for (const id of Object.keys(st.loud)) {                       // the splash fades
       if ((st.loud[id] -= dt) <= 0) { delete st.loud[id]; delete fx.loud[id]; }
     }
+    for (const id of Object.keys(st.cool)) if ((st.cool[id] -= dt) <= 0) delete st.cool[id];   // SPEC-052: the splash sound's gap per kid
     const inside = (e, extra) => T.pieces.findIndex(p => Math.hypot(e.x - p.cx * CELL, e.y - p.cy * CELL) < p.r * CELL + extra);
     for (const l of G.littles) {
       if (inside(l, l.r / 2) < 0) { delete st.wet[l.id]; continue; }
@@ -46,7 +47,9 @@ export const puddles = Object.freeze({
       st.loud[l.id] = C.splashTime; fx.loud[l.id] = C.splashMul;
       logEvent("splash", { who: l.id, kind: l.kind });
       emit("pop", { key: "splash", args: [], x: l.x, y: l.y - 40, color: SPLASH_COLOR });
-      drops(l.x, l.y, C.drops);
+      const sound = !st.cool[l.id];                                 // a kid darting in and out of puddles splashes for the eyes each time, for the ears every splashGap s
+      if (sound) st.cool[l.id] = C.splashGap;
+      drops(l.x, l.y, C.drops, sound, l.slot);
     }
     const bigIn = G.big.moving && inside(G.big, 0) >= 0;           // Dad: only a splash for the eyes
     if (bigIn && !st.bigWet) drops(G.big.x, G.big.y, C.dropsDad);

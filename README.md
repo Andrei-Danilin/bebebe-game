@@ -386,6 +386,7 @@ npm run serve              # the game on http://localhost:8123/
 
 Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in each (or press `O`). On localhost the game uses the local server by default. One window taps **Create room** and reads the code; the other taps **Join** and types it (or opens `http://localhost:8123/?room=CODE`); the creator taps **Start**. After a win everybody goes **Back to map**, where the level it opened is marked.
 
+- A quiet sound tells the lobby when a friend joins or leaves (SPEC-052).
 - `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are the Cloudflare servers; the live site always uses `prod`).
 - `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.
 - `npm run test:online` runs the server tests (`tests/online/`, in plain Node against `wrangler dev --local`).

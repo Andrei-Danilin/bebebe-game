@@ -42,6 +42,28 @@ test("the SPEC-027 sheets give their sprites: menu icons, the missing clothes, t
     .toEqual(["28_menu_icons.webp", "button", "29_wardrobe_2.webp", "icon", "34_small_icons.webp"]);
 });
 
+// SPEC-052 AC 7: art/43_online_icons has three rows and the third repeats the second — only the top two rows (10 sprites, left to right) are mapped; the big menu icon is of the
+// menu size class of sheet 28 ("button"), the rest of the small icon class of sheet 34 ("icon"); the pieces of an icon (the heart and the dotted line of menu_online, the dotted arrow
+// of ui_reconnect, the crown's sparkles, the coins) stay with it
+test("SPEC-052: the online icon sheet gives its 10 sprites (top two rows; the duplicate third row is ignored) in the right size classes @fast", async () => {
+  const want = ["menu_online", "ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus", "ui_coin_rain"];
+  const entries = manifest.sources.filter(s => s.src === "43_online_icons.webp");
+  expect(entries.length).toBeGreaterThan(0);
+  expect(want.filter(n => !names.includes(n)), "named in scripts/assets.json").toEqual([]);
+  expect(want.filter(n => !fs.existsSync(path.join(ASSETS, n + ".webp"))), "written to assets/").toEqual([]);
+  expect(entries.flatMap(e => e.names.filter(Boolean)), "exactly the ten, in reading order").toEqual(want);
+  const sizeOf = n => entries.find(e => e.names.includes(n)).size;
+  expect([sizeOf("menu_online"), ...want.slice(1).map(sizeOf)], "menu size class (28) for the menu icon, the small icon class (34) for the rest").toEqual(["button", ...want.slice(1).map(() => "icon")]);
+  expect(manifest.sources.find(s => s.src === "28_menu_icons.webp").size).toBe("button");
+  expect(manifest.sources.find(s => s.src === "34_small_icons.webp").size).toBe("icon");
+  const dim = async n => { const m = await sharp(path.join(ASSETS, n + ".webp")).metadata(); return [m.width, m.height]; };
+  const [mw, mh] = await dim("menu_online");
+  expect(mw / mh, "both houses, the kids, the heart and the dotted line: a wide picture").toBeGreaterThan(1.4);
+  const [rw, rh] = await dim("ui_reconnect");
+  expect(rw / rh, "the dotted arrow stays with the bars: the picture is as wide as it is high").toBeGreaterThan(0.9);
+  expect(await sharp(path.join(ASSETS, "ui_reconnect.webp")).metadata().then(m => m.hasAlpha), "keyed to transparency").toBe(true);
+});
+
 // SPEC-033 AC 2: the How to play card picture (art/36) is a paper picture cropped above its row of colour swatches
 test("SPEC-033: howto_card is the cropped art/36 on paper (the swatches are cut off) @fast", async () => {
   const s = manifest.sources.find(q => q.src === "36_howto_card.webp");
