@@ -66,7 +66,7 @@ Today, after the last hug on a boss level, Dad becomes kind, walks home, and the
    - a new reward part `rain` (per slot: the coins that player collected) is paid to that player, in the same way as his own stars and hugs;
    - it is **not** scaled by `WIN_SCALE`, not cut by rests, and **never part of the online friends' share** (SPEC-046);
    - local two players: one shared piggy bank as today, with both players' rain coins in the line;
-   - the win screen shows the line "Coin rain +N" with a coin-rain icon (the existing coin sprite with motion lines, or the coin with a small cloud from the effects sheet), between Hugs and the total; zero → no line.
+   - the win screen shows the line "Coin rain +N" with the `ui_coin_rain` icon (SPEC-052; the coin sprite if it is missing), between Hugs and the total; zero → no line.
 
 ### Look and sound
 7. **On screen:**
@@ -74,7 +74,7 @@ Today, after the last hug on a boss level, Dad becomes kind, walks home, and the
    - the coins spin and glint like the bonus stars;
    - the phone camera follows the hero as usual;
    - the HUD shows the player's rain count beside the coin counter;
-   - the `win` jingle plays at the win as today; during the rain the music stays dipped and every pickup plays `coin`;
+   - the `win` jingle plays at the win as today; the rain starts with `coin_rain` (SPEC-052); during the rain the music stays dipped and every pickup plays `coin`;
    - all texts in four languages.
 8. **Pause during the rain:** pause works and freezes the countdown. Leaving the level during the rain counts as the win (as today) plus the coins collected so far.
 
