@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 import { CFG } from "../../src/core/config.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { decide, watched, changedSince, headCoreOf, health } = createRequire(import.meta.url)("../../scripts/release-scope.js");
+const { decide, watched, changedSince, headCoreOf, health, waitForCore } = createRequire(import.meta.url)("../../scripts/release-scope.js");
+const { waitHealth, smoke } = createRequire(import.meta.url)("../../scripts/online-smoke.js");
 const CORE = "0123456789", PROTO = CFG.ONLINE.PROTOCOL;
 const head = { headCore: CORE, headProtocol: PROTO };
 const live = (over = {}) => ({ core: CORE, protocol: PROTO, sha: "a".repeat(40), ...over });
@@ -115,13 +116,13 @@ test("the guard: the site may go live only when the live server runs this commit
   answer = { ok: true, core: CORE, protocol: PROTO, sha: shaC };
   assert.equal((await run("--guard")).status, 0);
   answer = { ok: true, core: "ffffffffff", protocol: PROTO, sha: shaC };
-  const bad = await run("--guard");
+  const bad = await run("--guard", "--wait-ms", "0");
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /runs core ffffffffff but this commit is 0123456789.*server=force/);
+  assert.match(bad.stderr, /still runs core ffffffffff after 0 s but this commit is 0123456789.*server=force/);
   answer = { ok: true, protocol: PROTO };
-  assert.equal((await run("--guard")).status, 1, "an old server with no core");
+  assert.equal((await run("--guard", "--wait-ms", "0")).status, 1, "an old server with no core");
   answer = null;
-  assert.equal((await run("--guard")).status, 1, "no answer");
+  assert.equal((await run("--guard", "--wait-ms", "0")).status, 1, "no answer");
 });
 
 test("health(): a good answer is read, a bad one is null", async () => {
@@ -130,4 +131,60 @@ test("health(): a good answer is read, a bad one is null", async () => {
   assert.deepEqual(await health("x", fake({ ok: true, protocol: 1 })), { core: null, protocol: 1, sha: null });
   assert.equal(await health("x", fake({ ok: false })), null);
   assert.equal(await health("x", async () => { throw new Error("down"); }), null);
+});
+
+// ---------- polling: a new Worker version needs seconds to reach every location ----------
+// (the delay is injected: no test waits for real)
+const noWait = () => { const t = { slept: [] }; t.sleep = async ms => { t.slept.push(ms); }; return t; };
+const fakeFetch = answers => { let i = 0; const f = async () => { const a = answers[Math.min(i++, answers.length - 1)]; if (a instanceof Error) throw a; return { ok: a.ok !== false, status: a.ok === false ? 500 : 200, json: async () => a }; }; f.calls = () => i; return f; };
+
+test("waitHealth (the smoke): asks every 5 s until /health says the commit and the core — the old server's first answers do not fail it", async () => {
+  const t = noWait(), f = fakeFetch([{ ok: true, protocol: PROTO, core: "old", sha: "a" }, { ok: true, protocol: PROTO, core: CORE, sha: "a" }, new Error("a location without it yet"), { ok: true, protocol: PROTO, core: CORE, sha: "new" }]);
+  const r = await waitHealth({ http: "http://x", protocol: PROTO, core: CORE, sha: "new", fetchImpl: f, sleep: t.sleep });
+  assert.equal(r.body.sha, "new");
+  assert.equal(f.calls(), 4, "four asks");
+  assert.deepEqual(t.slept, [5000, 5000, 5000], "five seconds apart");
+});
+
+test("waitHealth: after 60 s of the wrong answer it fails with what the server said and that it waited; waitMs 0 asks once", async () => {
+  const t = noWait(), f = fakeFetch([{ ok: true, protocol: PROTO, core: CORE, sha: "old" }]);
+  const r = await waitHealth({ http: "http://x", protocol: PROTO, core: CORE, sha: "new", fetchImpl: f, sleep: t.sleep });
+  assert.match(r.problem, /\/health sha old, expected new \(still so after 60 s: the new server version did not reach this location/);
+  assert.equal(f.calls(), 13, "0, 5, … 60 s: thirteen asks");
+  assert.equal(t.slept.length, 12);
+  const once = fakeFetch([{ ok: true, protocol: PROTO, core: "x" }]);
+  const r0 = await waitHealth({ http: "http://x", core: CORE, waitMs: 0, fetchImpl: once, sleep: t.sleep });
+  assert.deepEqual([once.calls(), r0.problem], [1, `/health core x, this checkout is ${CORE}`]);
+  const down = await waitHealth({ http: "http://x", waitMs: 0, fetchImpl: fakeFetch([new Error("down")]), sleep: t.sleep });
+  assert.match(down.problem, /GET \/health failed: down/);
+  const five = await waitHealth({ http: "http://x", waitMs: 0, fetchImpl: fakeFetch([{ ok: false }]), sleep: t.sleep });
+  assert.match(five.problem, /GET \/health → 500/);
+});
+
+test("smoke: a server that matches only after a few polls goes on to play the room; one that never matches fails at /health", async () => {
+  const f = fakeFetch([{ ok: true, protocol: PROTO, core: "old" }]);
+  const r = await smoke({ url: "ws://127.0.0.1:1/ws", protocol: PROTO, core: CORE, healthWaitMs: 10_000, fetchImpl: f, sleep: async () => {} });
+  assert.equal(r.lines.length, 0);
+  assert.match(r.problems[0], /\/health core old, this checkout is 0123456789 \(still so after 10 s/);
+  assert.equal(f.calls(), 3);
+});
+
+test("waitForCore (the guard): polls until the live core is the commit's; gives up after the wait and says what it saw", async () => {
+  const t = noWait(), seen = [null, { core: "old" }, { core: "old" }, { core: CORE }];
+  let i = 0;
+  const ok = await waitForCore({ url: "u", headCore: CORE, healthImpl: async () => seen[Math.min(i++, seen.length - 1)], sleep: t.sleep });
+  assert.deepEqual([ok.ok, ok.waited, i, t.slept], [true, 15_000, 4, [5000, 5000, 5000]]);
+  const t2 = noWait(), never = await waitForCore({ url: "u", headCore: CORE, healthImpl: async () => ({ core: "old" }), sleep: t2.sleep });
+  assert.deepEqual([never.ok, never.waited, never.prod.core, t2.slept.length], [false, 60_000, "old", 12]);
+  const none = await waitForCore({ url: "u", headCore: CORE, waitMs: 0, healthImpl: async () => null, sleep: noWait().sleep });
+  assert.deepEqual([none.ok, none.prod], [false, null]);
+});
+
+test("the guard command polls: a server that gets the commit's core a moment later passes", async () => {
+  answer = { ok: true, core: "ffffffffff", protocol: PROTO, sha: shaC };
+  const flip = setTimeout(() => { answer = { ok: true, core: CORE, protocol: PROTO, sha: shaC }; }, 600);
+  const r = await run("--guard", "--wait-ms", "5000", "--every-ms", "300");
+  clearTimeout(flip);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /the site may go live/);
 });

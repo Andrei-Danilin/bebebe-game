@@ -171,8 +171,8 @@ test("AC 2: the deploy smoke (scripts/online-smoke.js) plays one short room agai
   const ok = await smoke({ url: staging.ws + "/ws", seconds: 4, protocol: PROTOCOL });
   assert.deepEqual(ok.problems, []);
   assert.match(ok.lines.join("\n"), /\/health ok[\s\S]*room played: 2 kids/);
-  const wrongProtocol = await smoke({ url: staging.ws + "/ws", seconds: 1, protocol: PROTOCOL + 1 });
+  const wrongProtocol = await smoke({ url: staging.ws + "/ws", seconds: 1, protocol: PROTOCOL + 1, healthWaitMs: 0 });
   assert.match(wrongProtocol.problems.join(), /\/health protocol 1, this checkout speaks 2/);
-  const gone = await smoke({ url: "ws://127.0.0.1:1/ws", seconds: 1 });
+  const gone = await smoke({ url: "ws://127.0.0.1:1/ws", seconds: 1, healthWaitMs: 0 });
   assert.match(gone.problems.join(), /GET \/health failed/);
 });

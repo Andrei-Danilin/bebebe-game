@@ -65,7 +65,18 @@ async function health(url, fetchImpl = fetch) {
   return null;
 }
 
-module.exports = { decide, watched, headCoreOf, changedSince, health };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+/** the guard: ask /health every `everyMs` for up to `waitMs` until its core is this commit's (a new Worker version needs seconds to reach every location) → { ok, prod, waited } */
+async function waitForCore({ url, headCore, waitMs = 60_000, everyMs = 5000, healthImpl = health, sleep = pause }) {
+  for (let waited = 0; ; waited += everyMs) {
+    const prod = await healthImpl(url);
+    if (prod && prod.core === headCore) return { ok: true, prod, waited };
+    if (waited + everyMs > waitMs) return { ok: false, prod, waited };
+    await sleep(everyMs);
+  }
+}
+
+module.exports = { decide, watched, headCoreOf, changedSince, health, waitForCore };
 
 if (require.main === module) {
   (async () => {
@@ -74,12 +85,15 @@ if (require.main === module) {
     const { serverUrl } = require("./site-url.js");
     const url = arg("--health-url") || (await serverUrl(env)).replace(/^ws/, "http").replace(/\/ws$/, "") + "/health";
     const { CFG } = await import(pathToFileURL(path.join(ROOT, "src", "core", "config.js")).href);
-    const headCore = headCoreOf(cwd), headProtocol = CFG.ONLINE.PROTOCOL, prod = await health(url);
+    const headCore = headCoreOf(cwd), headProtocol = CFG.ONLINE.PROTOCOL;
     if (process.argv.includes("--guard")) {
-      if (prod && prod.core === headCore) { log(`the live server runs this commit's core (${headCore}): the site may go live`); return; }
-      log(prod ? `the live server runs core ${prod.core ?? "(none)"} but this commit is ${headCore}: the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.` : `the live server did not answer ${url}: the site must not go live before its server.`);
+      // polled: a new Worker version needs seconds to reach every location (--wait-ms / --every-ms shorten it for tests)
+      const g = await waitForCore({ url, headCore, waitMs: Number(arg("--wait-ms") ?? 60_000), everyMs: Number(arg("--every-ms") ?? 5000) });
+      if (g.ok) { log(`the live server runs this commit's core (${headCore}): the site may go live`); return; }
+      log(g.prod ? `the live server still runs core ${g.prod.core ?? "(none)"} after ${Math.round(g.waited / 1000)} s but this commit is ${headCore}: the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.` : `the live server did not answer ${url} (${Math.round(g.waited / 1000)} s): the site must not go live before its server.`);
       process.exit(1);
     }
+    const prod = await health(url);
     const event = arg("--event") || "push", server = arg("--server") || "auto";
     if (!["auto", "skip", "force"].includes(server)) { console.error(`--server is auto, skip or force, not "${server}"`); process.exit(2); }
     const d = decide({ event, server, prod, headCore, headProtocol, changed: prod && prod.sha ? changedSince(cwd, prod.sha) : null });

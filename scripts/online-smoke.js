@@ -12,19 +12,35 @@ const { run } = require("./fake-clients.js");
 
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 
+const pause = ms => new Promise(r => setTimeout(r, ms));
+/**
+ * GET /health until it says what is expected (protocol, core, sha), asking every `everyMs` for up to `waitMs`: a new Worker version needs seconds to reach every location, so the first answer after a
+ * deploy may still be the old server's. → { body } when it matches, else { problem } (the last thing it said). `waitMs: 0` asks once.
+ */
+async function waitHealth({ http, protocol, core, sha, waitMs = 60_000, everyMs = 5000, fetchImpl = fetch, sleep = pause }) {
+  let problem;
+  for (let waited = 0; ; waited += everyMs) {
+    try {
+      const res = await fetchImpl(`${http}/health`);
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || body.ok !== true) problem = `GET /health → ${res.status} ${JSON.stringify(body)}`;
+      else if (protocol !== undefined && body.protocol !== protocol) problem = `/health protocol ${body.protocol}, this checkout speaks ${protocol}`;
+      else if (core !== undefined && body.core !== core) problem = `/health core ${body.core}, this checkout is ${core}`;
+      else if (sha !== undefined && body.sha !== sha) problem = `/health sha ${body.sha}, expected ${sha}`;
+      else return { body };
+    } catch (e) { problem = `GET /health failed: ${e.message}`; }
+    if (waited + everyMs > waitMs) return { problem: waitMs > 0 ? `${problem} (still so after ${Math.round(waited / 1000)} s: the new server version did not reach this location, or the deploy did not take)` : problem };
+    await sleep(everyMs);
+  }
+}
+
 /** → { problems: string[], lines: string[] } */
-async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, sha }) {
+async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause }) {
   const problems = [], lines = [];
   const http = url.replace(/^ws/, "http").replace(/\/ws$/, "");
-  try {
-    const res = await fetch(`${http}/health`);
-    const body = await res.json().catch(() => null);
-    if (!res.ok || !body || body.ok !== true) problems.push(`GET /health → ${res.status} ${JSON.stringify(body)}`);
-    else if (protocol !== undefined && body.protocol !== protocol) problems.push(`/health protocol ${body.protocol}, this checkout speaks ${protocol}`);
-    else if (core !== undefined && body.core !== core) problems.push(`/health core ${body.core}, this checkout is ${core}`);
-    else if (sha !== undefined && body.sha !== sha) problems.push(`/health sha ${body.sha}, expected ${sha}`);
-    else lines.push(`/health ok (protocol ${body.protocol}, core ${body.core}${body.sha ? `, commit ${body.sha.slice(0, 7)}` : ""})`);
-  } catch (e) { problems.push(`GET /health failed: ${e.message}`); }
+  const h = await waitHealth({ http, protocol, core, sha, waitMs: healthWaitMs, everyMs: healthEveryMs, fetchImpl, sleep });
+  if (h.problem) problems.push(h.problem);
+  else lines.push(`/health ok (protocol ${h.body.protocol}, core ${h.body.core}${h.body.sha ? `, commit ${h.body.sha.slice(0, 7)}` : ""})`);
   if (problems.length) return { problems, lines };
   const base = url.replace(/\/ws$/, "");   // fake-clients appends /ws itself
   const r = await run({ rooms, clients, seconds, url: base });
@@ -36,7 +52,7 @@ async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core,
   return { problems, lines };
 }
 
-module.exports = { smoke };
+module.exports = { smoke, waitHealth };
 
 if (require.main === module) {
   (async () => {
