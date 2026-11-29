@@ -368,7 +368,10 @@ async function onlineEmojiLeft(page, mock) {
   await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
   const left = new Set();
   const scan = async (name, fn, want = []) => {
-    for (const t of await drawnTexts(page, fn)) for (const e of t.match(ANY_EMOJI) || []) if (!EMOJI_OK[e]) left.add(`${name}: ${e} in "${t}"`);
+    if (fn) await page.evaluate(fn);
+    await page.waitForFunction(() => { const a = window.__bb.artInfo; return a.pending === 0 && !a.holding; }, null, { timeout: 20_000 });   // the online icons are lazy: in, and the screen drawn with them
+    await frames(page);
+    for (const t of await drawnTexts(page)) for (const e of t.match(ANY_EMOJI) || []) if (!EMOJI_OK[e]) left.add(`${name}: ${e} in "${t}"`);
     const u = await page.evaluate(() => window.__bb.artUse);
     for (const n of want) if (!u[n]) left.add(`${name}: ${n} is not drawn`);
   };
@@ -605,7 +608,7 @@ test("the loading screen shows within 1 s on a cold cache @fast", async ({ page 
 // btnIconGap (0.3) × the button height from the button art's *visible* left edge (the painted sticker, not its transparent margin;
 // homeInfo.buttons[].vis), icon height btnIcon (0.8) × the button height, vertically centred; the label centred in the whole button,
 // or (a long label, after shrinking) shifted right just enough to clear the icon plus btnLabelGap × the height. Every language of I18N
-// (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online on its own sticker), is measured the same way
+// (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online on a code-drawn violet button), is measured the same way
 for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, query: "?phone=1" }],
   ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "" }]]) {
   test.describe(name, () => {
