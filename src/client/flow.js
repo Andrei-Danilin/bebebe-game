@@ -56,8 +56,14 @@ export function setMode(v) {
 export function setLastReward(v) { return (lastReward = v); }
 // a kiss or a kit needs the play screen too (pause: the client does not step the game, and the buttons do nothing)
 export const canKitNow = l => mode === "play" && canUseKit(l);
+// the Little Ones THIS DEVICE plays (SPEC-013 H3): online, his one hero (the view game's slot — the other kids are drawn from the Room); otherwise the first G.players kids. The buttons, badges
+// and hints of the HUD read the kid they are for from here — never littles[0]
+export const myHeroes = () => (ui.onlinePlay && ui.onlineSlot >= 0 && G.littles[ui.onlineSlot] ? [G.littles[ui.onlineSlot]] : G.littles.slice(0, G.players));
+// the charges of the glove a kid holds: online each kid's own count (the Room's, in the snapshot), else the save's
+export const gloveLeft = (l, g) => (ui.onlinePlay ? l.gloveCharges : progress.inv[g]);
 // SPEC-012 AC 3: the 💋 / 🩹 keys and buttons press the player's input slot; the next step fires them (at its start)
-const press = (pi, k) => { const l = G.littles[pi]; if (mode !== "play" || !l || l.kind !== "player") return; (G.inputs[l.slot] || (G.inputs[l.slot] = newInput()))[k] = true; };
+const press = (pi, k) => { if (ui.onlinePress) { if (mode === "play") ui.onlinePress(k); return; } const l = G.littles[pi];   // SPEC-013: online, the Room decides what a press does
+   if (mode !== "play" || !l || l.kind !== "player") return; (G.inputs[l.slot] || (G.inputs[l.slot] = newInput()))[k] = true; };
 export const pressKiss = pi => press(pi, "kiss");
 export const pressKit = pi => press(pi, "kit");
 // ---------- SPEC-012 AC 6 / 6b / 10: the client applies the game's events ----------
@@ -69,22 +75,24 @@ export function syncStock() {
   if (!G || !G.stock || G.tutorialGame) return;
   const s = G.stock, inv = progress.inv;
   s.kisses = inv.kisses; s.kits = inv.rescues; s.gloves.mittens = inv.mittens; s.gloves.mega = inv.mega;
-  for (const l of G.littles) if (l.kind === "player") l.glove = progress.equip[l.id] ?? "none";
+  for (const l of G.littles) if (l.kind === "player") l.glove = progress.equip[ui.onlinePlay ? 0 : l.id] ?? "none";   // online the one hero is slot k but wears HIS glove (equip[0])
 }
 let unlockDue = false;   // a level opened with the last win: the map's `unlock` sound is due (showOpenedWorld)
 const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });
+// the world change a win brings (computeReward's `world`: the level's stars, the next level): into the save, never lowering what is there — the one place a single game and an online result both use
+function applyWorldGain(w) {
+  const wp = progress.worlds[w.name];
+  if (w.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
+  wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);
+  progress.lastWorld = w.name;
+}
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
 // line (each saved, as before); → the reward the win screen shows, or null (a practice game pays nothing)
 function payLevel(result) {
   G.rewardDue = false;
   if (G.tutorialGame) return null;                          // SPEC-029: тренировка не платит и ничего не открывает
   const c = computeReward(progress, result, entitlement());
-  if (c.world) {
-    const wp = progress.worlds[c.world.name];
-    if (c.world.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
-    wp.stars[c.world.n] = c.world.stars; wp.won[c.world.n] = true; wp.unlocked = c.world.unlocked;
-    progress.lastWorld = c.world.name;
-  }
+  if (c.world) applyWorldGain(c.world);
   for (const ln of c.lines) { addCoins(ln.reason, ln.amount); saveProgress(); }
   return c.reward;
 }
@@ -92,7 +100,7 @@ function payLevel(result) {
 // once (quitting mid-level keeps them), the result pays the level and opens the win screen, a practice win goes on with the tutorial
 export function applyGameEvent(e) {
   if (e.type === "coins") { addCoins(e.reason, e.amount, e); saveProgress(); }
-  else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k]--; saveProgress(); }
+  else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
   else if (e.type === "result" && settledGame === G) setMode("win");   // SPEC-025 AC 14b: paid when the app was hidden — not again
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }   // SPEC-047: the stars and coins are counted in sound
   // SPEC-039: a practice win goes on with the tutorial in fx.js (drainEvents → tutorialNext): flow.js does not import tutorial.js
@@ -151,10 +159,11 @@ export function goBack() {
   else if (mode === "story") storyBackKey();
   else if (mode === "scene") sceneSkip();
   else if (mode === "shop") { if (inWardrobe() && ui.wardrobePage === "friends") backToWardrobe(); else closeShop(); }
-  else if (mode === "play") setMode("pause");
+  else if (mode === "play") pauseGame();
   else if (mode === "pause") resumeGame();
   else if (mode === "win" || mode === "lose") toMap();
   else if (mode === "home") { if (ui.homeBack) ui.homeBack(); }   // SPEC-033: "Leave the game?" (back.js)
+  else if (mode === "online") { if (ui.onlineBack) ui.onlineBack(); }   // SPEC-013: the online screens go back one step (ui/online.js)
   else if (mode === "lang") { answerLang(); setMode("home"); }   // SPEC-032: Escape on the language screen keeps English (the default) — answered
 }
 // клиент: награда уровня (payLevel по levelResult) и мир, который она открыла
@@ -184,7 +193,7 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; }
+export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
@@ -222,7 +231,8 @@ export const bannerAlpha = () => !ui.banner ? 0 : clamp(Math.min(ui.banner.t, LO
 export function startGame(n) { ui.warm = null; applyPendingTier(false); leaveLevel(); ui.openedWorld = null; ui.worldBanner = null; endTryOn(); clearEvents(); playWorld(n); setMode("play"); G.rewardDue = true; mapSel = null; showBanner(); camSnap(); }
 // следующий уровень того же мира; после последнего мир пройден — на карту уровней
 // SPEC-025 AC 7d: never past the open level (a stale double tap, a test that set the level) — then the map
-export function nextLevel() { if (G.level >= levelsPerWorld() || G.level + 1 > worldProgress().unlocked) { toMap(); return; } G.level = G.level + 1; withScene(sceneBefore(G.world, G.level), () => startGame(G.players)); }
+export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // SPEC-013: the online result screen goes back to the room
+  if (G.level >= levelsPerWorld() || G.level + 1 > worldProgress().unlocked) { toMap(); return; } G.level = G.level + 1; withScene(sceneBefore(G.world, G.level), () => startGame(G.players)); }
 // ---------- SPEC-017: экраны и переходы между ними ----------
 // home — главный экран; map — карта уровней (levelCard — карточка уровня поверх неё); story — история; shop — магазин с вкладками
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню
@@ -397,6 +407,7 @@ export function resetMenus() {
   storyCh = 0; storyBack = "home"; ui.storyPage = "chapters"; ui.storyScene = null; setTutorial(null); setPracticeStep(0);
 }
 export function toMap() {
+  if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // SPEC-013: the online result screen goes back to the room
   leaveLevel();
   if (endingDue()) { openScene("ending", toMap); return; }   // SPEC-022: сначала финал истории
   const w = ui.openedWorld;                                     // SPEC-030: победа открыла мир — карта переходит в него (selectWorld строит его уровень)
@@ -413,6 +424,7 @@ export const resumeGame = () => { setMode("play"); };
 export const retryLevel = () => startGame(G.players);
 // экран итогов → магазин; «Готово» в магазине ведёт на карту. После победы — уже следующий уровень (как «Дальше»)
 export function shopAfterWin() {
+  if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }
   if (endingDue()) { openScene("ending", shopAfterWin); return; }   // SPEC-022: сначала финал истории
   G.level = clamp(G.level + 1, 1, worldProgress().unlocked); resetWorld(G.players); openShop("map");
 }
@@ -420,3 +432,26 @@ export function shopAfterLose() { resetWorld(G.players); openShop("map"); }
 export const nextLang = () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
 export const toggleSound = () => setSoundSetting("sfx", !ui.sfx);     // SPEC-047 AC 9: the Sounds switch (key M)
 export const toggleMusic = () => setSoundSetting("music", !ui.music);   // the Music switch (key N)
+
+// ---------- SPEC-013 step 5: an online level (online/play.js) ----------
+// pause — or, in an online level, the question whether to leave (the Room does not wait for anyone)
+export function pauseGame() { if (ui.onlinePlay) { if (ui.onlineBack) ui.onlineBack(); return; } setMode("pause"); }
+// the view game of an online level becomes the active game and the play screen opens (nothing of it is paid locally: rewardDue is off)
+export function openOnlineLevel(game) {
+  ui.warm = null; applyPendingTier(false); endTryOn();
+  clearView();
+  ui.acc = CFG.STEP_PHASE * CFG.STEP; ui.tiptoe = [false, false];
+  lastReward = null;
+  useGame(game);
+  game.rewardDue = false;
+  ui.openedWorld = null; ui.worldBanner = null; mapSel = null;
+  setMode("play"); showBanner(); camSnap();
+}
+// the level is over on this screen: the menus' showcase game is back and the online screens show the lobby
+export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("online"); }
+// the result of an online level for this kid (online/sim.js resultOf): the coin lines into his save, and for the owner the world's stars and the next level (m.gain)
+export function applyOnlineResult(m) {
+  if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
+  for (const ln of m.lines || []) { addCoins(ln.reason, ln.amount); saveProgress(); }
+  if (m.owner) noteOpenedWorld(m.reward);
+}

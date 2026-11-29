@@ -94,12 +94,20 @@ test("AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and 
   const dep = read(".github/dependabot.yml");
   for (const eco of ["npm", "github-actions"]) expect(dep).toMatch(new RegExp(`package-ecosystem: "?${eco}"?[\\s\\S]*?interval: "?weekly"?[\\s\\S]*?groups:`));
   expect(dep, "three is bumped only by a spec").toMatch(/ignore:\n\s+- dependency-name: "?three"?/);
+  expect(dep, "SPEC-013: the online Worker's own npm dependency (wrangler) too").toMatch(/package-ecosystem: "?npm"?\s+directory: "?\/online"?[\s\S]*?interval: "?weekly"?/);
+  // SPEC-013 review fix M9: wrangler is installed only in the shards that list a real-Worker test, and the lock file of online/ is cached
+  const wf = read(".github/workflows/tests.yml");
+  expect(wf).toMatch(/grep -Eq '\^online\\?\.spec\\?\.js\$\|against the real Worker'/);
+  expect(wf, "online/package-lock.json is cached").toMatch(/cache-dependency-path: \|\n\s+online\/package-lock\.json\n\s+package-lock\.json/);
+  expect(wf).toMatch(/cache-dependency-path: \|\n\s+package-lock\.json\n\s+online\/package-lock\.json/);
+  expect(read("tests/online.spec.js"), "the describe the workflow greps for").toMatch(/test\.describe\("against the real Worker \(wrangler dev --local\)"/);
+  expect(read("package.json"), "npm run setup installs wrangler too").toMatch(/"setup": "[^"]*npm ci --prefix online/);
   const rs = JSON.parse(read(".github/rulesets/master.json"));
   expect(rs.target).toBe("branch");
   expect(rs.enforcement).toBe("active");
   expect(rs.conditions.ref_name.include).toEqual(["refs/heads/master"]);
   expect(rs.rules.map(r => r.type).sort(), "no force-push, no deletion — and no required checks (the direct merge flow works)").toEqual(["deletion", "non_fast_forward"]);
-  expect((dep.match(/update-types: \["minor", "patch"\]/g) || []).length, "groups take minor + patch; a major comes alone").toBe(2);
+  expect((dep.match(/update-types: \["minor", "patch"\]/g) || []).length, "groups take minor + patch; a major comes alone").toBe(3);   // the root npm, /online npm and the actions
   const tags = JSON.parse(read(".github/rulesets/tags.json"));
   expect([tags.target, tags.enforcement, tags.conditions.ref_name.include]).toEqual(["tag", "active", ["refs/tags/v*"]]);
   expect(tags.rules.map(r => r.type).sort(), "release tags: no deletion, no move").toEqual(["deletion", "non_fast_forward", "update"]);

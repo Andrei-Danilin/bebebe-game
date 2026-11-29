@@ -65,7 +65,8 @@ test("three.js comes from the import map only", { tag: "@fast" }, () => {
   const code = [["index.html", html.replace(maps[0][0], "")], ...srcFiles(path.join(ROOT, "src")).map(f => [path.relative(ROOT, f), fs.readFileSync(f, "utf8")])];
   const bad = [];
   for (const [name, text] of code) {
-    if (/\bhttps?:\/\/(?!localhost|127\.0\.0\.1)/.test(text)) bad.push(`${name}: names a remote URL`);   // SPEC-025: no CDN, no other host
+    // SPEC-025: no CDN, no other host (SPEC-013: except the game's own Pages origin, a whole string in CFG.ONLINE.ORIGINS)
+    if (/\bhttps?:\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io")/.test(text)) bad.push(`${name}: names a remote URL`);
     for (const m of text.matchAll(/\bfrom\s+["']([^"']+)["']/g)) if (/^https?:/.test(m[1]) || /(^|\/)three(\.module)?\.js$/.test(m[1])) bad.push(`${name}: imports ${m[1]}`);
   }
   expect(bad).toEqual([]);
@@ -351,6 +352,25 @@ test("core tests run in Node on every Tests run", { tag: "@fast" }, () => {
   expect(files).toEqual(expect.arrayContaining(["inputs.test.mjs", "instances.test.mjs", "practice.test.mjs", "result.test.mjs", "run.test.mjs"]));
 });
 
+// SPEC-013 AC 1 / 17: the online rooms server (online/, wrangler only there) is tested in plain Node on every Tests run: `npm run test:online` runs
+// tests/online/*.test.mjs (Playwright never loads them), the `online` job installs wrangler from online/ alone, and the root package.json stays free of it
+test("online tests run in Node on every Tests run", { tag: "@fast" }, () => {
+  const root = JSON.parse(readRoot("package.json"));
+  expect(root.scripts["test:online"]).toBe("node --test --test-concurrency=1 \"tests/online/*.test.mjs\"");
+  expect(root.scripts["online:dev"]).toBe("npm --prefix online run dev");
+  expect(readRoot(".github/workflows/tests.yml"), "an online job installs online/ and runs npm run test:online").toMatch(/\n {2}online:\n[\s\S]*?npm ci --prefix online[\s\S]*?run: npm run test:online/);
+  const online = JSON.parse(readRoot("online/package.json"));
+  expect(Object.keys(online.devDependencies), "wrangler is the only dependency of online/").toEqual(["wrangler"]);
+  expect(online.devDependencies.wrangler, "wrangler is pinned to an exact 4.x").toMatch(/^4\.\d+\.\d+$/);
+  expect(online.scripts.dev).toBe("wrangler dev --local --port 8787 --var DEV:1");   // (DEV:1: a local server needs no IP_SALT secret; a deployed one without it answers 500)
+  expect(Object.keys({ ...root.dependencies, ...root.devDependencies }), "no wrangler in the root package.json").not.toContain("wrangler");
+  const toml = readRoot("online/wrangler.toml");
+  expect(toml).toMatch(/main = "src\/worker\.js"/);
+  expect(toml).toMatch(/new_sqlite_classes = \["Room", "Limiter"\]/);
+  expect(toml, "no Cloudflare account id in the repo").not.toMatch(/account_id/);
+  expect(readRoot(".gitignore")).toMatch(/online\/node_modules\//);
+});
+
 // SPEC-012 AC 1c: the core never reads or writes the client's screen — no `mode` identifier in src/core/ (code, not comments or
 // texts); the game has its own phase G.phase ("play" | "hugEnd" | "kindWalk" | "won"), set only by the core
 test("no `mode` identifier in src/core/", { tag: "@fast" }, () => {
@@ -427,7 +447,7 @@ test("no `L()` / `I18N` use in src/core/", { tag: "@fast" }, () => {
 // AC 2c: CFG is split by meaning — src/core/config.js holds the rules, generator and balance, src/client/look.js (LOOK) the look/UI
 // keys; key names did not change. No key in both; no look-named key in the core config except these (each with why); the core
 // never reads a LOOK key.
-const LOOK_NAME = /^(MENU_FPS$|TEXT_MEMO_MAX$|QUALITY$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|LOSE_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$)|_LOOK$/;   // SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
+const LOOK_NAME = /^(ONLINE_UI$|MENU_FPS$|TEXT_MEMO_MAX$|QUALITY$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|LOSE_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$)|_LOOK$/;   // SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
 const CONFIG_LOOK_ALLOW = {
   TUTORIAL_LOOK: "the practice game reads TUTORIAL_LOOK.dadStart (where Dad stands in practice 1): gameplay, so the whole table stays in core config",
   HEAR_LOOK: "a rule, not a look: how many seconds the Big One keeps looking where he heard running feet (hearing.js)"

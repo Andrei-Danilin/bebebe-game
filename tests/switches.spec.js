@@ -61,11 +61,16 @@ test("keys M (sounds) and N (music) toggle the switches on any screen", async ({
 
 // SPEC-048 regression (master's Pages run): a screen waits for its picture (artHolding drops navigation keys), but M / N / L change no screen: they always work
 test("keys M, N and L work while a screen waits for its picture; navigation keys do not", async ({ page }) => {
-  await page.route(/\/assets\/map_bg_[a-z]*\.webp$/, async route => { await new Promise(r => setTimeout(r, 2500)); await route.continue(); });   // the map page arrives late
+  // the map page is asked for at once (the game keeps the current world's page in memory) and its answer is held until the test lets it go: the hold cannot end before the keys are
+  // pressed, however slow the machine is (a fixed delay could run out before openMap on a slow CI runner, and then there was nothing to hold)
+  let release = () => {};
+  const gate = new Promise(r => { release = r; });
+  await page.route(/\/assets\/map_bg_[a-z]*\.webp$/, async route => { await gate; await route.continue(); });
   await openGame(page);
   const wait = await page.evaluate(() => window.__bb.CFG.ART_WAIT);
-  await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 4; window.__bb.openMap(); });
+  await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 30; window.__bb.openMap(); });
   try {
+    await page.waitForFunction(() => window.__bb.artInfo.holding === true, null, { polling: 20, timeout: 15000 });
     expect(await page.evaluate(() => window.__bb.artInfo.holding), "the map is held for its picture").toBe(true);
     await page.keyboard.press("KeyM");
     expect(await settings(page), "M works during the hold").toEqual({ music: true, sfx: false });
@@ -77,7 +82,7 @@ test("keys M, N and L work while a screen waits for its picture; navigation keys
     expect(await page.evaluate(() => window.__bb.artInfo.holding), "still held: no screen changed").toBe(true);
     await page.keyboard.press("Escape");
     expect(await page.evaluate(() => window.__bb.mode), "a navigation key is still dropped by the hold").toBe("map");
-  } finally { await page.evaluate(w => { window.__bb.CFG.ART_WAIT = w; }, wait); }
+  } finally { release(); await page.evaluate(w => { window.__bb.CFG.ART_WAIT = w; }, wait); }
 });
 
 test("an old save with muted: true turns both off; settings, when there, win; unknown settings are kept", async ({ page }) => {

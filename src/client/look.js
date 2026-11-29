@@ -95,6 +95,15 @@ export const LOOK = {
   // (UI px on a computer, CSS px on a phone), the glow ring of the highlighted button (width, colour, corner radius × button height),
   // the smallest font on a computer (× size)
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, size: 30, ring: 5, glow: "#facc15", ringR: 0.4, min: 0.6 },
+  // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
+  // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
+  // высоты под рисунок, радиус); focus — кольцо кнопки, до которой дошли клавишей или геймпадом; toast — сколько секунд видна плашка («Ссылка скопирована»)
+  ONLINE_UI: { colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, btn: 24, phoneBtn: 17, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
+    codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
+    cardMinH: 88, preview: 0.9, focus: "#facc15", focusW: 4, focusR: 0.4, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
+    // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)
+    badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
+    diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11 },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)

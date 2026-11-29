@@ -42,6 +42,8 @@ import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
 import { warmBuild, warmUpload } from "./warm.js";
 import { showDueNote } from "./ui/grownups.js";
+import { hasOnlineLink, initOnline, openOnlineLink, takeOnlineLink } from "./ui/online.js";
+import { onlineFrame, onlineTick } from "./online/play.js";
 import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
@@ -69,6 +71,8 @@ async function boot() {
   if (!isOpenNow(G.world)) { G.world = WORLDS[0]; G.level = worldProgress().unlocked; }   // SPEC-045: a saved last world the purchase closes (a free device): the menu opens on the Park
   try { adoptErrorLog(readErrorLog()); } catch (e) { /* the log never stops the start */ }   // SPEC-039: the stored log joins this run's (was inside loadSave)
   initInput();
+  // SPEC-013: ?lag, ?room=CODE, the Back of the online screens
+  initOnline();
   earlyQuality();                             // SPEC-040 AC 7: the tier the renderer is made with (a pinned or saved one; MSAA is part of it)
   initThree();
   fit();
@@ -125,14 +129,16 @@ function tick(now) {
   artKeep(mapBgArt(G.world)); artSweep(now);   // SPEC-040 AC 1: фон карты текущего мира в памяти; остальные не постоянные картинки уходят, когда их не рисуют
   if (langDue && mode === "home" && !document.getElementById("loading")) { langDue = false; openLangScreen(); }   // SPEC-032: язык — до комикса
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)
+  if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();
+  onlineTick();                             // SPEC-013: the Room says play → the view game of its level; the level over → back (online/play.js)
   syncStock();                              // SPEC-012: the local stock follows the saves (shop, tests)
   if (!inWardrobe() && endTryOn()) redress();   // SPEC-009/017: ушли из вкладки «Гардероб» (друзья — её часть) — примерка кончилась
   pauseForWall();                           // SPEC-038 AC 2: the phone turned upright — the sticks go, a level pauses (turned back: the pause menu, no auto-resume)
   mapTick(dt);
-  if (mode === "play") runFrame(Math.max(0, real));           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
+  if (mode === "play") { if (ui.onlinePlay) onlineFrame(Math.max(0, real)); else runFrame(Math.max(0, real)); }           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
   else { drainEvents(); viewTick(dt); if (inMenus()) ui.menuSpin += dt * 0.8; }   // SPEC-047: no level, no loops   // SPEC-012 AC 1d: the Big One turns in the menus — a view angle, not game state
   audioTick();                               // SPEC-047: the music follows the screen, the loops follow the level (sound.js: the one owner; a failure is logged once, never stops the frame)
   warmBuild();                               // SPEC-040 AC 4: the game and the 3D of the open card's level, a stage a frame (warm.js; it uses the game's rng, so outside the guard)

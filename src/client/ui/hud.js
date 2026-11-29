@@ -1,13 +1,13 @@
 // SPEC-011: the in-game HUD on a computer (drawHUD), the shared HUD texts, the rescue-kit and heard hints, the kiss and kit
 // buttons, the level banner (drawBanner, placePhoneBanner). Client module (moved out of index.html in Phase C).
 
+import { pauseGame } from "../flow.js";
 import { CFG, TAU } from "../../core/config.js";
-import { progress } from "../../core/economy.js";
 import { clamp } from "../../core/util.js";
 import { canAct, inSafe } from "../../core/world.js";
 import { L } from "../../i18n.js";
 import { art, artInset, HEART_ART, ITEM_ART } from "../art.js";
-import { bannerAlpha, canKitNow, pressKiss, pressKit, setMode } from "../flow.js";
+import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pressKiss, pressKit } from "../flow.js";
 import { chipName } from "../devices.js";
 import { LOOK } from "../look.js";
 import { nameOf, typedName } from "../names.js";
@@ -23,7 +23,7 @@ import { drawArtFit, fillT } from "./artdraw.js";
 import { fitText, fmtTime, fz, label, labelFit, lastFit, noteRows, noteText } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, phoneTopBar } from "./layout.js";
 import { G } from "../../core/active.js";
-import { gameInv, gloveOf } from "../../core/rules.js";
+import { gloveOf, invOf } from "../../core/rules.js";
 import { bellPhase } from "../../core/tricks/bell.js";
 import { textW } from "./measure.js";
 
@@ -74,25 +74,27 @@ export function drawHUD(t) {
     label(chipText(l), cx, cy, down ? 11 : zz ? 12 : l.kind === "player" && G.players === 1 ? 8 : 10, chipInk(l));
   });
 
-  const gls = [0, 1].filter(pi => pi < G.players).map(pi => gloveOf(pi)).filter(Boolean);
-  const inv = gameInv(), kinds = [...new Set(gls)], showKiss = !isTouch && inv.kisses > 0, showKit = !isTouch && inv.kits > 0;
+  const mine = myHeroes(), hero = mine[0];
+  const gls = mine.map(l => gloveOf(l.id)).filter(Boolean);
+  const inv = hero ? invOf(hero) : { kisses: 0, kits: 0 }, kinds = [...new Set(gls)], showKiss = !isTouch && inv.kisses > 0, showKit = !isTouch && inv.kits > 0;
   if (kinds.length || showKiss || showKit) {               // сколько сильных обнимашек, поцелуев и спасалок осталось
     const n = kinds.length + (showKiss ? 1 : 0) + (showKit ? 1 : 0);
     rr(10, 48, 20 + n * 70, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
-    kinds.forEach((k, i) => { drawArtFit(ITEM_ART[k], 30 + i * 70, 65, 32) || drawMitten(30 + i * 70, 65, 26, k); label("×" + progress.inv[k], 58 + i * 70, 65, 16, OUT); });
+    kinds.forEach((k, i) => { drawArtFit(ITEM_ART[k], 30 + i * 70, 65, 32) || drawMitten(30 + i * 70, 65, 26, k); label("×" + gloveLeft(hero, k), 58 + i * 70, 65, 16, OUT); });
     if (showKiss) { const i = kinds.length; drawArtFit("item_kiss", 30 + i * 70, 65, 34) || drawKiss(30 + i * 70, 67, 26); label("×" + inv.kisses, 58 + i * 70, 65, 16, OUT); }
     if (showKit) { const i = kinds.length + (showKiss ? 1 : 0); drawArtFit("icon_bandaid", 30 + i * 70, 65, 32) || drawKit(30 + i * 70, 65, 30); label("×" + inv.kits, 58 + i * 70, 65, 16, OUT); }
   }
   // кнопка игрока: 💋, а пока он лежит, хромает домой или отдыхает и спасалки есть — 🩹 на том же месте (SPEC-007)
-  if (isTouch && mode === "play") for (let pi = 0; pi < G.players; pi++) {
-    if (canKitNow(G.littles[pi])) kitButton(pi, t); else if (gameInv().kisses > 0) kissButton(pi);
+  if (isTouch && mode === "play") for (const l of mine) {
+    const pi = l.id;
+    if (canKitNow(l)) kitButton(pi, t); else if (invOf(l).kisses > 0) kissButton(pi);
     tiptoeButton(pi, t);                                   // SPEC-032 AC 1: 👣 рядом
   }
   rr(UW / 2 - 95, 8, 110, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
   label(timerText(), UW / 2 - 40, 25, 14, OUT);
   drawBellHud(UW / 2 - 95, 48, 110, 34, 14, t, 14, 9);                       // SPEC-042: the school bell under the timer
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
-  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { setMode("pause"); }, 16);
+  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16);
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — маленькая «Пропустить» справа от кнопок (обучение целиком; то же есть в паузе)
   if (G.tutorialGame && mode === "play") fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, CFG.TUTORIAL_LOOK.skipW, 34, "⏭ " + L().sceneSkip, LOOK.MENU_LOOK.back, tutorialSkip, 16, 11).id = "tutorial:skip";
@@ -215,7 +217,7 @@ export function kissButton(pi) {
   ctx.restore();
   const br = PHONE ? cpx(15) : 13;
   circle(cx + r * 0.72, cy - r * 0.72, br); fillStroke("#ff4d8d", 2.5);
-  label(String(gameInv().kisses), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  label(String(invOf(l).kisses), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
   ui.buttons.push({ ...rc, act: () => pressKiss(pi), id: "kiss:" + pi });
 }
 // Круглая кнопка 🩹 игрока pi — на месте 💋 (поцелуй лёжа всё равно не бросить); мигает кольцом, сверху — сколько спасалок
@@ -230,7 +232,7 @@ export function kitButton(pi, t) {
   ctx.restore();
   const br = PHONE ? cpx(15) : 13;
   circle(cx + r * 0.72, cy - r * 0.72, br); fillStroke("#16a34a", 2.5);
-  label(String(gameInv().kits), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  label(String(invOf(G.littles[pi]).kits), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
   ui.buttons.push({ ...rc, act: () => pressKit(pi), id: "kit:" + pi });
 }
 // SPEC-032 AC 1: круглая кнопка 👣 игрока pi рядом с 💋 / 🩹 (касания): переключатель «на цыпочках» (придумал Claude: детям проще, чем

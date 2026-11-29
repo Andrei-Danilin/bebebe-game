@@ -2,7 +2,7 @@
 // (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
 
 import { CFG } from "../core/config.js";
-import { backToWardrobe, chooseStop, closeCard, closeTip, okTip, goBack, closeShop, cycleWorld, mapSelN, moveMapSel, nextLang, nextLevel, openMapTab, openStory, openTip, playCard, pressKiss, pressKit, resumeGame, retryLevel, sceneNext, scenePrev, sceneSkip, setMode, setStoryPage, storyBackKey, storyStep, switchShopTab, toggleMusic, toggleSound, toMap, watchChapter } from "./flow.js";
+import { pauseGame, backToWardrobe, chooseStop, closeCard, closeTip, okTip, goBack, closeShop, cycleWorld, mapSelN, moveMapSel, nextLang, nextLevel, openMapTab, openStory, openTip, playCard, pressKiss, pressKit, resumeGame, retryLevel, sceneNext, scenePrev, sceneSkip, setMode, setStoryPage, storyBackKey, storyStep, switchShopTab, toggleMusic, toggleSound, toMap, watchChapter } from "./flow.js";
 import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
@@ -14,6 +14,7 @@ import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { homeActions } from "./ui/home.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
+import { onlineKey, onlinePad } from "./ui/online.js";
 import { cpx } from "./ui/layout.js";
 import { G } from "../core/active.js";
 import { newInput } from "../core/game.js";
@@ -35,6 +36,8 @@ function onKey(code) {
     if (code === "ArrowRight") moveLangSel(1);
     if (code === "ArrowUp" || code === "ArrowDown") moveLangSel(2);
     if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); chooseLang(); }
+  } else if (mode === "online") {                            // SPEC-013: the online screens — arrows move the ring, Enter / Space press it
+    if (onlineKey(code)) tap();
   } else if (mode === "home") {
     const a = homeActions().find(q => q.keys.includes(code));   // SPEC-017: Enter = «Играть», S — история, B — магазин
     if (a) { tap(); a.act(); }
@@ -70,7 +73,7 @@ function onKey(code) {
     if (code === "ArrowRight") switchShopTab(1);
     if (code === "KeyR" && inWardrobe() && ui.wardrobePage === "looks") randomOutfit("p1");
   } else if (mode === "play") {
-    if (code === "KeyP") setMode("pause");
+    if (code === "KeyP") pauseGame();
     const kp = kissKeyPlayer(code);
     if (kp >= 0) pressKiss(kp);
     const rp = kitKeyPlayer(code);
@@ -170,6 +173,8 @@ function onPadButton(b, pad = 0) {
     if (b === 15) moveLangSel(1);
     if (b === 12 || b === 13) moveLangSel(2);
     if (b === 0 || b === 9) { tap(); chooseLang(); }
+  } else if (mode === "online") {                            // SPEC-013: the cross moves the ring, A / Start press it, B goes back
+    if (onlinePad(b)) tap();
   } else if (mode === "home") {
     const a = homeActions().find(q => q.pad.includes(b));   // SPEC-017: A — «Играть», X — история, Y — магазин
     if (a) { tap(); a.act(); }
@@ -215,7 +220,7 @@ function onPadButton(b, pad = 0) {
       if (b === 3 && !PHONE) randomOutfit("p2");   // на телефоне игрока 2 нет
     }
   } else if (mode === "play") {
-    if (b === 9) setMode("pause");
+    if (b === 9) pauseGame();
     if (b === LOOK.PAD_KISS && (G.players === 1 || pad < G.players)) pressKiss(G.players === 1 ? 0 : pad);
     if (b === LOOK.PAD_KIT && (G.players === 1 || pad < G.players)) pressKit(G.players === 1 ? 0 : pad);
   }
@@ -238,8 +243,7 @@ const KEYS_ONE = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowD
 const KEYS_TWO = Object.freeze([{ up: ["KeyW"], down: ["KeyS"], left: ["KeyA"], right: ["KeyD"] }, { up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"] }]);
 const NO_KEYS = Object.freeze({ up: [], down: [], left: [], right: [] });
 const controlsOf = l => l.controls || (G.players === 1 ? (l.id === 0 ? KEYS_ONE : NO_KEYS) : KEYS_TWO[l.id] || NO_KEYS);
-export function deviceInput(l) {
-  const pi = l.id;
+export function deviceInput(l, pi = l.id) {   // SPEC-013: an online hero is player 0 of this device whatever his slot (his controls: l.controls)
   let x = 0, y = 0;
   const c = controlsOf(l), pressed = arr => arr.some(k => keys.has(k));
   x += (pressed(c.right) ? 1 : 0) - (pressed(c.left) ? 1 : 0);

@@ -17,6 +17,7 @@ import { fitButton } from "./buttons.js";
 import { addButton, drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
+import { drawOnline, drawOnlineBadge } from "./online.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
 import { drawLevelCard, drawMap } from "./map.js";
@@ -30,6 +31,7 @@ function drawOverlayPhone() {
   const c = cpx;
   if (mode === "home") drawHome();
   else if (mode === "lang") drawLangScreen();   // SPEC-032
+  else if (mode === "online") drawOnline();   // SPEC-013
   else if (mode === "story") drawStory();
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
@@ -52,6 +54,7 @@ function drawOverlay() {
   if (PHONE) { drawOverlayPhone(); return; }
   if (mode === "home") drawHome();
   else if (mode === "lang") drawLangScreen();   // SPEC-032
+  else if (mode === "online") drawOnline();   // SPEC-013
   else if (mode === "story") drawStory();
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
@@ -89,6 +92,7 @@ export function drawUI(t) {
   ctx.clearRect(0, 0, UW, UH);
   if (!inMenus()) { drawMarkers(t); drawMood(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); } else ui.moodInfo = null;
   if (mode === "play" && ui.banner) drawBanner();
+  if (mode === "play" && ui.onlinePlay) drawOnlineBadge();   // SPEC-013: the ping badge of the online HUD
   drawOverlay();
   if (PHONE && nameInput) {                // телефон: поле ввода следует за своей подписью (клавиатура могла поменять высоту экрана)
     const b = ui.buttons.find(q => q.id === "name:" + nameInput.slot);

@@ -1,0 +1,173 @@
+// SPEC-013 AC 12 / 14 / 15 (client): an online level on this device — ONE kid plays (his hero); everything the Room decides comes from its snapshots.
+// - The view game: the same level the Room built (createGame of the room's world and level: the map, bushes, houses and the world trick's pieces are the same), made the
+//   active game so the 3D, the HUD, the mini-map, the arrows and the phone buttons draw it as in a single game. Only your hero is a "player" there; the other kids and Dad are
+//   drawn from the snapshots (the kind "bot" of a view-game kid is only how he is drawn: his name is his picked name). The client decides nothing: no push, hug, rescue, item or
+//   kiss is computed here (the core's step is never run on the view game).
+// - Your hero: predict.js walks him at once from your controls and reconciles with each snapshot's ackSeq; the controls go out as `input` messages of CFG.ONLINE.INPUT_STEPS steps.
+// - The others, Dad, the kisses and shots: interp.js samples the two snapshots around now − CFG.ONLINE.INTERP_MS.
+// - The events of the snapshots (sounds, pops, bursts…) go through the same effect queue as in a single game (fx.js drainEvents); the economy events (stars picked up, kisses and
+//   kits spent) are applied only for YOUR kid, so each kid pays from his own save as it happens.
+// - The end: the Room's `result` for this kid → his save (the owner: coins, hugs and the world's stars and next level; the others: their own hugs and star coins), the win screen,
+//   "Back to the room". Client module.
+import { G } from "../../core/active.js";
+import { CFG } from "../../core/config.js";
+import { progress } from "../../core/economy.js";
+import { createGame } from "../../core/game.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
+import { canAct } from "../../core/world.js";
+import { frameSteps, vrand } from "../../core/util.js";
+import { BIG_SKINS } from "../../core/wardrobe.js";
+import { bannerTick, burst, drainEvents, hintTick, viewTick } from "../fx.js";
+import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, setMode } from "../flow.js";
+import { deviceInput } from "../input.js";
+import { botOutfit, makeLook } from "../outfits.js";
+import { mode, ui } from "../state.js";
+import { hooks, net, send } from "./net.js";
+import { nameText } from "./lobby.js";
+import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
+import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
+
+// the keys of the hero (the view game's single player: WASD and the arrows; deviceInput reads l.controls first)
+const KEYS = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
+const DAD_SKIN = BIG_SKINS.findIndex(q => q.id === "dad");
+// what the module keeps (a copy of the readable part is in __bb.online.play)
+const play = { active: false, game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0 };
+export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
+  snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
+  hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
+export const onlinePlaying = () => play.active;
+
+// ---------- start and end ----------
+export function startOnlinePlay() {
+  const st = net.state, me = net.slot;
+  if (!st || me < 0) return;
+  const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? s.look : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
+  slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: BIG_SKINS[DAD_SKIN] }));
+  const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true });
+  const hero = game.littles[me];
+  hero.controls = KEYS;
+  st.slots.forEach((s, i) => { game.littles[i].onlineName = s.kind === "human" ? nameText(s.name) : undefined; });
+  Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0 });
+  resetPredict(hero.x, hero.y);
+  resetInterp();
+  hooks.snapshot = onSnapshot;
+  hooks.result = onResult;
+  ui.onlinePlay = true; ui.onlineSlot = me; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
+  ui.onlineDone = backToRoom; ui.onlineStop = endOnlinePlay;
+  openOnlineLevel(game);
+}
+// the level is over for this screen (the result, a lost connection, everybody left): the view game goes, the menus' showcase comes back
+function stopPlay() {
+  play.active = false; play.game = null; play.hero = null; play.pending = null;
+  hooks.snapshot = null; hooks.result = null;
+  ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
+}
+export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
+// "Back to the room" on the result screen
+export function backToRoom() {
+  ui.onlineResult = false; ui.onlineDone = null;
+  stopPlay();
+  closeOnlineLevel();
+}
+// every frame (main.js): the lobby screen turns into the level when the Room says "play", and back when the level is over for another reason than a result
+export function onlineTick() {
+  if (!net.state && !play.active) return;
+  const phase = net.state ? net.state.phase : "lobby";
+  if (net.awaitLobby) { if (phase !== "play") net.awaitLobby = false; else return; }
+  if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
+  else if (play.active && (net.error || net.removed || net.status === "idle" || phase !== "play")) endOnlinePlay();
+}
+
+// ---------- what arrives ----------
+function onSnapshot(m) {
+  if (!play.active) return;
+  pushSnapshot(m, performance.now());
+  play.pending = m; play.latest = m;
+  const mine = "p" + (play.slot + 1), g = play.game;
+  if (!g.fx) return;
+  for (const e of m.events) {
+    if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
+    else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
+    else g.fx.push(e);
+  }
+}
+function onResult(m) {
+  if (!play.active && !ui.onlinePlay) return;
+  stopPlay();
+  net.awaitLobby = true;
+  ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to the room"
+  applyOnlineResult(m);
+  setLastReward(m.reward ?? null);
+  ui.onlineResult = true;
+  setMode("win");
+}
+
+// ---------- the state of the view game from a snapshot ----------
+// the decoders are core/snapshot.js (the Room encodes with the same file); here only what is sampled between two snapshots is blended
+// the others and everything that moves, sampled at now − INTERP_MS
+function applySample(s) {
+  const g = play.game, { a, b, k } = s;
+  g.littles.forEach((l, i) => {
+    const la = a.littles[i], lb = b.littles[i];
+    if (!la || !lb) return;
+    if (i === play.slot) return;                          // your hero is predicted
+    l.x = lerp(la.x, lb.x, k); l.y = lerp(la.y, lb.y, k); l.dir = lerpAngle(la.d, lb.d, k);
+    const n = k < 0.5 ? la : lb;
+    decodeLittle(l, n); l.moving = !!n.mv; l.speedFrac = n.sp; l.walk = lerp(la.w, lb.w, k);
+  });
+  const ba = a.big, bb = b.big, B = g.big;
+  B.x = lerp(ba.x, bb.x, k); B.y = lerp(ba.y, bb.y, k); B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
+  decodeBig(B, k < 0.5 ? ba : bb);
+  const near = k < 0.5 ? a : b;
+  g.items = near.items.map(decodeItem);
+  g.bonusStars = near.stars.map(decodeStar);
+  g.kisses = lerpList(a.kisses, b.kisses, k).map(decodeKiss);
+  g.shots = lerpList(a.shots, b.shots, k).map(decodeShot);
+  decodeHud(g, near.hud);
+  if (g.trick && near.trick) decodeTrick(g.trick, near.trick);
+}
+
+// ---------- the frame ----------
+function readInput() {
+  const hero = play.hero, v = deviceInput(hero, 0);
+  return { mx: v.x, my: v.y, tiptoe: !!(ui.tiptoe[0] || ui.tiptoe[hero.id]) };
+}
+// one game step of this device: the controls (read once per INPUT_STEPS steps and held), the predicted walk, and the message that goes out after the last step of a group
+function clientStep() {
+  const k = predictor.n + 1;
+  if ((k - 1) % CFG.ONLINE.INPUT_STEPS === 0) play.cur = readInput();
+  predictStep(play.game, play.hero, play.cur);
+  if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) {
+    send({ type: "input", seq: predictor.n, mx: play.cur.mx, my: play.cur.my, kiss: play.pk, kit: play.pt, tiptoe: play.cur.tiptoe });
+    play.pk = false; play.pt = false;
+  }
+}
+// one frame of an online level (main.js calls it instead of runFrame): the steps of this device, the newest snapshot (your kid's state, the reconciliation), the sampled rest of
+// the picture, the effects of the snapshots, the view's own timers
+export function onlineFrame(frameTime) {
+  if (!play.active || mode !== "play" || G !== play.game) return;
+  const g = play.game, hero = play.hero, dt = Math.min(0.1, Math.max(0, frameTime));
+  play.frames++;
+  const { n, acc } = frameSteps(ui.acc, frameTime);
+  ui.acc = acc;
+  for (let i = 0; i < n; i++) clientStep();
+  const snap = play.pending;
+  if (snap) {
+    play.pending = null;
+    const me = snap.littles[play.slot];
+    if (me) {
+      decodeLittle(hero, me);
+      if (!canAct(hero)) { hero.dir = me.d; hero.moving = false; hero.speedFrac = 0; }
+      reconcile(g, hero, { x: me.x, y: me.y }, snap.ackSeq);
+    }
+  }
+  const s = sample(performance.now());
+  if (s) applySample(s);
+  const shown = shownPosition(dt);
+  hero.x = shown.x; hero.y = shown.y;
+  g.littles.forEach((l, i) => { if (l.hugAnim > 0 && i !== play.slot && vrand() < dt * 6) burst(g.big.x, g.big.y - 20, "heart", "#ff4d8d", 1); });
+  drainEvents();
+  bannerTick(dt); hintTick(dt); viewTick(dt);
+}
+// the test hook of __bb (sim pages do not run the frame loop): frames of `frameTime` seconds, `count` of them
+export function onlineFrames(frameTime, count) { for (let i = 0; i < count; i++) onlineFrame(frameTime); }

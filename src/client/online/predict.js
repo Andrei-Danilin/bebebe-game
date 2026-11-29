@@ -1,0 +1,62 @@
+// SPEC-013 AC 14 (client): the prediction of your own hero. He walks at once, with the core's own movement code (movePlayer) on the view game of the same level, from
+// your local controls — one step per game step (CFG.STEP), each step numbered (n counts the steps since the level began: it is the `seq` the Room acknowledges).
+// Every snapshot says where the Room has him (x, y) after how many of your steps it played (ackSeq = steps consumed): the client puts him there, replays the steps
+// after that one, and has where he should be now. The difference from where he was drawn (the error) is not jumped over: it is kept as an offset that fades
+// (CFG.ONLINE.CORRECT_RATE per second), and only a difference over CFG.ONLINE.TELEPORT_PX (the Room sent him home, a rescue, the start) is a jump. No drawing here.
+import { CFG } from "../../core/config.js";
+import { movePlayer, withGame } from "../../core/game.js";
+
+const KEEP_STEPS = 600;   // the steps kept for a replay (10 s at 60 steps/s; a snapshot is never that late)
+export const predictor = {
+  n: 0,                                 // the steps taken since the level began
+  log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean }>} */ (new Map()),
+  logic: { x: 0, y: 0 },                // where the replay says he is (the next step starts here)
+  off: { x: 0, y: 0 },                  // what the screen still adds to `logic` (a correction on its way out)
+  error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0   // maxWarm: the largest error after the first 20 snapshots (a second): the start is allowed its settling
+};
+export function resetPredict(x = 0, y = 0) {
+  Object.assign(predictor, { n: 0, error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0 });
+  predictor.log.clear();
+  predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 };
+}
+/** @param {any} game the view game @param {any} hero his Little One @param {{ mx: number, my: number, tiptoe: boolean }} input → the step number just taken */
+export function predictStep(game, hero, input) {
+  hero.x = predictor.logic.x; hero.y = predictor.logic.y;
+  withGame(game, () => movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP));
+  predictor.logic.x = hero.x; predictor.logic.y = hero.y;
+  const n = ++predictor.n;
+  predictor.log.set(n, { mx: input.mx, my: input.my, tiptoe: input.tiptoe });
+  predictor.log.delete(n - KEEP_STEPS);
+  return n;
+}
+/**
+ * A snapshot: put the hero where the Room has him, replay the steps it has not played yet, measure the error against where he was, ease it.
+ * `server` = { x, y } of his Little One in the snapshot, `ack` = its ackSeq. His state (down, resting…) is already on `hero`: a kid who cannot act does not walk in the replay.
+ */
+export function reconcile(game, hero, server, ack) {
+  const before = { x: predictor.logic.x, y: predictor.logic.y };
+  hero.x = server.x; hero.y = server.y;
+  withGame(game, () => {
+    for (let k = ack + 1; k <= predictor.n; k++) {
+      const s = predictor.log.get(k);
+      if (s) movePlayer(hero, { mx: s.mx, my: s.my, kiss: false, kit: false, act: false, tiptoe: s.tiptoe }, undefined, CFG.STEP);
+    }
+  });
+  const after = { x: hero.x, y: hero.y }, dx = before.x - after.x, dy = before.y - after.y, err = Math.hypot(dx, dy);
+  predictor.snaps++;
+  predictor.error = err; predictor.errors += err; predictor.maxError = Math.max(predictor.maxError, err);
+  if (predictor.snaps > 20) predictor.maxWarm = Math.max(predictor.maxWarm, err);
+  predictor.logic = after;
+  // the screen keeps showing where he was: the offset takes the difference; a difference too big to be a correction is a jump (the server moved him)
+  predictor.off.x += dx; predictor.off.y += dy;
+  if (Math.hypot(predictor.off.x, predictor.off.y) > CFG.ONLINE.TELEPORT_PX) { predictor.off = { x: 0, y: 0 }; predictor.jumps++; }
+  return err;
+}
+// every frame: the offset fades; → where the hero is drawn
+export function shownPosition(dt) {
+  const k = Math.exp(-CFG.ONLINE.CORRECT_RATE * dt);
+  predictor.off.x *= k; predictor.off.y *= k;
+  if (Math.abs(predictor.off.x) < 0.01) predictor.off.x = 0;
+  if (Math.abs(predictor.off.y) < 0.01) predictor.off.y = 0;
+  return { x: predictor.logic.x + predictor.off.x, y: predictor.logic.y + predictor.off.y };
+}

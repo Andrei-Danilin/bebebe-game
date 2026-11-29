@@ -13,7 +13,7 @@
 // A resized canvas (fit) or a rebuilt scene (a new look, a restored context) is empty or stale: it gets one world frame whatever the screen.
 // Client module (a leaf: imports nothing).
 
-export const COVERED = Object.freeze(["story", "shop", "scene", "lang"]);   // modes whose page covers the 3D
+export const COVERED = Object.freeze(["story", "shop", "scene", "lang", "online"]);   // modes whose page covers the 3D
 
 // one state per game: when the world was last drawn, and what the last frame saw
 export const newCadence = () => ({ last: -Infinity, kind: "", seq: -1, fit: -1, builds: -1, stale: true });

@@ -36,7 +36,7 @@ import { localBackend, wrapBackend } from "./storage.js";
  * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id (AC 3c)
  * @typedef {{ version: number, progress: Progress,
  *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string }, names: { p1: string, p2: string, big: string, bots: string[] },
- *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number },
+ *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number } },
  *   [field: string]: any }} Save   bebebe-save
  */
 export const SAVE_VERSION = 1;              // the shape of bebebe-save (a schema id, not a tunable number)
@@ -44,7 +44,7 @@ export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-sa
   migration: "bebebe-save-before-migration", reset: "bebebe-save-before-reset", reset2: "bebebe-save-before-reset-2", import: "bebebe-save-before-import", restore: "bebebe-save-before-restore", errors: "bebebe-errors", probe: "bebebe-probe" });
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);
 export const COPY_NAMES = Object.freeze(["backup", "session", "migration", "reset", "reset2", "import", "restore"]);   // backup → session → snapshots (newest first)
-const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "settings", "entitlement"];
+const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "settings", "entitlement", "online"];
 const OWN_LISTS = { hats: HATS, jackets: JACKETS, pants: PANTS, big: BIG_SKINS };
 const WORLD_FIELDS = ["unlocked", "stars", "won"];
 
@@ -69,6 +69,9 @@ let settings = null;
 // SPEC-045 AC 1: the Full game — { value: "full" | "free", source: "beta" | "store" | "test", at } as stored (null: no field = free). A device's purchase like the
 // quality: a code or an import does not carry it, a restore keeps this device's. Written by entitlement.js's setEntitlement only (never for the web beta's open access)
 let entitlementRaw = null;
+// SPEC-013 AC 10: the online part of the save — { name: { adj, animal } } (the picked online name: two indices into I18N.onlineAdj / onlineAnimal; a typed name is never sent). A NEW field
+// (hard rule 7: fields are only added); unknown fields inside it are kept; null: no field. It travels with the save like the names do (a code, a restore, an import)
+let onlineRaw = null;
 let errCache = null;                       // the stored error log (read by loadSave)
 // what the grown-ups page and the tests read: storage failed (noSave), the notes due / shown, the copies stored
 // saveOff (review fix): the probe failed or the stored save could not be read — this session never writes bebebe-save or a copy
@@ -86,7 +89,7 @@ export function fingerprint(t) {
 }
 // the root of a save: a plain object with a whole version ≥ 1 and a progress object (else broken)
 export const validSave = s => plainObj(s) && Number.isInteger(s.version) && s.version >= 1 && plainObj(s.progress);
-const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), settings: plainObj, entitlement: plainObj };
+const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), settings: plainObj, entitlement: plainObj, online: plainObj };
 const navLangs = () => (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]);
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
 function emptyHeld() { return { top: {}, progress: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, outfits: [] }; }
@@ -159,6 +162,7 @@ function saveObject() {
   if (qualityPref !== null) out.quality = qualityPref;
   if (settings !== null) out.settings = { ...settings };
   if (entitlementRaw !== null) out.entitlement = { ...entitlementRaw };
+  if (onlineRaw !== null) out.online = { ...onlineRaw };
   if (future) for (const k of KNOWN_TOP) if (Object.hasOwn(held.top, k)) out[k] = held.top[k];
   return out;
 }
@@ -239,6 +243,7 @@ function useSave(s) {
   // a record that is an object is kept whole (its unknown fields too); anything else of this version (7, "full") is no record — free, and not written back, like a quality that is no tier;
   // a NEWER version's invalid one is held unchanged by holdSave (TOP_VALID)
   entitlementRaw = plainObj(s.entitlement) ? { ...s.entitlement } : null;
+  onlineRaw = plainObj(s.online) ? { ...s.online } : null;   // SPEC-013: kept whole (its unknown fields too); an invalid name inside is read as none (onlineNameField)
   applySettings();
   setProgress(s.progress);
   const o = outfitsFromIds(s.outfits);
@@ -256,6 +261,7 @@ function migrateOld(old, gifts, first = false) {
   qualityPref = null;
   settings = null; applySettings();
   entitlementRaw = null;
+  onlineRaw = null;
   held = emptyHeld();
   setProgress(pv);
   holdProgress(held, pv, false);
@@ -383,6 +389,12 @@ export function setSoundSetting(key, on) {
 // SPEC-045 AC 1: the stored Full-game record (a copy; null: none) and its writer (entitlement.js validates the words)
 export const entitlementField = () => (entitlementRaw ? { ...entitlementRaw } : null);
 export function setEntitlementField(value, source, at) { entitlementRaw = { ...entitlementRaw, value, source, at }; queueSave(); }
+// SPEC-013 AC 10: the picked online name as stored — { adj, animal } with both in 0…NAME_PARTS-1, else null (no field, or a damaged one) — and its writer (lobby.js picks the values)
+export function onlineNameField() {
+  const n = onlineRaw && onlineRaw.name;
+  return plainObj(n) && Number.isInteger(n.adj) && n.adj >= 0 && n.adj < CFG.ONLINE.NAME_PARTS && Number.isInteger(n.animal) && n.animal >= 0 && n.animal < CFG.ONLINE.NAME_PARTS ? { adj: n.adj, animal: n.animal } : null;
+}
+export function setOnlineNameField(adj, animal) { onlineRaw = { ...onlineRaw, name: { adj, animal } }; queueSave(); }
 export function answerLang() { if (langAsked === false) { langAsked = true; queueSave(); } }
 
 // ---------- copies for the grown-ups page (AC 4, 6b) ----------

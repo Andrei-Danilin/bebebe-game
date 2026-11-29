@@ -9,6 +9,9 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- Online rooms on your own computer: up to five kids on separate devices play one level together against Dad, joined by a
+  short room code; empty places are bots, the room creator picks the level and can lock the room or remove a player, and
+  friends get the coins for their own hugs. The public server comes next (SPEC-013).
 - Sound and music: real cartoon sounds for everything that happens, jingles on the result screens, music in the menus and in every world that changes smoothly between screens and is
   quieter during play, Music and Sounds switches on the home screen (also keys `N` / `M` and the grown-ups page), and it all works offline after the first visit (SPEC-047).
 - The game works offline from the very first launch, shows a calm "Oops" card instead of freezing, keeps

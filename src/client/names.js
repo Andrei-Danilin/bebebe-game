@@ -39,7 +39,7 @@ export function setName(slot, text) {
 }
 export const allNames = () => ({ p1: nameFor("p1"), p2: nameFor("p2"), big: nameFor("big"), bots: [1, 2, 3, 4].map(i => nameFor("bot" + i)) });
 const slotOf = l => l.isBig ? "big" : l.kind === "player" && l.id < 2 ? "p" + (l.id + 1) : "bot" + (Math.max(0, l.botIndex) % BOT_SLOTS + 1);
-export const nameOf = l => nameFor(slotOf(l));
+export const nameOf = l => l.onlineName || nameFor(slotOf(l));   // SPEC-013: a kid of an online level has his picked name (online/play.js)
 
 // SPEC-025: the typed names as the save stores them (a copy); no names typed
 export const typedNames = () => ({ ...namesTyped, bots: [...namesTyped.bots] });

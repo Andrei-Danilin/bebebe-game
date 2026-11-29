@@ -30,6 +30,7 @@ A top-down arcade game designed by kids: the **Little Ones** team against the **
   house, use one and you jump up right where you are, with 2 s of protection. Used before the 18 seconds run
   out, it doesn't count as a rest (no coin penalty, the "nobody rested" star stays). Only players use them.
 - 1–2 players + bots (5 Little Ones in total; one player on a phone). Bots mostly rescue fallen friends.
+- **Online rooms** (SPEC-013, works on your own computer for now; the public server comes with SPEC-014): up to 5 kids on separate devices play one level together against Dad. One kid creates a room and reads the 5-letter code aloud, friends tap **Join** and type it, the creator picks the world and level and taps **Start**. Empty places are bots; if somebody's internet drops, a bot plays for them until they are back. No chat, names are picked from a list (🎲 ◀ ▶), and only the creator's progress (stars, new levels) changes; friends get the coins for their own hugs. The creator can lock the room or remove a player; sharing a link is behind the grown-ups question.
 
 ## The story, Dad's anger and the bosses
 
@@ -157,7 +158,7 @@ Menus:
 
 | Screen | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, B — "Leave the game?" | tap the buttons; Android Back — "Leave the game?" |
+| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, B — "Leave the game?" | tap the buttons; Android Back — "Leave the game?" |
 | Level map | `←` / `→` — world (locked worlds are skipped), `↑` / `↓` — pick a stop, `Enter` — its level card, `Esc` — home | D-pad left/right or the shoulder buttons (LB / RB) — world, D-pad up/down — stop, A — card, B — home | tap a tab or a stop; swipe left/right — world |
 | Level card | `Enter` or `1` — one player, `2` — two players, `S` — the world's story chapter, `Esc` — close | A — one player, X — two players, Y — story chapter, B — close | Play (computer: 1 / 2 players), ✕ or a tap outside — close |
 | Story | `←` / `→` — chapter, `V` — watch the chapter's scene again, `Esc` — back | D-pad or shoulders — chapter, X — watch the scene, Y — How to play, B — back | ◀ ▶ or swipe, ▶ on the picture — watch the scene |
@@ -370,6 +371,23 @@ The shell `index.html` and the ES modules of `src/` (no build step):
 `UPGRADES` — upgrade steps and prices, `I18N` — texts, `STORY` — the story chapters,
 `HAIRS` / `HATS` / `JACKETS` / `PANTS` / `BIG_SKINS` — outfits (with `price`), `THEMES` — worlds (places), `LITTLE_SCALE` / `BIG_SCALE` — character size in 3D.
 
+## Online rooms (SPEC-013)
+
+The game talks to a small server (a Cloudflare Worker with Durable Objects, in `online/`). The public server is deployed in SPEC-014; until then you run it on your own computer.
+
+```bash
+npm ci --prefix online     # once (npm run setup does it): wrangler, the tool that runs the server locally — no Cloudflare account needed
+npm run online:dev         # the server on ws://localhost:8787 (wrangler dev --local)
+npm run serve              # the game on http://localhost:8123/
+```
+
+Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in each (or press `O`). On localhost the game uses the local server by default. One window taps **Create room** and reads the code; the other taps **Join** and types it (or opens `http://localhost:8123/?room=CODE`); the creator taps **Start**.
+
+- `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are empty until SPEC-014 and show "not available yet").
+- `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.
+- `npm run test:online` runs the server tests (`tests/online/`, in plain Node against `wrangler dev --local`).
+- `node scripts/fake-clients.js --rooms 2 --clients 3 --seconds 20` plays pretend kids against the running server (messages per second, snapshot sizes, ping; `--url ws://host:port`, `--spread-ips` for a test server). It is the load generator for SPEC-014.
+
 ## Development
 
 Work is spec-driven: Claude (in the claude.ai project "BeBeBe Atrapar") writes a spec with Andrei and the kids
@@ -381,6 +399,8 @@ What changed: [`CHANGELOG.md`](CHANGELOG.md). Releases, version numbers and roll
 npm run setup          # once: Playwright + three.js for the tests, Chromium, Claude Code agents
 npm run test:fast      # the @fast set while working (~1.5 min)
 npm run test:core      # the headless core in plain Node (node --test tests/core/): whole games, determinism (seconds; also a CI job)
+npm run online:dev     # the online rooms server on ws://localhost:8787 (wrangler dev --local; SPEC-013, see "Online rooms")
+npm run test:online    # the online server tests in plain Node (tests/online/, against wrangler dev --local; also a CI job)
 npm run test:stall     # the Dad stall guard: every level × careful + reckless, 120 s game time each; Dad must never stand still (~1.5 min; its own CI job)
 npm run bench:core     # how fast the core steps 100 games side by side (ms per game step; not a test)
 npx playwright test tests/gameplay.spec.js   # one test file (-g "<name>" for one test)

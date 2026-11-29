@@ -21,7 +21,7 @@ export const clearSticks = () => sticks.clear();   // SPEC-038: the fingers are 
 export const activeSticks = () => [0, 1].map(activeStick).filter(Boolean);
 
 // Поле ввода имени: HTML <input> ровно поверх прямоугольника на холсте (rect в логических пикселях)
-export let nameInput = null;   // { el, slot, rect }
+export let nameInput = null;   // { el, slot, rect, done? }
 export function placeNameInput() {
   if (!nameInput) return;
   const k = CSS_W / UW, r = nameInput.rect;
@@ -43,10 +43,31 @@ export function openNameInput(rect, slot) {
   wrap.appendChild(el);
   el.focus(); el.select();
 }
+// SPEC-013 AC 13: the room code is typed in the same overlay (slot "room"): upper-cased and cut to the alphabet as it is typed; done(text, kept) when it closes
+// (Enter / a tap beside the field: kept true; Escape: false). The code has no name: nothing is saved here
+export function openCodeInput(rect, done) {
+  closeNameInput(true);
+  const el = document.createElement("input");
+  el.type = "text"; el.className = "name-input"; el.maxLength = CFG.ONLINE.CODE_LEN; el.value = "";
+  el.setAttribute("enterkeyhint", "go"); el.setAttribute("autocapitalize", "characters"); el.setAttribute("autocomplete", "off"); el.setAttribute("autocorrect", "off"); el.spellcheck = false;
+  el.setAttribute("aria-label", L().roomCode);
+  nameInput = { el, slot: "room", rect, done };
+  placeNameInput();
+  el.addEventListener("input", () => { el.value = Array.from(el.value.toUpperCase()).filter(c => CFG.ONLINE.CODE_ALPHABET.includes(c)).join("").slice(0, CFG.ONLINE.CODE_LEN); });
+  el.addEventListener("keydown", e => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); closeNameInput(true); }
+    else if (e.key === "Escape") { e.preventDefault(); closeNameInput(false); }
+  });
+  el.addEventListener("blur", () => closeNameInput(true));
+  wrap.appendChild(el);
+  el.focus();
+}
 export function closeNameInput(save) {
   if (!nameInput) return;
-  const { el, slot } = nameInput;
+  const { el, slot, done } = nameInput;
   nameInput = null;
+  if (done) { const text = el.value; el.remove(); done(text, save); return; }
   if (save && cleanName(el.value) !== nameFor(slot)) setName(slot, el.value);   // не менял — имя по умолчанию остаётся «языковым»
   el.remove();
 }
