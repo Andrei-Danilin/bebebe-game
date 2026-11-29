@@ -88,7 +88,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 
 ## The release train, the server and the rollback (SPEC-014)
 
-**What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it, build the site, then — only when production does not already run this commit's server code — deploy the
+**What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it (**unless `tested=true`**, SPEC-058: the merge is exactly the tree that the spec branch's full close run tested green — see "CI minutes" below), build the site, then — only when production does not already run this commit's server code — deploy the
 server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL (the menu, **a room created through the Online screen and left again** (SPEC-059: a site whose client cannot reach its server is a red release), a practice level, the offline second load). The smoke plays **8 seconds of a
 room, not a whole level** (a level takes minutes; the Room's end of level is covered by the Node tests). "Does the server need a deploy" is decided from **what production runs**, not from the diff of the last push:
 `scripts/release-scope.js` reads `GET /health` of production — `core` (CORE_BUILD), `protocol`, `sha` (the commit `wrangler deploy --var SERVER_SHA:<sha>` gave it) — and deploys when production is unreachable, runs
@@ -108,8 +108,8 @@ fix forward (a new push) or put the previous server back by hand while the migra
 a migration is between the two versions — then redeploy the previous commit by `gh workflow run release.yml --ref master -f ref=vX.Y.Z -f server=force`). Staging is not user-facing: a red staging run needs no rollback.
 
 **The visibility change (AC 14) has preconditions** (Andrei does it, not a run). On a **private** repository on GitHub Free: (1) the rulesets `master.json` / `tags.json` are **not enforced** (rulesets need a paid plan
-on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: at the current pace the repository
-needs far more, so the cuts below (or a paid plan) come first; (3) Pages cannot serve a private Free repository, so the farewell build must have been live for `FAREWELL_DAYS` (14) before the switch; (4) the secrets
+on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: SPEC-058 made the cuts (about 160 minutes a spec, about 12 specs a month), so the repository fits the limit
+at a steady pace, but re-measure first; (3) Pages cannot serve a private Free repository, so the farewell build must have been live for `FAREWELL_DAYS` (14) before the switch; (4) the secrets
 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` stay; (5) Dependabot and the `gh` flows in CLAUDE.md work the same.
 
 ## The site move and the farewell window (SPEC-014 AC 13 / 14)
@@ -146,17 +146,36 @@ At the pace of that week — a spec a day, several pushes each, red runs include
 are **about 5 specs a month**. The release train adds, per merge to `master`, the `resolve`, `build`, `deploy-site` and `live-smoke` jobs and, when the server changed, `staging` and
 `production`: about 10 to 15 minutes more (estimated from the jobs' steps; the first `release.yml` runs will say).
 
-**Over 1,500 a month, so these cuts are proposed (none is made by SPEC-014):**
+**Over 1,500 a month, so these cuts were proposed by SPEC-014. SPEC-058 (Andrei, 2026-11-29) made 1, 2 and 3, for time as much as for minutes; the repository stays public for now:**
 
-1. **Do not test `master` again.** A merge to `master` runs the whole suite on a tree that the spec branch's last green run already tested (the run templates merge `master` into the
-   branch first, so the merge result is what was tested). `release.yml` could look up a green Tests run of the same tree (`git rev-parse HEAD^{tree}`, `gh run list --workflow tests.yml`)
-   and skip its `test` job; a revert, a rollback and a dispatch keep the full run. About 90 minutes saved per merge: a fifth of a spec's 420 minutes.
-2. **Shards only on the last push of a spec branch.** The other pushes run lint, typecheck, core and online (about 10 minutes: `lint`, `typecheck`, `core`, `online` took 16, 17, 14 and 124 s)
-   and the Playwright shards run when the commit message is `SPEC-NNN: close` or by `workflow_dispatch` (the orchestrator already runs the changed tests locally). 193 runs of 55 minutes
-   would have been about 30 full runs and 160 short ones: roughly 2,700 + 1,600 = 4,300 instead of 10,630.
-3. **Fewer red runs.** 71 of 309 runs were red and billed 4,001 minutes (29 %): the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md are what catches them before a push.
-4. **Make a long job shorter or fewer.** Shards of 9 to 10 minutes: the slowest tests (the real-Worker browser tests, SwiftShader pages) could move to the `master` run only.
+1. **Do not test `master` again — made.** The `resolve` job of `release.yml` runs `scripts/release-tested.js` (output `tested`). `tested=true` only for a push to `master` whose commit has two parents, whose tree
+   equals the second parent's tree (the merge changed nothing compared with the branch head), and whose second parent's **newest full Tests run that checked out exactly that commit** (event `push` or `workflow_dispatch`: the run of a Dependabot pull request tested another tree) is
+   completed and green with a successful `report` job ("merge reports"; a quick run skips that job, so it is passed over; an older green run never outvotes a newer red one). Then the `test` job is skipped ("skipped: tested on the branch") and every job after it accepts exactly that skip; a `test` job that failed or was
+   cancelled still stops every deploy. A revert pushed to `master`, a Dependabot `deps:` merge, a dispatch or rollback, a `master` that moved between the close push and the merge, and any `gh` or API error
+   give `tested=false` and the full run as before. About 90 minutes and 10–15 minutes of waiting saved per merge.
+2. **Shards once per spec — made, by the content of the tree, not by the commit message.** The first job of `tests.yml`, `plan` (`scripts/ci-plan.js`), says quick or full. A push of a spec branch is
+   **quick** — `lint`, `typecheck`, `core`, `online` and `stall` run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 8 to 10 billable
+   minutes. It is **full** when the spec is closed in the tree (no `specs/SPEC-NNN-*.md` and one in `specs/_archive/`: what `SPEC-NNN: close` makes, still true after the merge of `master` that follows it), the
+   last commit of the push has `[full ci]`, the event is not a push (Dependabot, `workflow_dispatch`, called from `release.yml`), or the script cannot decide (it fails to full). So the close push is the merge gate.
+3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests + `npm run checks`: module hashes, the shard plan and the numbers section, about a minute) before **every** push (the `lint` job runs `checks` too, so a quick run catches them); the merge gate is `node scripts/release-tested.js --commit <sha>` (green AND full); the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
+4. **Not done: move the slowest browser tests to the `master` run.** With cut 1 `master` usually does not run the suite at all, so those tests would never run.
 5. Not a CI change: keep the repository public (nothing is billed), or GitHub Pro / Team for more minutes. SPEC-014 AC 14 leaves visibility to Andrei.
 
-With 1 and 2 together a spec costs about 6 × 12 (short pushes) + 90 (the last push) + 12 (the merge's train) ≈ **175 minutes**: about **11 specs a month** inside 2,000.
-Re-measure with `node scripts/ci-minutes.js --days 14` after the first weeks on `release.yml`.
+**Tried and dropped (SPEC-058 AC 11): the shards in the Playwright container image.** The `test` job was run in `mcr.microsoft.com/playwright:v1.65.1-noble` (pinned by digest, the default sans checked to be DejaVu
+Sans: it was, and no test changed). Measured on two full runs of the same commit with the same shard plan (average of the 10 shard jobs, start to end):
+
+| Step (average per shard job)                      | Runner, run 46309987549 | Runner, release run 46306966873 | Container, run 46312015053 |
+| ------------------------------------------------- | ----------------------- | ------------------------------- | -------------------------- |
+| apt libraries (`playwright install-deps`)         | 16.7 s                  | 10.8 s                          | none                       |
+| browser cache restore (Chromium itself is cached) | 4.2 s                   | 3.6 s                           | none                       |
+| checkout + setup-node + `npm ci`                  | about 10 s              | about 6.5 s                     | about the same             |
+| the tests of the shard                            | 361 to 858 s            | 403 to 603 s                    |                            |
+| **whole shard job, average**                      | **553.2 s**             | **531 s**                       | **559.7 s**                |
+
+Container shard jobs: 776, 641, 509, 628, 425, 603, 504, 487, 502, 522 s. The image saved the 15 to 21 s of apt and cache restore and spent more than that on pulling its 1 GB (compressed), so the jobs were 6.5 s
+**slower** than the baseline, against the bar of at least 60 s saved. **Decision: dropped**, nothing else changed. The apt step is only 11 to 17 s and the browsers are cached, so there was little to win;
+the apt-hang protection of SPEC-039 (a 4 minute limit and one retry, then the runner's third-party apt sources dropped) stays. The experiment is in git history (`b797091`, reverted).
+
+**A spec now costs** about 6 quick pushes × 10 (60) + the close run (about 90) + the merge's train without tests (about 12) ≈ **160 minutes** (before SPEC-058: about 420), so 2,000 minutes are about **12 specs a month**.
+One `[full ci]` run before the close, allowed once for a spec that changed many screens or shared UI code, adds about 90 (≈ 250). An estimate from the numbers above, not a measurement.
+Re-measure with `node scripts/ci-minutes.js --days 14` after two weeks on the new rules (BACKLOG).

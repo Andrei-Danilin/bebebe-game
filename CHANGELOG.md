@@ -39,6 +39,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Changed
 
+- CI: the full test suite runs once per spec, and a merge is not tested twice (SPEC-058).
 - Small fixes and new pictures: a first-launch tutorial that was left in the middle is offered once more ("Shall we finish learning how to play?"); the game no longer stutters on 59.94 / 60.05 Hz screens; the desktop Back button and Alt+Left no longer reopen the Leave dialog; "… is open!" shows after a quick Retry; new mittens are worn at once; new Skip and Music icons; the level maps show each world's own houses; the smallest checked screen is 640×360 (SPEC-049).
 - The game now runs in fixed 1/60 s steps, so it plays the same on every screen, a slow phone or a fast tablet (SPEC-034).
 - The texts now talk about Dad and the kids: the How to play rules, the lose title ("Dad is still grumpy…") and the

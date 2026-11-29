@@ -59,12 +59,19 @@ jobs:
   # deploys and the live check all use this sha, so a branch or tag that moves mid-run cannot deploy an untested commit.
   # `online`: does the server have to be deployed? Decided from what production RUNS (scripts/release-scope.js reads its /health: core, protocol, the commit it was deployed from),
   # never from the diff of the last push: a red train, a skipped run or a series of pushes must not leave the live site newer than the live server (docs/architecture.md "Deployment")
+  # SPEC-058 AC 5: `tested` — this push merges a branch head whose tree was already tested by a FULL Tests run (scripts/release-tested.js: a push, two parents, the merge's tree = the
+  # second parent's tree, a successful Tests run of that parent whose report job succeeded). Then the `test` job below is skipped and every job after it accepts that skip, nothing else.
+  # It reads the Actions API with the workflow's own token, so this job (only this one) has `actions: read`. Anything else (a revert, a Dependabot merge, a dispatch, an API error) is false.
   resolve:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       online: ${{ steps.scope.outputs.online }}
+      tested: ${{ steps.tested.outputs.tested }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,11 +94,19 @@ jobs:
           EVENT: ${{ github.event_name }}
           SERVER: ${{ inputs.server || 'auto' }}
         run: node scripts/release-scope.js --event "$EVENT" --server "$SERVER" --env prod >> "$GITHUB_OUTPUT"
+      # a rollback ref from before SPEC-058 has no script: the step falls back to tested=false (the full suite)
+      - id: tested
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release-tested.js --event "$EVENT" >> "$GITHUB_OUTPUT" || echo "tested=false" >> "$GITHUB_OUTPUT"
 
-  # SPEC-023: the same sharded test jobs as on spec branches (tests.yml, with its `online` job: the online Node tests incl. wrangler dev), on the resolved commit
+  # SPEC-023: the same sharded test jobs as on spec branches (tests.yml, with its `online` job: the online Node tests incl. wrangler dev), on the resolved commit.
+  # SPEC-058: skipped when `resolve` says tested (this tree was tested by a full run on the branch); the jobs after it accept success, or skipped only on `tested`
   test:
     needs: resolve
-    if: ${{ !inputs.farewell }}
+    if: ${{ !inputs.farewell && needs.resolve.outputs.tested != 'true' }}
     uses: ./.github/workflows/tests.yml
     with:
       ref: ${{ needs.resolve.outputs.sha }}
@@ -124,7 +139,7 @@ jobs:
   # the real Worker under wrangler dev --local), so staging waits for them. Smoke = /health + one short room played by scripts/fake-clients.js.
   staging:
     needs: [resolve, test, build]
-    if: ${{ needs.resolve.outputs.online == 'true' }}
+    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -149,7 +164,7 @@ jobs:
   # production only after staging passed its smoke; the same smoke again
   production:
     needs: [resolve, test, build, staging]
-    if: ${{ needs.resolve.outputs.online == 'true' }}
+    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.staging.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -175,7 +190,7 @@ jobs:
   # Runs when the tests and the build are green and the server jobs succeeded or were skipped (not changed): never after a failed or cancelled one.
   deploy-site:
     needs: [resolve, test, build, staging, production]
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.staging.result) && contains(fromJSON('["success","skipped"]'), needs.production.result) }}
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.staging.result) && contains(fromJSON('["success","skipped"]'), needs.production.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -233,6 +248,8 @@ jobs:
   # offline (the service worker). The browser tests of tests.yml never run against the live site.
   live-smoke:
     needs: [resolve, deploy-site]
+    # explicit: a skip up the chain (`test` skipped by tested=true, staging or production skipped on a site-only release) must not skip the smoke silently; only a deployed site is smoked
+    if: ${{ !cancelled() && needs.deploy-site.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

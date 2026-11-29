@@ -31,6 +31,8 @@
     "precache": "node scripts/precache.js",
     "vendor:three": "node scripts/vendor-three.js",
     "typecheck": "node scripts/typecheck.js",
+    "checks": "node scripts/precache.js --check && npm run shards:check && npm run docs:numbers -- --check",
+    "prepush": "npm run lint && npm run typecheck && npm run test:core && npm run checks",
     "format": "node scripts/lint.js --format",
     "release": "node scripts/release.js"
   },

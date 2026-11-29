@@ -4,7 +4,7 @@ Start: `claude --model opus` at the root of bebebe-game, on `master`, clean tree
 
 ---
 
-You run a queue of specs one after another, unattended, under `CLAUDE.md` and `docs/process/orchestration-rules.md` (speed rules: no local whole suite — the Tests workflow on each pushed spec branch gates its merge, the release workflow gates the deploy). Nobody is watching: do not ask questions, do not wait for confirmation.
+You run a queue of specs one after another, unattended, under `CLAUDE.md` and `docs/process/orchestration-rules.md` (speed rules: no local whole suite — `npm run prepush` before every push; intermediate pushes run the quick set, the full Tests run of the close push gates the merge, the release workflow gates the deploy and skips its own test job when the merge is exactly the tested tree: SPEC-058). Nobody is watching: do not ask questions, do not wait for confirmation.
 
 **Queue, in this order:** SPEC-001, SPEC-003, SPEC-004, SPEC-002.
 
