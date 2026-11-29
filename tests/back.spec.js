@@ -334,3 +334,23 @@ test("a closed shop menu or a reset leaves no Leave dialog behind (resetMenus)",
   expect(await dialog(page)).toBe(null);
   expect(errors).toEqual([]);
 });
+
+// SPEC-050 AC 8 (review fix): one generic card cancel (errors.js cardCancel) — Escape presses the way out of the TOP card
+test("Escape closes the top card: a grown-ups card (its ✕), and an Oops card over a Leave dialog does nothing (it has no way out)", async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { window.__bb.mode = "home"; window.__bb.grownUps.open(); });
+  await page.waitForFunction(() => !!window.__bb.grownUps.gate);
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => window.__bb.grownUps.gate), "the parents' gate: Escape is its ✕").toBe(null);
+  // the Leave dialog (its No has the way out), then an Oops card over it (no way out): Escape does not reach the card below
+  await touch(page);
+  await back(page);
+  expect(await dialog(page)).not.toBe(null);
+  await page.evaluate(() => window.__bb.reportError(new Error("review fix")));
+  await page.waitForSelector("#oops");
+  await page.keyboard.press("Escape");
+  expect(await page.evaluate(() => [!!document.getElementById("oops"), !!document.getElementById("leave")]), "both cards stay").toEqual([true, true]);
+  await page.evaluate(() => document.getElementById("oops").remove());
+  await page.keyboard.press("Escape");
+  expect(await dialog(page), "Escape on the Leave dialog alone is its No").toBe(null);
+});

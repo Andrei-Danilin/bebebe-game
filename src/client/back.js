@@ -18,7 +18,7 @@
 //   (nothing steps off: the player is still playing). Sim mode has no history entries and no dialog. Client module.
 
 import { L } from "../i18n.js";
-import { hideCard, showCard } from "./errors.js";
+import { cardCancel, cardOpen, hideCard, showCard } from "./errors.js";
 import { goBack } from "./flow.js";
 import { LOOK } from "./look.js";
 import { isStandalone, simMode } from "./screen.js";
@@ -110,12 +110,9 @@ function onPop() {
   endWait();                                     // a Back while the window was to close: handled as usual, no step-off after it
   if (step.going) { step.going = false; step.off = true; armOnActivation(); return; }   // our own step off the guard: no dialog, no guard
   if (leaving) { leaving = false; try { history.back(); } catch (e) { /* ignore */ } return; }
-  if (leaveOpen()) { stay(); return; }           // a Back with the dialog open is a No
-  const card = document.querySelector(".bb-card");
-  if (card) {                                    // another card is open: its ✕ (or its "No, keep it": data-back) closes it (the Oops card has none and stays)
-    const x = /** @type {HTMLElement | null} */ (card.querySelector("[data-act=close], [data-back]"));
-    if (x) x.click();
-    pushGuard();
+  if (cardOpen()) {                              // a card is open: its way out (the Leave dialog's No, a ✕, "No, keep it" — errors.js cardCancel) closes it; the Oops card has none and stays
+    cardCancel();
+    if (!onGuard) pushGuard();                   // (the Leave dialog's stay() has put the guard back itself)
     return;
   }
   if (mode === "home") { askLeave(); pushGuard(); return; }   // the guard is back at once: a second Back is a No
