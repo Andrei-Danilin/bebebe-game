@@ -87,7 +87,7 @@ const parseToml = text => {
 const TEXT_FILES = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg", ".txt", ".md"];
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; --farewell fails until the farewell build exists", { tag: "@fast" }, () => {
+test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, () => {
   const headers = fs.readFileSync(path.join(out, "_headers"), "utf8");
   for (const p of ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"]) expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: no-cache` || block === `${p}\n  Cache-Control: no-cache\n`), p).toBe(true);
   expect(headers.match(/Cache-Control/g), "only those five").toHaveLength(5);
@@ -99,7 +99,7 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
     const e = buildSite({ out: out2, pages: false, stamp: "abc" });
     expect(e).toEqual(expect.arrayContaining(["_headers", "version.txt"]));
     expect(fs.readFileSync(path.join(out2, "version.txt"), "utf8")).toBe("abc\n");
-    expect(() => buildSite({ out: out2, farewell: true }), "the farewell build is step B").toThrow(/--farewell is not built yet/);
+    expect(() => buildSite({ out: out2, farewell: true }), "a farewell build needs its inputs (tests/move.spec.js builds it)").toThrow(/--farewell needs its inputs/);
     expect(fs.existsSync(path.join(out2, "index.html")), "a refused build changes nothing").toBe(true);
   } finally { fs.rmSync(out2, { recursive: true, force: true }); }
   const cfg = parseToml(fs.readFileSync(path.join(__dirname, "..", "wrangler.site.toml"), "utf8"));

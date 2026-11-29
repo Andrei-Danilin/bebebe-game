@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BeBeBe">
+<meta name="theme-color" content="#faf4e2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>BeBeBe Atrapar</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #faf4e2; overscroll-behavior: none; }
+  body { box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); font-family: system-ui, "Segoe UI", Arial, sans-serif; color: #2f3f8f; -webkit-user-select: none; user-select: none; }
+  main { display: flex; flex-direction: column; gap: 16px; align-items: center; max-width: 80%; padding: 22px 28px; border: 4px solid #3d2b1f; border-radius: 18px; background: #faf4e2; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  h1 { margin: 0; font-size: 28px; font-weight: 800; }
+  button { font: 800 22px system-ui, sans-serif; min-height: 52px; padding: 10px 26px; border: 3px solid #3d2b1f; border-radius: 14px; background: #4ade80; color: #fff; cursor: pointer; }
+  button:focus-visible { outline: 5px solid #2f3f8f; outline-offset: 3px; }
+  p { margin: 0; font-size: 17px; font-weight: 700; }
+  [hidden] { display: none; }
+  @media (max-height: 420px) { main { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 10px 18px; padding: 12px 20px; } img { width: 56px; height: 56px; } h1 { font-size: 22px; } p { flex-basis: 100%; font-size: 15px; } }
+</style>
+</head>
+<body>
+<main>
+  <img src="icons/icon-192.png" alt="">
+  <h1 id="title"></h1>
+  <button id="go" type="button"></button>
+  <p id="hint" hidden></p>
+</main>
+<script>
+  // SPEC-014 AC 13 — the farewell page of the old address. Self-contained: no game module, no import map. It reads this address's saves (the same keys
+  // src/client/save.js writes), packs them like the parents' code (BB1.<base64url of the UTF-8 JSON>.<FNV-1a hex>) into the URL FRAGMENT of the new address
+  // (#move=…: a fragment is never sent to any server) and opens it. Texts, the new address and the size cap are filled in by scripts/farewell.js.
+  (function () {
+    var TEXTS = /*TEXTS*/null, SITE = /*SITE*/"", MOVE_MAX = /*MOVE_MAX*/0;
+    var KEYS = { save: "bebebe-save", copies: ["bebebe-save-backup", "bebebe-save-session", "bebebe-save-before-migration", "bebebe-save-before-reset", "bebebe-save-before-reset-2", "bebebe-save-before-import", "bebebe-save-before-restore"] };
+    var KEPT = ["version", "progress", "outfits", "names", "lang", "settings", "online"];   // what a move carries (a device's own records — quality, entitlement, persist — stay)
+    function read(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function obj(text) { try { var v = JSON.parse(text); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+    function valid(s) { return !!s && Number.isInteger(s.version) && s.version >= 1 && !!s.progress && typeof s.progress === "object" && !Array.isArray(s.progress); }
+    // the save to move: bebebe-save; else the newest valid copy; else the old keys of the first build (progress, names, language)
+    function collect() {
+      var s = obj(read(KEYS.save));
+      if (valid(s)) return s;
+      for (var i = 0; i < KEYS.copies.length; i++) { var c = obj(read(KEYS.copies[i])); if (c && valid(c.save)) return c.save; }
+      var p = obj(read("bebebe-progress"));
+      if (!p) return null;
+      var old = { version: 1, progress: p }, n = obj(read("bebebe-names")), l = read("bebebe-lang");
+      if (n) old.names = n;
+      if (l) old.lang = l;
+      return old;
+    }
+    function fnv(t) { var h = 0x811c9dc5; for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ("00000000" + h.toString(16)).slice(-8); }
+    function b64url(text) {
+      var bytes = new TextEncoder().encode(text), bin = "";
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    // → the code, or null when there is nothing to move or it is over the cap even without the fields a move does not need
+    function pack(s) {
+      if (!s) return null;
+      var json = JSON.stringify(s);
+      if (new TextEncoder().encode(json).length > MOVE_MAX) {
+        var slim = {};
+        KEPT.forEach(function (k) { if (k in s) slim[k] = s[k]; });
+        json = JSON.stringify(slim);
+        if (new TextEncoder().encode(json).length > MOVE_MAX) return null;
+      }
+      return "BB1." + b64url(json) + "." + fnv(json);
+    }
+    function pickLang() {
+      var s = obj(read(KEYS.save)), l = (s && s.lang) || read("bebebe-lang") || (navigator.languages && navigator.languages[0]) || navigator.language || "en";
+      l = String(l).slice(0, 2).toLowerCase();
+      return TEXTS[l] ? l : "en";
+    }
+    var standalone = false;
+    try { standalone = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { /* a plain tab */ }
+    var l = pickLang(), t = TEXTS[l];
+    document.documentElement.lang = l;
+    document.getElementById("title").textContent = t.siteMoved;
+    document.getElementById("go").textContent = t.tapContinue;
+    var hint = document.getElementById("hint");
+    if (standalone) { hint.textContent = t.reinstallHint; hint.hidden = false; }
+    document.getElementById("go").addEventListener("click", function () {
+      var code = null;
+      try { code = pack(collect()); } catch (e) { /* nothing to move */ }
+      location.href = SITE + (code ? "#move=" + code : "");
+    });
+    window.__farewell = { collect: collect, pack: pack, lang: l, standalone: standalone, site: SITE };
+  })();
+</script>
+</body>
+</html>

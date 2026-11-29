@@ -49,6 +49,9 @@ export const I18N = {
     undoReset: "Bring back erased progress", resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Shall we finish learning how to play?", tutorialResumeYes: "Yes!", tutorialResumeLater: "Later",
+    // SPEC-014 AC 13: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
+    siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again",
+    moveTitle: "Which progress do we keep?", keepThis: "Keep this one", useMoved: "Use the moved one",
     win: "YOU WIN!", winSub: "You hugged him lots of times, and he went home!", next: n => `Level ${n} ▶`,
     // SPEC-022: заголовок победы — папа (босс, набранное имя) снова добрый; «Ура!» друзей, пока он идёт домой; имена боссов
     kindAgain: n => `${n} is kind again!`, cheer: "Yay!", whoosh: "WHOOSH!", splash: "SPLASH!", freeze: "Freeze!", bonk: "Bonk!", yum: "Yum!", brr: "Brrr!", whee: "Whee!",
@@ -171,6 +174,8 @@ export const I18N = {
     undoReset: "Recuperar el progreso borrado", resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Registro de errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
+    siteMoved: "¡El juego se mudó!", tapContinue: "Toca para continuar", reinstallHint: "Abre el nuevo enlace y vuelve a agregar el juego a tu pantalla de inicio",
+    moveTitle: "¿Qué progreso guardamos?", keepThis: "Quedarme con este", useMoved: "Usar el que llegó",
     win: "¡GANARON!", winSub: "¡Lo abrazaron muchas veces y se fue a su casa!", next: n => `Nivel ${n} ▶`,
     kindAgain: n => `¡${n} volvió a ser bueno!`, cheer: "¡Bien!", whoosh: "¡FIUUU!", splash: "¡CHAPA!", freeze: "¡Quietos!", bonk: "¡Toc!", yum: "¡Ñam!", brr: "¡Brrr!", whee: "¡Wiii!",
     bossNames: { park: "El jefe del parque", field: "El entrenador", city: "El albañil", school: "El papá más enojado" },
@@ -284,6 +289,8 @@ export const I18N = {
     undoReset: "Recuperar o progresso apagado", resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", errorLog: "Registro de erros", copy: "Copiar", version: "Versão",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Vamos terminar de aprender a jogar?", tutorialResumeYes: "Sim!", tutorialResumeLater: "Depois",
+    siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial",
+    moveTitle: "Qual progresso vamos manter?", keepThis: "Ficar com este", useMoved: "Usar o que veio",
     win: "VOCÊS GANHARAM!", winSub: "Vocês deram muitos abraços nele, e ele foi para casa!", next: n => `Fase ${n} ▶`,
     kindAgain: n => `${n} ficou bonzinho!`, cheer: "Eba!", whoosh: "VUUUSH!", splash: "PLOFT!", freeze: "Parados!", bonk: "Toc!", yum: "Nham!", brr: "Brrr!", whee: "Uhuu!",   // SPEC-028: kindAgain без «de novo» — длинное имя босса не влезало (шрифты CI)
     bossNames: { park: "O chefe do parque", field: "O treinador", city: "O construtor", school: "O papai mais bravo" },
@@ -396,6 +403,8 @@ export const I18N = {
     undoReset: "Вернуть стёртый прогресс", resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", errorLog: "Журнал ошибок", copy: "Копировать", version: "Версия",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Доучимся играть?", tutorialResumeYes: "Да!", tutorialResumeLater: "Потом",
+    siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран",
+    moveTitle: "Какой прогресс оставим?", keepThis: "Оставить этот", useMoved: "Взять перенесённый",
     win: "ПОБЕДА!", winSub: "Его обняли много раз, и он ушёл домой!", next: n => `Уровень ${n} ▶`,
     kindAgain: n => `${n} снова добрый!`, cheer: "Ура!", whoosh: "ВЖУХ!", splash: "ПЛЮХ!", freeze: "Замри!", bonk: "Бом!", yum: "Ням!", brr: "Брр!", whee: "Уиии!",
     bossNames: { park: "Босс парка", field: "Тренер", city: "Строитель", school: "Самый злой папа" },
