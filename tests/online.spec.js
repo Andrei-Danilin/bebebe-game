@@ -174,17 +174,45 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
   });
 
-  test("the live site's server is not set yet: Online says 'not available yet' and connects to nothing", async ({ page }) => {
+  // SPEC-014 AC 3: the site's prod server has an address now; an empty one (what the live site had before SPEC-014) still says 'not available yet' and connects to nothing
+  test("an empty server address: Online says 'not available yet' and connects to nothing", async ({ page }) => {
     const attempts = [];
     page.on("websocket", ws => attempts.push(ws.url()));
     page.on("request", r => { if (/\/rooms$/.test(r.url())) attempts.push(r.url()); });
     await openGame(page, { query: "?server=prod" });
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; });   // (the page is thrown away after the test: nothing to restore)
     await tap(page, "home:online");
     await waitView(page, "error");
     expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
     expect(await hudText(page, "online:error")).toBe("Online play is not available yet");
     await tap(page, "online:back");
     expect(attempts).toEqual([]);
+  });
+
+  // SPEC-014 AC 3: the site uses prod, ?server=staging picks staging, a page on localhost uses the local wrangler; the room link points to the web site (SHARE_BASE) except on localhost
+  test("serverChoice: prod by default, ?server=staging, local on localhost; shareLink uses the site address except on localhost", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    const r = await page.evaluate(async () => {
+      const net = await import("./src/client/online/net.js"), C = window.__bb.CFG.ONLINE;
+      const L = href => { const u = new URL(href); return { protocol: u.protocol, hostname: u.hostname, href: u.href, search: u.search }; };
+      const site = L("https://play.bebebe-atrapar.workers.dev/"), app = L("capacitor://localhost/index.html"), pages = L("https://andrei-danilin.github.io/bebebe-game/?x=1#h"), dev = L("http://localhost:8123/index.html?server=staging&room=OLD");
+      return {
+        site: net.serverChoice("", site), staging: net.serverChoice("?server=staging", site), prod: net.serverChoice("?server=prod", dev), local: net.serverChoice("", dev), app: net.serverChoice("", app),
+        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L("https://play.bebebe-atrapar.workers.dev/?server=staging")),
+        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE
+      };
+    });
+    expect(r.site).toMatchObject({ name: "prod", url: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" });
+    expect(r.staging).toMatchObject({ name: "staging", url: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws" });
+    expect(r.prod.name).toBe("prod");
+    expect(r.local.name).toBe("local");
+    expect(r.app.name, "an installed app uses prod").toBe("prod");
+    expect(r.base).toBe("https://play.bebebe-atrapar.workers.dev/");
+    expect(r.links, "the site, an app and the old Pages address all share the new site's link; localhost keeps its own address").toEqual([
+      "https://play.bebebe-atrapar.workers.dev/?room=K7QX2", "https://play.bebebe-atrapar.workers.dev/?room=K7QX2", "https://play.bebebe-atrapar.workers.dev/?room=K7QX2",
+      "http://localhost:8123/index.html?room=K7QX2&server=staging"]);
+    expect(r.stagingLink, "?server=staging travels with the link").toBe("https://play.bebebe-atrapar.workers.dev/?room=K7QX2&server=staging");
+    expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe("https://andrei-danilin.github.io/bebebe-game/?room=K7QX2");
   });
 
   test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {

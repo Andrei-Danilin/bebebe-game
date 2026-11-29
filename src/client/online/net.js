@@ -198,12 +198,14 @@ export const alphabet = () => CFG.ONLINE.CODE_ALPHABET;
 // what a player typed: upper-cased, the characters outside the alphabet dropped, at most CODE_LEN
 export const cleanCode = s => Array.from(String(s ?? "").toUpperCase()).filter(c => alphabet().includes(c)).slice(0, CFG.ONLINE.CODE_LEN).join("");
 export const validCode = c => typeof c === "string" && c.length === CFG.ONLINE.CODE_LEN && Array.from(c).every(ch => alphabet().includes(ch));
-// the room has a link a grown-up can share (the page's own address with ?room=CODE)
-export function shareLink(code = net.code) {
-  const u = new URL(location.href);
+// the room has a link a grown-up can share: the site's address (CFG.ONLINE.SHARE_BASE, SPEC-014) with ?room=CODE — also from an installed app, so the link opens the web
+// game. A page on localhost over http (development, the tests) and a missing SHARE_BASE use the page's own address. `loc` / `base`: the page's location and the site address
+export function shareLink(code = net.code, loc = location, base = CFG.ONLINE.SHARE_BASE) {
+  const own = loc.protocol === "http:" && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1");
+  const u = new URL(base && !own ? base : loc.href);
   u.search = ""; u.hash = "";
   u.searchParams.set("room", code);
-  const srv = new URLSearchParams(location.search).get("server");
+  const srv = new URLSearchParams(loc.search).get("server");
   if (srv) u.searchParams.set("server", srv);
   return u.toString();
 }

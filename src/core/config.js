@@ -234,11 +234,13 @@ export const CFG = {
   // знаков: I, L, O, 0, 1); MAX_LITTLES — детей в комнате; SNAP_HZ — снимков игры в секунду, INTERP_MS — на сколько мс позади рисуются чужие; MAX_MSG — байт в сообщении,
   // MAX_MSG_RATE — сообщений в секунду, больше — сокет закрывается; REJOIN_TIME — сек, пока место ждёт вернувшегося по токену; EMPTY_ROOM_TTL / IDLE_ROOM_TTL — сек до
   // закрытия комнаты без людей / лобби без действий; ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN — комнат и входов в минуту с одного адреса; SLOW_STEP_MS — шаг игры дольше этого (мс) считается в метрике; NAME_PARTS — сколько слов в каждом из двух списков имён (прилагательные и животные: I18N.onlineAdj / onlineAnimal); INPUT_STEPS — шагов игры в одном сообщении input; TELEPORT_PX — поправка своего героя больше этого — прыжок (сервер переставил его: спасение, старт), меньше — гасится плавно со скоростью CORRECT_RATE (1/сек); ORIGINS — откуда сервер
-  // принимает запросы (* вместо порта — любой); SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
+  // принимает запросы всегда (* вместо порта — любой; SPEC-014: общий список — сайты игры и приложения; localhost добавляют среды dev и staging в ORIGINS_EXTRA своего wrangler.toml, prod — ничего);
+  // SERVERS — адреса серверов (?server=local|staging|prod; сайт и приложения — prod); SHARE_BASE — адрес сайта: ссылка на комнату ведёт на него (из приложения тоже; на localhost — на сам localhost)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
     REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250,
-    ORIGINS: ["https://andrei-danilin.github.io", "http://localhost:*", "capacitor://localhost", "https://localhost"],
-    SERVERS: { local: "ws://localhost:8787", staging: "", prod: "" } },
+    ORIGINS: ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "capacitor://localhost", "https://localhost"],
+    SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" },
+    SHARE_BASE: "https://play.bebebe-atrapar.workers.dev/" },
   // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude, проверить с детьми). WORLD_ITEMS_ON 0 — ни в одном мире (игра до SPEC-043);
   // в тренировках их нет всегда. WORLD_ITEM — предмет мира (парк — банан, он и так везде); числа — в WORLD_ITEMS (меняется число — ничего не кэшируется)
   WORLD_ITEMS_ON: 1,         // SPEC-043: 1 — миры спавнят свой предмет (WORLD_ITEM), 0 — как до спеки
