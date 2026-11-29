@@ -4,6 +4,7 @@
 // audio/src/ is Andrei's (the WAV masters live in audio/wav/, gitignored): the pipeline reads audio/src/*.mp3 only, never writes there.
 // Kinds (scripts/audio.json, one entry per file: name, kind, gain in dB for tuning after listening):
 //   sfx    — one-shots: mono; silence under -50 dBFS trimmed (keep 10 ms before, 30 ms after) + 20 ms fade-out; peak -3 dBFS + gain; 96 kbps, 44.1 kHz.
+//            An entry with `limit: true` (SPEC-052: the splash) gets, after the gain, a true-peak limiter at LIMIT.ceiling (-1.3 dBFS: the shipped MP3 stays under -1 dBFS) instead of clipping.
 //   loop   — mono, not trimmed; a 50 ms equal-power crossfade baked from the tail into the head (no click at the seam); peak -3 dBFS + gain; 96 kbps.
 //   jingle — stereo, silence trimmed; longer than AUDIO.JINGLE_MAX is cut with a 0.5 s fade-out; peak -2 dBFS + gain; 112 kbps.
 //   music  — stereo; the ending fade is cut (in the last 20 s, the first point where the 1 s RMS falls 6 dB under the track's median
@@ -41,6 +42,7 @@ const KINDS = {
 const TRIM = { threshold: -50, pre: 0.01, post: 0.03 };           // dBFS, s, s
 const ENDING = { last: 20, win: 1, hop: 0.1, drop: 6 };           // s, s, s, dB: the ending-fade rule
 const LOUD = { I: -18, TP: -1.5, LRA: 20 };                       // LUFS, dBTP, LU (high: so loudnorm stays linear on dynamic tracks)
+const LIMIT = { ceiling: -1.3, look: 0.002, over: 4 };            // dBFS (0.3 under the -1 promised: the MP3 encode overshoots by up to ~0.2 dB), s (lookahead = the smoothing length), oversampling of the true-peak reading
 const WARN = { sfxLen: 2.5, cutMax: 15 };                         // s, s
 
 const lin = d => Math.pow(10, d / 20);
@@ -133,6 +135,47 @@ function normalizePeak(d, peakDb, gainDb = 0) {
   return d;
 }
 
+// The true-peak reading of one channel between frame f and f+1: the largest of the two samples and the interpolated points between them (cubic, 4x oversampling).
+function truePeakAt(d, ch, c, f, frames) {
+  const g = i => (i < 0 || i >= frames ? 0 : d[i * ch + c]);
+  const p0 = g(f - 1), p1 = g(f), p2 = g(f + 1), p3 = g(f + 2);
+  let m = Math.max(Math.abs(p1), Math.abs(p2));
+  for (let k = 1; k < LIMIT.over; k++) {
+    const t = k / LIMIT.over;
+    const v = 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+    if (Math.abs(v) > m) m = Math.abs(v);
+  }
+  return m;
+}
+
+// A true-peak limiter (SPEC-052 AC 2), offline: every sample (and the points between) is brought to at most `ceilingDb`. The gain each frame wants is
+// min(1, ceiling / true peak); it is held for `look` s ahead (sliding minimum) and then smoothed over `look` s (moving average) — so the gain falls
+// before the peak, never above what the peak needs, and comes back softly. Returns the same array when nothing is over the ceiling (in place otherwise).
+function limitPeak(d, ch, rate, ceilingDb = LIMIT.ceiling, look = LIMIT.look) {
+  const frames = d.length / ch, ceil = lin(ceilingDb), L = Math.max(1, Math.round(look * rate));
+  const want = new Float32Array(frames);
+  let any = false;
+  for (let f = 0; f < frames; f++) {
+    let tp = 0;
+    for (let c = 0; c < ch; c++) tp = Math.max(tp, truePeakAt(d, ch, c, f, frames));
+    want[f] = tp > ceil ? ceil / tp : 1;
+    if (want[f] < 1) any = true;
+  }
+  if (!any) return d;
+  // held[j] = the lowest wanted gain over [j, j + L - 1] (L is small and the sounds are short: no deque needed)
+  const held = new Float32Array(frames);
+  for (let j = 0; j < frames; j++) { let m = 1; for (let k = j; k < Math.min(frames, j + L); k++) if (want[k] < m) m = want[k]; held[j] = m; }
+  // gain[f] = the mean of held over [f - L + 1, f] (before the sound: 1); each of those windows covers f, so none is above what f needs
+  let sum = 0;
+  for (let f = 0; f < frames; f++) {
+    sum += held[f];
+    if (f - L >= 0) sum -= held[f - L];
+    const g = (sum + Math.max(0, L - (f + 1))) / L;
+    for (let c = 0; c < ch; c++) d[f * ch + c] *= g;
+  }
+  return d;
+}
+
 // A loop with no click: the last `xfade` s of the sound are mixed into the first `xfade` s with equal-power curves and dropped
 // from the end. The new last sample is followed by the (mixed) first one = the old sample after it, so the seam is as smooth as the sound.
 function bakeLoop(d, ch, rate, xfade = KINDS.loop.xfade) {
@@ -193,6 +236,7 @@ function processPcm(kind, raw, entry = {}, rate = RATE, jingleMax = AUDIO.JINGLE
     return { data: d, note, removed: e.removed };
   }
   if (K.peak !== undefined) d = normalizePeak(d, K.peak, entry.gain || 0);
+  if (entry.limit) d = limitPeak(d, K.ch, rate);
   return { data: d, note, removed: 0 };
 }
 
@@ -225,6 +269,7 @@ function loadConfig(file = CONFIG) {
   const names = c.sounds.map(s => s.name);
   if (new Set(names).size !== names.length) throw new Error("audio.json: a name is listed twice");
   for (const s of c.sounds) if (!KINDS[s.kind]) throw new Error(`audio.json: ${s.name}: unknown kind "${s.kind}"`);
+  for (const s of c.sounds) if (s.limit !== undefined && ((s.limit !== true && s.limit !== false) || s.kind !== "sfx")) throw new Error(`audio.json: ${s.name}: "limit" is true or false and only for kind "sfx"`);
   return c;
 }
 
@@ -234,6 +279,7 @@ function srcHash(entry, srcDir = SRC_DIR) {
   h.update(fs.readFileSync(path.join(srcDir, entry.name + ".mp3")));
   h.update(NL + stable(entry) + NL + "algo " + ALGO);
   if (entry.kind === "jingle") h.update(NL + "jingle-max " + AUDIO.JINGLE_MAX);
+  if (entry.limit) h.update(NL + "limit " + stable(LIMIT));
   return h.digest("hex").slice(0, 16);
 }
 
@@ -325,10 +371,14 @@ function build({ srcDir = SRC_DIR, outDir = OUT_DIR, config = loadConfig(), forc
     const bytes = fs.statSync(outFile).size, after = stats(decode(outFile, K.ch), K.ch);
     const lufs = K.loud ? measureLoudness(decode(outFile, K.ch), K.ch).I : null;
     if (!fresh && after.peak > -0.1) warnings.push(`${entry.name}: peak ${r1(after.peak)} dBFS after the gain (it may clip)`);
+    if (!fresh && entry.limit && after.peak > LIMIT.ceiling + 0.3) warnings.push(`${entry.name}: peak ${r1(after.peak)} dBFS after the MP3 encode (a limited sound must stay under -1 dBFS: lower LIMIT.ceiling)`);
     if (entry.kind === "sfx" && after.dur > WARN.sfxLen) warnings.push(`${entry.name}: a sound of ${r1(after.dur)} s (longer than ${WARN.sfxLen} s)`);
     if (norm === "dynamic") warnings.push(`${entry.name}: loudnorm had to go dynamic (its peak or loudness range did not allow a plain gain)`);
     rows.push({ name: entry.name, kind: entry.kind, gain: entry.gain || 0, before, after, lufs, bytes, note: fresh ? "" : note, fresh });
-    files.push({ name: entry.name, kind: entry.kind, file, dur: Math.round(after.dur * 1000) / 1000, bytes, loop: entry.kind === "loop", srcHash: hash });
+    // the level report (SPEC-052 AC 2): the shipped file's peak and RMS in dBFS; a limited sound also `rmsPlain` = its RMS made plainly (no gain, no limiter) — "before"
+    const level = { peak: r1(after.peak), rms: r1(after.rms) };
+    if (entry.limit) level.rmsPlain = r1(db(rmsOf(processPcm(entry.kind, raw, {}).data)));
+    files.push({ name: entry.name, kind: entry.kind, file, dur: Math.round(after.dur * 1000) / 1000, bytes, loop: entry.kind === "loop", srcHash: hash, ...level });
   }
   // sounds the config no longer names: their files go (only .mp3 files the pipeline owns)
   const keep = new Set(files.map(f => f.file));
@@ -358,8 +408,8 @@ function report({ rows, warnings, manifest, bad }) {
 
 module.exports = {
   swBlock, swBetween, writeSwBlock, isPrecached, build, report, loadConfig, srcHash, readManifest, checkBudgets, precachedBytes, ffmpegAvailable, ffmpegVersion, decode, encode, measureLoudness,
-  processPcm, trimSilence, fadeOut, cutLong, normalizePeak, bakeLoop, findEndingFade, peakOf, rmsOf, ff, db, lin,
-  KINDS, TRIM, ENDING, LOUD, RATE, ALGO, AUDIO, SRC_DIR, OUT_DIR, CONFIG, ROOT
+  processPcm, limitPeak, trimSilence, fadeOut, cutLong, normalizePeak, bakeLoop, findEndingFade, peakOf, rmsOf, ff, db, lin,
+  KINDS, LIMIT, TRIM, ENDING, LOUD, RATE, ALGO, AUDIO, SRC_DIR, OUT_DIR, CONFIG, ROOT
 };
 
 if (require.main === module) {

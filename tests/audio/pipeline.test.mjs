@@ -26,6 +26,11 @@ function tone(segments, ch = 1) {
 }
 const secs = (d, ch) => d.length / ch / R;
 const peakDb = d => A.db(A.peakOf(d));
+function writeConfig(obj) {
+  const f = path.join(os.tmpdir(), "bb-audio-config-" + process.pid + ".json");
+  fs.writeFileSync(f, JSON.stringify(obj));
+  return f;
+}
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} is not within ${tol} of ${b}`);
 
 test("sfx: silence under -50 dBFS is trimmed (10 ms before, 30 ms after), 20 ms fade-out, peak -3 dBFS, gain added", () => {
@@ -39,6 +44,29 @@ test("sfx: silence under -50 dBFS is trimmed (10 ms before, 30 ms after), 20 ms 
   near(peakDb(A.processPcm("sfx", raw, { gain: -4 }).data), -7, 0.05, "peak + gain -4 dB");
   // a sound with nothing above the threshold is kept as it is (the report shows it)
   assert.equal(A.trimSilence(tone([[0.2, 0.0005, 3000]]), 1, R).length, Math.round(0.2 * R));
+});
+
+// SPEC-052 AC 2: the per-entry option `limit: true` — after the gain a true-peak limiter holds the peak at -1 dBFS instead of letting it clip
+test("sfx limit: gain +4 dB with limit: true holds the peak under -1 dBFS (ceiling -1.3: the MP3 encode overshoots a little) and is louder than the plain -3 dBFS sound; without it the peak sits over 0 dBFS", () => {
+  // a short thin transient on a body: a 5 ms click (amplitude 0.9) over a 0.25 s tone (0.25)
+  const raw = tone([[0.01, 0, 0], [0.005, 0.9, 1800], [0.25, 0.25, 330], [0.01, 0, 0]]);
+  const rmsDb = d => A.db(A.rmsOf(d));
+  const plain = A.processPcm("sfx", raw, {}).data;
+  const loud = A.processPcm("sfx", raw, { gain: 4 }).data;
+  assert.ok(peakDb(loud) > 0.5, "without the limiter the gain pushes the peak over full scale: " + peakDb(loud));
+  const limited = A.processPcm("sfx", raw, { gain: 4, limit: true }).data;
+  assert.ok(peakDb(limited) <= -1.3 + 0.01, "peak " + peakDb(limited));
+  assert.ok(peakDb(limited) >= -1.6, "the limiter does not over-reduce: " + peakDb(limited));
+  assert.ok(rmsDb(limited) - rmsDb(plain) >= 3, `louder by ${rmsDb(limited) - rmsDb(plain)} dB RMS`);
+  assert.equal(limited.length, plain.length, "same length");
+  assert.equal(Math.abs(limited[limited.length - 1]), 0, "still ends in silence");
+  // limit: false (or absent) is the old processing, bit for bit
+  assert.deepEqual(A.processPcm("sfx", raw, { gain: 4, limit: false }).data, loud);
+  // a quiet sound the limiter never touches stays untouched
+  const quiet = A.processPcm("sfx", tone([[0.3, 0.2, 440]]), { limit: true }).data, plain2 = A.processPcm("sfx", tone([[0.3, 0.2, 440]]), {}).data;
+  assert.deepEqual(quiet, plain2);
+  // only sfx has the option
+  assert.throws(() => A.loadConfig(writeConfig({ sounds: [{ name: "x", kind: "loop", gain: 0, limit: true }] })), /limit/);
 });
 
 test("loop: not trimmed; the baked 50 ms crossfade leaves no jump at the seam (and the raw wrap does jump)", () => {
