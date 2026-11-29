@@ -408,7 +408,10 @@ export function resetMenus() {
   storyCh = 0; storyBack = "home"; ui.storyPage = "chapters"; ui.storyScene = null; setTutorial(null); setPracticeStep(0);
 }
 export function toMap() {
-  if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // SPEC-013: the online result screen goes back to the room
+  if (ui.onlineResult) {   // SPEC-013: the online result screen goes back to the room; SPEC-050: with the "started the next level" card up, B / Q / Escape / the system Back (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join)
+    if (ui.onlineNext) ui.onlineNext.leave(); else if (ui.onlineDone) ui.onlineDone();
+    return;
+  }
   leaveLevel();
   if (endingDue()) { openScene("ending", toMap); return; }   // SPEC-022: сначала финал истории
   const w = ui.openedWorld;                                     // SPEC-030: победа открыла мир — карта переходит в него (selectWorld строит его уровень)

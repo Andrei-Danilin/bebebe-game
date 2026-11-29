@@ -767,6 +767,30 @@ test.describe("a friend on the win screen when the host starts the next level", 
     await expect.poll(() => ctl.sent.some(m => m.type === "leave")).toBe(true);
     expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.next, window.__bb.online.status])).toEqual(["home", null, "idle"]);
   });
+  // review fix: the card is answered with the keyboard and the pad too — Enter / Space / A / Start join, Escape / Q / B (and the system Back, which is Escape's goBack) leave
+  for (const [how, press, goes] of [["Enter", { key: "Enter" }, "join"], ["Space", { key: "Space" }, "join"], ["Escape", { key: "Escape" }, "leave"], ["Q", { key: "KeyQ" }, "leave"],
+    ["pad A", { pad: 0 }, "join"], ["pad Start", { pad: 9 }, "join"], ["pad B", { pad: 1 }, "leave"]]) {
+    test(`${how} on the card ${goes}s`, async ({ page }) => {
+      const ctl = await friendOnWin(page);
+      ctl.next();
+      await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+      await frames(page);
+      if (press.key) await page.keyboard.press(press.key);
+      else {
+        const set = k => page.evaluate(n => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === n, value: 0 })) }]; }, k);
+        await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
+        await set(-1); await frames(page);
+        await set(press.pad); await frames(page); await set(-1); await frames(page);
+      }
+      if (goes === "join") {
+        await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 15000 });
+        expect(ctl.sent.some(m => m.type === "leave"), "joined, did not leave").toBe(false);
+      } else {
+        await expect.poll(() => ctl.sent.some(m => m.type === "leave")).toBe(true);
+        expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.next])).toEqual(["home", null]);
+      }
+    });
+  }
   test("the texts in the four languages", async ({ page }) => {
     await openGame(page);
     expect(await page.evaluate(() => ["en", "es", "pt", "ru"].map(l => { const I = window.__bb.I18N[l]; return [I.nextStarted("{name}"), I.joinNow, I.joinIn("{n}")]; }))).toEqual([
