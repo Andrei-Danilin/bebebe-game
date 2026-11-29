@@ -390,13 +390,13 @@ export const LOOK = {
   // Review fixes: DELAY — a sound that starts later than its event (s, by name; the fall comes 0.25 s after the push); OTHER_LOOPS — loops that are not a local player's (Dad's dizzy: × OTHERS);
   // POOL — HTMLAudioElements unlocked in the first gesture and reused for the music (iOS plays only elements a gesture started once); DUCK_IN — s to dip under a jingle; DISPOSE_PAD — s a faded track
   // lives on; XFADE_MIN / XFADE_PAD — the shortest loop crossfade and the pause after it; STANDBY_LAST — s before the end the loop goes on without a loaded standby; ABORT_FADE — s to take a refused loop
-  // crossfade back; BLOCKED_WAIT — s before a refused loop is tried again; DECODED_MAX — the decoded sounds' memory (bytes) must stay under this.
+  // crossfade back; BLOCKED_WAIT — s before a refused loop is tried again; DECODED_MAX — the decoded sounds' memory (bytes) must stay under this (SPEC-052: 14 → 17 MB for the 14 new sounds; 15.8 MB measured).
   AUDIO: { MASTER: 0.8, MUSIC_MENU: 0.7, MUSIC_PLAY: 0.35, MUSIC_PAUSE: 0.25, OTHERS: 0.7, SCREEN_XFADE: 1, LOOP_XFADE: 2, MAX_VOICES: 8, RETRIGGER: 0.05,
     dir: "assets/audio/", GAP: { coin: 0.06 }, LOG_MAX: 50, LOAD_PARALLEL: 4, LOOP_EDGE: 0.001, LOOP_FADE: 0.05, STEAL_FADE: 0.02,
     WIN_COUNT: { start: 0.9, star: 0.45, coin: 0.07, coinMax: 12 },
     JINGLE_DIP: 0.1, JINGLE_BACK: 0.5, LEVEL_RAMP: 0.3, MUSIC_RETRY: 20, CURVE_N: 64,
     DELAY: { fall: 0.25 }, OTHER_LOOPS: ["dizzy"], POOL: 8, DUCK_IN: 0.05, DISPOSE_PAD: 0.1, XFADE_MIN: 0.2, XFADE_PAD: 0.05, STANDBY_LAST: 0.2, ABORT_FADE: 0.1, BLOCKED_WAIT: 1,
-    DECODED_MAX: 14 * 1024 * 1024,
+    DECODED_MAX: 17 * 1024 * 1024,
     JINGLE_MAX: 5, PRECACHE_KINDS: ["sfx", "loop", "jingle"], PRECACHE_MUSIC: ["theme", "story"],
     PRECACHE_MAX: 3.5 * 1024 * 1024, SFX_MAX: 60 * 1024, JINGLE_FILE_MAX: 120 * 1024, MUSIC_MAX: 1.8 * 1024 * 1024, TOTAL_MAX: 13 * 1024 * 1024 },
   TEXT_TEST_SCALE: 1,        // только для тестов: ширина текста надписи уровня и карточек магазина на телефоне × это (шрифты CI и iPhone шире)
