@@ -93,6 +93,13 @@ Everything the store needs besides the app itself:
     - what to tell them to do (play a few levels on different days, try online with someone);
     - the production-access questions Play asks after the test, with draft answers from what was learned.
 
+### Release gate before production
+13. **Before applying for production** (Andrei, 2026-11-29: no public version without a safe, good-quality code):
+    - run the release gate of SPEC-057 (`docs/process/release-gate.md`) again;
+    - plus security-reviewer and code-reviewer passes (Opus) over `android/`, the billing plugin and `billing.js`, the Worker's `/verify` and the ticket, the privacy texts against what the code really does, and the merged Android manifest;
+    - 0 open CRITICAL/HIGH;
+    - the result goes to `docs/reviews/<date>-android-release.md`.
+
 ## Implementation steps
 1. **Andrei:** the decisions above; Play Console account created and verified, with a payments profile; the app created in Play Console (name, default language English, Game, Free with in-app purchases); service account invited with release permissions (with SPEC-055's step); first AAB uploaded by hand to internal testing.
 2. Privacy pages and the in-app section.
