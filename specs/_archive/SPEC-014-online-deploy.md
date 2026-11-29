@@ -1,7 +1,7 @@
 # SPEC-014 — Online server and the site on Cloudflare: staging and prod, one release train, the site move, privacy, load test, costs
 
-Status: ready
-Blocked: needs Andrei's Cloudflare account and an API token as GitHub secrets (step 1 below); the run stops at step 1 and asks if they are missing.
+Status: done (merged by "Merge SPEC-014", see git log)
+Blocked: no (Cloudflare set up by Andrei on 2026-11-29)
 Complexity: L (was M; the site move was added on 2026-11-27)
 Branch: SPEC-014-online-deploy
 Decided by: Andrei (2026-11-26): Cloudflare Durable Objects instead of Azure; start on the Free plan, switch to Workers Paid ($5/month) when the free limits are near. Everything else: Claude (spec author). This replaces the earlier Azure version of SPEC-014.
