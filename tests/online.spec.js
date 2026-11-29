@@ -196,7 +196,7 @@ test.describe("the server is down, not there yet, or too old", () => {
     await tap(page, "online:create");
     await waitView(page, "error");
     expect(await hudText(page, "online:error")).toBe("The game needs an update to play online");
-    expect(mock.sent.find(m => m.http)).toEqual({ http: { entitlement: "full" } });
+    expect(mock.sent.find(m => m.http)).toEqual({ http: { entitlement: "full", share: 50 } });   // (SPEC-046: the creator's saved share goes with the entitlement)
     await tap(page, "online:back");
     // removed: the Room says `removed` after the welcome
     mock.sockets.length = 0;
@@ -443,6 +443,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
+    await tap(page, "online:tab:friends");   // (the room code and Share are on the Friends page)
     await tap(page, "online:share");
     await page.waitForSelector("#gate");
     expect(await online(page).then(o => o.shared), "nothing is shared before the gate").toBeNull();
