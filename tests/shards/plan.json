@@ -2,32 +2,32 @@
  "shards": 10,
  "entries": [
   [
-   ["env.spec.js"],
-   ["fixedstep.spec.js"],
+   ["bosses.spec.js"],
    ["levels.spec.js"],
    ["menus.spec.js"],
-   ["modules.spec.js"],
    ["quality.spec.js"],
-   ["wardrobe.spec.js"]
+   ["saves.spec.js"]
   ],
   [
-   ["entitlement.spec.js"],
+   ["env.spec.js"],
+   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
-   ["worlds.spec.js"]
+   ["invariants.spec.js"],
+   ["names.spec.js"],
+   ["switches.spec.js"]
   ],
   [
    ["assets.spec.js"],
    ["i18n.spec.js"],
-   ["invariants.spec.js"],
    ["music-resilience.spec.js"],
    ["offline.spec.js"],
-   ["switches.spec.js"]
+   ["tooling.spec.js"],
+   ["worlds.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
+   ["entitlement.spec.js"],
    ["lifecycle.spec.js"],
-   ["saves.spec.js"],
    ["smoke.spec.js"],
    ["story.spec.js"]
   ],
@@ -35,7 +35,7 @@
    ["balance.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
-   ["names.spec.js"],
+   ["modules.spec.js"],
    ["noflash.spec.js"],
    ["site.spec.js"]
   ],
@@ -156,7 +156,7 @@
    ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
    ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
    ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"],
-   ["tooling.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
    ["audio.spec.js"],

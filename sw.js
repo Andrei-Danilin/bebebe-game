@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "2ae99bebb9";
+const SRC_HASH = "ad4459e637";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -41,7 +41,7 @@ const PRECACHE_SRC = [
   "./src/client/audio/music.js?v=bdf6f33945", "./src/client/audio/sfx.js?v=6073da3a31",
   "./src/client/back.js?v=3f05cbf3c2", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=78eaed1419",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
-  "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=8e6d77f0ee", "./src/client/fx.js?v=9add21547a",
+  "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=d6ed1c607a", "./src/client/fx.js?v=9add21547a",
   "./src/client/input.js?v=b8a37e43c8", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=4aeea437f3",
   "./src/client/main.js?v=59a01f561c", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
@@ -51,7 +51,7 @@ const PRECACHE_SRC = [
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/save.js?v=791dea8293",
   "./src/client/screen-art.js?v=be6a82eed6", "./src/client/screen.js?v=576f0ce0af",
-  "./src/client/shop.js?v=df2d3c5976", "./src/client/sound.js?v=c303c54cb1", "./src/client/state.js?v=f83d3f82a0",
+  "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1", "./src/client/state.js?v=f83d3f82a0",
   "./src/client/storage.js?v=686b11f06c", "./src/client/three/batch.js?v=72814fddc1",
   "./src/client/three/bosses.js?v=7814dfb8d4", "./src/client/three/camera.js?v=cd37d1af9d",
   "./src/client/three/characters.js?v=cdf38dba20", "./src/client/three/housekit.js?v=c97a1bd9fd",

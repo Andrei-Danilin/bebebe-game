@@ -312,3 +312,25 @@ test("phone 667: lock toasts, the opened banner and the Progress lines fit in ev
   await page.evaluate(() => { const b = window.__bb; b.CFG.TEXT_TEST_SCALE = 1; b.setProgress(null); b.setLang("en"); b.resetMenus(); b.mode = "home"; });
   expect(fails, fails.slice(0, 15).join("\n")).toEqual([]);
 });
+// SPEC-049 AC 6: Retry from the pause while the last level's win is pending pays the win in leaveLevel — and the world it opens keeps its "… is open!"
+// banner for the map (startGame used to clear the pending switch after that payment)
+test("the 'is open' banner survives a quick Retry: a pending win paid by startGame still opens the world", async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, all = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])), out = {};
+    b.setProgress({ worlds: { park: { unlocked: 20, won: { ...all } }, field: { unlocked: 20, won: { ...all } } } });
+    Object.assign(b.progress.worlds.city, { unlocked: 20, won: { ...all } }); delete b.progress.worlds.city.won[20];
+    b.world = "city"; b.level = 20; b.startGame(1);
+    Object.assign(b.stats, { playerHugs: 0, rests: 0, time: 9999, starCoins: 0 });
+    b.game.pendingWin = 5; b.mode = "pause";                     // the last heart is taken, the win is pending, the pause menu is open
+    b.startGame(1);                                             // Retry
+    out.pending = b.openedWorld; out.won = !!b.progress.worlds.city.won[20]; out.mode = b.mode;
+    b.toMap();
+    out.world = b.world; out.banner = b.worldBanner && b.worldBanner.world;
+    b.mode = "home";
+    return out;
+  });
+  expect(r.won, "Retry paid the pending win").toBe(true);
+  expect(r.pending, "the world it opened is still to be shown").toBe("school");
+  expect(r.mode, "the new level is on").toBe("play");
+  expect([r.world, r.banner], "the map goes to the opened world and shows its banner").toEqual(["school", "school"]);
+});
