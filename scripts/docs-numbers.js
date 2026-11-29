@@ -102,12 +102,15 @@ function sourceValue(objText, key) {
 const cell = s => String(s).replace(/\|/g, "\\|");
 
 const lf = s => s.replace(/\r\n/g, "\n");
+// config.js merges the deployment settings of src/core/deploy.js into CFG (`...DEPLOY.ONLINE`, `DEPLOY.MOVE_MAX`): an object literal is evaluated with that table in scope
+const DEPLOY = new Function(fs.readFileSync(path.join(ROOT, "src", "core", "deploy.js"), "utf8").replace("export const DEPLOY =", "const DEPLOY =") + "\nreturn DEPLOY;")();
+const literal = text => new Function("DEPLOY", `return (${text});`)(DEPLOY);
 function rows(src, objects = OBJECTS) {
   src = lf(src);
   const out = [];
   for (const name of objects) for (const part of PARTS[name] || [name]) {
     if (part !== name && !new RegExp(String.raw`(?:^|\n)[ \t]*(?:export\s+)?const ${part}\s*=`).test(src)) continue;
-    const o = readObject(src, part), obj = new Function(`return (${o.text});`)();
+    const o = readObject(src, part), obj = literal(o.text);
     for (const { name: k, at } of o.keys) {
       const desc = Object.getOwnPropertyDescriptor(obj, k);
       let value;
@@ -167,6 +170,6 @@ if (require.main === module) {
 }
 
 // The value of one object of the source (e.g. CFG) — for Node scripts and tests that need the numbers without a browser
-const readValue = (src, name) => new Function(`return (${readObject(lf(src), name).text});`)();
+const readValue = (src, name) => literal(readObject(lf(src), name).text);
 
 module.exports = { render, rows, section, sectionKeys, readValue, source, OBJECTS };

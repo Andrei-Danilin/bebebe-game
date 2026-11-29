@@ -9,6 +9,8 @@
 # METRICS_OPEN = "1" (dev, staging) opens GET /metrics (counts only); in production it is "0" and the route answers only a request with the secret METRICS_KEY in the
 # X-Metrics-Key header (`wrangler secret put METRICS_KEY --env production`; 404 otherwise). SPEC-014 AC 5: the production Worker has Workers Logs OFF; staging has them on without the
 # per-request invocation logs (those hold the URL, and the URL holds the room code). The Worker's own log lines (online/src/log.js) are event names and numbers only.
+# SERVER_SHA (a var the release train gives each deploy: `wrangler deploy --env <name> --var SERVER_SHA:<commit>`) is the commit the server was built from; GET /health says it with the protocol and the core
+# (CORE_BUILD), and scripts/release-scope.js decides from those whether the server must be deployed again. Not set by hand.
 # IP_SALT (a secret, per environment: `wrangler secret put IP_SALT --env <name>`) is never in this file; without it a deployed Worker answers
 # `500 misconfigured` to /rooms and /ws (online/src/worker.js).
 # The top level is the dev server only. Its name is not a deployed Worker: a `wrangler deploy` without --env would create `bebebe-online-dev`

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const cf = createRequire(import.meta.url)("../../scripts/cf-usage.js");
-const TOKEN = "tok_0123456789abcdefghijklmnopqrstuvwxyz", ACCOUNT = "625a4e37328b3aa470796fdb22c10677";
+const TOKEN = "tok_0123456789abcdefghijklmnopqrstuvwxyz", ACCOUNT = "0123456789abcdef0123456789abcdef";
 const WIN = { since: "2026-11-29T10:00:00Z", until: "2026-11-29T10:30:00.000Z" };
 
 test("the window: ISO times with a zone, in order; anything else is refused", () => {

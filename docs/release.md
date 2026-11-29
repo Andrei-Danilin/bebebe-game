@@ -86,6 +86,32 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 - The installed app follows the deployed site: `index.html` is network-first, so the next online launch runs the
   redeployed version (`tests/pwa.spec.js` "a broken shell is replaced on the next online launch").
 
+## The release train, the server and the rollback (SPEC-014)
+
+**What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it, build the site, then — only when production does not already run this commit's server code — deploy the
+server to **staging**, smoke it, deploy **production**, smoke it; then the site Worker `play`, the live check (`version.txt` = the sha) and a Playwright smoke on the live URL. The smoke plays **8 seconds of a
+room, not a whole level** (a level takes minutes; the Room's end of level is covered by the Node tests). "Does the server need a deploy" is decided from **what production runs**, not from the diff of the last push:
+`scripts/release-scope.js` reads `GET /health` of production — `core` (CORE_BUILD), `protocol`, `sha` (the commit `wrangler deploy --var SERVER_SHA:<sha>` gave it) — and deploys when production is unreachable, runs
+another core or protocol, does not say its commit, or when `online/**`, `src/core/**` (`deploy.js` too) or `src/i18n.js` changed since that commit. A red build never pushes the server (`staging` waits for `build`),
+and the first step of `deploy-site` fails unless production's `/health.core` is this commit's CORE_BUILD: **the live site never runs a client newer than the live server.** A hand-started run takes
+`server: auto` (the same check; the default), `skip` or `force`.
+
+**The protocol grace is smaller than it looks.** The Room accepts the previous `protocol` for 30 days after a bump (AC 8), but it also requires the exact `CORE_BUILD`: any change of the core or the texts refuses
+older clients whatever the protocol. Installed apps (no `Update now` button in a store build) that have not updated cannot play online until they do. See BACKLOG "serve the previous core".
+
+**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of
+`resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
+same migrations just redeploys; a migration is never edited, renamed or removed.
+
+**When production was deployed but the smoke or the site job failed.** The server is live and the site is the old one (the guard keeps a new site from following a missing server). Look at the failed step; then either
+fix forward (a new push) or put the previous server back by hand while the migrations are unchanged: `wrangler rollback --env production` from `online/` (it re-activates the previous Worker version; it fails by itself if
+a migration is between the two versions — then redeploy the previous commit by `gh workflow run release.yml --ref master -f ref=vX.Y.Z -f server=force`). Staging is not user-facing: a red staging run needs no rollback.
+
+**The visibility change (AC 14) has preconditions** (Andrei does it, not a run). On a **private** repository on GitHub Free: (1) the rulesets `master.json` / `tags.json` are **not enforced** (rulesets need a paid plan
+on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: at the current pace the repository
+needs far more, so the cuts below (or a paid plan) come first; (3) Pages cannot serve a private Free repository, so the farewell build must have been live for `FAREWELL_DAYS` (14) before the switch; (4) the secrets
+`CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` stay; (5) Dependabot and the `gh` flows in CLAUDE.md work the same.
+
 ## CI minutes if the repository becomes private (SPEC-014 AC 15)
 
 GitHub Free gives a **private** repository 2,000 Actions minutes a month on standard runners (a public one is free). Measured on 2026-11-29 with `node scripts/ci-minutes.js --days 8`

@@ -8,10 +8,10 @@
    ["switches.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
    ["offline.spec.js"],
+   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
@@ -123,11 +123,11 @@
    ["tip.spec.js"]
   ],
   [
+   ["assets.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
    ["look3d.spec.js"],
-   ["saves.spec.js"],
-   ["tooling.spec.js"]
+   ["saves.spec.js"]
   ],
   [
    ["art.spec.js"],

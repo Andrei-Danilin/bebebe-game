@@ -145,6 +145,10 @@ With two kids a room, requests fall to 10,890 an hour and a 1,000-room-hour mont
 day. Check it from the dashboard (Workers & Pages → Durable Objects → Metrics) or with `scripts/cf-usage.js --since <00:00 UTC> --until <now> --script bebebe-online`. The cost of waiting is real:
 at 100 % the rooms fail for the rest of the UTC day. (70 % of the duration limit, 9,100 GB-s, is 17 room-hours at the measured 532 GB-s.) Until then the switch costs $5 a month for 1 million requests and 400,000 GB-s.
 
+## The protocol grace and the core
+
+AC 8's gate accepts the previous protocol for 30 days after a bump, **but** the Room also requires the exact `CORE_BUILD` of the game's rules and texts. A change of the core or the texts therefore refuses older clients whatever the protocol, and the grace matters only once the Room can serve the previous core (BACKLOG, packaging spec). Plan app-store releases around that: an app that falls behind cannot play online until it updates. The web updates itself (the "Update now" button).
+
 ## Sources (read 2026-11-29)
 
 - Durable Objects pricing — https://developers.cloudflare.com/durable-objects/platform/pricing/ (page modified 2026-11-13): Free and Paid allowances and prices, the 20:1 incoming-message ratio, 128 MB billing.

@@ -1,6 +1,7 @@
 // SPEC-011: the game's numbers — rules, level generator, balance (CFG), the field grid, the shop, rewards, wardrobe tiers,
 // upgrades, the worlds and the bosses. Change them with the kids: docs/game-design.md lists them (npm run docs:numbers).
-// The look/UI numbers are in src/client/look.js. Core module: no DOM, no storage, no three.js; imports nothing (the data leaf).
+// The look/UI numbers are in src/client/look.js. Core module: no DOM, no storage, no three.js; imports only deploy.js (SPEC-014: the deployment settings, merged into CFG below).
+import { DEPLOY } from "./deploy.js";
 
 // =====================================================================
 //  НАСТРОЙКИ ИГРЫ — их удобно менять вместе с детьми
@@ -156,8 +157,8 @@ export const CFG = {
   SAVE_MAX_COINS: 1000000,   // монеток в сохранении не больше (больше — обрезается)
   SAVE_MAX_CHARGES: 9999,    // зарядов каждой вещи запаса (inv.*) не больше
   SAVE_SESSION_DAYS: 1,      // копия начала сессии (bebebe-save-session) обновляется не чаще, чем раз в столько дней
-  MOVE_MAX: 65536,           // SPEC-014 AC 13: самый большой перенос сохранения на новый адрес (#move=…), байт JSON; больше — игнорируется
-  FAREWELL_DAYS: 14,         // SPEC-014 AC 14: сколько дней старый адрес (GitHub Pages) держит страницу переезда, прежде чем репозиторий закроют (для docs)
+  MOVE_MAX: DEPLOY.MOVE_MAX,           // SPEC-014 AC 13: самый большой перенос сохранения на новый адрес (#move=…), байт JSON; больше — игнорируется (задаётся в deploy.js)
+  FAREWELL_DAYS: DEPLOY.FAREWELL_DAYS, // SPEC-014 AC 14: сколько дней старый адрес (GitHub Pages) держит страницу переезда, прежде чем репозиторий закроют (deploy.js; для docs)
   RESET_CONFIRM_DELAY: 0.8,  // сек: отдельная кнопка «Да, стереть всё» после первого нажатия не слушает касания
   GATE_MIN: 3,               // «для взрослых»: множители вопроса — от GATE_MIN до GATE_MAX («семь умножить на четыре»)
   GATE_MAX: 9,
@@ -243,11 +244,8 @@ export const CFG = {
   // SERVERS — адреса серверов (?server=local|staging|prod; сайт и приложения — prod); SHARE_BASE — адрес сайта: ссылка на комнату ведёт на него (из приложения тоже; на localhost — на сам localhost)
   // RESULT_WAIT — SPEC-050: сек, сколько клиент ждёт результат уровня после того, как комната стала лобби (результат идёт сразу за ним; без ожидания на кадр мелькало лобби); JOIN_COUNTDOWN — SPEC-050: сек обратного отсчёта «{имя} начал следующий уровень» у друга на экране победы, потом он входит в уровень сам; SERVERS — адреса серверов (?server=local|staging|prod; staging и prod заполнит SPEC-014)
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 20, INTERP_MS: 100, MAX_MSG: 2048, MAX_MSG_RATE: 60,
-    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5, QUICK_DROP: 5, PROTOCOL_GRACE_DAYS: 30,
-    PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }],
-    ORIGINS: ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "capacitor://localhost", "https://localhost"],
-    SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev/ws", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" },
-    SHARE_BASE: "https://play.bebebe-atrapar.workers.dev/" },
+    REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 10, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 250, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5, QUICK_DROP: 5,
+    ...DEPLOY.ONLINE },   // SPEC-014: ORIGINS, SERVERS, SHARE_BASE, PROTOCOL_HISTORY, PROTOCOL_GRACE_DAYS (deploy.js: not part of CORE_BUILD)
   // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude, проверить с детьми). WORLD_ITEMS_ON 0 — ни в одном мире (игра до SPEC-043);
   // в тренировках их нет всегда. WORLD_ITEM — предмет мира (парк — банан, он и так везде); числа — в WORLD_ITEMS (меняется число — ничего не кэшируется)
   WORLD_ITEMS_ON: 1,         // SPEC-043: 1 — миры спавнят свой предмет (WORLD_ITEM), 0 — как до спеки

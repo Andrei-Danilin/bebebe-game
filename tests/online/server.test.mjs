@@ -4,7 +4,10 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
+import { CORE_BUILD } from "../../src/core/build.js";
 import { HELLO, connect, issuedTokens as tokens, join, newRoom, post, sleep, startServer } from "./harness.mjs";
+// the allowed hosts are read from the config (src/core/deploy.js), not repeated here
+const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
 
 let server;
 before(async () => { server = await startServer(); }, { timeout: 120_000 });
@@ -14,10 +17,12 @@ const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
 const usedIps = new Set();  // every fake IP the tests used
 const ip = n => { const v = `10.1.${n >> 8}.${n & 255}`; usedIps.add(v); return v; };
 
-test("GET /health answers { ok, protocol }", async () => {
+test("GET /health answers { ok, protocol, core, sha }: what this server runs (SPEC-014: the release train decides from it); sha is null unless the deploy gave SERVER_SHA", async () => {
   const r = await fetch(`${server.http}/health`);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true, protocol: 1 });
+  assert.deepEqual(await r.json(), { ok: true, protocol: 1, core: CORE_BUILD, sha: null });
+  const stamped = await startServer({ vars: { SERVER_SHA: "abc1234def" } });
+  try { assert.deepEqual(await (await fetch(`${stamped.http}/health`)).json(), { ok: true, protocol: 1, core: CORE_BUILD, sha: "abc1234def" }); } finally { await stamped.stop(); }
 });
 
 test("unknown routes and wrong methods are refused", async () => {
@@ -233,15 +238,15 @@ test("Origin: refused for a stranger, allowed for the game's origins, CORS heade
     assert.equal(r.status, 403, `${method} ${p}`);
     assert.equal(r.headers.get("access-control-allow-origin"), null);
   }
-  for (const origin of ["http://localhost:5173", "http://localhost:8123", "capacitor://localhost", "https://localhost", "https://andrei-danilin.github.io"]) {
+  for (const origin of ["http://localhost:5173", "http://localhost:8123", "capacitor://localhost", "https://localhost", PAGES_ORIGIN]) {
     const r = await fetch(`${server.http}/rooms?_ip=${ip(11)}`, { method: "POST", headers: { Origin: origin } });
     assert.equal(r.status, 200, origin);
     assert.equal(r.headers.get("access-control-allow-origin"), origin);
     assert.match((await r.json()).code, ALPHABET);
   }
-  const site = await fetch(`${server.http}/rooms?_ip=${ip(17)}`, { method: "POST", headers: { Origin: "https://play.bebebe-atrapar.workers.dev" } });   // SPEC-014: the site Worker's own origin
+  const site = await fetch(`${server.http}/rooms?_ip=${ip(17)}`, { method: "POST", headers: { Origin: SITE_ORIGIN } });   // SPEC-014: the site Worker's own origin
   assert.equal(site.status, 200);
-  assert.equal(site.headers.get("access-control-allow-origin"), "https://play.bebebe-atrapar.workers.dev");
+  assert.equal(site.headers.get("access-control-allow-origin"), SITE_ORIGIN);
   const pre = await fetch(`${server.http}/rooms`, { method: "OPTIONS", headers: { Origin: "http://localhost:5173", "Access-Control-Request-Method": "POST" } });
   assert.equal(pre.status, 204);
   assert.match(pre.headers.get("access-control-allow-methods"), /POST/);

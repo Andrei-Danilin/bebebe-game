@@ -192,30 +192,32 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
   expect(y).toMatch(/^name: Release$/m);
   expect(y, "pushes to master only: no tag trigger, so a tag alone deploys nothing").toMatch(/\non:\n {2}push:\n {4}branches: \[master\]\n {2}workflow_dispatch:\n/);
   expect(y).not.toMatch(/^\s+tags:/m);
-  expect(y, "the dispatch has the ref input (rollback by tag) and the boolean farewell input, off by default").toMatch(/workflow_dispatch:\n {4}inputs:\n {6}ref:[\s\S]*?default: "master"\n {6}farewell:\n[\s\S]*?type: boolean\n {8}required: false\n {8}default: false\n/);
+  expect(y, "the dispatch has the ref input (rollback by tag), the server input (auto / skip / force) and the boolean farewell input, off by default").toMatch(/workflow_dispatch:\n {4}inputs:\n {6}ref:[\s\S]*?default: "master"\n {6}server:[\s\S]*?type: choice\n {8}options: \[auto, skip, force\]\n {8}required: false\n {8}default: auto\n {6}farewell:\n[\s\S]*?type: boolean\n {8}required: false\n {8}default: false\n/);
   expect(Object.keys(jobs)).toEqual(["resolve", "test", "build", "staging", "production", "deploy-site", "live-smoke", "farewell"]);
   expect(jobs.test.needs, "the tests run on the resolved commit via tests.yml").toEqual(["resolve"]);
   expect(jobs.test.text).toMatch(/uses: \.\/\.github\/workflows\/tests\.yml\n {4}with:\n {6}ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/);
   expect(jobs.build.needs).toEqual(["resolve"]);
   expect(jobs.build.text, "the site is built once, stamped with the sha, and handed to deploy-site as an artifact").toMatch(/run: npm run site -- --stamp "\$\{\{ needs\.resolve\.outputs\.sha \}\}"[\s\S]*?name: site\n\s+path: _site/);
   // the server: staging after the tests, production after staging; each deploys its environment and then smokes it
-  expect(jobs.staging.needs).toEqual(["resolve", "test"]);
-  expect(jobs.production.needs).toEqual(["resolve", "test", "staging"]);
+  expect(jobs.staging.needs, "a red build never pushes the server").toEqual(["resolve", "test", "build"]);
+  expect(jobs.production.needs).toEqual(["resolve", "test", "build", "staging"]);
   for (const [job, env, smoke] of [["staging", "staging", "staging"], ["production", "production", "prod"]]) {
     const t = jobs[job].text;
-    expect(t, `${job}: wrangler deploy --env ${env} from online/`).toMatch(new RegExp(`working-directory: online\\n[\\s\\S]*?run: npx wrangler deploy --env ${env}\\n`));
-    expect(t, `${job}: then the smoke of its own server`).toMatch(new RegExp(`run: node scripts/online-smoke\\.js --env ${smoke}\\n`));
+    expect(t, `${job}: wrangler deploy --env ${env} from online/, stamped with the commit (GET /health says it)`).toMatch(new RegExp(`working-directory: online\\n[\\s\\S]*?run: npx wrangler deploy --env ${env} --var SERVER_SHA:\\$\\{\\{ needs\\.resolve\\.outputs\\.sha \\}\\}\\n`));
+    expect(t, `${job}: then the smoke of its own server, which must say this commit`).toMatch(new RegExp(`run: node scripts/online-smoke\\.js --env ${smoke} --sha "\\$\\{\\{ needs\\.resolve\\.outputs\\.sha \\}\\}"\\n`));
     expect(t.indexOf("wrangler deploy"), `${job}: deploy before smoke`).toBeLessThan(t.indexOf("online-smoke.js"));
     expect(t).toMatch(/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}\n\s+CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
     expect(jobs[job].if, `${job}: only when the online code changed`).toBe("${{ needs.resolve.outputs.online == 'true' }}");
   }
-  // the online-code condition: online/**, src/core/**, src/i18n.js against the first parent; a manual run always deploys the server
+  // the server decision: from what production RUNS (its /health: core, protocol, the commit it was deployed from), never from the diff of the last push (scripts/release-scope.js, tests/online/scope.test.mjs)
   const scope = jobs.resolve.text;
-  expect(scope).toMatch(/git diff --name-only HEAD\^1 HEAD/);
-  expect(scope).toContain("grep -Eq '^(online/|src/core/|src/i18n\\.js$)' changed.txt");
-  expect(scope).toMatch(/\[ "\$EVENT" = "workflow_dispatch" \][\s\S]*?online=true/);
-  expect(scope, "the diff needs the parent commit").toMatch(/fetch-depth: 2/);
+  expect(scope).toMatch(/run: node scripts\/release-scope\.js --event "\$EVENT" --server "\$SERVER" --env prod >> "\$GITHUB_OUTPUT"/);
+  expect(scope).toMatch(/SERVER: \$\{\{ inputs\.server \|\| 'auto' \}\}/);
+  expect(scope, "the whole history, to find the commit production runs").toMatch(/fetch-depth: 0/);
+  expect(scope, "no diff of the last push any more").not.toMatch(/HEAD\^1|changed\.txt|git diff/);
   expect(scope).toMatch(/online: \$\{\{ steps\.scope\.outputs\.online \}\}/);
+  expect(scope, "a ref from before SPEC-014 fails at once, with a message, before anything else").toMatch(/The ref can be deployed by this workflow[\s\S]*?wrangler\.site\.toml[\s\S]*?oldest ref this workflow can deploy is the tag v0\.1\.0[\s\S]*?\^\\\[env\\\.production\\\][\s\S]*?id: scope/);
+  expect(scope.indexOf("The ref can be deployed"), "first the ref check, then the scope").toBeLessThan(scope.indexOf("id: scope"));
   // the site: after the tests and the build, and never when a server job failed or was cancelled (skipped = not changed is fine)
   expect(jobs["deploy-site"].needs).toEqual(["resolve", "test", "build", "staging", "production"]);
   const cond = jobs["deploy-site"].if;
@@ -223,6 +225,8 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
   const site = jobs["deploy-site"].text;
   expect((site.match(/run: online\/node_modules\/\.bin\/wrangler deploy -c wrangler\.site\.toml/g) || []).length, "two deploy attempts, neither fails the job by itself").toBe(2);
   expect(site).toMatch(/name: site\n\s+path: _site/);
+  expect(site, "the guard: the site never goes live before the server it needs (production's /health.core is this commit's)").toMatch(/name: Production runs this commit's core\n\s+run: node scripts\/release-scope\.js --guard --env prod\n/);
+  expect(site.indexOf("release-scope.js --guard"), "before the deploy").toBeLessThan(site.indexOf("wrangler deploy"));
   expect(site, "the live check: version.txt of the site address (scripts/site-url.js) equals the sha").toMatch(/SITE_URL=\$\(node scripts\/site-url\.js\)[\s\S]*?version\.txt\?v=\$\{SHA\}-\$i[\s\S]*?\[ "\$live" = "\$SHA" \]/);
   expect(jobs["live-smoke"].needs).toEqual(["resolve", "deploy-site"]);
   expect(jobs["live-smoke"].text).toMatch(/run: node scripts\/live-smoke\.js --expect "\$\{\{ needs\.resolve\.outputs\.sha \}\}"/);
@@ -248,6 +252,11 @@ test("SPEC-014 AC 2 / 14: the per-push GitHub Pages deploy is gone; the farewell
   for (const f of WORKFLOWS) expect(read(".github/workflows/" + f), f).not.toMatch(/pages\.yml/);
   for (const f of ["scripts/site.js", "docs/release.md"]) expect(read(f), `${f} names release.yml`).not.toMatch(/pages\.yml/);
   expect(read("docs/release.md")).toMatch(/release\.yml/);
+});
+
+test("SPEC-014 AC 9: the repository is \"All rights reserved\": package.json says UNLICENSED (npm's word for not open source) and LICENSE says all rights reserved", { tag: "@fast" }, () => {
+  expect(PKG.license).toBe("UNLICENSED");
+  expect(read("LICENSE")).toMatch(/All rights reserved/i);
 });
 
 test("AC 13: npm run release — moveUnreleased, and nothing written for a bad version or a dirty tree", { tag: "@fast" }, () => {

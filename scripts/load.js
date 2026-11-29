@@ -52,7 +52,7 @@ async function measure(o) {
   const { base, http } = addresses(o.url);
   const snapEvery = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));
   const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
-  const clientOpts = { url: base, pingMs: o.pingMs, snapEvery };
+  const clientOpts = { url: base, pingMs: o.pingMs, snapEvery, protocol: CFG.ONLINE.PROTOCOL };
   const rooms = [], all = [], failures = [], t0 = performance.now();
   let next = performance.now() + (o.startAfterMs || 0);
   for (let r = 0; r < o.rooms; r++) {

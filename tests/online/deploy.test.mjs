@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
 import { CFG } from "../../src/core/config.js";
 import { originAllowed, originsFor } from "../../online/src/limits.js";
 import { PROTOCOL } from "../../online/src/protocol.js";
+import { CORE_BUILD } from "../../src/core/build.js";
 import { startServer } from "./harness.mjs";
+// the allowed hosts are read from the config (src/core/deploy.js), not repeated here
+const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const require = createRequire(import.meta.url);
@@ -77,18 +80,41 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   assert.equal(toml.env.staging.vars.ORIGINS_EXTRA, "http://localhost:*");
   assert.equal(toml.env.production.vars.ORIGINS_EXTRA, "");
   const base = CFG.ONLINE.ORIGINS;
-  for (const o of ["https://play.bebebe-atrapar.workers.dev", "https://andrei-danilin.github.io", "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
+  for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
   assert.ok(!base.some(o => o.startsWith("http://localhost")), "the shared list has no http://localhost: only dev and staging add it");
   const prod = originsFor(toml.env.production.vars), staging = originsFor(toml.env.staging.vars), dev = originsFor(toml.vars);
   assert.equal(originAllowed("http://localhost:5173", prod), false, "production refuses localhost");
   assert.equal(originAllowed("http://localhost", prod), false);
   for (const list of [staging, dev]) for (const o of ["http://localhost:5173", "http://localhost:8123", "http://localhost"]) assert.equal(originAllowed(o, list), true, o);
   for (const list of [prod, staging, dev]) {
-    for (const o of ["https://play.bebebe-atrapar.workers.dev", "https://andrei-danilin.github.io", "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
-    for (const o of ["https://evil.example", "https://play.bebebe-atrapar.workers.dev.evil.example", "http://play.bebebe-atrapar.workers.dev"]) assert.equal(originAllowed(o, list), false, o);
+    for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
+    for (const o of ["https://evil.example", `${SITE_ORIGIN}.evil.example`, SITE_ORIGIN.replace("https:", "http:")]) assert.equal(originAllowed(o, list), false, o);
   }
   assert.deepEqual(originsFor({}), [...base], "a missing ORIGINS_EXTRA adds nothing");
   assert.deepEqual(originsFor({ ORIGINS_EXTRA: " http://a.example , ,http://b.example:* " }), [...base, "http://a.example", "http://b.example:*"]);
+});
+
+// SPEC-014 (review fix): Durable Object migrations are APPEND-ONLY. A tag that is edited, renamed or dropped after it ran on Cloudflare makes the next `wrangler deploy` fail or, worse, lose a class's
+// storage; and a rollback to an older commit works only while the migrations did not change since (wrangler rollback / docs/release.md). tests/fixtures/do-migrations.json is the list that has been
+// committed: the config may add entries at the end, never touch these (add the new entry to the fixture with its commit).
+test("review fix: the three environments carry the same migrations, and the committed list only grows (tests/fixtures/do-migrations.json)", () => {
+  const committed = JSON.parse(read("tests/fixtures/do-migrations.json"));
+  const lists = { dev: toml.migrations, staging: toml.env.staging.migrations, production: toml.env.production.migrations };
+  const plain = l => l.map(m => ({ tag: m.tag, new_sqlite_classes: m.new_sqlite_classes }));
+  for (const [name, l] of Object.entries(lists)) {
+    assert.deepEqual(plain(l), plain(lists.dev), `${name}: the same migrations as the dev top level`);
+    assert.deepEqual(plain(l).slice(0, committed.length), committed, `${name}: the committed migrations are untouched (append-only)`);
+    assert.equal(new Set(l.map(m => m.tag)).size, l.length, `${name}: tags are unique`);
+    assert.deepEqual(l.map(m => m.tag), l.map((_, i) => "v" + (i + 1)), `${name}: v1, v2, … in order`);
+    for (const m of l) assert.ok(Object.keys(m).every(k => ["tag", "new_sqlite_classes"].includes(k)), `${name} ${m.tag}: only new SQLite classes (a rename or delete is a different, deliberate spec)`);
+  }
+  // every class a binding names has a migration that creates it
+  const created = lists.production.flatMap(m => m.new_sqlite_classes);
+  for (const b of toml.env.production.durable_objects.bindings) assert.ok(created.includes(b.class_name), `${b.class_name} is created by a migration`);
+  // the guard works: a list with a tag edited, dropped or reordered is not a continuation of the committed one
+  const edited = [{ tag: "v1", new_sqlite_classes: ["Room"] }, committed[1]], dropped = [committed[1]];
+  assert.notDeepEqual(edited.slice(0, committed.length), committed);
+  assert.notDeepEqual(dropped.slice(0, committed.length), committed);
 });
 
 test("AC 6: GET /metrics is open in dev and staging (METRICS_OPEN 1), closed in production (0: only the METRICS_KEY secret opens it); no secret in the file", () => {
@@ -104,7 +130,7 @@ test("AC 3: CFG.ONLINE.SERVERS.staging / prod are the wss://…/ws addresses of 
   assert.equal(new URL(staging).hostname, `${ENVS.staging}.bebebe-atrapar.workers.dev`, "the Worker name of wrangler.toml is the host");
   assert.equal(new URL(prod).hostname, `${ENVS.production}.bebebe-atrapar.workers.dev`);
   const { siteUrl, serverUrl } = require("../../scripts/site-url.js");
-  assert.equal(await siteUrl(), "https://play.bebebe-atrapar.workers.dev/");
+  assert.equal(await siteUrl(), CFG.ONLINE.SHARE_BASE);
   assert.equal(await serverUrl("prod"), prod);
   assert.equal(await serverUrl("staging"), staging);
   await assert.rejects(serverUrl("nope"), /no server "nope"/);
@@ -119,7 +145,7 @@ before(async () => {
 after(async () => { await Promise.all([staging?.stop(), production?.stop()]); });
 
 test("AC 1: the production Worker refuses a page on localhost and answers the site; staging allows localhost too (wrangler dev --env …)", async () => {
-  const site = "https://play.bebebe-atrapar.workers.dev", local = "http://localhost:5173";
+  const site = SITE_ORIGIN, local = "http://localhost:5173";
   for (const method of ["GET", "OPTIONS", "POST"]) {
     const p = method === "POST" ? "/rooms?_ip=10.0.0.1" : "/health";
     const bad = await fetch(production.http + p, { method, headers: { Origin: local } });
@@ -131,8 +157,8 @@ test("AC 1: the production Worker refuses a page on localhost and answers the si
   const good = await fetch(production.http + "/health", { headers: { Origin: site } });
   assert.equal(good.status, 200);
   assert.equal(good.headers.get("access-control-allow-origin"), site);
-  assert.deepEqual(await good.json(), { ok: true, protocol: PROTOCOL });
-  for (const origin of [local, site, "https://andrei-danilin.github.io", "capacitor://localhost"]) {
+  assert.deepEqual(await good.json(), { ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: null });
+  for (const origin of [local, site, PAGES_ORIGIN, "capacitor://localhost"]) {
     const r = await fetch(staging.http + "/health", { headers: { Origin: origin } });
     assert.equal(r.status, 200, `staging from ${origin}`);
     assert.equal(r.headers.get("access-control-allow-origin"), origin);

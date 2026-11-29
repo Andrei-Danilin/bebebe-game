@@ -398,6 +398,7 @@ const CORE_MODULE_STATE = {
   "src/core/economy.js:ledger": "the session coin book: survives startGame, the shop writes it (AC 1b)",
   // constant tables: data the game reads and never writes (CFG and the price tables are tuned by tests through __bb.CFG / __bb.*)
   "src/core/config.js:CFG": "the rule numbers (constant table; tests tune them)",
+  "src/core/deploy.js:DEPLOY": "the deployment settings (constant table merged into CFG: origins, server addresses, MOVE_MAX; tests tune them through __bb.CFG)",
   "src/core/config.js:GLOVES": "constant table", "src/core/config.js:KISSES": "constant table", "src/core/config.js:RESCUE_KIT": "constant table",
   "src/core/config.js:REWARD": "constant table", "src/core/config.js:WARDROBE_TIERS": "constant table", "src/core/config.js:UPGRADES": "constant table",
   "src/core/tricks/index.js:TRICK_MODS": "constant table of the six trick modules (a core test swaps one for a fake and restores it)",

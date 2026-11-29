@@ -6,6 +6,7 @@ import { canHost } from "../../src/core/progress-rules.js";
 import { Limiter } from "./limiter.js";
 import { ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "./limits.js";
 import { log } from "./log.js";
+import { CORE_BUILD } from "../../src/core/build.js";
 import { ENTITLEMENTS, PROTOCOL, shareOf } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
 import { Room } from "./room.js";
@@ -85,7 +86,7 @@ export default {
     const headers = cors(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL }, 200, headers);
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: typeof env.SERVER_SHA === "string" && env.SERVER_SHA ? env.SERVER_SHA : null }, 200, headers);   // SPEC-014: what this server runs — the release train decides from it (scripts/release-scope.js)
 
     if (url.pathname === "/metrics" && request.method === "GET") {
       if (!metricsAllowed(request, env)) return json({ error: "notFound" }, 404, headers);

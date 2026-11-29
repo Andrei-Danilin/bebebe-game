@@ -18,6 +18,7 @@ test("CORE_BUILD is the hash of src/core/** and src/i18n.js now: a stale constan
   const files = precache.coreFiles();
   assert.ok(files.some(f => f.url === "./src/i18n.js") && files.some(f => f.url === "./src/core/game.js"));
   assert.equal(files.some(f => f.url === "./src/core/build.js"), false, "its own file is not part of its hash");
+  assert.equal(files.some(f => f.url === "./src/core/deploy.js"), false, "SPEC-014: the deployment settings (origins, server addresses, the protocol table) are not part of it: moving the site refuses nobody");
 });
 
 test("the fingerprint moves with any core file or the texts, and with nothing else", () => {

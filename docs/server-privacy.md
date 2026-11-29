@@ -37,6 +37,8 @@ a token, the owner key, a picked-name word, a typed name or the client address i
 `tests/online/server.test.mjs` ("log spy") does the same for the limits. The game itself loads no third-party script and talks to no host but its own and the online server
 (`tests/offline.spec.js`: the shipped files name no other host, and the request audit blocks every other host while the game is played).
 
+**What the server says about itself:** `GET /health` returns the protocol, the core fingerprint and the commit the server was deployed from — no data of any room or kid.
+
 ## Where it runs, and who processes it
 
 - **Cloudflare, Inc.** runs everything (Workers, Durable Objects, static hosting of the site) as our **processor**. We use the standard Cloudflare terms and its data processing

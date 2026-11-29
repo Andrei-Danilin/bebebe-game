@@ -1,17 +1,19 @@
 // SPEC-014 AC 2: the smoke of a deployed online server (the release train runs it after `wrangler deploy --env staging`, and again after production):
 //   node scripts/online-smoke.js --env staging|prod        (the address is CFG.ONLINE.SERVERS[env]; `--url wss://…` names another)
-// 1. GET /health → { ok: true, protocol } with this checkout's CFG.ONLINE.PROTOCOL (an old server or a wrong Worker fails here);
+// 1. GET /health → { ok: true, protocol, core, sha } with this checkout's CFG.ONLINE.PROTOCOL and CORE_BUILD, and (--sha <commit>) the commit the train just deployed (an old server, a wrong Worker or a deploy that
+//    did not take fails here);
 // 2. scripts/fake-clients.js plays one short room against it: two kids join, the owner starts a level, snapshots flow, pings come back, no
 //    error and no `updateRequired` (the Room and this checkout agree on CORE_BUILD). A level lasts minutes, so the room is played for `--seconds` (8)
 //    and then left — the room's own close is covered by the Node tests (tests/online/).
 // Exit 0 = healthy. Prints one line per check; never an IP, a name or a token (it knows none). Needs Node 22+ (WebSocket, fetch) and nothing else.
+const path = require("path");
 const { serverUrl } = require("./site-url.js");
 const { run } = require("./fake-clients.js");
 
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 
 /** → { problems: string[], lines: string[] } */
-async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol }) {
+async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, sha }) {
   const problems = [], lines = [];
   const http = url.replace(/^ws/, "http").replace(/\/ws$/, "");
   try {
@@ -19,7 +21,9 @@ async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol }) {
     const body = await res.json().catch(() => null);
     if (!res.ok || !body || body.ok !== true) problems.push(`GET /health → ${res.status} ${JSON.stringify(body)}`);
     else if (protocol !== undefined && body.protocol !== protocol) problems.push(`/health protocol ${body.protocol}, this checkout speaks ${protocol}`);
-    else lines.push(`/health ok (protocol ${body.protocol})`);
+    else if (core !== undefined && body.core !== core) problems.push(`/health core ${body.core}, this checkout is ${core}`);
+    else if (sha !== undefined && body.sha !== sha) problems.push(`/health sha ${body.sha}, expected ${sha}`);
+    else lines.push(`/health ok (protocol ${body.protocol}, core ${body.core}${body.sha ? `, commit ${body.sha.slice(0, 7)}` : ""})`);
   } catch (e) { problems.push(`GET /health failed: ${e.message}`); }
   if (problems.length) return { problems, lines };
   const base = url.replace(/\/ws$/, "");   // fake-clients appends /ws itself
@@ -42,7 +46,9 @@ if (require.main === module) {
     const { CFG } = await import("../src/core/config.js");
     const seconds = Number(arg("--seconds") || 8);
     console.log(`online smoke: ${url}`);
-    const { problems, lines } = await smoke({ url, seconds, protocol: CFG.ONLINE.PROTOCOL });
+    const sha = arg("--sha");
+    const { headCoreOf } = require("./release-scope.js");
+    const { problems, lines } = await smoke({ url, seconds, protocol: CFG.ONLINE.PROTOCOL, core: headCoreOf(path.resolve(__dirname, "..")), ...(sha ? { sha } : {}) });
     for (const l of lines) console.log("ok   " + l);
     for (const p of problems) console.log("FAIL " + p);
     process.exitCode = problems.length ? 1 : 0;   // not process.exit(): a piped stdout on Windows lost lines

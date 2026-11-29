@@ -225,11 +225,11 @@ test.describe("the server is down, not there yet, or too old", () => {
     const r = await page.evaluate(async () => {
       const net = await import("./src/client/online/net.js"), C = window.__bb.CFG.ONLINE;
       const L = href => { const u = new URL(href); return { protocol: u.protocol, hostname: u.hostname, href: u.href, search: u.search }; };
-      const site = L("https://play.bebebe-atrapar.workers.dev/"), app = L("capacitor://localhost/index.html"), pages = L("https://andrei-danilin.github.io/bebebe-game/?x=1#h"), dev = L("http://localhost:8123/index.html?server=staging&room=OLD");
+      const site = L(C.SHARE_BASE), app = L("capacitor://localhost/index.html"), pages = L(C.ORIGINS[0] + "/bebebe-game/?x=1#h"), dev = L("http://localhost:8123/index.html?server=staging&room=OLD");
       return {
         site: net.serverChoice("", site), staging: net.serverChoice("?server=staging", site), prod: net.serverChoice("?server=prod", dev), local: net.serverChoice("", dev), app: net.serverChoice("", app),
-        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L("https://play.bebebe-atrapar.workers.dev/?server=staging")),
-        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE
+        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L(C.SHARE_BASE + "?server=staging")),
+        noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE, pagesOrigin: C.ORIGINS[0]
       };
     });
     expect(r.site).toMatchObject({ name: "prod", url: "wss://bebebe-online.bebebe-atrapar.workers.dev/ws" });
@@ -237,12 +237,12 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(r.prod.name).toBe("prod");
     expect(r.local.name).toBe("local");
     expect(r.app.name, "an installed app uses prod").toBe("prod");
-    expect(r.base).toBe("https://play.bebebe-atrapar.workers.dev/");
+    expect(r.base, "the site's address (src/core/deploy.js) is an https address with a trailing slash").toMatch(/^https:\/\/[^/]+\/$/);
     expect(r.links, "the site, an app and the old Pages address all share the new site's link; localhost keeps its own address").toEqual([
-      "https://play.bebebe-atrapar.workers.dev/?room=K7QX2", "https://play.bebebe-atrapar.workers.dev/?room=K7QX2", "https://play.bebebe-atrapar.workers.dev/?room=K7QX2",
+      `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`,
       "http://localhost:8123/index.html?room=K7QX2&server=staging"]);
-    expect(r.stagingLink, "?server=staging travels with the link").toBe("https://play.bebebe-atrapar.workers.dev/?room=K7QX2&server=staging");
-    expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe("https://andrei-danilin.github.io/bebebe-game/?room=K7QX2");
+    expect(r.stagingLink, "?server=staging travels with the link").toBe(`${r.base}?room=K7QX2&server=staging`);
+    expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe(`${r.pagesOrigin}/bebebe-game/?room=K7QX2`);
   });
 
   test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {

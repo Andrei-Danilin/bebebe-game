@@ -5,7 +5,11 @@
 // Prints: messages per second (sent / received, per client), snapshots per second and their bytes, the round trip time of a ping (p50 / p95) and the errors; exit 1 on any error.
 // --spread-ips gives each room its own fake address (?_ip=…): only a test server (TEST_HOOKS=1, wrangler dev --var TEST_HOOKS:1) honours it; without it every room comes from this
 // machine's one address and the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN) apply — as they will to a real load test from one machine.
+const path = require("path");
+const { pathToFileURL } = require("url");
 const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (the Room refuses another: updateRequired)
+// the protocol this checkout speaks (CFG.ONLINE.PROTOCOL): the Room refuses a hello of one it does not serve (SPEC-014 review fix: it was a literal 1)
+const loadProtocol = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG.ONLINE.PROTOCOL);
 const DEFAULTS = { rooms: 1, clients: 2, seconds: 10, url: "ws://localhost:8787", spreadIps: false };
 const INPUT_HZ = 30, STEP_MS = Math.round(1000 / INPUT_HZ);   // an input message every 33 ms: 2 game steps (CFG.ONLINE.INPUT_STEPS) each
 const STEPS = 2;
@@ -27,7 +31,7 @@ class Client {
   open(code, ip) {
     return new Promise((resolve, reject) => {
       const ws = this.ws = new WebSocket(`${this.opts.url}/ws?room=${code}${ip ? `&_ip=${ip}` : ""}`);
-      ws.onopen = () => this.send({ type: "hello", protocol: 1, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
+      ws.onopen = () => this.send({ type: "hello", protocol: this.opts.protocol, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
       ws.onerror = () => reject(new Error("socket error"));
       ws.onmessage = e => { this.stats.received++; this.stats.bytes += String(e.data).length; this.onMessage(JSON.parse(e.data), String(e.data).length, resolve); };
       // a close before the welcome (updateRequired, a refusal) settles the join too: without it the run waited for nothing and Node exited silently (SPEC-014 smoke)
@@ -84,6 +88,7 @@ class Client {
 /** run the load: resolves with the summary (see the header). opts as the CLI flags: rooms, clients, seconds, url, spreadIps */
 async function run(options = {}) {
   const opts = { ...DEFAULTS, ...options };
+  opts.protocol ??= await loadProtocol();
   const http = opts.url.replace(/^ws/, "http");
   const stats = { sent: 0, received: 0, bytes: 0, snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, errors: [], firstSnapshotAt: 0 };
   const all = [], started = [];

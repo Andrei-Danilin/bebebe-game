@@ -4,6 +4,8 @@ A top-down arcade game designed by kids: the **Little Ones** team against the **
 
 **Play:** https://andrei-danilin.github.io/bebebe-game/
 
+All rights reserved, see `LICENSE`.
+
 - Sneak up **behind** Dad and hug him — he loses an angry heart.
 - If Dad **sees** you (yellow vision cone), he pushes you and you fall down: you can't move.
 - Another kid must stand next to you for 3 seconds to help you up. If the friend steps away, the progress slowly

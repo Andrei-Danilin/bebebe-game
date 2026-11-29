@@ -55,15 +55,16 @@ test("AC 8: the current protocol is served; the previous one for PROTOCOL_GRACE_
 });
 
 // ---------- the servers ----------
-let staging, prod, noKey, quick;
+let staging, prod, noKey, quick, counting;   // `counting`: the server of the counts test alone — a room another test made would be counted in its own time (the Rooms batch their counters), and a delta of one would read two
 before(async () => {
-  [staging, prod, noKey, quick] = await Promise.all([
+  [staging, prod, noKey, quick, counting] = await Promise.all([
     startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } }),
     startServer({ env: "production", vars: { METRICS_KEY: "k".repeat(24) } }),
     startServer({ env: "production" }),
-    startServer({ vars: { TEST_QUICK_DROP: "3" } })]);
+    startServer({ vars: { TEST_QUICK_DROP: "3" } }),
+    startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } })]);
 }, { timeout: 240_000 });
-after(async () => { await Promise.all([staging, prod, noKey, quick].map(s => s?.stop())); });
+after(async () => { await Promise.all([staging, prod, noKey, quick, counting].map(s => s?.stop())); });
 
 test("AC 8: a hello with an unknown protocol gets updateRequired and the socket closes; a hello with the current one does not", async () => {
   const code = await newRoom(staging, ip());
@@ -82,31 +83,31 @@ test("AC 8: a hello with an unknown protocol gets updateRequired and the socket 
 
 // ---------- AC 6: GET /metrics ----------
 test("AC 6: /metrics on staging is open and counts only: rooms and kids live now, today's rooms created, slow steps, protocol errors, refused joins", async () => {
-  const base = await (await metrics(staging)).json();
+  const base = await (await metrics(counting)).json();
   assert.deepEqual(Object.keys(base).sort(), [...KEYS].sort());
   for (const k of KEYS) assert.ok(Number.isInteger(base[k]) && base[k] >= 0, `${k} is a count`);
-  assert.equal((await metrics(staging)).headers.get("cache-control"), "no-store");
-  const who = ip(), code = await newRoom(staging, who);
+  assert.equal((await metrics(counting)).headers.get("cache-control"), "no-store");
+  const who = ip(), code = await newRoom(counting, who);
   const kids = [];
-  for (let i = 0; i < 5; i++) kids.push(await join(staging, code, { ip: who }));
-  let m = await metricsUntil(staging, x => x.playersLive >= base.playersLive + 5 && x.roomsCreatedToday >= base.roomsCreatedToday + 1);
+  for (let i = 0; i < 5; i++) kids.push(await join(counting, code, { ip: who }));
+  let m = await metricsUntil(counting, x => x.playersLive >= base.playersLive + 5 && x.roomsCreatedToday >= base.roomsCreatedToday + 1);
   assert.deepEqual([m.roomsLive - base.roomsLive, m.playersLive - base.playersLive, m.roomsCreatedToday - base.roomsCreatedToday], [1, 5, 1], "one room, five kids, one created");
   // a sixth kid is turned away (roomFull), a message that is no protocol is an error
-  const sixth = connect(staging, code, { ip: who });
+  const sixth = connect(counting, code, { ip: who });
   await sixth.opened;
   sixth.send({ ...HELLO });
   assert.equal((await sixth.recv("error")).code, "roomFull");
   kids[0].c.send("not json at all");
   assert.equal((await kids[0].c.recv("error")).code, "badJson");
-  m = await metricsUntil(staging, x => x.rejectedJoins >= base.rejectedJoins + 1 && x.protocolErrors >= base.protocolErrors + 1);
+  m = await metricsUntil(counting, x => x.rejectedJoins >= base.rejectedJoins + 1 && x.protocolErrors >= base.protocolErrors + 1);
   assert.ok(m.rejectedJoins >= base.rejectedJoins + 1, "the refused join is counted");
   assert.ok(m.protocolErrors >= base.protocolErrors + 1, "the bad message is counted");
   // a kid leaves: the count follows; the room empties and closes: the room goes
   kids[4].c.send({ type: "leave" });
-  m = await metricsUntil(staging, x => x.playersLive === base.playersLive + 4);
+  m = await metricsUntil(counting, x => x.playersLive === base.playersLive + 4);
   assert.equal(m.playersLive - base.playersLive, 4);
   for (const k of kids) k.c.close();
-  m = await metricsUntil(staging, x => x.roomsLive === base.roomsLive && x.playersLive === base.playersLive, 15_000);
+  m = await metricsUntil(counting, x => x.roomsLive === base.roomsLive && x.playersLive === base.playersLive, 15_000);
   assert.deepEqual([m.roomsLive, m.playersLive], [base.roomsLive, base.playersLive], "the room closed (TEST_EMPTY_TTL 1): nothing is live");
   // the numbers are the only thing it says
   const body = JSON.stringify(m);
