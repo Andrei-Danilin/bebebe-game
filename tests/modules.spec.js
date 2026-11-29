@@ -373,13 +373,13 @@ test("online tests run in Node on every Tests run", { tag: "@fast" }, () => {
 });
 
 // SPEC-012 AC 1c: the core never reads or writes the client's screen — no `mode` identifier in src/core/ (code, not comments or
-// texts); the game has its own phase G.phase ("play" | "hugEnd" | "kindWalk" | "won"), set only by the core
+// texts); the game has its own phase G.phase ("play" | "hugEnd" | "kindWalk" | "rain" | "won"), set only by the core
 test("no `mode` identifier in src/core/", { tag: "@fast" }, () => {
   const MODE = /(?<![.\w$])mode\b/;
   expect(coreCode().filter(([, t]) => MODE.test(codeOnly(t))).map(([f]) => f), "src/core/ files that name `mode`").toEqual([]);
   expect(MODE.test(codeOnly("if (mode === \"play\") x();")), "the scan sees a planted use").toBe(true);
   const sets = [...coreCode().map(([, t]) => t).join("\n").matchAll(/G\.phase = "(\w+)"/g)].map(m => m[1]);
-  expect([...new Set(sets)].sort(), "the phases the core sets").toEqual(["hugEnd", "kindWalk", "play", "won"]);
+  expect([...new Set(sets)].sort(), "the phases the core sets").toEqual(["hugEnd", "kindWalk", "play", "rain", "won"]);
   expect(allSrc().filter(f => f.startsWith("src/client/") && /G\.phase\s*=[^=]/.test(readRoot(f))), "the client never sets the phase").toEqual([]);
 });
 

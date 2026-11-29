@@ -183,7 +183,7 @@ export const fastTarget = (world, n) => CFG.FAST_TIME(n) + worldDifficulty(world
 export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: entitlement — what worldOpened counts as open (a purchase-locked world is not "opened" by a win)
   const st = result.stats, starCoins = st.starCoins;        // монетки за звёздочки уже в копилке (начислены при подборе)
   const partsOf = list => list.filter(([, a]) => a !== 0).map(([reason, amount]) => ({ reason, amount }));
-  const hugs = st.playerHugs * REWARD.PER_HUG;
+  const hugs = st.playerHugs * REWARD.PER_HUG, rain = st.rainCoins ?? 0;   // SPEC-051: the coins the players collected in the boss rain (already worth CFG.RAIN.VALUE each)
   if (!result.win) {
     const lines = partsOf([["hugs", hugs]]);
     return { reward: { win: false, coins: hugs + starCoins, starCoins, parts: partsOf([["hugs", hugs], ["star", starCoins]]) }, lines, world: null };
@@ -196,7 +196,7 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
   const line = Math.max(winScale(first ? base : Math.floor(base / 2)), min);   // повтор — половина основы; SPEC-026: × WIN_SCALE
   const restCut = Math.min(st.rests * CFG.COINS_PER_REST, line - min);   // отдых срезается до пола: строки всегда сходятся с итогом
   const prevStars = wp.stars[n] || 0, newStars = Math.max(0, stars - prevStars), bonusBefore = bonusUnlocked(q), openBefore = MAIN_WORLDS.filter(x => isOpen(x, q, entitlement));
-  const parts = partsOf([[first ? "firstWin" : "replay", line], ["newStars", winScale(newStars * REWARD.NEW_STAR)], ["star", starCoins], ["hugs", hugs], ["rests", -restCut]]);
+  const parts = partsOf([[first ? "firstWin" : "replay", line], ["newStars", winScale(newStars * REWARD.NEW_STAR)], ["star", starCoins], ["hugs", hugs], ["rain", rain], ["rests", -restCut]]);   // SPEC-051: rain — not scaled by WIN_SCALE, not cut by rests, never part of the online friends' share (online-reward.js LEVEL_REASONS)
   wp.stars[n] = Math.max(prevStars, stars);
   wp.won[n] = true;
   wp.unlocked = Math.max(wp.unlocked, Math.min(levelsPerWorld(), n + 1));   // только в этом мире

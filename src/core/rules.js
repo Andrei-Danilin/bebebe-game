@@ -7,6 +7,7 @@ import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { bigMood, bossPower } from "./mood.js";
 import { resolveWalls, steerTo } from "./path.js";
 import { fastTarget } from "./progress-rules.js";
+import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
 import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, WORLD_KINDS, worldItemKind } from "./worlditems.js";
@@ -113,11 +114,11 @@ export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return
 export function levelResult(win) {
   const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats;
   return { world: G.world, n, time: s.time, win, nobodyOut: s.rests === 0, fast: s.time <= fastTarget(G.world, n),
-    stats: { hugs: s.hugs, playerHugs: s.playerHugs, rests: s.rests, starCoins: s.starCoins }, perSlot: perSlotCounts() };
+    stats: { hugs: s.hugs, playerHugs: s.playerHugs, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 }, perSlot: perSlotCounts() };
 }
 function perSlotCounts() {
   const out = {}, slotOf = who => G.littles[who] && G.littles[who].slot;
-  for (const l of G.littles) out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0 };
+  for (const l of G.littles) out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
   const USED = { kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" };
   for (const e of G.events) {
     const c = out[e.type === "spent" ? e.slot : slotOf(e.who)];
@@ -132,15 +133,23 @@ function perSlotCounts() {
 }
 export function winNow() {
   G.pendingWin = 0;
+  if (G.phase === "won" || G.phase === "rain") return;
+  if (G.tutorialGame) { G.phase = "won"; logEcon("practiceWin", { step: G.tutorialGame }); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
+  // SPEC-051: a boss level's win is final only after the coin rain (the win is logged and the jingle plays now, as always)
+  if (isRainLevel()) { logEvent("win", {}); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" }); startRain(); return; }
+  G.phase = "won";
+  logEvent("win", {}); logEcon("result", levelResult(true)); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+}
+// SPEC-051: the rain is over — the result is final (the win screen pays it)
+export function finishWin() {
   if (G.phase === "won") return;
   G.phase = "won";
-  if (G.tutorialGame) { logEcon("practiceWin", { step: G.tutorialGame }); return; }   // SPEC-029: тренировка — без экрана победы и награды, дальше по обучению (клиент)
-  logEvent("win", {}); logEcon("result", levelResult(true)); emit("sfx", { name: "win" }); emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 40, color: "#ff4d8d" });
+  logEcon("result", levelResult(true));
 }
 // ---------- Воздушные поцелуи: летят прямо, полсердечка, Большой краснеет ----------
 export function throwKiss(pi) {
   const l = G.littles[pi];
-  if (G.phase === "won" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || invOf(l).kisses <= 0) return false;
+  if (G.phase === "won" || G.phase === "rain" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || invOf(l).kisses <= 0) return false;   // SPEC-051: no kisses in the coin rain
   if (inSafe(l)) { emit("pop", { key: "noKissHome", args: [], x: l.x, y: l.y - 40, color: "#fca5a5" }); return false; }   // из домика нельзя
   if (l.kissCd > 0) return false;
   invOf(l).kisses--;
@@ -305,7 +314,7 @@ export function updateItems(dt) {
   G.items = G.items.filter(it => it.t < it.life);
 }
 
-export function separate() {
+export function separate(withBig = true) {
   const all = G.littles.filter(l => (l.state === "ok" || l.state === "down") && l.hugAnim <= 0);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j];
@@ -318,6 +327,7 @@ export function separate() {
     b.x += dx / d * o * bm / s; b.y += dy / d * o * bm / s;
     resolveWalls(a); resolveWalls(b);
   }
+  if (!withBig) return;                                      // SPEC-051: Dad is inside his house during the coin rain
   for (const l of all) {
     const dx = l.x - G.big.x, dy = l.y - G.big.y, d = Math.hypot(dx, dy) || 0.01, min = l.r + G.big.r;
     if (d >= min) continue;
@@ -344,7 +354,7 @@ export function checkContacts() {
 const KIT_STATES = Object.freeze(["down", "home", "rest"]);
 // одно правило для кнопки, подсказки и useRescueKit: идёт игра (победа ещё не наступает), игрок лежит/хромает/отдыхает;
 // пауза — у клиента (SPEC-012: canKitNow, kitNow в flow.js)
-export const canUseKit = l => G.phase !== "won" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && invOf(l).kits > 0;
+export const canUseKit = l => G.phase !== "won" && G.phase !== "rain" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && invOf(l).kits > 0;
 export function useRescueKit(pi) {
   const l = G.littles[pi];
   if (!canUseKit(l)) return false;                       // боты, игрок на ногах, нет спасалок, пауза — ничего
