@@ -26,8 +26,10 @@ export const ART_NAMES = [
   "jacket_hero_cape", "jacket_ninja", "jacket_sailor", "jacket_raincoat", "hat_ninja", "pants_black", "pants_red",
   "pants_green", "pants_pink_shorts", "pants_purple", "ui_friends", "ui_dice", "ui_question", "ui_pencil", "ui_pack",
   "ui_ear", "ui_map", "ui_check", "ui_cross", "ui_hug", "ui_sleep", "ui_alert", "ui_flag", "ui_eyes", "ui_timer",
-  "ui_tiptoe", "ui_skip", "ui_music_on", "ui_music_off", "item_boots", "item_cape", "item_banana", "item_mittens",
-  "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"
+  "ui_tiptoe", "ui_skip", "ui_music_on", "ui_music_off", "menu_online", "ui_crown", "ui_bot", "ui_reconnect",
+  "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus", "ui_coin_rain", "item_boots", "item_cape",
+  "item_banana", "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full",
+  "heart_half", "heart_empty"
 ];
 // SPEC-040 AC 1: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops
 export const ART_RESIDENT = [
@@ -43,7 +45,8 @@ export const ART_RESIDENT = [
   "phone_stick_base", "phone_pause", "phone_stick_knob", "menu_play", "menu_story", "menu_character", "tab_progress",
   "ui_friends", "ui_dice", "ui_question", "ui_pencil", "ui_pack", "ui_ear", "ui_map", "ui_check", "ui_cross", "ui_hug",
   "ui_sleep", "ui_alert", "ui_flag", "ui_eyes", "ui_timer", "ui_tiptoe", "ui_skip", "ui_music_on", "ui_music_off",
-  "item_boots", "item_cape", "item_banana", "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin",
-  "heart_full", "heart_half", "heart_empty"
+  "menu_online", "ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus",
+  "ui_coin_rain", "item_boots", "item_cape", "item_banana", "item_mittens", "item_mega_mittens", "item_kiss",
+  "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"
 ];
 // art:end

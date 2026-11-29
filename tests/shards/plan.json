@@ -3,25 +3,24 @@
  "entries": [
   [
    ["back.spec.js"],
-   ["invariants.spec.js"],
+   ["balance.spec.js"],
    ["menus.spec.js"],
    ["site.spec.js"],
    ["switches.spec.js"]
   ],
   [
+   ["env.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
-   ["wardrobe.spec.js"],
-   ["worlditems.spec.js"],
-   ["worlds.spec.js"]
+   ["lifecycle.spec.js"],
+   ["offline.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["entitlement.spec.js"],
-   ["move.spec.js"],
+   ["invariants.spec.js"],
    ["music-resilience.spec.js"],
+   ["noflash.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
-   ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Leave is on the card: it leaves the room and goes home"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","on the online result screen myHeroes() is empty, in the level it is his one hero"],
@@ -43,6 +42,8 @@
    ["online.spec.js","the lobby and the messages a client sends","the lobby cell's boss face and done stamp do not cover its number, levels 10–20 (960×640)"],
    ["online.spec.js","the lobby and the messages a client sends","the lobby map shows the boss marker on level 20 and the done stamp on won levels, like the menu map"],
    ["online.spec.js","the lobby and the messages a client sends","the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the host's map, the share and the name pickers send their messages"],
+   ["online.spec.js","the lobby and the messages a client sends","the lobby plays join when a kid joins and leave when one leaves or drops (quiet), not for our own join and not for a kid the owner removed"],
+   ["online.spec.js","the lobby and the messages a client sends","the owner who removes a kid hears no leave (his own screen shows the removal), a guest does"],
    ["online.spec.js","the lobby and the messages a client sends","the share and the map work from the keyboard: the ring walks over the buttons, Enter presses the one it is on (− + and a level)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in en (960)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in ru (960)"],
@@ -71,16 +72,8 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
   ],
   [
-   ["i18n.spec.js"],
-   ["modules.spec.js"],
-   ["noflash.spec.js"],
-   ["saves.spec.js"],
-   ["smoke.spec.js"]
-  ],
-  [
-   ["balance.spec.js"],
-   ["lifecycle.spec.js"],
-   ["offline.spec.js"],
+   ["move.spec.js"],
+   ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad Start on the card joins"],
@@ -125,26 +118,28 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["tip.spec.js"]
+   ["saves.spec.js"],
+   ["smoke.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
+   ["i18n.spec.js"],
+   ["names.spec.js"],
+   ["tip.spec.js"],
+   ["worlditems.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
+   ["bosses.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
    ["look3d.spec.js"],
-   ["names.spec.js"]
-  ],
-  [
-   ["art.spec.js"],
-   ["audio.spec.js"],
-   ["env.spec.js"],
-   ["pwa.spec.js"],
    ["storyfit.spec.js"]
   ],
   [
-   ["errors.spec.js"],
+   ["audio-offline.spec.js"],
+   ["audio.spec.js"],
    ["fixedstep.spec.js"],
-   ["music.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
@@ -160,22 +155,14 @@
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["tutorial.spec.js"]
+   ["pwa.spec.js"]
   ],
   [
-   ["assets.spec.js"],
-   ["input-safety.spec.js"],
-   ["levels.spec.js"],
-   ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
-   ["perf.spec.js","AC 15: disposeTree frees the textures of own materials, never a shared one"],
-   ["perf.spec.js","AC 15b: __bb.perf() has every field after 2 s of play"],
-   ["perf.spec.js","AC 15b: ?perf=1 shows the overlay with a copy button"],
-   ["perf.spec.js","AC 15b: perf and disposeCheck are drawn state — a sim page throws on them"],
+   ["errors.spec.js"],
+   ["modules.spec.js"],
+   ["music.spec.js"],
    ["perf.spec.js","rotate overlay","SPEC-040 AC 3: no render3D under the rotate overlay"],
-   ["perf.spec.js","SPEC-040 AC 1: decoded sprite memory at the home screen is at most 25 MB"],
    ["perf.spec.js","SPEC-040 AC 12: phone frame time p50/p95 of the busiest level of Park, Beach and Winter (recorded)"],
-   ["perf.spec.js","SPEC-040 AC 2: the busiest level of each world draws at most 300 calls on the phone view"],
-   ["perf.spec.js","SPEC-040 AC 2: the busiest level of each world draws at most 600 calls on the tablet view"],
    ["perf.spec.js","SPEC-040 AC 3: a paused level renders once, settles, and then renders nothing"],
    ["perf.spec.js","SPEC-040 AC 3: a resize under a full-screen page, and the way back, leave the world drawn"],
    ["perf.spec.js","SPEC-040 AC 3: no render3D while story, scene, Character pages and the grown-ups page cover the 3D"],
@@ -187,9 +174,26 @@
    ["perf.spec.js","SPEC-040 AC 4: the warm-up does not change the game Play starts; Play before its end starts the level; a Retry builds nothing"],
    ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
    ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
-   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"]
+   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"],
+   ["tutorial.spec.js"]
   ],
   [
+   ["art.spec.js"],
+   ["input-safety.spec.js"],
+   ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
+   ["perf.spec.js","AC 15: disposeTree frees the textures of own materials, never a shared one"],
+   ["perf.spec.js","AC 15b: __bb.perf() has every field after 2 s of play"],
+   ["perf.spec.js","AC 15b: ?perf=1 shows the overlay with a copy button"],
+   ["perf.spec.js","AC 15b: perf and disposeCheck are drawn state — a sim page throws on them"],
+   ["perf.spec.js","SPEC-040 AC 1: decoded sprite memory at the home screen is at most 25 MB"],
+   ["perf.spec.js","SPEC-040 AC 2: the busiest level of each world draws at most 300 calls on the phone view"],
+   ["perf.spec.js","SPEC-040 AC 2: the busiest level of each world draws at most 600 calls on the tablet view"],
+   ["tooling.spec.js"],
+   ["tricks.spec.js"]
+  ],
+  [
+   ["assets.spec.js"],
+   ["levels.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -231,9 +235,7 @@
    ["phone.spec.js","tablet","an iPad-sized touch screen is not a phone"],
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["quality.spec.js"],
-   ["story.spec.js"],
-   ["tooling.spec.js"],
-   ["tricks.spec.js"]
+   ["story.spec.js"]
   ]
  ]
 }

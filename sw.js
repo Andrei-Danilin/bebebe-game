@@ -30,19 +30,19 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "5fae6f6607";
+const SRC_HASH = "c18d2e3aac";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=47c55182cf",
-  "./src/client/art.js?v=ef525ed15e", "./src/client/audio/engine.js?v=f0713c3094",
+  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=e3f74073e9",
+  "./src/client/art.js?v=f3ed95dda3", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=bdf6f33945", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ace3e25684",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=060de9a375", "./src/client/fx.js?v=9add21547a",
-  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=552d13b7cf",
+  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=61fcf91643",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=f472e9b0c1",
   "./src/client/online/net.js?v=a4422092e9", "./src/client/online/play.js?v=a4fa012684",
@@ -64,18 +64,18 @@ const PRECACHE_SRC = [
   "./src/client/three/tier.js?v=0819009bb3", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=af543736b2",
   "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=33befe7bde",
-  "./src/client/ui/buttons.js?v=67b41b2f83", "./src/client/ui/canvas.js?v=697f7d0db5",
+  "./src/client/ui/buttons.js?v=e584ca9afe", "./src/client/ui/canvas.js?v=697f7d0db5",
   "./src/client/ui/character/items.js?v=2ff7462142", "./src/client/ui/character/progress.js?v=4fe73c181b",
   "./src/client/ui/character/tabs.js?v=bd6c90ad68", "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js?v=83a8b8206a", "./src/client/ui/draw.js?v=b968e6465c",
-  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=15917b522d",
+  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=5a902ec613",
   "./src/client/ui/hud.js?v=2e61557d50", "./src/client/ui/lang.js?v=568a4dc213",
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=11940a1311", "./src/client/ui/measure.js?v=7c174e9035",
   "./src/client/ui/menu.js?v=5cdc85b5f1", "./src/client/ui/minimap.js?v=e900bbfee9",
-  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=069b880ccd",
+  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=5d67eb131c",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=f73d4aad50",
-  "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=e542147968",
+  "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=99553b6387",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=fe5b98f9e4",
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",
@@ -106,7 +106,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "e5c5ab7da4ea";
+const ASSETS_HASH = "5cda8aa9d0e4";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -158,10 +158,12 @@ const PRECACHE_ASSETS = [
   "./assets/ui_map.webp", "./assets/ui_check.webp", "./assets/ui_cross.webp", "./assets/ui_hug.webp",
   "./assets/ui_sleep.webp", "./assets/ui_alert.webp", "./assets/ui_flag.webp", "./assets/ui_eyes.webp",
   "./assets/ui_timer.webp", "./assets/ui_tiptoe.webp", "./assets/ui_skip.webp", "./assets/ui_music_on.webp",
-  "./assets/ui_music_off.webp", "./assets/item_boots.webp", "./assets/item_cape.webp", "./assets/item_banana.webp",
-  "./assets/item_mittens.webp", "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp",
-  "./assets/item_star.webp", "./assets/item_coin.webp", "./assets/heart_full.webp", "./assets/heart_half.webp",
-  "./assets/heart_empty.webp"
+  "./assets/ui_music_off.webp", "./assets/menu_online.webp", "./assets/ui_crown.webp", "./assets/ui_bot.webp",
+  "./assets/ui_reconnect.webp", "./assets/ui_unlock.webp", "./assets/ui_link.webp", "./assets/ui_key.webp",
+  "./assets/ui_plus.webp", "./assets/ui_friends_bonus.webp", "./assets/ui_coin_rain.webp", "./assets/item_boots.webp",
+  "./assets/item_cape.webp", "./assets/item_banana.webp", "./assets/item_mittens.webp",
+  "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp",
+  "./assets/heart_full.webp", "./assets/heart_half.webp", "./assets/heart_empty.webp"
 ];
 // assets:end
 // SPEC-047: written by npm run audio (scripts/audio.js) — do not edit by hand

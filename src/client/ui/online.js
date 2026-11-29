@@ -15,6 +15,8 @@ import { CFG } from "../../core/config.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
+import { EMOJI_ART } from "../art.js";
+import { drawArtFit } from "./artdraw.js";
 import { mode, ui } from "../state.js";
 import { fitButton } from "./buttons.js";
 import { drawHostMap, hostMapGeom, textRows } from "./online-map.js";
@@ -297,6 +299,15 @@ function banner(spots) {
   const t = st().toast;
   if (net.status !== "reconnecting" && t && ui.T - t.t < O().toast && spots.toast) pillAt(spots.toast, t.text, "online:toast", O().banner);
 }
+// SPEC-052 AC 8: a card's tags (owner, bot, reconnecting) are the pictures of EMOJI_ART in a row from (x, y); no picture (not loaded) — the emoji as text, as before
+function drawTags(list, x, y) {
+  const sz = c(PHONE ? 15 : 18), pic = sz * O().tagPic, gap = sz * 0.25;
+  list.forEach((e, i) => {
+    const cx = x + i * (pic + gap) + pic / 2;
+    if (drawArtFit(EMOJI_ART[e], cx, y + pic / 2, pic)) return;
+    ctx.font = `${sz}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = O().ink; ctx.fillText(e, cx - pic / 2, y);
+  });
+}
 function drawCard(s, x, y, w, h, owner) {
   const own = s.owner, you = s.you;
   rr(x, y, w, h, c(O().cardR)); fillStroke(s.kind === "bot" ? O().cardBot : own ? O().cardOwner : O().card, c(O().cardLine), you ? O().cardYou : M().ink);
@@ -307,7 +318,7 @@ function drawCard(s, x, y, w, h, owner) {
   drawKid(x + w / 2, y + pad, pic, s.kind === "human" ? s.look : null);
   // the tags: 👑 owner, 🤖 bot, 📶 reconnecting
   const tags = (own ? "👑" : "") + (s.kind === "bot" ? "🤖" : "") + (s.away ? "📶" : "");
-  if (tags) { ctx.font = `${c(PHONE ? 15 : 18)}px system-ui, "Segoe UI Emoji", "Noto Color Emoji", sans-serif`; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillStyle = O().ink; ctx.fillText(tags, x + pad, y + pad * 0.6); }
+  if (tags) drawTags([...tags.matchAll(/./gu)].map(m => m[0]), x + pad, y + pad * 0.6);
   // the name, in this client's language
   const ny = y + pad + pic + c(2), words = s.name.split(" ");
   const lines = rows === 2 ? [words[0], words.slice(1).join(" ")] : [s.name];
