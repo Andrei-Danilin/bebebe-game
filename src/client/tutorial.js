@@ -26,7 +26,7 @@ export const openPractice = () => openTutorial("story", PRACTICE_STEPS[0], PRACT
 // первой странице и Escape — снова «Как играть»
 const backToRules = () => { setMode("story"); ui.storyPage = "rules"; };
 export const openPictures = () => openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true });
-// SPEC-049 AC 1: where the first-launch tutorial is now — in the save (false from the last page on: the end is reached, nothing is left to finish)
+// SPEC-049 AC 1: where the first-launch tutorial is now — in the save (absent from the last page on: the end is reached, nothing is left to finish)
 function notePending(step) {
   if (!TUTORIAL_STOPS.includes(step)) { clearPending(); return; }
   if (progress.seen.tutorialPending !== step) { progress.seen.tutorialPending = step; saveProgress(); }
@@ -52,10 +52,8 @@ function startTutorialGame(g) {
 // SPEC-049 AC 1: the step a left first-launch tutorial stopped at (or null), forgetting it, and going on from it (the card is resume.js)
 export function pendingStop() { const at = progress.seen.tutorialPending; return typeof at === "string" && TUTORIAL_STOPS.includes(at) ? at : null; }
 export function clearPending() { if (progress.seen.tutorialPending !== undefined) { delete progress.seen.tutorialPending; saveProgress(); } }
-// Yes: on from the page or the practice game it stopped at (untracked: it is not offered a third time)
-export function resumeTutorial() {
-  const at = pendingStop();
-  clearPending();
+// Yes (resume.js, which cleared the flag when it showed the card): on from the page or the practice game it stopped at (untracked: it is not offered a third time)
+export function resumeTutorial(at) {
   if (!tutorial && at) openTutorial("map", at, FIRST_STEPS);
 }
 export function restartTutorialGame() { startTutorialGame(practiceStep || G.tutorialGame); }   // пауза → «Ещё раз»

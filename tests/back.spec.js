@@ -274,6 +274,18 @@ test("a tap during the close wait cancels the step off the guard (the player is 
   expect(errors).toEqual([]);
 });
 
+// SPEC-049 review: the system Back on the tutorial resume card counts as Later (back.js presses the card's [data-back] button), it is not swallowed
+test("a system Back on the tutorial resume card is Later: the card closes, home stays, the flag is gone", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.progress.seen.tutorialPending = "game2"; b.askTutorialResume(); });
+  expect(await page.evaluate(() => !!document.getElementById("tutorialResume")), "the card is open").toBe(true);
+  await touch(page);                                  // the guard goes on at the first activation
+  await back(page);
+  expect(await page.evaluate(() => [!!document.getElementById("tutorialResume"), !!document.getElementById("leave"), window.__bb.mode, window.__bb.progress.seen.tutorialPending, window.__bb.tutorial]),
+    "Back = Later: no card, no Leave dialog, still home, no tutorial").toEqual([false, false, "home", undefined, null]);
+  expect(await guard(page), "the guard is back on top").toBe(true);
+  expect(errors).toEqual([]);
+});
 test("the guard is pushed at the first touch, not before; a pointer does it too, on its release", async ({ page }) => {
   const errors = await openGame(page);
   expect(await guard(page)).toBe(false);

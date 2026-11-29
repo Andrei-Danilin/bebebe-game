@@ -68,7 +68,7 @@ function homeIcons(x1, y, langW, w, h, size) {
   if (art(mus)) {
     // the note has no round badge of its own like the globe and the sound icon: a white disc with a thin ink ring (K.disc, K.discLine), the note inside (K.noteK)
     const dm = Math.min(w, h), cx = mx + w / 2, cy = y + h / 2;
-    ctx.save(); ctx.fillStyle = M.pill; ctx.strokeStyle = M.ink; ctx.lineWidth = Math.max(1.5, dm * K.discLine);
+    ctx.save(); ctx.fillStyle = M.pill; ctx.strokeStyle = M.ink; ctx.lineWidth = Math.max(K.discLineMin, dm * K.discLine);
     ctx.beginPath(); ctx.arc(cx, cy, dm * K.disc / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
     drawArtFit(mus, cx, cy, dm * K.noteK);
     regButton(mx, y, w, h, "🎵", toggleMusic, "home:music", dm);

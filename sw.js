@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "e17f96bcb4";
+const SRC_HASH = "716c5dcbe4";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -42,14 +42,14 @@ const PRECACHE_SRC = [
   "./src/client/back.js?v=3f05cbf3c2", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=a35517e3df",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=7b215fb847", "./src/client/flow.js?v=d6ed1c607a", "./src/client/fx.js?v=9add21547a",
-  "./src/client/input.js?v=5d13d51612", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=f7b0bc3911",
-  "./src/client/main.js?v=7b27d4860e", "./src/client/names.js?v=600f088d5b",
+  "./src/client/input.js?v=5d13d51612", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=87bd7caa69",
+  "./src/client/main.js?v=be1f728a9f", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
   "./src/client/online/net.js?v=f50ad78e88", "./src/client/online/play.js?v=5b3806d967",
   "./src/client/online/predict.js?v=ac7314674a", "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
-  "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=bc97c38d44",
+  "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=c865ba7b59",
   "./src/client/save.js?v=791dea8293", "./src/client/screen-art.js?v=be6a82eed6",
   "./src/client/screen.js?v=576f0ce0af", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=c31eb6371a", "./src/client/storage.js?v=686b11f06c",
@@ -63,12 +63,12 @@ const PRECACHE_SRC = [
   "./src/client/three/sync.js?v=5fb10ceeef", "./src/client/three/themes.js?v=4b130c3f66",
   "./src/client/three/tier.js?v=0819009bb3", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=af543736b2",
-  "./src/client/tutorial.js?v=980d32c42d", "./src/client/ui/artdraw.js?v=33befe7bde",
+  "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=33befe7bde",
   "./src/client/ui/buttons.js?v=67b41b2f83", "./src/client/ui/canvas.js?v=697f7d0db5",
   "./src/client/ui/character/items.js?v=2ff7462142", "./src/client/ui/character/progress.js?v=4fe73c181b",
   "./src/client/ui/character/tabs.js?v=bd6c90ad68", "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js?v=83a8b8206a", "./src/client/ui/draw.js?v=b968e6465c",
-  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=824379c589",
+  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=bd5840aab5",
   "./src/client/ui/hud.js?v=2e61557d50", "./src/client/ui/lang.js?v=568a4dc213",
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=a0bb9d31ca", "./src/client/ui/measure.js?v=7c174e9035",
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/truck.js?v=6da8d905c4", "./src/core/tricks/waves.js?v=2bc3aa5809",
   "./src/core/util.js?v=26b68164dd", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=011be2182f",
   "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=247983d670", "./src/i18n.js?v=6ee01384fc",
-  "./src/story.js?v=0672975b5e"
+  "./src/story.js?v=12dba020cc"
 ];
 const THREE_VERSION = "r187";
 const PRECACHE_THREE = [
