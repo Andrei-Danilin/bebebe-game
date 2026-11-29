@@ -1,4 +1,4 @@
-# SPEC-059 — Hotfix: the live site cannot create an online room (404 on /ws/rooms)
+# SPEC-059 — Hotfix: the live site cannot create an online room (404 on /ws/rooms); the Online button's look
 
 Status: ready
 Complexity: S
@@ -59,9 +59,15 @@ So the live client calls:
 7. **Deploy:** `deploy.js` is not part of `CORE_BUILD`, so the release train should deploy the site only (server `auto` → no server deploy). The final report says whether the server was redeployed.
 8. **After the merge,** the release run is green, including the new live smoke step. The report asks Andrei to repeat his play test: once from Wi-Fi, once from a phone on mobile data, with an online room. The farewell page still waits for his OK.
 
+9. **The Online button looks like the others** (Andrei, 2026-11-29: it is a flat purple button among painted ones). New art `art/44_buttons_extra.webp` (on master with this change): two painted square tiles in the style of `13_interface.webp`, violet (left) and sky blue (right, a spare for later), on chroma green.
+   - Add the sheet to `scripts/assets.json` like the tiles of `13_interface.webp` (`mode: "sheet"`, `size: "button"`, the same `coreFrac`/`distFrac`/`edge` as `btn_pink`; names `btn_purple`, `btn_blue`; resident like the other buttons), then run `npm run assets`. The art budget check must stay green.
+   - In `src/client/art.js` (the colour → painted-button map), `M.friends` → `btn_purple`. The home Online button and every other button drawn in `M.friends`, including the Friends button of the Character screen, become painted. Keep the `menu_online` icon from SPEC-052 on it.
+   - A test: the home buttons Play, Story, Character and Online all draw a painted button sprite with the same height and the same left edge (a screenshot is not needed; read what the draw list or `__bb` reports). Check at 640×360 and at desktop size.
+   - `btn_blue` is registered but not used yet.
+
 ## Out of scope
 
-- Anything else in online play.
+- Anything else in online play (except the Online button's look, AC 9).
 - The CI changes of SPEC-058. This spec uses today's CI.
 
 ## Implementation steps (failing test first)
