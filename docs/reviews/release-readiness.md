@@ -101,15 +101,15 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-52 | BLOCKER | No privacy policy or parents' page in the app | K2 | 025 (slot) + later + decision |
 | RR-53 | HIGH | Planned parental gate is not an adult task; no Portuguese | K3 | 025 |
 | RR-54 | HIGH | Rules text: Dad "pushes you and breaks your leg", "limp home" — done (SPEC-033) | K4 | decision + later |
-| RR-55 | MEDIUM | SPEC-013 "Share" / `?room=` links would leave the app without a gate | K5 | BACKLOG |
-| RR-56 | MEDIUM | SPEC-013 sends a persistent `deviceId` | K6 | BACKLOG |
+| RR-55 | MEDIUM | SPEC-013 "Share" / `?room=` links would leave the app without a gate — done (SPEC-013: Share is behind the parents' gate, `?room=` opens the join only after the first-run screens; the app deep link and ignoring `?server=` in release builds come with the packaging) | K5 | BACKLOG |
+| RR-56 | MEDIUM | SPEC-013 sends a persistent `deviceId` — done (SPEC-013: no `deviceId`; a random per-session token in memory only, the Room keeps only its SHA-256) | K6 | BACKLOG |
 | RR-57 | MEDIUM | Online server data handling not written as a kids' policy needs | K7 | BACKLOG |
 | RR-58 | LOW | Error log and handlers must stay local and name-free | K10 | 025 |
 | RR-59 | LOW | `navigator.storage.persist()` prompts in Firefox | K11 | 025 |
 | RR-60 | LOW | Shop wording looks like a purchase screen — done (SPEC-033) | K9 | decision + later |
 | RR-61 | LOW | Kostya's name in the credits and the public repo | K12 | decision + BACKLOG |
 | RR-62 | LOW | `v1-2d/`, `__bb`, debug flags must not ship in the store build | K13 | later |
-| RR-63 | LOW | Strangers can join a room through a forwarded link | K14 | BACKLOG |
+| RR-63 | LOW | Strangers can join a room through a forwarded link — done (SPEC-013: the owner can Lock the room and Remove a player) | K14 | BACKLOG |
 | RR-64 | BLOCKER | Any exception in the frame loop freezes the game for good | R1 | 025 |
 | RR-65 | HIGH | Failed start: endless loading screen, "needs internet" for every cause, no Retry, no WebGL2 check | P4, R2, F10 | 025 |
 | RR-66 | MEDIUM | Lifecycle: no pause on hide/blur, audio "interrupted" never resumed, audio unlock | R5, P13, R9 | 025 |
@@ -533,11 +533,13 @@ Verified today: one third-party request (three.js, RR-29). No analytics, ads, fo
 #### RR-55 MEDIUM: SPEC-013 "Share" and `?room=` links would leave the app without a gate [K5]
 - **Fix:** Share goes behind the gate. The child reads the big code aloud. Room links use the app's own deep link once packaged. `?server=` is ignored in release builds.
 - **Spec:** BACKLOG (for SPEC-013).
+- **Status (2026-11-28):** done for the web (SPEC-013: **Share** (Web Share / copy link) sits behind the parents' gate (`parentGate`); a `?room=CODE` link opens the join only after the first-run screens (language, intro); the child reads the big code aloud). Left for the packaging spec: the app's own deep link (`CFG.ONLINE.SHARE_BASE`, BACKLOG) and `?server=` ignored in release builds.
 
 #### RR-56 MEDIUM: SPEC-013 sends a persistent `deviceId` [K6]
 - **Why:** A persistent identifier is personal information under COPPA. It would have to be declared in Apple's label and Google asks about it. Reconnects already use `token`.
 - **Fix:** Drop `deviceId` and keep only a per-session in-memory token.
 - **Spec:** BACKLOG (for SPEC-013).
+- **Status (2026-11-28):** done (SPEC-013: `hello` has no device identifier; the session token is random, lives in the client's memory and the socket only, never in `localStorage`; the Room stores only its SHA-256 so a rejoin survives an eviction, and forgets it when the slot is freed or the room closes; a test log spy checks that no log line holds an IP, a name, a token or a code).
 
 #### RR-57 MEDIUM: Online server data handling is not written as a kids' policy needs it [K7]
 - **Why:** The IP is inevitable. The policy must state what is processed, why, where (Azure Brazil South) and how long logs are kept (Log Analytics defaults to 30 days). COPPA (amended) needs a written retention policy and security program. `ORIGINS` lacks the Capacitor origins.
@@ -571,6 +573,7 @@ Verified today: one third-party request (three.js, RR-29). No analytics, ads, fo
 #### RR-63 LOW: Strangers can join a room through a forwarded link [K14]
 - **Fix:** Owner controls in the lobby: lock the room and remove a player.
 - **Spec:** BACKLOG (for SPEC-013).
+- **Status (2026-11-28):** done (SPEC-013: the owner sees **Lock room / Unlock room** (no new joins, kids already in can rejoin) and **Remove** (the slot becomes a bot, the kid sees "You left the room" and his token is banned for that room) in four languages; Lock is the stronger control, because a removed kid can still join as a new one while the room is open).
 
 ### 2.6 Robustness
 
@@ -897,7 +900,7 @@ Each item would change a goal, a decision-type out-of-scope line, or a rule that
 - **Changes:** the policy date, and the fact that changes ship with app updates (the in-app text is updated with the app).
 
 **Additions when online play ships (SPEC-013…015):**
-- **Sent only when a child opens "Online":** the room code, the online name (two list indexes, never typed text), outfit and gear choices, controller input, protocol and app version, and a temporary session token (no device ID, RR-56).
+- **Sent only when a child opens "Online":** the room code, the online name (two list indexes, never typed text), outfit and gear choices, controller input, protocol and app version, and a temporary session token (no device ID, RR-56; the room keeps only a SHA-256 of it while it lives).
 - **IP address:** used only in memory for the connection and join limits. It is not logged and is gone when the room closes.
 - **Not offered:** chat, free text, friend lists and accounts. Rooms are private by code.
 - **Where:** Microsoft Azure, Brazil South, with Microsoft as processor. Server logs keep room events with a hashed code, no IP and no names, for N days (the set retention).
