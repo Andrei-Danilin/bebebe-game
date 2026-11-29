@@ -165,7 +165,8 @@ export function artFile(path) {
 export const PAPER_BTN = (() => {
   const M = LOOK.MENU_LOOK;
   return { [M.play]: "btn_green", [M.ok]: "btn_green", [M.storyBtn]: "btn_pink", [M.shop]: "btn_orange", [M.back]: "btn_grey", [M.icon]: "btn_grey", [M.nav]: "btn_grey",
-    [M.dice]: "btn_orange", [M.map.ring]: "btn_pink", [LOOK.PAPER.offBtn]: "btn_grey" };
+    [M.dice]: "btn_orange", [M.map.ring]: "btn_pink", [LOOK.PAPER.offBtn]: "btn_grey",
+    [M.friends]: "btn_purple" };   // SPEC-059 AC 9: 44_buttons_extra — the Online button, Share, the Character screen's Friends (its blue twin is registered, not used yet)
 })();
 // вещи (магазин, главный экран, HUD) — v1/staff и 12_icons
 export const ITEM_ART = { mittens: "item_mittens", mega: "item_mega_mittens", kisses: "item_kiss", rescues: "icon_bandaid" };

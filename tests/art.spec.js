@@ -608,7 +608,7 @@ test("the loading screen shows within 1 s on a cold cache @fast", async ({ page 
 // btnIconGap (0.3) × the button height from the button art's *visible* left edge (the painted sticker, not its transparent margin;
 // homeInfo.buttons[].vis), icon height btnIcon (0.8) × the button height, vertically centred; the label centred in the whole button,
 // or (a long label, after shrinking) shifted right just enough to clear the icon plus btnLabelGap × the height. Every language of I18N
-// (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online on a code-drawn violet button), is measured the same way
+// (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online; SPEC-059: on the painted violet btn_purple), is measured the same way
 for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, query: "?phone=1" }],
   ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "" }]]) {
   test.describe(name, () => {
@@ -643,3 +643,45 @@ for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 
     });
   });
 }
+
+// SPEC-059 AC 9: the four home buttons — Play, Story, Character and Online — are all painted stickers (Online on btn_purple of 44_buttons_extra, no code-drawn button any more): each one in
+// homeInfo.buttons (a button gets a `vis` box only when its painted sprite is drawn), the same left edge and width, the three small ones the same height (Play is the big one). 640×360 (the
+// smallest checked phone) and desktop; btn_purple and btn_blue are in the resident list, btn_blue is registered and unused.
+for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, query: "?phone=1" }],
+  ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "" }]]) {
+  test.describe(`SPEC-059 AC 9 ${name}`, () => {
+    test.use({ viewport: ctx.viewport, hasTouch: !!ctx.hasTouch, isMobile: !!ctx.isMobile });
+    test(`Play, Story, Character and Online all draw a painted button of the same height and left edge (${name})`, async ({ page }) => {
+      const errors = await openGame(page, { query: ctx.query });
+      await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+      await frames(page);
+      const r = await page.evaluate(() => ({ info: window.__bb.homeInfo, names: window.__bb.artInfo, rects: window.__bb.buttonRects }));
+      const b = r.info.buttons, bad = [], near = (p, q, t = 0.5) => Math.abs(p - q) <= t;
+      expect(r.info.paper, "the painted sticker of each button").toEqual(["btn_green", "btn_pink", "btn_orange", "btn_purple"]);
+      expect(b.map(q => q.id), "all four are drawn through the painted path").toEqual(["home:play", "home:story", "home:shop", "home:online"]);
+      for (const q of b) {
+        if (!q.vis || q.vis.w <= 0 || q.vis.h <= 0) bad.push(`${q.id}: no painted box ${JSON.stringify(q.vis)}`);
+        if (!near(q.x, b[0].x) || !near(q.w, b[0].w)) bad.push(`${q.id}: left edge / width ${q.x}/${q.w} ≠ Play's ${b[0].x}/${b[0].w}`);
+        if (q.vis && !near(q.vis.x - q.x, 0, q.h * 0.2)) bad.push(`${q.id}: painted box starts ${q.vis.x - q.x} px from the button's left edge`);
+      }
+      const small = b.slice(1);
+      for (const q of small) if (!near(q.h, small[0].h) || !near(q.vis.h, small[0].vis.h, small[0].h * 0.1)) bad.push(`${q.id}: height ${q.h} (painted ${q.vis.h}) ≠ ${small[0].h} (${small[0].vis.h})`);
+      if (!(b[0].h > small[0].h)) bad.push("Play is not the big one");
+      expect(bad).toEqual([]);
+      expect(r.names.resident, "the resident sprites include the two new buttons").toBeGreaterThan(0);
+      expect(errors).toEqual([]);
+    });
+  });
+}
+test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, resident, btn_blue unused", () => {
+  const names = fs.readFileSync(path.join(ROOT, "src", "client", "art-names.js"), "utf8");
+  const resident = names.slice(names.indexOf("ART_RESIDENT"));
+  for (const n of ["btn_purple", "btn_blue"]) {
+    expect(names, `${n} in ART_NAMES`).toContain(`"${n}"`);
+    expect(resident, `${n} resident`).toContain(`"${n}"`);
+    expect(fs.existsSync(path.join(ROOT, "assets", `${n}.webp`)), `assets/${n}.webp`).toBe(true);
+  }
+  const used = ["art.js", "ui/buttons.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
+  expect(used, "btn_purple is mapped to M.friends").toMatch(/\[M\.friends\]: "btn_purple"/);
+  expect(used, "btn_blue is not used yet").not.toContain("btn_blue");
+});

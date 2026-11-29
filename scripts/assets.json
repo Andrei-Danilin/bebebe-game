@@ -1,5 +1,5 @@
 {
-  "sizes": { "icon": 256, "button": 512, "logo": 1024, "background": 1600, "tip": 1000 },
+  "sizes": { "icon": 256, "button": 512, "buttonSticker": 192, "logo": 1024, "background": 1600, "tip": 1000 },
   "budget": { "totalKB": 5120, "backgroundKB": 250 },
   "encode": { "quality": 86, "alphaQuality": 100, "paperQuality": 80, "effort": 4 },
   "pad": 4,
@@ -38,6 +38,9 @@
                  "coin_badge": { "edge": 14 }, "ribbon_star": { "edge": 14 },
                  "cloud_heart_full": { "coreFrac": 0.6, "distFrac": 0.5, "edge": 20 }, "cloud_heart_half": { "coreFrac": 0.6, "distFrac": 0.5, "edge": 20 },
                  "cloud_heart_fading": { "coreFrac": 0.6, "distFrac": 0.5, "edge": 20 }, "cloud_heart_empty": { "coreFrac": 0.6, "distFrac": 0.5, "edge": 20 } } },
+    { "src": "44_buttons_extra.webp", "resident": true, "mode": "sheet", "size": "buttonSticker", "coreFrac": 0.75, "distFrac": 0.35,
+      "names": ["btn_purple", "btn_blue"],
+      "rekey": { "btn_purple": { "edge": 30 }, "btn_blue": { "edge": 30 } } },
     { "src": "15_houses.webp", "resident": false, "mode": "sheet", "size": "button", "names": ["house_messy", "house_kids"] },
     { "src": "38_houses_main.webp", "resident": false, "mode": "sheet", "size": "button",
       "names": ["house_park_kids", "house_field_kids", "house_city_kids", "house_school_kids", "house_park_dad", "house_field_dad", "house_city_dad", "house_school_dad"] },
