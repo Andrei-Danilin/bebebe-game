@@ -1,6 +1,7 @@
 // SPEC-011 AC 4: the public surface of the core — every core module, for Node (SPEC-012/013's server) and the Node import test.
 // The core imports only src/core/**, src/i18n.js and src/story.js; it never touches the DOM, storage or three.js.
 export * from "./config.js";
+export * from "./deploy.js";
 export * from "./util.js";
 export * from "./active.js";
 export * from "./hooks.js";
