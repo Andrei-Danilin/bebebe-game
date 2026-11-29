@@ -74,6 +74,10 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
   level" card with a 5-second Join countdown, the room keeps its level when the crown passes, the online win screen no
   longer flashes the level first, and Escape / Back / pad B close any card the same way (SPEC-050).
 
+### Fixed
+
+- Online rooms work on the live site again: creating a room no longer fails with "Something went wrong" (the server addresses lost a stray `/ws`), every release now creates and leaves a room on the live site before it counts as green, and the Online button is a painted violet button like the others (SPEC-059).
+
 ## [1.0.0-dev] - what is in the game today
 
 The first written-down state of the game, made by Andrei and his kids from their scenario and drawings.
