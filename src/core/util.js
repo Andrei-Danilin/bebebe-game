@@ -13,7 +13,7 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // SPEC-049: with a lock (newFrameLock()) a screen whose frames sit on a multiple of STEP / 2 on average (59.94 / 60.05 / 60 Hz, 120 Hz, 30 Hz)
 // gets its frames snapped to exactly that multiple, so the panel's drift and the timestamps' jitter never move the remainder across
 // a step boundary (0 / 2-step frames). A screen that is not on a multiple (144, 100, 90 Hz) is never touched.
-export const newFrameLock = () => ({ ema: NaN, on: false, since: 0 });            // NaN: no average yet — it starts at the first frame near a multiple, so no screen is locked by a start value
+export const newFrameLock = () => ({ ema: NaN, on: false, since: 0, released: false });            // NaN: no average yet — it starts at the first frame near a multiple, so no screen is locked by a start value
 function snapFrame(lock, dt) {
   const h = CFG.STEP / 2, k = Math.round(dt / h), off = dt - k * h;
   if (k < 1 || Math.abs(off) > CFG.SNAP_FRAME) return dt;                 // a long or odd frame: real time, and the average ignores it
@@ -22,11 +22,17 @@ function snapFrame(lock, dt) {
   // SNAP_RECHECK s and released when the average is out of SNAP_TOL — the average starts from one frame, so a panel 0.2–0.6 % off passes inside the tolerance on its way to its real offset and
   // must not keep the lock for the whole level (it would run slow). Between two checks the lock does not flicker (a flickering lock drops a share of the jitter each time)
   const m = Math.abs(lock.ema) / (k * h);
-  if (!lock.on) { if (m < CFG.SNAP_TOL) { lock.on = true; lock.since = 0; } }
-  else { lock.since += dt; if (lock.since >= CFG.SNAP_RECHECK) { lock.since = 0; lock.on = m < CFG.SNAP_TOL; } }
+  // After a release the lock engages again only when the average has been under SNAP_TOL for a whole SNAP_RECHECK without a break (a panel at the edge of the tolerance would flip it every check).
+  if (!lock.on) {
+    lock.since = m < CFG.SNAP_TOL ? lock.since + dt : 0;
+    if (m < CFG.SNAP_TOL && (!lock.released || lock.since >= CFG.SNAP_RECHECK)) { lock.on = true; lock.since = 0; }
+  } else {
+    lock.since += dt;
+    if (lock.since >= CFG.SNAP_RECHECK) { lock.since = 0; if (m >= CFG.SNAP_TOL) { lock.on = false; lock.released = true; } }
+  }
   return lock.on ? k * h : dt;
 }
-/** @param {number} acc @param {number} frameTime @param {{ ema: number, on: boolean, since: number } | null} [lock] */
+/** @param {number} acc @param {number} frameTime @param {{ ema: number, on: boolean, since: number, released: boolean } | null} [lock] */
 export function frameSteps(acc, frameTime, lock) {
   let dt = clamp(frameTime, 0, CFG.MAX_FRAME);
   if (lock) dt = snapFrame(lock, dt);

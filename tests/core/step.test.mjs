@@ -121,6 +121,18 @@ test("a panel 0.4 % off a multiple (59.76, 119.52, 30.12 Hz) does not hold the f
   for (let i = 0; i < 60 * 6 && at < 0; i++) { acc = frameSteps(acc, slow, lock).acc; if (!lock.on) at = i * slow; }
   assert.ok(at > 0 && at <= CFG.SNAP_RECHECK * 3 + 1, `released ${at} s after the change`);
 });
+// review fix: after a release the lock engages again only when the average has been under SNAP_TOL for a whole SNAP_RECHECK — a panel at the edge of the tolerance (here its offset swings 0.2 ± 0.2 % every 3 s,
+// the average ± 0.08 % around SNAP_TOL) does not flip the lock on and off every other check
+test("a panel at the edge of the tolerance does not flicker the lock: at most 2 changes in 120 s (engaged once, released once)", () => {
+  const lock = newFrameLock(); let acc = 0, t = 0, changes = 0, was = false;
+  for (let i = 0; i < 120 * 60; i++) {
+    const swing = 0.002 + 0.002 * Math.sin(2 * Math.PI * t / 3);                       // the frame's offset from STEP, as a share
+    const dt = CFG.STEP * (1 + swing);
+    acc = frameSteps(acc, dt, lock).acc; t += dt;
+    if (lock.on !== was) { changes++; was = lock.on; }
+  }
+  assert.ok(changes <= 2, `${changes} lock changes in 120 s`);
+});
 test("the frame lock leaves other screens alone: 144, 100 and 90 Hz keep their own time; a long frame is real time", () => {
   for (const hz of [144, 100, 90, 75]) {
     const f = panel(hz, 20, newFrameLock(), 0), total = f.reduce((a, b) => a + b, 0);
