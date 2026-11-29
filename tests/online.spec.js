@@ -828,14 +828,15 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
   test.afterAll(async () => { if (server) await server.stop(); });
 
   test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {
-    test.setTimeout(240_000);
-    const ctxA = await browser.newContext({ viewport: { width: 960, height: 640 } }), ctxB = await browser.newContext({ viewport: { width: 960, height: 640 } });
+    test.setTimeout(420_000);
+    // (low quality and small pages: all pages share one software-GL process, and a page that boots while two others redraw waited minutes for it — the lobby has no 3D to look at)
+    const ctxA = await browser.newContext({ viewport: { width: 480, height: 320 } }), ctxB = await browser.newContext({ viewport: { width: 480, height: 320 } });
     const a = await ctxA.newPage(), b = await ctxB.newPage();
     const frames_ = [];
     a.on("websocket", ws => ws.on("framesent", f => frames_.push(String(f.payload))));
     try {
       await setUrl(a, server.ws); await setUrl(b, server.ws);
-      const errA = await openGame(a, { lang: "en" }), errB = await openGame(b, { lang: "es" });
+      const errA = await openGame(a, { lang: "en", quality: "low" }), errB = await openGame(b, { lang: "es", quality: "low" });
       await a.evaluate(() => { window.__bb.setName("p1", "Tito"); window.__bb.setOnlineName(0, 0); });
       await b.evaluate(() => window.__bb.setOnlineName(4, 2));
       // A creates
@@ -870,17 +871,17 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await tap(a, "online:lock");
       await b.waitForFunction(() => window.__bb.online.state.locked === true, null, { timeout: 15000 });
       // a link opens the join directly (a third browser page of B's context)
-      const c = await ctxB.newPage();
+      const ctxC = await browser.newContext({ viewport: { width: 480, height: 320 } }), c = await ctxC.newPage();   // (own browser contexts for the link pages: a third page in B's context loaded for minutes on a busy machine)
       await setUrl(c, server.ws);
-      await openGame(c, { query: `?room=${oa.code}` });
+      await openGame(c, { query: `?room=${oa.code}`, quality: "low", lang: "es" });
       await waitView(c, "error", 20000);                                // the room is locked: the link says so
-      expect(await hudText(c, "online:error"), "(c shares B's browser: Spanish)").toBe(await c.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineErr.roomLocked));
+      expect(await hudText(c, "online:error"), "(c is a Spanish browser too)").toBe(await c.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineErr.roomLocked));
       await tap(a, "online:lock");
       await b.waitForFunction(() => window.__bb.online.state.locked === false, null, { timeout: 15000 });
-      await c.close();
-      const d = await ctxB.newPage();
+      await ctxC.close();
+      const ctxD = await browser.newContext({ viewport: { width: 480, height: 320 } }), d = await ctxD.newPage();
       await setUrl(d, server.ws);
-      await openGame(d, { query: `?room=${oa.code}` });
+      await openGame(d, { query: `?room=${oa.code}`, quality: "low" });
       await waitView(d, "lobby", 20000);
       expect(await online(d).then(o => [o.code, o.slot])).toEqual([oa.code, 2]);
       // Remove: the owner takes B out; B sees the removed screen
@@ -897,7 +898,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       }
       expect(errA, "errors of A").toEqual([]);
       expect(errB, "errors of B").toEqual([]);
-      await d.close();
+      await ctxD.close();
     } finally { await ctxA.close(); await ctxB.close(); }
   });
 
