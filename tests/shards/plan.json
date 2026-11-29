@@ -3,18 +3,18 @@
  "entries": [
   [
    ["assets.spec.js"],
-   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
+   ["site.spec.js"],
    ["switches.spec.js"],
-   ["tooling.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
+   ["env.spec.js"],
    ["i18n.spec.js"],
    ["music-resilience.spec.js"],
    ["saves.spec.js"],
-   ["site.spec.js"],
-   ["wardrobe.spec.js"],
+   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
@@ -31,8 +31,9 @@
    ["tip.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["bosses.spec.js"],
    ["economy.spec.js"],
+   ["fixedstep.spec.js"],
    ["music.spec.js"],
    ["offline.spec.js"],
    ["online.spec.js","online.name in the save","a new field: it round-trips, unknown fields inside it stay, old and damaged saves load without it"],
@@ -74,7 +75,7 @@
   ],
   [
    ["audio.spec.js"],
-   ["bosses.spec.js"],
+   ["invariants.spec.js"],
    ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
    ["menus.spec.js","every price button of Items and Upgrades fits in every language, also with wider fonts (desktop)"],
    ["menus.spec.js","every price shows the coin picture (phone 667×375)"],
@@ -132,10 +133,9 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"]
   ],
   [
+   ["balance.spec.js"],
    ["entitlement.spec.js"],
-   ["env.spec.js"],
    ["input-safety.spec.js"],
-   ["invariants.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
    ["menus.spec.js","home is minimal: the logo, language and sound, Play · Story · Character"],
