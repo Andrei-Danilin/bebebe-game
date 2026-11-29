@@ -4,6 +4,7 @@
 
 import { WORLDS } from "../core/config.js";
 import { progress } from "../core/economy.js";
+import { TUTORIAL_STOPS } from "../story.js";
 import { openMap, openScene, playWorld, setMode, startGame } from "./flow.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
@@ -11,10 +12,11 @@ import { FIRST_STEPS, PRACTICE_STEPS, practiceStep, setPracticeStep, setTutorial
 import { G } from "../core/active.js";
 
 // SPEC-033 AC 1: первый запуск, после комикса: карточка «Как играть», потом всё обучение (из main.js)
-export const openFirstTutorial = () => openTutorial("map", FIRST_STEPS[0], FIRST_STEPS);
-// steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032)
-export function openTutorial(back = "map", from = null, steps = TUTORIAL_STEPS) {
-  if (!tutorial) setTutorial({ i: 0, back: back === "story" ? "story" : "map", keep: { world: G.world, level: G.level, players: G.players }, steps });
+// SPEC-049: this pass is tracked — each step it reaches is kept in seen.tutorialPending, so a tutorial left before its end is offered once more (askTutorialResume)
+export const openFirstTutorial = () => openTutorial("map", FIRST_STEPS[0], FIRST_STEPS, true);
+// steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032); track — SPEC-049: только первый запуск
+export function openTutorial(back = "map", from = null, steps = TUTORIAL_STEPS, track = false) {
+  if (!tutorial) setTutorial({ i: 0, back: back === "story" ? "story" : "map", keep: { world: G.world, level: G.level, players: G.players }, steps, track });
   tutorial.i = Math.max(0, tutorial.steps.indexOf(from ?? tutorial.steps[0]));
   tutorialShow();
 }
@@ -24,8 +26,14 @@ export const openPractice = () => openTutorial("story", PRACTICE_STEPS[0], PRACT
 // первой странице и Escape — снова «Как играть»
 const backToRules = () => { setMode("story"); ui.storyPage = "rules"; };
 export const openPictures = () => openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true });
+// SPEC-049 AC 1: where the first-launch tutorial is now — in the save (false from the last page on: the end is reached, nothing is left to finish)
+function notePending(step) {
+  if (!TUTORIAL_STOPS.includes(step)) { clearPending(); return; }
+  if (progress.seen.tutorialPending !== step) { progress.seen.tutorialPending = step; saveProgress(); }
+}
 function tutorialShow() {
   const s = tutorialStep();
+  if (tutorial && tutorial.track) notePending(s);
   if (s.startsWith("game")) startTutorialGame(Number(s.slice(4)));
   else { setPracticeStep(0); openScene("tutorial_" + s, tutorialNext, { mark: false, skip: tutorialSkip }); }
 }
@@ -40,6 +48,15 @@ function startTutorialGame(g) {
   setPracticeStep(g); G.world = WORLDS[0]; G.level = 1;
   startGame(1);
   G.rewardDue = false; ui.banner = null;
+}
+// SPEC-049 AC 1: the step a left first-launch tutorial stopped at (or null), forgetting it, and going on from it (the card is resume.js)
+export function pendingStop() { const at = progress.seen.tutorialPending; return typeof at === "string" && TUTORIAL_STOPS.includes(at) ? at : null; }
+export function clearPending() { if (progress.seen.tutorialPending !== undefined) { delete progress.seen.tutorialPending; saveProgress(); } }
+// Yes: on from the page or the practice game it stopped at (untracked: it is not offered a third time)
+export function resumeTutorial() {
+  const at = pendingStop();
+  clearPending();
+  if (!tutorial && at) openTutorial("map", at, FIRST_STEPS);
 }
 export function restartTutorialGame() { startTutorialGame(practiceStep || G.tutorialGame); }   // пауза → «Ещё раз»
 export function tutorialSkip() { tutorialEnd(); }                            // «Пропустить» на странице, в паузе, в углу тренировки

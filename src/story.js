@@ -103,4 +103,7 @@ export const SCENE_IDS = Object.freeze(["intro", ...Object.keys(BOSSES).map(w =>
 export const TUTORIAL_SCENES = Object.freeze(["tutorial_intro", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…C4); SPEC-033: tutorial_intro — карточка «Как играть» после комикса (последняя — tutorial_ready)
 // SPEC-042 AC 11: trick_<world> — the "New here!" card of that world has been shown
 export const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
-export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, "tutorial"]);
+// SPEC-049 AC 1: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) or false.
+// The one `seen` entry that is not a boolean; the next launch asks "Shall we finish learning how to play?" once (tutorial.js)
+export const TUTORIAL_STOPS = Object.freeze(["intro", "a", "game1", "b", "c", "game2"]);
+export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, "tutorial", "tutorialPending"]);

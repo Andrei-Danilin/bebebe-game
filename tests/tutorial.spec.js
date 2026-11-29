@@ -5,7 +5,7 @@ const base = require("./pw");   // SPEC-023: @playwright/test + failure screensh
 const { expect } = base;
 const fs = require("fs");
 const path = require("path");
-const { LANGS, openGame, frames, step, sharedPage, resetGame, softly, putOldSave } = require("./helpers");
+const { LANGS, openGame, frames, step, sharedPage, resetGame, softly, putOldSave, storedSave, reloadGame } = require("./helpers");
 
 // a shared sim page (logic) and a shared rendered page (desktop, then phone); order: sim and fresh-page tests first, the rendered
 // shared-page tests last (a rendered page left open slows every other test)
@@ -84,6 +84,7 @@ test("first launch: the intro comic, the tutorial, then the Park map with level 
   expect(s.scene).toEqual({ id: "tutorial_intro", page: 0, pages: 1 });
   expect(s.tutorial).toEqual({ step: "intro", page: 0, game: 0, hint: 0, back: "map" });
   expect([s.mode, s.seen.intro, s.seen.tutorial]).toEqual(["scene", true, false]);
+  expect(s.seen.tutorialPending, "SPEC-049: the step the tutorial is at is in the save").toBe("intro");
   const card = await page.evaluate(() => { const b = window.__bb; return { btn: b.buttonRects.map(q => [q.id, q.text]).sort(), art: b.sceneInfo.art, name: b.sceneInfo.artName, hud: b.hudRects.filter(h => h.id.startsWith("scene:")).map(h => [h.id, h.text]), I: b.I18N.en }; });
   expect(card.btn, "Let's learn! and Skip").toEqual([["scene:next", "Let's learn! ▶"], ["scene:skip", "Skip"]]);
   expect([card.art, card.name], "the howto_card picture").toEqual(["image", "howto_card"]);
@@ -93,12 +94,14 @@ test("first launch: the intro comic, the tutorial, then the Park map with level 
   s = await state(page);
   expect(s.scene).toEqual({ id: "tutorial_a", page: 0, pages: 4 });
   expect(s.tutorial).toEqual({ step: "a", page: 0, game: 0, hint: 0, back: "map" });
+  expect(s.seen.tutorialPending).toBe("a");
   const cap = await page.evaluate(() => [window.__bb.sceneInfo.caption, window.__bb.I18N.en.tut.a(window.__bb.I18N.en.tut.tiptoeKey)[0]]);
   expect(cap[0], "a caption under the panel").toBe(cap[1]);
   // Next through page A (four panels) → practice game 1: one player, Dad with 3 hearts
   for (let i = 0; i < 4; i++) { await page.keyboard.press("Enter"); await frames(page); }
   s = await state(page);
   expect([s.mode, s.tutorial.step, s.tutorial.game, s.players, s.maxHp]).toEqual(["play", "game1", 1, 1, 3]);
+  expect(s.seen.tutorialPending).toBe("game1");
   await winPractice(page);
   await frames(page);
   s = await state(page);
@@ -110,6 +113,7 @@ test("first launch: the intro comic, the tutorial, then the Park map with level 
   await frames(page);
   s = await state(page);
   expect([s.mode, s.scene && s.scene.id, s.tutorial.step, s.seen.tutorial]).toEqual(["scene", "tutorial_ready", "ready", false]);
+  expect(s.seen.tutorialPending, "the last page: nothing is left to finish").toBeUndefined();
   expect(await page.evaluate(() => window.__bb.sceneInfo.caption)).toBe("You're ready! Let's make the dads kind again!");
   await page.keyboard.press("Enter");
   await frames(page);
@@ -122,6 +126,79 @@ test("first launch: the intro comic, the tutorial, then the Park map with level 
   await frames(page);
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.tutorial, window.__bb.progress.seen.tutorial])).toEqual(["home", null, true]);
   expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-049 AC 1: a first-launch tutorial that was left before its end is offered once more ----------
+const resumeCard = page => page.evaluate(() => { const el = document.getElementById("tutorialResume"); return el && { text: el.firstChild.firstChild.textContent, buttons: [...el.querySelectorAll("button")].map(b => b.textContent), hl: [...el.querySelectorAll("button")].map(b => b.classList.contains("hl")) }; });
+const pendingNow = async page => (await storedSave(page)).progress.seen.tutorialPending;
+// the rendered page after a reload: ready, the pictures in, a few frames (the card opens in the frame loop, on the home screen)
+async function reloadSettled(page) {
+  await reloadGame(page);
+  await page.waitForFunction(() => window.__bb.artInfo.done);
+  await frames(page); await frames(page);
+}
+test("a quit first-launch tutorial is offered once more: Yes goes on from where it stopped, it never asks twice", async ({ page }) => {
+  const errors = await openGame(page, { intro: true, tutorial: true });
+  await page.waitForFunction(() => window.__bb.artInfo.done);
+  await frames(page);
+  await page.keyboard.press("Escape");                   // the intro skipped → the How to play card
+  await frames(page);
+  await page.keyboard.press("Enter");                    // Let's learn! → page A
+  await frames(page);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("Enter"); await frames(page); }   // → practice game 1
+  expect((await state(page)).tutorial.step).toBe("game1");
+  expect(await page.evaluate(() => window.__bb.tapButton("tutorial:skip")), "the corner Skip").toBe(true);
+  await frames(page);
+  let s = await state(page);
+  expect([s.mode, s.seen.tutorial, s.seen.tutorialPending], "left before the end: done for the map, still pending in the save").toEqual(["map", true, "game1"]);
+  expect(await pendingNow(page)).toBe("game1");
+  // the next launch (the intro is seen, no language question): the card
+  await reloadSettled(page);
+  expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+  expect(await resumeCard(page), "the card, the highlight on Yes").toEqual({ text: "Shall we finish learning how to play?", buttons: ["Yes!", "Later"], hl: [true, false] });
+  await page.keyboard.press("Enter");                    // Yes!
+  await frames(page);
+  s = await state(page);
+  expect([s.mode, s.tutorial && s.tutorial.step, s.seen.tutorialPending], "on from practice game 1; the flag is cleared at once").toEqual(["play", "game1", undefined]);
+  expect(await resumeCard(page)).toBe(null);
+  expect(await pendingNow(page)).toBeUndefined();
+  // leaving it again (the resumed pass is not tracked): never asked twice
+  expect(await page.evaluate(() => window.__bb.tapButton("tutorial:skip"))).toBe(true);
+  await frames(page);
+  expect((await state(page)).mode).toBe("map");
+  await reloadSettled(page);
+  expect([await resumeCard(page), await page.evaluate(() => window.__bb.mode), await pendingNow(page)]).toEqual([null, "home", undefined]);
+  expect(errors).toEqual([]);
+});
+test("the resume card: Later (the button, Escape) clears the flag and leaves the tutorial under How to play → Practice", async ({ page }) => {
+  const errors = await openGame(page, { tutorial: true });
+  for (const how of ["button", "Escape"]) {
+    await page.evaluate(() => { const b = window.__bb; b.progress.seen.intro = true; b.progress.seen.tutorialPending = "c"; b.save.queue(); b.save.flush(); });
+    await reloadSettled(page);
+    expect((await resumeCard(page)).buttons, `${how}: asked`).toEqual(["Yes!", "Later"]);
+    if (how === "button") await page.locator("#tutorialResume button", { hasText: /^Later$/ }).click();
+    else await page.keyboard.press("Escape");
+    await frames(page);
+    expect([await resumeCard(page), await page.evaluate(() => [window.__bb.mode, window.__bb.tutorial]), await pendingNow(page)], `${how}: closed, home, no tutorial, flag cleared`).toEqual([null, ["home", null], undefined]);
+    await reloadSettled(page);
+    expect(await resumeCard(page), `${how}: not asked again`).toBe(null);
+  }
+  expect(errors).toEqual([]);
+});
+test("seen.tutorialPending: the stops are kept, anything else is false; the texts are in four languages", { tag: "@fast" }, async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, at = v => b.loadProgress({ seen: { tutorialPending: v } }).seen.tutorialPending;
+    return { none: b.loadProgress(null).seen.tutorialPending, kept: ["intro", "a", "game1", "b", "c", "game2"].map(at), junk: [true, "ready", "x", 5, null, {}].map(at),
+      steps: [...b.FIRST_STEPS], texts: ["en", "es", "pt", "ru"].map(l => [b.I18N[l].tutorialResume, b.I18N[l].tutorialResumeYes, b.I18N[l].tutorialResumeLater]) };
+  });
+  expect(r.none, "a save without it: absent, as for every old save").toBeUndefined();
+  expect(r.kept, "each stop is kept").toEqual(["intro", "a", "game1", "b", "c", "game2"]);
+  expect(r.junk, "not a stop (the last page included): nothing pending").toEqual(Array(6).fill(undefined));
+  expect(r.kept.every(x => r.steps.includes(x)), "every stop is a step of the first-launch tutorial").toBe(true);
+  expect(r.texts[0]).toEqual(["Shall we finish learning how to play?", "Yes!", "Later"]);
+  expect(r.texts[1]).toEqual(["¿Terminamos de aprender a jugar?", "¡Sí!", "Después"]);
+  expect(r.texts[2]).toEqual(["Vamos terminar de aprender a jogar?", "Sim!", "Depois"]);
+  expect(r.texts[3]).toEqual(["Доучимся играть?", "Да!", "Потом"]);
 });
 
 // ---------- AC 6: a missing tutorial picture — each panel is built from existing art on paper (a figure and the item icons) ----------
@@ -160,7 +237,7 @@ test("How to play card: howto_card when it exists, the A1 panel of tutorial_a on
   expect(errors.filter(e => !e.includes("Failed to load resource")), "only the 404 of the missing picture").toEqual([]);
 });
 
-// ---------- SPEC-033 AC 3: the card fits 568×320, 667×375 and 1280×720 in every language, also with fonts 15 % (CI) and 30 % wider ----------
+// ---------- SPEC-033 AC 3: the card fits 640×360 (SPEC-049; 568×320 before), 667×375 and 1280×720 in every language, also with fonts 15 % (CI) and 30 % wider ----------
 // Runs in the page: title and line inside the screen, nothing cut, no overlap with the picture and the buttons → problem list
 function cardFitCases([langs, scales]) {
   const b = window.__bb, ui = b.uiSize, out = [];
@@ -190,10 +267,10 @@ async function resizeTo(page, [w, h]) {
   await page.waitForFunction(([vw, vh]) => window.innerWidth === vw && window.innerHeight === vh, [w, h]);
   await frames(page);
 }
-test("How to play card fits 568×320, 667×375 and 1280×720 in every language", async ({ browser }) => {
+test("How to play card fits 640×360, 667×375 and 1280×720 in every language", async ({ browser }) => {
   test.slow();
   const fails = [], errors = [];
-  for (const [sizes, phone] of [[[[568, 320], [667, 375]], true], [[[1280, 720]], false]]) {
+  for (const [sizes, phone] of [[[[640, 360], [667, 375]], true], [[[1280, 720]], false]]) {
     const ctx = await browser.newContext({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: phone, isMobile: phone });
     try {
       const page = await ctx.newPage();
@@ -974,6 +1051,28 @@ test("tutorial captions fit the phone 667×375 in every language (×1.3)", async
     }
   }
   await page.evaluate(s => { const b = window.__bb; b.CFG.TEXT_TEST_SCALE = s; b.setLang("en"); b.resetMenus(); b.mode = "home"; }, scale0);
+  soft.done();
+});
+
+// SPEC-049 AC 1: the resume card fits the phone 667×375 in every language: inside the screen, its two buttons inside it and apart
+test("the tutorial resume card fits the phone 667×375 in every language", async ({ phone: page }) => {
+  const soft = softly();
+  for (const l of ["en", "es", "pt", "ru"]) {
+    const d = await page.evaluate(lang => {
+      const b = window.__bb; b.setLang(lang); b.mode = "home"; b.progress.seen.tutorialPending = "game1"; b.askTutorialResume();
+      const el = document.getElementById("tutorialResume"), box = el.firstChild, r = e => { const q = e.getBoundingClientRect(); return { x: q.x, y: q.y, w: q.width, h: q.height }; };
+      const out = { win: [innerWidth, innerHeight], box: r(box), msg: r(box.firstChild), buttons: [...el.querySelectorAll("button")].map(r), clip: [...el.querySelectorAll("button")].map(x => x.scrollWidth > x.clientWidth + 1) };
+      el.remove(); delete b.progress.seen.tutorialPending;
+      return out;
+    }, l);
+    const inside = (q, o) => q.x >= o.x - 0.5 && q.y >= o.y - 0.5 && q.x + q.w <= o.x + o.w + 0.5 && q.y + q.h <= o.y + o.h + 0.5;
+    soft(inside(d.box, { x: 0, y: 0, w: d.win[0], h: d.win[1] }), `${l}: the card is on the screen`).toBe(true);
+    soft(inside(d.msg, d.box), `${l}: the question is in the card`).toBe(true);
+    for (const q of d.buttons) soft(inside(q, d.box), `${l}: a button is in the card`).toBe(true);
+    soft(d.buttons.length === 2 && d.buttons[0].x + d.buttons[0].w <= d.buttons[1].x + 0.5, `${l}: the buttons are apart`).toBe(true);
+    soft(d.clip, `${l}: no clipped button text`).toEqual([false, false]);
+  }
+  await page.evaluate(() => { window.__bb.setLang("en"); });
   soft.done();
 });
 
