@@ -50,7 +50,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 
 - The workflow comes from `master`. The `ref` input (SPEC-025 AC 13) makes it test, build and deploy that tag. The first job
   resolves the tag to its commit sha once. The sharded tests run on that sha, then its site is built, deployed and checked
-  (`version.txt` = that sha). The online server is redeployed too when production does not run that commit's server code (`-f server=auto`, the default; `force` always, `skip` never). The oldest ref it can deploy is the tag `v0.1.0`.
+  (`version.txt` = that sha). The online server is redeployed too when production does not run that commit's server code (`-f server=auto`, the default; `force` always, `skip` never — safe only when nothing under `online/` or `src/core/deploy.js` changed since the live server's sha, and no core or translation file either: otherwise the site would run ahead of the server, and the `deploy-site` guard stops it). The oldest ref it can deploy is the tag `v0.1.0`.
 - Release runs share one concurrency group that keeps only one pending run: a push to `master` while the rollback run waits
   replaces it. Check that the rollback run really starts (`gh run list --workflow release.yml --limit 3`), and push nothing to
   `master` until it has finished.
@@ -94,7 +94,7 @@ room, not a whole level** (a level takes minutes; the Room's end of level is cov
 `scripts/release-scope.js` reads `GET /health` of production — `core` (CORE_BUILD), `protocol`, `sha` (the commit `wrangler deploy --var SERVER_SHA:<sha>` gave it) — and deploys when production is unreachable, runs
 another core or protocol, does not say its commit, or when `online/**`, `src/core/**` (`deploy.js` too) or `src/i18n.js` changed since that commit. A red build never pushes the server (`staging` waits for `build`),
 and the first step of `deploy-site` fails unless production's `/health.core` is this commit's CORE_BUILD: **the live site never runs a client newer than the live server.** A hand-started run takes
-`server: auto` (the same check; the default), `skip` or `force`.
+`server: auto` (the same check; the default), `skip` (only safe when nothing under `online/` or `src/core/deploy.js` changed since the live server's sha) or `force`.
 
 **The protocol grace is smaller than it looks.** The Room accepts the previous `protocol` for 30 days after a bump (AC 8), but it also requires the exact `CORE_BUILD`: any change of the core or the texts refuses
 older clients whatever the protocol. Installed apps (no `Update now` button in a store build) that have not updated cannot play online until they do. See BACKLOG "serve the previous core".
