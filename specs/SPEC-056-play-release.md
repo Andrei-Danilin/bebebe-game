@@ -28,10 +28,18 @@ Everything the store needs besides the app itself:
   - no ads, no analytics, no accounts.
 - `docs/server-privacy.md` (SPEC-014), D-1 (softer wording) is already in the game.
 
+## Decisions made (Andrei, 2026-11-29)
+- **A personal developer account** (not an organization), on a **separate Google account** made only for Play Console and the Google Cloud project, with 2-step verification and a passkey. His own account and a backup person are invited as users.
+- **Credits (D-9):**
+  - the idea and the story are by **Kostya, Italo and Marco** (first names only), the game was made by **Andrei with Claude**;
+  - the parents of Italo and Marco agree before release (Andrei asks them);
+  - the texts are in AC 14.
+- Known consequence: a personal account that sells in-app shows the developer's **full address** on Google Play (consumer law). Andrei decides before registering whether that is fine, or whether the first release goes out without the purchase.
+
 ## Decisions needed (from Andrei, before the run)
 1. **Developer name** shown in the store, and the **support email** (D-13). A Cloudflare Email Routing address on a domain, or an existing mailbox for now.
 2. **Who holds the keys** (D-6): Play Console owner account, the upload keystore and its passwords (password manager + offline copy), a backup person with access.
-3. **Kostya in the credits** (D-9): the name as it should appear, or none.
+3. ~~Kostya in the credits (D-9)~~ — decided above.
 4. **Countries** for the first release (suggestion: all where Play is available, with the four languages en/es/pt/ru), and the price tier (USD 2.99 with Play's automatic local prices).
 
 ## Acceptance criteria
@@ -92,6 +100,19 @@ Everything the store needs besides the app itself:
     - a short reminder message for day 1, 5 and 10;
     - what to tell them to do (play a few levels on different days, try online with someone);
     - the production-access questions Play asks after the test, with draft answers from what was learned.
+
+### Credits
+14. **Credits in the game and the store** (Andrei, 2026-11-29):
+    - a "Who made the game" block on the grown-ups page and on the thanks card at the end of the story;
+    - one line in each store listing's full description ("thought up by three kids — Kostya, Italo and Marco");
+    - the docs that name the creator (`docs/story.md`, `docs/game-design.md`, the README) say the same;
+    - texts:
+
+    | Key | en | es | pt | ru |
+    |---|---|---|---|---|
+    | `creditsTitle` | Who made the game | Quién hizo el juego | Quem fez o jogo | Кто сделал игру |
+    | `creditsIdea` | Idea and story: Kostya, Italo and Marco | Idea e historia: Kostya, Italo y Marco | Ideia e história: Kostya, Italo e Marco | Идея и история: Костя, Итало и Марко |
+    | `creditsMade` | Made by Andrei, with Claude | Hecho por Andrei, con Claude | Feito por Andrei, com Claude | Сделал Андрей вместе с Claude |
 
 ### Release gate before production
 13. **Before applying for production** (Andrei, 2026-11-29: no public version without a safe, good-quality code):
