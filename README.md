@@ -437,6 +437,7 @@ npm run docs:numbers   # rewrite the generated numbers table in docs/game-design
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)
+npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section), about a minute (SPEC-058)
 npm run typecheck      # type checks from JSDoc (tsc --checkJs; jsconfig.json = src/, jsconfig.core.json = the core, stricter; also a CI job)
 npm run release -- 1.2.0   # set the version, move the CHANGELOG Unreleased lines, run precache (--dry first; see docs/release.md)
 npm run site           # the site files (scripts/site.js, the one list) → _site/, what the site Worker publishes (--farewell: the page of the old Pages address)
@@ -480,13 +481,15 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
 
 ### CI on GitHub
 
-- **Tests** (`.github/workflows/tests.yml`): every push of a `SPEC-*` branch, every pull request into `master` (Dependabot's;
-  spec branches get no PRs) and a manual dispatch run the whole suite in **4 parallel shards** plus `lint`, `typecheck` and
-  `core` (Node) jobs; actions are pinned by commit SHA, Node is major 24; a merge job joins the shards into one HTML report. The spec is merged only when this run is green.
+- **Tests** (`.github/workflows/tests.yml`): a `plan` job decides quick or full (SPEC-058, `scripts/ci-plan.js`). A push of a `SPEC-*` branch is **quick**
+  (`lint`, `typecheck`, `core`, `online` and `stall` only); the **whole suite** (10 parallel shards + a merge job that joins them into one HTML report) runs once per spec, on its
+  close push, and with `[full ci]` in the last commit message. Pull requests into `master` (Dependabot's; spec branches get no PRs) and a manual dispatch are always full.
+  Actions are pinned by commit SHA, Node is major 24. The spec is merged only when the run of its close push is green and full. Before every push: `npm run prepush`
+  (lint + typecheck + core tests + `npm run checks`, about a minute).
   `gh run list --workflow tests.yml --commit $(git rev-parse HEAD) --limit 1` (the run of the pushed commit; retry until it
   appears) → `gh run watch <id> --exit-status`; reports: `gh run download <id> -n html-report` (open `index.html`), error
   context + failure screenshots: `-n test-results-<shard>`.
-- **Release** (`.github/workflows/release.yml`, SPEC-014): every push to `master` runs the same sharded tests and, in parallel, builds the
+- **Release** (`.github/workflows/release.yml`, SPEC-014): every push to `master` runs the same sharded tests (skipped when the merge is exactly the tree that the spec branch's full run already tested green: `tested=true`, SPEC-058) and, in parallel, builds the
   site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `v1-2d/`, `_headers`);
   when both are green it deploys the online server if production does not run this commit's server code (staging, smoke, production, smoke),
   then the site Worker `play` on Cloudflare (two deploy attempts, a check that the live site serves the commit, a Playwright smoke on the live URL).
@@ -504,7 +507,7 @@ commits the updated `reports/balance.*`; the numbers table in `docs/game-design.
 
 Run a spec: `claude --model opus` at the repo root (on Windows at low priority: `start /belownormal claude --model opus`),
 paste `docs/process/run-templates/RUN_S.md` (or `RUN_M` / `RUN_L`, as the spec's `Complexity:` says) with the spec name
-filled in. Locally it runs only the fast set and the tests of what changed; the whole suite runs on CI for the pushed branch.
+filled in. Locally it runs only the fast set and the tests of what changed; the whole suite runs on CI once per spec (the close push).
 
 ### Running the queue on another machine
 
