@@ -21,18 +21,18 @@ export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) { ctx.fo
 export const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
 const STAMP_AT = 0.72;   // the stamp's centre: this part of the radius up and to the right of the stop's centre
 /**
- * How far everything a menu stop draws reaches from its centre (UI px): `hw` sideways, `up` and `down` — the largest of the picture (the glowing one of the next stop), the "done" stamp, the selection ring and
+ * How far everything a menu stop draws reaches from its centre (UI px): `hw` sideways, `up` and `down` — the largest of the picture, the "done" stamp, the selection ring and
  * the bounce above it, and the stars row below. What the houses of the page picture must stay clear of (SPEC-050 AC 1). @param {number} s the stop's side @param {number} k CSS px per UI px on a phone, else 1
  */
-export function stopReach(s, k, boss = false) {
+export function stopReach(s, k) {
   const A = LOOK.MENU_LOOK.map, P = LOOK.PAPER, sr = starRadius(s, k), rowW = (CFG.STARS_PER_LEVEL - 1) * sr * 2.2 + 2 * sr;
-  const pic = s * (boss ? P.stop : P.stop * P.glow) / 2, ring = s / 2 + (A.ringPad + A.ringW / 2) * k, stamp = s * (STAMP_AT + P.stamp) / 2;   // (the boss never glows; the stamp is up and to the right)
+  const pic = s * P.stop / 2, ring = s / 2 + (A.ringPad + A.ringW / 2) * k, stamp = s * (STAMP_AT + P.stamp) / 2;   // (the stamp is up and to the right; the glow of the next stop is only a soft halo round its picture and is left out)
   const round = Math.max(pic, ring);
   return { hw: Math.max(round, stamp, rowW / 2), up: Math.max(round, stamp) + A.bounce * k, down: Math.max(round, s / 2 + sr * 1.4) };
 }
-/** The rectangle a menu stop covers with all it draws ({ x, y, w, h }) from its rect q ({ x, y, w, h, boss }) — see stopReach. */
+/** The rectangle a menu stop covers with all it draws ({ x, y, w, h }) from its rect q ({ x, y, w, h }) — see stopReach. */
 export function stopArea(q, k) {
-  const r = stopReach(q.w, k, !!q.boss), cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+  const r = stopReach(q.w, k), cx = q.x + q.w / 2, cy = q.y + q.h / 2;
   return { x: cx - r.hw, y: cy - r.up, w: 2 * r.hw, h: r.up + r.down };
 }
 

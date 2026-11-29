@@ -750,7 +750,7 @@ test("the map fits a phone and swipes between worlds", async ({ phonePage: page 
 // circle + its stars row: what must stay clear of the houses). The 1 → 20 order: 4 rows of 5, the snake: a row's stops go left to right
 // on the odd rows and right to left on the even ones, and the path (through the stop centres) goes on from stop n to stop n + 1.
 async function keepOutProblems(page, size) {
-  const fails = [];
+  const fails = [], scale = await page.evaluate(() => window.__bb.uiSize.scale);
   for (const w of ["park", "field", "city", "school", "beach", "winter"]) {
     await page.evaluate(w2 => {
       const b = window.__bb, all = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
@@ -762,9 +762,9 @@ async function keepOutProblems(page, size) {
     const m = await mapInfo(page), at = `${size} ${w}`, st = m.stops;
     if (st.length !== 20 || !m.keep || !m.keep.kids || !m.keep.dad) { fails.push(`${at}: ${st.length} stops, keep ${JSON.stringify(m.keep)}`); continue; }
     for (const q of st) {
-      // what is drawn: the glowing picture of the next stop (0.7 side from the centre; the boss has none) and the "done" stamp (0.67), the bounce above, the stars below — the area covers them all
+      // what is drawn: the picture (0.56 side from the centre), the "done" stamp (0.67 up and right), the ring, the bounce above, the stars below — the area covers them all (the soft glow of the next stop is a halo and is left out)
       const mid = q.x + q.w / 2;
-      const half = q.boss ? 0.66 : 0.69, vert = q.boss ? 0.1 : 0.19;   // (the boss never glows)
+      const half = 0.66, vert = 0.05;
       if (q.area.x > mid - half * q.w || q.area.x + q.area.w < mid + half * q.w || q.area.y > q.y - vert * q.w || q.area.y + q.area.h < q.y + q.h + vert * q.w) fails.push(`${at}: stop ${q.n}: the area does not cover the glow and the stamp`);
       for (const [name, k] of Object.entries(m.keep)) if (overlaps(q.area, k)) fails.push(`${at}: stop ${q.n} (with its stars) on ${name}'s house`);
       if (q.area.x < m.page.x - 0.01 || q.area.y < m.page.y - 0.01 || q.area.x + q.area.w > m.page.x + m.page.w + 0.01 || q.area.y + q.area.h > m.page.y + m.page.h + 0.01) fails.push(`${at}: stop ${q.n} outside the page`);
@@ -775,6 +775,8 @@ async function keepOutProblems(page, size) {
     const cx = q => q.x + q.w / 2, cy = q => q.y + q.h / 2;
     for (let i = 1; i < 20; i++) {
       const a = st[i - 1], b = st[i], row = Math.floor((i - 1) / 5), same = Math.floor(i / 5) === row;
+      const gapCss = (Math.abs(cx(a) - cx(b)) - a.w / 2 - b.w / 2) * scale;   // the buttons of two neighbours: at least 8 CSS px apart (phone.spec checks it on every screen too)
+      if (same && gapCss < 8) fails.push(`${at}: stops ${a.n} and ${b.n} are ${gapCss.toFixed(1)} CSS px apart`);
       if (same ? Math.abs(cy(a) - cy(b)) > 0.5 || (row % 2 ? cx(b) >= cx(a) : cx(b) <= cx(a)) : cy(b) <= cy(a)) fails.push(`${at}: the path from ${a.n} to ${b.n} goes the wrong way`);
     }
   }

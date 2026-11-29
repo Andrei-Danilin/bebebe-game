@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "d26a15bef5";
+const SRC_HASH = "639433a409";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -42,7 +42,7 @@ const PRECACHE_SRC = [
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ace3e25684",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=060de9a375", "./src/client/fx.js?v=9add21547a",
-  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=ab1c8ac199",
+  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=552d13b7cf",
   "./src/client/main.js?v=be1f728a9f", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/interp.js?v=4eb22d8ec1", "./src/client/online/lobby.js?v=4961272976",
   "./src/client/online/net.js?v=f50ad78e88", "./src/client/online/play.js?v=a4fa012684",
@@ -71,11 +71,11 @@ const PRECACHE_SRC = [
   "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=15917b522d",
   "./src/client/ui/hud.js?v=2e61557d50", "./src/client/ui/lang.js?v=568a4dc213",
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
-  "./src/client/ui/map.js?v=3db1f25ff3", "./src/client/ui/measure.js?v=7c174e9035",
+  "./src/client/ui/map.js?v=11940a1311", "./src/client/ui/measure.js?v=7c174e9035",
   "./src/client/ui/menu.js?v=5cdc85b5f1", "./src/client/ui/minimap.js?v=e900bbfee9",
   "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=368213ca35",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=f73d4aad50",
-  "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=2ed9a8b01b",
+  "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=e542147968",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=fe5b98f9e4",
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=d1ae5906a6", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=6895dd7bfd",

@@ -61,14 +61,24 @@ function stopRects(MG) {
   const size = i => MG.stop * (bossFor(G.world, i + 1) ? A.boss : 1), out = [];
   for (let r = 0; r < rows; r++) {
     const ids = Array.from({ length: Math.min(cols, n - r * cols) }, (_, j) => r * cols + j);
-    const reach = ids.map(i => stopReach(size(i), k, !!bossFor(G.world, i + 1))), hs = Math.max(...reach.map(q => q.hw)), up = Math.max(...reach.map(q => q.up)), down = Math.max(...reach.map(q => q.down));
-    const cy = Math.min(MG.page.y + MG.page.h - down, Math.max(MG.page.y + up, ay + py * (r + 0.5) - starH / 2)), top = cy - up, bottom = cy + down;   // (a row stays on the page with all it draws)
-    let free = [[MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2]];             // the centres a stop of this row may have: the page, less each house the row touches
-    for (const h of houses) {
-      if (h.y >= bottom || h.y + h.h <= top) continue;
-      free = free.flatMap(([a, b]) => [[a, Math.min(b, h.x - hs)], [Math.max(a, h.x + h.w + hs), b]]).filter(([a, b]) => b > a);
-    }
-    const [lo, hi] = free.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m), free[0] || [MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2]);
+    const reach = ids.map(i => stopReach(size(i), k)), hs = Math.max(...reach.map(q => q.hw)), up = Math.max(...reach.map(q => q.up)), down = Math.max(...reach.map(q => q.down));
+    const cy0 = ay + py * (r + 0.5) - starH / 2, whole = [MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2];
+    // where the row can stand at height y: the centres a stop may have = the page, less each house the row touches there; the longest free stretch (a row stays on the page with all it draws)
+    const stand = y0 => {
+      const cy = Math.min(MG.page.y + MG.page.h - down, Math.max(MG.page.y + up, y0)), top = cy - up, bottom = cy + down;
+      let free = [whole];
+      for (const h of houses) {
+        if (h.y >= bottom || h.y + h.h <= top) continue;
+        free = free.flatMap(([a, b]) => [[a, Math.min(b, h.x - hs)], [Math.max(a, h.x + h.w + hs), b]]).filter(([a, b]) => b > a);
+      }
+      const [lo, hi] = free.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m), free[0] || whole);
+      return { cy, lo, hi };
+    };
+    // SPEC-050 CI fix: the row may also move up or down by at most A.rowShift of the row pitch to clear a house (on a small phone a row between the two houses had only a few px of the kids' house in its way and
+    // was squeezed under the 8 CSS px between buttons); the natural height wins unless another is clearly (> 1 px) roomier
+    let best = stand(cy0);
+    for (let d = 1; d <= py * A.rowShift; d++) for (const y0 of [cy0 - d, cy0 + d]) { const q = stand(y0); if (q.hi - q.lo > best.hi - best.lo + 1) best = q; }
+    const { cy, lo, hi } = best;
     for (const i of ids) {
       const col = r % 2 ? cols - 1 - i % cols : i % cols, boss = !!bossFor(G.world, i + 1), s = size(i), cx = lo + (hi - lo) * col / (cols - 1);
       out.push({ n: i + 1, x: cx - s / 2, y: cy - s / 2, w: s, h: s, cx, cy, boss });

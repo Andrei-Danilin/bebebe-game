@@ -327,8 +327,8 @@ export const LOOK = {
       doodle: { trunk: "#8b5a2b", ball: "#ffffff", window: "#bae6fd", flag: "#ef4444", palm: "#a0703f", leaf: "#16a34a", snow: "#ffffff", road: "#6b7280" },
       // SPEC-050 AC 1: the two houses of each world's map picture (18_map_bg_*) that no stop or stars may cover — the kids' house at the bottom left, Dad's at the top right — as
       // [x0, y0, x1, y1] fractions of the PICTURE (bg = its size in px; the page shows it covered, so a page fraction would move with the screen shape: the code maps them through the same crop), measured
-      // on the six pictures; keepGap — the clear strip around them (UI px; phone CSS px: bounce, the selection ring and the stamp of a stop stay clear too)
-      bg: [1376, 768], keepGap: 8,
+      // on the six pictures; keepGap — an extra clear strip round them (UI px; phone CSS px; 0: the area of a stop already holds its bounce, selection ring, stamp and stars, and on a phone any strip squeezes the rows between the houses under the 8 CSS px between buttons); rowShift — how far a row may move up or down to clear a house, as a share of the row pitch
+      bg: [1376, 768], keepGap: 0, rowShift: 0.12,
       keep: {
         park: { kids: [0.098, 0.547, 0.27, 0.896], dad: [0.729, 0.02, 0.911, 0.367] },
         field: { kids: [0.116, 0.622, 0.256, 0.879], dad: [0.738, 0.033, 0.911, 0.362] },
