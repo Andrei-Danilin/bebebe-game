@@ -436,6 +436,33 @@ test.describe("the lobby and the messages a client sends", () => {
     await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:shareInfo")?.text).toBe("Fast Penguin shares 70% of the level's coins");
   });
 
+  // SPEC-050 AC 6: the lobby paints its stops with the menu map's paintStop — the boss marker on level 20 of a world with a boss, the "done" stamp on a won level
+  test("the lobby map shows the boss marker on level 20 and the done stamp on won levels, like the menu map", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
+    const lock = world(false, "locked", 1, 0, "");
+    const map = { park: world(true, "start", 20, 0b101, "30"), field: world(true, "previous", 20, 0, ""), city: lock, school: lock, beach: world(true, "start", 20, 0, ""), winter: lock };
+    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 5, share: 30, map });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const stopsOf = async () => { await frames(page); await page.evaluate(() => window.__bb.resetArtUse()); await frames(page); return page.evaluate(() => ({ m: window.__bb.online.map, art: window.__bb.artUse })); };
+    let d = await stopsOf();
+    expect(d.m.stops.filter(q => q.boss).map(q => q.n), "the Park has a boss on level 20").toEqual([20]);
+    expect(d.m.stops.filter(q => q.won).map(q => q.n), "levels 1 and 3 are won").toEqual([1, 3]);
+    expect(d.art.stop_boss > 0 && d.art.stamp_done > 0, `the boss face and the stamp are drawn: ${JSON.stringify(d.art)}`).toBe(true);
+    // a world without a boss (the Beach): no boss marker, no stamp
+    for (const ws of mock.sockets) ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "beach", n: 5, phase: "lobby", locked: false, share: 30, map, slots }));
+    await expect.poll(async () => (await online(page)).map.world).toBe("beach");
+    d = await stopsOf();
+    expect(d.m.stops.filter(q => q.boss), "no boss in the bonus world").toEqual([]);
+    expect(d.m.stops.filter(q => q.won), "nothing won on the Beach").toEqual([]);
+    expect(d.art.stop_boss ?? 0, "no boss face").toBe(0);
+    expect(d.art.stamp_done ?? 0, "no stamp").toBe(0);
+  });
+
   test("Share is behind the parents' gate: a tap opens the gate, a wrong answer shares nothing, the right one shares the link", async ({ page }) => {
     await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 0, owner: 0 });
     await setUrl(page, MOCK);

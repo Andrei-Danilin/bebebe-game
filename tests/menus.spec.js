@@ -745,6 +745,59 @@ test("the map fits a phone and swipes between worlds", async ({ phonePage: page 
   expect(await swipe(ui.w * 0.5, ui.w * 0.5 + 3, ui.h * 0.6)).toBe("field");
 });
 
+// ---------- SPEC-050 AC 1: the stops keep off the two houses of the map picture ----------
+// __bb.mapInfo also has page (the page rect), keep: { kids, dad } (the houses of this world's picture, UI px) and, per stop, area (the
+// circle + its stars row: what must stay clear of the houses). The 1 → 20 order: 4 rows of 5, the snake: a row's stops go left to right
+// on the odd rows and right to left on the even ones, and the path (through the stop centres) goes on from stop n to stop n + 1.
+async function keepOutProblems(page, size) {
+  const fails = [];
+  for (const w of ["park", "field", "city", "school", "beach", "winter"]) {
+    await page.evaluate(w2 => {
+      const b = window.__bb, all = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
+      b.setProgress(null);
+      for (const x of b.WORLDS) Object.assign(b.progress.worlds[x], { unlocked: 20, won: all, stars: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, 3])) });
+      b.world = w2; b.mode = "map";
+    }, w);
+    await frames(page);
+    const m = await mapInfo(page), at = `${size} ${w}`, st = m.stops;
+    if (st.length !== 20 || !m.keep || !m.keep.kids || !m.keep.dad) { fails.push(`${at}: ${st.length} stops, keep ${JSON.stringify(m.keep)}`); continue; }
+    for (const q of st) {
+      for (const [name, k] of Object.entries(m.keep)) if (overlaps(q.area, k)) fails.push(`${at}: stop ${q.n} (with its stars) on ${name}'s house`);
+      if (q.area.x < m.page.x - 0.01 || q.area.y < m.page.y - 0.01 || q.area.x + q.area.w > m.page.x + m.page.w + 0.01 || q.area.y + q.area.h > m.page.y + m.page.h + 0.01) fails.push(`${at}: stop ${q.n} outside the page`);
+    }
+    st.forEach((a, i) => st.slice(i + 1).forEach(b => { if (overlaps(a.area, b.area)) fails.push(`${at}: ${a.n} on ${b.n}`); }));
+    // the boss stop (the main worlds only) is the larger one and is checked like the others
+    if (!["beach", "winter"].includes(w) && !(st[19].boss && st[19].w > st[0].w * 1.1)) fails.push(`${at}: stop 20 is not the larger boss stop`);
+    const cx = q => q.x + q.w / 2, cy = q => q.y + q.h / 2;
+    for (let i = 1; i < 20; i++) {
+      const a = st[i - 1], b = st[i], row = Math.floor((i - 1) / 5), same = Math.floor(i / 5) === row;
+      if (same ? Math.abs(cy(a) - cy(b)) > 0.5 || (row % 2 ? cx(b) >= cx(a) : cx(b) <= cx(a)) : cy(b) <= cy(a)) fails.push(`${at}: the path from ${a.n} to ${b.n} goes the wrong way`);
+    }
+  }
+  return fails;
+}
+test("the level stops and their stars keep off the houses of the map picture, every world (desktop)", async ({ page }) => {
+  test.setTimeout(120_000);
+  expect(await keepOutProblems(page, "desktop")).toEqual([]);
+});
+test("the level stops and their stars keep off the houses of the map picture, every world (667×375)", async ({ phonePage: page }) => {
+  test.setTimeout(120_000);
+  expect(await keepOutProblems(page, "667×375")).toEqual([]);
+});
+test("the keep-out areas are measured on the map pictures (their size, two houses per world)", async ({ page }) => {
+  const A = await page.evaluate(() => JSON.parse(JSON.stringify(window.__bb.CFG.MENU_LOOK.map)));
+  const sharp = require("sharp");
+  for (const w of ["park", "field", "city", "school", "beach", "winter"]) {
+    const meta = await sharp(path.join(ROOT, "assets", `map_bg_${w}.webp`)).metadata();
+    expect([meta.width, meta.height], `${w}: the picture size in MENU_LOOK.map.bg`).toEqual(A.bg);
+    const k = A.keep[w];
+    expect(Object.keys(k).sort(), w).toEqual(["dad", "kids"]);
+    for (const r of [k.kids, k.dad]) { expect(r.length).toBe(4); expect(r[0] >= 0 && r[1] >= 0 && r[2] <= 1 && r[3] <= 1 && r[0] < r[2] && r[1] < r[3], `${w} ${r}`).toBe(true); }
+    expect(k.kids[0] < 0.5 && k.kids[1] > 0.5, `${w}: the kids' house is at the bottom left`).toBe(true);
+    expect(k.dad[0] > 0.5 && k.dad[3] < 0.5, `${w}: Dad's house is at the top right`).toBe(true);
+  }
+});
+
 // ---------- AC 6, 7, 2: the level card ----------
 // __bb.levelCard = { world, n, title, type, line } (the card drawn this frame); hudRects card:title, card:type, card:line
 test("the level card starts the level", async ({ page }) => {

@@ -106,8 +106,8 @@ export const LOOK = {
     diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-046: the host's map in the lobby (ui/online-map.js): level cells per row, the size of a world chip / a level cell (a phone one is never under the 44 CSS px button size), the share row
     cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460,
-    // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against
-    map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.38, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44 } },
+    // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against; SPEC-050: the boss face (place x / y of its centre, size) and the "done" stamp (size; same y, mirrored x) in the corners of a cell
+    map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.38, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.2, markAtY: 0.2, markSize: 0.38, stampSize: 0.42 } },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)
@@ -321,7 +321,18 @@ export const LOOK = {
       bounce: 4, bounceSpeed: 5, swipe: 50, toastTime: 2.5, toastRows: 2, toastLine: 1.1, toastPadY: 0.3, dotW: 4, dash: 2, dashGap: 9, path: "rgba(255,255,255,.9)", pageR: 18, ringPad: 5, ringW: 4, badgeMin: 11,
       open: "#ffffff", next: "#fde047", closed: "#cbd5e1", ring: "#ff6fa8", badge: "#ef4444", badgeInk: "#ffffff", done: "#15803d", doneBg: "#dcfce7", toastBg: "#334155", toastInk: "#ffffff", openedBg: "#fde047", openedInk: "#831843", openedTime: 3.5,
       doodles: 9, doodleAlpha: 0.55, doodleSize: 44, doodleGrow: 22, cardW: 700, phoneCardW: 640, cardPad: 14, cardR: 22, cardStar: 10, cardBtn: 56,
-      doodle: { trunk: "#8b5a2b", ball: "#ffffff", window: "#bae6fd", flag: "#ef4444", palm: "#a0703f", leaf: "#16a34a", snow: "#ffffff", road: "#6b7280" } },
+      doodle: { trunk: "#8b5a2b", ball: "#ffffff", window: "#bae6fd", flag: "#ef4444", palm: "#a0703f", leaf: "#16a34a", snow: "#ffffff", road: "#6b7280" },
+      // SPEC-050 AC 1: the two houses of each world's map picture (18_map_bg_*) that no stop or stars may cover — the kids' house at the bottom left, Dad's at the top right — as
+      // [x0, y0, x1, y1] fractions of the PICTURE (bg = its size in px; the page shows it covered, so a page fraction would move with the screen shape: the code maps them through the same crop), measured
+      // on the six pictures; keepGap — the clear strip around them (UI px; phone CSS px: bounce, the selection ring and the stamp of a stop stay clear too)
+      bg: [1376, 768], keepGap: 8,
+      keep: {
+        park: { kids: [0.098, 0.547, 0.27, 0.896], dad: [0.729, 0.02, 0.911, 0.367] },
+        field: { kids: [0.116, 0.622, 0.256, 0.879], dad: [0.738, 0.033, 0.911, 0.362] },
+        city: { kids: [0.131, 0.62, 0.285, 0.879], dad: [0.73, 0.049, 0.914, 0.388] },
+        school: { kids: [0.11, 0.632, 0.28, 0.879], dad: [0.733, 0.029, 0.917, 0.375] },
+        beach: { kids: [0.116, 0.523, 0.276, 0.883], dad: [0.721, 0.01, 0.91, 0.38] },
+        winter: { kids: [0.127, 0.622, 0.267, 0.866], dad: [0.718, 0.023, 0.914, 0.375] } } },
     // SPEC-022: заставки истории — клетки комикса 8_start (доли картинки [x, y, w, h], по порядку подписей), кегль подписи
     // (компьютер / телефон, UI px до cpx), строк подписи на компьютере (картинка над подписью), доля ширины под картинку на
     // телефоне (картинка слева, подпись справа), ширина кнопок на компьютере, кегль «Спасибо!».

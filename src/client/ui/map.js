@@ -18,16 +18,16 @@ import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { coinPlate } from "./character/wardrobe.js";
 import { fitButton, iconOnlyButton, rowsAt } from "./buttons.js";
-import { addButton, circle, drawStar, drawStarArt, fillStroke, regButton, rr } from "./draw.js";
-import { drawArtFit, fillT, noteArt } from "./artdraw.js";
+import { addButton, drawStarArt, fillStroke, regButton, rr } from "./draw.js";
+import { drawArtFit, noteArt } from "./artdraw.js";
 import { drawPill, homePill } from "./home.js";
+import { paintStop, starRadius, stopArea } from "./stop.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
 import { fitLine, fz, label, noteRows, noteText, plainText, scaledW } from "./text.js";
 import { cpx, hudFont, minPx } from "./layout.js";
 import { G } from "../../core/active.js";
-import { textW } from "./measure.js";
 
 // ---------- SPEC-017: карта уровней — вкладки шести миров, страница мира с 20 остановками на дорожке змейкой ----------
 // значки миров на вкладках и в заголовке страницы (вкладка — значок на фоне цвета земли мира: имена в узкую вкладку не влезают)
@@ -43,16 +43,37 @@ function mapGeom() {
   return { X0, X1, Y0, g, B: 44, tabH: A.tabH, backW: A.backW, backText: "◀ " + L().home, coinsW: A.coinsW, titleH: A.titleH, stop: A.stop,
     page: { x: X0, y: Y0 + A.tabH + g, w: X1 - X0, h: Y1 - Y0 - A.tabH - g } };
 }
+// SPEC-050 AC 1: where the two houses of the world's page picture are on the page (UI px): LOOK.MENU_LOOK.map.keep are fractions of the picture, which the page shows covered (paintMapPage)
+function keepRects(MG, w) {
+  const A = LOOK.MENU_LOOK.map, P = MG.page, K = A.keep[w], [bw, bh] = A.bg;
+  if (!K) return null;
+  const kk = Math.min(bw / P.w, bh / P.h), ox = (bw - P.w * kk) / 2, oy = (bh - P.h * kk) / 2;
+  const at = f => ({ x: P.x + (f[0] * bw - ox) / kk, y: P.y + (f[1] * bh - oy) / kk, w: (f[2] - f[0]) * bw / kk, h: (f[3] - f[1]) * bh / kk });
+  return { kids: at(K.kids), dad: at(K.dad) };
+}
 // остановки змейкой: ряды по A.cols, нечётные ряды справа налево; под остановкой место для звёзд; босс (последний уровень
-// основного мира; SPEC-022: у бонусных миров босса нет) крупнее
+// основного мира; SPEC-022: у бонусных миров босса нет) крупнее. SPEC-050 AC 1: ряд, которого касается домик картинки (keepRects + зазор
+// A.keepGap), сжимается в самый длинный свободный отрезок — остановки (и звёзды под ними) не заходят на домики; ряд без домика стоит как раньше
 function stopRects(MG) {
-  const A = LOOK.MENU_LOOK.map, n = levelsPerWorld(), cols = A.cols, rows = Math.ceil(n / cols);
+  const A = LOOK.MENU_LOOK.map, n = levelsPerWorld(), cols = A.cols, rows = Math.ceil(n / cols), k = PHONE ? cpx(1) : 1;
   const ay = MG.page.y + MG.titleH + MG.g, px = MG.page.w / cols, py = (MG.page.y + MG.page.h - ay) / rows, starH = MG.stop * A.starRow;
-  return Array.from({ length: n }, (_, i) => {
-    const r = Math.floor(i / cols), col = r % 2 ? cols - 1 - i % cols : i % cols, boss = !!bossFor(G.world, i + 1), s = MG.stop * (boss ? A.boss : 1);
-    const cx = MG.page.x + px * (col + 0.5), cy = ay + py * (r + 0.5) - starH / 2;
-    return { n: i + 1, x: cx - s / 2, y: cy - s / 2, w: s, h: s, cx, cy, boss };
-  });
+  const gap = A.keepGap * k, houses = Object.values(keepRects(MG, G.world) || {}).map(r => ({ x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap }));
+  const size = i => MG.stop * (bossFor(G.world, i + 1) ? A.boss : 1), out = [];
+  for (let r = 0; r < rows; r++) {
+    const ids = Array.from({ length: Math.min(cols, n - r * cols) }, (_, j) => r * cols + j), cy = ay + py * (r + 0.5) - starH / 2;
+    const hs = Math.max(...ids.map(size)) / 2, top = cy - hs, bottom = cy + hs + starRadius(2 * hs, k) * 1.4;
+    let free = [[MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2]];             // the centres a stop of this row may have: the page, less each house the row touches
+    for (const h of houses) {
+      if (h.y >= bottom || h.y + h.h <= top) continue;
+      free = free.flatMap(([a, b]) => [[a, Math.min(b, h.x - hs)], [Math.max(a, h.x + h.w + hs), b]]).filter(([a, b]) => b > a);
+    }
+    const [lo, hi] = free.reduce((m, q) => (q[1] - q[0] > m[1] - m[0] ? q : m), free[0] || [MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2]);
+    for (const i of ids) {
+      const col = r % 2 ? cols - 1 - i % cols : i % cols, boss = !!bossFor(G.world, i + 1), s = size(i), cx = lo + (hi - lo) * col / (cols - 1);
+      out.push({ n: i + 1, x: cx - s / 2, y: cy - s / 2, w: s, h: s, cx, cy, boss });
+    }
+  }
+  return out;
 }
 // рисунки фона страницы по миру (в цветах THEMES): деревья, разметка поля, домики, школа, пальмы, снежинки
 function mapDoodle(g, w, th, x, y, s, i) {
@@ -85,7 +106,8 @@ function mapDoodle(g, w, th, x, y, s, i) {
   }
 }
 // фон страницы и дорожка (точками через центры остановок, повороты дугой за край ряда) — рисуется один раз в отдельный холст
-function paintMapPage(g, w, pw, ph, pts, unit) {
+// SPEC-050: houses — домики картинки в координатах страницы: поворот дорожки не заходит на домик
+function paintMapPage(g, w, pw, ph, pts, unit, houses = []) {
   const A = LOOK.MENU_LOOK.map, th = THEMES[w], r = A.pageR * unit;
   g.save(); g.beginPath(); g.moveTo(r, 0); g.arcTo(pw, 0, pw, ph, r); g.arcTo(pw, ph, 0, ph, r); g.arcTo(0, ph, 0, 0, r); g.arcTo(0, 0, pw, 0, r); g.closePath(); g.clip();
   const bg = art(mapBgArt(w));
@@ -116,7 +138,10 @@ function paintMapPage(g, w, pw, ph, pts, unit) {
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i];
     if (Math.abs(a.y - b.y) < 1) g.lineTo(b.x, b.y);
-    else { const side = a.x > pw / 2 ? 1 : -1, out = pw / A.cols * 0.45; g.bezierCurveTo(a.x + side * out, a.y, b.x + side * out, b.y, b.x, b.y); }
+    else {
+      const side = a.x > pw / 2 ? 1 : -1; let out = pw / A.cols * 0.45;
+      for (const h of houses) if (h.y < Math.max(a.y, b.y) && h.y + h.h > Math.min(a.y, b.y)) { const room = side > 0 ? h.x - a.x : a.x - h.x - h.w; if (room > 0) out = Math.max(0, Math.min(out, (room - A.keepGap * unit) / 0.75)); }   // (the curve reaches 3/4 of its control offset)
+      g.bezierCurveTo(a.x + side * out, a.y, b.x + side * out, b.y, b.x, b.y); }
   }
   g.stroke(); g.setLineDash([]);
   g.restore();
@@ -127,7 +152,7 @@ function drawMapPage(w, MG, rects) {
     const cv = document.createElement("canvas");
     cv.width = Math.max(1, Math.ceil(P.w * VIEW)); cv.height = Math.max(1, Math.ceil(P.h * VIEW));
     const g = cv.getContext("2d"); g.scale(VIEW, VIEW);
-    paintMapPage(g, w, P.w, P.h, rects.map(q => ({ x: q.cx - P.x, y: q.cy - P.y })), PHONE ? cpx(1) : 1);
+    paintMapPage(g, w, P.w, P.h, rects.map(q => ({ x: q.cx - P.x, y: q.cy - P.y })), PHONE ? cpx(1) : 1, Object.values(keepRects(MG, w) || {}).map(q => ({ x: q.x - P.x, y: q.y - P.y, w: q.w, h: q.h })));
     ui.mapBgCache = { key, cv };
   }
   ctx.drawImage(ui.mapBgCache.cv, P.x, P.y, P.w, P.h);
@@ -136,51 +161,12 @@ function drawMapPage(w, MG, rects) {
   if (fk < 1) { ctx.globalAlpha = 1 - fk; ctx.fillStyle = THEMES[w].g1; ctx.fillRect(P.x, P.y, P.w, P.h); ctx.globalAlpha = 1; }
   rr(P.x, P.y, P.w, P.h, (PHONE ? cpx(1) : 1) * LOOK.MENU_LOOK.map.pageR); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
 }
-// одна остановка: кружок с номером (закрытая — серая с 🔒), звёзды под ней, следующая подпрыгивает, выбранная — в кольце;
-// босс — крупнее, с плашкой «Босс» поверх кружка. Кнопка — неподвижный квадрат (прыгает только рисунок)
+// одна остановка (SPEC-050: рисует paintStop из ui/stop.js — та же, что в лобби онлайна): кружок с номером (закрытая — серая с 🔒), звёзды под ней, следующая
+// подпрыгивает, выбранная — в кольце; босс — крупнее, с плашкой «Босс» поверх кружка, пройденная — со штампом. Кнопка — неподвижный квадрат (прыгает только рисунок)
 function drawStop(q, info, t, won) {
-  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, P = LOOK.PAPER, k = PHONE ? cpx(1) : 1, R = q.w / 2;
-  const cy = q.cy - (info.next ? Math.abs(Math.sin(t * A.bounceSpeed)) * cpx(A.bounce) : 0);
-  if (info.sel) { circle(q.cx, cy, R + A.ringPad * k); ctx.lineWidth = A.ringW * k; ctx.strokeStyle = A.ring; ctx.stroke(); }
-  // SPEC-020: остановка картинкой из 20_levelmap_parts (босс — всегда своя, закрытый босс — бледнее и с замочком)
-  const sprite = q.boss ? "stop_boss" : info.locked ? "stop_locked" : info.next ? "stop_current" : "stop_empty";
-  if (q.boss && info.locked) ctx.globalAlpha = 0.6;
-  const drawn = drawArtFit(sprite, q.cx, cy, q.w * P.stop * (sprite === "stop_current" ? P.glow : 1));
-  ctx.globalAlpha = 1;
-  if (!drawn) { circle(q.cx, cy, R); fillStroke(info.locked ? A.closed : info.next ? A.next : A.open, 3 * k); }
-  let numY = cy + 1, numSz = R * 0.85;
-  const badge = drawn && (info.locked || q.boss);                          // SPEC-020: в середине картинки замок или лицо босса —
-  if (badge) numSz = R * 0.42;                                              // номер на белом кружке внизу
-  if (q.boss) {                                                            // плашка «Босс» поперёк верха кружка
-    const min = PHONE ? minPx("hint") : A.badgeMin, bh = R * 0.62, bw = q.w * 0.96;
-    const f = fitLine(L().boss, Math.max(min, bh * 0.72), min, bw - 6 * k);
-    rr(q.cx - bw / 2, cy - R * 0.92, bw, bh, bh / 2); fillStroke(A.badge, 2 * k);
-    ctx.font = hudFont(f.sz); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = A.badgeInk; fillT(f.text, q.cx, cy - R * 0.92 + bh / 2 + 1);
-    if (PHONE) noteText("hint", f.sz);
-    info.badge = { text: f.text, w: bw, textW: f.w + 6 * k, size: f.sz };
-    numY = cy + R * 0.22; numSz = R * 0.62;
-  }
-  numSz = Math.max(numSz, PHONE ? minPx("main") : 14);
-  let numX = q.cx;
-  if (badge) {
-    numX = q.cx + R * 0.66; numY = cy + R * 0.66;
-    ctx.font = hudFont(numSz);
-    const br = Math.max(numSz * 0.72, textW(String(q.n)) * 0.62);
-    circle(numX, numY, br); fillStroke(M.pill, 2 * k);
-  }
-  plainText(String(q.n), numX, numY + (badge ? 1 : 0), numSz, info.locked && !badge ? M.lockedInk : M.ink, "center");
-  if (PHONE) noteText("main", numSz);
-  if (info.locked) {
-    if (drawn && !q.boss) { /* замок уже на картинке */ }
-    else if (!drawArtFit("padlock", q.cx - R * 0.7, cy + R * 0.55, R * 0.62)) {
-      ctx.font = `${R * 0.6}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      fillT("🔒", q.cx + R * 0.7, cy + R * 0.62);
-    }
-  } else {
-    const sr = Math.max(4 * k, R * 0.24), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
-    for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(q.cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
-    if (won && drawn) drawArtFit("stamp_done", q.cx + R * 0.72, cy - R * 0.72, q.w * P.stamp);   // SPEC-020: штамп «Пройдено»
-  }
+  const A = LOOK.MENU_LOOK.map, k = PHONE ? cpx(1) : 1;
+  info.won = won;
+  paintStop(q, info, { shape: "circle", k, lift: info.next ? Math.abs(Math.sin(t * A.bounceSpeed)) * cpx(A.bounce) : 0 });
   ui.buttons.push({ x: q.x, y: q.y, w: q.w, h: q.h, act: () => chooseStop(q.n), id: "stop:" + q.n, text: String(q.n) });
 }
 // плашка в строке заголовка (название мира, штамп «Пройдено», подсказка): цвета bg/ink — свои
@@ -259,11 +245,11 @@ export function drawMap(t) {
   const stops = rects.map(q => {
     const info = { n: q.n, stars: wp.stars[q.n] || 0, locked: q.n > wp.unlocked, next: q.n === next, boss: q.boss, sel: q.n === sel, badge: null };
     drawStop(q, info, t, !!wp.won[q.n]);
-    return { ...info, x: q.x, y: q.y, w: q.w, h: q.h };
+    return { ...info, x: q.x, y: q.y, w: q.w, h: q.h, area: stopArea(q, PHONE ? cpx(1) : 1) };
   });
   if (ui.toast) drawToast(ui.toast.text, MG, rects, th, ty, size, minMain);   // поверх остановок: двухстрочная заходит на верх страницы
   else if (ui.worldBanner) drawToast("🎉 " + L().worldOpened(ui.worldBanner.world), MG, rects, th, ty, size, minMain, { id: "world-opened", bg: A.openedBg, ink: A.openedInk, center: true });   // SPEC-030
-  ui.mapState = { world: w, sel, done, tabs, stops };
+  ui.mapState = { world: w, sel, done, tabs, stops, page: { x: P.x, y: P.y, w: P.w, h: P.h }, keep: keepRects(MG, w) };
 }
 // SPEC-017: карточка уровня — «Мир · Уровень n», тип, строка про тип (у 20-го — про босса), звёзды; внизу 📖 (глава мира) и
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
