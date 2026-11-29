@@ -236,6 +236,44 @@ test("a pagehide while the window closes keeps the guard; pageshow (back from th
   expect(errors).toEqual([]);
 });
 
+// SPEC-049 AC 4: the desktop's Alt+Left and the mouse back button send an Alt keydown / a pointerup with button 3 first. They are no
+// activation: they must not put the guard back (after a refused window.close the game stands off its guard, and the Back that follows must leave)
+test("a modifier key, Alt+Left, BrowserBack and a mouse back button put no guard; a plain tap or key does", async ({ page }) => {
+  const errors = await openGame(page);
+  const fire = (type, init) => page.evaluate(([t, i]) => { window.dispatchEvent(t === "pointerup" ? new PointerEvent(t, i) : new KeyboardEvent(t, i)); }, [type, init]);
+  await page.keyboard.press("Alt");
+  await page.keyboard.press("Control");
+  await page.keyboard.press("Meta");
+  await fire("keydown", { key: "BrowserBack" });
+  await fire("keydown", { key: "ArrowLeft", altKey: true });
+  await fire("keydown", { key: "[", metaKey: true });
+  await fire("keydown", { key: "a", repeat: true });
+  await fire("pointerup", { button: 3 });
+  await fire("pointerup", { button: 4 });
+  expect(await guard(page), "none of these is a user activation: no guard").toBe(false);
+  await fire("pointerup", { button: 0 });
+  expect(await guard(page), "a plain tap puts the guard on").toBe(true);
+  expect(errors).toEqual([]);
+});
+test("a tap during the close wait cancels the step off the guard (the player is still playing)", async ({ page }) => {
+  await page.addInitScript(() => { window.__closed = 0; window.close = () => { window.__closed++; }; });
+  const errors = await openGame(page, { query: "?standalone=1" });
+  const wait = await page.evaluate(() => window.__bb.CFG.BACK_CLOSE_WAIT * 1000);
+  await page.evaluate(() => { window.__bb.mode = "home"; });
+  await touch(page);
+  await back(page);
+  await quiet(page, true);
+  expect(await yesNow(page), "Yes: window.close() called, the guard waits on top").toEqual({ closed: 1, dialog: false, guard: true });
+  await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" })); });   // not a tap: the wait goes on
+  await page.evaluate(() => { window.dispatchEvent(new Event("touchend")); });                          // a tap: the wait ends
+  await page.waitForTimeout(wait + 300);              // proving that nothing happens: the wait is over and the guard is still there (quiet: nothing draws meanwhile)
+  expect([await guard(page), await dialog(page)], "no step off the guard").toEqual([true, null]);
+  await quiet(page, false);
+  await back(page);
+  expect(await dialog(page), "the next Back asks again").not.toBe(null);
+  expect(errors).toEqual([]);
+});
+
 test("the guard is pushed at the first touch, not before; a pointer does it too, on its release", async ({ page }) => {
   const errors = await openGame(page);
   expect(await guard(page)).toBe(false);

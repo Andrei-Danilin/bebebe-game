@@ -10,8 +10,21 @@ export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // SPEC-034: the accumulator of live play. A frame adds its time (at most CFG.MAX_FRAME) to acc; n = whole CFG.STEP steps (at most
 // CFG.MAX_STEPS, the excess is dropped); the sub-step remainder stays. The 1e-9 absorbs float error (20 frames of 0.05 s are 60 steps).
-export function frameSteps(acc, frameTime) {
-  acc += clamp(frameTime, 0, CFG.MAX_FRAME);
+// SPEC-049: with a lock (newFrameLock()) a screen whose frames sit on a multiple of STEP / 2 on average (59.94 / 60.05 / 60 Hz, 120 Hz, 30 Hz)
+// gets its frames snapped to exactly that multiple, so the panel's drift and the timestamps' jitter never move the remainder across
+// a step boundary (0 / 2-step frames). A screen that is not on a multiple (144, 100, 90 Hz) is never touched.
+export const newFrameLock = () => ({ ema: CFG.SNAP_FRAME });
+function snapFrame(lock, dt) {
+  const h = CFG.STEP / 2, k = Math.round(dt / h), off = dt - k * h;
+  if (k < 1 || Math.abs(off) > CFG.SNAP_FRAME) return dt;                 // a long or odd frame: real time, and the average ignores it
+  lock.ema += (off - lock.ema) * CFG.SNAP_EMA;
+  return Math.abs(lock.ema) < CFG.SNAP_TOL ? k * h : dt;
+}
+/** @param {number} acc @param {number} frameTime @param {{ ema: number } | null} [lock] */
+export function frameSteps(acc, frameTime, lock) {
+  let dt = clamp(frameTime, 0, CFG.MAX_FRAME);
+  if (lock) dt = snapFrame(lock, dt);
+  acc += dt;
   const whole = Math.floor(acc / CFG.STEP + 1e-9);
   return { n: Math.min(whole, CFG.MAX_STEPS), acc: Math.max(0, acc - whole * CFG.STEP) };
 }

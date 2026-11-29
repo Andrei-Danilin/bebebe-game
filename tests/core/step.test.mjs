@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CFG, frameSteps, mulberry32 } from "../../src/core/index.js";
+import { CFG, frameSteps, mulberry32, newFrameLock } from "../../src/core/index.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const files = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap(e =>
@@ -77,4 +77,46 @@ test("a new game's accumulator phase keeps 60 and 120 Hz smooth under timestamp 
   assert.ok(Math.abs(f120.reduce((a, b) => a + b, 0) - 600) <= 1, "120 Hz: 10 s are 600 steps");
   // without the phase (an empty accumulator) the same frames stall and jump: why the phase exists
   assert.ok(simulate(60, 600, 0).filter(n => n !== 1).length > 20);
+});
+
+// SPEC-049 AC 3: a real panel is not exactly 60 Hz. 59.94 Hz drifts the remainder across the step boundary every ~13 s and the jitter of
+// the timestamps (here ±0.5 ms, rounded to 0.1 ms) flips the frames there between 0 and 2 steps (43 / 34 such frames in 120 s before the lock).
+function panel(hz, seconds, lock, jitter = 0.0005) {
+  const rnd = mulberry32(49), stamp = t => Math.round(t * 10000) / 10000;
+  const frames = Math.round(seconds * hz), out = []; let acc = CFG.STEP_PHASE * CFG.STEP, prev = 0;
+  for (let i = 1; i <= frames; i++) {
+    const ts = stamp(i / hz + (rnd() * 2 - 1) * jitter);
+    const r = frameSteps(acc, ts - prev, lock); acc = r.acc; prev = ts; out.push(r.n);
+  }
+  return out;
+}
+test("59.94 and 60.05 Hz panels with ±0.5 ms jitter: at most 2 frames in 120 s with 0 or 2 steps (the frame lock)", () => {
+  assert.ok(CFG.SNAP_TOL > 0 && CFG.SNAP_FRAME > CFG.SNAP_TOL && CFG.SNAP_EMA > 0 && CFG.SNAP_EMA < 1);
+  for (const hz of [59.94, 60.05, 60]) {
+    const f = panel(hz, 120, newFrameLock());
+    const odd = f.filter(n => n !== 1).length;
+    assert.ok(odd <= 2, `${hz} Hz: ${odd} frames with 0 or 2 steps`);
+    // game time keeps real time (the lock snaps to 60 Hz: at most 0.1 % off for these panels)
+    const total = f.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total / 60 - 120) < 0.3, `${hz} Hz: ${total} steps in 120 s`);
+  }
+  // without the lock the same panels do stall (why it exists)
+  assert.ok(panel(59.94, 120, null).filter(n => n !== 1).length > 10);
+  assert.ok(panel(60.05, 120, null).filter(n => n !== 1).length > 10);
+});
+test("the frame lock leaves other screens alone: 144, 100 and 90 Hz keep their own time; a long frame is real time", () => {
+  for (const hz of [144, 100, 90, 75]) {
+    const f = panel(hz, 20, newFrameLock(), 0), total = f.reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(total - 20 * 60) <= 1, `${hz} Hz: ${total} steps in 20 s`);
+  }
+  // 120 and 30 Hz lock to a multiple of STEP / 2 too
+  const f120 = panel(120, 60, newFrameLock()), f30 = panel(30, 60, newFrameLock());
+  assert.ok(f120.filter((n, i) => n > 1 || (n === 0 && f120[i - 1] === 0)).length <= 2, "120 Hz: one step every other frame");
+  assert.ok(f30.filter(n => n !== 2).length <= 2, "30 Hz: two steps a frame");
+  // a frame 3 ms late is real time: the lock does not swallow a hiccup
+  const lock = newFrameLock(); let acc = 0;
+  for (let i = 0; i < 200; i++) acc = frameSteps(acc, CFG.STEP, lock).acc;
+  assert.ok(lock.ema < CFG.SNAP_TOL, "locked at 60 Hz");
+  const r = frameSteps(acc, CFG.STEP + 0.003, lock);
+  assert.ok(Math.abs(r.acc - 0.003) < 1e-9, "the late frame's 3 ms stay in the accumulator");
 });
