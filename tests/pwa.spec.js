@@ -445,6 +445,32 @@ test("the game starts offline after the first visit", async ({ page, context }) 
   expect(errors.filter(e => !e.includes("Failed to load resource"))).toEqual([]);
 });
 
+// SPEC-014 review fix: Cloudflare's static assets answer /index.html with a 307 to / — the install's fetch of ./index.html is a REDIRECTED response, which the browser refuses to use for a navigation.
+// The worker hands the shell out as a plain copy: a navigation to index.html works offline (and online it is the browser's to follow, so it is not stuck on a cached shell)
+test("a host that redirects /index.html to /: the first visit installs, and offline both / and /index.html open the game", async ({ page, context }) => {
+  const { startServer } = require("../scripts/serve");
+  const host = await startServer({ root: ROOT, redirects: { "/index.html": "/" } });
+  try {
+    const errors = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    await page.addInitScript(() => { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; });
+    await page.goto(host.base);
+    await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 60_000 });
+    await waitForSW(page);
+    await page.goto(host.base + "index.html");              // online: the redirect is followed (the page is at /)
+    await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 60_000 });
+    expect(new URL(page.url()).pathname, "online, /index.html is redirected to /").toBe("/");
+    await context.setOffline(true);
+    for (const target of [host.base, host.base + "index.html"]) {
+      await page.goto("about:blank");
+      await page.goto(target);
+      await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 60_000 });
+      expect(await page.evaluate(() => window.__bb.mode), `offline, ${target}: the menu`).toBe("home");
+    }
+    expect(errors).toEqual([]);
+  } finally { await context.setOffline(false); await host.close(); }
+});
+
 // SPEC-011 Phase C (review of Phase B): the shell only asks for versioned module URLs (the import map); an unversioned one is
 // answered by the network only — offline it fails instead of getting a cached copy of some version (no ignoreSearch fallback)
 test("an unversioned module URL is network-only", async ({ page, context }) => {

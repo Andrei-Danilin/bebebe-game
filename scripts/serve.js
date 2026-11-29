@@ -3,6 +3,7 @@
 //   node scripts/serve.js        → then open http://localhost:8123/
 // Tests may also require() it: makeServer({ override, root }) where override(urlPath) returns a body
 // (string) or { status, body } to serve instead of the file, or null; root (default: the repo root) is the folder served;
+// SPEC-014: redirects (path → target, answered 307) mimics a host that redirects /index.html to /.
 // SPEC-014 AC 10: prefix ("/some/sub/path/") serves the root under that sub-path only (anything outside it is a 404), as a host with the game in a folder does.
 // SPEC-011 AC 8b: startServer({ root }) → { base, close } listens on a free port — scripts/balance.js and scripts/perf.js
 // open the game over http with it.
@@ -28,13 +29,15 @@ const TYPES = {
 // run can refuse a server it reuses on the port that serves another checkout (tests/global-setup.js)
 const rootIdOf = root => crypto.createHash("sha1").update(process.platform === "win32" ? path.resolve(root).toLowerCase() : path.resolve(root)).digest("hex").slice(0, 12);
 
-function makeServer({ override = null, root = ROOT, prefix = "" } = {}) {
+function makeServer({ override = null, root = ROOT, prefix = "", redirects = null } = {}) {
   root = path.resolve(root);
   const rootId = rootIdOf(root);
   return http.createServer((req, res) => {
     res.setHeader("X-Bebebe-Root", rootId);
     let rel;
     try { rel = decodeURIComponent(new URL(req.url, "http://localhost").pathname); } catch (e) { rel = "/"; }
+    // SPEC-014: redirects { "/index.html": "/" } → a 307 with Location, as Cloudflare's static assets answer /index.html (the service worker has to cope: tests/pwa.spec.js, scripts/live-smoke.js)
+    if (redirects && Object.hasOwn(redirects, rel)) { res.writeHead(307, { Location: redirects[rel], "Cache-Control": "no-cache" }); res.end(); return; }
     if (prefix) {
       if (!rel.startsWith(prefix) && rel + "/" !== prefix) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("not found"); return; }
       rel = "/" + rel.slice(prefix.length);

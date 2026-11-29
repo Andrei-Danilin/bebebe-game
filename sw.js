@@ -27,10 +27,10 @@ const CACHE_PREFIX = "bebebe-";          // all Pages projects of the account sh
 const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cached copy wins over a slow network
 // SPEC-011: written by npm run precache (scripts/precache.js) — do not edit by hand
 // precache:start
-const SW_BUILD = 14;
-const SW_STRATEGY = "ff9e64b57e";
-const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "19eaecf7c9";
+const SW_BUILD = 15;
+const SW_STRATEGY = "be8d096ea1";
+const SW_VERSION = "bebebe-1.0.0-dev-b15";
+const SRC_HASH = "2b6ee9278d";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -73,7 +73,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=11940a1311", "./src/client/ui/measure.js?v=7c174e9035",
   "./src/client/ui/menu.js?v=5cdc85b5f1", "./src/client/ui/minimap.js?v=e900bbfee9",
-  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=a4652dfb0c",
+  "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=3ed1805791",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=f73d4aad50",
   "./src/client/ui/screens.js?v=64c98a9ed6", "./src/client/ui/stop.js?v=e542147968",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=fe5b98f9e4",
@@ -307,10 +307,13 @@ function repairArt(event) {
 }
 
 // the cached shell: this worker's own version first (its modules are there), then any other copy
+// SPEC-014 review fix: a host that redirects /index.html to / (Cloudflare's static assets do: 307) makes the install's fetch of ./index.html a REDIRECTED response, and a redirected response cannot answer a
+// navigation (the browser refuses it: "a redirected response was used for a request whose redirect mode is not follow"). The shell is handed out as a plain copy of the same bytes.
+const plain = res => (res && res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res);
 async function cachedShell(request, fallbackUrl) {
   const own = await caches.open(CACHE_SRC);
-  return (await own.match(request, MATCH)) || (fallbackUrl ? await own.match(fallbackUrl) : undefined)
-    || (await caches.match(request, MATCH)) || (fallbackUrl ? await caches.match(fallbackUrl) : undefined);
+  return plain((await own.match(request, MATCH)) || (fallbackUrl ? await own.match(fallbackUrl) : undefined)
+    || (await caches.match(request, MATCH)) || (fallbackUrl ? await caches.match(fallbackUrl) : undefined));
 }
 
 async function networkFirst(event, request, fallbackUrl, save, fromCache) {
@@ -320,7 +323,7 @@ async function networkFirst(event, request, fallbackUrl, save, fromCache) {
   const slow = new Promise(resolve => { timer = setTimeout(resolve, NET_TIMEOUT_MS, "slow"); });
   try {
     const first = await Promise.race([network, slow]);
-    if (first !== "slow") return first.ok ? first : ((await fromCache()) || first);   // 404/503: the cached game is better
+    if (first !== "slow") return first.ok || first.type === "opaqueredirect" ? first : ((await fromCache()) || first);   // 404/503: the cached game is better; a redirect (/index.html → /) is the browser's to follow, online
     return (await fromCache()) || await network;
   } catch (e) {
     const hit = await fromCache();

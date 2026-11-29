@@ -245,6 +245,42 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe(`${r.pagesOrigin}/bebebe-game/?room=K7QX2`);
   });
 
+  // SPEC-014 review fix: on the web the "needs an update" screen has an Update now button (the newest version is asked for, the page reloads); the texts are the spec's, in four languages
+  test("updateNow: the four texts", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    expect(await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].updateNow])))).toEqual({ en: "Update now", es: "Actualizar ahora", pt: "Atualizar agora", ru: "Обновить сейчас" });
+  });
+  for (const [lang, text, viewport] of [["en", "Update now", undefined], ["ru", "Обновить сейчас", { width: 640, height: 360 }]]) {
+    test(`updateRequired on the web: the screen offers "${text}" (${lang}${viewport ? " at 640×360" : ""}) next to Back to menu, it fits, and pressing it reloads the page`, async ({ browser }) => {
+      const ctx = await browser.newContext({ viewport }), page = await ctx.newPage();
+      try {
+        await setUrl(page, MOCK);
+        await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], onHello: ws => ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })) });
+        await openGame(page, { lang });
+        await tap(page, "home:online");
+        await frames(page);
+        await tap(page, "online:create");
+        await waitView(page, "error");
+        expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineErr.updateRequired));
+        const ids = await page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
+        expect(ids, "an Update now button and Back to menu").toEqual(expect.arrayContaining(["online:update", "online:back"]));
+        const rects = await page.evaluate(() => Object.fromEntries(window.__bb.buttonRects.filter(q => q.id === "online:update" || q.id === "online:back").map(q => [q.id, q])));
+        expect(rects["online:update"].y + rects["online:update"].h, "Update now sits above Back to menu").toBeLessThanOrEqual(rects["online:back"].y + 1);
+        expect((await screen(page)).overflows, "the texts fit").toEqual([]);
+        await page.evaluate(() => { window.__beforeReload = true; });
+        await Promise.all([page.waitForEvent("load"), tap(page, "online:update")]);
+        await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 60000 });
+        expect(await page.evaluate(() => window.__beforeReload), "the page was reloaded").toBeUndefined();
+      } finally { await ctx.close(); }
+    });
+  }
+  test("only \"The game needs an update\" has an Update now button: the 'not available yet' error does not (and a store app, whose page is not on http(s), never shows it: the store updates it)", async ({ page }) => {
+    await openGame(page, { query: "?server=prod" });
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.SERVERS.prod = ""; window.__bb.openOnline(); });   // (a mode with no server: its own error screen)
+    await waitView(page, "error");
+    expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "'not available yet' has no Update now").not.toContain("online:update");
+  });
+
   test("updateRequired and being removed each get their own screen with Back to menu", async ({ page }) => {
     await setUrl(page, MOCK);
     const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], onHello: ws => ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })) });

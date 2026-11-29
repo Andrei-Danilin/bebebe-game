@@ -2,7 +2,8 @@
 // SPEC-014 AC 11: the Playwright smoke of a deployed site (release.yml runs it after the live check): with a fresh browser profile
 //   1. the menu opens (the game is ready and shows the home screen) and the page logged no error;
 //   2. a practice level starts (the tutorial's practice game 1) and plays a few seconds;
-//   3. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again.
+//   3. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again — and so does a navigation to index.html
+//      (Cloudflare redirects /index.html to /: the worker has to hand out the shell as a plain copy; sw.js `plain`).
 //   node scripts/live-smoke.js [--url <site address>] [--expect <sha>]
 // --url: the address to open (default: the live site, scripts/site-url.js); --expect: first checks that its version.txt is this commit's sha.
 // Used by tests/site.spec.js against the built site too (a local http address). Browser: Playwright's Chromium (CHROME_PATH names another one).
@@ -62,6 +63,12 @@ async function smokeSite({ url, expect = null }) {
     const offline = await page.evaluate(() => window.__bb.mode);
     if (offline !== "home") problems.push(`offline, the second load shows "${offline}", not the menu`);
     else lines.push("the second load works offline (service worker)");
+    await page.goto("about:blank");
+    await page.goto(`${url}index.html`, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
+    const offlineIndex = await page.evaluate(() => window.__bb.mode);
+    if (offlineIndex !== "home") problems.push(`offline, a navigation to index.html shows "${offlineIndex}", not the menu`);
+    else lines.push("offline, a navigation to index.html opens the menu too");
     await context.setOffline(false);
     const pageErrors = [...onlineErrors, ...thrown];
     if (pageErrors.length) problems.push(`page errors: ${pageErrors.slice(0, 3).join(" | ")}`);

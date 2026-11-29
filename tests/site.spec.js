@@ -152,10 +152,13 @@ test("AC 10: the built site plays from a sub-path (http://host/games/bebebe/): t
   } finally { await sub.close(); }
 });
 
-test("AC 11: scripts/live-smoke.js passes on the built site over http: the menu opens, a practice level starts, the second load works offline (service worker)", async () => {
+test("AC 11: scripts/live-smoke.js passes on the built site over http, with the host redirecting /index.html to / as Cloudflare does: the menu opens, a practice level starts, the second load works offline, and so does a navigation to index.html", async () => {
   test.setTimeout(240_000);
   const { smokeSite } = require("../scripts/live-smoke");
-  const r = await smokeSite({ url: site.base });
-  expect(r.problems).toEqual([]);
-  expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a practice level starts[\s\S]*works offline/);
+  const host = await startServer({ root: out, redirects: { "/index.html": "/" } });
+  try {
+    const r = await smokeSite({ url: host.base });
+    expect(r.problems).toEqual([]);
+    expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a practice level starts[\s\S]*works offline[\s\S]*navigation to index\.html/);
+  } finally { await host.close(); }
 });

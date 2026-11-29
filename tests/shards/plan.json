@@ -3,36 +3,28 @@
  "entries": [
   [
    ["back.spec.js"],
-   ["bosses.spec.js"],
+   ["invariants.spec.js"],
    ["menus.spec.js"],
    ["site.spec.js"],
    ["switches.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
+   ["wardrobe.spec.js"],
+   ["worlditems.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["env.spec.js"],
-   ["i18n.spec.js"],
-   ["music-resilience.spec.js"],
-   ["noflash.spec.js"],
-   ["saves.spec.js"]
-  ],
-  [
+   ["bosses.spec.js"],
    ["entitlement.spec.js"],
-   ["modules.spec.js"],
    ["move.spec.js"],
+   ["music-resilience.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Leave is on the card: it leaves the room and goes home"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","on the online result screen myHeroes() is empty, in the level it is his one hero"],
-   ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
-   ["online.spec.js","a friend on the win screen when the host starts the next level","Q on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Space on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","the card names the host and counts down; at 0 the friend is in the level with his own hero"],
    ["online.spec.js","online.name in the save","a new field: it round-trips, unknown fields inside it stay, old and damaged saves load without it"],
@@ -69,17 +61,30 @@
    ["online.spec.js","the menu and the entry screen","the home screen has Online (a real click opens it); Create room and Join; keys and Back"],
    ["online.spec.js","the server is down, not there yet, or too old","?server=local (a dev server address) shows Online on the home screen and the O key opens it"],
    ["online.spec.js","the server is down, not there yet, or too old","no server for the mode: the home screen has no Online button and the O key and the pad's LB do nothing"],
+   ["online.spec.js","the server is down, not there yet, or too old","only \"The game needs an update\" has an Update now button: the 'not available yet' error does not (and a store app, whose page is not on http(s), never shows it: the store updates it)"],
    ["online.spec.js","the server is down, not there yet, or too old","server down shows a message: nothing listens, Create room and Join say so, with Back to menu; single play is untouched"],
    ["online.spec.js","the server is down, not there yet, or too old","serverChoice: prod by default, ?server=staging, local on localhost; shareLink uses the site address except on localhost"],
    ["online.spec.js","the server is down, not there yet, or too old","the live site's server is not set yet: a shared link (openOnline) says 'not available yet' and connects to nothing"],
+   ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+  ],
+  [
+   ["i18n.spec.js"],
+   ["modules.spec.js"],
+   ["noflash.spec.js"],
+   ["saves.spec.js"],
    ["smoke.spec.js"]
   ],
   [
-   ["invariants.spec.js"],
+   ["balance.spec.js"],
    ["lifecycle.spec.js"],
+   ["offline.spec.js"],
+   ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad Start on the card joins"],
+   ["online.spec.js","a friend on the win screen when the host starts the next level","Q on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","the texts in the four languages"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -120,25 +125,25 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["storyfit.spec.js"],
    ["tip.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["audio-offline.spec.js"],
    ["economy.spec.js"],
    ["gameplay.spec.js"],
    ["look3d.spec.js"],
-   ["offline.spec.js"]
+   ["names.spec.js"]
   ],
   [
    ["art.spec.js"],
    ["audio.spec.js"],
-   ["names.spec.js"],
+   ["env.spec.js"],
    ["pwa.spec.js"],
-   ["worlditems.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
    ["errors.spec.js"],
+   ["fixedstep.spec.js"],
    ["music.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -155,8 +160,7 @@
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["tutorial.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tutorial.spec.js"]
   ],
   [
    ["assets.spec.js"],
