@@ -288,6 +288,7 @@
  "leaveOnline": "function",
  "cleanCode": "function",
  "onlineFrames": "function",
+ "myHeroes": "function",
  "onlineTick": "function",
  "sendOnline": "function"
 }

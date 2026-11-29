@@ -17,7 +17,7 @@ import { fitButton } from "./buttons.js";
 import { addButton, drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
-import { drawOnline, drawOnlineBadge } from "./online.js";
+import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
 import { drawLevelCard, drawMap } from "./map.js";
@@ -45,7 +45,7 @@ function drawOverlayPhone() {
     else if (ui.shopTab === "wardrobe") wardrobePhone(f);
     else itemsPhone(f);
   } else if (mode === "pause") pausePhone();
-  else if (mode === "win" || mode === "lose") endPhone();
+  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7: the card over a friend's win screen
 }
 
 function drawOverlay() {
@@ -78,7 +78,7 @@ function drawOverlay() {
       addButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
     }
   } else if (mode === "pause") pauseDesktop();
-  else if (mode === "win") winDesktop();
+  else if (mode === "win") { winDesktop(); if (ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7
   else if (mode === "lose") loseDesktop();
 }
 

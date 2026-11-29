@@ -20,9 +20,13 @@ test("the manifest is fresh: every srcHash matches audio/src/ + scripts/audio.js
   assert.deepEqual(stale, []);
 });
 
+// SPEC-052 maps these sources (Andrei added them to audio/src/ ahead of the spec) and removes this list: until then they are allowed in audio/src/ without a config entry, a manifest entry or an assets/audio/ file
+const PENDING_SPEC_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
 test("every file is listed and exists, and the kinds match the config", () => {
-  const sources = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
-  assert.equal(sources.length, 49, "audio/src/ holds the 49 sources of SPEC-047");
+  const all = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
+  assert.deepEqual(all.filter(n => PENDING_SPEC_052.includes(n)), [...PENDING_SPEC_052].sort(), "the pending sources are all there (remove the list when SPEC-052 maps them)");
+  const sources = all.filter(n => !PENDING_SPEC_052.includes(n));
+  assert.equal(sources.length, 49, "audio/src/ holds the 49 mapped sources of SPEC-047 (and the pending ones of SPEC-052)");
   assert.deepEqual(config.sounds.map(s => s.name).sort(), sources, "one config entry per source file, no entry without a file");
   assert.deepEqual([...byName.keys()].sort(), sources, "one manifest entry per source");
   const onDisk = fs.readdirSync(OUT).filter(f => f.endsWith(".mp3")).sort();

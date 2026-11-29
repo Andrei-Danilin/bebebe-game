@@ -1071,6 +1071,7 @@ test("tutorial captions fit the phone 667×375 in every language (×1.3)", async
 // inside the screen, its two buttons inside it and apart
 test("the tutorial resume card fits the phones 667×375 and 640×360 in every language (fonts ×1 and ×1.15)", async ({ phone: page }) => {
   const soft = softly();
+  try {   // SPEC-050 AC 8: a failure must not leave the shared phone page at 640×360 for the later tests
   for (const sz of [[667, 375], [640, 360]]) {
     await page.setViewportSize({ width: sz[0], height: sz[1] });
     await page.waitForFunction(([w, h]) => innerWidth === w && innerHeight === h, sz);
@@ -1092,8 +1093,10 @@ test("the tutorial resume card fits the phones 667×375 and 640×360 in every la
       soft(d.clip, `${at}: no clipped button text`).toEqual([false, false]);
     }
   }
-  await page.setViewportSize({ width: 667, height: 375 });
-  await page.evaluate(() => { window.__bb.setLang("en"); });
+  } finally {
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.evaluate(() => { window.__bb.setLang("en"); });
+  }
   soft.done();
 });
 

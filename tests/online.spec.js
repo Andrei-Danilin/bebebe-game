@@ -174,12 +174,42 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
   });
 
-  test("the live site's server is not set yet: Online says 'not available yet' and connects to nothing", async ({ page }) => {
+  // SPEC-050 AC 2: no server address for the mode (the live site until SPEC-014: CFG.ONLINE.SERVERS.prod is empty) — the home screen has no Online button and its key (O) and pad button (LB) do nothing;
+  // a page served from localhost uses the local server (?server=local, or no ?server at all) and shows it
+  test("no server for the mode: the home screen has no Online button and the O key and the pad's LB do nothing", async ({ page }) => {
+    await openGame(page, { query: "?server=prod" });
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
+    const ids = await page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
+    expect(ids, "the other home buttons are all there").toEqual(expect.arrayContaining(["home:play", "home:story", "home:shop", "home:sound", "home:music", "home:lang"]));
+    expect(ids, "no Online button").not.toContain("home:online");
+    expect(await page.evaluate(() => window.__bb.homeInfo.colors.length), "three buttons in the column: Play, Story, Character").toBe(3);
+    await page.keyboard.press("KeyO");
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.mode), "the O key does nothing").toBe("home");
+    const pads = down => page.evaluate(d => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: d && i === 4, value: 0 })) }]; }, down);
+    await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
+    await pads(false);
+    await frames(page);
+    for (const down of [true, false]) { await pads(down); await frames(page); }
+    expect(await page.evaluate(() => window.__bb.mode), "the pad's LB does nothing").toBe("home");
+  });
+
+  test("?server=local (a dev server address) shows Online on the home screen and the O key opens it", async ({ page }) => {
+    await openGame(page, { query: "?server=local" });
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "local", url: "ws://localhost:8787" });
+    expect(await page.evaluate(() => window.__bb.buttonRects.map(q => q.id)), "?server=local shows Online").toContain("home:online");
+    await page.keyboard.press("KeyO");
+    expect(await page.evaluate(() => window.__bb.mode), "and its key opens it").toBe("online");
+  });
+
+  test("the live site's server is not set yet: a shared link (openOnline) says 'not available yet' and connects to nothing", async ({ page }) => {
     const attempts = [];
     page.on("websocket", ws => attempts.push(ws.url()));
     page.on("request", r => { if (/\/rooms$/.test(r.url())) attempts.push(r.url()); });
     await openGame(page, { query: "?server=prod" });
-    await tap(page, "home:online");
+    await page.evaluate(() => { window.__bb.openOnline(); });   // (a ?room=CODE link; the home screen has no button for it now)
     await waitView(page, "error");
     expect(await page.evaluate(() => window.__bb.online.serverChoice)).toMatchObject({ name: "prod", url: "" });
     expect(await hudText(page, "online:error")).toBe("Online play is not available yet");
@@ -436,6 +466,64 @@ test.describe("the lobby and the messages a client sends", () => {
     await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:shareInfo")?.text).toBe("Fast Penguin shares 70% of the level's coins");
   });
 
+  // SPEC-050 AC 6: the lobby paints its stops with the menu map's paintStop — the boss marker on level 20 of a world with a boss, the "done" stamp on a won level
+  test("the lobby map shows the boss marker on level 20 and the done stamp on won levels, like the menu map", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
+    const lock = world(false, "locked", 1, 0, "");
+    const map = { park: world(true, "start", 20, 0b101, "30"), field: world(true, "previous", 20, 0, ""), city: lock, school: lock, beach: world(true, "start", 20, 0, ""), winter: lock };
+    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 5, share: 30, map });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const stopsOf = async () => { await frames(page); await page.evaluate(() => window.__bb.resetArtUse()); await frames(page); return page.evaluate(() => ({ m: window.__bb.online.map, art: window.__bb.artUse })); };
+    let d = await stopsOf();
+    expect(d.m.stops.filter(q => q.boss).map(q => q.n), "the Park has a boss on level 20").toEqual([20]);
+    expect(d.m.stops.filter(q => q.won).map(q => q.n), "levels 1 and 3 are won").toEqual([1, 3]);
+    expect(d.art.stop_boss > 0 && d.art.stamp_done > 0, `the boss face and the stamp are drawn: ${JSON.stringify(d.art)}`).toBe(true);
+    // a world without a boss (the Beach): no boss marker, no stamp
+    for (const ws of mock.sockets) ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "beach", n: 5, phase: "lobby", locked: false, share: 30, map, slots }));
+    await expect.poll(async () => (await online(page)).map.world).toBe("beach");
+    d = await stopsOf();
+    expect(d.m.stops.filter(q => q.boss), "no boss in the bonus world").toEqual([]);
+    expect(d.m.stops.filter(q => q.won), "nothing won on the Beach").toEqual([]);
+    expect(d.art.stop_boss ?? 0, "no boss face").toBe(0);
+    expect(d.art.stamp_done ?? 0, "no stamp").toBe(0);
+  });
+
+  // review fix: the boss face and the done stamp sit in the corners of a cell and never cover its number (two digits, the widest), desktop and phone
+  for (const [label, query, ctx] of [["960×640", "", null], ["667×375", "?phone=1", PHONE_CTX]]) {
+    test(`the lobby cell's boss face and done stamp do not cover its number, levels 10–20 (${label})`, async ({ browser }) => {
+      const context = await browser.newContext(ctx || { viewport: { width: 960, height: 640 } }), page = await context.newPage();
+      try {
+        const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+        const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
+        const lock = world(false, "locked", 1, 0, "");
+        const map = { park: world(true, "start", 20, 2 ** 19 - 1, "3333333333333333333"), field: lock, city: lock, school: lock, beach: lock, winter: lock };   // levels 1–19 won
+        await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 20, share: 30, map });
+        await setUrl(page, MOCK);
+        await openGame(page, { query });
+        await tap(page, "home:online");
+        await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+        await waitView(page, "lobby");
+        const { LOOK } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "client", "look.js")).href), K = LOOK.ONLINE_UI.map;
+        const d = await screen(page), problems = [];
+        const overlap = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+        for (let n = 10; n <= 20; n++) {
+          const r = d.hud.find(h => h.id === "online:stop:" + n), s = r.w;
+          const num = { x: r.x + s / 2 - 0.62 * r.size, y: r.y + s * K.numY - 0.36 * r.size, w: 1.24 * r.size, h: 0.72 * r.size };   // two digits: 0.62 em each, cap height 0.72 em
+          const box = (cx, size) => ({ x: r.x + s * cx - s * size / 2, y: r.y + s * K.markAtY - s * size / 2, w: s * size, h: s * size });
+          if (n === 20 && overlap(num, box(K.markAtX, K.markSize))) problems.push(`${n}: the boss face covers the number`);
+          if (n < 20 && overlap(num, box(1 - K.markAtX, K.stampSize))) problems.push(`${n}: the stamp covers the number`);
+        }
+        expect(problems).toEqual([]);
+        expect((await online(page)).map.stops.filter(q => q.won).length, "levels 1–19 are won").toBe(19);
+      } finally { await context.close(); }
+    });
+  }
+
   test("Share is behind the parents' gate: a tap opens the gate, a wrong answer shares nothing, the right one shares the link", async ({ page }) => {
     await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 0, owner: 0 });
     await setUrl(page, MOCK);
@@ -607,6 +695,162 @@ test.describe("the lobby on a phone, 667×375", () => {
 test.describe("the lobby on a computer, 960×640", () => {
   test.use({ viewport: { width: 960, height: 640 } });
   for (const lang of ["en", "ru"]) test(`everything fits, in ${lang} (960)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, false); });
+});
+
+// ---------- SPEC-050 AC 5: no one-frame flash of the lobby before the online win screen ----------
+// The Room tells everybody the lobby (roomState) and sends the results right after: a frame between the two used to end the level and draw the lobby. The frame recorder (SPEC-048) sees the screens
+// the canvas showed: the level, then the win screen — nothing in between, however late the result is (here 400 ms; the client waits CFG.ONLINE.RESULT_WAIT for it)
+test("the lobby roomState before the result does not draw the lobby for a frame: the screens are the level, then the win screen", async ({ page }) => {
+  await setUrl(page, MOCK);
+  await openGame(page);
+  const map = { park: { open: true, reason: "start", unlocked: 2, won: 1, stars: "2" } };
+  const state = (phase, n) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, locked: false, share: 50, map, slots: [human(0, 0), human(1, 1), BOT, BOT, BOT] });
+  let finish = () => {};
+  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+    const m = JSON.parse(String(raw));
+    if (m.type !== "hello") return;
+    ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 }));
+    ws.send(JSON.stringify(state("play", 1)));
+    finish = () => { ws.send(JSON.stringify(state("lobby", 2))); setTimeout(() => ws.send(JSON.stringify(hostResult())), 400); };   // the Room's order: the lobby, then the result
+  }));
+  await tap(page, "home:online");
+  await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+  await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+  await frames(page);
+  await page.evaluate(() => window.__bb.recordFrames(true));
+  finish();
+  await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+  await frames(page);
+  const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
+  const changes = log.map(f => f.screen).filter((s, i, a) => i === 0 || s !== a[i - 1]);
+  expect(log.length, "the recorder saw frames while the result was on its way").toBeGreaterThan(5);
+  expect(changes, "no lobby frame between the level and the win screen").toEqual(["play", "win"]);
+});
+
+// ---------- SPEC-050 AC 7: a friend still on the win screen when the host starts the next level ----------
+// The win screen gets a card "{name} started the next level!" with Join and a CFG.ONLINE.JOIN_COUNTDOWN s countdown ("Joining in 5…"); at 0, or on Join, the friend goes into the level (his hero
+// is his own again, not idle in the Room's game); Leave is a button of the card. A friend who is not on a win screen gets no card.
+async function friendOnWin(page, { lang = "en", query = "", seconds = null } = {}) {
+  await setUrl(page, MOCK);
+  await openGame(page, { lang, query });
+  if (seconds !== null) await page.evaluate(s => { window.__bb.CFG.ONLINE.JOIN_COUNTDOWN = s; }, seconds);
+  const map = { park: { open: true, reason: "start", unlocked: 2, won: 1, stars: "2" } };
+  const state = (phase, n, round) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, round, locked: false, share: 50, map, slots: [human(0, 0), human(1, 1), BOT, BOT, BOT] });
+  const ctl = { sent: /** @type {any[]} */ ([]), result: () => {}, next: () => {} };
+  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+    const m = JSON.parse(String(raw));
+    ctl.sent.push(m);
+    if (m.type !== "hello") return;
+    ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 }));
+    ws.send(JSON.stringify(state("play", 1, 1)));
+    ctl.result = () => { ws.send(JSON.stringify(friendResult())); setTimeout(() => ws.send(JSON.stringify(state("lobby", 2, 1))), 50); };
+    ctl.next = () => ws.send(JSON.stringify(state("play", 2, 2)));   // the host started the next level while this friend is on his win screen
+  }));
+  await tap(page, "home:online");
+  await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+  await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+  ctl.result();
+  await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__bb.online.state.phase === "lobby", null, { timeout: 30000 });
+  await frames(page);
+  return ctl;
+}
+const cardOf = page => page.evaluate(() => ({ hud: window.__bb.hudRects.filter(h => /^online:next/.test(h.id)), buttons: window.__bb.buttonRects, next: window.__bb.online.next, mode: window.__bb.mode }));
+test.describe("a friend on the win screen when the host starts the next level", () => {
+  test("the card names the host and counts down; at 0 the friend is in the level with his own hero", async ({ page }) => {
+    const ctl = await friendOnWin(page, { seconds: 2 });
+    expect((await cardOf(page)).hud, "no card while the room is a lobby").toEqual([]);
+    ctl.next();
+    await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+    await frames(page);
+    const d = await cardOf(page);
+    expect(d.hud.find(h => h.id === "online:next").text.replace(/\s+/g, " ")).toBe("Fast Penguin started the next level!");
+    expect(d.hud.find(h => h.id === "online:next:count").text).toMatch(/^Joining in [12]…$/);
+    expect(d.buttons.map(b => b.id).sort(), "only the card's buttons: Join and Leave").toEqual(["online:next:join", "online:next:leave"]);
+    expect(d.mode, "still the win screen").toBe("win");
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 15000 });
+    expect(await page.evaluate(() => [window.__bb.online.play.slot, window.__bb.online.next, window.__bb.littles.filter(l => l.kind === "player").map(l => l.id)]), "his hero, the view game's one player; no card any more").toEqual([1, null, [1]]);
+  });
+  // SPEC-050 AC 8 (SPEC-013 fix check): on the result screen onlineSlot is -1 while the level is still an online one — no hero of this device, not the first kids of the showcase game
+  test("on the online result screen myHeroes() is empty, in the level it is his one hero", async ({ page }) => {
+    const ctl = await friendOnWin(page);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.myHeroes()])).toEqual(["win", []]);
+    ctl.next();
+    await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+    await click(page, "online:next:join");
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 15000 });
+    expect(await page.evaluate(() => window.__bb.myHeroes())).toEqual([1]);
+  });
+  test("Join goes in at once; Leave leaves the room", async ({ page }) => {
+    const ctl = await friendOnWin(page);
+    ctl.next();
+    await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+    expect(await page.evaluate(() => window.__bb.CFG.ONLINE.JOIN_COUNTDOWN), "the countdown is CFG.ONLINE.JOIN_COUNTDOWN = 5 s").toBe(5);
+    await click(page, "online:next:join");
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 15000 });
+    expect(ctl.sent.some(m => m.type === "leave")).toBe(false);
+  });
+  test("Leave is on the card: it leaves the room and goes home", async ({ page }) => {
+    const ctl = await friendOnWin(page);
+    ctl.next();
+    await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+    await click(page, "online:next:leave");
+    await expect.poll(() => ctl.sent.some(m => m.type === "leave")).toBe(true);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.next, window.__bb.online.status])).toEqual(["home", null, "idle"]);
+  });
+  // review fix: the card is answered with the keyboard and the pad too — Enter / Space / A / Start join, Escape / Q / B (and the system Back, which is Escape's goBack) leave
+  for (const [how, press, goes] of [["Enter", { key: "Enter" }, "join"], ["Space", { key: "Space" }, "join"], ["Escape", { key: "Escape" }, "leave"], ["Q", { key: "KeyQ" }, "leave"],
+    ["pad A", { pad: 0 }, "join"], ["pad Start", { pad: 9 }, "join"], ["pad B", { pad: 1 }, "leave"]]) {
+    test(`${how} on the card ${goes}s`, async ({ page }) => {
+      const ctl = await friendOnWin(page);
+      ctl.next();
+      await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+      await frames(page);
+      if (press.key) await page.keyboard.press(press.key);
+      else {
+        const set = k => page.evaluate(n => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === n, value: 0 })) }]; }, k);
+        await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
+        await set(-1); await frames(page);
+        await set(press.pad); await frames(page); await set(-1); await frames(page);
+      }
+      if (goes === "join") {
+        await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 15000 });
+        expect(ctl.sent.some(m => m.type === "leave"), "joined, did not leave").toBe(false);
+      } else {
+        await expect.poll(() => ctl.sent.some(m => m.type === "leave")).toBe(true);
+        expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.next])).toEqual(["home", null]);
+      }
+    });
+  }
+  test("the texts in the four languages", async () => {   // (no page: src/i18n.js is shared data, imported in Node)
+    const { I18N } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "i18n.js")).href);
+    expect(["en", "es", "pt", "ru"].map(l => { const I = I18N[l]; return [I.nextStarted("{name}"), I.joinNow, I.joinIn("{n}")]; })).toEqual([
+      ["{name} started the next level!", "Join", "Joining in {n}…"], ["¡{name} empezó el siguiente nivel!", "Entrar", "Entrando en {n}…"],
+      ["{name} começou o próximo nível!", "Entrar", "Entrando em {n}…"], ["{name}: начинается следующий уровень!", "Войти", "Входим через {n}…"]]);
+  });
+});
+test.describe("the next-level card on a phone, 667×375", () => {
+  test.use(PHONE_CTX);
+  for (const lang of LANGS) {
+    test(`the card fits, in ${lang}: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const ctl = await friendOnWin(page, { lang, query: "?phone=1" });
+      ctl.next();
+      await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
+      await frames(page);
+      const d = await page.evaluate(() => ({ hud: window.__bb.hudRects, buttons: window.__bb.buttonRects, ui: window.__bb.uiSize, overflows: window.__bb.textOverflows }));
+      const s = d.ui.scale, inside = r => r.x >= -0.01 && r.y >= -0.01 && r.x + r.w <= d.ui.w + 0.01 && r.y + r.h <= d.ui.h + 0.01;
+      const text = d.hud.find(h => h.id === "online:next"), count = d.hud.find(h => h.id === "online:next:count");
+      expect([!!text, !!count]).toEqual([true, true]);
+      expect(d.overflows, "no text overflows its box").toEqual([]);
+      for (const r of [...d.hud, ...d.buttons]) expect(inside(r), `${r.id} inside the screen`).toBe(true);
+      for (const b of d.buttons) expect([b.id, b.w * s >= 43.99, b.h * s >= 43.99]).toEqual([b.id, true, true]);
+      const [a, b] = d.buttons;
+      expect(Math.abs(a.x - b.x) >= Math.min(a.w, b.w) + 8 / s - 0.01 || Math.abs(a.y - b.y) >= Math.min(a.h, b.h) + 8 / s - 0.01, "the two buttons are at least 8 CSS px apart").toBe(true);
+      const overlap = (p, q) => p.x < q.x + q.w - 0.01 && p.x + p.w > q.x + 0.01 && p.y < q.y + q.h - 0.01 && p.y + p.h > q.y + 0.01;
+      expect(overlap(text, count) || d.buttons.some(q => overlap(q, text) || overlap(q, count)), "the text, the countdown and the buttons do not touch").toBe(false);
+    });
+  }
 });
 
 // ---------- the result screen of an online level, on a phone (SPEC-046 AC 10: the win screen with the split's lines, one way on: Back to map) ----------
@@ -781,10 +1025,13 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
       reward: { ...friendResult().reward, coins: 7, parts: [{ reason: "onlineShare", amount: 7 }] } };
     sock.send(JSON.stringify(second));
     sock.send(JSON.stringify(second));                           // (twice: once)
+    sock.send(JSON.stringify(roomState("lobby", 2, 2)));          // SPEC-050 AC 7: the level is over, the Room is a lobby again (while it ran, the win screen had the "started the next level" card)
     await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "win-num:total" && r.text === "+7"), null, { timeout: 30000 });
     expect(await ledger(page)).toEqual([["onlineShare", 10], ["hugs", 1], ["onlineShare", 7]]);
     expect(await page.evaluate(() => [window.__bb.mode, window.__bb.progress.worlds.park.unlocked]), "still the win screen; a friend's save has no unlock").toEqual(["win", 1]);
-    // Back to map: the running level (round 2) starts for him
+    // the host starts another level: Back to map (Enter) — the running level starts for him
+    sock.send(JSON.stringify(roomState("play", 3)));
+    await page.waitForFunction(() => window.__bb.online.next);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
   });

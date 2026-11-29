@@ -208,6 +208,9 @@ test("SPEC-046 review fix: the owner away at the finish, the new owner starts th
   await b.c.recv("result");
   const lobby = await until(b.c, "roomState", m => m.phase === "lobby");
   assert.deepEqual([lobby.owner, lobby.round], [1, 1]);
+  // SPEC-050 AC 4: the chosen level stays until the new owner's map arrives (his client sends it at once when the crown is his); Start checks it against that map
+  b.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 20, won: 0, stars: "" } } });
+  await until(b.c, "roomState", m => m.map?.park);
   b.c.send({ type: "start" });
   assert.equal((await until(b.c, "roomState", m => m.phase === "play")).round, 2, "the next level is round 2");
   const c = connect(server, r.code, { ip: r.who });
