@@ -63,6 +63,11 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
   under the team chips (SPEC-048).
 - Groundwork for a "Full game" in the future apps (the Park free, one purchase for the rest): switched off on the web,
   where everything stays free; a grown-ups section shows what it will open, with the buttons disabled (SPEC-045).
+- Small fixes, polish and new pictures: the level-map stops and path stay off the houses of every world's picture, the
+  lobby map draws the boss and the "done" stamp like the menu map, the Online button is hidden until there is a server,
+  the boss and bonus-world pictures show the world houses, a friend left on the online win screen gets a "started the next
+  level" card with a 5-second Join countdown, the room keeps its level when the crown passes, the online win screen no
+  longer flashes the level first, and Escape / Back / pad B close any card the same way (SPEC-050).
 
 ## [1.0.0-dev] - what is in the game today
 
