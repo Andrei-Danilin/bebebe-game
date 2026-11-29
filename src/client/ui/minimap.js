@@ -109,12 +109,15 @@ export function drawMinimap(t) {
   ctx.globalAlpha = A * LOOK.MINIMAP_BASE_ALPHA; ctx.drawImage(minimapBase(r), r.x, r.y, r.w, r.h);
   // конус Большого — тот же многоугольник и то же «спокоен», что в 3D
   const vp = coneBuf, calm = bigCalm();   // посчитан в этом же кадре для 3D-конуса (updateCone)
-  ctx.beginPath(); ctx.moveTo(X(vp[0]), Y(vp[1]));
-  for (let i = 2; i < vp.length; i += 2) ctx.lineTo(X(vp[i]), Y(vp[i + 1]));
-  ctx.closePath(); ctx.globalAlpha = A * (calm ? L.coneCalm : L.cone); ctx.fillStyle = calm ? "#fff" : "#facc15"; ctx.fill();
-  mark("cone", X(G.big.x), Y(G.big.y));
+  if (!G.big.inside) {                                    // SPEC-051: Dad is inside his house during the coin rain — no cone
+    ctx.beginPath(); ctx.moveTo(X(vp[0]), Y(vp[1]));
+    for (let i = 2; i < vp.length; i += 2) ctx.lineTo(X(vp[i]), Y(vp[i + 1]));
+    ctx.closePath(); ctx.globalAlpha = A * (calm ? L.coneCalm : L.cone); ctx.fillStyle = calm ? "#fff" : "#facc15"; ctx.fill();
+    mark("cone", X(G.big.x), Y(G.big.y));
+  }
   ctx.globalAlpha = A;
   for (const s of G.bonusStars) dot("star", s.x, s.y, L.dots.star, "#facc15");
+  if (G.rain) for (const c of G.rain.coins) if (!c.by && !G.rain.over && G.rain.t >= c.land) dot("star", c.x, c.y, L.dots.star, "#facc15");   // SPEC-051: the coins of the rain, like the bonus stars
   for (const it of G.items) dot("item", it.x, it.y, L.dots.item, "#fb923c");
   const hero = camHero(), blink = Math.sin(t * 10) > 0;
   for (const l of G.littles) {
@@ -123,7 +126,7 @@ export function drawMinimap(t) {
     ctx.globalAlpha = A * (l.state === "home" || l.state === "rest" ? L.rest : 1);
     dot("bot", l.x, l.y, L.dots.bot, "#fff"); ctx.globalAlpha = A;
   }
-  dot("big", G.big.x, G.big.y, L.dots.big, "#ef4444");
+  if (!G.big.inside) dot("big", G.big.x, G.big.y, L.dots.big, "#ef4444");
   if (hero) dot("hero", hero.x, hero.y, L.dots.hero, hero.state === "down" && blink ? "#fff" : P_COLORS[0], "#fff");
   const v = camRect();
   ctx.globalAlpha = A * L.frameShade; ctx.lineWidth = L.frameShadeW; ctx.strokeStyle = MM_DARK; ctx.strokeRect(X(v.x), Y(v.y), v.w * sx, v.h * sy);
@@ -157,7 +160,7 @@ export function drawEdgeArrows() {
     if (s < Wd) { px = x0 + s; py = y0; } else if (s < Wd + Ht) { px = x1; py = y0 + s - Wd; }
     else if (s < 2 * Wd + Ht) { px = x1 - (s - Wd - Ht); py = y1; } else { px = x0; py = y1 - (s - 2 * Wd - Ht); }
   };
-  const targets = [{ kind: "big", o: G.big }, ...G.littles.filter(l => l !== hero && l.state === "down").map(o => ({ kind: "downed", o }))];
+  const targets = [...(G.big.inside ? [] : [{ kind: "big", o: G.big }]), ...G.littles.filter(l => l !== hero && l.state === "down").map(o => ({ kind: "downed", o }))];
   for (const { kind, o } of targets) {
     const ts = toScreen(o.x, o.y);
     const onScreen = ts.x >= 0 && ts.x <= UW && ts.y >= 0 && ts.y <= UH;

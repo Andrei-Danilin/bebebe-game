@@ -115,7 +115,7 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | a kid kicks the ball (and when it bounces off a wall) / the paper plane takes off | `kick` / `whee` | core (`worlditems.js`; `slot` = the kicker's) |
 | Dad eats the cupcake / the ball bonks him / the snowball freezes him | `munch` / `bonk` / `freeze` | core (`worlditems.js`; `slot` "big") |
 | a kid joins the lobby (or comes back after a drop) / leaves or drops | `join` / `leave` — quiet (`AUDIO.OTHERS`), **only while the room is a lobby** (both roomStates `phase: "lobby"`; a level in play makes none); not for our own join; not on the owner's own screen for the kid he pressed Remove on (and the removed kid's state is cleared, so he hears nothing). The Room sends no reason for a freed slot, so other guests hear `leave` for a Remove until it does (BACKLOG) | client (`ui/online.js` `hooks.roomState`, `online/lobby.js` `presenceChanges`) |
-| the coin rain starts (SPEC-051) | `coin_rain` — in the manifest; SPEC-051 plays it | client |
+| the coin rain starts (SPEC-051) / a coin of it is taken | `coin_rain` / `coin` (`slot` = the kid's; `GAP.coin` keeps them from stacking) — the music stays at `AUDIO.MUSIC_RAIN` for the whole rain, after the `win` jingle | core (`rain.js`) |
 
 SPEC-052: the tricks' and items' sounds have files now (the beeps of SPEC-042 / 043 stay as the fallback in `sound.js`).
 A banana is never picked up by a kid (only Dad slips on it), so the banana `pickup` of the spec has no source.

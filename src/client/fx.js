@@ -40,6 +40,7 @@ export function viewTick(dt) {
   clientFx(dt);
   for (const w of ui.waves) w.t += dt;
   ui.waves = ui.waves.filter(w => w.t < CFG.WAVE_TIME);
+  ui.rainFadeT = G.rain && G.rain.over ? ui.rainFadeT + dt : 0;   // SPEC-051: the coins left at the end of the rain fade (RAIN.FADE s) on the client's clock, also under the win screen
 }
 // надпись уровня гаснет, пока уровень идёт (каждый шаг игры)
 export function bannerTick(dt) { if (ui.banner && (ui.banner.t += dt) >= LOOK.BANNER_TIME) ui.banner = null; }

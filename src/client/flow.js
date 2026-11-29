@@ -137,14 +137,16 @@ export function openMapTab() {
 // Последнее сердечко уже снято (pendingWin идёт) — это победа: засчитываем её, как если бы досмотрели (правило детей: обнял — победил)
 function leaveLevel() {
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause")) return;   // SPEC-029: тренировка не платит
-  if (G.pendingWin > 0) { G.pendingWin = 0; logEvent("win", {}); giveReward(true); } else giveReward(false);
+  // SPEC-051: leaving during the coin rain is the win (already logged) plus the coins collected so far (levelResult carries them)
+  if (G.phase === "rain") giveReward(true);
+  else if (G.pendingWin > 0) { G.pendingWin = 0; logEvent("win", {}); giveReward(true); } else giveReward(false);
 }
 // SPEC-025 AC 14b: the app is hidden while the win is already decided (the Big One's hearts at 0, the hug end or the kind walk
 // running): the win is recorded and saved now, as leaving the level records it (its full reward, hugs line included); the level
 // goes on when the app comes back, and its result event then pays nothing (settledGame). Nothing else is settled on hide
 let settledGame = null;
 export function settleDecidedWin() {
-  if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause") || !(G.pendingWin > 0) || G.big.hp > 0) return false;
+  if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause") || !(G.pendingWin > 0 || G.phase === "rain") || G.big.hp > 0) return false;   // SPEC-051: or the coin rain is on
   settledGame = G;
   giveReward(true);
   return true;
@@ -192,7 +194,7 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; }
+export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.rainPlace = null; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
@@ -201,7 +203,7 @@ function buildLocal(n, playable) {
   ui.tiptoe = [false, false];        // SPEC-032 AC 1: кнопка 👣 — выключена в начале каждого уровня
   const keep = Object.fromEntries(KEEP.map(k => [k, G[k]]));
   lastReward = null;
-  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), practice: practiceStep, rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
+  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), practice: practiceStep, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
 }
 // новая игра мира и уровня меню (G.world, G.level): правило телефона (играет один), виды из гардероба; надписи, частицы, тряска и
 // джойстики — с нуля. resetWorld — витрина меню (showcase), playWorld — игра, в которую играют

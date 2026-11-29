@@ -26,6 +26,7 @@ import { G } from "../../core/active.js";
 import { gloveOf, invOf } from "../../core/rules.js";
 import { bellPhase } from "../../core/tricks/bell.js";
 import { textW } from "./measure.js";
+import { drawRainPlate } from "./rain.js";
 
 // Сердечко i в полоске: 1 — целое, 0.5 — половинка, 0 — пустое
 export const heartFill = (i, hp) => clamp(hp - i, 0, 1);
@@ -93,6 +94,7 @@ export function drawHUD(t) {
   rr(UW / 2 - 95, 8, 110, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
   label(timerText(), UW / 2 - 40, 25, 14, OUT);
   drawBellHud(UW / 2 - 95, 48, 110, 34, 14, t, 14, 9);                       // SPEC-042: the school bell under the timer
+  drawRainPlate(UW / 2 - 95, 48, 110, 34, 14, 14, 9);                        // SPEC-051: in the coin rain the bell's place shows the rain count
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
   iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16);
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
@@ -276,13 +278,17 @@ function heroScreenRect(l) {
 // табличек HUD, кнопок и героя. Ищем от края к середине экрана; на каждой высоте сначала полный текст, потом короткий;
 // нигде не влезли — ещё раз с самым коротким (SPEC-016, без имени мира). Нигде не влезло — null: надпись не показываем.
 function placePhoneBanner() {
-  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), h = cpx(P.h), step = cpx(P.scan), mid = UH / 2;
+  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
+  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(LOOK.PHONE_BANNER.pad) });
+  return placePhoneBox([[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]], cpx(LOOK.PHONE_BANNER.h));
+}
+// the one search for a free box of the phone's screen (SPEC-006 AC 13; SPEC-051: the coin rain's banner and countdown use it too): tiers — [[{ text, variant, w }]]: the variants tried at every height,
+// widest-wanted first, the next tier only when no variant of the one before fits anywhere; h — the box's height (UI px) → { x, y, w, h, text, variant } or null
+export function placePhoneBox(tiers, h) {
+  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), step = cpx(P.scan), mid = UH / 2;
   const hero = camHero(), hr = hero && heroScreenRect(hero);
   const blocks = [minimapRect(), ...ui.buttons, ...ui.hudRects];
   if (hr) blocks.push(hr);
-  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
-  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(P.pad) });
-  const tiers = [[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]];
   // самый широкий свободный отрезок по x для плашки на высоте y
   const span = y => {
     let segs = [[m, UW - m]];

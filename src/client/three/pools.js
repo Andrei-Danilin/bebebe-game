@@ -1,4 +1,4 @@
-// SPEC-039 (from three/sync.js): the 3D meshes of the items on the ground, the flying world items (SPEC-043), the bonus stars and the flying kisses — one group and one id → mesh
+// SPEC-039 (from three/sync.js): the 3D meshes of the items on the ground, the flying world items (SPEC-043), the bonus stars, the coins of the coin rain (SPEC-051) and the flying kisses — one group and one id → mesh
 // map each, emptied when a game is rebuilt (three/characters.js) and filled each frame (three/sync.js). Held here so the builder and the
 // sync need not import each other. Client module.
 import * as THREE from "three";
@@ -17,3 +17,6 @@ export function clearStarMeshes() { scene.remove(starGroup); disposeTree(starGro
 export let kissGroup = new THREE.Group();
 export const kissMeshes = new Map();
 export function clearKissMeshes() { scene.remove(kissGroup); disposeTree(kissGroup); kissGroup = new THREE.Group(); scene.add(kissGroup); kissMeshes.clear(); }
+export let coinGroup = new THREE.Group();   // SPEC-051: the coins of the rain (three/rain3d.js)
+export const coinMeshes = new Map();
+export function clearCoinMeshes() { scene.remove(coinGroup); disposeTree(coinGroup); coinGroup = new THREE.Group(); scene.add(coinGroup); coinMeshes.clear(); }

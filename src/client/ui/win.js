@@ -55,10 +55,11 @@ function winText() {
 // SPEC-009: строки награды на экране победы (компьютер и телефон): значок и название слева, сумма справа, итог с монеткой внизу.
 // Каждый текст меряется с LOOK.TEXT_TEST_SCALE, сжимается не мельче min, потом режется «…»; части — в hudRects
 // (win-line:<reason> — название, win-num:<reason> — сумма; итог — :total), рамка всех строк — winPanel (для тестов).
-const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝" };
+const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝", rain: "🌧" };   // SPEC-051: 🌧 is drawn as the ui_coin_rain picture (the coin sprite if it is missing)
 // SPEC-046 AC 10: the lines of an online result (play.js → server/sim.js resultsOf): the I18N key of each
 const RW_ONLINE = Object.freeze({ onlineLevel: "rLevel", onlineBonus: "rFriendsBonus", onlineToFriends: "rToFriends", onlineShare: "rYourShare" });
-const rwName = reason => (RW_ONLINE[reason] ? L()[RW_ONLINE[reason]] : L().rw[reason] || reason);
+const RW_TEXT = Object.freeze({ ...RW_ONLINE, rain: "rLineRain" });   // SPEC-051: "Coin rain" is a top-level text (rLineRain), not a key of rw
+const rwName = reason => (RW_TEXT[reason] ? L()[RW_TEXT[reason]] : L().rw[reason] || reason);
 // x, y — левый верхний угол, w — ширина; rowH — шаг строк; size/min — кегль строк; big/bigMin — кегль суммы итога (UI px)
 function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
   const parts = rw.parts || [], gap = size * 0.6, totalH = rowH * 1.4, r = size * 0.55;

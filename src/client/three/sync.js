@@ -17,7 +17,8 @@ import { bigHomeMats, fadeBushes, fadeTrees, safeGlow, snow } from "./map3d.js";
 import { waves } from "./mapstate.js";
 import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
-import { itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
+import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
+import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
 import { BIG_SCALE, camBase, camera, LITTLE_SCALE, P, renderer, scene } from "./setup.js";
@@ -255,6 +256,7 @@ function syncBig(b, t) {
   if (m.mood !== mood) {                                   // перекрашиваем только при смене; лицо не человека (огр, робот, медведь) — своё
     m.mood = mood; setBigFace(m, m.moodFace ? LOOK.MOOD_LOOK.face[mood] ?? null : null);
   }
+  m.root.visible = !b.inside;                              // SPEC-051: inside his house during the coin rain
   m.root.position.set(P(b.x), 0, P(b.y));
   m.root.rotation.y = Math.PI / 2 - bigFacing();
   const slipped = b.slip > 0, shocked = b.stun > 0 || slipped, resting = b.noPush > 0 && !shocked;
@@ -313,6 +315,7 @@ function syncScene(t) {
   syncBig(G.big, t);
   syncItems(t);
   syncStars(t);
+  syncRain(t);                                           // SPEC-051: the coins of the coin rain
   syncKisses(t);
   syncShots(t);
   updateCone();
@@ -322,7 +325,8 @@ function syncScene(t) {
   for (const m of bigHomeMats) m.emissive.setRGB(glow, 0, 0);
   backPivot.position.set(P(G.big.x), 0.045, P(G.big.y));
   backPivot.rotation.y = -(G.big.dir + Math.PI);
-  backPivot.visible = G.big.stun <= 0 && G.big.slip <= 0 && !inMenus();
+  backPivot.visible = G.big.stun <= 0 && G.big.slip <= 0 && !inMenus() && !G.big.inside;
+  coneMesh.visible = !G.big.inside;                      // SPEC-051: Dad is inside his house during the coin rain
   backMat.opacity = 0.3 + Math.sin(t * 5) * 0.1;
   let moving = fadeRoofs(dt, t);          // SPEC-021: крыша не прячет тех, кто в доме; у безопасного — зелёный свет
   for (const ft of fadeTrees) {
@@ -384,5 +388,6 @@ export function initSync() {
   scene.add(backPivot);
   scene.add(itemGroup);
   scene.add(starGroup);
+  scene.add(coinGroup);
   scene.add(kissGroup);
 }

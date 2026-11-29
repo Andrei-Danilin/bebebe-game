@@ -35,7 +35,7 @@ function cellsAround(l, radius, taken) {
 // not on a cell another player's coin took; picked in a shuffled order of the rain's own rng (deterministic)
 function placeFor(l, quota, placed, rnd, rain) {
   const R = CFG.RAIN, far = (COLS + ROWS) * 2;
-  let radius = R.RADIUS, picked = [];
+  let radius = R.RADIUS, picked;
   for (;; radius += R.RADIUS_GROW) {
     const cells = cellsAround(l, radius, new Set(placed.map(q => q.c)));
     for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
