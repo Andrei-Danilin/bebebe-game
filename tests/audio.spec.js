@@ -22,6 +22,8 @@ async function ready(page, count = LOADED.length) {
 }
 const mark = page => page.evaluate(() => { const l = window.__bb.audio.log; return l.length ? l[l.length - 1].n : 0; });
 const since = (page, n) => page.evaluate(n0 => window.__bb.audio.log.filter(e => e.n > n0), n);
+// a tap needs its button on the screen: the rect appears when the frame that draws it has run (a screen change keeps the old canvas until its pictures are in), so wait for the rect, not for a pause
+const drawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30_000 });
 const wait = page => page.waitForTimeout(90);                    // the same sound twice within RETRIGGER (0.05 s of context time) is one
 // a level in play with a calm Big One far from the kid: nothing of the game itself makes a sound
 async function calm(page, players = 1) {
@@ -320,6 +322,7 @@ test("the interface sounds: tap, back, page, buy, nope, unlock-less locked level
   await page.evaluate(() => window.__bb.toHome());
   await wait(page);
   const names = async fn => { const n = await mark(page); await page.evaluate(fn); await wait(page); return (await since(page, n)).map(e => e.name); };
+  await drawn(page, "home:lang");
   expect(await names(() => window.__bb.tapButton("home:lang")), "a button").toEqual(["tap"]);
   await page.evaluate(() => window.__bb.toHome());
   await page.evaluate(() => window.__bb.openMap());
@@ -327,6 +330,7 @@ test("the interface sounds: tap, back, page, buy, nope, unlock-less locked level
   expect(await names(() => window.__bb.goBack()), "back (Escape, B, the back button)").toEqual(["back"]);
   await page.evaluate(() => window.__bb.openStory());
   await wait(page);
+  await drawn(page, "story:next");
   expect(await names(() => window.__bb.tapButton("story:next")), "a page").toEqual(["page"]);
   await page.evaluate(() => window.__bb.toHome());
   // the shop: not enough coins → nope; enough → buy
@@ -338,6 +342,7 @@ test("the interface sounds: tap, back, page, buy, nope, unlock-less locked level
   await wait(page);
   expect(await names(() => window.__bb.chooseStop(15)), "a locked level").toEqual(["nope"]);
   await wait(page);
+  await drawn(page, "stop:15");
   expect(await names(() => window.__bb.tapButton("stop:15")), "pressing a locked stop: the press (tap), then the refusal").toEqual(["tap", "nope"]);
   await page.evaluate(() => { window.__bb.toHome(); window.__bb.startGame(1); window.__bb.mode = "pause"; });
   await wait(page);
