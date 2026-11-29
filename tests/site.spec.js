@@ -157,7 +157,7 @@ test("AC 11: scripts/live-smoke.js passes on the built site over http, with the 
   const { smokeSite } = require("../scripts/live-smoke");
   const host = await startServer({ root: out, redirects: { "/index.html": "/" } });
   try {
-    const r = await smokeSite({ url: host.base });
+    const r = await smokeSite({ url: host.base, room: false });   // SPEC-059: no online server runs behind this localhost build; the room step has its own test (online.spec.js, against a local Worker) and always runs in the release's live smoke
     expect(r.problems).toEqual([]);
     expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a practice level starts[\s\S]*works offline[\s\S]*navigation to index\.html/);
   } finally { await host.close(); }

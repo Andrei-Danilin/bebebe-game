@@ -44,10 +44,10 @@ async function roomStep(page, lines, calls) {
 
 /**
  * Smoke one site address → { problems: string[], lines: string[] }.
- * @param {{ url: string, expect?: string | null, onlineUrl?: string | null }} o  url with a trailing slash; onlineUrl: the base of the online server to use in place of the page's own choice
+ * @param {{ url: string, expect?: string | null, onlineUrl?: string | null, room?: boolean }} o  url with a trailing slash; room: the room step (default true — the release's live smoke always makes a room; only a test that serves the site on localhost with no online server, tests/site.spec.js, passes false); onlineUrl: the base of the online server to use in place of the page's own choice
  *   (a site served from localhost reads CFG.ONLINE.SERVERS.local; tests/site.spec.js gives it the address of a local wrangler — the live site uses prod and needs none)
  */
-async function smokeSite({ url, expect = null, onlineUrl = null }) {
+async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) {
   const { chromium } = require("@playwright/test");
   const problems = [], lines = [];
   if (expect) {
@@ -75,7 +75,7 @@ async function smokeSite({ url, expect = null, onlineUrl = null }) {
     else lines.push(`the menu opens (game ${first.version})`);
     // 2. SPEC-059 AC 4: Online → create a room the way a player does → the lobby with its room code → leave (the room is closed by leaving: no test data stays). A site whose client
     //    cannot reach its server fails here with the URL and the status (`POST …/rooms → 404`, the way the live site once could not make a room)
-    problems.push(...(await roomStep(page, lines, calls)));
+    if (room) problems.push(...(await roomStep(page, lines, calls)));
     // 3. a practice level starts
     const play = await page.evaluate(async () => {
       const b = window.__bb;
