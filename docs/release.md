@@ -50,7 +50,7 @@ unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG
 
 - The workflow comes from `master`. The `ref` input (SPEC-025 AC 13) makes it test, build and deploy that tag. The first job
   resolves the tag to its commit sha once. The sharded tests run on that sha, then its site is built, deployed and checked
-  (`version.txt` = that sha).
+  (`version.txt` = that sha). The online server is redeployed too when production does not run that commit's server code (`-f server=auto`, the default; `force` always, `skip` never). The oldest ref it can deploy is the tag `v0.1.0`.
 - Release runs share one concurrency group that keeps only one pending run: a push to `master` while the rollback run waits
   replaces it. Check that the rollback run really starts (`gh run list --workflow release.yml --limit 3`), and push nothing to
   `master` until it has finished.
@@ -111,6 +111,19 @@ a migration is between the two versions — then redeploy the previous commit by
 on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: at the current pace the repository
 needs far more, so the cuts below (or a paid plan) come first; (3) Pages cannot serve a private Free repository, so the farewell build must have been live for `FAREWELL_DAYS` (14) before the switch; (4) the secrets
 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` stay; (5) Dependabot and the `gh` flows in CLAUDE.md work the same.
+
+## The site move and the farewell window (SPEC-014 AC 13 / 14)
+
+Saves live in the browser per web address, so the new site (`https://play.bebebe-atrapar.workers.dev/`) starts empty unless the old address (`https://andrei-danilin.github.io/bebebe-game/`) hands them over.
+
+**The farewell build** (`npm run site -- --farewell`) is the last thing GitHub Pages serves: a "The game has moved! / Tap to continue" page in four languages, a service worker that replaces the old game's one (it deletes only the `bebebe-` caches and unregisters), the manifest and the icons. The page packs the device's saves into the fragment `#move=…` of the new address (a fragment is never sent to a server) and also shows the same data as the parents' code with a Copy button, because a home-screen app on iOS has its own storage that a link cannot reach. The new site takes the moved save at once on a device with no progress of its own, and otherwise asks behind the grown-ups' gate which progress to keep; a broken or over-`MOVE_MAX` fragment is ignored.
+
+**Deploying it, once** (after the merge's release run is green and the live smoke has passed): `gh workflow run release.yml --ref master -f farewell=true`. That run does only the `farewell` job (the train is skipped) and publishes to GitHub Pages. Check `https://andrei-danilin.github.io/bebebe-game/` shows the moved page. There is no per-push Pages deploy any more.
+
+**The window.** The old address stays up at least `FAREWELL_DAYS` (14) days after that dispatch, so every family device opens it once. Then, in this order:
+
+1. a follow-up commit removes the `farewell` job and the Pages origin from `CFG.ONLINE.ORIGINS` (`src/core/deploy.js`; BACKLOG);
+2. Andrei makes the repository private (he can do it earlier with GitHub Pro). The preconditions are in "The release train" above. A run never changes the visibility.
 
 ## CI minutes if the repository becomes private (SPEC-014 AC 15)
 
