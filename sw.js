@@ -30,14 +30,14 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 14;
 const SW_STRATEGY = "ff9e64b57e";
 const SW_VERSION = "bebebe-1.0.0-dev-b14";
-const SRC_HASH = "16c40df11f";
+const SRC_HASH = "c5d63b1887";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=53a55ace1a",
-  "./src/client/art.js?v=280dc50152", "./src/client/audio/engine.js?v=f0713c3094",
+  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=47c55182cf",
+  "./src/client/art.js?v=ef525ed15e", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=bdf6f33945", "./src/client/audio/sfx.js?v=6073da3a31",
   "./src/client/back.js?v=3f05cbf3c2", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=a35517e3df",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
@@ -68,7 +68,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/character/items.js?v=2ff7462142", "./src/client/ui/character/progress.js?v=4fe73c181b",
   "./src/client/ui/character/tabs.js?v=bd6c90ad68", "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js?v=83a8b8206a", "./src/client/ui/draw.js?v=b968e6465c",
-  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=99c3ccf02f",
+  "./src/client/ui/grownups.js?v=68aef86cf1", "./src/client/ui/home.js?v=13dd4a3a80",
   "./src/client/ui/hud.js?v=2e61557d50", "./src/client/ui/lang.js?v=568a4dc213",
   "./src/client/ui/layout.js?v=834fe7f487", "./src/client/ui/level-preview.js?v=5df4dce907",
   "./src/client/ui/map.js?v=a0bb9d31ca", "./src/client/ui/measure.js?v=7c174e9035",
@@ -105,7 +105,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "068e87308196";
+const ASSETS_HASH = "7c1900150b4e";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -156,10 +156,11 @@ const PRECACHE_ASSETS = [
   "./assets/ui_question.webp", "./assets/ui_pencil.webp", "./assets/ui_pack.webp", "./assets/ui_ear.webp",
   "./assets/ui_map.webp", "./assets/ui_check.webp", "./assets/ui_cross.webp", "./assets/ui_hug.webp",
   "./assets/ui_sleep.webp", "./assets/ui_alert.webp", "./assets/ui_flag.webp", "./assets/ui_eyes.webp",
-  "./assets/ui_timer.webp", "./assets/ui_tiptoe.webp", "./assets/item_boots.webp", "./assets/item_cape.webp",
-  "./assets/item_banana.webp", "./assets/item_mittens.webp", "./assets/item_mega_mittens.webp",
-  "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp", "./assets/heart_full.webp",
-  "./assets/heart_half.webp", "./assets/heart_empty.webp"
+  "./assets/ui_timer.webp", "./assets/ui_tiptoe.webp", "./assets/ui_skip.webp", "./assets/ui_music_on.webp",
+  "./assets/ui_music_off.webp", "./assets/item_boots.webp", "./assets/item_cape.webp", "./assets/item_banana.webp",
+  "./assets/item_mittens.webp", "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp",
+  "./assets/item_star.webp", "./assets/item_coin.webp", "./assets/heart_full.webp", "./assets/heart_half.webp",
+  "./assets/heart_empty.webp"
 ];
 // assets:end
 // SPEC-047: written by npm run audio (scripts/audio.js) — do not edit by hand
