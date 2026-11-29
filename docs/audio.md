@@ -117,8 +117,7 @@ all outside play. Loops are not counted in the 8 voices.
 
 ## Switches, save, background
 
-- **Music** and **Sounds** switches: the 🎵 and 🔊 buttons in the corner of the home screen (`home:music`, `home:sound`; the sound one has art icons, the music one is an emoji button
-  until the kids draw one, crossed out when off), keys `N` (music) and `M` (sounds), and two buttons on the grown-ups page (texts `musicOn` / `musicOff` / `soundsOn` / `soundsOff`).
+- **Music** and **Sounds** switches: the 🎵 and 🔊 buttons in the corner of the home screen (`home:music`, `home:sound`; both have art icons since SPEC-049 — `ui_music_on` / `ui_music_off` (the crossed note) from `art/42_icons_extra`, on a round white badge the code draws), keys `N` (music) and `M` (sounds), and two buttons on the grown-ups page (texts `musicOn` / `musicOff` / `soundsOn` / `soundsOff`).
   The music switch stops the track (it fades out and the elements are let go); the sounds switch stops sounds and loops.
 - **Save:** `bebebe-save` gets `settings: { music, sfx }` (default on; written only once a switch is touched). A device setting like `quality`: the parents' code does not carry it, a restore keeps
   this device's. An old save with `muted: true` and no `settings` turns both off (its `muted` is written back unchanged); settings written by a later version keep their other keys.
