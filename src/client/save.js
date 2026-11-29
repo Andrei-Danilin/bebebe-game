@@ -19,6 +19,7 @@
 import { G } from "../core/active.js";
 import { CFG, levelsPerWorld, WORLDS } from "../core/config.js";
 import { progress, setProgress, worldProgress } from "../core/economy.js";
+import { validShare } from "../core/online-reward.js";
 import { badProgressFields, loadProgress } from "../core/progress-rules.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
 import { detectLang, HTML_LANG, lang, LANGS, setCurrentLang } from "../i18n.js";
@@ -399,7 +400,7 @@ export function setOnlineNameField(adj, animal) { onlineRaw = { ...onlineRaw, na
 // unknown ones stay); a missing or damaged value reads as the default CFG.ONLINE.SHARE_DEFAULT
 export function onlineShareField() {
   const v = onlineRaw && onlineRaw.share;
-  return Number.isInteger(v) && v >= 0 && v <= 100 && v % CFG.ONLINE.SHARE_STEP === 0 ? v : CFG.ONLINE.SHARE_DEFAULT;
+  return validShare(v) ? v : CFG.ONLINE.SHARE_DEFAULT;
 }
 export function setOnlineShareField(pct) { onlineRaw = { ...onlineRaw, share: pct }; queueSave(); }
 export function answerLang() { if (langAsked === false) { langAsked = true; queueSave(); } }

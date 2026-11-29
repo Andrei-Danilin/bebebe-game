@@ -72,10 +72,10 @@ function levelCell(q, info, chosen, next) {
  * @param {ReturnType<typeof hostMapGeom>} G @param {{ rect: Function, title: string, titleOpen: boolean, tapLocked: () => void }} io
  */
 export function drawHostMap(G, io) {
-  const owner = lobby.isOwner(), ch = lobby.chosen(), map = lobby.hostMap();
-  const stops = [], worlds = [];
+  const owner = lobby.isOwner(), ch = lobby.chosen(), view = lobby.mapView();   // (the map is decoded once per frame)
+  const stops = [], worlds = [], winfo = Object.fromEntries(WORLDS.map(w => [w, lobby.worldInfo(w, view)]));
   WORLDS.forEach((w, i) => {
-    const info = lobby.worldInfo(w), x = G.strip.x + i * (G.s + G.g), sel = w === ch.world;
+    const info = winfo[w], x = G.strip.x + i * (G.s + G.g), sel = w === ch.world;
     worldChip(w, x, G.strip.y, G.s, info, sel);
     if (owner) regButton(x, G.strip.y, G.s, G.s, WORLD_ICONS[w], () => { ui.online.ring = false; if (!lobby.pickWorld(w)) io.tapLocked(); }, "online:world:" + w, G.s);
     else io.rect("online:world:" + w, x, G.strip.y, G.s, G.s, WORLD_ICONS[w], { open: info.open, chosen: sel });
@@ -83,7 +83,7 @@ export function drawHostMap(G, io) {
   });
   if (io.titleOpen) textRows("online:hostMap", io.title, G.title.x + c(8), G.title.y, G.title.w - c(8), G.title.h, c(PHONE ? O().phoneText + 3 : O().text + 3), 900, M().ink);
   G.cells.forEach(q => {
-    const info = lobby.stopInfo(ch.world, q.n, map), isChosen = q.n === ch.n, next = !info.locked && q.n === lobby.worldInfo(ch.world).unlocked && !info.won;
+    const info = lobby.stopInfo(ch.world, q.n, view), isChosen = q.n === ch.n, next = !info.locked && q.n === winfo[ch.world].unlocked && !info.won;
     const sz = levelCell(q, info, isChosen, next);
     if (owner) {
       const b = regButton(q.x, q.y, q.w, q.h, String(q.n), () => { ui.online.ring = false; if (!lobby.pickStop(q.n)) io.tapLocked(); }, "online:stop:" + q.n, textW(String(q.n)));

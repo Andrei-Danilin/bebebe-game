@@ -6,7 +6,8 @@ import { progress } from "../../core/economy.js";
 import { vrand } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../save.js";
-import { freshProgress, mapOfProgress } from "../../core/progress-rules.js";
+import { validShare } from "../../core/online-reward.js";
+import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
 import { ensureName, net, nameMsg, send, shareMsg } from "./net.js";
 
@@ -45,15 +46,16 @@ export const start = () => { if (isOwner() && net.state && net.state.phase === "
 const myMap = () => mapOfProgress(progress, entitlement());
 export const hostMap = () => (net.state && net.state.map) || (isOwner() ? myMap() : mapOfProgress(freshProgress()));
 export const chosen = () => ({ world: net.state ? net.state.world : WORLDS[0], n: net.state ? net.state.n : 1 });
+// the map and the core's progress of it, made ONCE per draw (or per tap): the core decides what is open (levelOpenOnMap), the map only brings the reason of a shut world
+export const mapView = (map = hostMap()) => ({ map, p: progressOfMap(map) });
 /** @returns {{ open: boolean, reason: string, unlocked: number }} */
-export function worldInfo(w, map = hostMap()) {
-  const m = map[w];
-  return m ? { open: !!m.open, reason: m.reason, unlocked: Math.max(1, Math.min(levelsPerWorld(), m.unlocked)) } : { open: false, reason: "previous", unlocked: 1 };
+export function worldInfo(w, view = mapView()) {
+  return { open: levelOpenOnMap(view.map, w, 1), reason: view.map[w] ? view.map[w].reason : "previous", unlocked: Math.max(1, Math.min(levelsPerWorld(), view.p.worlds[w].unlocked)) };
 }
 /** @returns {{ locked: boolean, stars: number, won: boolean }} */
-export function stopInfo(w, n, map = hostMap()) {
-  const wi = worldInfo(w, map), m = map[w], stars = m ? Math.max(0, Math.min(CFG.STARS_PER_LEVEL, Number(m.stars[n - 1]) || 0)) : 0;
-  return { locked: !wi.open || n > wi.unlocked, stars, won: !!m && (!!(m.won & (1 << (n - 1))) || stars > 0) };
+export function stopInfo(w, n, view = mapView()) {
+  const wp = view.p.worlds[w];
+  return { locked: !levelOpenOnMap(view.map, w, n), stars: Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0)), won: !!wp.won[n] };
 }
 const inLobby = () => isOwner() && !!net.state && net.state.phase === "lobby";
 // the owner taps a world chip: that world's next level to play; false: it is shut (the screen says so)
@@ -79,8 +81,8 @@ export const sharePct = () => (net.state && Number.isInteger(net.state.share) ? 
 // − / +: one step, saved as online.share and told to the Room (the lobby only: a level in play has its split already; the Room refuses it too)
 export function stepShare(d) {
   if (!inLobby()) return;
-  const p = Math.max(0, Math.min(100, sharePct() + d * CFG.ONLINE.SHARE_STEP));
-  if (p === sharePct()) return;
+  const p = sharePct() + d * CFG.ONLINE.SHARE_STEP;
+  if (!validShare(p) || p === sharePct()) return;   // (past 0 or 100 there is nothing to do)
   setOnlineShareField(p);
   send(shareMsg(p));
 }

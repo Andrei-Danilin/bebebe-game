@@ -9,7 +9,7 @@ import { clearEvents, logEvent } from "../core/events.js";
 import { createGame, newInput, teamSize, useGame } from "../core/game.js";
 import { levelType } from "../core/level/generate.js";
 import { bossFor } from "../core/mood.js";
-import { computeReward, worldComplete } from "../core/progress-rules.js";
+import { applyGain, computeReward, worldComplete } from "../core/progress-rules.js";
 import { trickOf } from "../core/tricks/index.js";
 import { canUseKit, levelResult } from "../core/rules.js";
 import { clamp, newRng, seedRandom as seedStream } from "../core/util.js";
@@ -81,9 +81,7 @@ let unlockDue = false;   // a level opened with the last win: the map's `unlock`
 const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });
 // the world change a win brings (computeReward's `world`: the level's stars, the next level): into the save, never lowering what is there — the one place a single game and an online result both use
 function applyWorldGain(w) {
-  const wp = progress.worlds[w.name];
-  if (w.unlocked > wp.unlocked) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
-  wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);
+  if (applyGain(progress, w)) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
   progress.lastWorld = w.name;
 }
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by

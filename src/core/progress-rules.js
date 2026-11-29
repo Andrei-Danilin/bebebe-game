@@ -205,6 +205,14 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
   return { reward, lines: parts.filter(x => x.reason !== "star"), world: { name: w, n, stars: wp.stars[n], unlocked: wp.unlocked } };
 }
 
+// SPEC-046: the world change a win brings (computeReward's `world`: { name, n, stars, unlocked }) applied to a progress, never lowering what is there — the one copy for the client's save
+// (flow.js applyWorldGain) and the Room's map of the host (online-reward.js mapAfterGain). → true when the win unlocked a level that was not open before
+export function applyGain(p, w) {
+  const wp = p.worlds[w.name], more = w.unlocked > wp.unlocked;
+  wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);
+  return more;
+}
+
 // SPEC-013 (online rooms, the owner's level choice; SPEC-046's seam): the owner's progress as a compact MAP the Room can keep — per world { open, reason, unlocked, won (a bit mask
 // of the won levels: bit n-1), stars (a digit per level, trailing zeros cut) } — and back. One copy of each, for the client that encodes it, the Room that decodes it and the picker
 // that asks "may this level be played?" with the Room's own rule (levelOpenOnMap). Pure.

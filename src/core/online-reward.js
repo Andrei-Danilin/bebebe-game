@@ -1,10 +1,13 @@
 // SPEC-046 AC 1-3: the coins of an online level — the split between the host and his friends. Pure and headless (no client imports): the Room computes it, the tests
 // check it. The host's reward is the single-play one (computeReward); `levelCoins` is the part that comes from the level itself, and every friend adds a bonus to it.
 import { CFG } from "./config.js";
-import { FULL, mapOfProgress, progressOfMap } from "./progress-rules.js";
+import { FULL, applyGain, mapOfProgress, progressOfMap } from "./progress-rules.js";
 
 // the reasons of computeReward's parts that come from the level itself (not from one kid's hugs or picked-up stars): the win line, the new stars and the rests
 const LEVEL_REASONS = Object.freeze(["firstWin", "replay", "newStars", "rests"]);
+
+/** SPEC-046 AC 4: the share of the level's coins that goes to the friends — a whole percent 0…100 in steps of CFG.ONLINE.SHARE_STEP (the Room, the protocol, the save and the lobby all ask this one) */
+export const validShare = v => Number.isInteger(v) && v >= 0 && v <= 100 && v % CFG.ONLINE.SHARE_STEP === 0;
 
 /**
  * The level's coins from a computeReward `reward` ({ win, parts }): firstWin / replay + newStars + rests (rests are negative). 0 on a loss.
@@ -37,7 +40,7 @@ export function splitOnlineReward({ levelCoins, friends, share }) {
  * @param {any} map @param {{ name: string, n: number, stars: number, unlocked: number }} gain
  */
 export function mapAfterGain(map, gain, entitlement = FULL) {
-  const p = progressOfMap(map), wp = p.worlds[gain.name];
-  wp.stars[gain.n] = Math.max(wp.stars[gain.n] || 0, gain.stars); wp.won[gain.n] = true; wp.unlocked = Math.max(wp.unlocked, gain.unlocked);
+  const p = progressOfMap(map);
+  applyGain(p, gain);
   return mapOfProgress(p, entitlement);
 }

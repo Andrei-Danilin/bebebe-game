@@ -159,8 +159,6 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   });
   return { results, owner };
 }
-// one kid's message of resultsOf (a loss, or no lobby: only the level's facts)
-export const resultOf = (game, i, lobby = null, o = {}) => (lobby ? resultsOf(game, lobby, o).results[i] : { type: "result", id: 0, slot: i, ...(({ perSlot, ...l }) => ({ ...l, mine: perSlot[slotName(i)] ?? null }))(withGame(game, () => levelResult(game.phase === "won"))) });
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs and stars[i] star pickups for kid i — so a test can check the
 // rewards without playing a level
 // tests only (TEST_HOOKS, the message _calm): a world that does nothing to the kid in `slot` — no items to pick up, the other kids at rest, Dad stunned for good — so a test can measure what the

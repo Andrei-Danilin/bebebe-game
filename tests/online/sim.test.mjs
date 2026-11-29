@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
 import { computeReward, levelResult, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, resultsOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -113,7 +113,7 @@ test("a whole level with five kids: snapshots stay compact, events are keys, the
   assert.equal(snap.trick.n, "puddles", "the Park's trick state travels");
   assert.equal(snap.littles.length, 5);
   assert.equal(snap.hud.ph, "won");
-  const r = resultOf(g, 2);
+  const r = resultsOf(g, { slots: Array(5).fill(null) }).results[2];
   assert.deepEqual([r.type, r.slot, r.win, r.world, r.n], ["result", 2, true, "park", 1]);
   assert.ok(r.time > 0 && r.mine && "hugs" in r.mine && !("perSlot" in r));
 });
@@ -174,7 +174,7 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   assert.equal(bot.mine.hugs, 0);
   // the team's stars show on everybody's screen (they are only saved for the owner)
   assert.equal(a.reward.stars, o.reward.stars);
-  const lost = resultOf(makeGame(lob, { seed: 12 }), 0, lob);
+  const lost = resultsOf(makeGame(lob, { seed: 12 }), lob).results[0];
   assert.equal(lost.reward, undefined, "a level not won pays nothing through this path");
   assert.equal(lost.coins, undefined);
 });
