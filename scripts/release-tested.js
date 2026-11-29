@@ -19,8 +19,8 @@ const ROOT = path.resolve(__dirname, "..");
 const REPORT_JOBS = ["merge reports"];
 const WORKFLOW = "tests.yml";
 
-const runner = (cmd, cwd) => args => {
-  const r = spawnSync(cmd, args, { cwd, encoding: "utf8", maxBuffer: 1 << 24 });
+const runner = (cmd, cwd, prefix = []) => args => {
+  const r = spawnSync(cmd, [...prefix, ...args], { cwd, encoding: "utf8", maxBuffer: 1 << 24 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`${cmd} ${args.slice(0, 3).join(" ")}: ${(r.stderr || "").trim().split("\n")[0] || `exit ${r.status}`}`);
   return r.stdout;
@@ -33,7 +33,8 @@ const SAME_TREE_EVENTS = ["push", "workflow_dispatch"];
 /**
  * Does commit `sha` have a green FULL Tests run? The NEWEST full run decides (an older green one never outvotes a newer red one, D-15): runs of this commit are taken newest first,
  * only those that checked out exactly `sha` (events push, workflow_dispatch); a quick run (its report job skipped, or none) is passed over; the first full one must be completed,
- * successful and have a successful report job. A full run still running, red or cancelled gives false.
+ * successful and have a successful report job. A full run still running, red or cancelled gives false; so does ANY newest run that is cancelled, even one cancelled before its report
+ * job (conservative: a cancelled run is not evidence either way, and an older green run must not stand in for it).
  * gh(args) returns stdout or throws. @returns {{ green: boolean, reason: string, run?: number }}
  */
 function fullGreen({ sha, gh }) {
@@ -45,6 +46,7 @@ function fullGreen({ sha, gh }) {
     for (const r of runs) {
       // a run that is still going cannot be judged (its report job does not even exist yet, so it would look like a quick run): wait for it, do not fall back to an older one
       if (r.status !== "completed") return { green: false, run: r.databaseId, reason: `run ${r.databaseId} of ${short(sha)} is still ${r.status || "running"}` };
+      if (r.conclusion === "cancelled") return { green: false, run: r.databaseId, reason: `the newest run ${r.databaseId} of ${short(sha)} was cancelled` };
       const jobs = JSON.parse(gh(["run", "view", String(r.databaseId), "--json", "jobs"])).jobs || [];
       const report = jobs.find(j => REPORT_JOBS.includes(j.name));
       if (!report || report.conclusion === "skipped") continue;   // a quick run: its shards and report are skipped
@@ -85,15 +87,17 @@ if (require.main === module) {
   const cwd = path.resolve(arg("--cwd") || ROOT);
   const oneLine = text => text.replace(/[\r\n]+/g, " ");
   const summary = line => { if (process.env.GITHUB_STEP_SUMMARY) { try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n"); } catch { /* the summary is a courtesy */ } } };
+  // a test hook: RELEASE_TESTED_GH_JS = a JavaScript file that plays `gh` (a fake .cmd is not runnable without a shell on Windows)
+  const gh = process.env.RELEASE_TESTED_GH_JS ? runner(process.execPath, cwd, [process.env.RELEASE_TESTED_GH_JS]) : runner("gh", cwd);
   if (arg("--commit")) {
     // the merge gate by hand: does this commit have a green FULL run? exit 0 = yes, 1 = no (the close run: CLAUDE.md step 7)
-    const g = fullGreen({ sha: arg("--commit"), gh: runner("gh", cwd) });
+    const g = fullGreen({ sha: arg("--commit"), gh });
     console.error(`release-tested: full_green=${g.green}: ${g.reason}`);
     console.log(`full_green=${g.green}`);
     console.log(`reason=${oneLine(g.reason)}`);
     process.exit(g.green ? 0 : 1);
   }
-  const d = check({ event: arg("--event"), git: runner("git", cwd), gh: runner("gh", cwd) });
+  const d = check({ event: arg("--event"), git: runner("git", cwd), gh });
   console.error(`release-tested: tested=${d.tested}: ${d.reason}`);
   summary(`release-tested: tested=${d.tested}: ${oneLine(d.reason)}`);
   console.log(`tested=${d.tested}`);

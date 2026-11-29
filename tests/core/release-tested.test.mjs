@@ -2,9 +2,14 @@
 // the `test` job is skipped on `true`. The decision runs against fake `git` and `gh` here (no network, no repository); anything unclear is `tested=false`, the full suite.
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
+import { spawnSync } from "node:child_process";
+import fs, { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { check, fullGreen, REPORT_JOBS } = createRequire(import.meta.url)("../../scripts/release-tested.js");
 
 const M = "m".repeat(40), P1 = "1".repeat(40), P2 = "2".repeat(40), TREE = "t".repeat(40);
@@ -113,6 +118,38 @@ test("fullGreen (the merge gate, `--commit <sha>`): does that commit have a gree
   assert.match(quick.reason, /quick/);
   assert.equal(fullGreen({ sha: P2, gh: fakeGh({ fail: true }) }).green, false);
   assert.equal(fullGreen({ sha: P2, gh: fakeGh({ runs: [run(11, { event: "pull_request" })] }) }).green, false);
+});
+
+test("a cancelled newest run is not green, even one cancelled before its report job (a quick-looking run must not let an older green one stand in)", () => {
+  const jobs = { 12: [{ name: "lint", conclusion: "cancelled" }], 11: [{ name: "merge reports", conclusion: "success" }] };
+  const d = ask({}, {}, { runs: [run(12, { conclusion: "cancelled" }), run(11)], jobs });
+  assert.equal(d.tested, false);
+  assert.match(d.reason, /cancelled/);
+  assert.equal(fullGreen({ sha: P2, gh: fakeGh({ runs: [run(12, { conclusion: "cancelled" }), run(11)], jobs }) }).green, false);
+});
+
+test("the command `--commit <sha>`: exit 0 and `full_green=true` for a green full run, exit 1 and `full_green=false` otherwise (a fake gh plays the API)", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "rt-gh-")), fake = path.join(dir, "gh.js");
+  const script = reportConclusion => `const a = process.argv.slice(2);
+if (a[0] === "run" && a[1] === "list") console.log(JSON.stringify([{ databaseId: 7, event: "push", status: "completed", conclusion: "success", createdAt: "2026-11-29T10:00:00Z" }]));
+else if (a[0] === "run" && a[1] === "view") console.log(JSON.stringify({ jobs: [{ name: "merge reports", conclusion: ${JSON.stringify(reportConclusion)} }] }));
+else process.exit(3);
+`;
+  const go = () => spawnSync(process.execPath, [path.join(ROOT, "scripts", "release-tested.js"), "--commit", "a".repeat(40)], { cwd: ROOT, encoding: "utf8", env: { ...process.env, RELEASE_TESTED_GH_JS: fake } });
+  try {
+    writeFileSync(fake, script("success"));
+    let r = go();
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^full_green=true$/m);
+    writeFileSync(fake, script("skipped"));
+    r = go();
+    assert.equal(r.status, 1, "a quick run is not a merge gate");
+    assert.match(r.stdout, /^full_green=false$/m);
+    writeFileSync(fake, "process.exit(2);");
+    r = go();
+    assert.equal(r.status, 1, "a gh error is not green");
+    assert.match(r.stdout, /^full_green=false$/m);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a git or gh error, or an answer that is not JSON, is not tested (the full suite runs)", () => {
