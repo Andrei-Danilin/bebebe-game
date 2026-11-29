@@ -149,15 +149,15 @@ are **about 5 specs a month**. The release train adds, per merge to `master`, th
 **Over 1,500 a month, so these cuts were proposed by SPEC-014. SPEC-058 (Andrei, 2026-11-29) made 1, 2 and 3, for time as much as for minutes; the repository stays public for now:**
 
 1. **Do not test `master` again — made.** The `resolve` job of `release.yml` runs `scripts/release-tested.js` (output `tested`). `tested=true` only for a push to `master` whose commit has two parents, whose tree
-   equals the second parent's tree (the merge changed nothing compared with the branch head), and whose second parent has a **successful Tests run whose `report` job ("merge reports") succeeded** — that job is
-   skipped in a quick run, so it proves the run was full. Then the `test` job is skipped ("skipped: tested on the branch") and every job after it accepts exactly that skip; a `test` job that failed or was
+   equals the second parent's tree (the merge changed nothing compared with the branch head), and whose second parent's **newest full Tests run that checked out exactly that commit** (event `push` or `workflow_dispatch`: the run of a Dependabot pull request tested another tree) is
+   completed and green with a successful `report` job ("merge reports"; a quick run skips that job, so it is passed over; an older green run never outvotes a newer red one). Then the `test` job is skipped ("skipped: tested on the branch") and every job after it accepts exactly that skip; a `test` job that failed or was
    cancelled still stops every deploy. A revert pushed to `master`, a Dependabot `deps:` merge, a dispatch or rollback, a `master` that moved between the close push and the merge, and any `gh` or API error
    give `tested=false` and the full run as before. About 90 minutes and 10–15 minutes of waiting saved per merge.
 2. **Shards once per spec — made, by the content of the tree, not by the commit message.** The first job of `tests.yml`, `plan` (`scripts/ci-plan.js`), says quick or full. A push of a spec branch is
    **quick** — `lint`, `typecheck`, `core`, `online` and `stall` run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 8 to 10 billable
    minutes. It is **full** when the spec is closed in the tree (no `specs/SPEC-NNN-*.md` and one in `specs/_archive/`: what `SPEC-NNN: close` makes, still true after the merge of `master` that follows it), the
-   head commit message has `[full ci]`, the event is not a push (Dependabot, `workflow_dispatch`, called from `release.yml`), or the script cannot decide (it fails to full). So the close push is the merge gate.
-3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests, about a minute) before **every** push; the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
+   last commit of the push has `[full ci]`, the event is not a push (Dependabot, `workflow_dispatch`, called from `release.yml`), or the script cannot decide (it fails to full). So the close push is the merge gate.
+3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests + `npm run checks`: module hashes, the shard plan and the numbers section, about a minute) before **every** push (the `lint` job runs `checks` too, so a quick run catches them); the merge gate is `node scripts/release-tested.js --commit <sha>` (green AND full); the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
 4. **Not done: move the slowest browser tests to the `master` run.** With cut 1 `master` usually does not run the suite at all, so those tests would never run.
 5. Not a CI change: keep the repository public (nothing is billed), or GitHub Pro / Team for more minutes. SPEC-014 AC 14 leaves visibility to Andrei.
 
