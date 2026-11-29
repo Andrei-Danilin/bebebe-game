@@ -4,6 +4,7 @@
 // GET /metrics (worker.js) reads snapshot(). Written to storage on every call, so a restart of Stats loses nothing.
 import { DurableObject } from "cloudflare:workers";
 import { dayKey } from "./limits.js";
+import { entryOf, pruneRooms, totals } from "./stats-rooms.js";
 
 export const COUNTERS = Object.freeze(["roomsCreated", "slowSteps", "protocolErrors", "rejectedJoins"]);
 const emptyDay = day => ({ day, roomsCreated: 0, slowSteps: 0, protocolErrors: 0, rejectedJoins: 0 });
@@ -12,10 +13,11 @@ export class Stats extends DurableObject {
   /** @param {DurableObjectState} ctx @param {any} env */
   constructor(ctx, env) {
     super(ctx, env);
-    this.rooms = {};                  // room id (a hash) → kids connected now
+    this.rooms = {};                  // room id (a hash) → { n: kids connected now, at: when it last reported } (stats-rooms.js)
     this.today = emptyDay(dayKey());
     ctx.blockConcurrencyWhile(async () => {
-      this.rooms = (await ctx.storage.get("rooms")) ?? {};
+      const stored = (await ctx.storage.get("rooms")) ?? {};
+      this.rooms = pruneRooms(stored, Date.now()).rooms;   // (an older table of bare numbers is read as reporting now)
       this.today = (await ctx.storage.get("today")) ?? this.today;
     });
   }
@@ -25,7 +27,7 @@ export class Stats extends DurableObject {
   async report(id, players, now = Date.now()) {
     this.roll(now);
     if (!Number.isInteger(players) || players < 0) return;
-    this.rooms[String(id)] = players;
+    this.rooms[String(id)] = entryOf(players, now);
     await this.write();
   }
   /** a Room closed */
@@ -39,8 +41,9 @@ export class Stats extends DurableObject {
   /** what GET /metrics returns */
   async snapshot(now = Date.now()) {
     this.roll(now);
-    const live = Object.values(this.rooms);
-    return { roomsLive: live.length, playersLive: live.reduce((a, b) => a + b, 0), roomsCreatedToday: this.today.roomsCreated, slowSteps: this.today.slowSteps,
+    const { rooms, pruned } = pruneRooms(this.rooms, now);   // a room that has not reported for longer than a room can live is gone (it died without saying so)
+    if (pruned) { this.rooms = rooms; await this.write(); }
+    return { ...totals(this.rooms), roomsCreatedToday: this.today.roomsCreated, slowSteps: this.today.slowSteps,
       protocolErrors: this.today.protocolErrors, rejectedJoins: this.today.rejectedJoins };
   }
 }

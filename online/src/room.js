@@ -24,6 +24,7 @@ const MAX_ELAPSED = 0.25;             // one timer call accounts for at most thi
 const MAX_CATCHUP = Math.ceil(MAX_ELAPSED / CFG.STEP);   // = 15 steps: the stall limit above and the steps per call agree — a Room that stalls 130 ms must not lose the time (its kids' queues would grow and shed steps the clients had already walked: SPEC-013 step 6)
 const SNAP_EVERY = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));   // steps per snapshot: 60 / 20 = 3
 const STATS_FLUSH_MS = 5000;         // counters for Stats (GET /metrics) are sent in batches this far apart (a test server may shorten it: TEST_STATS_FLUSH_MS)
+const REPORT_REFRESH_MS = 5 * 60_000;  // a room that has not reported for this long reports again at its next change (Stats prunes rooms silent for IDLE_ROOM_TTL + EMPTY_ROOM_TTL)
 const ALARM_SLACK_MS = 50;           // an alarm may run a hair before the time it was set for
 
 // a random string of crypto bytes in URL-safe base64 (24 bytes = 32 characters): tokens, owner keys
@@ -59,7 +60,8 @@ export class Room extends DurableObject {
     this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
     this.pend = {};                     // counters waiting to go to the Stats object (batched: flushed at most every STATS_FLUSH_MS)
     this.pendTimer = null;
-    this.reported = -1;                 // the number of connected kids Stats was last told
+    this.reported = -1;                 // the number of connected kids Stats was last told, and when
+    this.reportedAt = 0;
     ctx.blockConcurrencyWhile(async () => {
       this.lobby = (await ctx.storage.get("lobby")) ?? null;
       if (this.lobby) await this.reconcile();
@@ -144,12 +146,13 @@ export class Room extends DurableObject {
     const add = this.pend; this.pend = {};
     this.tell(this.stats().count(add));
   }
-  // how many kids are connected: told when it changed (and at the first change after a restart)
+  // how many kids are connected: told when it changed (and at the first change after a restart), and again after REPORT_REFRESH_MS without a change — Stats forgets a room that has not reported for
+  // longer than a room can live (stats-rooms.js), so a room that has been quiet this long says it is still here at its next lobby change
   reportPlayers() {
     if (!this.env.STATS || !this.lobby) return;
-    const n = this.connected();
-    if (n === this.reported) return;
-    this.reported = n;
+    const n = this.connected(), now = Date.now();
+    if (n === this.reported && now - this.reportedAt < REPORT_REFRESH_MS) return;
+    this.reported = n; this.reportedAt = now;
     this.tell(this.stats().report(this.ctx.id.toString(), n));
   }
 
@@ -304,8 +307,9 @@ export class Room extends DurableObject {
     ws.serializeAttachment({ slot: null });
     const i = me.slot;
     if (this.game) { humanGone(this.game, i); this.queues[i] = this.newQueue(); }
-    // SPEC-014: a kid who drops within QUICK_DROP seconds of joining never really played: his slot is free at once (five fast joins and drops must not fill a room for REJOIN_TIME)
-    const quick = why !== "leave" && this.t.quick > 0 && typeof L.slots[i].joinedAt === "number" && Date.now() - L.slots[i].joinedAt < this.t.quick * 1000;
+    // SPEC-014: a kid who says hello and drops within QUICK_DROP seconds, having sent nothing (no name, look, gear, input, …), never really played: his slot is free at once (five fast joins and drops must
+    // not fill a room for REJOIN_TIME). Never the owner (the creator who switches to the messenger to fetch the link comes back to his room), never a slot that did anything, never a kid who stayed
+    const quick = why !== "leave" && this.t.quick > 0 && L.owner !== i && !L.slots[i].acted && typeof L.slots[i].joinedAt === "number" && Date.now() - L.slots[i].joinedAt < this.t.quick * 1000;
     if (why === "leave" || quick) this.freeSlot(i);
     else {
       L.slots[i].awayUntil = Date.now() + this.t.rejoin * 1000;
@@ -343,6 +347,7 @@ export class Room extends DurableObject {
     if (me.slot === null) return send(ws, errorMsg("needHello"));
     const L = this.lobby, mine = L.slots[me.slot];
     if (!mine) return send(ws, errorMsg("needHello"));
+    if (msg.type !== "leave") mine.acted = true;                      // he did something beyond hello and ping: his slot is not a hello-then-drop (see drop)
     if (OWNER_TYPES.includes(msg.type) && me.slot !== L.owner) return send(ws, errorMsg("notOwner"));
     // a lobby message that changes nothing writes nothing and tells nobody: the lobby's choices before and after
     const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked]);

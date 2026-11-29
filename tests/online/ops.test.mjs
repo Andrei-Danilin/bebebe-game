@@ -61,7 +61,7 @@ before(async () => {
     startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } }),
     startServer({ env: "production", vars: { METRICS_KEY: "k".repeat(24) } }),
     startServer({ env: "production" }),
-    startServer({ vars: { TEST_QUICK_DROP: "3" } }),
+    startServer({ vars: { TEST_QUICK_DROP: String(CFG.ONLINE.QUICK_DROP) } }),   // the shipped value (the harness default is 0)
     startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } })]);
 }, { timeout: 240_000 });
 after(async () => { await Promise.all([staging, prod, noKey, quick, counting].map(s => s?.stop())); });
@@ -201,31 +201,61 @@ test("AC 5: production has Workers Logs off and staging has them without invocat
 });
 
 // ---------- hello-then-drop ----------
-test("a kid who drops right after joining frees his slot at once (five fast joins and drops cannot fill a room for REJOIN_TIME); one who stayed keeps his slot for his token", async () => {
+// The server of these tests has the SHIPPED QUICK_DROP (CFG.ONLINE.QUICK_DROP, 5 s). A slot is freed at once only when its kid said hello and dropped having sent NOTHING (no name, look, gear, input), within
+// those seconds, and is not the owner: the real client sends its name, look and gear the moment it is welcomed, so only a bare hello-then-drop (the attack: five of them fill a room for REJOIN_TIME) is caught.
+test("a bare hello-then-drop frees its slot at once (five of them cannot fill a room for REJOIN_TIME); the owner, a kid who sent anything, and a kid who stayed keep theirs for the token", async () => {
+  assert.equal(CFG.ONLINE.QUICK_DROP, 5);
   const who = ip(), code = await newRoom(quick, who);
-  const host = await join(quick, code, { ip: who });
-  const rest = [];
-  for (let i = 0; i < 4; i++) rest.push(await join(quick, code, { ip: who }));
-  const full = await until(host.c, "roomState", m => m.slots.every(s => s.kind === "human"));
-  assert.equal(full.slots.length, 5);
-  for (const k of rest) k.c.close();                               // four kids join and drop within QUICK_DROP (3 s on this server)
+  const host = await join(quick, code, { ip: who });                      // the creator: the owner
+  const bare = [];
+  for (let i = 0; i < 4; i++) bare.push(await join(quick, code, { ip: who }));
+  await until(host.c, "roomState", m => m.slots.every(s => s.kind === "human"));
+  for (const k of bare) k.c.close();                                      // four kids say hello and drop, nothing sent
   const open = await until(host.c, "roomState", m => m.slots.slice(1).every(s => s.kind === "bot"));
   assert.deepEqual(open.slots.map(s => s.kind), ["human", "bot", "bot", "bot", "bot"], "their slots are free at once, not waiting for a token");
   const fresh = await join(quick, code, { ip: who });
   assert.equal(fresh.welcome.slot, 1, "a newcomer takes a free slot (the room is not full)");
-  // a kid who has been here for more than QUICK_DROP (3 s on this server) is not freed: his slot waits for his token
-  await sleep(3300);
+
+  // a kid who did anything (here: picked a name, as the real client does at once) keeps his slot when he drops within the seconds
+  fresh.c.send({ type: "setName", adj: 1, animal: 2 });
+  await until(host.c, "roomState", m => m.slots[1].name?.adj === 1);
   fresh.c.close();
   const wait = await until(host.c, "roomState", m => m.slots[1].kind === "human" && m.slots[1].connected === false);
-  assert.equal(wait.slots[1].connected, false, "he stayed: his slot waits for REJOIN_TIME");
+  assert.equal(wait.slots[1].connected, false, "he sent a name: his slot waits for REJOIN_TIME, not freed");
   const back = await join(quick, code, { ip: who, hello: { token: fresh.welcome.token } });
   assert.equal(back.welcome.slot, 1, "and his token still opens it");
-  // a creator who flickers right after joining is not locked out: the next join (he comes back as a new kid) can own the room
-  host.c.close(); back.c.close();
-  const c2 = await newRoom(quick, who), creator = await join(quick, c2, { ip: who });
-  creator.c.close();
+
+  // a bare kid who stays past QUICK_DROP is not freed either
+  const stayer = await join(quick, code, { ip: who });
+  await sleep(CFG.ONLINE.QUICK_DROP * 1000 + 400);
+  stayer.c.close();
+  const waits = await until(host.c, "roomState", m => m.slots[stayer.welcome.slot].connected === false && m.slots[stayer.welcome.slot].kind === "human");
+  assert.equal(waits.slots[stayer.welcome.slot].connected, false, "he stayed longer than QUICK_DROP: his slot waits for his token");
+  back.c.close();
+  host.c.close();
+});
+
+test("the owner is never freed by the quick drop: the creator who switches to the messenger to fetch the link (a bare hello, then a drop) comes back to his room, still the owner", async () => {
+  const who = ip(), code = await newRoom(quick, who);
+  const creator = await join(quick, code, { ip: who });                   // bare: nothing sent after the hello
+  const guest = await join(quick, code, { ip: who, guest: true });
+  creator.c.close();                                                      // the page goes to the background: the socket drops
+  const away = await until(guest.c, "roomState", m => m.slots[0].kind === "human" && m.slots[0].connected === false);
+  assert.deepEqual([away.slots[0].kind, away.slots[0].connected], ["human", false], "his slot waits for him: it is not freed");
+  assert.equal(away.owner, 1, "the crown passes to the kid who is here (as for any dropped owner)");
+  const back = await join(quick, code, { ip: who, guest: true, hello: { token: creator.welcome.token } });   // he is back with his token
+  assert.equal(back.welcome.slot, 0, "the same slot");
+  const state = await until(guest.c, "roomState", m => m.slots[0].connected === true);
+  assert.equal(state.slots[0].kind, "human");
+  // alone: the creator drops with nobody else in the room — he is the owner again when he is back, and a newcomer does not take his room
+  guest.c.send({ type: "leave" });
+  await until(back.c, "roomState", m => m.slots[1].kind === "bot");
+  back.c.close();
   await sleep(300);
-  const again = await join(quick, c2, { ip: who, guest: true });
-  assert.equal(again.state.owner, again.welcome.slot, "nobody else is there: he owns the room");
-  again.c.close();
+  const next = await join(quick, code, { ip: who, guest: true });
+  assert.notEqual(next.welcome.slot, 0, "the creator's slot is still his");
+  assert.equal(next.state.owner, 0, "and the owner is still the creator");
+  const again = await join(quick, code, { ip: who, guest: true, hello: { token: creator.welcome.token } });
+  assert.equal(again.welcome.slot, 0);
+  again.c.close(); next.c.close(); guest.c.close();
 });
