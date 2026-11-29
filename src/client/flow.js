@@ -12,7 +12,7 @@ import { bossFor } from "../core/mood.js";
 import { applyGain, computeReward, worldComplete } from "../core/progress-rules.js";
 import { trickOf } from "../core/tricks/index.js";
 import { canUseKit, levelResult } from "../core/rules.js";
-import { clamp, newRng, seedRandom as seedStream } from "../core/util.js";
+import { clamp, newFrameLock, newRng, seedRandom as seedStream } from "../core/util.js";
 import { BIG_SKINS } from "../core/wardrobe.js";
 import { L, lang, LANGS } from "../i18n.js";
 import { SCENE_IDS, STORY, TUTORIAL_SCENES } from "../story.js";
@@ -195,6 +195,7 @@ export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; st
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
+  ui.frameLock = newFrameLock();
   ui.acc = CFG.STEP_PHASE * CFG.STEP;   // SPEC-034: a new game — the accumulator starts a quarter step in (away from the step boundary: no stalls at 60 Hz)
   ui.tiptoe = [false, false];        // SPEC-032 AC 1: кнопка 👣 — выключена в начале каждого уровня
   const keep = Object.fromEntries(KEEP.map(k => [k, G[k]]));
@@ -226,7 +227,8 @@ export function showBanner() {
 export const bannerAlpha = () => !ui.banner ? 0 : clamp(Math.min(ui.banner.t, LOOK.BANNER_TIME - ui.banner.t) / LOOK.BANNER_FADE, 0, 1);
 // camSnap: начало уровня — камера телефона сразу у героя (в resetWorld нельзя: он же открывает меню, где камера показывает всю карту)
 // SPEC-030: начатый уровень снимает плашку и несостоявшийся переход карты в открытый мир (не показывать их игрой позже)
-export function startGame(n) { ui.warm = null; applyPendingTier(false); leaveLevel(); ui.openedWorld = null; ui.worldBanner = null; endTryOn(); clearEvents(); playWorld(n); setMode("play"); G.rewardDue = true; mapSel = null; showBanner(); camSnap(); }
+// SPEC-049 AC 6: the pending switch is cleared BEFORE leaveLevel — a win still pending (Retry from the pause) is paid there and opens the world: its banner shows when the map comes
+export function startGame(n) { ui.warm = null; applyPendingTier(false); ui.openedWorld = null; ui.worldBanner = null; leaveLevel(); endTryOn(); clearEvents(); playWorld(n); setMode("play"); G.rewardDue = true; mapSel = null; showBanner(); camSnap(); }
 // следующий уровень того же мира; после последнего мир пройден — на карту уровней
 // SPEC-025 AC 7d: never past the open level (a stale double tap, a test that set the level) — then the map
 export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // SPEC-013: the online result screen goes back to the room
@@ -438,7 +440,7 @@ export function pauseGame() { if (ui.onlinePlay) { if (ui.onlineBack) ui.onlineB
 export function openOnlineLevel(game) {
   ui.warm = null; applyPendingTier(false); endTryOn();
   clearView();
-  ui.acc = CFG.STEP_PHASE * CFG.STEP; ui.tiptoe = [false, false];
+  ui.frameLock = newFrameLock(); ui.acc = CFG.STEP_PHASE * CFG.STEP; ui.tiptoe = [false, false];
   lastReward = null;
   useGame(game);
   game.rewardDue = false;

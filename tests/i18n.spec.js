@@ -139,10 +139,10 @@ test("SPEC-035: the wardrobe column of the Big One is titled Grumpy dad (en, es,
   expect(r).toEqual({ en: "Grumpy dad", es: "Papá gruñón", pt: "Papai bravo", ru: "Злой папа" });
 });
 
-// SPEC-035 AC 5: How to play (every rules line) and the lose screen title fit at 568×320, 667×375 and 1280×720 in all four languages,
+// SPEC-035 AC 5: How to play (every rules line) and the lose screen title fit at 640×360, 667×375 and 1280×720 in all four languages,
 // with the font scales of the other fit tests (×1, ×1.15 like CI's fonts, ×1.3 as a margin): nothing overflows, nothing leaves the screen.
-// (568×320 is below the smallest phone of the other tests: there ×1 and ×1.15 only — ×1.3 on top of CI's already wider font is not asked of it)
-for (const [name, ctx] of [["568×320 phone", { viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true, query: "?phone=1", scales: [1, 1.15] }],
+// (SPEC-049: 640×360 is the smallest checked phone; it runs ×1 and ×1.15 only — ×1.3 on top of CI's already wider font is not asked of it)
+for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, query: "?phone=1", scales: [1, 1.15] }],
   ["667×375 phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, query: "?phone=1", scales: [1, 1.15, 1.3] }],
   ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "", scales: [1, 1.15, 1.3] }]]) {
   test.describe(`SPEC-035 fit ${name}`, () => {

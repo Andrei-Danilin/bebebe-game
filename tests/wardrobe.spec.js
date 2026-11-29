@@ -149,3 +149,28 @@ test("wardrobe changes draw no game rng", { tag: "@fast" }, async ({ simPage: pa
   expect(r.moved, "nobody moved").toBe(false);
   expect(r.redressed, "player 1 wears the new hat").toBe(true);
 });
+// SPEC-049 AC 7: a first purchase of a glove, or a refill of the worn one, re-dresses the menu kid at once (not at the next frame's stock sync)
+test("buying mittens: the menu kid wears them at once, also when the worn pair is refilled", async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, out = {};
+    b.progress.coins = 500; b.progress.equip[0] = "none"; b.progress.inv.mittens = 0;
+    b.world = "park"; b.level = 1; b.resetWorld(1);
+    out.before = b.littles[0].glove;
+    b.buyGloves("mittens");
+    out.first = b.littles[0].glove; out.stock = b.game.stock.gloves.mittens;
+    b.littles[0].glove = "none";                                // (the frame's sync would put it back; the refill must do it now)
+    b.buyGloves("mittens");
+    out.refill = b.littles[0].glove; out.stock2 = b.game.stock.gloves.mittens; out.inv = b.progress.inv.mittens;
+    b.progress.equip[0] = "mittens"; b.littles[0].glove = "mittens";
+    b.buyGloves("mega");                                        // not the worn glove: nothing to re-dress, the worn one stays
+    out.other = b.littles[0].glove;
+    b.mode = "home";
+    return out;
+  });
+  expect(r.before).toBe("none");
+  expect(r.first, "first purchase: worn at once").toBe("mittens");
+  expect(r.refill, "refill of the worn pair: re-dressed at once").toBe("mittens");
+  expect(r.stock, "first purchase: the stock holds the pair's charges in the same call").toBeGreaterThan(0);
+  expect(r.stock2, "refill: the stock equals the save").toBe(r.inv);
+  expect(r.other).toBe("mittens");
+});

@@ -20,6 +20,7 @@ export const ui = {
   particles: [],
   music: true, sfx: true,    // SPEC-047 AC 9: the Music and Sounds switches (the save's settings.music / settings.sfx: save.js writes them at load, setSoundSetting changes them)
   shake: 0,
+  frameLock: /** @type {null | { ema: number, on: boolean }} */ (null),   // SPEC-049: the screen's rate lock of frameSteps (a 59.94 / 60.05 Hz panel counts as 60); buildLocal / openOnlineLevel make it with each game, unlocked (null: no snapping)
   acc: 0,                    // SPEC-034: the game-time accumulator of live play (s; < CFG.STEP between frames); a new game starts it at CFG.STEP_PHASE × CFG.STEP
   // SPEC-012 AC 5: the client's timers of the core's hints (who, how long still) and the wide-push rings { x, y, t, r }
   kitHintT: 0, kitHintPi: 0, heardHintT: 0, heardHintPi: 0, waves: [],

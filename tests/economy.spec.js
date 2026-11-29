@@ -28,7 +28,7 @@ const test = base.test.extend({
   phonePage: fixture("phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }, "?phone=1"),
   phone844: fixture("phone844", { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, "?phone=1"),
   phone932: fixture("phone932", { viewport: { width: 932, height: 430 }, hasTouch: true, isMobile: true }, "?phone=1"),
-  phone568: fixture("phone568", { viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true }, "?phone=1"),   // SPEC-041
+  phone640: fixture("phone640", { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }, "?phone=1"),   // SPEC-041
   desk1280: fixture("desk1280", { viewport: { width: 1280, height: 720 } })
 });
 test.afterAll(async () => { await shared.close(); await sharedSim.close(); });
@@ -995,8 +995,8 @@ test("buying an upgrade shows a sparkle on its card (fx_sparkle) and fills a pip
   expect(d.after, "fx_sparkle drawn right after the buy").toBeGreaterThan(0);
   await page.evaluate(() => { window.__bb.setProgress(null); window.__bb.mode = "home"; });
 });
-// the new sizes of SPEC-041: 568×320 and 1280×720 (the desktop UI is 960×640 scaled)
-test("the Upgrades tab fits (phone 568×320)", async ({ phone568: page }) => {
+// the new sizes of SPEC-041 (SPEC-049: the smallest checked phone is 640×360 now, not 568×320): 640×360 and 1280×720 (the desktop UI is 960×640 scaled)
+test("the Upgrades tab fits (phone 640×360)", async ({ phone640: page }) => {
   const fails = await upgradeTabProblems(page, true);
   expect(fails, fails.slice(0, 12).join("\n")).toEqual([]);
 });

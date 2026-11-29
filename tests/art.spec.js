@@ -279,8 +279,7 @@ test.describe("on a phone", () => {
 const EMOJI_OK = {
   "▶": "the Play / Next / ▶ arrow is a navigation glyph drawn in the button's ink (font text, not a picture)",
   "◀": "the Back / previous arrow, the same navigation glyph as ▶",
-  "🎵": "the home screen's Music switch (SPEC-047): no music picture in our sheets yet — an emoji button, crossed out when off (BACKLOG: draw one)",
-  "⏭": "the practice's Skip button (SPEC-029): a navigation glyph like ▶; no skip picture in our sheets yet (BACKLOG: draw one)"
+  // SPEC-049: 🎵 (ui_music_on / ui_music_off) and ⏭ (ui_skip) have their pictures from art/42 and left this list
 };
 const ANY_EMOJI = /\p{Extended_Pictographic}/gu;
 async function anyEmojiLeft(page, phone) {
@@ -320,6 +319,7 @@ async function anyEmojiLeft(page, phone) {
     ["play: chasing dad", () => { const b = window.__bb; Object.assign(b.big, { noPush: 0, state: "chase" }); }],
     ["play: a friend down", () => { const b = window.__bb; Object.assign(b.littles[1], { state: "down", downTimer: 15 }); Object.assign(b.big, { state: "look", timer: 999 }); }],
     ["play: tutorial", () => { const b = window.__bb; b.openTutorial("map", "game1"); }],
+    ["pause: tutorial", () => { window.__bb.mode = "pause"; }],   // SPEC-049: the pause menu's "⏭ Skip"
     ["world banner", () => { const b = window.__bb; b.resetMenus(); b.world = "park"; b.progress.worlds.park.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.toMap(); }],
     ["bonus unlocked", () => { const b = window.__bb; b.resetMenus(); b.world = "park"; b.level = 1; b.startGame(1); b.giveReward(true); b.mode = "win"; }]
   ];
@@ -355,6 +355,17 @@ test("home, level map and level card are drawn with the art", async ({ page }) =
   use = await drawn(page, () => { window.__bb.tapButton("home:sound"); });
   expect(missing(use, ["ui_sound_off"])).toEqual([]);
   await page.evaluate(() => window.__bb.tapButton("home:sound"));
+  // SPEC-049: the music switch is a picture (ui_music_on; off — ui_music_off, no red stroke of the code), the practice's Skip is ui_skip
+  use = await drawn(page, () => { window.__bb.toHome(); });
+  expect(missing(use, ["ui_music_on"]), "music on").toEqual([]);
+  expect(use.ui_music_off, "music on: not the crossed one").toBeFalsy();
+  use = await drawn(page, () => { window.__bb.tapButton("home:music"); });
+  expect(missing(use, ["ui_music_off"]), "music off").toEqual([]);
+  expect(use.ui_music_on, "music off: not the plain one").toBeFalsy();
+  await page.evaluate(() => window.__bb.tapButton("home:music"));
+  use = await drawn(page, () => { window.__bb.openTutorial("map", "game1"); });
+  expect(missing(use, ["ui_skip"]), "the practice's corner Skip").toEqual([]);
+  await page.evaluate(() => { window.__bb.tutorialSkip(); window.__bb.toHome(); });
   // map: the world's page, stops (empty with a number, the current one glowing, locked, the boss), stars, the done stamp,
   // world tabs, the coin plate, the paper back button
   use = await drawn(page, () => { const b = window.__bb; b.world = "park"; Object.assign(b.progress.worlds.park, { unlocked: 3, won: { 1: true, 2: true }, stars: { 1: 3, 2: 1 } }); b.toMap(); });

@@ -227,8 +227,8 @@ test("the card and the strings speak every language, with no price", async ({ pa
   expect(errors).toEqual([]);
 });
 
-// the card and the section fit the phone (667×375) and a small one (568×320), also with CI's wider font (PW_FONT=ci)
-for (const [w, h] of [[667, 375], [568, 320]]) {
+// the card and the section fit the phone (667×375) and a small one (640×360, SPEC-049), also with CI's wider font (PW_FONT=ci)
+for (const [w, h] of [[667, 375], [640, 360]]) {
   test(`the Full game card and section fit ${w}×${h}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();

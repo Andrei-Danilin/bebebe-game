@@ -14,7 +14,7 @@ import { earlyQuality, initQuality, qualityFrame } from "./adaptive.js";
 import { artGate, artKeep, artSweep, initArt, mapBgArt } from "./art.js";
 import { cadence, newCadence } from "./cadence.js";
 import { installDebug } from "./debug.js";
-import { adoptErrorLog, failStart, initErrors, reportError } from "./errors.js";
+import { adoptErrorLog, cardOpen, failStart, initErrors, reportError } from "./errors.js";
 import { mapTick, openScene, redress, resetWorld, seedRandom, syncStock } from "./flow.js";
 import { drainEvents, runFrame, viewTick } from "./fx.js";
 import { audioTick } from "./sound.js";
@@ -37,6 +37,7 @@ import { initMaterials } from "./three/materials.js";
 import { initPreviews, invalidateSnapshot, previewsOverSnapshot, previewsShown, snapshotValid } from "./three/previews.js";
 import { hasWebGL2, initScene, initThree } from "./three/setup.js";
 import { initSync, render3D } from "./three/sync.js";
+import { askTutorialResume, resumeDue as resumeSaved } from "./resume.js";
 import { openFirstTutorial } from "./tutorial.js";
 import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
@@ -50,7 +51,7 @@ import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
 
-let langDue = false, tutorialDue = false, last = 0;
+let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
   setPorts({ redress, queueSave, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
@@ -103,6 +104,8 @@ async function boot() {
   langDue = langPending() && window.__bbNoIntro !== true;
   // SPEC-029: после комикса — обучение (только настоящий первый запуск: firstTutorial); тесты пропускают его: window.__bbNoTutorial
   tutorialDue = firstTutorial(progress) && window.__bbNoTutorial !== true;
+  // SPEC-049: a first-launch tutorial that was left before its end is offered once more: a small card on the home screen, after the language screen
+  resumeDue = !tutorialDue && resumeSaved() && window.__bbNoTutorial !== true;
   window.__bbReady = true;
   last = performance.now();
   requestAnimationFrame(frame);
@@ -131,7 +134,9 @@ function tick(now) {
   artKeep(mapBgArt(G.world)); artSweep(now);   // SPEC-040 AC 1: фон карты текущего мира в памяти; остальные не постоянные картинки уходят, когда их не рисуют
   if (langDue && mode === "home" && !document.getElementById("loading")) { langDue = false; openLangScreen(); }   // SPEC-032: язык — до комикса
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)
-  if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
+  // SPEC-049: the tutorial that was left before its end — asked once, on the home screen after the language screen and the comic (a friend's link goes first: with a ?room= link the card is dropped for this launch and asked at the next one)
+  if (resumeDue && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) { resumeDue = false; askTutorialResume(); }
+  if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); resumeDue = false; if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();

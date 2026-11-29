@@ -115,7 +115,7 @@ export function stepGame(dt) {
 // and ages by the frame time. A step that leaves play or builds another game (a win, a practice win) ends the frame's stepping; outside play it does nothing.
 export function runFrame(frameTime) {
   if (mode !== "play") return;                                // pause, menus: nothing is added, nothing steps
-  const { n, acc } = frameSteps(ui.acc, frameTime);
+  const { n, acc } = frameSteps(ui.acc, frameTime, ui.frameLock);
   ui.acc = acc;
   if (n > 0) {
     const game = G;

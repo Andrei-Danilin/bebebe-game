@@ -4,7 +4,7 @@
 import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS } from "./wardrobe.js";
-import { SEEN_IDS } from "../story.js";
+import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
 
 // ---------- Прогресс: миры (открытые уровни, звёзды), монетки, рукавицы (хранится в этом браузере) ----------
 // SPEC-006: progress.worlds = { [мир из WORLDS]: { unlocked, stars: { [n]: 1..3 } } }, lastWorld — мир в меню
@@ -18,7 +18,7 @@ function freshWorld() { return { unlocked: 1, stars: {}, won: {} }; }
  * @typedef {{ unlocked: number, stars: Record<string, number>, won: Record<string, boolean>, [field: string]: any }} WorldProgress
  * @typedef {{ worlds: Record<string, WorldProgress>, lastWorld: string, coins: number,
  *   inv: { mittens: number, mega: number, kisses: number, rescues: number, [item: string]: number },
- *   equip: string[], owned: Record<string, any>, upgrades: Record<string, any>, seen: Record<string, boolean>, [field: string]: any }} Progress
+ *   equip: string[], owned: Record<string, any>, upgrades: Record<string, any>, seen: Record<string, boolean | string>, [field: string]: any }} Progress
  */
 /** @returns {Progress} */
 export function freshProgress() {
@@ -29,7 +29,10 @@ export function freshProgress() {
 // SPEC-022: показанные заставки из сохранения: только true у известных заставок; нет, испорчено или чужой ключ → не показана
 function cleanSeen(v) {
   const ok = !!v && typeof v === "object" && !Array.isArray(v);
-  return Object.fromEntries(SEEN_IDS.map(id => [id, ok && v[id] === true]));
+  const out = Object.fromEntries(SEEN_IDS.filter(id => id !== "tutorialPending").map(id => [id, ok && v[id] === true]));
+  // SPEC-049: tutorialPending is the step the first-launch tutorial stopped at (a string of TUTORIAL_STOPS) — present only while there is one (every other id is always true or false)
+  if (ok && typeof v.tutorialPending === "string" && TUTORIAL_STOPS.includes(v.tutorialPending)) out.tutorialPending = v.tutorialPending;
+  return out;
 }
 // SPEC-009: уровни улучшений { fastFeet, longItems, quickHelp } — целые 0…последний; нет или испорчено → 0
 function cleanUpgrades(v) {

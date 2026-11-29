@@ -52,6 +52,19 @@ test("SPEC-033: howto_card is the cropped art/36 on paper (the swatches are cut 
   const m = await sharp(path.join(ASSETS, "howto_card.webp")).metadata();
   expect([m.width, m.height], "the cropped picture").toEqual([1200, 735]);
 });
+// SPEC-049 AC 5: the crop line cut an arrow drawn at the bottom left (x 65–93, y 710–752): its lower half was a stray fragment on the card.
+// The crop and the size are the same (the picture is no smaller); the spot is painted with the paper around it (erase), the ruled line and the margin stay.
+test("SPEC-049: howto_card has no arrow fragment at its bottom left, the crop and size are unchanged @fast", async () => {
+  const s = manifest.sources.find(q => q.src === "36_howto_card.webp");
+  expect(s.crop, "the crop is as before").toEqual([0, 0, 1200, 735]);
+  expect(s.erase, "the spot is erased").toEqual([[79, 724, 21]]);
+  const { data, info } = await sharp(path.join(ASSETS, "howto_card.webp")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const dark = (x0, y0, x1, y1) => { let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * info.width + x) * 3; if (data[i] + data[i + 1] + data[i + 2] < 3 * 130) n++; } return n; };
+  expect(dark(62, 708, 98, 735), "no dark ink where the arrow was").toBe(0);
+  expect(dark(0, 40, 1200, 700), "the rest of the picture still has its drawing").toBeGreaterThan(20000);
+  expect(dark(130, 640, 330, 700), "the spiral beside it is untouched").toBeGreaterThan(300);
+});
+
 
 // SPEC-029 AC 6: the tutorial sheets (paper, one picture each; A4's stray words erased) and sheet 30 (11 items in reading
 // order) — sheet 30 replaces every crop of the old v1/staff.webp, whose entry is gone
@@ -69,6 +82,36 @@ test("SPEC-029: the tutorial pictures and sheet 30 replace v1/staff @fast", asyn
   expect(by("31_tutorial_a.webp").erase, "A4: nothing to erase on the redrawn sheet").toBe(undefined);
   expect(by("30_items.webp")).toMatchObject({ mode: "sheet", size: "icon", names: ["item_boots", "item_cape", "item_banana", "item_mittens", "item_mega_mittens",
     "item_kiss", "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"] });
+});
+
+// SPEC-049 AC 8: art/42 → the Skip icon and the two Music icons (sheet, left to right). The white triangles and the bar of the Skip icon have light green
+// marker strokes inside: keyed as they come, a stroke left a transparent hole in a triangle — "holeMin" keeps enclosed patches of the key colour opaque.
+test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast", async () => {
+  const s = manifest.sources.find(q => q.src === "42_icons_extra.webp");
+  expect([s?.mode, s?.size, s?.names], "42_icons_extra.webp").toEqual(["sheet", "icon", ["ui_skip", "ui_music_on", "ui_music_off"]]);
+  expect(s.rekey.ui_skip.holeMin, "the skip icon only: enclosed key-coloured strokes stay opaque").toBeGreaterThan(0);
+  expect(s.holeMin, "not the notes: the crossed note's gap between its stems is a real gap").toBeUndefined();
+  for (const nm of s.names) expect(fs.existsSync(path.join(ASSETS, nm + ".webp")), nm).toBe(true);
+  const meta = {};
+  for (const nm of s.names) { const m2 = await sharp(path.join(ASSETS, nm + ".webp")).metadata(); meta[nm] = [m2.width, m2.height]; expect(Math.max(...meta[nm]), `${nm}: icon size class`).toBeLessThanOrEqual(manifest.sizes.icon); }
+  expect(meta.ui_skip[0], "the skip icon is wider than tall").toBeGreaterThan(meta.ui_skip[1]);
+  // a transparent pixel that the border cannot reach (4-neighbours through transparent pixels) is a hole inside the drawing
+  for (const nm of ["ui_skip", "ui_music_on"]) {
+    const { data, info } = await sharp(path.join(ASSETS, nm + ".webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const W = info.width, H = info.height, clear = i => data[i * 4 + 3] < 40, out = new Uint8Array(W * H), stack = [];
+    const push = i => { if (clear(i) && !out[i]) { out[i] = 1; stack.push(i); } };
+    for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+    for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+    while (stack.length) { const i = stack.pop(), x = i % W; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < W * (H - 1)) push(i + W); }
+    let holes = 0; for (let i = 0; i < W * H; i++) if (clear(i) && !out[i]) holes++;
+    expect(holes, `${nm}: transparent pixels inside the drawing`).toBe(0);
+  }
+  // the crossed note keeps its red line (red-dominant opaque pixels), the note's heart is pink
+  const { data, info } = await sharp(path.join(ASSETS, "ui_music_off.webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let red = 0; for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 200 && data[i * 4] > 180 && data[i * 4 + 1] < 90 && data[i * 4 + 2] < 90) red++;
+  expect(red, "ui_music_off: the red line").toBeGreaterThan(500);
+  let green = 0; for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 200 && data[i * 4 + 1] > 120 && data[i * 4 + 1] - Math.max(data[i * 4], data[i * 4 + 2]) > 60) green++;
+  expect(green, "ui_music_off: no patch of the key colour kept in the gap of the note").toBeLessThan(150);
 });
 
 test("no green left at sprite edges @fast", async () => {

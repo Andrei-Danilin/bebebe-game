@@ -182,7 +182,7 @@ export function onlineFrame(frameTime) {
   if (!play.active || mode !== "play" || G !== play.game) return;
   const g = play.game, hero = play.hero, dt = Math.min(0.1, Math.max(0, frameTime));
   play.frames++;
-  const { n, acc } = frameSteps(ui.acc, frameTime);
+  const { n, acc } = frameSteps(ui.acc, frameTime, null)   // SPEC-049: no frame lock online — the Room steps in real time, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift;
   ui.acc = acc;
   for (let i = 0; i < n; i++) clientStep();
   const snap = play.pending;

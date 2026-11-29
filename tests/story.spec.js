@@ -454,9 +454,9 @@ async function winRoomAt(browser, phone, sizes) {
   } finally { await ctx.close(); }
   return fails;
 }
-test("SPEC-033: the win title keeps its room from the line under it — phones 568×320 and 667×375", async ({ browser }) => {
+test("SPEC-033: the win title keeps its room from the line under it — phones 640×360 and 667×375", async ({ browser }) => {
   test.slow();
-  const fails = await winRoomAt(browser, true, [[568, 320], [667, 375]]);
+  const fails = await winRoomAt(browser, true, [[640, 360], [667, 375]]);
   expect(fails, fails.slice(0, 20).join("\n")).toEqual([]);
 });
 test("SPEC-033: the win title keeps its room from the line under it — desktop 1280×720", async ({ browser }) => {

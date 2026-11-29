@@ -176,3 +176,24 @@ test("N frames of one step give the same game as simRun of N steps", async ({ pa
   expect(JSON.parse(a.events).length, "things happened").toBeGreaterThan(3);
   expect(a, "frames of one step = simRun").toEqual(b);
 });
+
+// SPEC-049 AC 3: the live frame function carries the frame lock (core/util.js frameSteps; its 120 s test is tests/core/step.test.mjs)
+test("a 59.94 Hz panel with jitter: the live frame function takes one step a frame (the frame lock is on)", async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, S = b.CFG.STEP;
+    b.clearLevelCache(); b.seedRandom(49); b.world = "park"; b.level = 5; b.startGame(1);
+    b.big.state = "look"; b.big.timer = 1e9; b.big.x = 1e4; b.big.y = 1e4;       // a calm level: nothing ends it
+    let prev = 0, odd = 0, rnd = 49;
+    const jit = () => { rnd = (rnd * 1664525 + 1013904223) >>> 0; return (rnd / 4294967296 * 2 - 1) * 0.0005; };
+    const frames = 60 * 20;
+    for (let i = 1; i <= frames; i++) {
+      const t = i / 59.94 + jit(); const s0 = b.stats.time; b.frame(t - prev); prev = t;
+      const n = Math.round((b.stats.time - s0) / S); if (n !== 1) odd++;
+    }
+    const out = { odd, mode: b.mode, time: b.stats.time };
+    b.mode = "home";
+    return out;
+  });
+  expect(r.mode, "the level went on").toBe("play");
+  expect(r.odd, "frames with 0 or 2 steps").toBeLessThanOrEqual(2);
+});

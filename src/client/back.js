@@ -12,7 +12,10 @@
 //   window no script opened unless its history has one entry (ours has the guard too), so if the page is still there after
 //   LOOK.BACK_CLOSE_WAIT the game steps off its guard (back to its own entry: that pop opens no dialog and puts no guard back) and
 //   the next system Back leaves (the Android app closes, the tab goes back); the next activation puts the guard back (asked again).
-// - Sim mode has no history entries and no dialog. Client module.
+// - SPEC-049: only a real tap or key counts as an activation — a modifier key (Alt, Ctrl, Meta, AltGraph), a BrowserBack / BrowserForward
+//   key, an Alt / Meta combination and a mouse button above the third (the mouse "back" is button 3) do not: the desktop's Alt+Left and the
+//   mouse back button send those first, and must not put the guard back on the way out. A tap or key during the close wait ends the wait
+//   (nothing steps off: the player is still playing). Sim mode has no history entries and no dialog. Client module.
 
 import { L } from "../i18n.js";
 import { hideCard, showCard } from "./errors.js";
@@ -32,9 +35,17 @@ const GUARD = { bbGuard: 1 }, ACTIVATION = ["pointerup", "touchend", "keydown"];
 function pushGuard() {
   try { history.pushState(GUARD, ""); onGuard = true; step.off = false; } catch (e) { onGuard = false; /* no history (a sandboxed frame): Back leaves as usual */ }
 }
+// SPEC-049: not a tap or a key press of the player's game: Escape, modifier and browser-navigation keys, Alt / Meta combinations (Alt+Left), repeats, a mouse
+// button above the third (the back button); the key list is data, the rest a pattern
+const NOT_ACTIVATION_KEYS = ["Escape", "Alt", "AltGraph", "Control", "Meta", "OS", "BrowserBack", "BrowserForward"];
+function notActivation(e) {
+  if (e.type === "keydown") { const k = /** @type {KeyboardEvent} */ (e); return NOT_ACTIVATION_KEYS.includes(k.key) || k.altKey || k.metaKey || k.repeat; }
+  if (e.type === "pointerup") return /** @type {PointerEvent} */ (e).button > 2;
+  return false;
+}
 // the guard goes on at the next user activation (Escape is none: Chrome would let Back skip an entry pushed then)
 function arm(e) {
-  if (e.type === "keydown" && /** @type {KeyboardEvent} */ (e).key === "Escape") return;
+  if (notActivation(e)) return;
   for (const t of ACTIVATION) window.removeEventListener(t, arm, true);
   if (!onGuard) pushGuard();
 }
@@ -75,11 +86,19 @@ function leave() {
 // LOOK.BACK_CLOSE_WAIT, step off the guard so the next system Back leaves (never a trap); the next activation puts it back
 function closeWindow() {
   try { window.close(); } catch (e) { /* refused */ }
-  clearTimeout(step.timer);
+  endWait();
   step.timer = setTimeout(stepOffGuard, LOOK.BACK_CLOSE_WAIT * 1000);
+  for (const t of ACTIVATION) window.addEventListener(t, tapDuringWait, true);
 }
+// the wait for the window to close is over (it stepped off, a Back came, a tap cancelled it): no timer, no listeners
+function endWait() {
+  clearTimeout(step.timer); step.timer = 0;
+  for (const t of ACTIVATION) window.removeEventListener(t, tapDuringWait, true);
+}
+// SPEC-049: a tap or key during the close wait — the player is still here and playing: nothing steps off the guard
+function tapDuringWait(e) { if (!notActivation(e)) endWait(); }
 function stepOffGuard() {
-  step.timer = 0;
+  endWait();
   if (closing) return;                           // the page is going away
   if (!onGuard) { armOnActivation(); return; }
   step.going = true;
@@ -87,7 +106,7 @@ function stepOffGuard() {
 }
 function onPop() {
   onGuard = false;
-  clearTimeout(step.timer);                      // a Back while the window was to close: handled as usual, no step-off after it
+  endWait();                                     // a Back while the window was to close: handled as usual, no step-off after it
   if (step.going) { step.going = false; step.off = true; armOnActivation(); return; }   // our own step off the guard: no dialog, no guard
   if (leaving) { leaving = false; try { history.back(); } catch (e) { /* ignore */ } return; }
   if (leaveOpen()) { stay(); return; }           // a Back with the dialog open is a No

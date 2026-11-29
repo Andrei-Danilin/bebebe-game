@@ -1,6 +1,6 @@
 # SPEC-049 — Polish 4: small fixes from the backlog, new icons, the map backgrounds with the world houses
 
-Status: ready
+Status: done (merged by "Merge SPEC-049", see git log)
 Complexity: M
 Branch: SPEC-049-polish-4
 Decided by:
