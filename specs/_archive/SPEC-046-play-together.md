@@ -1,6 +1,6 @@
 # SPEC-046 — Play through together: the host's map, a friends' bonus and a coin share
 
-Status: ready
+Status: done (merged by "Merge SPEC-046", see git log)
 Complexity: M
 Branch: SPEC-046-play-together
 Depends on: SPEC-013 (online rooms, with its 2026-11-27 amendment), SPEC-045 (Full game groundwork)
