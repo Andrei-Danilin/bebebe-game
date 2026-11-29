@@ -45,7 +45,7 @@ test("the owner drops mid-level, a guest becomes owner and sends his own map: th
   assert.equal(rb.owner, false, "the new owner is a guest for this level");
   assert.equal(rb.gain, null, "no stars and no unlock, whatever his own map says");
   assert.equal(rc.gain, null);
-  assert.deepEqual([rb.mine.hugs, rb.lines], [1, [{ reason: "hugs", amount: 1 }]]);
+  assert.deepEqual([rb.mine.hugs, rb.lines.filter(l => l.reason === "hugs")], [1, [{ reason: "hugs", amount: 1 }]]);
   // the lobby again: B's map is the room's map from now on
   await sleep(300);
   const back = drain(b.c, "roomState").at(-1);

@@ -35,10 +35,12 @@ test("each kid's gear travels with him, the result comes per kid: the owner's re
   assert.equal(rb.mine.hugs, 3);
   assert.deepEqual(ra.gain, { name: "park", n: 3, stars: ra.gain.stars, unlocked: 4 }, "the owner's world change: stars and the next level");
   assert.ok(ra.lines.some(l => l.reason === "hugs" && l.amount === 2));
+  assert.deepEqual(ra.lines[0], { reason: "onlineLevel", amount: ra.coins.level + ra.coins.bonus - ra.coins.toFriends }, "the owner's level coins with the friends' bonus minus their share");
   assert.equal(ra.reward.win, true);
   assert.equal(rb.gain, null, "no stars and no unlock for a friend, whatever his own save says");
-  assert.deepEqual(rb.lines, [{ reason: "hugs", amount: 3 }]);
-  assert.equal(rb.reward.coins, 3 + 2 * CFG.STAR_COINS);
+  assert.deepEqual(rb.lines, [{ reason: "onlineShare", amount: rb.coins.share }, { reason: "hugs", amount: 3 }], "SPEC-046: his share of the level's coins, then his own hugs");
+  assert.ok(rb.coins.share > 0 && rb.coins.total === rb.coins.share + 3 && rb.reward.coins === rb.coins.total, "the star coins were paid when picked up: not in this result's coins");
+  assert.equal(rb.reward.starCoins, 2 * CFG.STAR_COINS);
   assert.equal(rb.reward.newStars, 0);
   assert.equal(rb.reward.stars, ra.reward.stars, "the team's stars are shown to both");
   await sleep(400);

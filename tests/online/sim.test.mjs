@@ -2,10 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { computeReward, levelResult, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, resultsOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
+const forceWinLevel = g => { const { perSlot, ...l } = withGame(g, () => levelResult(true)); return l; };
 const lobby = (slots, extra = {}) => ({ world: "park", n: 1, slots: Array.from({ length: 5 }, (_, i) => slots[i] ?? null), ...extra });
 
 test("the game of a lobby: a player in every held slot, a bot in the rest (a dropped kid's slot too), the humans' gear in one stock", () => {
@@ -134,39 +136,77 @@ test("events: the effect queue becomes pop keys and sounds, capped per snapshot;
   assert.equal(CFG.ONLINE.SLOW_STEP_MS, 8);
 });
 
-test("rewards per slot (AC 12): the owner gets the level's coins, his hugs and the world change; the others only their own hugs and star coins — no stars, no unlocks", () => {
+test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with the friends' bonus minus their share and his hugs; a friend his share and his hugs — no stars, no unlocks", () => {
   const world = (unlocked, won, stars) => ({ open: true, reason: "start", unlocked, won, stars });
   const lob = { ...lobby([human(0), human(1), human(2)]), n: 3, owner: 0, map: { park: world(3, 0b11, "31") } };
   lob.play = pinPlay(lob);   // pinned at Start
   const g = makeGame(lob, { seed: 11 });
   forceWin(g, { hugs: [2, 3, 0], stars: [1, 2, 0] });
-  const [o, a, b, bot] = [0, 1, 2, 3].map(i => resultOf(g, i, lob));
+  const { results, owner } = resultsOf(g, lob, { id: 7 });
+  const [o, a, b, bot] = results;
   assert.deepEqual([o.owner, a.owner, b.owner], [true, false, false]);
+  assert.deepEqual([o.id, a.id, o.host, o.friends], [7, 7, 0, 2]);
   assert.equal(o.mine.hugs, 2);
   assert.equal(a.mine.hugs, 3);
-  // the owner: computeReward on his own map — level 3 of the Park is new (levels 1 and 2 are won), so the first-win line counts, his 2 hugs pay 2, the star coins are his own pickups
-  const r = o.reward;
+  // the owner: computeReward on his own map — level 3 of the Park is new (levels 1 and 2 are won): the level's coins are the first-win line and the new stars
+  const r = o.reward, parts = computeReward(progressOfMap(lob.map), { ...forceWinLevel(g), stats: { ...forceWinLevel(g).stats, playerHugs: 2, starCoins: CFG.STAR_COINS } }).reward.parts;
+  const levelCoins = parts.filter(p => ["firstWin", "newStars", "rests"].includes(p.reason)).reduce((s, p) => s + p.amount, 0);
+  const split = splitOnlineReward({ levelCoins, friends: 2, share: 50 });
   assert.equal(r.win, true);
   assert.equal(r.first, true);
+  assert.deepEqual(o.coins, { level: levelCoins, bonus: split.bonusCoins, toFriends: split.each * 2, hugs: 2, total: split.owner + 2 });
+  assert.deepEqual(o.lines, [{ reason: "onlineLevel", amount: split.owner }, { reason: "hugs", amount: 2 }], "no negative line, no zero line");
+  assert.equal(r.coins, o.coins.total);
   assert.deepEqual(o.gain, { name: "park", n: 3, stars: o.gain.stars, unlocked: 4 }, "level 3 of the Park: its stars, and the next level opens");
-  assert.ok(o.lines.some(l => l.reason === "hugs" && l.amount === 2), "his own hugs");
-  assert.equal(o.lines.some(l => l.reason === "star"), false, "star coins were paid when picked up");
-  assert.equal(r.starCoins, CFG.STAR_COINS, "the star coins he picked up");
-  // the friends: coins for their own hugs, the star coins they picked up, nothing else
+  assert.deepEqual(o.opened, { world: "park", n: 4, by: 0 });
+  assert.equal(r.starCoins, CFG.STAR_COINS, "the star coins he picked up (already in his save)");
+  assert.equal(owner.slot, 0);
+  // the friends: their share and their own hugs, nothing else (the star coins were paid when picked up)
   assert.equal(a.gain, null);
-  assert.deepEqual(a.lines, [{ reason: "hugs", amount: 3 }]);
-  assert.equal(a.reward.coins, 3 + 2 * CFG.STAR_COINS);
+  assert.deepEqual(a.coins, { share: split.each, hugs: 3, total: split.each + 3 });
+  assert.deepEqual(a.lines, [{ reason: "onlineShare", amount: split.each }, { reason: "hugs", amount: 3 }]);
+  assert.equal(a.reward.coins, split.each + 3);
   assert.equal(a.reward.starCoins, 2 * CFG.STAR_COINS);
   assert.deepEqual([a.reward.newStars, a.reward.newBest, a.reward.worldOpened, a.reward.bonusUnlocked, a.reward.first], [0, false, null, false, false]);
-  assert.deepEqual(b.lines, [], "no hugs, no coins");
-  assert.equal(b.reward.coins, 0);
+  assert.deepEqual(b.lines, [{ reason: "onlineShare", amount: split.each }], "no hugs: the share only");
   assert.equal(b.gain, null);
+  assert.deepEqual(a.opened, o.opened, "a friend sees what the host's win opened");
   assert.equal(bot.mine.hugs, 0);
   // the team's stars show on everybody's screen (they are only saved for the owner)
   assert.equal(a.reward.stars, o.reward.stars);
-  // a free host: the purchase lock decides what the win opens (the next level of a locked world is not "opened")
   const lost = resultOf(makeGame(lob, { seed: 12 }), 0, lob);
   assert.equal(lost.reward, undefined, "a level not won pays nothing through this path");
+  assert.equal(lost.coins, undefined);
+});
+
+test("SPEC-046 AC 2 / 6: who counts as a friend, and the owner away or gone", () => {
+  const world = (unlocked, won, stars) => ({ open: true, reason: "start", unlocked, won, stars });
+  const mk = (slots, extra = {}) => { const lob = { ...lobby(slots), n: 3, owner: 0, map: { park: world(3, 0b11, "31") }, ...extra }; lob.play = pinPlay(lob); return lob; };
+  const play = lob => { const g = makeGame(lob, { seed: 11 }); forceWin(g, { hugs: [0, 0, 0, 0, 0], stars: [0, 0, 0, 0, 0] }); return g; };
+  const base = mk([human(0), human(1), human(2), human(3), human(4)]);
+  const full = game => resultsOf(game, base, { id: 1 }).results[0];
+  const each = n => { const g = play(base); const lob = { ...base, slots: base.slots.map((s, i) => (i <= n ? s : null)) }; return resultsOf(g, lob, { id: 1 }).results[0]; };
+  assert.deepEqual([0, 1, 2, 4].map(n => each(n).friends), [0, 1, 2, 4], "0, 1, 2 and 4 friends");
+  assert.equal(full(play(base)).friends, 4);
+  const lc = each(0).coins.level;
+  assert.equal(each(0).coins.total, lc, "0 friends: exactly the level's coins");
+  assert.deepEqual([each(1).coins.bonus, each(2).coins.bonus, each(4).coins.bonus], [Math.round(lc * 0.5), lc, lc], "the bonus stops at +100 %");
+  // a friend away within REJOIN_TIME counts; one whose time has run out (the alarm is late), a bot and an empty slot do not
+  const away = human(1, { awayUntil: Date.now() + 5000 }), gone = human(2, { awayUntil: Date.now() - 5000 });
+  const lob2 = mk([human(0), away, gone]);
+  assert.equal(resultsOf(play(lob2), lob2, { id: 1 }).results[0].friends, 1);
+  // the owner away within REJOIN_TIME: his result is built (the Room holds it); gone for good (the slot is another kid's): no owner reward, no level coins for anybody
+  const ownerAway = mk([human(0), human(1), human(2)]);
+  ownerAway.slots[0].awayUntil = Date.now() + 5000;
+  const ra = resultsOf(play(ownerAway), ownerAway, { id: 1 });
+  assert.equal(ra.results[0].owner, true);
+  assert.equal(ra.results[0].friends, 2, "the friends are the others");
+  assert.equal(ra.results[1].owner, false);
+  const gone2 = mk([human(0), human(1), human(2)]);
+  gone2.slots[0] = human(0, { tokenHash: "stranger" });   // his slot is another kid's now
+  const rg = resultsOf(play(gone2), gone2, { id: 1 });
+  assert.equal(rg.owner, null);
+  assert.deepEqual([rg.results[1].owner, rg.results[1].gain, rg.results[1].coins.share, rg.results[0].gain], [false, null, 0, null]);
 });
 
 test("every world's trick fits the snapshot budget with five kids over a whole level", () => {

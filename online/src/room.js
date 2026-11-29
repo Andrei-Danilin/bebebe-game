@@ -1,22 +1,23 @@
 // SPEC-013 AC 1-6: the Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
 // is played, and sleeps otherwise (WebSocket Hibernation API: `ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose`; no timer in the lobby).
-//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash }, written to storage on every change (AC 6) and
+//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held }, written to storage on every change (AC 6) and
 //            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
 //            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
 //   tokens   the session token a kid gets in `welcome` lives in his socket's attachment and in his client; the Room stores only its SHA-256 (tokenHash),
 //            deleted when the slot is freed, so a rejoin survives an eviction. Never a device id, never on the device (RR-56).
 //   play     `start` (owner) makes the core game from the lobby (sim.js) and steps it at CFG.STEP from a timer; `input` drives the kid's slot; a snapshot goes
-//            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate).
+//            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
+//            (SPEC-046 AC 6: the owner, or a friend) is kept in lobby.held, by his token hash, and sent when he rejoins with his token; his slot freed → dropped.
 //   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, EMPTY_ROOM_TTL after the last kid left, IDLE_ROOM_TTL after the last action
 //            (lobby only); the Room then frees the slot or closes (storage deleted, the code is free again).
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { MessageRate, sha256Hex } from "./limits.js";
 import { log } from "./log.js";
-import { CORE_BUILD, canHost, levelOpenOnMap } from "../../src/core/index.js";
+import { CORE_BUILD, canHost, levelOpenOnMap, mapAfterGain } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -70,6 +71,8 @@ export class Room extends DurableObject {
     const L = this.lobby, now = Date.now(), live = new Set(this.ctx.getWebSockets().map(ws => att(ws).slot).filter(s => s !== null));
     let changed = false;
     if (!L.banned) { L.banned = []; changed = true; }
+    if (L.share === undefined) { L.share = CFG.ONLINE.SHARE_DEFAULT; changed = true; }
+    if (!L.held) { L.held = []; L.resultSeq ??= 0; changed = true; }
     L.slots.forEach((s, i) => {
       if (!s) return;
       if (live.has(i) && s.awayUntil !== null) { s.awayUntil = null; changed = true; }
@@ -144,11 +147,12 @@ export class Room extends DurableObject {
   // ---------- creating, joining ----------
   // POST /rooms asks for this code: the creator's one-time ownerKey, or null when the room is already live. Only the hello that presents the key
   // becomes the owner (SPEC-013 step 2: a stranger who guesses the code first cannot take the room)
-  async create(code) {
+  async create(code, share = CFG.ONLINE.SHARE_DEFAULT) {
     if (this.lobby) return null;
     const ownerKey = randomString(), now = Date.now();
     this.lobby = { code, owner: null, slots: Array(CFG.ONLINE.MAX_LITTLES).fill(null), world: "park", n: 1, locked: false, phase: "lobby", map: null, seq: 0,
-      lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [] };
+      lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [],
+      share, resultSeq: 0, held: [] };
     await this.save();
     await this.schedule();
     log("room_created");
@@ -198,7 +202,10 @@ export class Room extends DurableObject {
     if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.refuse(ws, "needFull");   // AC 7: the host needs the Full game when enforced
     let slot = hash ? L.slots.findIndex(s => s && s.tokenHash === hash) : -1, token = msg.token;
     const rejoined = slot >= 0;
-    if (rejoined) {                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
+    let late = [];
+    if (rejoined) {
+      late = L.held.filter(h => h.hash === hash).map(h => h.msg);   // SPEC-046 AC 6: the result(s) of a level that ended while he was away
+      if (late.length) L.held = L.held.filter(h => h.hash !== hash);                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
       for (const other of this.ctx.getWebSockets()) if (other !== ws && att(other).slot === slot) { other.serializeAttachment({ slot: null }); this.closing.add(other); try { other.close(1000, "replaced"); } catch { /* gone */ } }
       L.slots[slot].awayUntil = null;
       log("player_rejoined", { slot });
@@ -220,15 +227,19 @@ export class Room extends DurableObject {
     await this.save();
     await this.schedule();
     send(ws, { type: "welcome", token, slot });
+    for (const m of late) send(ws, { ...m, late: true });
     this.broadcast();
   }
 
   // a slot becomes a bot for good (the kid left, or his waiting time ran out): his token is forgotten, ownership moves on
   freeSlot(i) {
     const L = this.lobby;
+    this.dropHeld(L.slots[i]);
     L.slots[i] = null;
     if (L.owner === i) this.passOwner();
   }
+  // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
+  dropHeld(slot) { const L = this.lobby; if (slot && L.held.length) L.held = L.held.filter(h => h.hash !== slot.tokenHash); }
   // ownership to the longest-connected kid (the one who joined first among those connected); nobody connected → nobody (the next to join, or the
   // returning owner for a dropped one — see drop, which keeps a dropped owner when no other kid is there)
   passOwner() {
@@ -309,6 +320,15 @@ export class Room extends DurableObject {
         if (!levelOpenOnMap(this.ownerMap(), msg.world, msg.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));
         L.world = msg.world; L.n = msg.n;
         break;
+      // SPEC-046 AC 4: the share of the level's coins for the friends — the lobby only (the level's result is computed with it); everybody is told
+      case "setShare":
+        if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
+        if (msg.pct === L.share) return;
+        L.share = msg.pct;
+        this.touch();
+        await this.changed();
+        this.shout({ type: "shareChanged", by: me.slot, pct: msg.pct });
+        return;
       case "lock": L.locked = msg.on; break;   // no new joins; the kids who are in rejoin with their token as before
       case "remove": return this.removeKid(ws, msg.slot);
       default: return;
@@ -330,6 +350,7 @@ export class Room extends DurableObject {
     const L = this.lobby, target = L.slots[slot];
     if (!target || slot === L.owner) return send(ws, errorMsg("badSlot"));
     L.banned.push(target.tokenHash);
+    this.dropHeld(target);
     if (L.banned.length > 200) L.banned.shift();
     for (const other of this.ctx.getWebSockets()) {
       if (att(other).slot !== slot) continue;
@@ -406,15 +427,37 @@ export class Room extends DurableObject {
     this.stopLoop();
     this.game = null;
     if (L) gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
+    let settled = null;
     if (won && L) {
       this.sendSnapshots(game);
-      this.ctx.getWebSockets().forEach(ws => { const a = att(ws); if (a.slot !== null) send(ws, resultOf(game, a.slot, L)); });
+      settled = this.settle(game, L);
     }
     log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, dropped_steps: this.metrics.dropped });
     if (!L) return;
     this.leavePlay(L);
+    if (settled) this.afterWin(L, settled);
     this.touch();
     await this.changed();
+  }
+  // SPEC-046 AC 5 / 6: a result per kid in the room — sent at once to the kids who are connected, kept (lobby.held) for the ones who are away within their REJOIN_TIME
+  settle(game, L) {
+    const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map();
+    for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot !== null) live.set(a.slot, ws); }
+    L.slots.forEach((s, i) => {
+      if (!s) return;
+      const ws = live.get(i);
+      if (s.awayUntil === null && ws) send(ws, out.results[i]);
+      else if (s.awayUntil !== null && s.awayUntil > Date.now()) L.held.push({ hash: s.tokenHash, msg: out.results[i] });
+    });
+    return out;
+  }
+  // the lobby after a win: the owner's world change is on the room's map at once (when the map is still his), and the level just opened is the chosen one, so every screen back on
+  // the map shows it highlighted (AC 5, AC 10)
+  afterWin(L, out) {
+    const o = out.owner;
+    if (!o || !o.gain || L.mapFor !== o.hash || !L.map) return;
+    L.map = mapAfterGain(L.map, o.gain, o.entitlement);
+    if (o.opened) { L.world = o.opened.world; L.n = o.opened.n; }
   }
   // back to the lobby: the pin goes, the map sent during the level becomes the room's
   leavePlay(L) {
@@ -427,11 +470,13 @@ export class Room extends DurableObject {
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) this.sendState(ws);
   }
+  // one message to everybody who is in the room
+  shout(msg) { for (const ws of this.ctx.getWebSockets()) if (att(ws).slot !== null) send(ws, msg); }
   // the roomState: slots hold names and looks only — never tokens, hashes or entitlements
   sendState(ws) {
     const L = this.lobby;
     if (!L || att(ws).slot === null) return;
-    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, locked: L.locked, map: this.ownerMap(),
+    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, locked: L.locked, share: L.share, map: this.ownerMap(),
       slots: L.slots.map(s => (s ? { kind: "human", name: s.name, look: s.look, connected: s.awayUntil === null } : { kind: "bot" })) });
   }
 
