@@ -5,7 +5,7 @@ Complexity: S
 Branch: SPEC-069-tier-switch-no-recompile
 Decided by:
 - **Claude (SPEC-057 pre-release review, 2026-11-30):** rows 3.1, 3.2, 3.3 of `docs/reviews/2026-12-prerelease.md` (H5). The choice "keep the shadow type, change only the map size" is Claude's: the other option (defer the type to the next level build) leaves two code paths.
-- **Andrei (2026-11-30):** the order of the follow-up specs (fourth).
+- **Andrei (2026-11-30):** the order of the follow-up specs (fifth).
 - Rules of writing: `docs/process/simple-code.md`.
 
 ## Description

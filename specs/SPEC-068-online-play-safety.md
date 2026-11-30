@@ -5,7 +5,7 @@ Complexity: M
 Branch: SPEC-068-online-play-safety
 Decided by:
 - **Claude (SPEC-057 pre-release review, 2026-11-30):** rows 2.1, 2.2, 5.3, 5.4, 5.5, 5.7, 5.8 of `docs/reviews/2026-12-prerelease.md` (H3, H4, H9).
-- **Andrei (2026-11-30):** the order of the follow-up specs (third).
+- **Andrei (2026-11-30):** the order of the follow-up specs (fourth).
 - Rules of writing: `docs/process/simple-code.md`. No new scattered `ui.onlineResult` checks: `docs/reviews/2026-12-simplify.md` S-CL1 (one `endActions` table) follows this spec.
 
 ## Description
@@ -22,7 +22,7 @@ Four ways a kid gets stuck in an online room, and one way he loses what he bough
 - `src/client/errors.js:109-113` `openOops` pauses and offers `retryLevel` → `startGame(G.players)`.
 - `src/client/online/play.js:137-143,164-165` `showResult` never sets `ui.onlineDone` (only `startOnlinePlay` does, `backToRoom` clears it). `:95,154` and `net.js:32`: `net.awaitLobby` is a boolean; the Room sends the lobby `roomState` before the result (`room.js:529-530`).
 - `net.js:178,201-221`: the client pings every 4 s and never acts on silence; the Room never drops a silent socket.
-- `online/src/room.js:282` and `sim.js:15,37-42`: `makeGame` builds an away slot as a bot (no gear); `helloNow` passes `gear: !rejoined`; `gearBack` (`room.js:378`) writes the game's zeros back over the slot's gear. `room.js:493,466,512-531`: `endPlay` sets `this.game = null` before code that can throw.
+- `online/src/room.js:282` and `sim.js:15,37-42`: `makeGame` builds an away slot as a bot (no gear); `helloNow` passes `gear: !rejoined`; `gearBack` (defined `sim.js:37-42`, called at `room.js:517`; the `setGear` case is `room.js:376-381`) writes the game's zeros back over the slot's gear. `room.js:493,466,512-531`: `endPlay` sets `this.game = null` before code that can throw.
 - `tests/input-safety.spec.js:163` checks pad loss only in a local two-player game; `tests/online*.spec.js` have no pad-loss or Oops case.
 
 ## Out of scope
