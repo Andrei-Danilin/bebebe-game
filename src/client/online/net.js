@@ -23,7 +23,8 @@ const PING_EVERY = 4;                          // s between pings of the badge
 export const net = {
   status: "idle", error: /** @type {string | null} */ (null), server: "", code: /** @type {string | null} */ (null), slot: -1,
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
-  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0,
+  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
+  netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
@@ -76,12 +77,19 @@ export const progressMsg = () => ({ type: "setProgress", worlds: mapOfProgress(p
 export const shareMsg = (pct = onlineShareField()) => ({ type: "setShare", pct });
 
 // ---------- the connection ----------
-const later = (fn, ms) => (ms > 0 ? setTimeout(fn, ms) : fn());   // ?lag: both directions are delayed by net.lag ms
+// ?lag: both directions are delayed by net.lag ms; SPEC-062 AC 3 ?jitter: each message by a random 0…net.jitter ms more — but never past the one before it (a socket keeps its order)
+const lastAt = { out: 0, in: 0 };
+function later(fn, dir) {
+  if (net.lag <= 0 && net.jitter <= 0) return fn();
+  const now = performance.now(), at = Math.max(lastAt[dir], now + net.lag + vrand() * net.jitter);
+  lastAt[dir] = at;
+  return setTimeout(fn, at - now);
+}
 export function send(msg) {
   if (!ws || ws.readyState !== 1) return false;
   const text = JSON.stringify(msg), sock = ws;
   net.sent++;
-  later(() => { if (sock.readyState === 1) sock.send(text); }, net.lag);
+  later(() => { if (sock.readyState === 1) sock.send(text); }, "out");
   return true;
 }
 function stopTimers() { clearTimeout(retryTimer); clearInterval(pingTimer); retryTimer = 0; pingTimer = 0; }
@@ -123,10 +131,12 @@ function afterWelcome() {
   send(lookMsg());
   send(gearMsg());
 }
+// SPEC-062 AC 6: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts
+export function sendPing() { send({ type: "ping", t: Date.now(), ...(net.ping !== null ? { rtt: net.ping } : {}) }); }
 function startPing() {
   clearInterval(pingTimer);
-  pingTimer = setInterval(() => send({ type: "ping", t: Date.now() }), PING_EVERY * 1000);
-  send({ type: "ping", t: Date.now() });
+  pingTimer = setInterval(sendPing, PING_EVERY * 1000);
+  sendPing();
 }
 function open(code) {
   if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) { /* closed */ } }   // never two sockets of one session
@@ -138,10 +148,10 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
-    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
-  sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, net.lag); };
+  sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
   sock.onerror = () => { /* onclose follows */ };
   sock.onclose = () => { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); };
 }
@@ -221,10 +231,12 @@ export function shareLink(code = net.code, loc = location, base = CFG.ONLINE.SHA
 }
 // called once by ui/online.js's initOnline: ?lag=<ms> (debug)
 export function configureNet(search = location.search) {
-  const lag = Number(new URLSearchParams(search).get("lag"));
-  net.lag = Number.isFinite(lag) && lag > 0 ? Math.min(2000, Math.round(lag)) : 0;
+  const q = new URLSearchParams(search), ms = (name, max) => { const v = Number(q.get(name)); return Number.isFinite(v) && v > 0 ? Math.min(max, Math.round(v)) : 0; };
+  net.lag = ms("lag", 2000);
+  net.jitter = ms("jitter", 1000);          // SPEC-062 AC 3: the lag lab — an extra random 0…jitter ms on every message
+  net.netdebug = q.get("netdebug") === "1";   // SPEC-062 AC 1
 }
 // the last message of the Room the game may need again (a test or the debug object reads a copy)
-export const netInfo = () => ({ status: net.status, error: net.error, server: net.server, code: net.code, slot: net.slot, removed: net.removed, ping: net.ping, lag: net.lag,
+export const netInfo = () => ({ status: net.status, error: net.error, server: net.server, code: net.code, slot: net.slot, removed: net.removed, ping: net.ping, lag: net.lag, jitter: net.jitter, netdebug: net.netdebug,
   notice: net.notice, attempts: net.attempts, sent: net.sent, snapshots: net.snapshots, hasToken: token !== null, state: net.state ? JSON.parse(JSON.stringify(net.state)) : null,
   result: net.result ? JSON.parse(JSON.stringify(net.result)) : null });

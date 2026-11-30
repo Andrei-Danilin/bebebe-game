@@ -46,6 +46,8 @@ export function newGame(opts = {}) {
     // SPEC-012 AC 2: how the game is played ("local" | "online-a" | "online-b"; the core does not use it yet) and the shared
     // stock of a local game { shared, kisses, kits, gloves: { mittens, mega } } (spent through progress until AC 6b)
     net: opts.mode ?? "local", stock: stockOf(opts.stock),
+    // SPEC-062: the online Room's lag compensation — rewind(l) → Dad as kid l saw him ({ x, y, dir }), or null (his real place); rules.js checkContacts asks it for hugs and pushes. null: a single game, the tests
+    rewind: /** @type {null | ((l: any) => { x: number, y: number, dir: number } | null)} */ (null),
     // SPEC-012 AC 3: the controls of each player slot (p1…p5, big): { mx, my, kiss, kit, act, tiptoe } — the core reads nothing else
     inputs: {},
     // SPEC-012 AC 1c: the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won"

@@ -5,8 +5,9 @@ import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
-import { dist, mulberry32 } from "./util.js";
-import { canAct, inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
+import { mulberry32 } from "./util.js";
+import { pickKey, touchesStar } from "./pickup.js";
+import { inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
 import { G } from "./active.js";
 
 // the rain falls after the win on level 20 of a world, never in a practice game
@@ -115,13 +116,14 @@ export function updateRain(dt) {
   rain.t += dt;
   for (const c of rain.coins) {
     if (c.by || rain.t < c.land) continue;                      // taken, or still in the air
-    const l = G.littles.find(q => q.kind === "player" && canAct(q) && dist(q, c) < q.r + CFG.STAR_PICK);
+    const l = G.littles.find(q => touchesStar(q, c));
     if (!l) continue;
     c.by = l.slot; rain.got[l.slot] += R.VALUE; G.stats.rainCoins += R.VALUE;
     logEvent("rainCoin", { who: l.id });
-    emit("pop", { key: null, args: ["+" + R.VALUE], x: c.x, y: c.y - 30, color: R.COLOR });
-    emit("burst", { kind: "star", x: c.x, y: c.y, n: R.BURST, color: R.COLOR });
-    emit("sfx", { name: "coin", slot: l.slot });
+    const pk = pickKey("coin", c.id);   // SPEC-062: the effects carry the coin's key (the client shows its own pickup ahead of the Room)
+    emit("pop", { key: null, args: ["+" + R.VALUE], x: c.x, y: c.y - 30, color: R.COLOR, pk });
+    emit("burst", { kind: "star", x: c.x, y: c.y, n: R.BURST, color: R.COLOR, pk });
+    emit("sfx", { name: "coin", slot: l.slot, pk });
   }
   if (rain.t >= R.TIME) { rain.t = R.TIME; rain.over = true; return true; }
   return false;

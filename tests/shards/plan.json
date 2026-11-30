@@ -3,13 +3,13 @@
  "entries": [
   [
    ["back.spec.js"],
-   ["env.spec.js"],
+   ["balance.spec.js"],
    ["menus.spec.js"],
    ["offline.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
    ["noflash.spec.js"],
@@ -17,8 +17,9 @@
   ],
   [
    ["audio-offline.spec.js"],
+   ["bosses.spec.js"],
+   ["modules.spec.js"],
    ["music-resilience.spec.js"],
-   ["names.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -75,7 +76,7 @@
   ],
   [
    ["entitlement.spec.js"],
-   ["modules.spec.js"],
+   ["env.spec.js"],
    ["move.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
@@ -128,20 +129,21 @@
   [
    ["i18n.spec.js"],
    ["lifecycle.spec.js"],
+   ["names.spec.js"],
    ["storyfit.spec.js"],
-   ["tip.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tip.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["economy.spec.js"],
    ["errors.spec.js"],
    ["gameplay.spec.js"],
    ["invariants.spec.js"],
-   ["look3d.spec.js"]
+   ["look3d.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["audio.spec.js"],
+   ["online-feel.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
@@ -158,7 +160,6 @@
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
    ["pwa.spec.js"],
-   ["tooling.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
@@ -183,10 +184,10 @@
   ],
   [
    ["art.spec.js"],
-   ["fixedstep.spec.js"],
    ["input-safety.spec.js"],
    ["story.spec.js"],
-   ["switches.spec.js"]
+   ["switches.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["levels.spec.js"],

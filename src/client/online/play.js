@@ -23,7 +23,9 @@ import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, se
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
-import { applied, hooks, leaveRoom, net, send } from "./net.js";
+import { applied, hooks, leaveRoom, net, send, sendPing } from "./net.js";
+import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
+import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, slotNameText } from "./lobby.js";
 import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
@@ -37,7 +39,7 @@ export function initOnlinePlay() { hooks.result = onResult; }
 const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null) };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
-  hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
+  hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now()) });   // net: the network panel's numbers (SPEC-062 AC 1)
 export const onlinePlaying = () => play.active;
 
 // ---------- start and end ----------
@@ -53,6 +55,8 @@ export function startOnlinePlay() {
   Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0, lobbyAt: null });
   resetPredict(hero.x, hero.y);
   resetInterp();
+  resetNetStats();
+  sendPing();                  // SPEC-062 AC 6: the Room learns this kid's round trip (the ping carries the last one) before the first hug
   play.round = st.round;
   hooks.snapshot = onSnapshot;
   ui.onlinePlay = true; ui.onlineSlot = me; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
@@ -63,6 +67,7 @@ export function startOnlinePlay() {
 function stopPlay() {
   play.active = false; play.game = null; play.hero = null; play.pending = null; play.lobbyAt = null;
   hooks.snapshot = null;
+  hideNetPanel();
   ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
 }
 export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnlineLevel(); }
@@ -101,6 +106,7 @@ function leaveNext() { backToRoom(); leaveRoom(); setMode("home"); }
 function onSnapshot(m) {
   if (!play.active) return;
   pushSnapshot(m, performance.now());
+  statsSnapshot(performance.now(), m.q);
   play.pending = m; play.latest = m;
   const mine = "p" + (play.slot + 1), g = play.game;
   if (!g.fx) return;
@@ -200,6 +206,7 @@ export function onlineFrame(frameTime) {
   const { n, acc } = frameSteps(ui.acc, frameTime, null);   // SPEC-049: no frame lock online — the Room steps in real time, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift
   ui.acc = acc;
   for (let i = 0; i < n; i++) clientStep();
+  statsFrame(performance.now(), n);
   const snap = play.pending;
   if (snap) {
     play.pending = null;
@@ -217,6 +224,7 @@ export function onlineFrame(frameTime) {
   g.littles.forEach((l, i) => { if (l.hugAnim > 0 && i !== play.slot && vrand() < dt * 6) burst(g.big.x, g.big.y - 20, "heart", "#ff4d8d", 1); });
   drainEvents();
   bannerTick(dt); hintTick(dt); viewTick(dt);
+  updateNetPanel(performance.now());
 }
 // the test hook of __bb (sim pages do not run the frame loop): frames of `frameTime` seconds, `count` of them
 export function onlineFrames(frameTime, count) { for (let i = 0; i < count; i++) onlineFrame(frameTime); }

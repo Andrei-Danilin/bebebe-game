@@ -1,0 +1,154 @@
+// SPEC-062 (online feel): the network panel (AC 1), the lag lab ?lag / ?jitter (AC 3), and what the kid on a 150 ms connection feels — legs, pickups, hugs, pushes (AC 4–8b) in a real
+// browser against the real Worker (`wrangler dev --local`, tests/online/harness.mjs). The Node-side parts (the Room's queue and Dad history, the virtual-clock lab) are in tests/online/*.test.mjs.
+// Set LAB_OUT=<file> to append the lab's numbers as JSON lines (the final report of SPEC-062 shows them before and after).
+const { test, expect } = require("./pw");
+const fs = require("fs");
+const path = require("path");
+const { openGame, frames } = require("./helpers");
+
+const PHONE_CTX = { hasTouch: true, isMobile: true };
+const SHOTS = process.env.SHOTS_062 || path.join(__dirname, "..", "reports", "shots062");
+
+const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
+const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
+const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
+const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
+
+// a level of one kid (the Room plays his game, Dad calmed with the hook _calm) → the page, in play
+async function startLevel(browser, server, query, { calm = true, viewport = { width: 480, height: 320 }, lang = "en", ctxOpts = {}, before = null } = {}) {
+  const ctx = await browser.newContext({ viewport, ...ctxOpts }), page = await ctx.newPage();
+  await setUrl(page, server.ws);
+  const errors = await openGame(page, { quality: "low", query, lang });
+  if (before) await before(page);
+  await tap(page, "home:online"); await frames(page);
+  await tap(page, "online:create");
+  await waitView(page, "lobby");
+  await tap(page, "online:start");
+  await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
+  if (calm) {
+    await page.evaluate(() => window.__bb.sendOnline({ type: "_calm" }));
+    await page.waitForFunction(() => window.__bb.big.stun > 1e5, null, { timeout: 30000 });
+  }
+  return { ctx, page, errors };
+}
+// walk for `ms` of wall time (a short walk in each direction over and over), sampling the panel's numbers twice a second → what the lab reports
+async function walkAndSample(page, ms) {
+  const samples = [], keys = ["KeyD", "KeyS", "KeyA", "KeyW"], start = Date.now();
+  let next = 0;
+  for (let i = 0; Date.now() - start <= ms; i++) {
+    await page.keyboard.down(keys[i % 4]);
+    for (let w = 0; w < 4 && Date.now() - start <= ms; w++) {
+      await page.waitForTimeout(155);
+      if (Date.now() - start >= next) { samples.push(await page.evaluate(() => window.__bb.online.play.net)); next += 500; }
+    }
+    await page.keyboard.up(keys[i % 4]);
+  }
+  return samples;
+}
+function summarize(samples, label, extra = {}) {
+  const last = samples[samples.length - 1], good = f => samples.map(f).filter(v => v !== null && v !== undefined);
+  const ticksPerSnap = 60 / 20;
+  const r = {
+    label, samples: samples.length, ping: Math.round(mean(good(s => s.ping))), jitter: +mean(good(s => s.jitter)).toFixed(1), maxGap: Math.max(...good(s => s.maxGap)),
+    snapsPerSec: +mean(good(s => s.snapsPerSec).filter(v => v > 0)).toFixed(1), fps: Math.round(mean(good(s => s.fps).filter(v => v > 0))), stepsPerFrame: +mean(good(s => s.stepsPerFrame).filter(v => v > 0)).toFixed(2),
+    maxErr: last.maxErr, meanErr: +mean(good(s => s.err)).toFixed(2), jumps: last.jumps, starved: last.starvedTotal, snaps: last.snapTotal,
+    starvedPct: +(100 * last.starvedTotal / Math.max(1, last.snapTotal * ticksPerSnap)).toFixed(2), buffer: +mean(good(s => s.buffer)).toFixed(1), delay: last.delay, queueMean: +mean(good(s => s.queue).filter(v => v >= 0)).toFixed(1), queueMax: Math.max(...good(s => s.queue)), ...extra
+  };
+  if (process.env.LAB_OUT) fs.appendFileSync(process.env.LAB_OUT, JSON.stringify(r) + "\n");
+  return r;
+}
+
+test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
+  test.describe.configure({ mode: "serial" });
+  let server;
+  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });
+  test.afterAll(async () => { if (server) await server.stop(); });
+
+  // AC 1 / 2: the panel — off by default; on with ?netdebug=1 it shows its rows in the page's language, the Room's queue for this kid, and Copy gives one line of plain numbers
+  test("AC 1 / 2: no panel and no `q` without netdebug; with ?netdebug=1 the panel shows the numbers, the Room reports this kid's queue, and Copy puts one line of plain numbers away", async ({ browser }) => {
+    test.setTimeout(200_000);
+    const off = await startLevel(browser, server, "?lag=40");
+    try {
+      await off.page.waitForTimeout(1500);
+      expect(await off.page.locator("#netpanel").count(), "the panel is off by default").toBe(0);
+      expect(await off.page.evaluate(() => window.__bb.online.play.net.queue), "the Room sent no q: nothing grows").toBe(-1);
+      expect(off.errors).toEqual([]);
+    } finally { await off.ctx.close(); }
+    const on = await startLevel(browser, server, "?lag=40&netdebug=1", { lang: "es" });
+    try {
+      await on.page.waitForFunction(() => { const el = document.getElementById("netpanel"); return el && el.dataset.line && window.__bb.online.play.net.snapsPerSec > 0; }, null, { timeout: 20000 });
+      await on.page.waitForTimeout(1200);
+      const view = await on.page.evaluate(() => { const el = document.getElementById("netpanel"), I = window.__bb.I18N.es.netRows; return { text: el.querySelector("div").textContent, names: Object.values(I), copy: el.querySelector("button").textContent, want: window.__bb.I18N.es.netCopy, queue: window.__bb.online.play.net.queue }; });
+      for (const name of view.names) expect(view.text, "every row has its Spanish label").toContain(name);
+      expect(view.text.split("\n")).toHaveLength(9);
+      expect(view.copy).toBe(view.want);
+      expect(view.queue, "this kid's queue depth came with the snapshots").toBeGreaterThanOrEqual(0);
+      await on.page.click("#netpanel button");
+      const line = await on.page.evaluate(() => document.getElementById("netpanel").dataset.copied);
+      expect(line, "plain numbers: keys and numbers only, no names, no codes").toMatch(/^(ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+( (ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+){13}$/);
+      const net = await on.page.evaluate(() => window.__bb.online.play.net);
+      expect(net.ping, "the ping shows the lag both ways").toBeGreaterThanOrEqual(70);
+      expect(on.errors).toEqual([]);
+    } finally { await on.ctx.close(); }
+  });
+
+  // the switch of the grown-ups page: off by default, not saved, and the hello says so
+  test("AC 1: the grown-ups page has the panel switch (off by default, not saved); on, the next room's snapshots carry q", async ({ browser }) => {
+    test.setTimeout(200_000);
+    const answer = page => page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+    const { ctx, page, errors } = await startLevel(browser, server, "", { calm: false, before: async p => {
+      await p.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); });
+      await answer(p);
+      const label = () => p.evaluate(() => document.querySelector('#grownups [data-act="netdebug"]').textContent);
+      expect(await label()).toBe("Network panel: off");
+      await p.click('#grownups [data-act="netdebug"]');
+      expect(await label()).toBe("Network panel: on");
+      expect(await p.evaluate(() => window.__bb.online.netdebug)).toBe(true);
+      await p.click('#grownups [data-act="close"]');
+      await p.evaluate(() => { window.__bb.mode = "home"; });
+    } });
+    try {
+      await page.waitForFunction(() => window.__bb.online.play.net.queue >= 0, null, { timeout: 20000 });
+      expect(await page.locator("#netpanel").count()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+    const again = await browser.newContext(), p2 = await again.newPage();
+    try { await openGame(p2, { clearStorage: false }); expect(await p2.evaluate(() => window.__bb.online.netdebug), "not saved: a new page starts with it off").toBe(false); } finally { await again.close(); }
+  });
+
+  // the panel on a phone: it fits the screen and covers no button (667×375, Russian); a picture for the report
+  test("AC 1: the panel on a phone, 667×375, Russian: inside the screen, a screenshot", async ({ browser }) => {
+    test.setTimeout(200_000);
+    const { ctx, page, errors } = await startLevel(browser, server, "?lag=75&netdebug=1", { viewport: { width: 667, height: 375 }, ctxOpts: PHONE_CTX, lang: "ru" });
+    try {
+      await page.waitForFunction(() => { const el = document.getElementById("netpanel"); return el && el.dataset.line && window.__bb.online.play.net.snapsPerSec > 0; }, null, { timeout: 20000 });
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate(() => { const b = document.getElementById("netpanel").getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, W: innerWidth, H: innerHeight, over: document.getElementById("netpanel").scrollWidth > document.getElementById("netpanel").clientWidth + 1 }; });
+      expect(r.x).toBeGreaterThanOrEqual(0); expect(r.y).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.w, "inside the screen on the right").toBeLessThanOrEqual(r.W);
+      expect(r.y + r.h, "inside the screen at the bottom").toBeLessThanOrEqual(r.H);
+      expect(r.over, "no text pushed out of the box").toBe(false);
+      fs.mkdirSync(SHOTS, { recursive: true });
+      await page.screenshot({ path: path.join(SHOTS, "netpanel-667x375-ru.png") });
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
+  // AC 3: the lag lab — 10 s in each setting, the panel's numbers recorded
+  for (const [name, query, minPing] of [["lag 75 (150 ms round trip)", "?lag=75&netdebug=1", 140], ["lag 75 with jitter 40", "?lag=75&jitter=40&netdebug=1", 140]]) {
+    test(`AC 3: the lag lab, 10 s at ${name}: the panel's numbers are recorded and make sense`, async ({ browser }) => {
+      test.setTimeout(240_000);
+      const { ctx, page, errors } = await startLevel(browser, server, query);
+      try {
+        const samples = await walkAndSample(page, 10_000);
+        const r = summarize(samples, name);
+        test.info().annotations.push({ type: "lab", description: JSON.stringify(r) });
+        console.log("LAB " + JSON.stringify(r));
+        expect(r.ping, "the ping shows the round trip of the lag").toBeGreaterThanOrEqual(minPing);
+        expect(r.snapsPerSec, "snapshots a second (nominal 20)").toBeGreaterThan(10);
+        expect(r.jumps, "no jump").toBe(0);
+        expect(errors).toEqual([]);
+      } finally { await ctx.close(); }
+    });
+  }
+});

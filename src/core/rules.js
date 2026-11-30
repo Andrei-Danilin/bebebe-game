@@ -11,6 +11,7 @@ import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
 import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, WORLD_KINDS, worldItemKind } from "./worlditems.js";
+import { hugContact, hugReady, pickKey, pickupSound, touchesItem, touchesStar } from "./pickup.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -263,15 +264,16 @@ export function updateStars(dt) {
   if (G.starCd <= 0) { if (G.bonusStars.length < CFG.STAR_MAX) spawnStar(); G.starCd = rand(CFG.STAR_EVERY[0], CFG.STAR_EVERY[1]); }
   for (const s of G.bonusStars) {
     s.t += dt;
-    const l = G.littles.find(q => q.kind === "player" && canAct(q) && dist(q, s) < q.r + CFG.STAR_PICK);
+    const l = G.littles.find(q => touchesStar(q, s));
     if (!l) continue;
     s.t = s.life;
     G.stats.starCoins += CFG.STAR_COINS;
     logEvent("star", { who: l.id });
     logEcon("coins", { slot: l.slot, reason: "star", amount: CFG.STAR_COINS });   // клиент кладёт их в копилку сразу: остаются, даже если уровень не выигран
-    emit("pop", { key: null, args: ["+" + CFG.STAR_COINS], x: s.x, y: s.y - 30, color: "#fde047" });
-    emit("burst", { kind: "star", x: s.x, y: s.y, n: 16, color: "#fde047" });
-    emit("sfx", { name: "star", slot: l.slot });
+    const pk = pickKey("star", s.id);   // SPEC-062: the effects carry the pickup's key, so the client that showed it ahead of the Room does not play them twice
+    emit("pop", { key: null, args: ["+" + CFG.STAR_COINS], x: s.x, y: s.y - 30, color: "#fde047", pk });
+    emit("burst", { kind: "star", x: s.x, y: s.y, n: 16, color: "#fde047", pk });
+    emit("sfx", { name: "star", slot: l.slot, pk });
   }
   G.bonusStars = G.bonusStars.filter(s => s.t < s.life);
 }
@@ -300,15 +302,16 @@ export function updateItems(dt) {
       continue;
     }
     if (WORLD_KINDS.includes(it.kind)) { touchWorldItem(it); continue; }   // SPEC-043: the world's own item
-    const l = G.littles.find(q => q.state === "ok" && q.hugAnim <= 0 && dist(q, it) < q.r + 16);
+    const l = G.littles.find(q => touchesItem(q, it));
     if (l) {
       it.t = 999;
       logEvent("item", { kind: it.kind, who: l.id });
       const base = it.kind === "boots" ? CFG.BOOTS_TIME : it.kind === "cloak" ? CFG.CLOAK_TIME : CFG.SHIELD_TIME;
       l.fx[it.kind] = base * (1 + playerBonus(l, "longItems"));   // SPEC-009: игроку дольше («долгие вещи»)
-      emit("pop", { key: "items", args: [it.kind], x: l.x, y: l.y - 40, color: "#c4b5fd" });
-      emit("burst", { kind: "star", x: l.x, y: l.y, n: 10, color: "#fde047" });
-      emit("sfx", { name: it.kind === "boots" ? "boots" : it.kind === "cloak" ? "cloak" : "pickup", slot: l.slot });   // SPEC-047: the shield is a plain pickup
+      const pk = pickKey("item", it.id);
+      emit("pop", { key: "items", args: [it.kind], x: l.x, y: l.y - 40, color: "#c4b5fd", pk });
+      emit("burst", { kind: "star", x: l.x, y: l.y, n: 10, color: "#fde047", pk });
+      emit("sfx", { name: pickupSound(it.kind), slot: l.slot, pk });   // SPEC-047: the shield is a plain pickup
     }
   }
   G.items = G.items.filter(it => it.t < it.life);
@@ -335,19 +338,23 @@ export function separate(withBig = true) {
     else { G.big.x -= dx / d * (min - d); G.big.y -= dy / d * (min - d); resolveWalls(G.big); }
   }
 }
+// SPEC-062: the push geometry of kid l against Dad at `p`: within reach and in front of him
+const pushContact = (l, p) => Math.hypot(l.x - p.x, l.y - p.y) <= G.big.r + l.r + 4 && angDiff(p.dir, Math.atan2(l.y - p.y, l.x - p.x)) < 1.9;
 export function checkContacts() {
   if (G.pendingWin > 0) return;                              // SPEC-022: злость кончилась — ни обнимашек, ни толчков (он добреет)
   for (const l of G.littles) {
     if (G.phase === "won") return;
     if (!canAct(l)) continue;   // голова кружится: не обнимает, толкнуть нельзя
-    const dx = l.x - G.big.x, dy = l.y - G.big.y, d = Math.hypot(dx, dy);
-    if (d > G.big.r + l.r + 4) continue;
-    const a = Math.atan2(dy, dx), diff = angDiff(G.big.dir, a);
-    if (diff > CFG.BEHIND_ANGLE || G.big.slip > 0) {                   // сзади — или Большой лежит после банана
+    // SPEC-062: the Room gives a kid he sees Dad a little in the past (his connection): the hug is judged against that Dad (G.rewind(l): { x, y, dir } or null — bots, a single game: Dad as he is);
+    // a push needs the contact in the present AND in the Dad the kid saw (no "I ran away and he pushed me")
+    const rw = G.rewind ? G.rewind(l) : null, pose = rw ?? G.big;
+    if (!rw && Math.hypot(l.x - G.big.x, l.y - G.big.y) > G.big.r + l.r + 4) continue;
+    if (rw && !hugContact(l, rw) && !pushContact(l, G.big)) continue;
+    if (hugContact(l, pose)) {                                          // сзади — или Большой лежит после банана
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
-      if (wants && G.big.hugCd <= 0 && l.hugCd <= 0 && G.big.stun <= 0) hug(l, a);
+      if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (diff < 1.9 && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, G.big) && (!rw || pushContact(l, rw)) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------
