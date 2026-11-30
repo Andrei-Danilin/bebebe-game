@@ -96,8 +96,10 @@ another core or protocol, does not say its commit, or when `online/**`, `src/cor
 and the first step of `deploy-site` fails unless production's `/health.core` is this commit's CORE_BUILD: **the live site never runs a client newer than the live server.** A hand-started run takes
 `server: auto` (the same check; the default), `skip` (only safe when nothing under `online/` or `src/core/deploy.js` changed since the live server's sha) or `force`.
 
-**The protocol grace is smaller than it looks.** The Room accepts the previous `protocol` for 30 days after a bump (AC 8), but it also requires the exact `CORE_BUILD`: any change of the core or the texts refuses
-older clients whatever the protocol. Installed apps (no `Update now` button in a store build) that have not updated cannot play online until they do. See BACKLOG "serve the previous core".
+**Online compatibility (SPEC-060).** The Room no longer requires the exact `CORE_BUILD`: it compares `COMPAT.version` (`src/core/compat.js`), which moves only when the shared online game changes (levels, movement, the snapshot
+codec, the vocabulary: `tests/core/compat.test.mjs` fails until the bump is made on purpose). A release that changes only server-side rules, numbers or texts keeps older clients online. **A release that bumps `COMPAT.version`
+makes every older site tab and app update before playing online; plan it, and say it in the CHANGELOG** ("Online: older versions must update"). Between a site deploy and its server deploy a newer client sees
+"the online game is being updated, try again in a minute" (`serverOlder`). The `PROTOCOL` grace (the previous protocol for 30 days) is for a change of the wire format itself.
 
 **Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of **Online play (SPEC-059):** a tag from before the SPEC-059 merge ships `/ws` server addresses, so no online room can be created on it, and its live smoke has no room step; the oldest target with working online play is the first tag after the SPEC-059 merge (the v1.0.0 release).
 `resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
