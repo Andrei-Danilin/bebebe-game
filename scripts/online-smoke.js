@@ -40,15 +40,25 @@ async function waitHealth({ http, protocol, core, compat, sha, waitMs = 60_000, 
   }
 }
 
-/** → { problems: string[], lines: string[] } */
-async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, compat, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause }) {
+// SPEC-060 review: /health already says this commit while a Room Durable Object can still run the previous code for several seconds after a deploy (seen: the fake kids got `updateRequired` ~9 s after
+// it, and passed minutes later). A room that was REFUSED for the version (updateRequired / serverOlder, or the socket closed before the welcome after such a message) is tried again; any other failure is final.
+const isRefusal = e => /updateRequired|serverOlder/.test(e);
+const refusedOnly = errors => errors.some(isRefusal) && errors.every(e => /updateRequired|serverOlder|closed/.test(e));
+
+/** → { problems: string[], lines: string[] }; `runRoom` is the room player (fake-clients `run`), `retries` × `retryMs`: see above */
+async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, compat, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause, runRoom = run, retries = 3, retryMs = 10_000 }) {
   const problems = [], lines = [];
   const base = (await serverUrls(url)).base, http = base.replace(/^ws/, "http");   // /health is on the same host
   const h = await waitHealth({ http, protocol, core, compat, sha, waitMs: healthWaitMs, everyMs: healthEveryMs, fetchImpl, sleep });
   if (h.problem) problems.push(h.problem);
   else lines.push(`/health ok (protocol ${h.body.protocol}, core ${h.body.core}, compat ${h.body.compat}${h.body.sha ? `, commit ${h.body.sha.slice(0, 7)}` : ""})`);
   if (problems.length) return { problems, lines };
-  const r = await run({ rooms, clients, seconds, url: base });
+  let r = await runRoom({ rooms, clients, seconds, url: base });
+  for (let n = 1; n <= retries && refusedOnly(r.errors); n++) {
+    lines.push(`retry ${n}: the Room still runs the previous version (${[...new Set(r.errors.filter(isRefusal))].join("; ")}); trying again in ${Math.round(retryMs / 1000)} s`);
+    await sleep(retryMs);
+    r = await runRoom({ rooms, clients, seconds, url: base });
+  }
   if (r.errors.length) problems.push(...r.errors);
   if (r.rooms !== rooms) problems.push(`${r.rooms} of ${rooms} rooms were made`);
   if (!r.snapshotsPerSecondPerClient) problems.push("no snapshots arrived: the level did not start");

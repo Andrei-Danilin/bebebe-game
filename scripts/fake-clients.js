@@ -28,7 +28,7 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 async function createRoom(base, ip) {
   const { rooms } = await urlsOf(base);
   const res = await fetch(`${rooms}${ip ? `?_ip=${ip}` : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: compatVersion() }) });
-  if (!res.ok) throw new Error(`POST ${rooms} → ${res.status}`);
+  if (!res.ok) { const why = await res.json().then(b => (b && typeof b.error === "string" ? ` ${b.error}` : ""), () => ""); throw new Error(`POST ${rooms} → ${res.status}${why}`); }   // the Worker's error code (updateRequired, serverOlder) tells a refused version from a broken server
   return res.json();
 }
 

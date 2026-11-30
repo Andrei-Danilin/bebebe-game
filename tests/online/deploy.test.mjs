@@ -181,6 +181,42 @@ test("AC 2: the deploy smoke (scripts/online-smoke.js) plays one short room agai
   assert.match(gone.problems.join(), /GET \/health failed/);
 });
 
+test("SPEC-060 review: the smoke tries a room again when the Room still runs the previous version (refused twice, then accepted: green with retry lines); always refused: red; any other failure: at once", async () => {
+  const { smoke } = require("../../scripts/online-smoke.js");
+  const good = { rooms: 1, clients: 2, seconds: 1, snapshotsPerSecondPerClient: 20, rttMs: { count: 3, p50: 5, p95: 9 }, errors: [] };
+  const refused = { ...good, errors: ["room 0 client 0: updateRequired", "room 0 client 0: closed", "room 0: closed before the welcome"] };
+  const sequence = results => { const calls = []; return { calls, runRoom: async () => { calls.push(1); return results[Math.min(calls.length, results.length) - 1]; } }; };
+  const slept = [];
+  const common = { url: staging.ws, protocol: PROTOCOL, compat: COMPAT.version, retryMs: 10_000, sleep: async ms => { slept.push(ms); } };
+  // refused twice, then accepted
+  slept.length = 0;
+  let t = sequence([refused, refused, good]);
+  let r = await smoke({ ...common, runRoom: t.runRoom });
+  assert.deepEqual(r.problems, []);
+  assert.equal(t.calls.length, 3);
+  assert.deepEqual(r.lines.filter(l => l.startsWith("retry")).map(l => l.slice(0, 8)), ["retry 1:", "retry 2:"]);
+  assert.match(r.lines.join(" | "), /retry 1: the Room still runs the previous version/);
+  assert.deepEqual(slept.filter(ms => ms === 10_000), [10_000, 10_000], "10 s apart");
+  // a serverOlder error counts too (the Worker's POST /rooms code, shown by createRoom)
+  t = sequence([{ ...good, errors: ["room 0: POST http://x/rooms → 409 serverOlder"] }, good]);
+  assert.deepEqual((await smoke({ ...common, runRoom: t.runRoom })).problems, []);
+  assert.equal(t.calls.length, 2);
+  // always refused: the first try and three retries, then red with the reason
+  t = sequence([refused]);
+  r = await smoke({ ...common, runRoom: t.runRoom });
+  assert.equal(t.calls.length, 4);
+  assert.equal(r.lines.filter(l => l.startsWith("retry")).length, 3);
+  assert.match(r.problems.join(), /updateRequired/);
+  // anything else fails at once: no retry
+  t = sequence([{ ...good, errors: ["room 0 client 1: error roomFull"] }, good]);
+  r = await smoke({ ...common, runRoom: t.runRoom });
+  assert.equal(t.calls.length, 1);
+  assert.match(r.problems.join(), /roomFull/);
+  t = sequence([{ ...good, errors: ["room 0 client 0: updateRequired", "room 0 client 1: error badMessage"] }, good]);
+  await smoke({ ...common, runRoom: t.runRoom });
+  assert.equal(t.calls.length, 1, "a refusal mixed with another failure is not retried");
+});
+
 test("SPEC-059 AC 5: the smoke still takes an old address that ends in /ws (the same room is played)", async () => {
   const { smoke } = require("../../scripts/online-smoke.js");
   const ok = await smoke({ url: staging.ws + "/ws", seconds: 2, protocol: PROTOCOL });
