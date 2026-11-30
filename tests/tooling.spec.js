@@ -5,7 +5,7 @@
 //   dev dependency only; JSDoc types of the core's public API and the save schema.
 // - AC 10: CI — lint and typecheck jobs beside the shards; the report job checks it got every blob report; Node pinned to a major;
 //   actions pinned by commit SHA; tests.yml also on pull_request.
-// - AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and the master ruleset (no force-push, no deletion, no
+// - AC 11 / 11b: Dependabot (npm + actions, monthly, grouped, never three) and the master ruleset (no force-push, no deletion, no
 //   required checks), both described in CLAUDE.md.
 // - AC 12: package.json version = the game-version meta of index.html (SPEC-039: no module); SW_VERSION derived (version + build counter) by npm run precache.
 // - AC 13: CHANGELOG.md, the release doc with the rollback runbook, release.yml (SPEC-014: was pages.yml)'s `ref` input, the changelog step in the run templates.
@@ -90,11 +90,11 @@ test("AC 10: lint, typecheck and core jobs beside the shards; every blob report 
   expect([...majors].length, "one Node major in every workflow").toBe(1);
 });
 
-test("AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and the master ruleset; both in CLAUDE.md", { tag: "@fast" }, () => {
+test("AC 11 / 11b: Dependabot (npm + actions, monthly, grouped, never three) and the master ruleset; both in CLAUDE.md", { tag: "@fast" }, () => {
   const dep = read(".github/dependabot.yml");
-  for (const eco of ["npm", "github-actions"]) expect(dep).toMatch(new RegExp(`package-ecosystem: "?${eco}"?[\\s\\S]*?interval: "?weekly"?[\\s\\S]*?groups:`));
+  for (const eco of ["npm", "github-actions"]) expect(dep).toMatch(new RegExp(`package-ecosystem: "?${eco}"?[\\s\\S]*?interval: "?monthly"?[\\s\\S]*?groups:`));
   expect(dep, "three is bumped only by a spec").toMatch(/ignore:\n\s+- dependency-name: "?three"?/);
-  expect(dep, "SPEC-013: the online Worker's own npm dependency (wrangler) too").toMatch(/package-ecosystem: "?npm"?\s+directory: "?\/online"?[\s\S]*?interval: "?weekly"?/);
+  expect(dep, "SPEC-013: the online Worker's own npm dependency (wrangler) too").toMatch(/package-ecosystem: "?npm"?\s+directory: "?\/online"?[\s\S]*?interval: "?monthly"?/);
   // SPEC-013 review fix M9: wrangler is installed only in the shards that list a real-Worker test, and the lock file of online/ is cached
   const wf = read(".github/workflows/tests.yml");
   expect(wf, "SPEC-062: the install asks shards.js needs-worker and installs in doubt (no list of file names)").toContain(`if ! grep -q 'needs-worker' scripts/shards.js || [ "$(node scripts/shards.js needs-worker \${{ matrix.shard }})" != "false" ]; then npm ci --prefix online;`);
@@ -171,7 +171,7 @@ test("AC 13: CHANGELOG, the release doc with the rollback runbook, release.yml r
   expect(log).toMatch(/^## \[Unreleased\]/m);
   expect(log.length, "what is in the game today, in plain words").toBeGreaterThan(1500);
   const rel = read("docs/release.md");
-  for (const s of [/npm run release/, /git tag -a v/, /## Rollback/, /version\.txt/, /workflow_dispatch|gh workflow run release.yml/, /-f ref=v/, /git revert/, /D-7/, /before Phase 2|before phase 2/i, /coins/, /only one pending run/, /push nothing to\s+`master`/, /download all the modules and all the sprites/]) expect(rel).toMatch(s);
+  for (const s of [/npm run release/, /git tag -a v/, /## Rollback/, /version\.txt/, /workflow_dispatch|gh workflow run release.yml/, /-f ref=v/, /git revert/, /D-7/, /before Phase 2|before phase 2/i, /coins/, /only one pending run/, /push nothing to\s+`master`/, /no longer names the caches/]) expect(rel).toMatch(s);
   const pages = read(".github/workflows/release.yml");
   expect(pages).toMatch(/workflow_dispatch:\n\s+inputs:\n\s+ref:/);
   // the ref is resolved to one sha once (a job of its own); tests, build and the live check use that sha only

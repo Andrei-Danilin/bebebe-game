@@ -13,7 +13,7 @@
    ["lifecycle.spec.js"],
    ["menus.spec.js"],
    ["offline.spec.js"],
-   ["tooling.spec.js"]
+   ["saves.spec.js"]
   ],
   [
    ["houses.spec.js"],
@@ -26,8 +26,8 @@
    ["audio-offline.spec.js"],
    ["i18n.spec.js"],
    ["input-safety.spec.js"],
-   ["saves.spec.js"],
-   ["smoke.spec.js"]
+   ["smoke.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["fixedstep.spec.js"],

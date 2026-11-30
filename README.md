@@ -506,7 +506,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
   created after the dispatch)
   → `gh run watch <id> --exit-status` → `gh run download <id> -n balance -D reports` (writes `reports/balance.md` and
   `reports/balance.json`), then commit them on the branch.
-- **Dependabot** (`.github/dependabot.yml`): weekly grouped PRs for the dev tools and the actions (never three.js);
+- **Dependabot** (`.github/dependabot.yml`): monthly grouped PRs for the dev tools and the actions (never three.js), merged by the monthly maintenance pass;
   merged by hand when the PR's Tests run is green (`CLAUDE.md`).
 - **Security and maintenance** (SPEC-053): every push scans the pushed commits for secrets (gitleaks) and the dependencies for known advisories (`npm audit`); every Monday `.github/workflows/security.yml` runs OSV-Scanner, Semgrep and the maintenance check and opens GitHub issues; a monthly pass and a quarterly whole-code review follow `docs/process/maintenance.md`.
 
