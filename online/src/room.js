@@ -338,7 +338,7 @@ export class Room extends DurableObject {
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }   // TEST_HOOKS only
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
       this.count("protocolErrors");

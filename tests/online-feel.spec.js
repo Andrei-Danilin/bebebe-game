@@ -175,26 +175,34 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
     const { ctx, page, errors } = await startLevel(browser, server, "?lag=75&netdebug=1");
     try {
       const coins0 = await page.evaluate(() => window.__bb.progress.coins), mark = await page.evaluate(() => { const l = window.__bb.audio.log; return l.length ? l[l.length - 1].n : 0; });
-      // which way is free: a short walk each way, the longest wins; the star goes 70 px further that way (a wall or a bush may stand in the others)
-      const pos = () => page.evaluate(() => ({ x: window.__bb.littles[0].x, y: window.__bb.littles[0].y }));
-      const ways = { KeyD: [1, 0], KeyA: [-1, 0], KeyS: [0, 1], KeyW: [0, -1] };
-      let best = null;
-      for (const [key, v] of Object.entries(ways)) {
-        const p0 = await pos();
-        await page.keyboard.down(key); await page.waitForTimeout(350); await page.keyboard.up(key);
-        const p1 = await pos(), d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        if (!best || d > best.d) best = { key, v, d };
-      }
-      expect(best.d, "somewhere the kid can walk").toBeGreaterThan(30);
-      await page.waitForTimeout(800);
-      const room = await page.evaluate(() => window.__bb.online.play.latestHero), want = { x: room.x + best.v[0] * 70, y: room.y + best.v[1] * 70 };
-      await page.evaluate(([dx, dy]) => window.__bb.sendOnline({ type: "_star", dx, dy }), [best.v[0] * 70, best.v[1] * 70]);
+      // the place of the star comes from the level, not from a timed walk: from where the Room has the kid (nothing has moved yet), the first direction in which every point of the way out to 90 px
+      // is open for him — inside the map, clear of every wall and bush that stops a kid (the circle of his radius against the level's obstacles, as the core's resolveWalls does) and of Dad's house —
+      // gets the star 70 px out; then he holds that key
+      const room = await page.evaluate(() => window.__bb.online.play.latestHero);
+      const way = await page.evaluate(([x0, y0]) => {
+        const g = window.__bb.game, r = g.littles[0].r, W = 960, H = 640;
+        const open = (x, y) => x >= r && y >= r && x <= W - r && y <= H - r && !window.__bb.inDanger({ x, y }) && g.obstacles.every(o => {
+          if (!o.move) return true;
+          if (o.shape === "rect") { const nx = Math.min(Math.max(x, o.x), o.x + o.w), ny = Math.min(Math.max(y, o.y), o.y + o.h); return (x - nx) ** 2 + (y - ny) ** 2 >= r * r; }
+          return Math.hypot(x - o.x, y - o.y) >= r + o.r;
+        });
+        for (const [key, dx, dy] of [["KeyD", 1, 0], ["KeyA", -1, 0], ["KeyS", 0, 1], ["KeyW", 0, -1]]) {
+          let ok = true;
+          for (let d = 0; d <= 90 && ok; d += 3) ok = open(x0 + dx * d, y0 + dy * d);
+          if (ok) return { key, dx, dy };
+        }
+        return null;
+      }, [room.x, room.y]);
+      expect(way, "somewhere 90 px of open ground lie in a straight line from the kid").not.toBeNull();
+      const want = { x: room.x + way.dx * 70, y: room.y + way.dy * 70 };
+      await page.evaluate(([dx, dy]) => window.__bb.sendOnline({ type: "_star", dx, dy }), [way.dx * 70, way.dy * 70]);
       await page.evaluate(w => { window.__want = w; }, want);
-      await page.waitForFunction(() => window.__bb.online.play.latestStars.some(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2), null, { timeout: 20000 });
+      await page.waitForFunction(() => window.__bb.online.notice === "badStar" || window.__bb.online.play.latestStars.some(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2), null, { timeout: 20000 });
+      expect(await page.evaluate(() => window.__bb.online.notice), "the Room refused the star (the place is not open ground)").not.toBe("badStar");
       const id = await page.evaluate(() => window.__bb.online.play.latestStars.find(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2).id);
-      await page.keyboard.down(best.key);
+      await page.keyboard.down(way.key);
       await page.waitForFunction(() => window.__bb.online.play.net.pick >= 1, null, { timeout: 8000 }).catch(async e => { throw new Error("no predicted pick: " + JSON.stringify(await page.evaluate(() => ({ hero: [window.__bb.littles[0].x, window.__bb.littles[0].y, window.__bb.littles[0].state], stars: window.__bb.online.play.latestStars, shown: window.__bb.game.bonusStars.map(s => [s.id, s.x, s.y]), net: window.__bb.online.play.net.pick, logic: window.__bb.online.play.logic, latestHero: window.__bb.online.play.latestHero, steps: window.__bb.online.play.steps })))); });
-      await page.keyboard.up(best.key);
+      await page.keyboard.up(way.key);
       const at = await page.evaluate(i => ({ shown: window.__bb.game.bonusStars.some(s => s.id === i), room: window.__bb.online.play.latestStars.some(s => s.id === i), pick: window.__bb.online.play.net.pick }), id);
       expect(at.shown, "hidden on his screen at the moment of the touch").toBe(false);
       expect(at.room, "while the newest snapshot of the Room still shows it").toBe(true);
