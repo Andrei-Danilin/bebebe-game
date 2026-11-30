@@ -338,7 +338,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.slot === 0);
     await expect.poll(types).toEqual(expect.arrayContaining(["hello", "setName", "setLook", "setGear", "setProgress", "ping"]));
     const by = t => mock.sent.find(m => m.type === t);
-    expect(by("hello")).toEqual({ type: "hello", protocol: 1, core: CORE_BUILD, clientVersion: "1.0.0-dev", platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });   // core: the fingerprint of this checkout's core, the Room refuses another
+    expect(by("hello")).toEqual({ type: "hello", protocol: 1, core: CORE_BUILD, compat: COMPAT_VERSION, clientVersion: "1.0.0-dev", platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });   // core: the fingerprint of this checkout's core (logs only since SPEC-060), compat: the version the Room compares
     expect(by("setName")).toEqual({ type: "setName", adj: 3, animal: 9 });
     expect(by("setLook").look).toEqual(await page.evaluate(() => { const s = window.__bb.skinSel?.p1 ?? null; return s && { hair: s.hair, hat: s.hat, jacket: s.jacket, pants: s.pants }; }) ?? by("setLook").look);
     expect(by("setGear")).toEqual({ type: "setGear", glove: "mittens", gloveCharges: 3, kisses: 4, kits: 2, upgrades: expect.objectContaining({ fastFeet: 2 }) });
@@ -1664,8 +1664,8 @@ test.describe("SPEC-060: online compatibility on the screens", () => {
     expect(await buttonIds(page), "no web page to reload: only Back to menu").toEqual(["online:back"]);
   });
 
-  for (const [what, query, compat] of [["serverOlder (the web)", "", null], ["the app's update message", "?app=1", COMPAT_VERSION + 1]]) {
-    test(`the ${what} screen fits at 667×375 in four languages`, async ({ browser }) => {
+  for (const [what, query, compat] of [["the serverOlder (web)", "", null], ["the app's update message", "?app=1", COMPAT_VERSION + 1]]) {
+    test(`${what} screen fits at 667×375 in four languages`, async ({ browser }) => {
       const ctx = await browser.newContext(PHONE_CTX), page = await ctx.newPage();
       try {
         await setUrl(page, MOCK);
