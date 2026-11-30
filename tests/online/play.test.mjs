@@ -194,3 +194,26 @@ test("the lobby survives the whole server restarting; a level in progress ends; 
   assert.equal((await back2.recv("snapshot")).littles[1].k, 1);
   back.close(); back2.close();
 });
+
+test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth, starved steps since his last snapshot] in his snapshots, and only he; the level's log line counts starved_steps", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who, hello: { netdebug: true } }), b = await join(server, code, { ip: who });
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  drain(a.c, "snapshot"); drain(b.c, "snapshot");
+  // a few inputs, then silence: the Room has nothing to play for him and counts it
+  for (let seq = 2; seq <= 10; seq += 2) { a.c.send({ type: "input", seq, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false }); await sleep(30); }
+  await sleep(600);
+  const snaps = drain(a.c, "snapshot"), others = drain(b.c, "snapshot");
+  assert.ok(snaps.length > 5 && snaps.every(s => Array.isArray(s.q) && s.q.length === 2 && s.q.every(Number.isInteger)), "his snapshots carry q");
+  assert.ok(others.length > 5 && others.every(s => !("q" in s)), "the other kid's do not: nothing grows without netdebug");
+  const starved = snaps.reduce((t, s) => t + s.q[1], 0);
+  assert.ok(starved >= 20, `the Room had no input for ${starved} steps of his half second of silence`);
+  assert.ok(snaps.every(s => s.q[0] >= 0 && s.q[0] <= 30));
+  a.c.send({ type: "_win", hugs: [1, 0], stars: [0, 0] });
+  await a.c.recv("result");
+  await sleep(200);
+  const m = /"ev":"level_end"[^\n]*"starved_steps":(\d+)/.exec(server.logs().split("\n").filter(l => l.includes('"level_end"')).at(-1) ?? "");
+  assert.ok(m && Number(m[1]) >= starved, `the level_end line counts the starved steps (${m && m[1]})`);
+  a.c.close(); b.c.close();
+});

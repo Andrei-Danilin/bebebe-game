@@ -242,3 +242,20 @@ test("review fix M4: a flood of cosmetic events never drops an economy event (co
   assert.equal(d.events.filter(e => e.type === "sfx").length, 24);
   assert.equal(d.lost, 36);
 });
+
+test("SPEC-062 AC 2: the input queue counts starved steps (no input to play) and reports its depth; nothing is starved before the kid's first input", () => {
+  const q = new InputQueue();
+  assert.equal(q.next(), null);
+  assert.equal(q.takeStarved(), 0, "the level has only begun: not a starved step");
+  q.push({ seq: 4, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false });
+  assert.equal(q.depth(), 4);
+  q.next();
+  assert.equal(q.depth(), 3, "one step played, three waiting");
+  for (let i = 0; i < 3; i++) q.next();
+  assert.equal(q.depth(), 0);
+  assert.equal(q.takeStarved(), 0, "every step so far had an input");
+  for (let i = 0; i < 5; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false });
+  assert.equal(q.takeStarved(), 5, "five steps with nothing to play: he stood still on the Room");
+  assert.equal(q.takeStarved(), 0, "taken: counted from zero again");
+  assert.equal(q.starvedTotal, 5, "the level's total stays");
+});

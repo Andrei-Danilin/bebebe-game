@@ -51,7 +51,11 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
 export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; }
+  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; }
+  /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
+  depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
+  /** SPEC-062 AC 2: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
+  takeStarved() { const n = this.starved; this.starved = 0; return n; }
   /** @param {{ seq: number, mx: number, my: number, kiss: boolean, kit: boolean, tiptoe: boolean }} m → false: stale (a seq not beyond the last) */
   push(m) {
     const n = m.seq - this.last;
@@ -73,7 +77,9 @@ export class InputQueue {
       this.first = false;
       return out;
     }
-    return this.cur ? { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false } : null;   // nothing to play: he stands (never walks on a stale stick)
+    if (!this.cur) return null;                                // (before his first input: not a starved step, the level has only just begun)
+    this.starved++; this.starvedTotal++;                      // SPEC-062 AC 2: a step with no input — counted per snapshot (the panel) and per level (the log)
+    return { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false };   // nothing to play: he stands (never walks on a stale stick)
   }
 }
 // one step's controls into the kid's input slot: the stick as given, the 💋 / 🩹 presses stay set until the step consumes them

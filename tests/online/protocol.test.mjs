@@ -189,3 +189,13 @@ test("SPEC-046 AC 4: setShare takes 0…100 in steps of SHARE_STEP and nothing e
   for (const pct of [5, 15, 101, -10, 110, 33.5, "50", null, undefined, NaN, 1e9]) bad({ type: "setShare", pct });
   assert.ok(OWNER_TYPES.includes("setShare"), "owner only");
 });
+
+test("SPEC-062: hello may say netdebug (a flag, only true is kept); ping may carry the client's measured round trip `rtt` (0…60000 ms)", () => {
+  assert.equal(ok({ ...HELLO, netdebug: true }).netdebug, true);
+  assert.equal("netdebug" in ok(HELLO), false, "left out: nothing grows");
+  assert.equal("netdebug" in ok({ ...HELLO, netdebug: false }), false);
+  bad({ ...HELLO, netdebug: "yes" });
+  assert.deepEqual(ok({ type: "ping", t: 5, rtt: 150 }), { type: "ping", t: 5, rtt: 150 });
+  assert.deepEqual(ok({ type: "ping", rtt: 0 }), { type: "ping", rtt: 0 });
+  bad({ type: "ping", t: 5, rtt: -1 }); bad({ type: "ping", rtt: 1.5 }); bad({ type: "ping", rtt: "150" }); bad({ type: "ping", rtt: 60_001 });
+});
