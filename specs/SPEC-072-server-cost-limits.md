@@ -10,6 +10,7 @@ Decided by:
   - online must **fail gracefully** over a free limit: "online is resting, try again later"; solo play is untouched;
   - the Paid plan, the spending limit and the budget alert are **his steps before production**, in `docs/process/release-gate.md`, not part of this spec.
 - **Claude (SPEC-057 pre-release review, 2026-11-30):** the numbers below and rows 5.1, 5.2, 5.6, 5.10, 5.11, 5.12, 5.19 of `docs/reviews/2026-12-prerelease.md` (H1, H7). The numbers are in `CFG` and can be changed without a new spec. Rewritten after the review of this branch to fit the Free plan honestly.
+- **Andrei (2026-11-30, after the SPEC-057 report): the new online rules are approved:** a level ends after `PLAY_IDLE_TTL` (2 min) with no input from any kid, and never runs longer than `PLAY_MAX` (30 min).
 - Rules of writing: `docs/process/simple-code.md`.
 
 ## Description
