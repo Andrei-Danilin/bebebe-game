@@ -99,7 +99,7 @@ test("release.yml: resolve may read the Actions API (job-level), says `tested`, 
 test("tests.yml: the plan job is first and decides; test and report wait for it and run only when it says full; the quick jobs do not wait", () => {
   const y = read("tests.yml"), jobs = jobsOf(y);
   assert.equal(Object.keys(jobs)[0], "plan", "plan is the first job");
-  assert.deepEqual(Object.keys(jobs), ["plan", "lint", "typecheck", "core", "online", "stall", "test", "report"]);
+  assert.deepEqual(Object.keys(jobs), ["plan", "lint", "typecheck", "core", "online", "stall", "security", "test", "report"]);
   assert.match(jobs.plan.text, /outputs:\n {6}full: \$\{\{ steps\.plan\.outputs\.full \}\}/);
   assert.match(jobs.plan.text, /node scripts\/ci-plan\.js --event "\$EVENT" --called "\$CALLED" --branch "\$BRANCH"/);
   assert.match(jobs.plan.text, /CALLED: \$\{\{ github\.workflow != 'Tests' \|\| inputs\.ref != '' \}\}/, "called from release.yml (the caller's workflow name, or its ref input) is full");
@@ -108,16 +108,17 @@ test("tests.yml: the plan job is first and decides; test and report wait for it 
   assert.equal(jobs.test.if, "${{ needs.plan.outputs.full != 'false' }}", "a missing output (plan failed to say) means full");
   assert.deepEqual(jobs.report.needs, ["plan", "test"]);
   assert.equal(jobs.report.if, "${{ !cancelled() && needs.plan.outputs.full != 'false' }}");
-  for (const q of ["lint", "typecheck", "core", "online", "stall"]) {
+  for (const q of ["lint", "typecheck", "core", "online", "stall", "security"]) {
     assert.deepEqual(jobs[q].needs, [], `${q} always runs, as today`);
-    assert.equal(jobs[q].if, "", `${q} has no condition`);
+    // SPEC-053: the security job is not run when tests.yml is called from release.yml (a new advisory must not block a rollback); on its own pushes it always runs
+    assert.equal(jobs[q].if, q === "security" ? "${{ github.workflow == 'Tests' }}" : "", `${q} has no condition beyond that`);
   }
 });
 
 test("tests.yml: the job names are the same as before (gh run watch, the report job the release train looks for)", () => {
   const jobs = jobsOf(read("tests.yml"));
-  assert.deepEqual([jobs.lint.name, jobs.typecheck.name, jobs.core.name, jobs.online.name, jobs.stall.name, jobs.test.name, jobs.report.name],
-    ["lint", "typecheck", "core (Node)", "online (Node + wrangler)", "stall guard (Node)", "shard ${{ matrix.shard }}/10", "merge reports"]);
+  assert.deepEqual([jobs.lint.name, jobs.typecheck.name, jobs.core.name, jobs.online.name, jobs.stall.name, jobs.security.name, jobs.test.name, jobs.report.name],
+    ["lint", "typecheck", "core (Node)", "online (Node + wrangler)", "stall guard (Node)", "security (secrets + audit)", "shard ${{ matrix.shard }}/10", "merge reports"]);
 });
 
 // SPEC-062: wrangler (online/) is installed in every shard that runs a real-Worker test. The rule is not a list of file names: scripts/shards.js `needs-worker` expands the shard's entries (a whole file

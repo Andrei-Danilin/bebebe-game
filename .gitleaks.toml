@@ -1,0 +1,13 @@
+# SPEC-053 AC 1: the gitleaks config (tests.yml `security` job on every push; security.yml scans the whole history weekly). It extends the default rules: nothing is
+# switched off. A false positive gets an [[allowlists]] entry BELOW with a `description` that says WHY it is not a secret (tests/core/security-config.test.mjs fails on an
+# entry with no description) and the narrowest `paths` / `regexes` that cover it. A real secret is never allow-listed: it is revoked, and removed with a new commit.
+# (No false positive is known today: the default rules find nothing in the whole history. Never commit a real-looking provider token as a test value.)
+title = "bebebe-game"
+
+[extend]
+useDefault = true
+
+# Example (keep as a comment):
+# [[allowlists]]
+# description = "the fake METRICS_KEY value of tests/fixtures/…: a made-up string, not a key"
+# paths = ['''tests/fixtures/example\.json''']

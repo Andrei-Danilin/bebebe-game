@@ -1,0 +1,4 @@
+{
+  "_about": "SPEC-053 AC 2: the only way to accept an npm advisory of high or critical severity (scripts/audit.js). Each entry: id (a GHSA id or the npm advisory number), reason (why it does not hurt us), expires (YYYY-MM-DD, at most 90 days from today; an expired or too-distant entry fails the job). docs/process/maintenance.md.",
+  "ignore": []
+}

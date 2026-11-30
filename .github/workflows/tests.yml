@@ -1,6 +1,6 @@
 # SPEC-023: the whole Playwright suite in parallel shards (SPEC-039: 10, packed by the measured time of each test — scripts/shards.js,
 # tests/shards/plan.json — so the slowest shard is about as long as the fastest; SPEC-011: plus one lint job; SPEC-012: plus one
-# Node core job; SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job —
+# Node core job; SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job; SPEC-053: plus one security job (gitleaks + npm audit) —
 # every job must be green).
 # - on every push of a spec branch (SPEC-*): the quick set, or the whole suite on the close push and with `[full ci]` (SPEC-058, below); the orchestrator merges only when the close run is green AND full;
 # - on pull requests into master (SPEC-025 AC 11: Dependabot's PRs; CLAUDE.md "Dependabot");
@@ -161,6 +161,37 @@ jobs:
           node-version: "24"
       # --if-present: a rollback ref from before SPEC-037 has no test:stall script (release.yml `ref`, docs/release.md)
       - run: npm run test:stall --if-present
+
+  # SPEC-053 AC 1 / 2: the two per-push security checks, a few seconds each, no npm ci (npm audit reads the lock files). (1) gitleaks (the official release binary, pinned and verified by its published SHA-256: scripts/install-gitleaks.sh) over the commits
+  # THIS push brings (scripts/gitleaks-range.js), config .gitleaks.toml; findings are printed redacted, never in full (CLAUDE.md hard rule 9). (2) npm audit of / and online/ (scripts/audit.js): a high or critical advisory fails, unless
+  # security/audit-ignore.json accepts it with a reason and an expiry of at most 90 days. Not run when called from release.yml (github.workflow is the caller's name there): a new advisory must never block a rollback or a revert, and the
+  # commit was scanned on its branch; the weekly security.yml (OSV, Semgrep, full history) reports what appears later. Part of the quick set (SPEC-058): runs on every push.
+  security:
+    name: security (secrets + audit)
+    if: ${{ github.workflow == 'Tests' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install gitleaks (pinned, checksum verified)
+        run: bash scripts/install-gitleaks.sh
+      - name: Secrets in the pushed commits (gitleaks)
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          range="$(node scripts/gitleaks-range.js --event "$EVENT" --before "$BEFORE" --after "$AFTER" --base "$BASE")"
+          echo "scanning $range"
+          gitleaks git --config .gitleaks.toml --log-opts="$range" --redact --no-banner --verbose --exit-code 1 .
+      - name: Dependency advisories (npm audit, high and critical)
+        run: node scripts/audit.js
 
   test:
     name: shard ${{ matrix.shard }}/10
