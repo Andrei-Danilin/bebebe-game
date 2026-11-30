@@ -449,6 +449,7 @@ npm run typecheck      # type checks from JSDoc (tsc --checkJs; jsconfig.json = 
 npm run release -- 1.2.0   # set the version, move the CHANGELOG Unreleased lines, run precache (--dry first; see docs/release.md)
 npm run site           # the site files (scripts/site.js, the one list) → _site/, what the site Worker publishes (--farewell: the page of the old Pages address)
 node scripts/perf.js   # frame times, master vs the working copy (phone + desktop viewports; --rounds N, --grain, --base <ref>)
+node scripts/soak.js   # a 30-minute autopilot play session on the phone profile, with menus and online rooms: heap, three.js object counts, listeners, frame cost (release gate line 4; needs a quiet machine; not in CI)
 # on a device: open the game with ?perf=1 for a small fps / draw-call overlay (or __bb.perf() in the console)
 ```
 

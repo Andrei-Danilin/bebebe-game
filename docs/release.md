@@ -25,10 +25,11 @@ A release runs on its own spec branch, like any other change (CLAUDE.md "Workflo
    see what it would do.
 3. Commit (`package.json`, `CHANGELOG.md`, `index.html`, `sw.js`), push the branch, and wait for a green
    Tests run. Then merge into `master` as usual. The Release run deploys it.
-4. When the Release run is green, tag the merge commit and push the tag (a tag only, never a branch):
+4. When the Release run is green, **run the release gate** (`docs/process/release-gate.md`: the checklist of section 1, with Andrei's steps of section 2 confirmed) on the merge commit. A release here means a tagged version, or an upload to a store; the gate must pass **before the tag** (its line 11 needs the Release run's server to be live, which is why the order is: green run, gate, tag). A failing line stops the release; the report of the gate run is kept with the release notes.
+5. Tag the merge commit and push the tag (a tag only, never a branch):
    `git tag -a vX.Y.Z -m "vX.Y.Z" <merge sha>`, then `git push origin vX.Y.Z`. A release tag is never moved or deleted: the
    ruleset `.github/rulesets/tags.json` blocks that once Andrei has applied it (next to the `master` ruleset; CLAUDE.md).
-5. Start the next pre-release on the next spec: `npm run release -- X.Y.(Z+1)-dev`. A pre-release version only changes the
+6. Start the next pre-release on the next spec: `npm run release -- X.Y.(Z+1)-dev`. A pre-release version only changes the
    version and leaves the changelog alone.
 
 Note: a new version changes `SW_VERSION` (`bebebe-<version>-b<SW_BUILD>`), but since SPEC-039 it no longer names the caches: the src and assets caches are
