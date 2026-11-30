@@ -7,7 +7,7 @@ const path = require("path");
 const { openGame, frames } = require("./helpers");
 
 const PHONE_CTX = { hasTouch: true, isMobile: true };
-const SHOTS = process.env.SHOTS_062 || path.join(__dirname, "..", "reports", "shots062");
+const SHOTS = process.env.SHOTS_062 || path.join(__dirname, "..", "test-results", "shots062");
 
 const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
