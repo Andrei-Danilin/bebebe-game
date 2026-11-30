@@ -44,17 +44,27 @@ export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && n
 // told to the Room (`setStep`) so a friend's screen says "{owner} is choosing a level…" or "Waiting for {owner} to start…". A friend's step is the owner's, from the Room's roomState. The Room keeps nothing else.
 const STEPS = ["choosing", "waiting"];
 export const step = () => (isOwner() ? (ui.online.step === "waiting" ? "waiting" : "choosing") : net.state && net.state.step === "waiting" ? "waiting" : "choosing");
+// the owner's own step; another step is another screen, so the ring of the keys and the pad is put back (its index means nothing there)
+function setLocal(next) {
+  if (ui.online.step === next) return;
+  ui.online.step = next; ui.online.focus = null; ui.online.ring = false;
+}
+export const resetStep = () => setLocal("choosing");   // (a level starts or ends: the room is at the choice of the next one)
 export function setStep(next) {
   if (!isOwner() || !STEPS.includes(next)) return;
-  ui.online.step = next;
+  setLocal(next);
   if (net.state && net.state.phase === "lobby") send({ type: "setStep", step: next });
 }
 // the kids in the room besides me who are there now (a 📶 kid who dropped is not): the faces beside Start, and what decides "Nobody has joined yet"
 export const friends = () => slotsView().filter(s => s.kind === "human" && !s.you && !s.away);
-// called with every new roomState (net.js hooks.roomState): a kid who just became the owner (the crown passed) stands on the step his friends were shown; after a level (a new round) every screen is on step 1 again
+// called with every new roomState, first thing (ui/online.js hooks.roomState): a kid who just became the owner (the crown passed, or he joined as owner) stands on the step his friends were shown; after a level (a new
+// phase or round) every screen is on step 1 again; and the first state after a (re)welcome puts right a `setStep` that was lost while the socket was closed (the Room's step is not mine: tell it mine)
 export function stepFromRoom(prev, next) {
+  const resync = net.resync;
+  net.resync = false;
   if (!next || next.owner !== net.slot || net.slot < 0) return;
-  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) ui.online.step = next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing";
+  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) { setLocal(next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing"); return; }
+  if (resync && next.phase === "lobby" && (next.step === "waiting" ? "waiting" : "choosing") !== step()) send({ type: "setStep", step: step() });
 }
 export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 

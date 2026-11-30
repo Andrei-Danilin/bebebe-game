@@ -125,8 +125,8 @@ export const LOOK = {
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
   // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture): turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
   // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this — and how many pictures one frame may make (all five slots of a room: the flat figure is
-  // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure)
-  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 3.15, lookY: 0.53, samples: 4, maxH: 256, perFrame: 5 },
+  // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure and is tried again after retryMs ms)
+  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 3.15, lookY: 0.53, samples: 4, maxH: 256, perFrame: 5, retryMs: 3000 },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)

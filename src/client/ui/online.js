@@ -18,11 +18,12 @@ import { mode, ui } from "../state.js";
 import { fitButton, rowsAt } from "./buttons.js";
 import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
-import { fillStroke, regButton, rr, tagFit, tagMaxW } from "./draw.js";
+import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
 import { cpx, hudFont, menuFrameGeom, minPx, phoneFrameGeom } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
-import { fitText, fz, noteRows, noteText, pWrap, scaledW } from "./text.js";
+import { fitText, fz, label, noteRows, noteText, pWrap, scaledW } from "./text.js";
+import { textW } from "./measure.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
 const c = n => (PHONE ? cpx(n) : n);
@@ -68,13 +69,13 @@ export function initOnline() {
   hooks.notice = code => { const text = L().onlineNotice[code]; if (text) st().toast = { text, t: ui.T }; };   // a refused choice: the Room's word in the kid's own language
   hooks.share = m => { st().toast = { text: L().shareChanged(lobby.slotNameText(m.by), m.pct), t: ui.T }; };   // SPEC-046 AC 9: the owner changed the share — everybody is told
   hooks.roomState = (prev, next) => {   // SPEC-052 AC 4: a kid joined / left the lobby — a quiet sound each (a friend's, so AUDIO.OTHERS)
+    lobby.stepFromRoom(prev, next);   // SPEC-063: first, the owner's step (a new owner stands on the step his friends saw; a level that ended puts the room back to step 1; a lost setStep is told again)
     const c = lobby.presenceChanges(prev, next);
     if (c.joined) playSound("join", { other: true });
     if (c.left) playSound("leave", { other: true });
-    lobby.stepFromRoom(prev, next);   // SPEC-063: a kid who just became the owner is on the step his friends saw; a level that ended puts the room back to step 1
     if (lobby.friends().length) hideCard("nobodyHere");   // SPEC-063 AC 3: a friend joined while the "Nobody has joined yet" card was open: it closes, the owner stays on step 2 with him in a slot
   };
-  hooks.left = freeSlotPics;   // SPEC-063 AC 8b: the room is left — the heroes' pictures of the slots are let go
+  hooks.left = () => { freeSlotPics(); hideCard("nobodyHere"); hideCard("leaveRoom"); };   // SPEC-063 AC 8b: the room is left — the heroes' pictures of the slots are let go, and a question about the room is no more
   ui.onlineBack = onlineBack;
   try { const q = new URLSearchParams(location.search).get("room"); linkCode = q ? cleanCode(q) || null : null; } catch (e) { linkCode = null; }
 }
@@ -90,7 +91,8 @@ export const hasOnlineLink = () => linkCode !== null;
 
 export function openOnline() {
   if (net.status !== "idle" || net.error || net.removed) leaveRoom();
-  Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null, step: "choosing" });
+  Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null });
+  lobby.resetStep();
   lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
   if (!serverChoice().url) rejectLocal("unavailable");   // prod has no server yet: say so, connect to nothing
@@ -350,18 +352,13 @@ export function waitGeom(f) {
   const codeY = top, chipY = codeY + codeH + gs[0], slotsY = chipY + chipH + gs[1], nameY = slotsY + slotsH + gs[2];
   return { codeY, codeH, chipY, chipH, slotsY, slotsH, nameY, bottomY: f.Y1 - B };
 }
-// the share row under the host's map: the owner's "Coins for friends: 50 %" with − and +, a guest's line "{name} shares 50% of the level's coins"
+// the share row under the host's map: "Coins for friends: 50 %" with − and + (the owner's step 1; a friend reads the share on the level's card)
 function shareRow(r) {
-  const B = r.h, g = r.g, pct = lobby.sharePct();
-  if (lobby.isOwner()) {
-    const w = Math.min(r.w, c(O().shareMax)), x = r.x + (r.w - w) / 2, sz = c(PHONE ? O().phoneArrowSize + 4 : O().arrowSize + 4), off = O().disabled;
-    mk("online:share:minus", x, r.y, B, B, "−", pct <= 0 ? off : M().icon, () => lobby.stepShare(-1), { size: sz });
-    mk("online:share:plus", x + w - B, r.y, B, B, "+", pct >= 100 ? off : M().icon, () => lobby.stepShare(1), { size: sz });
-    const text = `${L().shareLabel}: ${pct} %`, px = x + B + g, pw = w - 2 * B - 2 * g, f2 = fitText(text, px + pw / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText + 2 : O().text + 2), pw, "center", M().ink, 900, minMain());
-    rect("online:sharePct", px, r.y, pw, r.h, text, { size: f2, pct });
-  } else {
-    textRows("online:shareInfo", L().shareInfo(lobby.ownerName(), pct), r.x, r.y, r.w, r.h, c(PHONE ? O().phoneText + 2 : O().text + 2), 800, M().ink);
-  }
+  const B = r.h, g = r.g, pct = lobby.sharePct(), w = Math.min(r.w, c(O().shareMax)), x = r.x + (r.w - w) / 2, sz = c(PHONE ? O().phoneArrowSize + 4 : O().arrowSize + 4), off = O().disabled;
+  mk("online:share:minus", x, r.y, B, B, "−", pct <= 0 ? off : M().icon, () => lobby.stepShare(-1), { size: sz });
+  mk("online:share:plus", x + w - B, r.y, B, B, "+", pct >= 100 ? off : M().icon, () => lobby.stepShare(1), { size: sz });
+  const text = `${L().shareLabel}: ${pct} %`, px = x + B + g, pw = w - 2 * B - 2 * g, f2 = fitText(text, px + pw / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText + 2 : O().text + 2), pw, "center", M().ink, 900, minMain());
+  rect("online:sharePct", px, r.y, pw, r.h, text, { size: f2, pct });
 }
 // SPEC-063 AC 8a (the tests, __bb.nameLayout): where a name goes — in a slot of the waiting screen (the owner's view: the strip for ✕ is kept), over a head in the level (a player's own tag, another kid's), in a toast
 // (the lobby's and the level's). The same functions the drawing calls, on the geometry of this screen size; `fit: false` = it does not fit even at the floor, `min` = that floor, `rows` = how it is written
@@ -371,9 +368,9 @@ export function nameLayout(kind, text) {
     const G = waitGeom(f), { cw } = slotCols(f), geo = slotGeom(0, G.slotsY, cw, G.slotsH, true), b = slotName(text, geo);
     return { rows: b.rows, sz: b.sz, fit: b.fit, min: slotNameMin(), box: { w: b.w, maxW: geo.band.w }, name: { x: geo.band.x, y: geo.band.y, w: geo.band.w, h: geo.band.h }, pic: geo.pic };
   }
-  if (kind === "tag" || kind === "bot") {
-    const size = kind === "tag" ? (PHONE ? Math.max(LOOK.NAME_TAG.size, minPx("main")) : LOOK.NAME_TAG.size) : fz(11, "hint"), b = tagFit(text, size, kind === "tag" ? "main" : "hint");
-    return { rows: b.rows, sz: b.sz, fit: b.fit, min: PHONE ? minPx(kind === "tag" ? "main" : "hint") : LOOK.NAME_TAG.minDesk, box: { w: b.w, maxW: tagMaxW() } };
+  if (kind === "tag" || kind === "bot" || kind === "home") {   // a player's own tag, another kid's, and the "🏠 name" of a kid at home (the 🏠 is in front of the first row)
+    const own = kind === "tag", size = own ? (PHONE ? Math.max(LOOK.NAME_TAG.size, minPx("main")) : LOOK.NAME_TAG.size) : fz(kind === "home" ? 10 : 11, "hint"), b = tagFit(text, size, own ? "main" : "hint", kind === "home" ? "🏠 " : "");
+    return { rows: b.rows, sz: b.sz, fit: b.fit, min: PHONE ? minPx(own ? "main" : "hint") : LOOK.NAME_TAG.minDesk, box: { w: b.w, maxW: b.maxW } };
   }
   const toastSize = c(PHONE ? O().phoneText : O().text - 2);
   if (kind === "toast") return rows(noteRows(text, toastSize, minMain(), W - c(10), 2, {}), W - c(10));                    // step 1: the pill takes the title row (and grows down over the gap when it needs two rows)
@@ -406,19 +403,40 @@ function drawWait(f) {
   nameRow(f, G.nameY);
   // the last row: Leave · Lock · Change level · Start (owner); a friend has the line about the owner beside Leave
   const y = G.bottomY, startText = "▶ " + L().startLevel, leaveText = "◀ " + L().leaveRoom, changeText = "✏ " + L().changeLevel;
-  let leaveW = leaveWidth(f, bsz), lockW = 0, changeW = 0, startW = 0, lockText = "";
+  let leaveW = leaveWidth(f, bsz), lockW = 0, changeW = 0, startW = 0, lockText = "", changeRows = [changeText], lockRows = [""];
   if (owner) {
     lockText = lobby.locked() ? "🔓 " + L().unlockRoom : "🔒 " + L().lockRoom;
     lockW = Math.max(need("🔓 " + L().unlockRoom, bsz), need("🔒 " + L().lockRoom, bsz), c(PHONE ? 90 : 200));
     changeW = Math.max(need(changeText, bsz), c(PHONE ? 90 : 180));
     startW = Math.max(need(startText, bsz + c(PHONE ? 0 : 3)), c(PHONE ? 100 : 200));
-    const over = leaveW + lockW + changeW + startW + 3 * g - W;
+    let over = leaveW + lockW + changeW + startW + 3 * g - W;
+    const two = text => { const i = text.lastIndexOf(" "); return [text.slice(0, i), text.slice(i + 1)]; };   // (a long label goes on two rows, its last word below, before anything is squeezed; the icon stays with the first word)
+    if (over > 0 && changeText.includes(" ")) {
+      changeRows = two(changeText);
+      changeW = Math.max(need(changeRows[0], bsz), need(changeRows[1], bsz));
+      over = leaveW + lockW + changeW + startW + 3 * g - W;
+    }
+    if (over > 0 && lockText.split(" ").length > 1) {
+      lockRows = two(lockText);
+      lockW = Math.max(...["🔓 " + L().unlockRoom, "🔒 " + L().lockRoom].flatMap(t => two(t).map(r => need(r, bsz))));
+      over = leaveW + lockW + changeW + startW + 3 * g - W;
+    }
     if (over > 0) { const k = (leaveW + lockW + changeW + startW - over) / (leaveW + lockW + changeW + startW); leaveW *= k; lockW *= k; changeW *= k; startW *= k; }
   }
-  mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, leaveLobby, { size: bsz, main: !owner });
+  mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, askLeaveRoom, { size: bsz });
   if (owner) {
-    mk("online:lock", f.X0 + leaveW + g, y, lockW, B, lockText, lobby.locked() ? M().ok : M().shop, lobby.toggleLock, { size: bsz });
-    mk("online:changeLevel", f.X0 + leaveW + lockW + 2 * g, y, changeW, B, changeText, M().icon, () => lobby.setStep("choosing"), { size: bsz });
+    // a button whose label is on two rows is made with no one-line label, the rows are written over it (its text for the tests stays the whole label)
+    const rowsBtn = (id, bx, bw, rowsOf, whole, color, act) => {
+      const b = mk(id, bx, y, bw, B, rowsOf.length === 1 ? whole : "", color, act, { size: bsz });
+      if (rowsOf.length === 2) {
+        const lh = bsz * 1.15;
+        rowsOf.forEach((r, i) => label(r, bx + bw / 2, y + B / 2 + (i - 0.5) * lh + 1, bsz, "#fff"));
+        if (PHONE) noteText("main", bsz);
+        b.text = whole; b.textW = Math.max(...rowsOf.map(r => textW(r)));
+      }
+    };
+    rowsBtn("online:lock", f.X0 + leaveW + g, lockW, lockRows.length === 2 ? lockRows : [lockText], lockText, lobby.locked() ? M().ok : M().shop, lobby.toggleLock);
+    rowsBtn("online:changeLevel", f.X0 + leaveW + lockW + 2 * g, changeW, changeRows, changeText, M().icon, () => lobby.setStep("choosing"));
     mk("online:start", f.X1 - startW, y, startW, B, startText, M().play, pressStart, { size: bsz + c(PHONE ? 0 : 3), main: true });
   } else {
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
@@ -436,12 +454,12 @@ function drawChoose(f) {
     rect("online:codeSmall", f.X1 - cw, f.Y0, cw, th, code, { size: cs, code: net.code });
   }
   const y0 = f.Y0 + th + g, y1 = f.Y1 - B - g, G = hostMapGeom(f, y0, y1);
-  drawHostMap(G, { rect, title: L().hostMap(lobby.ownerName()), titleOpen: !pillUp(), tapLocked: () => { st().toast = { text: L().onlineNotice.levelLocked, t: ui.T }; } });
+  drawHostMap(G, { title: L().hostMap(lobby.ownerName()), titleOpen: !pillUp(), tapLocked: () => { st().toast = { text: L().onlineNotice.levelLocked, t: ui.T }; } });
   shareRow(G.row);
   // the last row: Leave, and the main button — Invite friends →, or Start when friends are here already (their faces beside it, a button to step 2)
   const y = f.Y1 - B, leaveText = "◀ " + L().leaveRoom, friends = lobby.friends(), mainText = friends.length ? "▶ " + L().startLevel : L().inviteFriends + " →";
   const leaveW = Math.max(c(PHONE ? 100 : 160), need(leaveText, bsz)), mainW = Math.max(need(mainText, bsz + c(3)), c(PHONE ? 180 : 260));
-  mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, leaveLobby, { size: bsz });
+  mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, askLeaveRoom, { size: bsz });
   mk(friends.length ? "online:start" : "online:invite", f.X1 - mainW, y, mainW, B, mainText, M().play, friends.length ? lobby.start : () => lobby.setStep("waiting"), { size: bsz + c(3), main: true });
   if (friends.length) drawFaces(friends, f.X1 - mainW - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
   banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });
@@ -468,13 +486,11 @@ function pressStart() {
   const first = document.querySelector("#nobodyHere button");
   if (first) /** @type {HTMLElement} */ (first).dataset.back = "1";
 }
-// the Leave button: out of the room, at once (Back asks first — see onlineBack)
-function leaveLobby() { leaveRoom(); setMode("home"); }
 
 // ---------- the frame ----------
 export function drawOnline() {
   const v = onlineView();
-  if (st().view !== v) { st().view = v; st().focus = null; st().ring = false; }
+  if (st().view !== v) { st().view = v; st().focus = null; st().ring = false; hideCard("nobodyHere"); if (v !== "lobby" && v !== "playing") hideCard("leaveRoom"); }   // (a card about the room goes with the screen it belonged to)
   if (v === "entry") drawEntry();
   else if (v === "joining") drawJoining();
   else if (v === "connecting") drawConnecting();
@@ -506,8 +522,8 @@ function moveFocus(d) {
 function pressFocus() {
   const list = own();
   if (!list.length) return false;
-  let b = st().ring && st().focus !== null ? list[Math.min(list.length - 1, st().focus)] : list.find(q => q.main);
-  if (!b) b = list[0];
+  const b = st().ring && st().focus !== null ? list[Math.min(list.length - 1, st().focus)] : list.find(q => q.main);
+  if (!b) return false;   // (a friend's waiting screen has no main button: Enter without the ring does nothing)
   b.act();
   return true;
 }

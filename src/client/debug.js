@@ -67,7 +67,7 @@ import { backInfo } from "./back.js";
 import { nameTagH, tapLines } from "./ui/draw.js";
 import { artUse, resetArtUse } from "./ui/artdraw.js";
 import { chooseLang, openLangScreen } from "./ui/lang.js";
-import { heardHintOn, heardHintText, heartFill, timerText } from "./ui/hud.js";
+import { heardHintOn, heardHintText, heartFill, heroScreenRect, timerText } from "./ui/hud.js";
 import { mmAlpha, mmCount, mmDraws, mmState, updateMinimapFade } from "./ui/minimap.js";
 import { clearLevelPreviews, previewCacheSize, previewDataOf, previewStats } from "./preview-data.js";
 import { levelPreviewOf } from "./ui/level-preview.js";
@@ -103,7 +103,7 @@ const CFG_ALL = new Proxy({}, {
 const SIM_DRAWN = ["buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "textOverflows", "tutorialHint", "homeInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
-  "perf", "disposeCheck", "nameLayout", "slotPictures", "heroRenders"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the name layouts and the lobby's hero pictures too
+  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the name layouts and the lobby's hero pictures too
 
 
 // sim(on): включить/выключить режим симуляции; без аргумента — только узнать. Выключили — 3D строится заново (SPEC-039: из screen.js —
@@ -131,7 +131,7 @@ export function installDebug() {
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
     get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, step: lobby.step(), friends: lobby.friends().length, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
-    onlineFrames, onlineTick, sendOnline: send, nameLayout, get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
+    onlineFrames, onlineTick, sendOnline: send, nameLayout, heroRect: i => heroScreenRect(G.littles[i]), get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
     myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,

@@ -8,7 +8,7 @@ import { EMOJI_ART } from "../art.js";
 import { LOOK } from "../look.js";
 import { canvas, ctx, PHONE, UW } from "../screen.js";
 import { ui } from "../state.js";
-import { heroKey, renderHeroPicture } from "../three/previews.js";
+import { freeHeroTarget, heroKey, renderHeroPicture } from "../three/previews.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
 import { cpx, minPx } from "./layout.js";
@@ -90,7 +90,7 @@ function heroPicture(i, look, pic) {
   const k = canvas.width / UW, cap = Math.min(1, LOOK.HERO_PIC.maxH / Math.max(1, pic.h * k));
   const w = Math.max(1, Math.round(pic.w * k * cap)), h = Math.max(1, Math.round(pic.h * k * cap)), key = heroKey(look);
   const e = pics.get(i);
-  if (e && e.key === key && e.w === w && e.h === h && (e.canvas || performance.now() - e.at < 3000)) return e.canvas;   // (a picture that failed is tried again after 3 s)
+  if (e && e.key === key && e.w === w && e.h === h && (e.canvas || performance.now() - e.at < LOOK.HERO_PIC.retryMs)) return e.canvas;   // (a picture that failed is tried again after retryMs)
   if (budget >= LOOK.HERO_PIC.perFrame) return e ? e.canvas : null;                                                       // over the budget: the old picture stands one more frame
   budget++;
   const cv = renderHeroPicture(look, w, h), renders = (e ? e.renders : 0) + 1;
@@ -101,7 +101,7 @@ function heroPicture(i, look, pic) {
 }
 const dropPic = i => { const e = pics.get(i); if (e && e.canvas) { e.canvas.width = e.canvas.height = 0; } pics.delete(i); };
 /** the room is left (or the lobby is not on screen any more): the pictures go */
-export function freeSlotPics() { [...pics.keys()].forEach(dropPic); }
+export function freeSlotPics() { [...pics.keys()].forEach(dropPic); freeHeroTarget(); }   // (the render target the pictures were drawn through goes too)
 /** what the slots hold now (the tests, __bb.slotPictures, the perf report): the look's key, the size and how many times it was rendered */
 export const slotPictures = () => [...pics.values()].map(e => ({ i: e.i, key: e.key, w: e.w, h: e.h, ready: !!e.canvas, renders: e.renders }));
 export const slotPictureCount = () => pics.size;

@@ -20,7 +20,7 @@ import { moodOf } from "../three/sync.js";
 import { drawArt, drawArt9, drawArtFit, fillT } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
-import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText } from "./text.js";
+import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
@@ -125,11 +125,15 @@ export const nameTagH = () => (LOOK.KID_LOOK.headY + (KID_HEAD_R + LOOK.KID_LOOK
 // SPEC-063 AC 8a: a name over a head is at most LOOK.NAME_TAG.maxW wide (a phone: CSS px); a longer one — two online words — goes on two lines (the first word above the rest) and shrinks only when a word
 // is still too wide, down to the floor of its kind (cat: "main" for a player's own tag, "hint" for the others'; a computer: NAME_TAG.minDesk). Never cut, never over the box.
 export const tagMaxW = () => (PHONE ? cpx(LOOK.NAME_TAG.maxW) : LOOK.NAME_TAG.maxW);
-export const tagFit = (name, size, cat) => nameFit(name, tagMaxW(), size, Math.min(size, PHONE ? minPx(cat) : LOOK.NAME_TAG.minDesk));
-export function nameLabel(name, x, y, size, color, cat) {
-  const b = tagFit(name, size, cat), lh = b.sz * LOOK.NAME_TAG.lineK;
-  b.rows.forEach((r, i) => label(r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
-  if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });
+// `prefix` (the 🏠 of a kid at home) is put in front of the first row: the NAME alone is fitted, in a box narrower by the prefix
+export function tagFit(name, size, cat, prefix = "") {
+  ctx.font = hudFont(size);
+  return nameFit(name, tagMaxW() - (prefix ? scaledW(prefix) : 0), size, Math.min(size, PHONE ? minPx(cat) : LOOK.NAME_TAG.minDesk), "tag");
+}
+export function nameLabel(name, x, y, size, color, cat, prefix = "") {
+  const b = tagFit(name, size, cat, prefix), lh = b.sz * LOOK.NAME_TAG.lineK;
+  b.rows.forEach((r, i) => label(i === 0 ? prefix + r : r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
+  if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: prefix + name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });
   return b;
 }
 export function playerNameTag(l) {
@@ -211,7 +215,7 @@ export function drawMarkers(t) {
         const z = (t * 1.2 + l.id * 0.3) % 1;
         ctx.save(); ctx.globalAlpha = 1 - z; label("z", hd.x + 10 + z * 14, hd.y - 6 - z * 22, fz(12, "hint") + z * 8, "#e0e7ff"); ctx.restore();
         label(fmtTime(Math.max(0, l.restTimer)), hd.x, hd.y + 6, fz(isPlayer ? 14 : 11, "hint"), isPlayer ? P_COLORS[l.id] : "#e5e7eb");
-      } else nameLabel("🏠 " + name, hd.x, hd.y - 6, fz(isPlayer ? 13 : 10, "hint"), "#e5e7eb", "hint");
+      } else nameLabel(name, hd.x, hd.y - 6, fz(isPlayer ? 13 : 10, "hint"), "#e5e7eb", "hint", "🏠 ");
       continue;
     }
     if (l.state === "ok") {

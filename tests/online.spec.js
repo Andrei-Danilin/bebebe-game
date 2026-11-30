@@ -48,6 +48,8 @@ async function click(page, id) {
   await frames(page);
 }
 const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
+// the lobby's Leave button asks "Leave the room?" first (SPEC-063): tap it and answer Yes
+const leaveYes = async page => { await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom"); await page.locator("#leaveRoom button").first().click(); };
 
 // ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
 async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, share = 50, map = null, step = "choosing", onHello = null } = {}) {
@@ -355,8 +357,8 @@ test.describe("the lobby and the messages a client sends", () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(stored).not.toContain("t".repeat(32));
     expect(await online(page).then(o => o.hasToken)).toBe(true);
-    // Leave: the Room is told, the screen goes home, the token is forgotten
-    await tap(page, "online:leave");
+    // Leave (it asks first): the Room is told, the screen goes home, the token is forgotten
+    await leaveYes(page);
     await expect.poll(types).toContain("leave");
     expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, window.__bb.online.hasToken])).toEqual(["home", "idle", false]);
     expect(errors).toEqual([]);
@@ -485,7 +487,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await expect.poll(() => mock.sent.filter(m => m.type === "setName").length).toBe(4);   // (the first one came after the welcome)
     expect(await sentAfter("online:start", "start")).toEqual({ type: "start" });
     // the guest of the same room: none of the owner's controls, the level's card and 'Waiting for … to start…'
-    await tap(page, "online:leave");
+    await leaveYes(page);
     const guestMock = await mockServer(page, { slots, slot: 2, owner: 0 });
     await page.unroute(/127\.0\.0\.1:59999\/ws/);
     await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
@@ -551,7 +553,6 @@ test.describe("the lobby and the messages a client sends", () => {
     const g = await screen(page);
     expect(g.hud.find(h => h.id === "online:sharePct").text).toBe("Coins for friends: 30 %");
     const m = await online(page).then(o => o.map);
-    expect(m.readOnly).toBe(false);
     expect(m.stops.filter(q => q.chosen).map(q => q.n), "the room's pick").toEqual([5]);
     expect(m.stops.filter(q => !q.locked).map(q => q.n), "levels 1..7 are open").toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(m.stops[0].stars, "stars of level 1").toBe(3);
@@ -934,6 +935,97 @@ test.describe("SPEC-063: the room's steps", () => {
     } finally { await context.close(); }
   });
 
+  test("review: another step is another screen — the ring and the pad's focus are put back (B on step 2, then A presses Invite, not a level cell)", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await buttonDrawn(page, "online:changeLevel");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");        // the ring is on the third button of step 2
+    expect(await page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus !== null])).toEqual([true, true]);
+    await page.keyboard.press("Escape");                                         // B: back to step 1 — the ring is gone with the screen it was on
+    await page.waitForFunction(() => window.__bb.online.step === "choosing" && window.__bb.buttonRects.some(r => r.id === "online:invite"));
+    expect(await page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus])).toEqual([false, null]);
+    await page.keyboard.press("Enter");                                          // A: the step's main button
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing", "waiting"]);
+    expect(sentOf(mock, "setLevel"), "no level cell was pressed").toEqual([]);
+  });
+
+  test("review: a setStep lost while the socket is closed is told again after the reconnect", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await buttonDrawn(page, "online:invite");
+    mock.sockets[0].close();
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting");
+    await tap(page, "online:invite");                                            // the owner moves on while the socket is closed: the message cannot go
+    expect(await stepOf(page)).toBe("waiting");
+    expect(sentOf(mock, "setStep"), "nothing could be sent").toEqual([]);
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state, null, { timeout: 15000 });
+    await expect.poll(() => sentOf(mock, "setStep"), { timeout: 10000 }).toEqual([{ type: "setStep", step: "waiting" }]);   // the Room said "choosing" in its first state: the owner tells it his step
+    expect(await stepOf(page), "and he stays where he is").toBe("waiting");
+  });
+
+  test("review: the lobby's Leave button asks too (owner and friend); a friend's Enter without the ring does nothing", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 1, owner: 0 });
+    await buttonDrawn(page, "online:leave");
+    expect((await screen(page)).buttons.filter(b => b.id === "online:leave").length).toBe(1);
+    await page.keyboard.press("Enter");                                          // a friend's waiting screen has no main button
+    await frames(page);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, !!document.getElementById("leaveRoom")]), "Enter leaves nothing").toEqual(["online", "open", false]);
+    expect(sentOf(mock, "leave")).toEqual([]);
+    await tap(page, "online:leave");
+    await page.waitForSelector("#leaveRoom");
+    expect(await page.evaluate(() => window.__bb.online.status), "asked first").toBe("open");
+    await page.keyboard.press("Escape");                                         // No
+    await expect(page.locator("#leaveRoom")).toHaveCount(0);
+    await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom");
+    await page.locator("#leaveRoom button").first().click();                     // Yes
+    await expect.poll(() => sentOf(mock, "leave")).toEqual([{ type: "leave" }]);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status])).toEqual(["home", "idle"]);
+  });
+
+  const enterAgain = async page => { await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "lobby"); };
+  test("review: a card about the room goes with the room — the \"Nobody has joined\" card and the question close when the room is left", async ({ page }) => {
+    await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite"); await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    await page.evaluate(() => { window.__bb.leaveOnline(); });                   // the room is gone (a lost connection, a Remove, the system): its card goes
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    await enterAgain(page);
+    await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom");
+    await page.evaluate(() => { window.__bb.leaveOnline(); });
+    await expect(page.locator("#leaveRoom")).toHaveCount(0);
+  });
+
+  test("review: a kid who becomes the owner (the crown passes) is on the step his friends were shown", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 1, owner: 0, step: "waiting" });
+    await buttonDrawn(page, "online:leave");
+    expect((await screen(page)).buttons.map(b => b.id), "a friend so far").not.toContain("online:start");
+    mock.set({ owner: 1, slots: [BOT, human(5, 7), BOT, BOT, BOT], step: "waiting" });   // the owner left: the crown is his
+    await buttonDrawn(page, "online:changeLevel");
+    expect(await stepOf(page), "the step the room had").toBe("waiting");
+    expect((await screen(page)).buttons.map(b => b.id)).toEqual(expect.arrayContaining(["online:lock", "online:start", "online:changeLevel"]));
+    mock.set({ step: "choosing", owner: 1 });                                      // (the Room's word is not his: he is the owner now, the step is his)
+    await frames(page);
+    expect(await stepOf(page), "an owner's step is his own").toBe("waiting");
+    expect(sentOf(mock, "setStep"), "his step was told back to the Room only after a (re)welcome").toEqual([]);
+  });
+
+  test("review: a player's tag over his head on a phone is measured with its real rows (a two-word name stands taller)", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+    try {
+      await openGame(page, { query: "?phone=1" });
+      await page.evaluate(() => { window.__bb.startGame(1); });
+      await page.evaluate(() => { window.__bb.littles[0].onlineName = "Bot"; });
+      await frames(page);
+      const one = await page.evaluate(() => window.__bb.heroRect(0));
+      await page.evaluate(() => { window.__bb.littles[0].onlineName = "Sparkly Hippopotamus"; });
+      await frames(page);
+      const two = await page.evaluate(() => window.__bb.heroRect(0));
+      const lay = await page.evaluate(() => window.__bb.nameLayout("tag", "Sparkly Hippopotamus"));
+      expect(lay.rows.length).toBe(2);
+      expect(one.y - two.y, "the rect reaches one row higher").toBeGreaterThan(lay.sz * 0.9);
+    } finally { await context.close(); }
+  });
+
   test("AC 8: the texts of the steps in the four languages", async () => {   // (no page: src/i18n.js is shared data, imported in Node)
     const { I18N } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "i18n.js")).href);
     for (const lang of LANGS) {
@@ -959,14 +1051,14 @@ for (const [label, ctxOpts] of [["640×360", PHONE_640], ["667×375", PHONE_CTX]
     test.setTimeout(120_000);
     const context = await browser.newContext(ctxOpts), page = await context.newPage();
     try {
-      await openGame(page, { query: "?phone=1" });
+      await openGame(page, { query: "?phone=1", sim: true });                      // (a sim page: the measures draw nothing)
       await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });   // (the fonts of CI and iPhone are wider than ours)
       for (const lang of LANGS) {
         const bad = await page.evaluate(lang0 => {
           const b = window.__bb, I = b.I18N[lang0], out = [], seen = { rows2: 0, shrunk: 0, n: 0 };
           for (let a = 0; a < 16; a++) for (let n = 0; n < 16; n++) {
             const name = I.onlineName(a, n);
-            const cases = [["slot", name], ["tag", name], ["bot", name], ["toast", I.shareChanged(name, 50)], ["toastWait", I.shareChanged(name, 50)], ["toastLevel", I.shareChanged(name, 50)], ["next", I.nextStarted(name)], ["wait", I.waitOwner(name)], ["wait", I.ownerChoosing(name)]];
+            const cases = [["slot", name], ["tag", name], ["bot", name], ["home", name], ["toast", I.shareChanged(name, 50)], ["toastWait", I.shareChanged(name, 50)], ["toastLevel", I.shareChanged(name, 50)], ["next", I.nextStarted(name)], ["wait", I.waitOwner(name)], ["wait", I.ownerChoosing(name)]];
             for (const [kind, text] of cases) {
               const r = b.nameLayout(kind, text);
               seen.n++;
@@ -1087,13 +1179,25 @@ test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
   });
 
   test("leaving the room frees the pictures", async ({ page }) => {
-    await enterRoom(page, { slots: five(), slot: 1, owner: 0 });
+    const texturesNow = pg => pg.evaluate(() => window.__bb.perf().memory.textures);
+    await mockServer(page, { slots: five(), slot: 1, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    const before = await texturesNow(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
     await page.waitForFunction(() => window.__bb.slotPictures.length === 5, null, { timeout: 30000 });
+    const inLobby = await texturesNow(page);
     expect(await page.evaluate(() => window.__bb.perf().caches.slotPics)).toBe(5);
-    await tap(page, "online:leave");
+    await leaveYes(page);
     await page.waitForFunction(() => window.__bb.mode === "home");
     expect(await pictures(page)).toEqual([]);
     expect(await page.evaluate(() => window.__bb.perf().caches.slotPics)).toBe(0);
+    // the render target the pictures were drawn through is let go too: the renderer holds one texture less than in the lobby, and no more than before it (the cached models' own are the preview cache's)
+    const after = await texturesNow(page);
+    expect(after, "the render target's texture is gone").toBeLessThan(inLobby);
+    expect(after, "nothing the lobby made is left but the preview cache's models").toBeLessThanOrEqual(before + 1);
   });
 
   test("the lobby with five looks holds its memory: five pictures, the preview cache stays under its cap, the renderer's geometries and textures do not grow with the changes", async ({ page }) => {
@@ -1297,7 +1401,7 @@ test.describe("the lobby on a phone, 667×375", () => {
 });
 test.describe("the lobby on the smallest phone, 640×360", () => {
   test.use(PHONE_640);
-  for (const lang of ["en", "ru", "pt"]) {
+  for (const lang of ["en", "es", "ru", "pt"]) {
     test(`everything fits, in ${lang}: the owner's two steps (640)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true); });
     test(`everything fits for a friend, in ${lang} (640)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true, { guest: true }); });
   }
