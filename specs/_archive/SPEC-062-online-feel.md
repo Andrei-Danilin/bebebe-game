@@ -1,6 +1,6 @@
 # SPEC-062 — Online feel: fast legs, late stars and hugs, fair pushes on a 150 ms connection
 
-Status: ready
+Status: done (merged by "Merge SPEC-062", see git log)
 Complexity: M
 Branch: SPEC-062-online-feel
 Decided by:
