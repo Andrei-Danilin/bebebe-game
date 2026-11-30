@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- Coin rain: after beating level 20 of a world, coins fall around each kid for 5 seconds — collect as many as you can (online too, each kid keeps his own; a replay rains half) (SPEC-051).
 - Real sounds for the world tricks and items (a louder splash in the puddles, sprinkler, truck, bell, wave, crunch, kick, bonk, whee, munch, freeze), quiet sounds when a friend joins or leaves the online lobby, and pictures in the game's style instead of emoji on the online screens and the home Online button (SPEC-052).
 - The game and its online rooms now live on Cloudflare: kids in different homes can play together at
   https://play.bebebe-atrapar.workers.dev/, every release goes out in one step (the server first, then the site), the old

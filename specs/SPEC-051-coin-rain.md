@@ -11,6 +11,11 @@ Decided by:
   - **bots don't collect**; every player does (player 2 on the same device, every kid online), and each keeps what he collected himself.
 - Numbers and look: Claude (spec author), checked by the balance report; the kids may change them.
 
+## Notes from the run (the code differs on purpose)
+- `RAIN.RADIUS` is **6.5** walking cells, not 8: tuned by the balance report so the careful autopilot collects 61–79 % of the coins on a first win (target 55–85 %); the radius is measured by walking distance (BFS over the cells a kid can walk), not in a straight line.
+- The countdown 5…1 shows from the first moment and the "Coin rain!" banner sits under it for 1 s (AC 7 read: banner, then countdown). On a phone both are centred under the count plate where the mini-map and the team chips leave room; on a very narrow phone the banner is dropped and only the digit shows.
+- School and Beach have the same count (32 / 16): both have difficulty index 3.
+
 ## Description
 Today, after the last hug on a boss level, Dad becomes kind, walks home, and the win screen opens. After this spec, once he is home, **"Coin rain!"** starts:
 - gold coins fall from the sky around the heroes and bounce;
