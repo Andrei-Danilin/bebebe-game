@@ -114,10 +114,10 @@ function holdProgress(h, pv, fut) {
     }
   }
   if (plainObj(pv.owned)) for (const [k, v] of Object.entries(pv.owned)) {
-    if (!OWN_LISTS[k]) h.ownedKeys[k] = v;
+    if (!Object.hasOwn(OWN_LISTS, k)) h.ownedKeys[k] = v;
     else if (Array.isArray(v)) h.owned[k] = v.filter(id => !OWN_LISTS[k].some(q => q.id === id));
   }
-  if (plainObj(pv.upgrades)) for (const [k, v] of Object.entries(pv.upgrades)) if (!(k in progress.upgrades)) h.upgrades[k] = v;
+  if (plainObj(pv.upgrades)) for (const [k, v] of Object.entries(pv.upgrades)) if (!Object.hasOwn(progress.upgrades, k)) h.upgrades[k] = v;
   if (plainObj(pv.seen)) for (const [k, v] of Object.entries(pv.seen)) if (!SEEN_IDS.includes(k)) h.seen[k] = v;
   if (fut) for (const k of badProgressFields(pv)) h.progress[k] = pv[k];
 }
@@ -232,7 +232,11 @@ async function probe() {
   await backend.remove(SAVE_KEYS.probe);
   return back === t;
 }
-// a stored save → the game (progress cleaned by the core's schema, outfits by id, names, language); never throws
+// SPEC-066 AC 3: a stored save that makes the loader throw is a broken one — the caller takes the corrupt-save path, the game never stops
+function tryUse(s) {
+  try { useSave(s); return true; } catch (e) { return false; }
+}
+// a stored save → the game (progress cleaned by the core's schema, outfits by id, names, language)
 function useSave(s) {
   future = s.version > SAVE_VERSION; futureVersion = s.version;
   held = holdSave(s);
@@ -332,15 +336,15 @@ export async function loadSave() {
   let dirty = true;
   // no bebebe-save yet: the one migration (or a first launch: nothing stored at all — SPEC-032 AC 13)
   if (stored === null) migrateOld(old, true, OLD_KEYS.every(k => old[k] === null));
-  else if (validSave(s)) {
-    useSave(s); lastText = stored;
+  else if (validSave(s) && tryUse(s)) {
+    lastText = stored;
     dirty = mergeStale(old);
     rotateSession(raw[SAVE_KEYS.session], stored);
   } else {
     // AC 4: broken — kept unchanged before anything is written, then the newest valid copy (no gifts after a failed load)
     if (raw[SAVE_KEYS.broken] === null) write(SAVE_KEYS.broken, stored);
-    const copy = validCopies(raw)[0];
-    if (copy) { useSave(copy.save); mergeStale(old); saveInfo.recovered = copy.name; noteDue("saveRecovered"); }
+    const copy = validCopies(raw).find(c => tryUse(c.save));
+    if (copy) { mergeStale(old); saveInfo.recovered = copy.name; noteDue("saveRecovered"); }
     else if (OLD_KEYS.some(k => old[k] !== null)) { migrateOld(old, false); saveInfo.recovered = "old"; noteDue("saveRecovered"); }
     else { migrateOld(old, false); saveInfo.recovered = "fresh"; noteDue("freshStart"); }
   }
@@ -425,9 +429,10 @@ async function copySave(name) {
 function replaceWith(s) {
   const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
   loading = true;
-  useSave(s);
-  loading = false;
-  migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
+  try { useSave(s); } finally {              // SPEC-066 AC 2: whatever the loader does, saving is not left switched off
+    loading = false;
+    migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
+  }
 }
 // a grown-up restored or reset: the broken copy is no longer needed
 const clearBroken = () => remove(SAVE_KEYS.broken);
