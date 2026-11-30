@@ -26,8 +26,17 @@ const HEADERS = "_headers";
 // sprites are cached by their own ?v= hashes, so they are not listed.
 const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"];
 // SPEC-053 AC 8: the shell document ("/" and "/index.html") also carries the Content Security Policy — the same text as its meta tag (scripts/csp.js; written by npm run precache, read back from index.html, never retyped here)
+// The header policy is the meta policy WITHOUT localhost (the live site must never reach a local server) plus frame-ancestors (scripts/csp.js headerPolicy). Cloudflare combines the headers of every block a path
+// matches (a header name in two blocks becomes one comma-joined value; the browser enforces each policy of it), so "/" and "/index.html" carry the full policy and the `/*` block (all paths: /v1-2d/, the worker, the
+// manifest) the small base one (object-src, base-uri, frame-ancestors); the full one repeats those three, so the combination is exactly the full one. X-Frame-Options is only in `/*` (twice it would read "DENY, DENY").
 const CSP_PATHS = ["/", "/index.html"];
-const headersFile = (csp = "") => NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`).join("\n");
+const ALL = "/*";
+const headersFile = (meta = "") => {
+  const csp = meta ? require("./csp").headerPolicy(meta) : "";
+  const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
+  if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+  return blocks.join("\n");
+};
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
 // where the site may be written (it is emptied first): _site/, a missing or empty folder, or an earlier build outside the repo
 function checkOut(out) {

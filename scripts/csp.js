@@ -7,7 +7,11 @@
 //   connect-src 'self' + every online server of CFG.ONLINE.SERVERS (src/core/deploy.js): its wss:// base (the room socket) and the https:// one of the same host (/health, /rooms) — so a new server
 //                                 added to DEPLOY is allowed by the next precache, and nothing else can be contacted by the page
 //   img-src 'self', media-src 'self' data: (the empty wav that unlocks the audio elements, music.js), font-src / worker-src / manifest-src 'self', object-src 'none', base-uri and form-action 'self'.
-// `frame-ancestors`, `report-uri` and `sandbox` are ignored in a meta tag, so they are left out: the two copies are the same text (tests/csp.spec.js compares them).
+// `frame-ancestors`, `report-uri` and `sandbox` are ignored in a meta tag, so the meta tag leaves them out.
+// WHY LOCAL IS META-ONLY (Andrei, 2026-11-30): the META policy keeps ws://localhost:8787 and http://localhost:8787 (the `local` server of CFG.ONLINE.SERVERS), because the dev server (`npm run serve`) sends no
+// `_headers`, so there the meta tag is the only policy and `?server=local` must work. The HEADER policy (`headerPolicy`, written into `_headers` by the site build) drops every local source and adds
+// `frame-ancestors 'none'`. The browser enforces both at once (a page under two policies must pass both), so the LIVE site, which has both, can never reach localhost; a dev page has only the meta.
+// SPEC-054: the app has no headers, so the app build must strip localhost from the meta policy (it is the only one there).
 // Node built-ins only (precache runs in the core CI job without npm ci); deploy.js is an ES module, read through a short child process so precache stays synchronous.
 const crypto = require("crypto");
 const path = require("path");
@@ -73,6 +77,24 @@ function policy(html, servers = deployServers()) {
   return dirs.map(([k, v]) => `${k} ${v.join(" ")}`).join("; ");
 }
 
+/** is this connect-src source a local one (the dev server of `?server=local`) */
+const isLocalSource = src => { try { const h = new URL(src.replace(/^ws/, "http")).hostname; return h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch { return false; } };
+
+/**
+ * The policy of the `_headers` file, made from the meta policy: the same text without the local sources of connect-src, plus `frame-ancestors 'none'` (the one directive a meta tag cannot carry).
+ * @param {string} meta
+ */
+function headerPolicy(meta) {
+  const dirs = meta.split("; ").map(d => {
+    const [name, ...vals] = d.split(" ");
+    return name === "connect-src" ? [name, ...vals.filter(v => !isLocalSource(v))].join(" ") : d;
+  });
+  return [...dirs, "frame-ancestors 'none'"].join("; ");
+}
+
+/** the policy of the `/*` block of `_headers` (every path, so /v1-2d/ and the worker too): no plugin, no <base> hijack, no framing. It is combined with the shell's full policy, never in its place */
+const baseHeaderPolicy = () => "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
+
 const metaTag = p => `<meta http-equiv="Content-Security-Policy" content="${p}">`;
 
 /** index.html with the CSP meta for its own inline scripts (replaces the old one, else goes right after <meta charset>, before any script) */
@@ -88,4 +110,4 @@ function writeMeta(html, servers) {
 /** the policy an index.html carries in its meta tag (null when it has none) */
 const metaPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html); return m ? m[1] : null; };
 
-module.exports = { policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
+module.exports = { headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };

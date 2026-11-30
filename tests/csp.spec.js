@@ -1,6 +1,6 @@
 // SPEC-053 AC 8: the site's Content Security Policy. The policy is generated (scripts/csp.js: `npm run precache` writes the meta tag of index.html, the site build writes the same text into `_headers`),
 // so these tests check what must stay true, not a copy of the text:
-//   - the meta tag and the `_headers` policy are the same string; every inline script and the inline style have their hash; every server of CFG.ONLINE.SERVERS (the page's own CFG) is in connect-src as wss:// and https://;
+//   - the `_headers` policy is the meta policy without the local sources (the dev server has no _headers; the live site must never reach localhost) plus frame-ancestors; a `/*` block adds the base policy and X-Frame-Options; every inline script and the inline style have their hash; every server of CFG.ONLINE.SERVERS (the page's own CFG) is in connect-src as wss:// and https://;
 //     nothing allows eval, inline script or another host;
 //   - the page really runs under the policy: the game starts, a level is played, the menus, the grown-ups gate and page, the online screen (a mock of the live server) show no
 //     `securitypolicyviolation` event and no CSP message in the console — and the policy is active (a request to another host IS refused), so "no violation" is not a vacuous truth.
@@ -11,7 +11,10 @@ const os = require("os");
 const path = require("path");
 const { openGame, step, frames, ROOT } = require("./helpers");
 const { buildSite } = require("../scripts/site");
-const { metaPolicy } = require("../scripts/csp");
+const { metaPolicy, headerPolicy } = require("../scripts/csp");
+const { execFileSync } = require("child_process");
+// CFG.ONLINE.SERVERS by name, read from src/core/deploy.js (an ES module: through a short Node child, as scripts/csp.js does)
+const deployServersByName = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `import { DEPLOY } from ${JSON.stringify(require("url").pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href)}; console.log(JSON.stringify(DEPLOY.ONLINE.SERVERS));`], { encoding: "utf8" }));
 
 // the config bypasses the policy for the other tests (their mock servers are other hosts); here it is enforced
 test.use({ bypassCSP: false });
@@ -21,17 +24,45 @@ const META = metaPolicy(INDEX);
 const sha = text => `'sha256-${crypto.createHash("sha256").update(text).digest("base64")}'`;
 const directive = (policy, name) => (policy.split("; ").find(d => d.startsWith(name + " ")) || "").split(" ").slice(1);
 
-test("the meta policy is the _headers policy (for / and /index.html only); every inline script and style has its hash; no eval, no inline script, no other host", { tag: "@fast" }, () => {
+test("the _headers policy is the meta policy minus the local sources plus frame-ancestors (for / and /index.html); /* carries the base policy and X-Frame-Options; localhost is meta-only", { tag: "@fast" }, () => {
   expect(META, "index.html carries the policy").toBeTruthy();
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-csp-"));
   try {
     buildSite({ out });
     const headers = fs.readFileSync(path.join(out, "_headers"), "utf8").replace(/\r\n/g, "\n");
     const blocks = headers.split("\n\n").map(b => b.trim().split("\n"));
+    const line = (b, name) => (b.find(l => l.trim().startsWith(name + ":")) || "").trim().slice(name.length + 1).trim();
     const withCsp = blocks.filter(b => b.some(l => l.trim().startsWith("Content-Security-Policy:")));
-    expect(withCsp.map(b => b[0]), "the shell document only: the worker, version.txt and the manifest keep just Cache-Control").toEqual(["/", "/index.html"]);
-    for (const b of withCsp) expect(b.find(l => l.trim().startsWith("Content-Security-Policy:")).trim().slice("Content-Security-Policy:".length).trim(), `${b[0]}: the same text as the meta tag`).toBe(META);
-    expect(blocks.find(b => b[0] === "/sw.js"), "no policy on the worker").toEqual(["/sw.js", "  Cache-Control: no-cache"]);
+    expect(withCsp.map(b => b[0]), "the shell document and the all-paths block; the worker, version.txt and the manifest keep just Cache-Control (+ the /* block's)").toEqual(["/", "/index.html", "/*"]);
+    const want = headerPolicy(META);
+    for (const b of withCsp.filter(b => b[0] !== "/*")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus localhost plus frame-ancestors`).toBe(want);
+    // the header policy, by hand: the meta text without the local sources of connect-src, and frame-ancestors 'none' at the end
+    const metaDirs = META.split("; "), headDirs = want.split("; ");
+    expect(headDirs.at(-1)).toBe("frame-ancestors 'none'");
+    expect(headDirs.slice(0, -1).map(d => d.split(" ")[0]), "the same directives in the same order").toEqual(metaDirs.map(d => d.split(" ")[0]));
+    for (let i = 0; i < metaDirs.length; i++) {
+      const [name, ...vals] = metaDirs[i].split(" ");
+      const kept = name === "connect-src" ? vals.filter(v => !/\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(v)) : vals;
+      expect(headDirs[i], name).toBe([name, ...kept].join(" "));
+    }
+    // localhost: in the META policy (the dev server has no _headers), in no header at all
+    expect(META, "the meta policy lets the dev page reach the local server").toMatch(/ws:\/\/localhost:8787 http:\/\/localhost:8787/);
+    expect(headers, "no localhost and no 127.0.0.1 in the site's headers").not.toMatch(/localhost|127\.0\.0\.1|\[::1\]/);
+    // the all-paths block: the base policy (a subset of the full one) and X-Frame-Options, once
+    const all = blocks.find(b => b[0] === "/*");
+    expect(line(all, "Content-Security-Policy")).toBe("object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+    expect(line(all, "X-Frame-Options")).toBe("DENY");
+    expect(headers.match(/X-Frame-Options/g), "once: two blocks would be joined into 'DENY, DENY'").toHaveLength(1);
+    for (const d of line(all, "Content-Security-Policy").split("; ")) expect(want.split("; "), "the full policy repeats the base one: the combination of the two is the full policy").toContain(d);
+    expect(blocks.find(b => b[0] === "/sw.js"), "no policy of its own on the worker").toEqual(["/sw.js", "  Cache-Control: no-cache"]);
+    // every server of CFG.ONLINE.SERVERS except the local one is in both policies, as wss:// and https://
+    for (const [name, s] of Object.entries(deployServersByName())) {
+      for (const src of [s, s.replace(/^ws/, "http")]) {
+        expect(directive(META, "connect-src"), `${name} ${src}: in the meta policy`).toContain(src);
+        if (name === "local") expect(directive(want, "connect-src"), `${name} ${src}: not in the header policy`).not.toContain(src);
+        else expect(directive(want, "connect-src"), `${name} ${src}: in the header policy`).toContain(src);
+      }
+    }
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 
   // hashes of the inline parts as the browser sees them (the text between the tags)
@@ -50,7 +81,7 @@ test("the meta policy is the _headers policy (for / and /index.html only); every
   expect(directive(META, "object-src")).toEqual(["'none'"]);
   expect(directive(META, "base-uri")).toEqual(["'self'"]);
   expect(directive(META, "form-action")).toEqual(["'self'"]);
-  expect(META, "frame-ancestors and sandbox do nothing in a meta tag: the two copies stay the same text").not.toMatch(/frame-ancestors|sandbox|report-uri/);
+  expect(META, "frame-ancestors and sandbox do nothing in a meta tag: only the header policy has frame-ancestors").not.toMatch(/frame-ancestors|sandbox|report-uri/);
 });
 
 test("connect-src is the game's own origin and exactly the online servers of CFG.ONLINE.SERVERS (the socket and the https side of each)", { tag: "@fast" }, async ({ page }) => {
