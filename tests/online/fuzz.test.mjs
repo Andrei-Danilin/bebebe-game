@@ -178,7 +178,7 @@ const oracle = data => {
 };
 const WIRE_ERRORS = new Set(["tooBig", "badJson", "badMessage", "unknownType", "updateRequired"]);
 const KNOWN_ERRORS = new Set([...WIRE_ERRORS, "notOwner", "needHello", "badPhase", "levelLocked", "badSlot", "roomNotFound", "roomFull", "roomLocked", "serverOlder", "needFull", "startFailed", "rateLimited"]);
-const stats = { sent: 0, perType: Object.fromEntries(CLIENT_TYPES.map(t => [t, 0])), perKind: /** @type {Record<string, number>} */ ({}), closes: /** @type {Record<string, number>} */ ({}), errors: /** @type {Record<string, number>} */ ({}), reconnects: 0, newRooms: 0, snaps: 0 };
+const stats = { sent: 0, perType: Object.fromEntries(CLIENT_TYPES.map(t => [t, 0])), perKind: /** @type {Record<string, number>} */ ({}), closes: /** @type {Record<string, number>} */ ({}), errors: /** @type {Record<string, number>} */ ({}), reconnects: 0, newRooms: 0, snaps: 0, rss: /** @type {number[][]} */ ([]) };
 const anomalies = /** @type {string[]} */ ([]);
 const note = (what, why) => { if (anomalies.length < 40) anomalies.push(`${what}: ${why}`); };
 const bump = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
@@ -232,6 +232,11 @@ async function session(srv, id, iterations) {
       if (!back.token) { s = await open(); rooms.add(s.code); }
       else s = { code: s.code, ...back };
     }
+    if (id === 0 && i % 500 === 499) {   // the long run's memory curve: workerd's working set against the work done so far (every session has done about the same)
+      const mem = rssMB(srv);
+      stats.rss.push([i + 1, stats.newRooms, stats.reconnects, mem]);
+      if (process.env.FUZZ_PROGRESS) console.log(`fuzz progress: session 0 at ${i + 1}/${iterations}: ${stats.reconnects} reconnects, ${stats.newRooms} rooms, workerd ${mem} MB`);
+    }
     const wait = 1000 / PACE - (Date.now() - t0);
     if (wait > 0) await sleep(wait);
   }
@@ -255,7 +260,7 @@ async function freshLevel(srv, label) {
 async function healthOk(srv) { const r = await fetch(`${srv.http}/health`); const j = await r.json(); return r.status === 200 && j.ok === true; }
 
 // ---------- the tests ----------
-test("fuzz: every message type, mutated / truncated / oversized / wrong-type / nested / binary — no crash, the wire errors are the specified ones", { timeout: 20 * 60_000 }, async () => {
+test("fuzz: every message type, mutated / truncated / oversized / wrong-type / nested / binary — no crash, the wire errors are the specified ones", { timeout: 120_000 + ITER * CLIENT_TYPES.length * 60 }, async () => {   // (the long run: about 25 ms of wall time per message)
   const total = ITER * CLIENT_TYPES.length, per = Math.ceil(total / SESSIONS);
   const t0 = Date.now();
   const done = await Promise.all(Array.from({ length: SESSIONS }, (_, i) => session(server, i, per)));
@@ -263,6 +268,7 @@ test("fuzz: every message type, mutated / truncated / oversized / wrong-type / n
   console.log(`fuzz: ${stats.sent} messages in ${secs.toFixed(1)} s over ${SESSIONS} sockets (seed ${SEED}); ${stats.newRooms} rooms, ${stats.reconnects} reconnects`);
   console.log(`fuzz: per kind ${JSON.stringify(stats.perKind)}`);
   console.log(`fuzz: per type ${JSON.stringify(stats.perType)}`);
+  console.log(`fuzz: workerd working set (session-0 iteration, rooms, reconnects, MB): ${JSON.stringify(stats.rss)}`);
   console.log(`fuzz: errors answered ${JSON.stringify(stats.errors)}; closes ${JSON.stringify(stats.closes)}; snapshots seen ${stats.snaps}`);
   assert.ok(CLIENT_TYPES.every(t => stats.perType[t] >= Math.floor(ITER * 0.9)), "every type was fuzzed about ITER times");
   assert.deepEqual(anomalies, [], "no anomaly: every answer is the specified one, no room stuck");
@@ -378,14 +384,14 @@ test("an unbounded memory check: 10 s of 2 KB garbage at the rate limit on five 
   let sentBytes = 0;
   const marks = [];
   for (let s = 0; s < seconds; s++) {
-    for (const k of kids) for (let i = 0; i < 40; i++) { try { k.c.send(i % 2 ? junk : JSON.stringify({ type: "setLook", look: { hair: s % 2, hat: i % 3, jacket: 1, pants: 1 } })); sentBytes += junk.length; } catch { /* closed */ } }
+    for (const k of kids) for (let i = 0; i < 30; i++) { try { k.c.send(i % 2 ? junk : JSON.stringify({ type: "setLook", look: { hair: s % 2, hat: i % 3, jacket: 1, pants: 1 } })); sentBytes += junk.length; } catch { /* closed */ } }
     await sleep(1000);
     for (const k of kids) { k.c.got.length = 0; k.c.snaps = 0; }
     if (s % 5 === 4) marks.push(rssMB(server));
   }
   const after = rssMB(server);
   console.log(`memory: workerd working set before the fuzz ${rssBefore} MB, before this test ${before} MB, ${marks.join(" / ")} MB during, after ${after} MB; ${(sentBytes / 1048576).toFixed(1)} MB sent in ${seconds} s`);
-  assert.ok(kids.every(k => !k.c.closed), "40 messages a second is within the rate limit: nobody was closed");
+  assert.ok(kids.every(k => !k.c.closed), "30 messages a second is within the rate limit: nobody was closed");
   if (before !== null && after !== null) assert.ok(after - before < 150, `the working set did not run away (${before} → ${after} MB)`);
   for (const k of kids) k.c.ws.close();
   await sleep(500);

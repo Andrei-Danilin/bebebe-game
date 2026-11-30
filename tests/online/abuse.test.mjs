@@ -13,16 +13,17 @@ import { OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, randomCode, validCode } from "../../online/src/limits.js";
 import { HELLO, connect, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
-let main, fast, dropper, enforced;
+let main, fast, dropper, enforced, idler;
 before(async () => {
-  [main, fast, dropper, enforced] = await Promise.all([
+  [main, fast, dropper, enforced, idler] = await Promise.all([
     startServer(),
     startServer({ vars: { TEST_REJOIN_TIME: "3", TEST_HELLO_TIMEOUT: "2" } }),                  // a dropped kid's slot waits 3 s; a socket with no hello goes after 2 s
     startServer({ vars: { TEST_REJOIN_TIME: "6", TEST_QUICK_DROP: "5", TEST_HELLO_TIMEOUT: "2" } }),   // the shipped QUICK_DROP (5 s) and a REJOIN_TIME of 6 s to measure the hold
-    startServer({ vars: { TEST_ENFORCE: "1" } })                                                  // the Full game rules on (the shipped value is off in the beta)
+    startServer({ vars: { TEST_ENFORCE: "1" } }),                                                 // the Full game rules on (the shipped value is off in the beta)
+    startServer({ vars: { TEST_IDLE_TTL: "3", TEST_EMPTY_TTL: "3" } })                            // a lobby with no action closes after 3 s (shipped: 900 s); an empty room after 3 s (shipped: 120 s)
   ]);
 }, { timeout: 180_000 });
-after(async () => { await Promise.all([main, fast, dropper, enforced].map(s => s?.stop())); });
+after(async () => { await Promise.all([main, fast, dropper, enforced, idler].map(s => s?.stop())); });
 
 let ipN = 0;
 const ip = () => `10.58.${(ipN >> 8) & 255}.${ipN++ & 255}`;
@@ -331,4 +332,27 @@ test("KNOWN LIMIT (until SPEC-055): the entitlement in hello and in POST /rooms 
   assert.ok(!/entitlement|full_game/.test(enforced.logs().split("\n").filter(l => l.includes('"ev"')).join("\n")), "and none in a log line");
   host.c.close(); guest.c.close();
   // the host drops and the guest with a forged claim inherits the room: the same trust, no more
+});
+
+// ---------- 6. a room that is never allowed to end ----------
+test("KNOWN LIMIT (the review's HIGH candidate, to be triaged): the idle close is for the lobby only — a room whose level is running is never closed while a socket stays open, and the step loop keeps running; a lobby that is idle is closed", async () => {
+  // control: an idle lobby is closed after IDLE_ROOM_TTL (3 s on this server)
+  const lobby = await room(idler);
+  const quiet = await J(idler, lobby);
+  const closed = await quiet.c.recv("error", 9000);
+  assert.equal(closed.code, "roomClosed", "an idle lobby is closed by the TTL");
+  // a level that nobody wins: the owner starts it and stands still
+  const code = await room(idler);
+  const a = await J(idler, code);
+  a.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 3, won: 3, stars: "21" } } });
+  a.c.send({ type: "start" });
+  const first = await until(a.c, "snapshot", () => true);
+  const t0 = Date.now();
+  await sleep(9000);                                                  // three times the idle TTL
+  const last = await until(a.c, "snapshot", m => m.tick > first.tick + 300);
+  const state = a.c.inbox.filter(m => m.type === "roomState").at(-1);
+  assert.ok(!state || state.phase === "play", "still playing");
+  assert.ok(a.c.ws.readyState === 1, "the room never closed");
+  console.log(`endless level: after ${((Date.now() - t0) / 1000).toFixed(0)} s (3x the idle TTL) the room is still in play, tick ${first.tick} → ${last.tick}; the step loop (60 steps/s) and the snapshots (20/s) run for as long as one socket is open: shipped IDLE_ROOM_TTL ${CFG.ONLINE.IDLE_ROOM_TTL} s applies to the lobby only (room.js alarm: L.phase !== "play")`);
+  a.c.close();
 });
