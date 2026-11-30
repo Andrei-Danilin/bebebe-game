@@ -92,7 +92,7 @@ async function measure(o) {
   }
   loop.disable();
   const endedAt = new Date().toISOString(), played = (performance.now() - p0) / 1000;
-  const lost = stats.errors.slice(errors0).filter(e => /closed$/.test(e)).length;
+  const lost = stats.errors.slice(errors0).filter(e => /client \d+: closed/.test(e)).length;
   const tickRates = all.filter(c => c.tickFirst && c.tickLast && c.tickLast.at - c.tickFirst.at > 2000).map(c => (c.tickLast.tick - c.tickFirst.tick) / ((c.tickLast.at - c.tickFirst.at) / 1000));
   for (const c of all) c.stop();
   await sleep(150);

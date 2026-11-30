@@ -236,6 +236,10 @@ async function putOldSave(page, keys) {
 // SPEC-025 phase 2: the stored save (bebebe-save, parsed) after the pending writes
 const storedSave = page => page.evaluate(() => { window.__bb.save.flush(); return JSON.parse(localStorage.getItem("bebebe-save")); });
 
+// SPEC-066: a parents' code (BB1.<base64url of the JSON>.<checksum>) of a JSON text or an object, with a VALID checksum (the checksum is FNV: anyone can make it) — for #move= and readCode
+const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+const codeOf = obj => { const json = typeof obj === "string" ? obj : JSON.stringify(obj); return `BB1.${Buffer.from(json, "utf8").toString("base64url")}.${fnv(json)}`; };
+
 // SPEC-018: puts a shared game page back to the state of a freshly opened one: localStorage as openGame leaves it
 // (only the language), English, fresh progress and names, no gamepad stubs, an empty level cache, Park 1 on the home screen,
 // the gameplay randomness seeded from the test's title (SPEC-011 AC 8d) and the autopilot off (SPEC-008), the skin picker back to the default looks (SPEC-009),
@@ -310,4 +314,6 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
     Object.assign(b.littles[0], { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: spot.x - 34, y: spot.y });
   }, [world, players, replay, level]);
 }
-module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+// SPEC-066: a JSON text of n nested arrays (a value as deep as the hostile saves make it)
+const deep = n => "[".repeat(n) + "]".repeat(n);
+module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

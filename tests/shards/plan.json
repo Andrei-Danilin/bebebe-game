@@ -2,47 +2,44 @@
  "shards": 10,
  "entries": [
   [
+   ["balance.spec.js"],
+   ["bosses.spec.js"],
+   ["lifecycle.spec.js"],
    ["offline.spec.js"],
    ["perf.spec.js"],
-   ["quality.spec.js"],
-   ["site.spec.js"],
-   ["worlds.spec.js"]
-  ],
-  [
-   ["back.spec.js"],
-   ["balance.spec.js"],
-   ["entitlement.spec.js"],
-   ["lifecycle.spec.js"],
-   ["phone.spec.js"],
-   ["wardrobe.spec.js"]
+   ["quality.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
-   ["grownups.spec.js"],
-   ["menus.spec.js"],
-   ["rain.spec.js"],
-   ["saves.spec.js"]
-  ],
-  [
-   ["env.spec.js"],
-   ["errors.spec.js"],
-   ["houses.spec.js"],
-   ["look3d.spec.js"],
-   ["music-resilience.spec.js"],
-   ["names.spec.js"]
-  ],
-  [
-   ["bosses.spec.js"],
-   ["i18n.spec.js"],
-   ["input-safety.spec.js"],
+   ["back.spec.js"],
+   ["invariants.spec.js"],
    ["modules.spec.js"],
-   ["smoke.spec.js"],
-   ["switches.spec.js"]
+   ["phone.spec.js"],
+   ["rain.spec.js"]
   ],
   [
    ["csp.spec.js"],
+   ["grownups.spec.js"],
    ["input-surfaces.spec.js"],
+   ["menus.spec.js"],
+   ["online-feel.spec.js"]
+  ],
+  [
+   ["houses.spec.js"],
    ["levels.spec.js"],
+   ["look3d.spec.js"],
+   ["music-resilience.spec.js"],
+   ["sw-hardening.spec.js"]
+  ],
+  [
+   ["fixedstep.spec.js"],
+   ["i18n.spec.js"],
+   ["input-safety.spec.js"],
+   ["names.spec.js"],
+   ["smoke.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -93,7 +90,10 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["tip.spec.js"]
+   ["saves.spec.js"],
+   ["site.spec.js"],
+   ["tip.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["economy.spec.js"],
@@ -152,11 +152,12 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
-   ["storyfit.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["tooling.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
    ["assets.spec.js"],
+   ["errors.spec.js"],
    ["noflash.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -201,22 +202,21 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["story.spec.js"],
-   ["worlditems.spec.js"]
+   ["story.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["fixedstep.spec.js"],
+   ["env.spec.js"],
    ["gameplay.spec.js"],
-   ["invariants.spec.js"],
    ["move.spec.js"],
-   ["tricks.spec.js"]
+   ["switches.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["audio.spec.js"],
-   ["online-feel.spec.js"],
+   ["entitlement.spec.js"],
    ["pwa.spec.js"],
-   ["tooling.spec.js"],
+   ["storyfit.spec.js"],
    ["tutorial.spec.js"]
   ]
  ]

@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { CFG } from "../../src/core/config.js";
 import { CLIENT_TYPES, OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
-import { HELLO, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
+import { HELLO, logged, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
 
 const ITER = Math.max(1, Number(process.env.FUZZ_ITER ?? 25));
 const SEED = Number(process.env.FUZZ_SEED ?? 20261201);
@@ -380,7 +380,7 @@ test("sockets that never say hello are closed after HELLO_TIMEOUT; a hello flood
   console.log(`hello timeout (test server: 3 s; shipped ${CFG.ONLINE.HELLO_TIMEOUT} s): 12 silent sockets all told badMessage after ${took.toFixed(1)} s`);
   assert.ok(silent.every(c => c.got.some(m => m.type === "error" && m.code === "badMessage")), "every one is told badMessage (the close handshake of a hibernating socket can be slow in wrangler: review-lobby.test.mjs)");
   assert.ok(took < 8, "within about HELLO_TIMEOUT");
-  assert.match(server.logs(), /"ev":"hello_timeout"/);
+  assert.match(await logged(server, /"ev":"hello_timeout"/), /"ev":"hello_timeout"/);
   // a flood of hellos at once: five slots, the rest roomFull
   const sockets = await Promise.all(Array.from({ length: 12 }, async () => { const c = raw(server, code, freshIp()); await c.opened; jsonSend(c, HELLO); return c; }));
   await Promise.all(sockets.map(c => c.until(x => x.got.some(m => m.type === "welcome" || m.type === "error"), 6000)));

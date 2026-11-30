@@ -14,7 +14,7 @@ import { earlyQuality, initQuality, qualityFrame } from "./adaptive.js";
 import { artGate, artKeep, artSweep, initArt, mapBgArt } from "./art.js";
 import { cadence, newCadence } from "./cadence.js";
 import { installDebug } from "./debug.js";
-import { adoptErrorLog, cardOpen, failStart, initErrors, reportError } from "./errors.js";
+import { adoptErrorLog, cardOpen, failStart, initErrors, logError, reportError } from "./errors.js";
 import { mapTick, openScene, redress, resetWorld, seedRandom, syncStock } from "./flow.js";
 import { drainEvents, runFrame, viewTick } from "./fx.js";
 import { audioTick } from "./sound.js";
@@ -54,7 +54,7 @@ import { initTextMemo } from "./ui/measure.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
-  setPorts({ redress, queueSave, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
+  setPorts({ redress, queueSave, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
   initErrors();
   // SPEC-045: ?full=0|1 (debug)

@@ -8,7 +8,9 @@ import { startServer } from "./harness.mjs";
 
 const { loadTest, parseArgs, addresses, paceFor } = createRequire(import.meta.url)("../../scripts/load.js");
 let server;
-before(async () => { server = await startServer({ vars: { TEST_CATCHUP: "1" } }); }, { timeout: 120_000 });
+// TEST_MSG_RATE: this file measures the server's throughput, not its message limit (server.test.mjs and fuzz.test.mjs do). A kid sends ~33 messages a second against a limit of 60 in a fixed one-second
+// window, so a stall of the test machine (a Room that catches up, a starved runner) that delivers a second of them at once is the likely reason all four sockets of the tiny run were closed on CI (run 46522612529; the failure message now carries the close code)
+before(async () => { server = await startServer({ vars: { TEST_CATCHUP: "1", TEST_MSG_RATE: String(CFG.ONLINE.MAX_MSG_RATE * 10) } }); }, { timeout: 120_000 });
 after(async () => { await server?.stop(); });
 
 test("the options: --url --rooms --players --minutes / --seconds --out --pace-ms --spread-ips; a wrong one is refused", async () => {
@@ -37,7 +39,7 @@ test("the pace keeps one machine under the per-IP limits of a real server: 5 kid
 test("a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, snapshots flow at about SNAP_HZ, gaps and pings are measured, the server's counts agree", async () => {
   const lines = [];
   const s = await loadTest({ url: server.ws, rooms: 2, players: 2, seconds: 6, spreadIps: true, pingMs: 400, log: m => lines.push(m) });
-  assert.deepEqual([s.rooms.made, s.kids.joined, s.joinFailures, s.errorCount], [2, 4, 0, 0], JSON.stringify(s.errors));
+  assert.deepEqual([s.rooms.made, s.kids.joined, s.joinFailures, s.errorCount], [2, 4, 0, 0], `${JSON.stringify(s.errors)} ${server.logs().split("\n").filter(l => /msg_rate_close/.test(l)).length} rate closes in the server log`);
   assert.deepEqual(s.errors, []);
   assert.match(s.startedAt, /^\d{4}-\d\d-\d\dT/);
   assert.ok(Date.parse(s.endedAt) - Date.parse(s.startedAt) >= 5500, "the play window is the one measured");

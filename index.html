@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-M0kWooV5tXSclLjN6axZKNFFYHZ8ygURKWf7s61uiDo=' 'sha256-R6c/ss+KJY9XUj+L6GQA2HN4l/OVHfGg+W7sw4PkemA='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WSPR7pQYN1vfRG8vXcnz2L8/hKeKAVzBmFHJ02FEH4Y=' 'sha256-UhU1aGwadLBrQABud/+hJtH2O6smGGFDqCXFIAHGzAc='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="14a41b5fb3">
+<meta name="src-hash" content="03b8932e43">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -70,8 +70,10 @@
   window.__bbBoot = (() => {
     let l = null;
     try { l = (JSON.parse(localStorage.getItem("bebebe-save")) || {}).lang; } catch (e) { /* no save */ }
-    try { if (!BOOT_TEXT[l]) l = localStorage.getItem("bebebe-lang"); } catch (e) { /* no storage */ }
-    if (!BOOT_TEXT[l]) l = (navigator.languages || [navigator.language]).map(x => String(x).slice(0, 2).toLowerCase()).find(x => BOOT_TEXT[x]) || "en";
+    // SPEC-066 AC 4: a stored language is only a key ("constructor" is no language, a non-string none); no Object.hasOwn: old engines lack it
+    const known = x => typeof x === "string" && Object.prototype.hasOwnProperty.call(BOOT_TEXT, x);
+    try { if (!known(l)) l = localStorage.getItem("bebebe-lang"); } catch (e) { /* no storage */ }
+    if (!known(l)) l = (navigator.languages || [navigator.language]).map(x => String(x).slice(0, 2).toLowerCase()).find(known) || "en";
     const [noWebGL, startFailed, tryAgain, needsInternet, fileNotice] = BOOT_TEXT[l], TEXT = { noWebGL, startFailed, needsInternet };
     const B = { lang: l, failed: null, early: [], onError: null, tryAgain };
     const add = (el, tag, id, text) => { const e = el.appendChild(document.createElement(tag)); e.id = id; e.textContent = text; return e; };
@@ -118,13 +120,13 @@
   "./src/client/devices.js": "./src/client/devices.js?v=bd7db9213b",
   "./src/client/entitlement.js": "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js": "./src/client/errors.js?v=34c742c0e4",
-  "./src/client/flow.js": "./src/client/flow.js?v=0075b02e10",
+  "./src/client/flow.js": "./src/client/flow.js?v=b9fc00f0bb",
   "./src/client/fx.js": "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js": "./src/client/input.js?v=d81888c0ed",
   "./src/client/lifecycle.js": "./src/client/lifecycle.js?v=3c926453bb",
   "./src/client/look.js": "./src/client/look.js?v=b8948ffee8",
-  "./src/client/main.js": "./src/client/main.js?v=f6b608592e",
-  "./src/client/move.js": "./src/client/move.js?v=5052965148",
+  "./src/client/main.js": "./src/client/main.js?v=739f9e0edb",
+  "./src/client/move.js": "./src/client/move.js?v=9883f97726",
   "./src/client/names.js": "./src/client/names.js?v=600f088d5b",
   "./src/client/online/delay.js": "./src/client/online/delay.js?v=19ea2f9b98",
   "./src/client/online/interp.js": "./src/client/online/interp.js?v=5bb99bf564",
@@ -136,13 +138,13 @@
   "./src/client/online/predicted.js": "./src/client/online/predicted.js?v=c61700ef39",
   "./src/client/outfits.js": "./src/client/outfits.js?v=892a6a1d6e",
   "./src/client/perf.js": "./src/client/perf.js?v=5308a56ce4",
-  "./src/client/ports.js": "./src/client/ports.js?v=f57acde97d",
+  "./src/client/ports.js": "./src/client/ports.js?v=98729059b6",
   "./src/client/preview-data.js": "./src/client/preview-data.js?v=89f11bb2ea",
   "./src/client/progress.js": "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js": "./src/client/quality.js?v=1fa1c771b3",
   "./src/client/reset.js": "./src/client/reset.js?v=c5dcf2bc09",
   "./src/client/resume.js": "./src/client/resume.js?v=818e28c40a",
-  "./src/client/save.js": "./src/client/save.js?v=c9512db603",
+  "./src/client/save.js": "./src/client/save.js?v=29ad0898aa",
   "./src/client/screen-art.js": "./src/client/screen-art.js?v=ff9c663e71",
   "./src/client/screen.js": "./src/client/screen.js?v=576f0ce0af",
   "./src/client/shop.js": "./src/client/shop.js?v=e267f27e8c",
@@ -180,7 +182,7 @@
   "./src/client/ui/character/upgrades.js": "./src/client/ui/character/upgrades.js?v=5358a5860d",
   "./src/client/ui/character/wardrobe.js": "./src/client/ui/character/wardrobe.js?v=83a8b8206a",
   "./src/client/ui/draw.js": "./src/client/ui/draw.js?v=ec4f11400d",
-  "./src/client/ui/grownups.js": "./src/client/ui/grownups.js?v=9cd446b23b",
+  "./src/client/ui/grownups.js": "./src/client/ui/grownups.js?v=b86e834a2a",
   "./src/client/ui/home.js": "./src/client/ui/home.js?v=f426c4edd8",
   "./src/client/ui/hud.js": "./src/client/ui/hud.js?v=31f6e97f52",
   "./src/client/ui/lang.js": "./src/client/ui/lang.js?v=568a4dc213",
@@ -209,9 +211,9 @@
   "./src/core/autopilot.js": "./src/core/autopilot.js?v=8b0b0d900b",
   "./src/core/big.js": "./src/core/big.js?v=608f5e2f6f",
   "./src/core/bots.js": "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js": "./src/core/build.js?v=8e0c520247",
+  "./src/core/build.js": "./src/core/build.js?v=fd8d893d22",
   "./src/core/compat.js": "./src/core/compat.js?v=26214e3b98",
-  "./src/core/config.js": "./src/core/config.js?v=f7da7972ef",
+  "./src/core/config.js": "./src/core/config.js?v=168543e381",
   "./src/core/deploy.js": "./src/core/deploy.js?v=68e1aa3029",
   "./src/core/difficulty.js": "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js": "./src/core/economy.js?v=e3d6023dec",
@@ -257,6 +259,6 @@
   "./src/story.js": "./src/story.js?v=12dba020cc"
 } }
 </script>
-<script type="module" src="./src/client/main.js?v=f6b608592e"></script>
+<script type="module" src="./src/client/main.js?v=739f9e0edb"></script>
 </body>
 </html>

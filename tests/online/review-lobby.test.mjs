@@ -2,7 +2,7 @@
 // real Worker. TEST_HELLO_TIMEOUT 1: a socket that says nothing is closed after about a second.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { HELLO, connect, drain, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
+import { HELLO, connect, drain, join, logged, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer({ vars: { TEST_HELLO_TIMEOUT: "1" } }); }, { timeout: 120_000 });
@@ -109,7 +109,7 @@ test("a socket that never says hello is closed after HELLO_TIMEOUT; one that doe
   const t0 = Date.now();
   assert.equal((await silent.recv("error", 5000)).code, "badMessage", "told why");   // (the close handshake of a hibernating socket can take ten seconds in wrangler: the message is the sign)
   assert.ok(Date.now() - t0 < 4000, `told after ${Date.now() - t0} ms`);
-  assert.match(server.logs(), /"ev":"hello_timeout"/);
+  assert.match(await logged(server, /"ev":"hello_timeout"/), /"ev":"hello_timeout"/);
   await sleep(1500);
   a.c.send({ type: "ping", t: 1 });
   assert.equal((await a.c.recv("pong")).t, 1, "the kid who said hello is still here");

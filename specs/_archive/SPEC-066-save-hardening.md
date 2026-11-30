@@ -1,6 +1,6 @@
 # SPEC-066 — A hostile or damaged save can never stop the game; newer data survives a rollback
 
-Status: ready
+Status: done (merged by "Merge SPEC-066", see git log)
 Complexity: M
 Branch: SPEC-066-save-hardening
 Decided by:

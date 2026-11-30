@@ -24,7 +24,7 @@ import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
 import { botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
-import { answerLang, setSoundSetting } from "./save.js";
+import { answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
 import { cancelPending, playSound, winCountSounds } from "./sound.js";
 import { inWardrobe, mode, screenChanged, setModeValue, ui } from "./state.js";
@@ -83,7 +83,7 @@ const INV_KEY = Object.freeze({ kiss: "kisses", kit: "rescues" });
 // the world change a win brings (computeReward's `world`: the level's stars, the next level): into the save, never lowering what is there — the one place a single game and an online result both use
 function applyWorldGain(w) {
   if (applyGain(progress, w)) unlockDue = true;   // SPEC-047: the map plays the unlock sound when it shows the new level
-  progress.lastWorld = w.name;
+  setLastWorld(w.name);
 }
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
 // line (each saved, as before); → the reward the win screen shows, or null (a practice game pays nothing)
@@ -111,7 +111,7 @@ export function selectWorld(w) {
   ui.mapTab = null;
   if (!WORLDS.includes(w) || w === G.world || !isOpenNow(w)) return;
   G.world = w; ui.toast = null; ui.worldBanner = null; screenChanged();   // SPEC-017: подсказка карты была про прошлый мир (SPEC-030: и плашка «открыт»)
-  progress.lastWorld = G.world; saveProgress();
+  setLastWorld(G.world); saveProgress();
   G.level = worldProgress().unlocked;
   playWorld(G.players);
 }

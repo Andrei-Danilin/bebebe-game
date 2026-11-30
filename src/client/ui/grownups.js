@@ -153,7 +153,7 @@ function pasteCode(msg = null) {
 function checkCode(text) {
   const r = readCode(text);
   if (!r.ok) { pasteCode(L()[r.error]); return; }
-  subView([L().importConfirm], [[L().ok, "importYes", () => { importSave(r.save); progressReplaced(); showPage(); }], [L().resetCancel, "importNo", () => showPage()]]);
+  subView([L().importConfirm], [[L().ok, "importYes", () => { if (importSave(r.save)) { progressReplaced(); showPage(); } else pasteCode(L().codeBad); }], [L().resetCancel, "importNo", () => showPage()]]);
 }
 const when = at => { try { return new Date(at).toLocaleString(lang === "pt" ? "pt-BR" : lang === "es" ? "es-AR" : lang); } catch (e) { return String(at); } };
 // the stored copies (newest kinds first) → a button each: the date, the stars and the coins it holds

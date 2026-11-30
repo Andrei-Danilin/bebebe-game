@@ -45,6 +45,8 @@ version meta) and `sw.js`; the modules, sprites and sounds are fetched again onl
 - `git describe --tags <sha>` gives the nearest release tag. On a device, the "For grown-ups" page shows the version.
 - `gh run list --workflow release.yml --limit 5` lists the recent deploys and their commits.
 
+Since SPEC-066 the game keeps what a rollback would otherwise cut — the unknown keys of `names` and `outfits`, the levels past the last one of the build, an unknown last world — and drops values nested deeper than `CFG.SAVE_HELD_DEPTH`; a rollback to `v1.0.0` (before SPEC-066) still cuts the first three.
+
 ### 2. Redeploy a known-good tag (fast, temporary)
 
 A rollback across a `COMPAT.version` bump leaves site tabs that already run the newer site on "the server is being updated" (`serverOlder`) until they reload: their game is newer than the rolled-back server.
