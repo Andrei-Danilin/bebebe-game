@@ -2228,6 +2228,21 @@ test.describe("SPEC-060: online compatibility on the screens", () => {
     expect(asked.length, "no /health once the screen is closed").toBe(n);
   });
 
+  // SPEC-060 review: ?lag delays every message through the delay line; the "mismatch" must not wait in it, because fail() closes the socket at once and a delayed frame is dropped
+  test("AC 5: with ?lag the level mismatch still reaches the Room: the 'mismatch' message goes straight on the socket before the client leaves", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), human(5, 5), BOT, BOT, BOT], code: "ABCDE", slot: 1, owner: 0 });
+    await page.addInitScript(() => { window.__bbForceSig = "ffffffffffffff"; });
+    await openGame(page, { query: "?lag=400" });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("ABCDE"));
+    await waitView(page, "lobby");
+    expect(await page.evaluate(() => window.__bb.online.lag), "the delay line is on").toBe(400);
+    for (const ws of mock.sockets) ws.send(JSON.stringify({ ...mock.state(), phase: "play", round: 1, sig: "00000000000000", slots: [human(0, 0), human(5, 5), BOT, BOT, BOT] }));
+    await page.waitForFunction(() => window.__bb.online.error === "updateRequired", null, { timeout: 15000 });
+    await expect.poll(() => mock.sent.filter(m => m.type === "mismatch").length, { timeout: 5000, message: "the Room heard the mismatch" }).toBe(1);
+  });
+
   test("AC 7: a room link asks /health first: a newer or older server shows its message and does not join; an equal one (or none that answers) joins as before; the hello and POST /rooms carry compat", async ({ page }) => {
     await setUrl(page, MOCK);
     const mock = await mockServer(page, { slots: [human(0, 0), human(5, 5), BOT, BOT, BOT], code: "ABCDE", slot: 1, owner: 0 });

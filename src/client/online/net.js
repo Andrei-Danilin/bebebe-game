@@ -149,16 +149,17 @@ export async function preflight(go = null) {
 function watchHealth() {
   clearInterval(healthTimer);
   const mine = gen;
-  healthTimer = setInterval(async () => {
+  const id = healthTimer = setInterval(async () => {   // cleared by its own id: a later watchHealth (or stopTimers) may have put another timer in healthTimer while the check was in flight
     const verdict = await checkCompat(serverChoice().url);
-    if (mine !== gen || net.error !== "serverOlder") { clearInterval(healthTimer); return; }
+    if (mine !== gen || net.error !== "serverOlder") { clearInterval(id); return; }
     if (verdict === "ok") fresh();                                   // the normal entry (Create room · Join)
     else if (verdict === "updateRequired") fail("updateRequired");   // the other way round now: this game is the old one
   }, CFG.ONLINE.HEALTH_RETRY * 1000);
 }
 // SPEC-060 AC 5: the level this device built is not the one the Room built (levelSignature): say so, leave the room cleanly (the Room frees the slot, a bot plays it, the others play on), show the update message
 export function levelMismatch() {
-  send({ type: "mismatch" });
+  // straight on the socket, not through the ?lag delay line (`send` → `later`): fail() closes the socket at once, and a delayed "mismatch" would find it closed and never reach the Room
+  if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify({ type: "mismatch" })); net.sent++; net.sentBy.mismatch = (net.sentBy.mismatch ?? 0) + 1; note("→", "mismatch"); } catch (e) { /* closed */ } }
   fail("updateRequired");
 }
 

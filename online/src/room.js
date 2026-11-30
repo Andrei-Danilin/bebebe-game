@@ -513,7 +513,7 @@ export class Room extends DurableObject {
     const game = this.game, L = this.lobby;
     if (!game) return;
     this.stopLoop();
-    this.game = null;
+    this.game = null; this.sigFor = null; this.sigValue = "";   // the level's signature goes with it (levelSig caches per game: an ended game must not be held)
     if (L) gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
     let settled = null;
     if (won && L) {
