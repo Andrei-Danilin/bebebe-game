@@ -35,7 +35,9 @@ rules:
 
   # Taint mode. The SOURCE is the raw message parameter of webSocketMessage (a method, async or not). The one allowed use is as the argument of parseClientMessage (online/src/protocol.js), whose result
   # is the SANITIZER (a parsed message is checked data). Any other use of the raw message — JSON.parse(message) beside or instead of the parser, message.startsWith(..), an alias of it passed to a call —
-  # is a SINK. The `if (… .hooks …)` branches of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that guard.
+  # is a SINK. The `if (this.t.hooks && …) { … return; }` lines of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that exact shape
+  # (the guard first in the condition, the block ending in return); `if (!this.t.hooks)`, `|| …` and the like are not exempt. A semgrep pattern for an if also matches an if with an else, so a hook branch with an
+  # else is caught by its own rule below (bebebe-test-hook-branch-has-no-else).
   - id: bebebe-ws-message-must-be-parsed-by-protocol
     languages: [javascript]
     severity: ERROR
@@ -64,7 +66,23 @@ rules:
           - focus-metavariable: $X
           - pattern-not-inside: parseClientMessage($X)
           - pattern-not-inside: |
-              if (<... $T.hooks ...>) $S
+              if (this.t.hooks && $C) { ... return; }
+
+  # The exemption of the rule above cannot tell a hook branch from its else (a pattern for an if matches both), so a branch guarded by this.t.hooks may not have an else at all.
+  - id: bebebe-test-hook-branch-has-no-else
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      An `if (this.t.hooks && …)` branch with an else. The TEST_HOOKS branches of webSocketMessage are exempt from bebebe-ws-message-must-be-parsed-by-protocol only as `if (this.t.hooks && …) { …; return; }`;
+      an else would run in production on the raw message. Write the hook as its own early-return branch.
+    paths:
+      include:
+        - online/src/
+    pattern-either:
+      - pattern: |
+          if (this.t.hooks && $C) { ... } else { ... }
+      - pattern: |
+          if (this.t.hooks && $C) { ... } else if ($D) { ... }
 
   - id: bebebe-no-pii-in-console
     languages: [javascript]

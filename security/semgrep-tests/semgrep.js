@@ -74,6 +74,39 @@ class RoomHooks {
     // ok: bebebe-ws-message-must-be-parsed-by-protocol
     if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(JSON.parse(message)); } catch { /* a bad hook message */ } return; }
     // ok: bebebe-ws-message-must-be-parsed-by-protocol
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }
+    // ok: bebebe-ws-message-must-be-parsed-by-protocol
+    return parseClientMessage(message);
+  }
+}
+class RoomHooksBypass {
+  async webSocketMessage(ws, message) {
+    // the guard negated: the branch runs in production
+    if (!this.t.hooks) {
+      // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
+      JSON.parse(message);
+    }
+    // the else branch of a hook test runs in production: the else itself is the finding of its own rule
+    // ruleid: bebebe-test-hook-branch-has-no-else
+    if (this.t.hooks && this.game) { return; } else {
+      JSON.parse(message);
+    }
+    // ruleid: bebebe-test-hook-branch-has-no-else
+    if (this.t.hooks && this.game) { return; } else if (this.other) {
+      JSON.parse(message);
+    }
+    // ok: bebebe-test-hook-branch-has-no-else
+    if (this.other && this.game) { return; } else { this.noted = 1; }
+    // a guard that is always true
+    if (this.t.hooks || true) {
+      // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
+      JSON.parse(message);
+    }
+    // a hook test whose block does not return
+    if (this.t.hooks && this.game) {
+      // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
+      JSON.parse(message);
+    }
     return parseClientMessage(message);
   }
 }

@@ -53,7 +53,7 @@ run **updates** the open issue instead of opening another. Nothing closes them: 
 **Project rules** (`security/semgrep.yml`; a line that is really fine gets `// nosemgrep: <rule id>` and the reason in the same comment):
 
 - `bebebe-no-innerhtml-with-data`, `bebebe-no-eval` (ERROR): no HTML sink with a non-literal string, no `eval` / `new Function` / string timers;
-- `bebebe-ws-message-must-be-parsed-by-protocol` (ERROR, a taint rule): the raw message of `webSocketMessage` (async or not) may be used only as the argument of `parseClientMessage` (`online/src/protocol.js`); `JSON.parse(message)` before or beside it, `message.startsWith(...)` or passing an alias on is a finding (the `TEST_HOOKS`-only branches of `room.js` are exempt by their `if (… .hooks …)` guard);
+- `bebebe-ws-message-must-be-parsed-by-protocol` (ERROR, a taint rule): the raw message of `webSocketMessage` (async or not) may be used only as the argument of `parseClientMessage` (`online/src/protocol.js`); `JSON.parse(message)` before or beside it, `message.startsWith(...)` or passing an alias on is a finding (the `TEST_HOOKS`-only branches of `room.js` are exempt only in the exact shape `if (this.t.hooks && …) { … return; }`; a hook branch with an `else` is a finding of its own rule, `bebebe-test-hook-branch-has-no-else`);
 - `bebebe-no-pii-in-console`, `bebebe-no-pii-field-in-log` (ERROR): no IP, name, token, key, code or header in a `console` call or a `log()` field (`docs/server-privacy.md`);
 - `bebebe-console-in-server-is-not-the-logger` (ERROR): `console.*` in the Worker outside `online/src/log.js`.
 

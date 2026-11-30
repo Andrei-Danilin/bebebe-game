@@ -30,7 +30,7 @@ test("OSV: a score missing from the group falls back to the advisory's own sever
   const two = { results: [osv(pkg("three", "GHSA-aaaa-bbbb-cccc", "7.5")).results[0], { source: { path: "/r/online/package-lock.json" }, packages: [pkg("three", "GHSA-aaaa-bbbb-cccc", "7.5")] }] };
   const f = fromOsv(two);
   assert.equal(f.length, 1);
-  assert.match(f[0].body, /Also in three@1\.0\.0/);
+  assert.match(f[0].body, /Also in `three@1\.0\.0`/);
 });
 
 test("OSV: the throw-away lock file of the vendored code is named as such", () => {
@@ -124,6 +124,9 @@ test("issue bodies: outside text (an OSV summary, a Semgrep message) sits in a f
   const [o] = fromOsv(osvR);
   assert.ok(o.body.includes("```text\nbad @​octocat\n```"), "the OSV summary is fenced");
   assert.ok(!/@octocat/.test(o.body));
+
+  const [sc] = fromOsv(osv(pkg("@scope/pkg", "GHSA-aaaa-bbbb-dddd", "7.5")));
+  assert.ok(sc.body.includes("in `@scope/pkg@1.0.0` in `"), "a scoped package name is in backticks, so it is not a mention");
 
   const [p] = fromSemgrep({ results: [{ check_id: "x.y.some-rule", path: "a.js", start: { line: 3 }, extra: { severity: "ERROR", message: "see @someone" } }] });
   assert.ok(p.body.includes("```text\nsee @​someone\n```") && !/@someone/.test(p.body));

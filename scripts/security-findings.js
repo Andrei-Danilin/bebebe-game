@@ -49,7 +49,7 @@ function fromOsv(report) {
         const score = Number.parseFloat(group.max_severity);
         const level = Number.isFinite(score) ? (score >= ERROR_SCORE ? "ERROR" : "WARNING") : String((v.database_specific || {}).severity || "").toUpperCase().match(/HIGH|CRITICAL/) ? "ERROR" : "WARNING";
         const title = `security: ${v.id} in ${pkg.name} (${pkg.ecosystem || "npm"})`;
-        const where = `${pkg.name}@${pkg.version} in \`${place(r.source && r.source.path)}\``;
+        const where = `\`${pkg.name}@${pkg.version}\` in \`${place(r.source && r.source.path)}\``;
         const prev = out.get(title);
         const body = `OSV-Scanner found **${v.id}** (${(group.aliases || v.aliases || []).filter(a => a !== v.id).join(", ") || "no alias"}) in ${where}.\n\n${quote(v.summary)}\n\nSeverity: ${Number.isFinite(score) ? "CVSS " + score : String((v.database_specific || {}).severity || "unknown")}.\nDetails: https://osv.dev/${v.id}\n\nFix: update the package (Dependabot's PR, docs/process/maintenance.md), or for the vendored three.js a new vendoring spec. Close this issue when the next weekly run no longer reports it.`;
         if (!prev) out.set(title, finding(title, body, level));

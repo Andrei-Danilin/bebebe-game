@@ -106,7 +106,8 @@ const lf = s => s.replace(/\r\n/g, "\n");
 // SPEC-053: a dev script that evaluates this repo's own config text (src/core/deploy.js and config.js, committed files), never input: the project's eval rule is silenced for these two lines, and only it
 // nosemgrep: bebebe-no-eval
 const DEPLOY = new Function(fs.readFileSync(path.join(ROOT, "src", "core", "deploy.js"), "utf8").replace(/^export /gm, "") + "\nreturn DEPLOY;")();
-// nosemgrep: bebebe-no-eval (same reason: the text of config.js)
+// same reason as above: the text of config.js is a committed file of this repo, never input
+// nosemgrep: bebebe-no-eval
 const literal = text => new Function("DEPLOY", `return (${text});`)(DEPLOY);
 function rows(src, objects = OBJECTS) {
   src = lf(src);
