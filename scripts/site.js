@@ -25,7 +25,18 @@ const HEADERS = "_headers";
 // SPEC-014 AC 10: Cache-Control: no-cache (= revalidate every time) on what must always be fresh — the shell and the files that name versions. The modules and
 // sprites are cached by their own ?v= hashes, so they are not listed.
 const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"];
-const headersFile = () => NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n`).join("\n");
+// SPEC-053 AC 8: the shell document ("/" and "/index.html") also carries the Content Security Policy — the same text as its meta tag (scripts/csp.js; written by npm run precache, read back from index.html, never retyped here)
+// The header policy is the meta policy WITHOUT localhost (the live site must never reach a local server) plus frame-ancestors (scripts/csp.js headerPolicy). Cloudflare combines the headers of every block a path
+// matches (a header name in two blocks becomes one comma-joined value; the browser enforces each policy of it), so "/" and "/index.html" carry the full policy and the `/*` block (all paths: /v1-2d/, the worker, the
+// manifest) the small base one (object-src, base-uri, frame-ancestors); the full one repeats those three, so the combination is exactly the full one. X-Frame-Options is only in `/*` (twice it would read "DENY, DENY").
+const CSP_PATHS = ["/", "/index.html"];
+const ALL = "/*";
+const headersFile = (meta = "") => {
+  const csp = meta ? require("./csp").headerPolicy(meta) : "";
+  const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
+  if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+  return blocks.join("\n");
+};
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
 // where the site may be written (it is emptied first): _site/, a missing or empty folder, or an earlier build outside the repo
 function checkOut(out) {
@@ -53,7 +64,7 @@ function buildSite({ out = path.join(ROOT, "_site"), pages = true, stamp = null,
   entries.push(...SITE_LATER.filter(e => fs.existsSync(path.join(ROOT, e))));
   for (const e of entries) fs.cpSync(path.join(ROOT, e), path.join(out, e), { recursive: true });
   if (stamp != null) { fs.writeFileSync(path.join(out, STAMP), String(stamp) + "\n"); entries.push(STAMP); }
-  fs.writeFileSync(path.join(out, HEADERS), headersFile());
+  fs.writeFileSync(path.join(out, HEADERS), headersFile(require("./csp").metaPolicy(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) || ""));
   entries.push(HEADERS);
   return entries;
 }
@@ -74,4 +85,4 @@ if (require.main === module) {
   })().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { SITE, SITE_LATER, PAGES_ONLY, STAMP, HEADERS, NO_CACHE, headersFile, buildSite };
+module.exports = { SITE, SITE_LATER, PAGES_ONLY, STAMP, HEADERS, NO_CACHE, CSP_PATHS, headersFile, buildSite };

@@ -62,7 +62,7 @@ test("three.js comes from the import map only", { tag: "@fast" }, () => {
   expect(sw, "no THREE_BASE (SPEC-025)").not.toMatch(/THREE_BASE/);
   expect(html.indexOf("<script type=\"importmap\">"), "the import map comes before the module script").toBeLessThan(html.indexOf("<script type=\"module\""));
   // every piece of game code without the import map: the shell (no game code since Phase C, AC 1) and src/**
-  const code = [["index.html", html.replace(maps[0][0], "")], ...srcFiles(path.join(ROOT, "src")).map(f => [path.relative(ROOT, f), fs.readFileSync(f, "utf8")])];
+  const code = [["index.html", html.replace(maps[0][0], "").replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "")], ...srcFiles(path.join(ROOT, "src")).map(f => [path.relative(ROOT, f), fs.readFileSync(f, "utf8")])];
   const bad = [];
   for (const [name, text] of code) {
     // SPEC-025: no CDN, no other host (SPEC-013 / SPEC-014: except the game's own origins — the old Pages origin and the site Worker, whole strings in CFG.ONLINE.ORIGINS /
@@ -766,8 +766,11 @@ test("no top-level read of a module evaluated later in the same import cycle", {
 const INDEX_READERS = {
   "scripts/eslint-imports.js": "the import map (shell): which bare names resolve",
   "scripts/precache.js": "writes the shell's import map (module hashes), <meta name=\"src-hash\"> (AC 9) and the entry script's version",
+  "scripts/site.js": "writes the shell's Content Security Policy into _headers: read back from the meta tag of index.html, never retyped (SPEC-053 AC 8)",
+  "tests/csp.spec.js": "the shell's policy: the meta tag against _headers, the hashes of its inline scripts (SPEC-053 AC 8)",
   "tests/modules.spec.js": "the shell: the import map, the file:// notice, no inline game code (AC 1)",
-  "tests/pwa.spec.js": "the shell: the import map (three.js version) and the page the network-first test serves"
+  "tests/pwa.spec.js": "the shell: the import map (three.js version) and the page the network-first test serves",
+  "tests/site.spec.js": "the shell's Content Security Policy, which the built site's _headers must repeat (SPEC-053 AC 8)"
 };
 test("no script or test reads game code from index.html", { tag: "@fast" }, () => {
   const found = [];

@@ -1,0 +1,127 @@
+# SPEC-053 AC 4: the project's own Semgrep rules (security.yml runs them beside the registry packs p/javascript, p/secrets, p/nodejsscan over src/, online/src/ and scripts/).
+# ERROR fails the weekly job and opens an issue; WARNING goes to the job summary. A line that is really fine gets `// nosemgrep: <rule id>` and a reason in the same comment (never a bare `// nosemgrep`: a test fails on it).
+# Tested on fixtures: security/semgrep-tests/semgrep.js (`// ruleid:` = the rule must report the next line, `// ok:` = it must not) is run by `semgrep --test` in the semgrep job of security.yml BEFORE the scan
+# (locally: `semgrep --test --config security/semgrep.yml security/semgrep-tests/semgrep.js`); tests/core/security-config.test.mjs checks that every rule here has fixtures of both kinds.
+rules:
+  - id: bebebe-no-innerhtml-with-data
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      An HTML sink (innerHTML, outerHTML, insertAdjacentHTML, document.write) is given something that is not a literal string. Game and network data (names, room codes, server
+      messages) must reach the page only through textContent or createElement (CSP and XSS: docs/process/maintenance.md).
+    patterns:
+      - pattern-either:
+          - pattern: $EL.innerHTML = $X
+          - pattern: $EL.outerHTML = $X
+          - pattern: $EL.insertAdjacentHTML($POS, $X)
+          - pattern: document.write($X)
+          - pattern: document.writeln($X)
+      - pattern-not: $EL.innerHTML = "..."
+      - pattern-not: $EL.outerHTML = "..."
+      - pattern-not: $EL.insertAdjacentHTML($POS, "...")
+      - pattern-not: document.write("...")
+      - pattern-not: document.writeln("...")
+
+  - id: bebebe-no-eval
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      Code built from a string (eval, new Function, setTimeout / setInterval with a string). The site's content security policy forbids it, and nothing in the game needs it.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+      - pattern: setTimeout("...", ...)
+      - pattern: setInterval("...", ...)
+
+  # Taint mode. The SOURCE is the raw message parameter of webSocketMessage (a method, async or not). The one allowed use is as the argument of parseClientMessage (online/src/protocol.js), whose result
+  # is the SANITIZER (a parsed message is checked data). Any other use of the raw message — JSON.parse(message) beside or instead of the parser, message.startsWith(..), an alias of it passed to a call —
+  # is a SINK. The `if (this.t.hooks && …) { … return; }` lines of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that exact shape
+  # (the guard first in the condition, the block ending in return); `if (!this.t.hooks)`, `|| …` and the like are not exempt. A semgrep pattern for an if also matches an if with an else, so a hook branch with an
+  # else is caught by its own rule below (bebebe-test-hook-branch-has-no-else).
+  - id: bebebe-ws-message-must-be-parsed-by-protocol
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      The raw WebSocket message of webSocketMessage is used for something other than the argument of parseClientMessage (online/src/protocol.js): the one place that checks size, shape and
+      types of what a client sends. Parse it there first and use the result; a handler that reads the raw text itself trusts the network.
+    mode: taint
+    paths:
+      include:
+        - online/src/
+    pattern-sources:
+      - patterns:
+          - pattern: $MSG
+          - pattern-either:
+              - pattern-inside: |
+                  webSocketMessage($WS, $MSG) { ... }
+              - pattern-inside: |
+                  async webSocketMessage($WS, $MSG) { ... }
+    pattern-sanitizers:
+      - pattern: parseClientMessage(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $F(..., $X, ...)
+              - pattern: $X.$M(...)
+          - focus-metavariable: $X
+          - pattern-not-inside: parseClientMessage($X)
+          - pattern-not-inside: |
+              if (this.t.hooks && $C) { ... return; }
+
+  # The exemption of the rule above cannot tell a hook branch from its else (a pattern for an if matches both), so a branch guarded by this.t.hooks may not have an else at all.
+  - id: bebebe-test-hook-branch-has-no-else
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      An `if (this.t.hooks && …)` branch with an else. The TEST_HOOKS branches of webSocketMessage are exempt from bebebe-ws-message-must-be-parsed-by-protocol only as `if (this.t.hooks && …) { …; return; }`;
+      an else would run in production on the raw message. Write the hook as its own early-return branch.
+    paths:
+      include:
+        - online/src/
+    pattern-either:
+      - pattern: |
+          if (this.t.hooks && $C) { ... } else { ... }
+      - pattern: |
+          if (this.t.hooks && $C) { ... } else if ($D) { ... }
+
+  - id: bebebe-no-pii-in-console
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      A console call that prints something named like an IP, a player's name, a token, a key, a room code or a header. The server logs event names and numbers only (online/src/log.js,
+      docs/server-privacy.md), and the client's local error log holds no names or saves.
+    paths:
+      include:
+        - online/src/
+        - src/
+    patterns:
+      - pattern: console.$M(..., $X, ...)
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i).*(\bip\b|ipaddr|remoteaddr|cf-connecting|\bname\b|nickname|token|secret|salt|ownerkey|roomcode|\bcode\b|cookie|authorization|useragent|headers?\b).*
+
+  - id: bebebe-no-pii-field-in-log
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      A field of the server's log() call named like an IP, a name, a token, a key or a room code. log(event, fields) is for event names and counts (online/src/log.js).
+    paths:
+      include:
+        - online/src/
+    patterns:
+      - pattern: "log($EV, { ..., $K: $V, ... })"
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i)^(ip|addr|address|name|nick|nickname|token|secret|salt|key|ownerkey|code|room|roomcode|ua|useragent|header|headers|cookie)$
+
+  - id: bebebe-console-in-server-is-not-the-logger
+    languages: [javascript]
+    severity: ERROR
+    message: >-
+      console.* in the Worker: the only logger is log() of online/src/log.js (events and numbers; docs/server-privacy.md). Use it, or say in a nosemgrep comment why not.
+    paths:
+      include:
+        - online/src/
+      exclude:
+        - online/src/log.js
+    pattern: console.$M(...)

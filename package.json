@@ -1,6 +1,6 @@
 {
   "name": "bebebe-atrapar",
-  "version": "1.0.0",
+  "version": "1.0.1-dev",
   "private": true,
   "license": "UNLICENSED",
   "description": "BeBeBe Atrapar — a top-down arcade game designed by kids. Tests only: the game itself needs no build.",
@@ -34,7 +34,9 @@
     "checks": "node scripts/precache.js --check && npm run shards:check && npm run docs:numbers -- --check",
     "prepush": "npm run lint && npm run typecheck && npm run test:core && npm run checks",
     "format": "node scripts/lint.js --format",
-    "release": "node scripts/release.js"
+    "release": "node scripts/release.js",
+    "audit": "node scripts/audit.js",
+    "maintenance:check": "node scripts/maintenance-check.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

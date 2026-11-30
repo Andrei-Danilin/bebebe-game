@@ -1,0 +1,16 @@
+{
+  "_about": "SPEC-053 AC 6 / 12: dates the project cannot move, read by `npm run maintenance:check` (scripts/maintenance-check.js). A deadline less than 90 days away, or past, opens or updates the `maintenance` issue. Dates are written down when the requirement is announced (the source in `source`). The `android` table is a placeholder: SPEC-054 (the Capacitor / Android wrapper) fills `ours`, and the Play Console's current numbers go in `required` / `requiredFrom`; until `ours` is set the check only says so.",
+  "deadlines": [
+    {
+      "id": "play-target-sdk-yearly",
+      "what": "Google Play: new apps and updates must target the Android API level Google requires for the year (set `android.targetSdk` below when SPEC-054 knows the number). Capacitor's major that supports it must be in before this date.",
+      "due": "2027-08-31",
+      "source": "SPEC-053 AC 12 (Google Play's yearly target-SDK deadline, normally August 31; confirm in Play Console and move the date if it changes)"
+    }
+  ],
+  "android": {
+    "capacitor": { "ours": null, "latestMajor": null },
+    "targetSdk": { "ours": null, "required": null, "requiredFrom": null },
+    "playBillingLibrary": { "ours": null, "required": null, "requiredFrom": null }
+  }
+}

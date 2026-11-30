@@ -38,7 +38,8 @@ function remoteUrls(file, text) {
   };
   if (/\.m?js$/.test(file)) scanJs(text, file, true);
   else if (file.endsWith(".html")) {
-    let html = text.replace(/<!--[\s\S]*?-->/g, "");
+    // SPEC-053 AC 8: the Content Security Policy names our own servers (a policy, not a load: tests/csp.spec.js checks its connect-src against CFG.ONLINE.SERVERS exactly)
+    let html = text.replace(/<!--[\s\S]*?-->/g, "").replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "");
     for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)) {
       if (!/type="importmap"/.test(m[1])) scanJs(m[2], file + " (script)", /type="module"/.test(m[1]));
       else scan(m[2], file + " (import map)");

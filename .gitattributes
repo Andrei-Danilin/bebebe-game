@@ -10,3 +10,5 @@ src/** text eol=lf
 *.yml text eol=lf
 *.ts text eol=lf
 *.ttf binary
+*.sh text eol=lf
+*.toml text eol=lf

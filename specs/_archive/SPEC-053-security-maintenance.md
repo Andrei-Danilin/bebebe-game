@@ -1,6 +1,6 @@
 # SPEC-053 — Security and maintenance: automatic scans, update routine, regular whole-code reviews
 
-Status: ready
+Status: done (merged by "Merge SPEC-053", see git log)
 Complexity: M
 Branch: SPEC-053-security-maintenance
 Decided by:

@@ -1,0 +1,205 @@
+# SPEC-053 AC 3–7: the weekly security scan (Monday morning UTC, or by hand), for a repository that is private and on GitHub Free: no code scanning, no secret scanning, no dependency review there.
+# The free tools run in our own CI instead:
+#   osv        OSV-Scanner over both lock files and security/vendored.json (three.js is vendored: no lock file names it)
+#   semgrep    Semgrep CE (pinned pip version) with the registry packs p/javascript, p/secrets, p/nodejsscan and our rules security/semgrep.yml, over src/, online/src/ and scripts/
+#   gitleaks   the whole git history (the per-push check of tests.yml scans only the pushed commits)
+#   maintenance  npm run maintenance:check — what is behind by a major, which deadline is near (security/deadlines.json)
+#   issues     the one job with `issues: write`: files ONE GitHub issue per advisory / finding (label security) and one for maintenance, found again by a stable title (an existing open issue is updated)
+# The scan jobs have contents: read only and hand their findings to `issues` as artifacts. A finding at level ERROR (an OSV advisory of CVSS 7 or more, a Semgrep ERROR, any gitleaks finding) turns its job
+# red; a lower one only opens its issue and goes to the job summary. Nothing runs on a fork. Each job is limited to 5 minutes. Binaries are the official releases, pinned and checked against their
+# published SHA-256 (scripts/install-*.sh); every action is pinned by commit SHA (SPEC-025). What red means and what to do: docs/process/maintenance.md, CLAUDE.md.
+# A push to a SPEC-* branch that changes this file or security/** runs it too (a scheduled or dispatched workflow must be on the default branch first), so a change can be tested before it merges;
+# there, and on any run whose ref is not master, the `issues` job only lists what it would file (--dry): issues are opened only by the schedule or a hand-started run OF master.
+# Review hardening: no checkout leaves the token in .git (persist-credentials false; only the `issues` job has a token, in its env, for `gh`); the maintenance job installs with --ignore-scripts;
+# Semgrep and all its dependencies are installed from a hash-pinned requirements file (security/semgrep-requirements.txt).
+name: Security
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: ["SPEC-*"]
+    paths:
+      - ".github/workflows/security.yml"
+      - "security/**"
+      - ".gitleaks.toml"
+      - ".gitleaksignore"
+      - "scripts/security-findings.js"
+      - "scripts/maintenance-check.js"
+      - "scripts/vendored-lock.js"
+      - "scripts/install-gitleaks.sh"
+      - "scripts/install-osv-scanner.sh"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  osv:
+    name: OSV-Scanner (lock files + vendored)
+    if: ${{ github.repository_owner == 'Andrei-Danilin' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install OSV-Scanner (pinned, checksum verified)
+        run: bash scripts/install-osv-scanner.sh
+      - name: Make a lock file of the vendored code
+        run: node scripts/vendored-lock.js "$RUNNER_TEMP/vendored"
+      - name: Scan (exit 1 = advisories found, more = the scanner failed)
+        run: |
+          rc=0
+          osv-scanner scan source -L package-lock.json -L online/package-lock.json -L "$RUNNER_TEMP/vendored/package-lock.json" --format json --output-file osv.json || rc=$?
+          if [ "$rc" -gt 1 ]; then echo "osv-scanner failed (exit $rc)"; exit "$rc"; fi
+      - name: Findings (ERROR = CVSS 7 or more fails the job)
+        run: node scripts/security-findings.js scan osv osv.json --out findings-osv.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: findings-osv
+          path: findings-osv.json
+          if-no-files-found: ignore
+          retention-days: 3
+          overwrite: true
+
+  semgrep:
+    name: Semgrep CE
+    if: ${{ github.repository_owner == 'Andrei-Danilin' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      # Python 3.12 (the hashes below are for it) + a venv; every package, Semgrep's own dependencies included, is pinned WITH its SHA-256 (security/semgrep-requirements.txt, made by `uv pip compile
+      # --generate-hashes` from security/semgrep-requirements.in: docs/process/maintenance.md "Semgrep"), so pip refuses anything that is not the file this repository reviewed. Only the registry packs
+      # are fetched by name at run time (no login, metrics off).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep CE (pinned, hash-checked)
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --quiet --disable-pip-version-check --require-hashes --no-deps --only-binary=:all: -r security/semgrep-requirements.txt
+          echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
+      # the project rules against their fixtures first: a rule that stopped finding what it must (or started finding what it must not) fails here, before a scan that would call it clean
+      - name: Test the project rules (semgrep --test)
+        run: semgrep --test --config security/semgrep.yml security/semgrep-tests/semgrep.js
+      - name: Scan src/, online/src/, scripts/
+        run: semgrep scan --config p/javascript --config p/secrets --config p/nodejsscan --config security/semgrep.yml --metrics off --disable-version-check --quiet --json --output semgrep.json src online/src scripts
+      - name: Findings (ERROR fails the job, WARNING goes to the summary)
+        run: node scripts/security-findings.js scan semgrep semgrep.json --out findings-semgrep.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: findings-semgrep
+          path: findings-semgrep.json
+          if-no-files-found: ignore
+          retention-days: 3
+          overwrite: true
+
+  gitleaks:
+    name: gitleaks (whole history)
+    if: ${{ github.repository_owner == 'Andrei-Danilin' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install gitleaks (pinned, checksum verified)
+        run: bash scripts/install-gitleaks.sh
+      # --redact: no secret value in the report or the log (CLAUDE.md hard rule 9); the exit code is read from the findings step
+      - name: Scan every commit
+        run: gitleaks git --config .gitleaks.toml --redact --no-banner --report-format json --report-path gitleaks.json --exit-code 0 .
+      - name: Findings (any finding fails the job)
+        run: node scripts/security-findings.js scan gitleaks gitleaks.json --out findings-gitleaks.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: findings-gitleaks
+          path: findings-gitleaks.json
+          if-no-files-found: ignore
+          retention-days: 3
+          overwrite: true
+
+  maintenance:
+    name: maintenance check
+    if: ${{ github.repository_owner == 'Andrei-Danilin' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            online/package-lock.json
+      # `npm outdated` needs the packages installed to know what is current
+      # --ignore-scripts: `npm outdated` only reads the installed tree, so no package's install script runs in this job
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix online
+      - name: "Versions and deadlines (never fails; behind is work for the monthly pass)"
+        run: npm run maintenance:check -- --out findings-maintenance.json --summary "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: findings-maintenance
+          path: findings-maintenance.json
+          if-no-files-found: ignore
+          retention-days: 3
+          overwrite: true
+
+  # the one job that may write issues (default GITHUB_TOKEN, this job only); a scan that crashed has no findings file and is red by itself
+  issues:
+    name: file the issues
+    if: ${{ !cancelled() && github.repository_owner == 'Andrei-Danilin' }}
+    needs: [osv, semgrep, gitleaks, maintenance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: findings
+          pattern: findings-*
+          merge-multiple: true
+      # only a scheduled or hand-started run OF master files issues; a push of a SPEC-* branch, or a dispatch on any other ref, only lists what it would file (--dry)
+      - name: "One issue per finding (a branch only lists them)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          ls findings 2>/dev/null || echo "no findings files"
+          if { [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; } && [ "$REF" = "refs/heads/master" ]; then dry=""; else dry="--dry"; fi
+          node scripts/security-findings.js issues $dry findings/*.json

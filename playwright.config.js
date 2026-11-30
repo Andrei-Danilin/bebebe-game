@@ -36,6 +36,9 @@ module.exports = defineConfig({
     // SPEC-011 AC 8b: over http the game registers sw.js; outside the PWA tests a service worker would only cache and
     // serve files behind the tests' back. pwa.spec.js sets test.use({ serviceWorkers: "allow" }).
     serviceWorkers: "block",
+    // SPEC-053 AC 8: the page carries a Content Security Policy (scripts/csp.js) that allows the game's own origin and the real online servers only; the tests' mock servers (127.0.0.1:59999) and the local
+    // wrangler are other hosts. So the policy is bypassed here and enforced where it is tested: tests/csp.spec.js sets bypassCSP: false and plays the game under it, with no violation.
+    bypassCSP: true,
     // SPEC-023: hardware WebGL locally (d3d11/metal/gl), software (SwiftShader) on CI, with PW_GPU=0, or when the global
     // setup finds no GPU context (it sets PW_GL; workers load this config again and see it).
     launchOptions: {

@@ -31,9 +31,9 @@ A release runs on its own spec branch, like any other change (CLAUDE.md "Workflo
 5. Start the next pre-release on the next spec: `npm run release -- X.Y.(Z+1)-dev`. A pre-release version only changes the
    version and leaves the changelog alone.
 
-Note: a new version changes `SW_VERSION`, which names the src and assets caches (`<SW_VERSION>-src-…`,
-`<SW_VERSION>-assets-…`). So after every release, installed apps download all the modules and all the sprites once more, even the
-unchanged ones. three.js has its own cache and is not downloaded again. (BACKLOG: name those caches by the build counter only.)
+Note: a new version changes `SW_VERSION` (`bebebe-<version>-b<SW_BUILD>`), but since SPEC-039 it no longer names the caches: the src and assets caches are
+`bebebe-b<SW_BUILD>-src-<SRC_HASH>` and `bebebe-b<SW_BUILD>-assets-<ASSETS_HASH>` (and the audio and three.js ones by their own hashes). So a version bump alone re-downloads only `index.html` (the
+version meta) and `sw.js`; the modules, sprites and sounds are fetched again only when their content (or the cache strategy, `SW_BUILD`) changed.
 
 ## Rollback
 
@@ -118,7 +118,7 @@ fix forward (a new push) or put the previous server back by hand while the migra
 a migration is between the two versions — then redeploy the previous commit by `gh workflow run release.yml --ref master -f ref=vX.Y.Z -f server=force`). Staging is not user-facing: a red staging run needs no rollback.
 
 **The visibility change (AC 14) has preconditions** (Andrei does it, not a run). On a **private** repository on GitHub Free: (1) the rulesets `master.json` / `tags.json` are **not enforced** (rulesets need a paid plan
-on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: SPEC-058 made the cuts (about 160 minutes a spec, about 12 specs a month), so the repository fits the limit
+on private repositories), so the protection of `master` and of the release tags is by discipline until then; (2) Actions minutes are limited to 2,000 a month — see the next section: SPEC-058 made the cuts (about 170 minutes a spec, about 10 specs a month once SPEC-053's routines are counted), so the repository fits the limit
 at a steady pace, but re-measure first; (3) Pages cannot serve a private Free repository, so the farewell build must have been live for `FAREWELL_DAYS` (14) before the switch; (4) the secrets
 `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` stay; (5) Dependabot and the `gh` flows in CLAUDE.md work the same.
 
@@ -164,7 +164,7 @@ are **about 5 specs a month**. The release train adds, per merge to `master`, th
    cancelled still stops every deploy. A revert pushed to `master`, a Dependabot `deps:` merge, a dispatch or rollback, a `master` that moved between the close push and the merge, and any `gh` or API error
    give `tested=false` and the full run as before. About 90 minutes and 10–15 minutes of waiting saved per merge.
 2. **Shards once per spec — made, by the content of the tree, not by the commit message.** The first job of `tests.yml`, `plan` (`scripts/ci-plan.js`), says quick or full. A push of a spec branch is
-   **quick** — `lint`, `typecheck`, `core`, `online` and `stall` run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 8 to 10 billable
+   **quick** — `lint`, `typecheck`, `core`, `online`, `stall` and `security` (SPEC-053: gitleaks + `npm audit`, one billed minute) run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 9 to 11 billable
    minutes. It is **full** when the spec is closed in the tree (no `specs/SPEC-NNN-*.md` and one in `specs/_archive/`: what `SPEC-NNN: close` makes, still true after the merge of `master` that follows it), the
    last commit of the push has `[full ci]`, the event is not a push (Dependabot, `workflow_dispatch`, called from `release.yml`), or the script cannot decide (it fails to full). So the close push is the merge gate.
 3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests + `npm run checks`: module hashes, the shard plan and the numbers section, about a minute) before **every** push (the `lint` job runs `checks` too, so a quick run catches them); the merge gate is `node scripts/release-tested.js --commit <sha>` (green AND full); the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
@@ -186,6 +186,18 @@ Container shard jobs: 776, 641, 509, 628, 425, 603, 504, 487, 502, 522 s. The im
 **slower** than the baseline, against the bar of at least 60 s saved. **Decision: dropped**, nothing else changed. The apt step is only 11 to 17 s and the browsers are cached, so there was little to win;
 the apt-hang protection of SPEC-039 (a 4 minute limit and one retry, then the runner's third-party apt sources dropped) stays. The experiment is in git history (`b797091`, reverted).
 
-**A spec now costs** about 6 quick pushes × 10 (60) + the close run (about 90) + the merge's train without tests (about 12) ≈ **160 minutes** (before SPEC-058: about 420), so 2,000 minutes are about **12 specs a month**.
+**A spec now costs** about 6 quick pushes × 11 (66) + the close run (about 91) + the merge's train without tests (about 12) ≈ **170 minutes** (before SPEC-058: about 420). SPEC-053 adds routines that also bill (the table below), so of 2,000 minutes a month about 250 go to them and 2,000 minutes are about **10 specs a month** (was about 12).
 One `[full ci]` run before the close, allowed once for a spec that changed many screens or shared UI code, adds about 90 (≈ 250). An estimate from the numbers above, not a measurement.
 Re-measure with `node scripts/ci-minutes.js --days 14` after two weeks on the new rules (BACKLOG).
+
+**What the security and maintenance routine adds (SPEC-053; estimates from the jobs' steps, to be re-measured with `ci-minutes.js` after the first month):**
+
+| What                                                   | Per time                                                                   | Per month (billed)           |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- | ---------------------------- |
+| the per-push `security` job of `tests.yml`             | +1 minute on every Tests run (it is its own job)                           | in the per-spec figure above |
+| the weekly `security.yml` (five jobs, each rounded up) | about 7–8 minutes a Monday                                                 | about 33                     |
+| the monthly maintenance pass (`RUN_MAINTENANCE.md`)    | a spec of its own: about 160 minutes (quick pushes + the full close run)   | about 160                    |
+| the quarterly whole-code review (`RUN_REVIEW.md`)      | about 160 minutes a quarter (its report branch is a spec of the same size) | about 53                     |
+| **Together**                                           |                                                                            | **about 250**                |
+
+The weekly scan also reads every pushed branch (a planted test secret on a remote branch stays red until the branch is deleted), and a `SPEC-*` push that changes `security.yml` or `security/` runs it once more (another 7–8).
