@@ -152,10 +152,9 @@ function payRainLate(e) {
   const extra = (e.stats.rainCoins ?? 0) - settledRain, r = lastReward;
   if (extra <= 0 || !r) return;
   addCoins("rain", extra); saveProgress();
-  const part = r.parts.find(p => p.reason === "rain");
-  if (part) part.amount += extra;
-  else { const at = r.parts.findIndex(p => p.reason === "rests"); r.parts.splice(at < 0 ? r.parts.length : at, 0, { reason: "rain", amount: extra }); }   // computeReward's order: …, hugs, rain, rests
-  r.coins += extra;
+  const parts = r.parts.map(p => (p.reason === "rain" ? { ...p, amount: p.amount + extra } : p));
+  if (!r.parts.some(p => p.reason === "rain")) { const at = parts.findIndex(p => p.reason === "rests"); parts.splice(at < 0 ? parts.length : at, 0, { reason: "rain", amount: extra }); }   // computeReward's order: …, hugs, rain, rests
+  lastReward = { ...r, parts, coins: r.coins + extra };   // the reward is replaced, not changed: the win screen reads the new one (as giveReward sets it)
   settledRain += extra;
 }
 export function settleDecidedWin() {
