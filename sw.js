@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "73207258d2";
+const SRC_HASH = "5f4761c549";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -74,7 +74,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/lang.js?v=568a4dc213", "./src/client/ui/layout.js?v=834fe7f487",
   "./src/client/ui/level-preview.js?v=5df4dce907", "./src/client/ui/map.js?v=11940a1311",
   "./src/client/ui/measure.js?v=7c174e9035", "./src/client/ui/menu.js?v=5cdc85b5f1",
-  "./src/client/ui/minimap.js?v=106c5881f3", "./src/client/ui/netpanel.js?v=9dec09f4a3",
+  "./src/client/ui/minimap.js?v=106c5881f3", "./src/client/ui/netpanel.js?v=ccddeca5b2",
   "./src/client/ui/online-map.js?v=7d724481e5", "./src/client/ui/online.js?v=2efed41919",
   "./src/client/ui/paper.js?v=c25342da07", "./src/client/ui/phone.js?v=b8923e5ce0",
   "./src/client/ui/rain.js?v=f9c7c87ae0", "./src/client/ui/screens.js?v=15e66bed81",

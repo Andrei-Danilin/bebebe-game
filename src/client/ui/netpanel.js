@@ -9,7 +9,7 @@ import { PHONE } from "../screen.js";
 
 const P = () => LOOK.NET_PANEL;
 let box = /** @type {HTMLElement | null} */ (null), rows = /** @type {HTMLElement | null} */ (null), copyBtn = /** @type {HTMLButtonElement | null} */ (null);
-let readAt = -1e9, copiedAt = -1e9, shownLine = "";
+let readAt = -1e9, copiedAt = -1e9;
 const KEYS = ["ping", "jitter", "snaps", "frames", "steps", "corr", "queue", "interp", "pred"];
 
 function build() {
@@ -48,8 +48,8 @@ export function updateNetPanel(nowMs) {
   if (nowMs - readAt < P().refresh * 1000) return;
   readAt = nowMs;
   const n = readNetStats(nowMs, net.ping), v = values(n), names = L().netRows;
-  shownLine = KEYS.map((k, i) => `${names[k]}: ${v[i]}`).join("\n");
-  if (rows) rows.textContent = shownLine;
+  const text = KEYS.map((k, i) => `${names[k]}: ${v[i]}`).join("\n");
+  if (rows) rows.textContent = text;
   if (rows) rows.style.whiteSpace = "pre-wrap";
   if (copyBtn) copyBtn.textContent = nowMs - copiedAt < P().copiedFor * 1000 ? L().netCopied : L().netCopy;
   if (box) box.dataset.line = netLine(n);

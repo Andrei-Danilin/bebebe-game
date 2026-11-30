@@ -155,3 +155,24 @@ AC 8's gate accepts the previous protocol for 30 days after a bump, **but** the 
 - Durable Objects limits — https://developers.cloudflare.com/durable-objects/platform/limits/: about 1,000 requests a second per object; the page does not state the Free daily limits (they are on the pricing page).
 - Durable Objects GraphQL analytics — https://developers.cloudflare.com/durable-objects/observability/graphql-analytics/: the datasets `scripts/cf-usage.js` reads; the page recommends introspection for the fields, which is why the script has `--introspect`.
 - Workers GraphQL analytics query — https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/.
+
+## SPEC-062: a faster snapshot (30 a second, drawn 70 ms behind) — measured locally, not on Cloudflare
+
+SPEC-062 AC 8 asks whether `CFG.ONLINE.SNAP_HZ` 30 (a snapshot every 2nd step) with `INTERP_MS` 70 keeps the Room's clock and the message sizes. **Not run on staging** (the quota is shared with the live game; Andrei decides). Measured on a computer with `npm run online:dev` (`wrangler dev --local`, one workerd) and `npm run load -- --url ws://localhost:8787 --rooms 5 --players 5 --seconds 60 --spread-ips` (4 rooms of 5 kids got in: the 5th room's 5 joins hit the per-address join limit):
+
+| | 20 a second, 100 ms (today's default) | 30 a second, 70 ms |
+|---|---|---|
+| Room step rate p5 / p50 (60 = nominal) | 60 / 60 | 60 / 60 |
+| Snapshots per kid per second | 20.0 | 29.9 |
+| Missed snapshots | 0 | 0 |
+| Snapshot gap p50 / p95 / p99 (nominal 50 / 33 ms) | 48 / 72 / 79 ms | 31 / 52 / 73 ms |
+| Snapshot size, mean / largest (`MAX_MSG` 2,048 limits what the Room accepts from a client; a Room's own message has no cap) | 1,240 / 1,613 bytes | 1,247 / 1,645 bytes |
+| Sent by the Room to 20 kids in 60 s | 29.8 MB | 44.9 MB (+50 %) |
+| Incoming messages in 60 s (billed ÷ 20) | 28,492 | 28,694 |
+| Slow steps counted by `/metrics` | 0 | 0 |
+| Generator (event-loop p99) | 23 ms | 24 ms |
+
+- **Requests do not change:** billed requests are the kids' incoming messages (30 a second per kid + a ping every 4 s: the `rtt` of SPEC-062 rides on the ping that was already sent, no new message). The cost per room-hour from the table above stays **27,225 billed requests (five kids)** and **532 GB-s** of duration; **outgoing WebSocket messages are free**. The only cost that grows is bytes sent (a room of five: 5 × 30 × 1.25 KB = 187 KB/s, 674 MB an hour, against 450 MB) and the Room's CPU for encoding and sending 150 messages a second instead of 100 — which a Durable Object is not billed for separately, but which a slow Room step would show as `slowSteps`.
+- **The `q` field** (the network panel, `hello.netdebug`): about 12 bytes of a snapshot, only for a kid who asked.
+- **Not known yet:** the Room's CPU per step on Cloudflare at 30 Hz. A staging check at the size the spec names (20 rooms × 5 kids, 3 minutes) is about 27,000 billed requests (27 % of a Free day: `docs/server-capacity.md` "Capacity on the Free plan") — best run on the Paid plan or at the end of the UTC day. The numbers stay switchable: `SNAP_HZ` 30 and `INTERP_MS` 70 in `src/core/config.js` (`CORE_BUILD` changes, so every client and the Room are replaced together), and the default is 20 / 100 until that check.
+- **One more number from the same work:** the input queue. In the lag lab (10 s at lag 75, a software-GL test browser) every kid's queue held **7.3 steps (120 ms) for good** after a hitch of the client's at the start; with the catch-up of SPEC-062 it holds **0.3 steps** (`CFG.ONLINE.QUEUE_TARGET` 2, `CATCHUP_RATE`, `CATCHUP_BURST`). That is a delay on every pickup, hug and push the Room judges, not a cost.
