@@ -13,17 +13,16 @@ import { OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, randomCode, validCode } from "../../online/src/limits.js";
 import { HELLO, connect, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
-let main, fast, dropper, enforced, idler;
+let main, dropper, enforced, idler;
 before(async () => {
-  [main, fast, dropper, enforced, idler] = await Promise.all([
+  [main, dropper, enforced, idler] = await Promise.all([
     startServer(),
-    startServer({ vars: { TEST_REJOIN_TIME: "3", TEST_HELLO_TIMEOUT: "2" } }),                  // a dropped kid's slot waits 3 s; a socket with no hello goes after 2 s
-    startServer({ vars: { TEST_REJOIN_TIME: "6", TEST_QUICK_DROP: "5", TEST_HELLO_TIMEOUT: "2" } }),   // the shipped QUICK_DROP (5 s) and a REJOIN_TIME of 6 s to measure the hold
+    startServer({ vars: { TEST_REJOIN_TIME: "6", TEST_QUICK_DROP: String(CFG.ONLINE.QUICK_DROP), TEST_HELLO_TIMEOUT: "2" } }),   // the shipped QUICK_DROP and a REJOIN_TIME of 6 s to measure the hold (one server for every drop test); a socket with no hello goes after 2 s
     startServer({ vars: { TEST_ENFORCE: "1" } }),                                                 // the Full game rules on (the shipped value is off in the beta)
     startServer({ vars: { TEST_IDLE_TTL: "3", TEST_EMPTY_TTL: "3" } })                            // a lobby with no action closes after 3 s (shipped: 900 s); an empty room after 3 s (shipped: 120 s)
   ]);
 }, { timeout: 180_000 });
-after(async () => { await Promise.all([main, fast, dropper, enforced, idler].map(s => s?.stop())); });
+after(async () => { await Promise.all([main, dropper, enforced, idler].map(s => s?.stop())); });
 
 let ipN = 0;
 const ip = () => `10.58.${(ipN >> 8) & 255}.${ipN++ & 255}`;
@@ -121,7 +120,7 @@ test("hello-then-drop: a kid who acted (his name) holds his slot for REJOIN_TIME
   const t0 = Date.now();
   for (const k of bots) k.c.close();
   await waitState(host.c, m => m.slots.slice(1).every(s => s.kind === "human" && s.connected === false));
-  const fullFor = async () => { const r = await errorOf(dropper, code, {}, 3000).catch(() => ({ error: "timeout" })); r.c.close(); return r; };
+  const fullFor = async () => { const r = await errorOf(dropper, code, {}, 3000).catch(() => ({ error: "timeout" })); r.c?.close(); return r; };
   const refused = await fullFor();
   assert.equal(refused.error, "roomFull", "the room is full of kids who are not there");
   // the guest is let in as soon as the first dropped slot is freed
@@ -259,27 +258,27 @@ test("a locked room lets back in the kids it has (their token), and nobody new",
 });
 
 // ---------- 4. token replay ----------
-test("token replay: after REJOIN_TIME the old token is just a new kid (new slot data, new token, no ownership, no held result) — measured (test server: 3 s)", async () => {
-  const code = await room(fast);
-  const host = await J(fast, code), kid = await J(fast, code, { guest: true });
+test("token replay: after REJOIN_TIME the old token is just a new kid (new slot data, new token, no ownership, no held result) — measured (test server: 6 s)", async () => {
+  const code = await room(dropper);
+  const host = await J(dropper, code), kid = await J(dropper, code, { guest: true });
   kid.c.send({ type: "setName", adj: 5, animal: 6 });
   await waitState(host.c, m => m.slots[1].name?.adj === 5);
   kid.c.close();
   await waitState(host.c, m => m.slots[1].connected === false);
-  const within = await J(fast, code, { guest: true, hello: { token: kid.welcome.token } });
+  const within = await J(dropper, code, { guest: true, hello: { token: kid.welcome.token } });
   assert.deepEqual([within.welcome.slot, within.welcome.token], [1, kid.welcome.token], "within REJOIN_TIME the token is his seat");
   within.c.close();
   await waitState(host.c, m => m.slots[1].connected === false);
   const t0 = Date.now();
   await waitState(host.c, m => m.slots[1].kind === "bot", 10_000);
   const freed = (Date.now() - t0) / 1000;
-  const late = await J(fast, code, { guest: true, hello: { token: kid.welcome.token } });
+  const late = await J(dropper, code, { guest: true, hello: { token: kid.welcome.token } });
   assert.notEqual(late.welcome.token, kid.welcome.token, "a new token: the old one is forgotten");
   assert.equal(late.state.slots[late.welcome.slot].name, null, "none of his old choices come back");
   assert.notEqual(late.state.owner, late.welcome.slot);
-  console.log(`token replay: the slot was freed ${freed.toFixed(1)} s after the drop (REJOIN_TIME 3 s on this server); a replay after that got a new token`);
+  console.log(`token replay: the slot was freed ${freed.toFixed(1)} s after the drop (REJOIN_TIME 6 s on this server); a replay after that got a new token`);
   // the token of another room opens nothing here
-  const other = await room(fast), o = await J(fast, other), stranger = await J(fast, code, { guest: true, hello: { token: o.welcome.token } });
+  const other = await room(dropper), o = await J(dropper, other), stranger = await J(dropper, code, { guest: true, hello: { token: o.welcome.token } });
   assert.notEqual(stranger.welcome.token, o.welcome.token, "a token of room B is a new kid in room A");
   for (const k of [host, late, o, stranger]) k.c.close();
 });
@@ -335,7 +334,7 @@ test("KNOWN LIMIT (until SPEC-055): the entitlement in hello and in POST /rooms 
 });
 
 // ---------- 6. a room that is never allowed to end ----------
-test("KNOWN LIMIT (the review's HIGH candidate, to be triaged): the idle close is for the lobby only — a room whose level is running is never closed while a socket stays open, and the step loop keeps running; a lobby that is idle is closed", async () => {
+test("KNOWN LIMIT (review H1, reproduced; SPEC-072 fixes it and replaces this test): the idle close is for the lobby only — a room whose level is running is never closed while a socket stays open, and the step loop keeps running; a lobby that is idle is closed", async () => {
   // control: an idle lobby is closed after IDLE_ROOM_TTL (3 s on this server)
   const lobby = await room(idler);
   const quiet = await J(idler, lobby);
@@ -348,11 +347,11 @@ test("KNOWN LIMIT (the review's HIGH candidate, to be triaged): the idle close i
   a.c.send({ type: "start" });
   const first = await until(a.c, "snapshot", () => true);
   const t0 = Date.now();
-  await sleep(9000);                                                  // three times the idle TTL
-  const last = await until(a.c, "snapshot", m => m.tick > first.tick + 300);
+  await sleep(6000);                                                  // twice the idle TTL (3 s here): enough to show that the lobby rule does not reach a level
+  const last = await until(a.c, "snapshot", m => m.tick > first.tick + 200);
   const state = a.c.inbox.filter(m => m.type === "roomState").at(-1);
   assert.ok(!state || state.phase === "play", "still playing");
   assert.ok(a.c.ws.readyState === 1, "the room never closed");
-  console.log(`endless level: after ${((Date.now() - t0) / 1000).toFixed(0)} s (3x the idle TTL) the room is still in play, tick ${first.tick} → ${last.tick}; the step loop (60 steps/s) and the snapshots (20/s) run for as long as one socket is open: shipped IDLE_ROOM_TTL ${CFG.ONLINE.IDLE_ROOM_TTL} s applies to the lobby only (room.js alarm: L.phase !== "play")`);
+  console.log(`endless level: after ${((Date.now() - t0) / 1000).toFixed(0)} s (2x the idle TTL) the room is still in play, tick ${first.tick} → ${last.tick}; the step loop (60 steps/s) and the snapshots (${CFG.ONLINE.SNAP_HZ}/s) run for as long as one socket is open: shipped IDLE_ROOM_TTL ${CFG.ONLINE.IDLE_ROOM_TTL} s applies to the lobby only (room.js alarm: L.phase !== "play")`);
   a.c.close();
 });

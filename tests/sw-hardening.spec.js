@@ -125,10 +125,11 @@ test("offline: a shell URL with any query string opens the cached game (ignoreSe
   const ov = { fn: () => null };
   await withServer(page, ov, async base => {
     await context.setOffline(true);
-    await page.goto(`${base}?room=ZZZZZ&server=staging&nonsense=%3Cb%3E`);
+    await page.goto(`${base}?room=ZZZZZ&nonsense=%3Cb%3E`);   // (no `server=` here: this test must never name a real server, even though the page is offline)
     await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 30_000 });
     expect(await page.evaluate(() => document.querySelector("meta[name=src-hash]").content)).toBe(SRC_HASH);
-    expect(await page.evaluate(() => window.__bb.hasOnlineLink ? window.__bb.hasOnlineLink() : "no hook")).not.toBe(undefined);
+    // the link's code reached the game: once the home screen is up it tries the room (offline: it fails as unreachable, but the code is the link's)
+    await expect.poll(() => page.evaluate(() => window.__bb.online.code), { timeout: 20_000 }).toBe("ZZZZZ");
     await context.setOffline(false);
   });
 });

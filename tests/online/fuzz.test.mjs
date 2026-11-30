@@ -3,7 +3,9 @@
 // answers), no room is stuck (every room that was fuzzed still answers a ping and tells a newcomer its state, or says why it cannot), the limits answer as specified (tooBig 1009, badJson,
 // badMessage, unknownType, the rate close 1008 "rate"), and nothing observable grows without a bound (the workerd process's memory is measured where the OS lets us: it is recorded, and a very
 // loose growth bound is asserted).
-// Fixed seed (FUZZ_SEED), the size of a round is FUZZ_ITER messages per type (default 100: about 15 s of the test); FUZZ_ITER=3000 is the long local run (a few minutes). Not a test of the game's rules.
+// Fixed seed (FUZZ_SEED); every session has its own generator, mulberry32(SEED + its id), so a session sends the same messages whatever the other sessions do. The size of a round is FUZZ_ITER messages per
+// type (default 25: about 5 s of messages; the whole file well under a minute on CI); the long local run is a documented manual command: `FUZZ_ITER=3000 FUZZ_MEM_SECONDS=60 FUZZ_PROGRESS=1 node --test tests/online/fuzz.test.mjs` (a few minutes
+// to 20 minutes), not run in CI. Not a test of the game's rules.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -11,7 +13,7 @@ import { CFG } from "../../src/core/config.js";
 import { CLIENT_TYPES, OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
 import { HELLO, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
 
-const ITER = Math.max(1, Number(process.env.FUZZ_ITER ?? 100));
+const ITER = Math.max(1, Number(process.env.FUZZ_ITER ?? 25));
 const SEED = Number(process.env.FUZZ_SEED ?? 20261201);
 const SESSIONS = 6;               // parallel fuzz sockets, each in its own room and from its own fake IP
 const PACE = 18;                  // iterations per second per socket (a message + a ping marker each: 36 of the 60 messages a second the Room allows)
@@ -26,7 +28,10 @@ after(async () => { await server?.stop(); });
 
 // ---------- helpers ----------
 function mulberry32(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const rng = mulberry32(SEED);
+// one generator per session (mulberry32(SEED + id)): a session sets `cur` right before it builds a case (makeCase is synchronous, so no other session runs in between)
+const sessionRngs = Array.from({ length: SESSIONS }, (_, id) => mulberry32(SEED + id));
+let cur = sessionRngs[0];
+const rng = () => cur();
 const pick = list => list[Math.floor(rng() * list.length)];
 const between = (lo, hi) => lo + Math.floor(rng() * (hi - lo + 1));
 let ipN = 0;
@@ -203,8 +208,19 @@ async function session(srv, id, iterations) {
   let s = await open();
   const rooms = new Set([s.code]);
   const tag = `s${id}`;
+  /** the socket was closed (by a limit or a Room's answer): the kid comes back with his token, or in a new room */
+  const reconnect = async i => {
+    bump(stats.closes, `${s.c.closed.code}:${s.c.closed.reason || "-"}`);
+    stats.reconnects++;
+    const back = await hello(srv, s.code, freshIp(), { token: s.token });
+    if (back.error === "noAnswer") note(`${tag} #${i} reconnect`, `a hello with the old token got no answer in 6 s (room ${s.code}); the Worker printed: ${JSON.stringify(back.logs)}`);
+    if (!back.token) { s = await open(); rooms.add(s.code); }
+    else s = { code: s.code, ...back };
+  };
   for (let i = 0; i < iterations; i++) {
-    const type = CLIENT_TYPES[i % CLIENT_TYPES.length], cs = makeCase(type, i);
+    const type = CLIENT_TYPES[i % CLIENT_TYPES.length];
+    cur = sessionRngs[id];
+    const cs = makeCase(type, i);
     bump(stats.perKind, cs.kind); stats.perType[type]++; stats.sent++;
     const t0 = Date.now();
     s.c.got.length = 0;
@@ -217,7 +233,7 @@ async function session(srv, id, iterations) {
     stats.latency.push(took);
     if (took > 3000) stats.stalls.push([tSend, took, id]);
     if (!answered) note(`${tag} #${i} ${type}/${cs.kind}`, "no answer (not even a pong) in 30 s: the Room is stuck");
-    if (took > 3000) { s.c.got.length = 0; continue; }   // (a stalled exchange: its answers are not matched against the message)
+    if (took > 3000) { s.c.got.length = 0; if (s.c.closed) await reconnect(i); continue; }   // (a stalled exchange: its answers are not matched against the message; a socket that closed meanwhile still comes back)
     const errs = s.c.got.filter(m => m.type === "error").map(m => m.code);
     for (const m of s.c.got) if (m.type !== "pong" && m.type !== "error" && typeof m.type !== "string") note(`${tag} #${i}`, `a message without a type: ${JSON.stringify(m).slice(0, 80)}`);
     for (const e of errs) { bump(stats.errors, e); if (!KNOWN_ERRORS.has(e)) note(`${tag} #${i} ${type}/${cs.kind}`, `unknown error code ${e}`); }
@@ -235,14 +251,7 @@ async function session(srv, id, iterations) {
     }
     // not-owner types from a (still) non-owner never succeed; the creator is the owner here, so nothing to assert for them
     void OWNER_TYPES;
-    if (s.c.closed) {
-      bump(stats.closes, `${s.c.closed.code}:${s.c.closed.reason || "-"}`);
-      stats.reconnects++;
-      const back = await hello(srv, s.code, freshIp(), { token: s.token });
-      if (back.error === "noAnswer") note(`${tag} #${i} reconnect`, `a hello with the old token got no answer in 6 s (room ${s.code}); the Worker printed: ${JSON.stringify(back.logs)}`);
-      if (!back.token) { s = await open(); rooms.add(s.code); }
-      else s = { code: s.code, ...back };
-    }
+    if (s.c.closed) await reconnect(i);
     if (id === 0 && i % 500 === 499) {   // the long run's memory curve: workerd's working set against the work done so far (every session has done about the same)
       const mem = rssMB(srv);
       stats.rss.push([i + 1, stats.newRooms, stats.reconnects, mem]);
@@ -305,8 +314,7 @@ test("fuzz: every message type, mutated / truncated / oversized / wrong-type / n
     }
     s.c.ws.close();
   }
-  await freshLevel(server, "after the fuzz");
-  const m = await (await fetch(`${server.http}/metrics`)).json();
+  const m = await (await fetch(`${server.http}/metrics`)).json();   // (the fresh level that proves the Worker is not broken runs once, in the last test, after every kind of abuse)
   console.log(`fuzz: /metrics ${JSON.stringify(m)}`);
   assert.ok(m.protocolErrors > 0, "the protocol errors were counted");
 });
@@ -387,13 +395,13 @@ test("sockets that never say hello are closed after HELLO_TIMEOUT; a hello flood
   a.c.ws.close();
 });
 
-test("an unbounded memory check: 10 s of 2 KB garbage at the rate limit on five sockets; the workerd working set is recorded (growth beyond a loose bound fails)", async () => {
+test("an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on five sockets; the workerd working set is recorded (growth beyond a loose bound fails)", async () => {
   const before = rssMB(server);
   const ip = freshIp(), code = await newRoom(server, ip), key = takeOwnerKey(code);
   const owner = await hello(server, code, ip, { ownerKey: key });
   const kids = [owner, ...await Promise.all([1, 2, 3, 4].map(() => hello(server, code, ip)))];
   const junk = JSON.stringify({ type: "setName", adj: 1, animal: 1, pad: "q".repeat(1900) });
-  const seconds = Number(process.env.FUZZ_MEM_SECONDS ?? 10);
+  const seconds = Number(process.env.FUZZ_MEM_SECONDS ?? 5);
   let sentBytes = 0;
   const marks = [];
   for (let s = 0; s < seconds; s++) {
@@ -410,7 +418,7 @@ test("an unbounded memory check: 10 s of 2 KB garbage at the rate limit on five 
   await sleep(500);
 });
 
-test("after everything: a fresh room, two kids and a level; /health; the room-state sizes cannot be observed from outside (see the report)", async () => {
+test("after everything (the fuzz, the floods, the big frames, the memory run): a fresh room, two kids and a level; /health; the room-state sizes cannot be observed from outside (see the report)", async () => {
   await freshLevel(server, "at the end");
   assert.ok(await healthOk(server));
   const m = await (await fetch(`${server.http}/metrics`)).json();
