@@ -24,7 +24,7 @@ import { badProgressFields, loadProgress } from "../core/progress-rules.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
 import { detectLang, HTML_LANG, lang, LANGS, setCurrentLang } from "../i18n.js";
 import { SEEN_IDS } from "../story.js";
-import { namesFrom, noNames, setNamesTyped, typedNames } from "./names.js";
+import { BOT_SLOTS, namesFrom, noNames, setNamesTyped, typedNames } from "./names.js";
 import { MODES } from "./quality.js";
 import { ui } from "./state.js";
 import { adoptWorn, cloneSkins, fitOutfitsToOwned, loadOutfits, outfitsFromIds, outfitsToIds, setSkinKeep, setSkinSel, skinKeep } from "./outfits.js";
@@ -95,8 +95,11 @@ const navLangs = () => (navigator.languages && navigator.languages.length ? [...
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
 // SPEC-066 AC 1: a map of keys that came from a save has no prototype, so a key named __proto__ or constructor is only a key
 function bag() { return Object.create(null); }
-function emptyProgressHeld() { return { progress: bag(), worlds: bag(), worldFields: bag(), worldOver: bag(), owned: bag(), ownedKeys: bag(), upgrades: bag(), seen: bag(), outfits: [] }; }
-function emptyHeld() { return { top: bag(), ...emptyProgressHeld() }; }
+function emptyProgressHeld() { return { progress: bag(), worlds: bag(), worldFields: bag(), worldOver: bag(), owned: bag(), ownedKeys: bag(), upgrades: bag(), seen: bag(), lastWorld: null, outfits: [] }; }
+// extra = what names and outfits hold beyond this build's shape: unknown keys of the roots and of each player's outfit, bot names past the fourth (SPEC-066 AC 7)
+function emptyHeld() { return { top: bag(), extra: { names: {}, bots: [], outfits: {}, p1: {}, p2: {} }, ...emptyProgressHeld() }; }
+// the entries of a plain object whose key is not in `known` (own data properties: a key named __proto__ stays a key)
+const unknownOf = (o, known) => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => !known.includes(k))) : {});
 // SPEC-066 AC 5: an unknown value is kept (and written back) only down to CFG.SAVE_HELD_DEPTH levels. A loop, not recursion: the check itself cannot overflow the stack
 const isObj = x => !!x && typeof x === "object";
 function depthOk(v, max) {
@@ -120,14 +123,12 @@ function holdProgress(h, pv, fut) {
     else if (plainObj(v)) {
       const extra = Object.fromEntries(Object.entries(v).filter(([k]) => !WORLD_FIELDS.includes(k)));
       if (Object.keys(extra).length) h.worldFields[w] = extra;
-      // review fix (AC 3): a newer version's levels past this build's last one — unlocked, stars and won entries out of range,
+      // review fix (AC 3; SPEC-066 AC 8: every save version): the levels past this build's last one — unlocked, stars and won entries out of range,
       // written back unchanged (this build cannot play those levels; unlocked only while this build has not changed it)
-      if (fut) {
-        const max = levelsPerWorld(), over = { stars: {}, won: {} }, beyond = o => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([n]) => Number(n) > max)) : {});
-        over.stars = beyond(v.stars); over.won = beyond(v.won);
-        if (Number(v.unlocked) > max) { over.unlocked = v.unlocked; over.unlockedLoaded = max; }
-        if (Object.keys(over.stars).length || Object.keys(over.won).length || "unlocked" in over) h.worldOver[w] = over;
-      }
+      const max = levelsPerWorld(), beyond = o => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([n]) => Number(n) > max)) : {});
+      const over = { stars: beyond(v.stars), won: beyond(v.won) };
+      if (Number(v.unlocked) > max) { over.unlocked = v.unlocked; over.unlockedLoaded = max; }
+      if (Object.keys(over.stars).length || Object.keys(over.won).length || "unlocked" in over) h.worldOver[w] = over;
     }
   }
   if (plainObj(pv.owned)) for (const [k, v] of Object.entries(pv.owned)) {
@@ -137,11 +138,18 @@ function holdProgress(h, pv, fut) {
   if (plainObj(pv.upgrades)) for (const [k, v] of Object.entries(pv.upgrades)) if (!Object.hasOwn(progress.upgrades, k)) h.upgrades[k] = v;
   if (plainObj(pv.seen)) for (const [k, v] of Object.entries(pv.seen)) if (!SEEN_IDS.includes(k)) h.seen[k] = v;
   if (fut) for (const k of badProgressFields(pv)) h.progress[k] = pv[k];
+  // SPEC-066 AC 9: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back while the game has not changed it
+  if (typeof pv.lastWorld === "string" && !WORLDS.includes(pv.lastWorld)) h.lastWorld = pv.lastWorld;
 }
 function holdSave(s) {
   const h = emptyHeld(), fut = s.version > SAVE_VERSION;
   for (const k of Object.keys(s)) if (!KNOWN_TOP.includes(k) || (fut && !TOP_VALID[k](s[k]))) h.top[k] = s[k];
   holdProgress(h, s.progress, fut);
+  const x = h.extra, slots = Object.keys(SLOTS);
+  x.names = unknownOf(s.names, ["p1", "p2", "big", "bots"]);
+  if (plainObj(s.names) && Array.isArray(s.names.bots)) x.bots = s.names.bots.slice(BOT_SLOTS);
+  x.outfits = unknownOf(s.outfits, ["p1", "p2", "big"]);
+  for (const pk of ["p1", "p2"]) x[pk] = unknownOf(plainObj(s.outfits) ? s.outfits[pk] : null, slots);
   // an outfit id this version does not know: the slot shows its default and keeps the stored id while it stays on that default
   const o = outfitsFromIds(s.outfits);
   if (plainObj(s.outfits)) for (const pk of ["p1", "p2"]) if (plainObj(s.outfits[pk])) for (const k of Object.keys(SLOTS)) {
@@ -170,11 +178,15 @@ function saveObject() {
   p.upgrades = { ...held.upgrades, ...p.upgrades };
   p.seen = { ...held.seen, ...p.seen };
   Object.assign(p, held.progress);
+  if (held.lastWorld !== null && p.lastWorld === WORLDS[0]) p.lastWorld = held.lastWorld;
   const outfits = outfitsToIds(skinKeep);
   for (const q of held.outfits) {
     if (q.pk === "big") { if (skinKeep.big === q.idx) outfits.big = q.id; } else if (skinKeep[q.pk][q.k] === q.idx) outfits[q.pk][q.k] = q.id;
   }
-  const out = /** @type {Save} */ ({ ...held.top, version: future ? futureVersion : SAVE_VERSION, progress: p, outfits, names: typedNames(), lang, migrated: { ...migrated } });
+  for (const pk of ["p1", "p2"]) outfits[pk] = { ...held.extra[pk], ...outfits[pk] };
+  const names = typedNames();
+  const out = /** @type {Save} */ ({ ...held.top, version: future ? futureVersion : SAVE_VERSION, progress: p, outfits: { ...held.extra.outfits, ...outfits },
+    names: { ...held.extra.names, ...names, bots: [...names.bots, ...held.extra.bots] }, lang, migrated: { ...migrated } });
   if (persist) out.persist = { ...persist };
   if (langAsked !== null) out.langAsked = langAsked;
   if (qualityPref !== null) out.quality = qualityPref;
