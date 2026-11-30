@@ -476,17 +476,18 @@ test("an import that throws half way leaves the game as it was and saving on", a
 test("a save that makes the loader throw is recovered", async ({ page }) => {
   await openGame(page, { sim: true });
   await page.addInitScript(`if (localStorage.getItem("bb-test-fault")) { localStorage.removeItem("bb-test-fault"); (${faultOnce})(); }`);
+  const thrower = { ...goodSave(77), names: { p1: "Zebulon" } };   // a name no stack head can contain: the log check below
   const cases = [["a valid backup", { "bebebe-save-backup": copy(goodSave(31)) }, 31, "saveRecovered", "backup"], ["nothing else", {}, 0, "freshStart", "fresh"]];
   const soft = softly();
   for (const [name, more, coins, note, from] of cases) {
-    await putStorage(page, { "bebebe-save": goodSave(77), "bb-test-fault": "1", ...more });
+    await putStorage(page, { "bebebe-save": thrower, "bb-test-fault": "1", ...more });
     await reloadGame(page);
     const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, info: window.__bb.save.info, broken: localStorage.getItem("bebebe-save-broken") }));
     soft([r.coins, r.info.notes, r.info.recovered], `${name}: coins, note, from`).toEqual([coins, [note], from]);
-    soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(goodSave(77)));
+    soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(thrower));
     soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
     const log = await page.evaluate(() => JSON.stringify(window.__bb.errorLog));
-    soft([log.includes("test fault"), log.includes("77")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
+    soft([log.includes("test fault"), log.includes("Zebulon")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
   }
   soft.done();
 });
@@ -538,6 +539,16 @@ test("an unknown field deeper than the limit is dropped, the rest stays", async 
     soft([JSON.stringify(s.okTop), JSON.stringify(s.progress.okP)], `${door}: values at the limit are kept`).toEqual([deep(limit), deep(limit)]);
   }
   soft.done();
+  expect(errors).toEqual([]);
+});
+
+test("a value deeper than the limit under a level's stars is dropped, the other stars stay", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const limit = await page.evaluate(() => window.__bb.CFG.SAVE_HELD_DEPTH);
+  await putStorage(page, { "bebebe-save": `{"version":1,"progress":{"coins":7,"worlds":{"park":{"unlocked":3,"stars":{"1":2,"2":1,"99":${deep(limit + 5)}},"won":{"1":true}}}}}` });
+  await reloadGame(page);
+  const park = JSON.parse(await writeOne(page)).progress.worlds.park;
+  expect([park.stars["1"], park.stars["2"], park.stars["99"]], "level 99's deep value is gone (DROP_LEVELS reaches it), levels 1 and 2 stay").toEqual([2, 1, undefined]);
   expect(errors).toEqual([]);
 });
 
