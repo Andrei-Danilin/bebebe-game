@@ -1,11 +1,13 @@
 // SPEC-057 AC 3 (soak): a long play session on the phone profile, rendered (not sim), measured every minute. NOT part of any CI job or test run (a dev script, like scripts/perf.js).
-//   node scripts/soak.js [--minutes 30] [--sample 60] [--quality medium] [--no-online] [--out reports/soak-2026-12.md]
+//   node scripts/soak.js [--minutes 30] [--sample 60] [--quality medium] [--no-online] [--out reports/soak-<YYYY-MM-DD>.md]
 // What one minute is: the next level of the cycle (the six worlds in turn, the levels in turn) played by the autopilot in real time for `sample` seconds minus the menus' time; then the menus
 // (home, map, shop, story, home); every 5th minute an online room against a local `wrangler dev` (create, lobby, leave). Measured at the end of each level part, after a forced garbage collection:
 //   JS heap (CDP Runtime.getHeapUsage), three.js geometries / textures / programs (renderer.info), draw calls and the frame time p50 / p95 (window.__bb.perf()), CDP Performance metrics (Nodes,
 //   JSEventListeners, Documents), and the event listeners of window, document and both canvases (CDP DOMDebugger.getEventListeners).
-// Pass: per world, the last cycle's heap, geometries, textures and listeners are within ±10 % of the second cycle's (the first cycle warms the caches up), the frame time p95 of the last cycle is not
-// more than 10 % above the second one's, no page error. It prints a table and writes the Markdown report.
+// Pass (the exit code is 0 only when every row of the verdict passes; docs/process/release-gate.md line 4 lists the same rules): per world, the last cycle's value is within the tolerance of the
+// second cycle's (the first cycle warms the caches up; a world with fewer than 3 cycles is not judged): JS heap, geometries, textures, shader programs, listeners, JS listeners, DOM nodes ±10 % plus a small
+// slack; the frame interval p95 +10 % (+1.5 ms); the JS cost of a frame p95 +25 % (+0.5 ms); no page error; every online room segment ok. GPU memory is not measured, only three.js object counts (geometries,
+// textures, programs). With --no-online the online row fails: that is a development run, not a gate run. It prints a table and writes the Markdown report.
 /* global window, document */   // the evaluate bodies run in the page
 const fs = require("fs");
 const path = require("path");
@@ -17,7 +19,8 @@ const ROOT = path.resolve(__dirname, "..");
 const arg = (name, def) => { const i = process.argv.indexOf(name); return i < 0 ? def : process.argv[i + 1]; };
 const MINUTES = Number(arg("--minutes", 30)), SAMPLE_S = Number(arg("--sample", 60)), QUALITY = arg("--quality", "medium");
 const ONLINE = !process.argv.includes("--no-online");
-const OUT = path.resolve(ROOT, arg("--out", "reports/soak-2026-12.md"));
+const DATE = new Date().toISOString().slice(0, 10);
+const OUT = path.resolve(ROOT, arg("--out", `reports/soak-${DATE}.md`));
 const WORLDS = ["park", "field", "city", "school", "beach", "winter"], LEVELS = [2, 3, 4, 5, 2, 3];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = v => Math.round((v / 1048576) * 10) / 10;
@@ -33,13 +36,27 @@ function initScript([quality, onlineUrl]) {
   window.requestAnimationFrame = cb => raf(now => { const t0 = performance.now(); cb(now); ring[n++ % ring.length] = performance.now() - t0; });
 }
 
+// everything `run` starts is put in `res` so that `main`'s finally closes it, whatever fails: the browser, the site server, and wrangler (its stop() kills the whole process tree, workerd included, and removes
+// its temp dir of Durable Object state)
 async function main() {
-  const site = await startServer();
+  const res = { site: null, wrangler: null, browser: null };
+  try { process.exitCode = await run(res); }
+  finally {
+    for (const [name, close] of [["browser", () => res.browser && res.browser.close()], ["site", () => res.site && res.site.close()], ["wrangler", () => res.wrangler && res.wrangler.stop()]]) {
+      try { await close(); } catch (e) { console.error(`soak: closing the ${name} failed: ${e.message}`); }
+    }
+  }
+}
+
+async function run(res) {
+  const site = res.site = await startServer();
   let wrangler = null;
   if (ONLINE) {
-    try { wrangler = await (await import("../tests/online/harness.mjs")).startServer({ vars: { TEST_CATCHUP: "1" } }); } catch (e) { console.log("soak: no local wrangler (" + e.message.split("\n")[0] + "): the online segments are skipped"); }
+    // the online segments are part of the soak: when the local server cannot start, the run stops here, loudly (a run without them is not a pass)
+    try { wrangler = res.wrangler = await (await import("../tests/online/harness.mjs")).startServer({ vars: { TEST_CATCHUP: "1" } }); }
+    catch (e) { throw new Error("soak: the online segments need a local `wrangler dev` and it did not start (use --no-online for a development run without them): " + e.message.split("\n")[0], { cause: e }); }
   }
-  const browser = await chromium.launch({ headless: true, args: browserArgs() });
+  const browser = res.browser = await chromium.launch({ headless: true, args: browserArgs() });
   const ctx = await browser.newContext({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, bypassCSP: true, serviceWorkers: "block" });
   const page = await ctx.newPage();
   const errors = [];
@@ -122,9 +139,6 @@ async function main() {
   }
   const elapsedMin = (Date.now() - t0) / 60000;
   const errLog = await page.evaluate(() => { try { return window.__bb.errorLog.length; } catch (e) { return -1; } });
-  await browser.close();
-  await site.close();
-  if (wrangler) await wrangler.stop();
 
   // ---------- verdict ----------
   const verdict = [];
@@ -149,13 +163,15 @@ async function main() {
   cmp("DOM nodes", s => s.nodes, 0.1, 50);
   cmp("frame interval p95", s => s.p95, 0.1, 1.5);
   cmp("JS frame cost p95", s => s.jsP95, 0.25, 0.5);
+  const roomRuns = events.filter(e => /online room/.test(e)), roomBad = roomRuns.filter(e => !/online room ok$/.test(e));
+  verdict.push({ name: "online room segments", pass: ONLINE && roomRuns.length > 0 && roomBad.length === 0, detail: !ONLINE ? "skipped by --no-online (a development run, not a gate run)" : roomRuns.length === 0 ? "none ran (the run is shorter than 5 minutes)" : roomBad.length ? roomBad.join("; ") : `${roomRuns.length} of ${roomRuns.length} ok` });
   verdict.push({ name: "page errors", pass: errors.length === 0 && errLog <= 0, detail: errors.length ? errors.slice(0, 5).join(" | ") : `none (the game's own error log: ${errLog})` });
   // a straight-line fit of the heap over the whole run (MB per minute), for the record
   const n = samples.length, xs = samples.map(s => s.minute), ys = samples.map(s => s.heapMB), mx = xs.reduce((a, v) => a + v, 0) / n, my = ys.reduce((a, v) => a + v, 0) / n;
   const slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
 
   const lines = [];
-  lines.push("# Soak test, 2026-12 (SPEC-057 step 2)", "");
+  lines.push(`# Soak test, ${DATE} (docs/process/release-gate.md line 4)`, "");
   lines.push(`Run: ${env.started}; ${MINUTES} samples, one a minute, ${elapsedMin.toFixed(1)} minutes of wall time. ${env.chromium}, ${env.node}.`);
   lines.push(`GL backend: ${env.backend} — ${env.renderer}. Page: \`index.html?phone=1\`, ${env.viewport}, quality pinned to \`${env.quality}\`, served by \`scripts/serve.js\`; autopilot "careful"; online room against a local \`wrangler dev\` every 5th minute.`, "");
   lines.push("| min | world | lvl | heap MB | geo | tex | prog | listeners | JS listeners | nodes | calls | interval p95 ms | JS p50 ms | JS p95 ms | hugs |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
@@ -168,6 +184,6 @@ async function main() {
   fs.writeFileSync(OUT, lines.join("\n") + "\n");
   fs.writeFileSync(OUT.replace(/\.md$/, ".json"), JSON.stringify({ env, samples, verdict, events, errors: errors.slice(0, 20), slope }, null, 1));
   console.log(lines.join("\n"));
-  process.exit(verdict.every(v => v.pass) ? 0 : 1);
+  return verdict.every(v => v.pass) ? 0 : 1;
 }
-main().catch(e => { console.error(e); process.exit(2); });
+main().catch(e => { console.error(e); process.exitCode = 2; });
