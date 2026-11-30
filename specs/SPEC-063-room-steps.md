@@ -87,6 +87,11 @@ Create room ──► 1. Choose the level ──Next──► 2. Waiting for fri
    Pictures from the online icon sets, not emoji (SPEC-052).
 8a. **Two-word names fit on a phone** (Andrei, 2026-11-29: the online names "adjective + animal" do not fit in the slots on a phone).
     - In the slots of step 2 and the friends' waiting screen, a name that does not fit on one line at the slot's text size goes on **two lines**: the adjective on top, the animal below, both centred. Only if a single word still does not fit is it shrunk, down to `LOOK` minimum readable size (the same floor the other fit tests use). It is never cut with "…" and never overflows the slot.
+    - **The name never covers the kid's picture** (Andrei's screenshot, 2026-11-29: on a desktop the two-line "Fluffy / Dragon" and even "Bot" are drawn over the figure's legs).
+      - A slot is split into a **picture area** and a **name band** below it, tall enough for two lines at the slot's text size.
+      - The figure (`drawKid`), the crown and the bot badge are scaled to fit the picture area.
+      - The name is drawn in the band only.
+      - This holds at every screen size, desktop included.
     - The same rule holds wherever a two-word online name is drawn:
       - the name tag over a kid's head in the level;
       - the win-screen lines;
@@ -94,7 +99,7 @@ Create room ──► 1. Choose the level ──Next──► 2. Waiting for fri
       - "Waiting for {name} to start".
 
       A toast may wrap to two lines instead of shrinking.
-    - **Test:** every combination of `I18N.onlineAdj` × `I18N.onlineAnimal` (all 16 × 16, in en, es, pt and ru, with the grammatical forms the game really builds) is measured at 640×360 and 667×375 (with `PW_FONT=ci` on CI) in a slot, a head tag and a toast. All fit at or above the floor. The longest one in each language is also checked in a screenshot-free draw-list test.
+    - **Test:** every combination of `I18N.onlineAdj` × `I18N.onlineAnimal` (all 16 × 16, in en, es, pt and ru, with the grammatical forms the game really builds) is measured at 640×360 and 667×375 (with `PW_FONT=ci` on CI) in a slot, a head tag and a toast. All fit at or above the floor, and in the slot the name's text box does not intersect the figure's box (also at 1280×720 and 1920×1080). The longest one in each language is also checked in a screenshot-free draw-list test.
 
 9. **Tests (Playwright, `tests/online.spec.js`, against the real Worker where it matters):**
    - after Create, step 1 has no Start;
