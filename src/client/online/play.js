@@ -112,7 +112,7 @@ function onSnapshot(m) {
   play.pending = m; play.latest = m;
   const mine = "p" + (play.slot + 1), g = play.game;
   if (!g.fx) return;
-  for (const e of filterEvents(m.events, mine, performance.now())) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
+  for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
     if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
     else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);

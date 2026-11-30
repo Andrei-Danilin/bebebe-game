@@ -212,3 +212,18 @@ test("AC 6: from the front, in Dad's shock, in his hug cooldown (it comes in the
   predicted.hugCd = 1;
   assert.equal(hug(cd, 1000), false, "his own cooldown (as the client knows it)");
 });
+
+test("AC 6: the late-word memory of an undone hug lasts LATE_WORD_MUL × the window and ends when he is off Dad: a NEW hug of the Room's after that plays its sound", () => {
+  const v = hugGame();
+  hug(v, 1000); hug(v, 1000 + WIN + 10, 0.02);                    // undone
+  assert.ok(predicted.undoneHug, "remembered");
+  v.pos = { x: 300, y: 200 }; Object.assign(v.hero, { x: 300 });   // he steps off Dad: contact breaks
+  hug(v, 1000 + WIN + 50, 0.02);
+  assert.equal(predicted.undoneHug, null, "forgotten with the block");
+  const room = [{ type: "sfx", name: "hug", slot: "p1", pk: "hug#0" }];
+  assert.deepEqual(filterEvents(room, "p1", 1000 + WIN + 100, WIN).map(e => e.name), ["hug"], "a new hug of the Room's: its sound plays");
+  // still on Dad (blocked) inside the window: the late word of the first hug is not played again; outside LATE_WORD_MUL × window it is a new hug
+  const w = hugGame();
+  hug(w, 1000); hug(w, 1000 + WIN + 10, 0.02);
+  assert.equal(filterEvents(room, "p1", 1000 + WIN * CFG.ONLINE.LATE_WORD_MUL + 500, WIN).length, 1, "too late to be the same hug: played");
+});

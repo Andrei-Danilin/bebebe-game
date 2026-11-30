@@ -83,7 +83,7 @@ export function applyPickups(g, hero, pos, now, ctx = { win: confirmMs(null), la
  * another kid is not ours: it is marked lost and the thing goes back. The Room's sound is dropped only when it is the sound that was played (a hug with a glove that the client did not know of plays
  * the Room's). A word that comes late (after the thing was put back, or the hug animation stopped) is still the Room's confirmation: the thing is hidden again, nothing plays twice. → the events to play
  */
-export function filterEvents(events, mine, now = 0) {
+export function filterEvents(events, mine, now = 0, win = confirmMs(null)) {
   const mineKeys = new Map(), otherKeys = new Set();
   for (const e of events) if (e.type === "sfx" && e.pk) { if (e.slot === mine) mineKeys.set(e.pk, e.name); else otherKeys.add(e.pk); }
   const out = [];
@@ -99,7 +99,7 @@ export function filterEvents(events, mine, now = 0) {
         predicted.hugCd = Math.max(predicted.hugCd, CFG.HUG_CD + CFG.HUG_ANIM);   // the Room's hug of this kid: his cooldown runs from now whether or not the client began it
         const h = predicted.hug, late = predicted.undoneHug;
         if (h) { h.confirmed = true; if (e.type === "sfx" && e.name === h.sound) continue; }
-        else if (late && now - late.at < 5000 && e.type === "sfx") { predicted.undoneHug = null; statsCount("hugUndone", -1); if (e.name === late.sound) continue; }
+        else if (late && now - late.at < CFG.ONLINE.LATE_WORD_MUL * win && e.type === "sfx") { predicted.undoneHug = null; statsCount("hugUndone", -1); if (e.name === late.sound) continue; }
       }
     } else if (k && otherKeys.has(k)) { const p = predicted.picks.get(k); if (p && !p.confirmed) p.lost = true; }
     out.push(e);
@@ -128,7 +128,7 @@ export function applyHug(g, hero, pos, now, dt, win = confirmMs(null)) {
     hero.hugAnim = Math.max(hero.hugAnim, CFG.HUG_ANIM - (now - h.at) / 1000);
     return true;
   }
-  if (predicted.blocked) { if (!at(hero, pos, () => hugContact(hero, g.big))) predicted.blocked = false; return false; }
+  if (predicted.blocked) { if (!at(hero, pos, () => hugContact(hero, g.big))) { predicted.blocked = false; predicted.undoneHug = null; } return false; }   // (off Dad: a hug of the Room's from now on is a new one, whose sound plays)
   if (hugTouch(hero, pos, g.big)) {
     const sound = hugSound(hugPower(hero));
     predicted.hug = { at: now, confirmed: false, sound };

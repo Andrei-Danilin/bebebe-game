@@ -347,3 +347,22 @@ test("SPEC-062 AC 7: the catch-up is a budget — a client that sends steps fast
   assert.ok(played <= real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds + 1, `${played} steps played in ${real} game steps (allowed ${real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds})`);
   assert.ok(played >= real - 5, "never fewer than real time");
 });
+
+test("SPEC-062 AC 7: a client gone quiet (a card over his level, a background tab): the refill wait does not hold his last steps for ever — after QUEUE_MAX steps without a message the steps that are there are played", () => {
+  const g = mkGame(), q = new InputQueue();
+  let seq = 0;
+  q.tick(); q.push(msg(seq += 2));
+  for (let n = 0; n < 20; n++) { q.tick(); q.tick(); q.push(msg(seq += 2)); }
+  for (let n = 0; n < 6; n++) { q.tick(); q.tick(); q.tick(); q.tick(); q.push(msg(seq += 2)); }   // a jittery stretch: the target is QUEUE_MAX
+  assert.equal(q.target(), CFG.ONLINE.QUEUE_MAX);
+  while (q.depth() > 0) { feedInput(g, 0, q); stepGame(g); }
+  feedInput(g, 0, q); stepGame(g);                                       // dry: waiting for the cushion
+  assert.equal(q.waiting, true);
+  const last = { seq: seq + 2, mx: 1, my: 0, kiss: true, kit: false, tiptoe: false };
+  q.push(last);                                                          // one message of two steps (under the target of 4), then silence
+  for (let i = 0; i < CFG.ONLINE.QUEUE_MAX; i++) { feedInput(g, 0, q); stepGame(g); }
+  assert.equal(q.consumed, seq, "inside QUEUE_MAX steps of quiet: still waiting for a cushion that is not coming");
+  for (let i = 0; i < 4; i++) { feedInput(g, 0, q); stepGame(g); }
+  assert.equal(q.consumed, last.seq, "then what he sent is played: his last steps leave the queue");
+  assert.equal(CFG.ONLINE.CATCHUP_SLACK, CFG.ONLINE.INPUT_STEPS, "the slack is one message (INPUT_STEPS steps)");
+});

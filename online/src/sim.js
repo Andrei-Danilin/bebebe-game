@@ -55,7 +55,8 @@ export class InputQueue {
     this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.played = 0;
     // SPEC-062 AC 7: the adaptive part — the Room's step clock (tick), the gaps between this kid's messages in steps over the last CFG.ONLINE.QUEUE_WINDOW s, the target they give, the budget of extra steps,
     // and whether the queue is refilling (it ran dry: nothing is played until the target is there again)
-    this.clock = 0; this.lastPush = -1; this.gaps = /** @type {{ at: number, gap: number }[]} */ ([]); this.tgt = CFG.ONLINE.INPUT_STEPS; this.credit = CFG.ONLINE.CATCHUP_BURST; this.waiting = true;
+    this.clock = 0; this.lastPush = -1; this.gaps = /** @type {{ at: number, bucket: number }[]} */ ([]); this.hist = new Array(CFG.ONLINE.QUEUE_MAX + 2).fill(0);   // (hist: how many gaps of each size 0…QUEUE_MAX + 1 are in the window: the percentile needs no sort)
+     this.tgt = CFG.ONLINE.INPUT_STEPS; this.credit = CFG.ONLINE.CATCHUP_BURST; this.waiting = true;
   }
   /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
   depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
@@ -67,10 +68,14 @@ export class InputQueue {
   target() { return this.tgt; }
   noteArrival() {
     if (this.lastPush >= 0) {
-      this.gaps.push({ at: this.clock, gap: this.clock - this.lastPush });
+      const bucket = Math.min(this.clock - this.lastPush, CFG.ONLINE.QUEUE_MAX + 1);   // (a gap over QUEUE_MAX clamps the target at QUEUE_MAX anyway)
+      this.gaps.push({ at: this.clock, bucket }); this.hist[bucket]++;
       const from = this.clock - Math.round(CFG.ONLINE.QUEUE_WINDOW / CFG.STEP);
-      while (this.gaps.length && this.gaps[0].at < from) this.gaps.shift();
-      if (this.gaps.length >= 8) { const g = this.gaps.map(x => x.gap).sort((x, y) => x - y); this.tgt = Math.max(0, Math.min(CFG.ONLINE.QUEUE_MAX, g[Math.ceil(0.9 * g.length) - 1])); }
+      while (this.gaps.length && this.gaps[0].at < from) this.hist[this.gaps.shift().bucket]--;
+      if (this.gaps.length >= 8) {                                                     // the 90th percentile (nearest rank) from the counts
+        const rank = Math.ceil(0.9 * this.gaps.length);
+        for (let b = 0, cum = 0; b < this.hist.length; b++) { cum += this.hist[b]; if (cum >= rank) { this.tgt = Math.min(b, CFG.ONLINE.QUEUE_MAX); break; } }
+      }
     }
     this.lastPush = this.clock;
   }
@@ -147,7 +152,8 @@ export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
   if (!adapt) return applyControls(game, i, q.next());
   q.credit = Math.min(CFG.ONLINE.CATCHUP_BURST, q.credit + CFG.ONLINE.CATCHUP_RATE * CFG.STEP);
   const target = q.target();
-  if (q.waiting) { if (q.depth() >= Math.max(1, target)) q.waiting = false; else return applyControls(game, i, q.idle()); }
+  // (a client gone quiet — a card over his level, a background tab — never brings the target: after QUEUE_MAX steps without a message the steps that are there are played, a press in them included)
+  if (q.waiting) { if (q.depth() >= Math.max(1, target) || (q.depth() > 0 && q.clock - q.lastPush > CFG.ONLINE.QUEUE_MAX)) q.waiting = false; else return applyControls(game, i, q.idle()); }
   if (q.depth() > target + CFG.ONLINE.CATCHUP_SLACK && q.credit >= 1) {
     q.credit -= 1;
     const c = q.next();

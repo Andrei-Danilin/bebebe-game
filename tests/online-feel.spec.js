@@ -12,6 +12,7 @@ const SHOTS = process.env.SHOTS_062 || path.join(__dirname, "..", "test-results"
 const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
+const labs = {};   // the lab's results by name, "… on" / "… off": the OFF test compares itself with the ON one before it (serial)
 const CFG_HZ_FLOOR = 15;   // (snapshots a second: nominal SNAP_HZ 30; a software-GL test page takes the newest of them per frame)
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 
@@ -223,6 +224,10 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
           expect(r.ping, "the ping shows the round trip of the lag").toBeGreaterThanOrEqual(minPing);
           expect(r.snapsPerSec, "snapshots a second").toBeGreaterThan(CFG_HZ_FLOOR);
           expect(r.jumps, "no jump").toBe(0);
+          const o = await page.evaluate(() => window.__bb.CFG.ONLINE);
+          labs[name + (on ? " on" : " off")] = r;
+          if (on) expect(r.queueMean, `the Room holds his queue near the target (at most QUEUE_MAX + the slack = ${o.QUEUE_MAX + o.CATCHUP_SLACK} steps)`).toBeLessThanOrEqual(o.QUEUE_MAX + o.CATCHUP_SLACK);
+          else expect(labs[name + " on"].queueMean, "the adaptive queue is what keeps it short: lower than with it off (the backlog stays there)").toBeLessThan(r.queueMean);
           if (on) expect(r.starvedPct, `starved steps with the adaptive queue (${r.starved} of ${r.snaps} snapshots' steps)`).toBeLessThanOrEqual(2);
           expect(errors).toEqual([]);
         } finally { await ctx.close(); }
