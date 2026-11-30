@@ -7,12 +7,14 @@ Adapted from ce-fsa-app's orchestration rules (2026-11-21), with two differences
 
 | Tier | What it is | Roles | Review | Target |
 |---|---|---|---|---|
-| **S** | one rule or number, one item, one text/visual tweak | **Opus** orchestrator + **Sonnet** implementer (`general-purpose`) | one `code-reviewer` (opus) | 20–40 min |
-| **M** | several related items, a new screen, a new item type or place | **Opus** orchestrator + **Sonnet** implementer (`general-purpose`) | `code-reviewer` + `architect-reviewer` (opus, parallel), one pass; one `code-reviewer` check of the fix commits | 45–90 min |
-| **L** | new game system (economy, progress format, level generator, AI behaviour), a big refactor (e.g. splitting `index.html`) | **Opus** orchestrator + **Sonnet** implementer | `code-reviewer` + `architect-reviewer` (opus, parallel), one pass; one `code-reviewer` check of the fix commits | 2–3 h |
+| **S** | one rule or number, one item, one text/visual tweak | **Opus** orchestrator + **Sonnet** implementer (`general-purpose`) | `code-reviewer` + `simplicity-reviewer` (opus, parallel) | 20–40 min |
+| **M** | several related items, a new screen, a new item type or place | **Opus** orchestrator + **Sonnet** implementer (`general-purpose`) | `code-reviewer` + `architect-reviewer` + `simplicity-reviewer` (opus, parallel), one pass; one `code-reviewer` check of the fix commits | 45–90 min |
+| **L** | new game system (economy, progress format, level generator, AI behaviour), a big refactor (e.g. splitting `index.html`) | **Opus** orchestrator + **Sonnet** implementer | `code-reviewer` + `architect-reviewer` + `simplicity-reviewer` (opus, parallel), one pass; one `code-reviewer` check of the fix commits | 2–3 h |
 
 **Models (Andrei, 2026-11-26):**
-- **Opus** — the main session (orchestrator: plans the steps, briefs, reads every implementer diff against the spec before CI, decides) and the reviewers `code-reviewer` and `architect-reviewer`. The orchestrator writes no production code.
+- **Opus** — the main session (orchestrator: plans the steps, briefs, reads every implementer diff against the spec before CI, decides) and the reviewers `code-reviewer`, `architect-reviewer`, `simplicity-reviewer` and `security-reviewer`. The orchestrator writes no production code.
+
+**Code quality (Andrei, 2026-11-30):** every spec is written and reviewed by `docs/process/simple-code.md` (minimal, safe, uniform: less code, reuse, low complexity). The implementer's brief always includes that file. `simplicity-reviewer` joins the review of **every** tier. `security-reviewer` also joins, in the same parallel pass, when the spec touches `online/`, the protocol, storage or saves, the service worker, the CSP, purchases or app updates. The final report gives the net lines of `src/` and `online/src/`.
 - **Sonnet** — the code: the implementer is `general-purpose` started with `model: "sonnet"` (kept for its fix rounds via SendMessage); also `tester` (runs tests and CI, reads artifacts) and `doc-keeper` (docs), whose agent files say `model: sonnet`.
 - **Escalation:** if the Sonnet implementer fails the same step twice (tests still red, or the orchestrator's diff check finds the AC not met), the orchestrator may brief a fresh `general-purpose` with `model: "opus"` for that one step only, and says so in the report.
 Start every run with `claude --model opus`; the first step of every run is `npm run claude:sync` (agents and skills from `claude-setup/` into `.claude/`).
@@ -40,7 +42,7 @@ Start every run with `claude --model opus`; the first step of every run is `npm 
 
 ## 4. Decisions and scope
 - All decisions are taken **before** a run (they are in the spec). Anything that comes up during a run goes to `specs/BACKLOG.md`.
-- Reviews: **one pass** on the spec and `git diff master...<branch>` (tier S: `code-reviewer`; M and L: `code-reviewer` + `architect-reviewer` in parallel), **one fix round, plus one check of the fix commits** (`code-reviewer` on those commits only; the fix commits of a red close run too); a CRITICAL/HIGH left after that stops the run before the merge (branch kept, reported).
+- Reviews: **one pass** on the spec and `git diff master...<branch>` (tier S: `code-reviewer` + `simplicity-reviewer`; M and L: `code-reviewer` + `architect-reviewer` + `simplicity-reviewer`; all in parallel; plus `security-reviewer` by §1), **one fix round, plus one check of the fix commits** (`code-reviewer` on those commits only; the fix commits of a red close run too); a CRITICAL/HIGH left after that stops the run before the merge (branch kept, reported).
 - **Queues:** the next spec may start while the previous spec's release run is still running; its tests must be green before the next spec's own merge (check the release run of `master`'s last commit: `gh run list --workflow release.yml --commit $(git rev-parse origin/master) --limit 1`; a cancelled run was superseded — look at the last commit's run). A red deploy with green tests is recovered with a fresh `gh workflow run release.yml --ref master` (it always runs the full suite, `tested=false`; prefer `rerun --failed` when its conditions hold); a deploy-only failure with green tests does not block the next spec (Andrei).
 - Small specs of the same area may share one branch (one review, one test pass) only if the run prompt says so.
 
