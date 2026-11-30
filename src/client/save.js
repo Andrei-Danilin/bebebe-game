@@ -26,6 +26,7 @@ import { detectLang, HTML_LANG, lang, LANGS, setCurrentLang } from "../i18n.js";
 import { SEEN_IDS } from "../story.js";
 import { BOT_SLOTS, namesFrom, noNames, setNamesTyped, typedNames } from "./names.js";
 import { MODES } from "./quality.js";
+import { ports } from "./ports.js";
 import { ui } from "./state.js";
 import { adoptWorn, cloneSkins, fitOutfitsToOwned, loadOutfits, outfitsFromIds, outfitsToIds, setSkinKeep, setSkinSel, skinKeep } from "./outfits.js";
 import { localBackend, wrapBackend } from "./storage.js";
@@ -93,13 +94,14 @@ export const validSave = s => plainObj(s) && Number.isInteger(s.version) && s.ve
 const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), settings: plainObj, entitlement: plainObj, online: plainObj };
 const navLangs = () => (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]);
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
-// SPEC-066 AC 1: a map of keys that came from a save has no prototype, so a key named __proto__ or constructor is only a key
-function bag() { return Object.create(null); }
-function emptyProgressHeld() { return { progress: bag(), worlds: bag(), worldFields: bag(), worldOver: bag(), owned: bag(), ownedKeys: bag(), upgrades: bag(), seen: bag(), lastWorld: null, outfits: [] }; }
+const PLAYERS = ["p1", "p2"];
+const DROP_LEVELS = 5;                     // the structure dropDeep looks into: root → progress → map (worlds, owned…) → world → its stars / won map
+function emptyProgressHeld() { return { fields: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, lastWorld: null, outfits: [] }; }
 // extra = what names and outfits hold beyond this build's shape: unknown keys of the roots and of each player's outfit, bot names past the fourth (SPEC-066 AC 7)
-function emptyHeld() { return { top: bag(), extra: { names: {}, bots: [], outfits: {}, p1: {}, p2: {} }, ...emptyProgressHeld() }; }
-// the entries of a plain object whose key is not in `known` (own data properties: a key named __proto__ stays a key)
-const unknownOf = (o, known) => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => !known.includes(k))) : {});
+function emptyHeld() { return { top: {}, extra: { names: { bots: [] }, outfits: {} }, ...emptyProgressHeld() }; }
+// SPEC-066 AC 1: held maps are built from entries (Object.fromEntries), so a key named __proto__ or constructor is only a key
+const pickKeys = (o, keep) => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => keep(k))) : {});
+const unknownOf = (o, known) => pickKeys(o, k => !known.includes(k));
 // SPEC-066 AC 5: an unknown value is kept (and written back) only down to CFG.SAVE_HELD_DEPTH levels. A loop, not recursion: the check itself cannot overflow the stack
 const isObj = x => !!x && typeof x === "object";
 function depthOk(v, max) {
@@ -107,56 +109,56 @@ function depthOk(v, max) {
   for (let d = 0; d < max; d++) level = level.flatMap(x => (isObj(x) ? Object.values(x) : []));
   return !level.some(isObj);
 }
-// the entries of a save (its root, progress, their maps and a world: `levels` deep) whose value is deeper than the limit are dropped — what is left cannot make a write throw
+// the entries of a save (DROP_LEVELS of its structure) whose value is deeper than the limit are dropped — what is left cannot make a write throw; an array that holds one goes whole
 function dropDeep(o, levels) {
+  if (!plainObj(o)) return;
   for (const [k, v] of Object.entries(o)) {
     if (depthOk(v, CFG.SAVE_HELD_DEPTH)) continue;
     if (levels > 1 && plainObj(v)) dropDeep(v, levels - 1); else delete o[k];
   }
 }
+// the part of a stored world this build does not know (fields) or cannot play (the levels past its last: stars and won entries, unlocked) — written back unchanged;
+// unlocked only while this build has not changed it (SPEC-066 AC 8: every save version)
+function holdWorld(h, w, v) {
+  if (!plainObj(v)) return;
+  const extra = unknownOf(v, WORLD_FIELDS), max = levelsPerWorld(), beyond = o => pickKeys(o, n => Number(n) > max);
+  if (Object.keys(extra).length) h.worldFields[w] = extra;
+  const over = { stars: beyond(v.stars), won: beyond(v.won) };
+  if (Number(v.unlocked) > max) Object.assign(over, { unlocked: v.unlocked, unlockedLoaded: max });
+  if (Object.keys(over.stars).length || Object.keys(over.won).length || "unlocked" in over) h.worldOver[w] = over;
+}
 // AC 3: what a stored progress has that this version does not know (worlds, world fields, ids, keys) — kept and written back;
 // in a newer version's save also its known fields that fail this version's schema (unchanged)
 function holdProgress(h, pv, fut) {
   if (!plainObj(pv)) return;
-  if (plainObj(pv.worlds)) for (const [w, v] of Object.entries(pv.worlds)) {
-    if (!WORLDS.includes(w)) h.worlds[w] = v;
-    else if (plainObj(v)) {
-      const extra = Object.fromEntries(Object.entries(v).filter(([k]) => !WORLD_FIELDS.includes(k)));
-      if (Object.keys(extra).length) h.worldFields[w] = extra;
-      // review fix (AC 3; SPEC-066 AC 8: every save version): the levels past this build's last one — unlocked, stars and won entries out of range,
-      // written back unchanged (this build cannot play those levels; unlocked only while this build has not changed it)
-      const max = levelsPerWorld(), beyond = o => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([n]) => Number(n) > max)) : {});
-      const over = { stars: beyond(v.stars), won: beyond(v.won) };
-      if (Number(v.unlocked) > max) { over.unlocked = v.unlocked; over.unlockedLoaded = max; }
-      if (Object.keys(over.stars).length || Object.keys(over.won).length || "unlocked" in over) h.worldOver[w] = over;
-    }
-  }
-  if (plainObj(pv.owned)) for (const [k, v] of Object.entries(pv.owned)) {
-    if (!Object.hasOwn(OWN_LISTS, k)) h.ownedKeys[k] = v;
-    else if (Array.isArray(v)) h.owned[k] = v.filter(id => !OWN_LISTS[k].some(q => q.id === id));
-  }
-  if (plainObj(pv.upgrades)) for (const [k, v] of Object.entries(pv.upgrades)) if (!Object.hasOwn(progress.upgrades, k)) h.upgrades[k] = v;
-  if (plainObj(pv.seen)) for (const [k, v] of Object.entries(pv.seen)) if (!SEEN_IDS.includes(k)) h.seen[k] = v;
-  if (fut) for (const k of badProgressFields(pv)) h.progress[k] = pv[k];
-  // SPEC-066 AC 9: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back while the game has not changed it
+  h.worlds = unknownOf(pv.worlds, WORLDS);
+  h.ownedKeys = unknownOf(pv.owned, Object.keys(OWN_LISTS));
+  h.upgrades = unknownOf(pv.upgrades, Object.keys(progress.upgrades));
+  h.seen = unknownOf(pv.seen, SEEN_IDS);
+  for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);
+  for (const [k, list] of Object.entries(OWN_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
+  if (fut) h.fields = Object.fromEntries(badProgressFields(pv).map(k => [k, pv[k]]));
+  // SPEC-066 AC 9: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back until play sets the last world (setLastWorld)
   if (typeof pv.lastWorld === "string" && !WORLDS.includes(pv.lastWorld)) h.lastWorld = pv.lastWorld;
+}
+// an outfit id this version does not know: the slot shows its default and keeps the stored id while it stays on that default; the keys it does not know are held too
+function holdOutfits(h, v) {
+  const o = outfitsFromIds(v), stored = plainObj(v) ? v : {}, slots = Object.keys(SLOTS);
+  const extra = unknownOf(stored, Object.keys(o));
+  for (const pk of PLAYERS) {
+    const mine = plainObj(stored[pk]) ? stored[pk] : {};
+    extra[pk] = unknownOf(mine, slots);
+    for (const k of slots) if (typeof mine[k] === "string" && !SLOTS[k].some(q => q.id === mine[k])) h.outfits.push({ pk, k, id: mine[k], idx: o[pk][k] });
+  }
+  if (typeof stored.big === "string" && !BIG_SKINS.some(q => q.id === stored.big)) h.outfits.push({ pk: "big", id: stored.big, idx: o.big });
+  h.extra.outfits = extra;
 }
 function holdSave(s) {
   const h = emptyHeld(), fut = s.version > SAVE_VERSION;
-  for (const k of Object.keys(s)) if (!KNOWN_TOP.includes(k) || (fut && !TOP_VALID[k](s[k]))) h.top[k] = s[k];
+  h.top = Object.fromEntries(Object.entries(s).filter(([k, v]) => !KNOWN_TOP.includes(k) || (fut && !TOP_VALID[k](v))));
   holdProgress(h, s.progress, fut);
-  const x = h.extra, slots = Object.keys(SLOTS);
-  x.names = unknownOf(s.names, ["p1", "p2", "big", "bots"]);
-  if (plainObj(s.names) && Array.isArray(s.names.bots)) x.bots = s.names.bots.slice(BOT_SLOTS);
-  x.outfits = unknownOf(s.outfits, ["p1", "p2", "big"]);
-  for (const pk of ["p1", "p2"]) x[pk] = unknownOf(plainObj(s.outfits) ? s.outfits[pk] : null, slots);
-  // an outfit id this version does not know: the slot shows its default and keeps the stored id while it stays on that default
-  const o = outfitsFromIds(s.outfits);
-  if (plainObj(s.outfits)) for (const pk of ["p1", "p2"]) if (plainObj(s.outfits[pk])) for (const k of Object.keys(SLOTS)) {
-    const id = s.outfits[pk][k];
-    if (typeof id === "string" && !SLOTS[k].some(q => q.id === id)) h.outfits.push({ pk, k, id, idx: o[pk][k] });
-  }
-  if (plainObj(s.outfits) && typeof s.outfits.big === "string" && !BIG_SKINS.some(q => q.id === s.outfits.big)) h.outfits.push({ pk: "big", id: s.outfits.big, idx: o.big });
+  holdOutfits(h, s.outfits);
+  h.extra.names = { ...unknownOf(s.names, Object.keys(noNames())), bots: Array.isArray(s.names?.bots) ? s.names.bots.slice(BOT_SLOTS) : [] };
   return h;
 }
 
@@ -177,16 +179,16 @@ function saveObject() {
   }
   p.upgrades = { ...held.upgrades, ...p.upgrades };
   p.seen = { ...held.seen, ...p.seen };
-  Object.assign(p, held.progress);
-  if (held.lastWorld !== null && p.lastWorld === WORLDS[0]) p.lastWorld = held.lastWorld;
+  Object.assign(p, held.fields);   // a newer version's known fields that fail this version's schema, unchanged
+  if (held.lastWorld !== null) p.lastWorld = held.lastWorld;
   const outfits = outfitsToIds(skinKeep);
   for (const q of held.outfits) {
     if (q.pk === "big") { if (skinKeep.big === q.idx) outfits.big = q.id; } else if (skinKeep[q.pk][q.k] === q.idx) outfits[q.pk][q.k] = q.id;
   }
-  for (const pk of ["p1", "p2"]) outfits[pk] = { ...held.extra[pk], ...outfits[pk] };
-  const names = typedNames();
-  const out = /** @type {Save} */ ({ ...held.top, version: future ? futureVersion : SAVE_VERSION, progress: p, outfits: { ...held.extra.outfits, ...outfits },
-    names: { ...held.extra.names, ...names, bots: [...names.bots, ...held.extra.bots] }, lang, migrated: { ...migrated } });
+  const { outfits: xo, names: xn } = held.extra, names = typedNames();
+  for (const pk of PLAYERS) outfits[pk] = { ...xo[pk], ...outfits[pk] };
+  const out = /** @type {Save} */ ({ ...held.top, version: future ? futureVersion : SAVE_VERSION, progress: p, outfits: { ...xo, ...outfits },
+    names: { ...xn, ...names, bots: [...names.bots, ...xn.bots] }, lang, migrated: { ...migrated } });
   if (persist) out.persist = { ...persist };
   if (langAsked !== null) out.langAsked = langAsked;
   if (qualityPref !== null) out.quality = qualityPref;
@@ -225,7 +227,8 @@ function writeMain(text) {
 // task are one write); nothing before loadSave has applied the stored save, nothing after "Erase all data"
 export function queueSave() {
   if (!loaded || loading || erased) return;
-  try { pending.set(SAVE_KEYS.save, JSON.stringify(saveObject())); } catch (e) { storageFailed(); return; }   // SPEC-066 AC 6: a value that cannot be written (a cycle): the one-time note, the game plays from memory
+  const out = saveObject();
+  try { pending.set(SAVE_KEYS.save, JSON.stringify(out)); } catch (e) { ports.logError(e); storageFailed(); return; }   // SPEC-066 AC 6: a value that cannot be written (a cycle): logged, the one-time note, the game plays from memory
   if (!flushQueued) { flushQueued = true; queueMicrotask(() => { flushQueued = false; flushSaves(); }); }
 }
 // writes every pending key now (the localStorage backend is synchronous: done when this returns) — also on hide and pagehide
@@ -263,12 +266,12 @@ async function probe() {
 }
 // SPEC-066 AC 3: a stored save that makes the loader throw is a broken one — the caller takes the corrupt-save path, the game never stops
 function tryUse(s) {
-  try { useSave(s); return true; } catch (e) { return false; }
+  try { useSave(s); return true; } catch (e) { ports.logError(e); return false; }   // the error log never holds the save (errors.js: the message and the stack head)
 }
 // a stored save → the game (progress cleaned by the core's schema, outfits by id, names, language)
 function useSave(s) {
   future = s.version > SAVE_VERSION; futureVersion = s.version;
-  dropDeep(s, 4);
+  dropDeep(s, DROP_LEVELS);
   held = holdSave(s);
   migrated = plainObj(s.migrated) ? { ...s.migrated } : {};
   persist = plainObj(s.persist) ? { ...s.persist } : null;
@@ -298,6 +301,7 @@ function migrateOld(old, gifts, first = false) {
   entitlementRaw = null;
   onlineRaw = null;
   held = emptyHeld();
+  dropDeep(pv, DROP_LEVELS - 1);               // the old progress is the progress of a save: one level less
   setProgress(pv);
   holdProgress(held, pv, false);
   const o = loadOutfits(parse(old["bebebe-outfits"]) ?? null);
@@ -455,14 +459,17 @@ async function copySave(name) {
   const c = parse(await backend.get(SAVE_KEYS[name]));
   return plainObj(c) && validSave(c.save) ? c.save : null;
 }
-// a whole save replaces the game's (restore, undo, import): this device's migration record, persist and language-screen answers stay
-function replaceWith(s) {
-  const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
+// a whole save replaces the game's (restore, undo, import): this device's migration record, persist and language-screen answers stay, and the save before it is kept first as copy `key`.
+// SPEC-066 AC 2: when the loader throws on it, the game goes back to what it was (nothing is half replaced), saving stays on and → false
+function replaceWith(s, key) {
+  flushSaves();
+  const before = saveObject(), keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
   loading = true;
-  try { useSave(s); } finally {              // SPEC-066 AC 2: whatever the loader does, saving is not left switched off
-    loading = false;
-    migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
-  }
+  const ok = tryUse(s);
+  if (ok) write(key, wrapCopy(JSON.stringify(before))); else tryUse(before);
+  loading = false;
+  migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
+  return ok;
 }
 // a grown-up restored or reset: the broken copy is no longer needed
 const clearBroken = () => remove(SAVE_KEYS.broken);
@@ -470,10 +477,8 @@ const clearBroken = () => remove(SAVE_KEYS.broken);
 // review fix: the save before a restore is kept first as bebebe-save-before-restore (the page can restore it back)
 export async function restoreCopy(name) {
   const s = await copySave(name);
-  if (!s) return false;
-  flushSaves();
-  write(SAVE_KEYS.restore, wrapCopy(JSON.stringify(saveObject())));
-  replaceWith(s); clearBroken();
+  if (!s || !replaceWith(s, SAVE_KEYS.restore)) return false;
+  clearBroken();
   if (name === "reset") await remove(SAVE_KEYS.reset);       // undoReset: the progress is back, the copy is used
   queueSave(); flushSaves();
   return true;
@@ -506,6 +511,8 @@ async function copyText(name) {
   return plainObj(c) && validSave(c.save) ? { text: t, save: c.save } : null;
 }
 // a reset (fresh progress): what the stored progress held for newer versions goes too; the migration record stays (AC 6b)
+// the last world is set by play (a world picked, a level won): the unknown last world of a newer save is no longer written back
+export function setLastWorld(w) { progress.lastWorld = w; held.lastWorld = null; }
 export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() }; }
 // AC 6b: "Erase all data on this device" — every bebebe-* key, the old keys included (the one exception); nothing is written after
 export async function eraseAll() {
@@ -528,8 +535,9 @@ export function saveCode() {
 }
 // a pasted code → { ok: true, save } or { ok: false, error: "codeBad" | "codeTooNew" } (spaces and line breaks ignored)
 export function readCode(code) {
-  const parts = String(code || "").replace(/\s+/g, "").split(".");
-  if (parts.length !== 3 || parts[0] !== "BB1") return { ok: false, error: "codeBad" };
+  const text = String(code || "").replace(/\s+/g, ""), parts = text.split(".");
+  // the cap of a moved save (move.js readFragment), in characters of base64url
+  if (parts.length !== 3 || parts[0] !== "BB1" || text.length > Math.ceil(CFG.MOVE_MAX / 3) * 4 + 32) return { ok: false, error: "codeBad" };
   let json;
   try { json = unb64url(parts[1]); } catch (e) { return { ok: false, error: "codeBad" }; }
   if (fingerprint(json) !== parts[2]) return { ok: false, error: "codeBad" };
@@ -541,12 +549,13 @@ export function readCode(code) {
 // import: a snapshot first (undo through restoreCopy("import")), then the code's save through the normal schema
 // `withSettings` (SPEC-014 AC 13, the move from the old address): the music and sound switches of the imported save are taken too — a parents' code leaves them out (they are a device's), a moved
 // save is the same device's game on a new address, so its switches come along
+// → false when the save could not be loaded (the game is as it was)
 export function importSave(s, { withSettings = false } = {}) {
-  flushSaves();
-  write(SAVE_KEYS.import, wrapCopy(JSON.stringify(saveObject())));
-  replaceWith(s); clearBroken();
+  if (!replaceWith(s, SAVE_KEYS.import)) return false;
+  clearBroken();
   if (withSettings) { const moved = settingsOf(s); if (moved) { settings = moved; applySettings(); } }
   queueSave(); flushSaves();
+  return true;
 }
 
 // for the tests (__bb.save): outfits by id → indexes, or (toIds) indexes → ids

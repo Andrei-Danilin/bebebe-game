@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, step, codeOf, READY_MS, ROOT } = require("./helpers");
+const { openGame, reloadGame, step, codeOf, deep, ROOT } = require("./helpers");
 
 // ---------- 1. the URL parameters ----------
 // every read of a query parameter of src/ (`new URLSearchParams(…).get("x")`, `url.searchParams.has("x")`, or a variable that holds either) and what it can do. A new parameter has to be added here (the test below fails) with a decision.
@@ -89,7 +89,6 @@ test("?server= can only name a configured server; ?room= is the invitation link:
 });
 
 // ---------- 2. #move= with hostile data ----------
-const deep = n => "[".repeat(n) + "]".repeat(n);
 const PROTO_KEYS = ["polluted1", "polluted2", "polluted3", "polluted4", "polluted5", "polluted6", "polluted7", "polluted8", "polluted9", "polluted10", "polluted11", "polluted12"];
 const polluter = n => `{"polluted${n}":"yes"}`;
 const MOVES = {
@@ -155,34 +154,7 @@ test("summaryOf and loadProgress of every hostile moved save return finite numbe
   for (const [k, v] of Object.entries(results)) expect(v, k).toEqual([true, true, true]);
 });
 
-// ---------- the one defect these checks found in the loaders (review 6.3; fixed by SPEC-066) ----------
-// `progress.owned.constructor` as an ARRAY: `OWN_LISTS["constructor"]` found Object, an inherited function, and `.some` on it threw (save.js holdProgress). Three doors: the stored save, a #move= link, the parents' code.
-const OWNED_ARRAY = '{"version":1,"progress":{"coins":3,"owned":{"constructor":["x"]}}}';
-test("a stored save with owned.constructor as an array loads", async ({ page }) => {
-  await openGame(page, { sim: true });
-  await putStorage(page, { "bebebe-save": OWNED_ARRAY });
-  await page.reload();
-  await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
-  expect(await page.evaluate(() => window.__bb.progress.coins), "the save is loaded").toBe(3);
-});
-test("a #move= link with owned.constructor as an array imports", async ({ browser }) => {
-  const ctx = await browser.newContext(), page = await ctx.newPage();
-  try {
-    const errors = await openGame(page, { query: "?sim=1#move=" + codeOf(OWNED_ARRAY) });
-    expect(errors, "no page error").toEqual([]);
-    expect(await page.evaluate(() => window.__bb.progress.coins), "the moved save is in").toBe(3);
-    expect(await page.evaluate(() => window.__bb.save.info.noSave), "saving still works").toBe(false);
-  } finally { await ctx.close(); }
-});
-test("the parents' code with owned.constructor as an array imports", async ({ page }) => {
-  await openGame(page, { sim: true });
-  const r = await page.evaluate(async code => {
-    const { readCode, importSave } = await import("./src/client/save.js");
-    try { const c = readCode(code); if (!c.ok) return "code refused: " + c.error; importSave(c.save); return "imported"; } catch (e) { return "threw " + e.message; }
-  }, codeOf(OWNED_ARRAY));
-  expect(r).toBe("imported");
-  expect(await page.evaluate(() => window.__bb.save.info.noSave), "saving still works").toBe(false);
-});
+// (the one defect these checks found in the loaders, `progress.owned.constructor` as an array, is fixed by SPEC-066: its stricter tests are in saves.spec.js, "a stored save with prototype-named keys" and the three doors)
 
 // ---------- 3. corrupted saves in localStorage ----------
 const goodSave = coins => ({ version: 1, progress: { coins, lastWorld: "park", worlds: { park: { unlocked: 2, stars: { 1: 3 } } } } });

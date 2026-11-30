@@ -18,6 +18,11 @@ const freePort = () => new Promise((resolve, reject) => {
 });
 const BUSY = /Address already in use/i, TRIES = 3;
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+// the server writes a log line a moment after the client sees its effect: polls the server's log up to `ms` for a line that matches `re` (the whole log, so a failure shows it)
+export async function logged(server, re, ms = 2000) {
+  for (const end = Date.now() + ms; Date.now() < end && !re.test(server.logs()); ) await sleep(50);
+  return server.logs();
+}
 
 /**
  * Start the Worker. `vars` are extra --var values (TEST_HOOKS=1 is always on: ?_ip= and ?_codes= in the tests; with it the Room also reads

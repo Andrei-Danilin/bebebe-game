@@ -275,6 +275,22 @@ test("the code: a broken one → codeBad, a newer one → codeTooNew, No keeps t
   expect(errors).toEqual([]);
 });
 
+test("the code: a save the loader refuses → the 'doesn't work' note, the progress stays (SPEC-066)", async ({ page }) => {
+  const errors = await openGame(page);
+  const code = await page.evaluate(() => window.__bb.save.code());
+  await page.evaluate(() => { window.__bb.progress.coins = 9; });
+  await openPage(page);
+  await pageAct(page, "pasteCode");
+  await page.fill("#code-text", code);
+  await pageAct(page, "importCode");
+  // the next write of <html lang> throws once: the loader fails half way
+  await page.evaluate(() => { const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "lang"); let armed = true; Object.defineProperty(HTMLElement.prototype, "lang", { ...d, set(v) { if (armed) { armed = false; throw new Error("test fault"); } d.set.call(this, v); } }); });
+  await pageAct(page, "importYes");
+  expect(await page.textContent("#grownups")).toContain("This code doesn't work. Check it and try again");
+  expect(await page.evaluate(() => [window.__bb.progress.coins, window.__bb.save.info.noSave])).toEqual([9, false]);
+  expect(errors.filter(e => !e.includes("test fault")), "no other page error").toEqual([]);
+});
+
 // ---------- AC 4 / AC 7: restore an older copy, the error log ----------
 test("a valid save with all worlds reset by a bug: restored from the session copy on the grown-ups page", async ({ page }) => {
   const errors = await openGame(page);
