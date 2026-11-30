@@ -37,8 +37,10 @@ export function slotsView() {
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };
 export const locked = () => !!(net.state && net.state.locked);
-export const toggleLock = () => { if (isOwner()) send({ type: "lock", on: !locked() }); };
-export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
+// the owner's actions go to the Room only while the socket is welcomed: after a drop (status "reconnecting") a press would be lost silently, so it does nothing (the screen draws those buttons disabled)
+export const live = () => net.status === "open";
+export const toggleLock = () => { if (isOwner() && live()) send({ type: "lock", on: !locked() }); };
+export function removeKid(i) { if (isOwner() && live() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
 // ---------- the room's steps (SPEC-063) ----------
 // The owner's screen is on step 1 ("choosing": the map and the share) or step 2 ("waiting": the code and the slots filling). The owner's own step is `ui.online.step` (his screen is the truth for him); every change is
 // told to the Room (`setStep`) so a friend's screen says "{owner} is choosing a level…" or "Waiting for {owner} to start…". A friend's step is the owner's, from the Room's roomState. The Room keeps nothing else.
@@ -51,7 +53,7 @@ function setLocal(next) {
 }
 export const resetStep = () => setLocal("choosing");   // (a level starts or ends: the room is at the choice of the next one)
 export function setStep(next) {
-  if (!isOwner() || !STEPS.includes(next)) return;
+  if (!isOwner() || !live() || !STEPS.includes(next)) return;
   setLocal(next);
   if (net.state && net.state.phase === "lobby") send({ type: "setStep", step: next });
 }
@@ -66,7 +68,7 @@ export function stepFromRoom(prev, next) {
   if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) { setLocal(next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing"); return; }
   if (resync && next.phase === "lobby" && (next.step === "waiting" ? "waiting" : "choosing") !== step()) send({ type: "setStep", step: step() });
 }
-export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
+export const start = () => { if (isOwner() && live() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
 // SPEC-052 AC 4: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped
 // kid is connected again) → joined; a kid goes (a human slot is a bot now, or a connected kid dropped) → left. Our own slot is never counted. The slot of a kid this owner pressed Remove on is
@@ -104,7 +106,7 @@ export function stopInfo(w, n, view = mapView()) {
   const wp = view.p.worlds[w];
   return { locked: !levelOpenOnMap(view.map, w, n), stars: Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0)), won: !!wp.won[n] };
 }
-const inLobby = () => isOwner() && !!net.state && net.state.phase === "lobby";
+const inLobby = () => isOwner() && live() && !!net.state && net.state.phase === "lobby";
 // the owner taps a world chip: that world's next level to play; false: it is shut (the screen says so)
 export function pickWorld(w) {
   if (!inLobby()) return true;

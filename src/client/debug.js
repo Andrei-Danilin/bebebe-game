@@ -103,7 +103,7 @@ const CFG_ALL = new Proxy({}, {
 const SIM_DRAWN = ["buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "textOverflows", "tutorialHint", "homeInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
-  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the name layouts and the lobby's hero pictures too
+  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
 // sim(on): включить/выключить режим симуляции; без аргумента — только узнать. Выключили — 3D строится заново (SPEC-039: из screen.js —

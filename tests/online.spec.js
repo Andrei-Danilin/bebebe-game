@@ -950,17 +950,43 @@ test.describe("SPEC-063: the room's steps", () => {
     expect(sentOf(mock, "setLevel"), "no level cell was pressed").toEqual([]);
   });
 
-  test("review: a setStep lost while the socket is closed is told again after the reconnect", async ({ page }) => {
+  test("review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again", async ({ page }) => {
     const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
     await buttonDrawn(page, "online:invite");
     mock.sockets[0].close();
     await page.waitForFunction(() => window.__bb.online.status === "reconnecting");
-    await tap(page, "online:invite");                                            // the owner moves on while the socket is closed: the message cannot go
-    expect(await stepOf(page)).toBe("waiting");
-    expect(sentOf(mock, "setStep"), "nothing could be sent").toEqual([]);
+    const mark = mock.sent.length;
+    await tap(page, "online:invite");                                            // pressed while the socket is closed: it does nothing (the pill says why)
+    await tap(page, "online:share:plus");
+    await frames(page);
+    expect(await stepOf(page), "the owner stays on step 1").toBe("choosing");
+    expect(mock.sent.slice(mark).filter(m => m.type === "setStep" || m.type === "setShare"), "nothing was sent").toEqual([]);
     await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state, null, { timeout: 15000 });
-    await expect.poll(() => sentOf(mock, "setStep"), { timeout: 10000 }).toEqual([{ type: "setStep", step: "waiting" }]);   // the Room said "choosing" in its first state: the owner tells it his step
-    expect(await stepOf(page), "and he stays where he is").toBe("waiting");
+    await tap(page, "online:invite");                                            // the welcome is in: it works
+    await expect.poll(() => sentOf(mock, "setStep")).toEqual([{ type: "setStep", step: "waiting" }]);
+    // the Nobody card: a press lost to a drop keeps it open
+    await buttonDrawn(page, "online:start");
+    await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    mock.sockets[mock.sockets.length - 1].close();
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting");
+    await page.locator("#nobodyHere button").nth(1).click();
+    expect(await page.locator("#nobodyHere").count(), "the card stays: Play with bots was not sent").toBe(1);
+    expect(sentOf(mock, "start")).toEqual([]);
+    await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 15000 });
+    await page.locator("#nobodyHere button").nth(1).click();
+    await expect.poll(() => sentOf(mock, "start")).toEqual([{ type: "start" }]);
+  });
+
+  test("review: a Room that forgot the owner's step (restarted) is told it again after the reconnect", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await expect.poll(() => sentOf(mock, "setStep").length).toBe(1);
+    mock.set({ step: "choosing" });                                              // (the Room restarted and says step 1 in its next state — the welcome's)
+    mock.sockets[mock.sockets.length - 1].close();
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state && window.__bb.online.state.step === "choosing" && window.__bb.online.attempts === 0, null, { timeout: 15000 });
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step), { timeout: 10000 }).toEqual(["waiting", "waiting"]);
+    expect(await stepOf(page)).toBe("waiting");
   });
 
   test("review: the lobby's Leave button asks too (owner and friend); a friend's Enter without the ring does nothing", async ({ page }) => {

@@ -340,7 +340,7 @@ function slotsRow(f, y, h, owner) {
   lobby.slotsView().forEach((s, i) => {
     const geo = slotGeom(f.X0 + i * (cw + sg), y, cw, h, owner);
     drawSlot(s, geo);
-    if (owner && s.kind === "human" && !s.you && geo.remove) mk("online:remove:" + s.i, geo.remove.x, geo.remove.y, geo.remove.w, geo.remove.h, "✕", M().back, () => lobby.removeKid(s.i), { size: c(PHONE ? O().phoneBtn + 2 : O().btn - 2) });
+    if (owner && s.kind === "human" && !s.you && geo.remove) mk("online:remove:" + s.i, geo.remove.x, geo.remove.y, geo.remove.w, geo.remove.h, "✕", lobby.live() ? M().back : O().disabled, () => lobby.removeKid(s.i), { size: c(PHONE ? O().phoneBtn + 2 : O().btn - 2) });
   });
 }
 // the rows of the waiting screen, top to bottom (the code row, the level chip and the grown-ups' line, the slots, the name picker, the last row): the slots get what the others leave (a phone's frame is short)
@@ -355,8 +355,8 @@ export function waitGeom(f) {
 // the share row under the host's map: "Coins for friends: 50 %" with − and + (the owner's step 1; a friend reads the share on the level's card)
 function shareRow(r) {
   const B = r.h, g = r.g, pct = lobby.sharePct(), w = Math.min(r.w, c(O().shareMax)), x = r.x + (r.w - w) / 2, sz = c(PHONE ? O().phoneArrowSize + 4 : O().arrowSize + 4), off = O().disabled;
-  mk("online:share:minus", x, r.y, B, B, "−", pct <= 0 ? off : M().icon, () => lobby.stepShare(-1), { size: sz });
-  mk("online:share:plus", x + w - B, r.y, B, B, "+", pct >= 100 ? off : M().icon, () => lobby.stepShare(1), { size: sz });
+  mk("online:share:minus", x, r.y, B, B, "−", pct <= 0 || !lobby.live() ? off : M().icon, () => lobby.stepShare(-1), { size: sz });
+  mk("online:share:plus", x + w - B, r.y, B, B, "+", pct >= 100 || !lobby.live() ? off : M().icon, () => lobby.stepShare(1), { size: sz });
   const text = `${L().shareLabel}: ${pct} %`, px = x + B + g, pw = w - 2 * B - 2 * g, f2 = fitText(text, px + pw / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText + 2 : O().text + 2), pw, "center", M().ink, 900, minMain());
   rect("online:sharePct", px, r.y, pw, r.h, text, { size: f2, pct });
 }
@@ -429,15 +429,17 @@ function drawWait(f) {
     const rowsBtn = (id, bx, bw, rowsOf, whole, color, act) => {
       const b = mk(id, bx, y, bw, B, rowsOf.length === 1 ? whole : "", color, act, { size: bsz });
       if (rowsOf.length === 2) {
-        const lh = bsz * 1.15;
-        rowsOf.forEach((r, i) => label(r, bx + bw / 2, y + B / 2 + (i - 0.5) * lh + 1, bsz, "#fff"));
-        if (PHONE) noteText("main", bsz);
+        let sz = bsz;   // (the rows shrink to the button's width, down to the floor, as a one-line label does)
+        for (; sz > minMain(); sz = Math.max(minMain(), sz - 0.5)) { ctx.font = hudFont(sz); if (Math.max(...rowsOf.map(scaledW)) <= bw - c(14)) break; }
+        const lh = sz * 1.15;
+        rowsOf.forEach((r, i) => label(r, bx + bw / 2, y + B / 2 + (i - 0.5) * lh + 1, sz, "#fff"));
+        if (PHONE) noteText("main", sz);
         b.text = whole; b.textW = Math.max(...rowsOf.map(r => textW(r)));
       }
     };
-    rowsBtn("online:lock", f.X0 + leaveW + g, lockW, lockRows.length === 2 ? lockRows : [lockText], lockText, lobby.locked() ? M().ok : M().shop, lobby.toggleLock);
-    rowsBtn("online:changeLevel", f.X0 + leaveW + lockW + 2 * g, changeW, changeRows, changeText, M().icon, () => lobby.setStep("choosing"));
-    mk("online:start", f.X1 - startW, y, startW, B, startText, M().play, pressStart, { size: bsz + c(PHONE ? 0 : 3), main: true });
+    rowsBtn("online:lock", f.X0 + leaveW + g, lockW, lockRows.length === 2 ? lockRows : [lockText], lockText, !lobby.live() ? O().disabled : lobby.locked() ? M().ok : M().shop, lobby.toggleLock);
+    rowsBtn("online:changeLevel", f.X0 + leaveW + lockW + 2 * g, changeW, changeRows, changeText, lobby.live() ? M().icon : O().disabled, () => lobby.setStep("choosing"));
+    mk("online:start", f.X1 - startW, y, startW, B, startText, lobby.live() ? M().play : O().disabled, pressStart, { size: bsz + c(PHONE ? 0 : 3), main: true });
   } else {
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
     textRows("online:wait", text, L2.x, y, L2.w, B, c(PHONE ? O().phoneText + 1 : O().text + 2), 800, M().ink);
@@ -460,7 +462,7 @@ function drawChoose(f) {
   const y = f.Y1 - B, leaveText = "◀ " + L().leaveRoom, friends = lobby.friends(), mainText = friends.length ? "▶ " + L().startLevel : L().inviteFriends + " →";
   const leaveW = Math.max(c(PHONE ? 100 : 160), need(leaveText, bsz)), mainW = Math.max(need(mainText, bsz + c(3)), c(PHONE ? 180 : 260));
   mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, askLeaveRoom, { size: bsz });
-  mk(friends.length ? "online:start" : "online:invite", f.X1 - mainW, y, mainW, B, mainText, M().play, friends.length ? lobby.start : () => lobby.setStep("waiting"), { size: bsz + c(3), main: true });
+  mk(friends.length ? "online:start" : "online:invite", f.X1 - mainW, y, mainW, B, mainText, lobby.live() ? M().play : O().disabled, friends.length ? lobby.start : () => lobby.setStep("waiting"), { size: bsz + c(3), main: true });
   if (friends.length) drawFaces(friends, f.X1 - mainW - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
   banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });
 }
@@ -481,8 +483,9 @@ function drawLobby() {
 
 // the owner's Start: with nobody else in the room a card asks first — wait for friends (the default: Enter, A, Back) or play with bots
 function pressStart() {
+  if (!lobby.live()) return;   // (after a drop nothing is asked or sent: the pill says why)
   if (lobby.friends().length) { lobby.start(); return; }
-  showCard("nobodyHere", L().nobodyAsk(net.code || ""), [[L().waitBtn, () => hideCard("nobodyHere")], [L().playBots, () => { hideCard("nobodyHere"); lobby.start(); }]]);
+  showCard("nobodyHere", L().nobodyAsk(net.code || ""), [[L().waitBtn, () => hideCard("nobodyHere")], [L().playBots, () => { if (!lobby.live()) return; hideCard("nobodyHere"); lobby.start(); }]]);   // (a press lost to a drop keeps the card open)
   const first = document.querySelector("#nobodyHere button");
   if (first) /** @type {HTMLElement} */ (first).dataset.back = "1";
 }

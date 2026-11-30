@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "b2b5a7265a";
+const SRC_HASH = "95c09562fd";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -39,12 +39,12 @@ const PRECACHE_SRC = [
   "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=d27f869c7d",
   "./src/client/art.js?v=14991fc0b9", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
-  "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=4b9aa90515",
+  "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ec47c8da6d",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=0075b02e10", "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=b8948ffee8",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
-  "./src/client/online/interp.js?v=5bb99bf564", "./src/client/online/lobby.js?v=f38e14659c",
+  "./src/client/online/interp.js?v=5bb99bf564", "./src/client/online/lobby.js?v=2d352fb404",
   "./src/client/online/net.js?v=d40b8fe37a", "./src/client/online/netstats.js?v=6c44a021cb",
   "./src/client/online/play.js?v=e9ebb79afb", "./src/client/online/predict.js?v=0be009ccbe",
   "./src/client/online/predicted.js?v=c61700ef39", "./src/client/outfits.js?v=892a6a1d6e",
@@ -76,7 +76,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/measure.js?v=7c174e9035", "./src/client/ui/menu.js?v=5cdc85b5f1",
   "./src/client/ui/minimap.js?v=106c5881f3", "./src/client/ui/netpanel.js?v=f891fc2ac3",
   "./src/client/ui/online-map.js?v=05392382c8", "./src/client/ui/online-slots.js?v=5f3ba65c9e",
-  "./src/client/ui/online.js?v=4260b63127", "./src/client/ui/paper.js?v=c25342da07",
+  "./src/client/ui/online.js?v=34d8ecc977", "./src/client/ui/paper.js?v=c25342da07",
   "./src/client/ui/phone.js?v=b8923e5ce0", "./src/client/ui/rain.js?v=f9c7c87ae0",
   "./src/client/ui/screens.js?v=15e66bed81", "./src/client/ui/stop.js?v=99553b6387",
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=e7fd3ee911",
