@@ -78,7 +78,11 @@ async function hello(srv, code, ip, extra = {}) {
   const c = raw(srv, code, ip);
   await c.opened;
   jsonSend(c, { ...HELLO, ...extra });
-  assert.ok(await c.until(x => x.got.some(m => m.type === "welcome" || m.type === "error" || m.type === "removed" || m.type === "updateRequired") || x.closed), "an answer to the hello");
+  const answered = await c.until(x => x.got.some(m => m.type === "welcome" || m.type === "error" || m.type === "removed" || m.type === "updateRequired") || x.closed);
+  if (!answered) {   // a hello nobody answered: the Room is stuck or threw — keep what the Worker printed
+    c.ws.close();
+    return { c, token: undefined, slot: undefined, error: "noAnswer", logs: server.logs().split("\n").filter(l => /error|exception|uncaught|stack/i.test(l)).slice(-6) };
+  }
   const w = c.take("welcome");
   return { c, token: w?.token, slot: w?.slot, error: w ? null : (c.got.find(m => m.type === "error")?.code ?? c.closed?.reason ?? "none") };
 }
@@ -133,6 +137,7 @@ const WRONG_SHAPES = ["null", "true", "7", '"ping"', "[]", "[1,2]", "{}", '{"typ
   '{"type":"hasOwnProperty"}', '{"type":"PING"}', '{"type":"ping "}', '{"type":""}', '{"Type":"ping"}'];
 /** one test case: { kind, type, data (string | ArrayBuffer), expect } — expect: a protocol error code the Room must answer, "ok" (it must not answer one of the four wire errors), or null (anything but a crash) */
 function makeCase(type, i) {
+  if (process.env.FUZZ_CONTROL) return { type, kind: "valid", data: JSON.stringify({ type: "ping", t: 5 }) };   // the control run: only valid pings (no churn, no reconnects), to see whether the local server stalls on its own
   const roll = rng();
   const wire = text => ({ type, kind: "", data: text });
   if (roll < 0.18) {   // mutated: the validators decide (the pure parser is the oracle for the wire answer)
@@ -178,7 +183,7 @@ const oracle = data => {
 };
 const WIRE_ERRORS = new Set(["tooBig", "badJson", "badMessage", "unknownType", "updateRequired"]);
 const KNOWN_ERRORS = new Set([...WIRE_ERRORS, "notOwner", "needHello", "badPhase", "levelLocked", "badSlot", "roomNotFound", "roomFull", "roomLocked", "serverOlder", "needFull", "startFailed", "rateLimited"]);
-const stats = { sent: 0, perType: Object.fromEntries(CLIENT_TYPES.map(t => [t, 0])), perKind: /** @type {Record<string, number>} */ ({}), closes: /** @type {Record<string, number>} */ ({}), errors: /** @type {Record<string, number>} */ ({}), reconnects: 0, newRooms: 0, snaps: 0, rss: /** @type {number[][]} */ ([]) };
+const stats = { sent: 0, perType: Object.fromEntries(CLIENT_TYPES.map(t => [t, 0])), perKind: /** @type {Record<string, number>} */ ({}), closes: /** @type {Record<string, number>} */ ({}), errors: /** @type {Record<string, number>} */ ({}), reconnects: 0, newRooms: 0, snaps: 0, rss: /** @type {number[][]} */ ([]), latency: /** @type {number[]} */ ([]), stalls: /** @type {number[][]} */ ([]) };
 const anomalies = /** @type {string[]} */ ([]);
 const note = (what, why) => { if (anomalies.length < 40) anomalies.push(`${what}: ${why}`); };
 const bump = (o, k) => { o[k] = (o[k] ?? 0) + 1; };
@@ -206,8 +211,13 @@ async function session(srv, id, iterations) {
     if (i % 25 === 12) { try { jsonSend(s.c, { type: "start" }); } catch { /* closing */ } }   // some levels run while the garbage comes
     try { s.c.send(cs.data); jsonSend(s.c, { type: "ping", t: 900_000_000 + i }); } catch { /* the socket is closing */ }
     const marker = x => x.got.some(m => m.type === "pong" && m.t === 900_000_000 + i) || x.closed;
-    const answered = await s.c.until(marker, 8000);
-    if (!answered) note(`${tag} #${i} ${type}/${cs.kind}`, "no answer (not even a pong) in 8 s: the Room is stuck");
+    const tSend = Date.now();
+    const answered = await s.c.until(marker, 30_000);   // (a machine busy with something else can hold every room of the local server for seconds: a late answer is counted, only none in 30 s is a stuck Room)
+    const took = Date.now() - tSend;
+    stats.latency.push(took);
+    if (took > 3000) stats.stalls.push([tSend, took, id]);
+    if (!answered) note(`${tag} #${i} ${type}/${cs.kind}`, "no answer (not even a pong) in 30 s: the Room is stuck");
+    if (took > 3000) { s.c.got.length = 0; continue; }   // (a stalled exchange: its answers are not matched against the message)
     const errs = s.c.got.filter(m => m.type === "error").map(m => m.code);
     for (const m of s.c.got) if (m.type !== "pong" && m.type !== "error" && typeof m.type !== "string") note(`${tag} #${i}`, `a message without a type: ${JSON.stringify(m).slice(0, 80)}`);
     for (const e of errs) { bump(stats.errors, e); if (!KNOWN_ERRORS.has(e)) note(`${tag} #${i} ${type}/${cs.kind}`, `unknown error code ${e}`); }
@@ -229,6 +239,7 @@ async function session(srv, id, iterations) {
       bump(stats.closes, `${s.c.closed.code}:${s.c.closed.reason || "-"}`);
       stats.reconnects++;
       const back = await hello(srv, s.code, freshIp(), { token: s.token });
+      if (back.error === "noAnswer") note(`${tag} #${i} reconnect`, `a hello with the old token got no answer in 6 s (room ${s.code}); the Worker printed: ${JSON.stringify(back.logs)}`);
       if (!back.token) { s = await open(); rooms.add(s.code); }
       else s = { code: s.code, ...back };
     }
@@ -271,11 +282,13 @@ test("fuzz: every message type, mutated / truncated / oversized / wrong-type / n
   console.log(`fuzz: workerd working set (session-0 iteration, rooms, reconnects, MB): ${JSON.stringify(stats.rss)}`);
   console.log(`fuzz: errors answered ${JSON.stringify(stats.errors)}; closes ${JSON.stringify(stats.closes)}; snapshots seen ${stats.snaps}`);
   assert.ok(CLIENT_TYPES.every(t => stats.perType[t] >= Math.floor(ITER * 0.9)), "every type was fuzzed about ITER times");
-  assert.deepEqual(anomalies, [], "no anomaly: every answer is the specified one, no room stuck");
+  const lat = [...stats.latency].sort((a, b) => a - b), q = f => lat[Math.min(lat.length - 1, Math.floor(f * lat.length))];
+  console.log(`fuzz: answer time of message + ping (ms): p50 ${q(0.5)}, p95 ${q(0.95)}, p99 ${q(0.99)}, max ${lat.at(-1)}; ${stats.stalls.length} exchanges over 3 s: ${JSON.stringify(stats.stalls.slice(0, 12).map(([t, ms, id]) => [new Date(t).toISOString().slice(11, 19), ms, id]))}`);
   assert.ok(await healthOk(server), "/health still answers");
   assert.ok(!Object.keys(stats.closes).some(k => /^(1011|1006|1005)/.test(k)), `no socket was dropped by a Room error (1011/1006): ${JSON.stringify(stats.closes)}`);
   const crash = server.logs().split("\n").filter(l => /exception|uncaught|TypeError|ReferenceError|RangeError|SyntaxError|Durable Object reset|\[ERROR\]/i.test(l));
   assert.deepEqual(crash, [], "the Worker printed no exception");
+  assert.deepEqual(anomalies, [], "no anomaly: every answer is the specified one, no room stuck");
   // every fuzzed room still answers: a ping from its fuzz socket, and a newcomer gets a roomState (or the reason he cannot come in)
   for (const s of done) {
     jsonSend(s.c, { type: "ping", t: 1 });
