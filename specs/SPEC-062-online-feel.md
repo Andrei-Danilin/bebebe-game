@@ -1,4 +1,4 @@
-# SPEC-062 — Online feel: fast legs, late stars and hugs on a 150 ms connection
+# SPEC-062 — Online feel: fast legs, late stars and hugs, fair pushes on a 150 ms connection
 
 Status: ready
 Complexity: M
@@ -88,11 +88,22 @@ Decided by:
 
 ### Check
 
+8a. **Pushes count only if Dad really got the kid, on the kid's screen as well** (Andrei, 2026-11-29: "I already ran away and he pushed me" must not happen). The Room's push contact check for kid *i* needs contact in **both**:
+    - the present (as now);
+    - Dad rewound to kid *i*'s view, from the same history and with the same cap as AC 6.
+
+    If only the present touches, there is no push this step; Dad keeps trying on the next steps as usual. This makes Dad a little weaker online. Note it in BACKLOG for the online balance spec (Dad's hearts online). A test with `?lag=150`: a kid running straight away from Dad, who on his screen is out of reach, is not pushed.
+8b. **Dad drawn a little ahead.** After the interpolation, Dad's shown position is pushed forward along his last velocity by `CFG.ONLINE.BIG_LEAD_MS` (50 ms, never more):
+    - not while he is stunned, sliding or turning faster than `BIG_LEAD_MAX_TURN` (e.g. 180°/s);
+    - with no lead when his speed in the last two snapshots differs by more than half.
+
+    Only drawing changes; the predicted hug (AC 6) uses the shown Dad. A test: Dad running straight is drawn about 50 ms ahead of the plain interpolation, and a stunned Dad is not.
+
 9. **Andrei's play test after the merge,** written in the final report as the next step: two phones, one on Wi-Fi and one on mobile data, both with the network panel on. Both play the same level for a minute, then send the copied lines. The run does not wait for it.
 10. **Docs:**
     - `docs/architecture.md` "Online": the replay rule, predicted pickups and hugs, the rewound hug check, the panel, the `q` field, the buffer (if built), the snapshot rate;
     - `docs/server-capacity.md`: the new numbers;
-    - CHANGELOG: "Online: legs run at the right speed, stars and hugs answer at once".
+    - CHANGELOG: "Online: legs run at the right speed, stars and hugs answer at once, Dad pushes only when he really reaches you".
 
 ## Out of scope
 
@@ -104,6 +115,6 @@ Decided by:
 
 1. The leg test (red) → the replay keeps the animation state (AC 4).
 2. The `q` field, the `?jitter` lab, the panel and its Copy (AC 1–3). Record the numbers before any other change.
-3. Predicted pickups with confirm and undo (AC 5), then the hug: the Room's Dad history and rewound check, then the instant hug animation (AC 6).
+3. Predicted pickups with confirm and undo (AC 5), then the hug: the Room's Dad history and rewound check, then the instant hug animation (AC 6), then the fair push (AC 8a) and Dad's lead (AC 8b).
 4. The snapshot rate measurement (AC 8), then the buffer if the numbers ask for it (AC 7).
 5. The lag lab numbers after the changes, docs, CHANGELOG.
