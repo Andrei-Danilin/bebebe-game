@@ -1,6 +1,6 @@
 # SPEC-057 — Pre-release review: the whole code checked for security, bugs and bottlenecks, with a release gate
 
-Status: ready (needs SPEC-053: its scans, the security-reviewer agent and `RUN_REVIEW.md`)
+Status: done (merged by "Merge SPEC-057", see git log)
 Complexity: L
 Branch: SPEC-057-prerelease-review
 Decided by:
