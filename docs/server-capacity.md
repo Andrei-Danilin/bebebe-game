@@ -156,11 +156,11 @@ AC 8's gate accepts the previous protocol for 30 days after a bump, **but** the 
 - Durable Objects GraphQL analytics — https://developers.cloudflare.com/durable-objects/observability/graphql-analytics/: the datasets `scripts/cf-usage.js` reads; the page recommends introspection for the fields, which is why the script has `--introspect`.
 - Workers GraphQL analytics query — https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/.
 
-## SPEC-062: a faster snapshot (30 a second, drawn 70 ms behind) — measured locally, not on Cloudflare
+## SPEC-062: the snapshot at 30 a second, the picture drawn 70 ms behind — shipped; measured locally, to be checked on staging
 
-SPEC-062 AC 8 asks whether `CFG.ONLINE.SNAP_HZ` 30 (a snapshot every 2nd step) with `INTERP_MS` 70 keeps the Room's clock and the message sizes. **Not run on staging** (the quota is shared with the live game; Andrei decides). Measured on a computer with `npm run online:dev` (`wrangler dev --local`, one workerd) and `npm run load -- --url ws://localhost:8787 --rooms 5 --players 5 --seconds 60 --spread-ips` (4 rooms of 5 kids got in: the 5th room's 5 joins hit the per-address join limit):
+SPEC-062 AC 8 asked whether `CFG.ONLINE.SNAP_HZ` 30 (a snapshot every 2nd step) with `INTERP_MS` 70 keeps the Room's clock and the message sizes. **It does, locally, and it is now the default** (Andrei's decision after the local numbers; before: 20 and 100). Not run on staging (the quota is shared with the live game): **the Room's CPU on Cloudflare at 30 Hz is a post-release check that Andrei makes** — a staging run of the size the spec names (20 rooms × 5 kids, 3 minutes: about 27,000 billed requests, 27 % of a Free day; better on the Paid plan or at the end of the UTC day) and `scripts/cf-usage.js` for the CPU time of the objects, compared with the 19.5 s CPU of run F's play window above (45 rooms, 40 s at 20 Hz). Measured on a computer with `npm run online:dev` (`wrangler dev --local`, one workerd) and `npm run load -- --url ws://localhost:8787 --rooms 5 --players 5 --seconds 60 --spread-ips` (4 rooms of 5 kids got in: the 5th room's 5 joins hit the per-address join limit):
 
-| | 20 a second, 100 ms (today's default) | 30 a second, 70 ms |
+| | 20 a second, 100 ms (before) | 30 a second, 70 ms (now) |
 |---|---|---|
 | Room step rate p5 / p50 (60 = nominal) | 60 / 60 | 60 / 60 |
 | Snapshots per kid per second | 20.0 | 29.9 |
@@ -172,7 +172,20 @@ SPEC-062 AC 8 asks whether `CFG.ONLINE.SNAP_HZ` 30 (a snapshot every 2nd step) w
 | Slow steps counted by `/metrics` | 0 | 0 |
 | Generator (event-loop p99) | 23 ms | 24 ms |
 
-- **Requests do not change:** billed requests are the kids' incoming messages (30 a second per kid + a ping every 4 s: the `rtt` of SPEC-062 rides on the ping that was already sent, no new message). The cost per room-hour from the table above stays **27,225 billed requests (five kids)** and **532 GB-s** of duration; **outgoing WebSocket messages are free**. The only cost that grows is bytes sent (a room of five: 5 × 30 × 1.25 KB = 187 KB/s, 674 MB an hour, against 450 MB) and the Room's CPU for encoding and sending 150 messages a second instead of 100 — which a Durable Object is not billed for separately, but which a slow Room step would show as `slowSteps`.
-- **The `q` field** (the network panel, `hello.netdebug`): about 12 bytes of a snapshot, only for a kid who asked.
-- **Not known yet:** the Room's CPU per step on Cloudflare at 30 Hz. A staging check at the size the spec names (20 rooms × 5 kids, 3 minutes) is about 27,000 billed requests (27 % of a Free day: `docs/server-capacity.md` "Capacity on the Free plan") — best run on the Paid plan or at the end of the UTC day. The numbers stay switchable: `SNAP_HZ` 30 and `INTERP_MS` 70 in `src/core/config.js` (`CORE_BUILD` changes, so every client and the Room are replaced together), and the default is 20 / 100 until that check.
-- **One more number from the same work:** the input queue. In the lag lab (10 s at lag 75, a software-GL test browser) every kid's queue held **7.3 steps (120 ms) for good** after a hitch of the client's at the start; with the catch-up of SPEC-062 it holds **0.3 steps** (`CFG.ONLINE.QUEUE_TARGET` 2, `CATCHUP_RATE`, `CATCHUP_BURST`). That is a delay on every pickup, hug and push the Room judges, not a cost.
+**The cost per room-hour of five kids, recalculated for 30 Hz:**
+
+| Per room-hour | At 20 Hz (the table above) | At 30 Hz |
+|---|---|---|
+| Incoming messages (the kids' inputs and pings) | 544,500 | 544,500 |
+| **Billed requests** (÷ 20; outgoing messages are free) | **27,225** | **27,225 — unchanged** |
+| Duration (128 MB while active) | 532 GB-s | 532 GB-s — unchanged (active time does not depend on the snapshot rate) |
+| Messages sent by the Room (free) | 360,000 (5 kids × 20 × 3,600) | 540,000 |
+| Bytes sent (about 1.25 KB a snapshot) | about 450 MB | about 674 MB |
+| Room CPU for encoding and sending | 100 messages a second | 150 messages a second — not billed by itself on a Durable Object; a slow Room step shows as `slowSteps` (to check on staging) |
+| Free room-hours a day by requests (100,000) | 3.7 | 3.7 |
+| Workers Paid, per 1,000 room-hours | $10.7 | $10.7 |
+
+So the bill does not change with the snapshot rate: the requests are the kids' inputs, and those are the same 30 messages a second per kid (`rtt` rides on the ping that was already sent; the new `netdebug` message is one message when a grown-up switches the panel). The only things that grow are bytes sent and the Room's CPU. `SNAP_HZ` and `INTERP_MS` stay in `src/core/config.js` (`CORE_BUILD` changes with them, so every client and the Room are replaced together); if the staging check shows slow steps, set them back to 20 and 100.
+
+- **The `q` field** (the network panel): about 12 bytes of a snapshot, only for a kid who asked.
+- **The input queue** (same work, SPEC-062 AC 7): in the lag lab (10 s at lag 75, a software-GL test browser) every kid's queue held **7.2 steps (120 ms) for good** after a hitch of the client's at the start; with the adaptive queue it holds **2.4** steps and the starved steps are 0 % (0.8 % with jitter 40). That is a delay on every pickup, hug and push the Room judges, not a cost.
