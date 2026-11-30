@@ -101,6 +101,20 @@ Create room ──► 1. Choose the level ──Next──► 2. Waiting for fri
       A toast may wrap to two lines instead of shrinking.
     - **Test:** every combination of `I18N.onlineAdj` × `I18N.onlineAnimal` (all 16 × 16, in en, es, pt and ru, with the grammatical forms the game really builds) is measured at 640×360 and 667×375 (with `PW_FONT=ci` on CI) in a slot, a head tag and a toast. All fit at or above the floor, and in the slot the name's text box does not intersect the figure's box (also at 1280×720 and 1920×1080). The longest one in each language is also checked in a screenshot-free draw-list test.
 
+8b. **The real heroes in the slots** (Andrei, 2026-11-29). The slots of step 2 and the friends' waiting screen show each kid's **own 3D hero in his outfit**, as the Character screen shows yours, instead of the flat drawn figure (`drawKid` in `ui/online.js`). The look comes from the slot's `look`, which the Room already relays (`setLook`).
+    - **Reuse what exists:** the wardrobe preview path (`three/previews.js`: `outfitModel`, `previewCache`, `renderPreviews` over the saved picture, SPEC-040). Do not build a second renderer.
+    - Each slot's hero is rendered **once per look change into a small picture** and the picture is drawn in the slot, so the lobby costs no 3D frames while it waits. Re-render only when a kid's look arrives or changes.
+    - The same standing pose and soft idle as the Character screen, facing the viewer.
+    - **Bots and empty slots** keep a calm grey figure: the bot kind's model in grey, or the existing flat figure in grey if that is lighter. The bot badge stays.
+    - **Fallback:** while a picture is not ready (the 3D still loading on a slow phone, or WebGL lost) the slot shows the flat figure in the kid's colours, as today, with no flash between the two (SPEC-048's rule).
+    - **Memory:** the five pictures are small (the slot's size × device pixel ratio, at most 256 px tall) and are freed when leaving the room. The preview cache cap (24 models) stays. The existing memory test (`__bb.perf`) covers the lobby with five different looks.
+    - **Layout:** the picture fills the slot's picture area (AC 8a); the crown and the bot badge sit on it as now.
+    - **Tests:**
+      - five kids with five different looks: each slot draws a picture whose key is that kid's look;
+      - a look change re-renders only that slot;
+      - leaving the room frees the pictures;
+      - at 640×360 nothing overlaps the name band.
+
 9. **Tests (Playwright, `tests/online.spec.js`, against the real Worker where it matters):**
    - after Create, step 1 has no Start;
    - Invite friends → step 2 shows the code big;
@@ -120,4 +134,4 @@ Create room ──► 1. Choose the level ──Next──► 2. Waiting for fri
 
 1. Playwright tests for the owner's steps (red) → the step state in `ui/online.js` (`st().step`), the two step screens, the no-friends card.
 2. `setStep` in the Room + test; the friends' waiting screen.
-3. The next-level rule (AC 4), keys and Back, phone layouts, the two-word names (AC 8a), texts, docs.
+3. The next-level rule (AC 4), keys and Back, phone layouts, the two-word names (AC 8a), the real heroes in the slots (AC 8b), texts, docs.
