@@ -7,6 +7,11 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ## [Unreleased]
 
+### Added
+
+- Automatic security checks: every push looks for leaked secrets and known vulnerabilities in the libraries, and every Monday a deeper scan (libraries, code patterns, the whole history, versions that are falling behind) opens a GitHub issue for anything it finds; a monthly update pass and a quarterly review of the whole code are written down (SPEC-053).
+- The game page now carries a content security policy: it can load only its own files and talk only to its own online servers (SPEC-053).
+
 ## [1.0.0] - 2026-11-30
 
 ### Added

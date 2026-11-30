@@ -11,6 +11,7 @@
 //   sw.js:      between // precache:start / // precache:end — SRC_HASH, the shell files (PRECACHE_LOCAL) and the versioned
 //               module URLs (PRECACHE_SRC) the service worker installs into its "src" cache; THREE_VERSION (r<REVISION> of
 //               the vendored build) and PRECACHE_THREE, the versioned vendor URLs of its three.js cache (SPEC-025 AC 1).
+//               <meta http-equiv="Content-Security-Policy"> — SPEC-053 AC 8, scripts/csp.js: the SHA-256 of the inline import map and start script (they change with every module edit) and the online servers of deploy.js; the site build writes the same text into `_headers`;
 // SPEC-025 AC 12: and the versions —
 //   index.html: <meta name="game-version" content="<package.json version>"> (SPEC-039: no longer a module, src/version.js: a release
 //               changes the shell and the worker only — no module, so the installed app downloads no code again);
@@ -26,6 +27,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { SITE } = require("./site.js");
+const csp = require("./csp.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const INDEX = path.join(ROOT, "index.html"), SW = path.join(ROOT, "sw.js"), BUILD = path.join(ROOT, "src", "core", "build.js"), DEPLOY = path.join(ROOT, "src", "core", "deploy.js");
@@ -137,7 +139,8 @@ function writeIndex(html, { modules, srcHash, three, version }) {
   // SPEC-039: the game version, shown on the grown-ups page and kept in the error log as <version>+<src-hash> (errors.js buildVersion)
   const ver = `<meta name="game-version" content="${version}">`;
   html = /<meta name="game-version" content="[^"]*">/.test(html) ? html.replace(/<meta name="game-version" content="[^"]*">/, ver) : html.replace(/(<meta name="src-hash"[^>]*>)/, `$1${NL}${ver}`);
-  return html;
+  // SPEC-053 AC 8: the Content Security Policy (meta tag) — the hashes of the inline scripts (the import map above changes with every module) and the servers of src/core/deploy.js; scripts/csp.js
+  return csp.writeMeta(html);
 }
 
 function writeSw(sw, { shell, modules, srcHash, three, threeVersion: tv, version, shellHash }) {

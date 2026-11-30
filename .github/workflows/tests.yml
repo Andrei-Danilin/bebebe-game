@@ -190,7 +190,9 @@ jobs:
           range="$(node scripts/gitleaks-range.js --event "$EVENT" --before "$BEFORE" --after "$AFTER" --base "$BASE")"
           echo "scanning $range"
           gitleaks git --config .gitleaks.toml --log-opts="$range" --redact --no-banner --verbose --exit-code 1 .
+      # runs even when the secret scan above failed: each check reports on its own
       - name: Dependency advisories (npm audit, high and critical)
+        if: ${{ !cancelled() }}
         run: node scripts/audit.js
 
   test:

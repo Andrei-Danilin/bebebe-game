@@ -30,7 +30,7 @@
    ["smoke.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["fixedstep.spec.js"],
    ["move.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -87,9 +87,9 @@
   ],
   [
    ["audio.spec.js"],
-   ["bosses.spec.js"],
    ["economy.spec.js"],
-   ["modules.spec.js"],
+   ["env.spec.js"],
+   ["invariants.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -147,7 +147,7 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["env.spec.js"],
+   ["balance.spec.js"],
    ["levels.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -209,14 +209,15 @@
    ["rain.spec.js"]
   ],
   [
+   ["bosses.spec.js"],
    ["errors.spec.js"],
    ["gameplay.spec.js"],
    ["look3d.spec.js"],
-   ["names.spec.js"],
+   ["modules.spec.js"],
    ["story.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["csp.spec.js"],
    ["music.spec.js"],
    ["perf.spec.js","AC 15: 30 levels in all six worlds and 10 wardrobe opens: three.js counts, caches and heap stay flat"],
    ["perf.spec.js","AC 15: disposeTree frees the textures of own materials, never a shared one"],
@@ -231,7 +232,7 @@
   ],
   [
    ["art.spec.js"],
-   ["invariants.spec.js"],
+   ["names.spec.js"],
    ["quality.spec.js"],
    ["switches.spec.js"],
    ["tutorial.spec.js"],

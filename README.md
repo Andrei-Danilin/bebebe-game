@@ -508,6 +508,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
   `reports/balance.json`), then commit them on the branch.
 - **Dependabot** (`.github/dependabot.yml`): weekly grouped PRs for the dev tools and the actions (never three.js);
   merged by hand when the PR's Tests run is green (`CLAUDE.md`).
+- **Security and maintenance** (SPEC-053): every push scans the pushed commits for secrets (gitleaks) and the dependencies for known advisories (`npm audit`); every Monday `.github/workflows/security.yml` runs OSV-Scanner, Semgrep and the maintenance check and opens GitHub issues; a monthly pass and a quarterly whole-code review follow `docs/process/maintenance.md`.
 
 A spec that changes gameplay numbers or rules gets its balance report from the Balance workflow before the merge and
 commits the updated `reports/balance.*`; the numbers table in `docs/game-design.md` is generated (`npm run docs:numbers`), never edited by hand.
