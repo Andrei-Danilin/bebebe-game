@@ -229,7 +229,7 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
   expect(scope, "the whole history, to find the commit production runs").toMatch(/fetch-depth: 0/);
   expect(scope, "no diff of the last push any more").not.toMatch(/HEAD\^1|changed\.txt|git diff/);
   expect(scope).toMatch(/online: \$\{\{ steps\.scope\.outputs\.online \}\}/);
-  expect(scope, "a ref from before SPEC-014 fails at once, with a message, before anything else").toMatch(/The ref can be deployed by this workflow[\s\S]*?wrangler\.site\.toml[\s\S]*?oldest ref this workflow can deploy is the tag v0\.1\.0[\s\S]*?\^\\\[env\\\.production\\\][\s\S]*?id: scope/);
+  expect(scope, "a ref from before SPEC-014 fails at once, with a message, before anything else").toMatch(/The ref can be deployed by this workflow[\s\S]*?wrangler\.site\.toml[\s\S]*?oldest ref this workflow can deploy is the tag v1.0.0[\s\S]*?\^\\\[env\\\.production\\\][\s\S]*?id: scope/);
   expect(scope.indexOf("The ref can be deployed"), "first the ref check, then the scope").toBeLessThan(scope.indexOf("id: scope"));
   // the site: after the tests and the build, and never when a server job failed or was cancelled (skipped = not changed is fine)
   expect(jobs["deploy-site"].needs).toEqual(["resolve", "test", "build", "staging", "production"]);
@@ -282,7 +282,10 @@ test("AC 13: npm run release — moveUnreleased, and nothing written for a bad v
   const before = [read("package.json"), read("CHANGELOG.md")];
   for (const bad of ["1.0", "v1.0.0", "1.0.0.0", "", undefined]) expect(() => release(bad, { dry: true }), `"${bad}"`).toThrow(/not a semver version/);
   expect(() => release("9.9.9", { status: () => " M src/client/main.js\n" }), "a dirty tree").toThrow(/not clean/);
-  expect(release("9.9.9", { dry: true })).toMatchObject({ to: "9.9.9", changelog: true });
+  // the real CHANGELOG.md: right after a release its Unreleased section is empty, and a release refuses that (the pure cases above cover both)
+  let unreleased = true; try { moveUnreleased(read("CHANGELOG.md").split("\r\n").join("\n"), "9.9.9", "d"); } catch (e) { unreleased = false; }
+  if (unreleased) expect(release("9.9.9", { dry: true })).toMatchObject({ to: "9.9.9", changelog: true });
+  else expect(() => release("9.9.9", { dry: true }), "an empty Unreleased right after a release").toThrow(/nothing under Unreleased/);
   expect(release("9.9.9-dev", { dry: true }), "a pre-release leaves the changelog alone").toMatchObject({ changelog: false });
   expect([read("package.json"), read("CHANGELOG.md")], "nothing written").toEqual(before);
 });

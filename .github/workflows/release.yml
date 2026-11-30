@@ -14,7 +14,7 @@
 # SPEC-025 AC 13, SPEC-033 AC 15: a rollback redeploys a known-good tag — `gh workflow run release.yml --ref master -f ref=vX.Y.Z` (docs/release.md
 # "Rollback"): the `ref` input (default master) is resolved to a commit once; the tests run on that commit first, then its server and site are
 # deployed when production does not already run its server code (`server: auto`; `force` and `skip` override); version.txt is that commit's sha and the live check waits for exactly it.
-# The oldest ref a rollback can name is the SPEC-014 merge (tag v0.1.0): the first step of `resolve` fails with a clear message for an older one (docs/release.md "Rollback").
+# The oldest release tag a rollback can name is v1.0.0 (no earlier tag was made); a commit from before SPEC-014 fails the first step of `resolve` with a clear message (docs/release.md "Rollback").
 # A broken deploy can also be undone by pushing `git revert -m 1 <merge>` straight to master: this workflow tests it like any push.
 #
 # Auth (SPEC-014 AC 2): the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts + Durable Objects edit, this account only) and CLOUDFLARE_ACCOUNT_ID,
@@ -77,13 +77,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
-      # a ref from before SPEC-014 has no site Worker, no production environment and none of the scripts below: say so at once (docs/release.md "Rollback": the oldest target is v0.1.0)
+      # a ref from before SPEC-014 has no site Worker, no production environment and none of the scripts below: say so at once (docs/release.md "Rollback": the oldest release tag is v1.0.0)
       - name: The ref can be deployed by this workflow
         run: |
           for f in wrangler.site.toml online/wrangler.toml scripts/release-scope.js scripts/site-url.js scripts/online-smoke.js scripts/live-smoke.js; do
-            test -f "$f" || { echo "::error::this ref has no $f: it is from before SPEC-014 (the release train). The oldest ref this workflow can deploy is the tag v0.1.0 (docs/release.md, Rollback)."; exit 1; }
+            test -f "$f" || { echo "::error::this ref has no $f: it is from before SPEC-014 (the release train). The oldest ref this workflow can deploy is the tag v1.0.0 (docs/release.md, Rollback)."; exit 1; }
           done
-          grep -q '^\[env\.production\]' online/wrangler.toml || { echo "::error::online/wrangler.toml of this ref has no [env.production]: it is from before SPEC-014. The oldest ref this workflow can deploy is the tag v0.1.0."; exit 1; }
+          grep -q '^\[env\.production\]' online/wrangler.toml || { echo "::error::online/wrangler.toml of this ref has no [env.production]: it is from before SPEC-014. The oldest ref this workflow can deploy is the tag v1.0.0."; exit 1; }
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

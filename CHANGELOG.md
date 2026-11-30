@@ -7,6 +7,8 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
 ### Added
 
 - Online: a new version no longer locks out older ones unless the shared game (the levels, the walk, what is drawn) changed; a game that is behind the server, or ahead of it, is told so before a room starts, and a level a game builds differently is left cleanly while the others play on (SPEC-060).
