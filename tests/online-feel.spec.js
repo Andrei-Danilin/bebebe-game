@@ -14,6 +14,7 @@ const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.
 const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
 const labs = {};   // the lab's results by name, "… on" / "… off": the OFF test compares itself with the ON one before it (serial)
 const BROWSER_STARVED = 5;   // % of starved steps a full-speed browser may show with the adaptive queue on (AC 7's 2 % is asserted in tests/online/lagcomp.test.mjs)
+const SLOW_STARVED = 25;     // % — the ceiling for a run whose client was too slow for the bar. Measured on SwiftShader at 13 fps (4.7 steps a frame): queue on 13–17 %, queue off 2–10 % (the Room that plays a burst down at once then idles: those are idle steps, and its queue is 2–4 steps against 9–16)
 const CFG_HZ_FLOOR = 15;   // (snapshots a second: nominal SNAP_HZ 30; a software-GL test page takes the newest of them per frame)
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 
@@ -31,8 +32,16 @@ async function startLevel(browser, server, query, { calm = true, viewport = { wi
   await tap(page, "home:online"); await frames(page);
   await tap(page, "online:create");
   await waitView(page, "lobby");
+  // The lobby view exists only once a roomState has come, so the kid is welcomed by then; Start is tapped when the Room has also taken him as its owner and his map (it is in the roomState), and if the
+  // level has not begun after 20 s the tap is made again (a Start the Room never saw — send() drops what the socket cannot take — must not end the test after 90 s of waiting)
+  await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.slot >= 0 && o.state && o.state.owner === o.slot && o.state.phase === "lobby" && !!o.state.map; }, null, { timeout: 30000 });
   await tap(page, "online:start");
-  await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
+  const begun = () => window.__bb.online.state && window.__bb.online.state.phase === "play" || (window.__bb.mode === "play" && window.__bb.online.play.active);
+  for (let tries = 1; tries <= 3 && !(await page.waitForFunction(begun, null, { timeout: 20000 }).then(() => true, () => false)); tries++) await tap(page, "online:start");
+  await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 }).catch(async e => {
+    const o = await page.evaluate(() => { const n = window.__bb.online; return { status: n.status, error: n.error, notice: n.notice, slot: n.slot, owner: n.state && n.state.owner, phase: n.state && n.state.phase, round: n.state && n.state.round, sent: n.sent, snapshots: n.snapshots, view: n.view, mode: window.__bb.mode, lag: n.lag, jitter: n.jitter }; }).catch(() => null);
+    throw new Error("the level did not start: " + JSON.stringify(o) + " — " + e.message);
+  });
   if (calm) {
     await page.evaluate(() => window.__bb.sendOnline({ type: "_calm" }));
     await page.waitForFunction(() => window.__bb.big.stun > 1e5, null, { timeout: 30000 });
@@ -201,10 +210,13 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
       await page.waitForFunction(() => window.__bb.online.notice === "badStar" || window.__bb.online.play.latestStars.some(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2), null, { timeout: 20000 });
       expect(await page.evaluate(() => window.__bb.online.notice), "the Room refused the star (the place is not open ground)").not.toBe("badStar");
       const id = await page.evaluate(() => window.__bb.online.play.latestStars.find(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2).id);
+      // what the screen and the Room's newest snapshot show is read in the page, in the first frame after the predicted pick — not after a round trip of the test, which on a slow machine is long enough
+      // for the snapshot to have caught up (that made this check flaky on SwiftShader)
+      await page.evaluate(id => { window.__atPick = null; const look = () => { const p = window.__bb.online.play; if (p.net.pick >= 1) window.__atPick = { shown: window.__bb.game.bonusStars.some(s => s.id === id), room: p.latestStars.some(s => s.id === id), pick: p.net.pick }; else requestAnimationFrame(look); }; requestAnimationFrame(look); }, id);
       await page.keyboard.down(way.key);
-      await page.waitForFunction(() => window.__bb.online.play.net.pick >= 1, null, { timeout: 8000 }).catch(async e => { throw new Error("no predicted pick: " + JSON.stringify(await page.evaluate(() => ({ hero: [window.__bb.littles[0].x, window.__bb.littles[0].y, window.__bb.littles[0].state], stars: window.__bb.online.play.latestStars, shown: window.__bb.game.bonusStars.map(s => [s.id, s.x, s.y]), net: window.__bb.online.play.net.pick, logic: window.__bb.online.play.logic, latestHero: window.__bb.online.play.latestHero, steps: window.__bb.online.play.steps })))); });
+      await page.waitForFunction(() => !!window.__atPick, null, { timeout: 8000 }).catch(async e => { throw new Error("no predicted pick: " + JSON.stringify(await page.evaluate(() => ({ hero: [window.__bb.littles[0].x, window.__bb.littles[0].y, window.__bb.littles[0].state], stars: window.__bb.online.play.latestStars, shown: window.__bb.game.bonusStars.map(s => [s.id, s.x, s.y]), net: window.__bb.online.play.net.pick, logic: window.__bb.online.play.logic, latestHero: window.__bb.online.play.latestHero, steps: window.__bb.online.play.steps })))); });
       await page.keyboard.up(way.key);
-      const at = await page.evaluate(i => ({ shown: window.__bb.game.bonusStars.some(s => s.id === i), room: window.__bb.online.play.latestStars.some(s => s.id === i), pick: window.__bb.online.play.net.pick }), id);
+      const at = await page.evaluate(() => window.__atPick);
       expect(at.shown, "hidden on his screen at the moment of the touch").toBe(false);
       expect(at.room, "while the newest snapshot of the Room still shows it").toBe(true);
       await page.waitForFunction(i => !window.__bb.online.play.latestStars.some(s => s.id === i), id, { timeout: 20000 });   // the Room took it
@@ -243,7 +255,11 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
           if (on && full) {
             expect(r.queueMean, `the Room holds his queue near the target (at most QUEUE_MAX + the slack = ${o.QUEUE_MAX + o.CATCHUP_SLACK} steps)`).toBeLessThanOrEqual(o.QUEUE_MAX + o.CATCHUP_SLACK);
             expect(r.starvedPct, `starved steps with the adaptive queue (${r.starved} of ${r.snaps} snapshots' steps)`).toBeLessThanOrEqual(BROWSER_STARVED);
-          } else if (on) test.info().annotations.push({ type: "note", description: `client too slow for the AC 7 bar (fps ${r.fps}, ${r.stepsPerFrame} steps per frame): starved ${r.starvedPct} % is recorded, not asserted` });
+          } else if (on) {
+            // (a slow client sends its inputs in bursts and the Room starves for its sake: a loose ceiling, so that a disaster still fails on CI)
+            test.info().annotations.push({ type: "note", description: `client too slow for the AC 7 bar (fps ${r.fps}, ${r.stepsPerFrame} steps per frame): starved ${r.starvedPct} % is recorded, only a ceiling of ${SLOW_STARVED} % is asserted` });
+            expect(r.starvedPct, `a slow client (fps ${r.fps}): starved steps stay under the disaster ceiling`).toBeLessThanOrEqual(SLOW_STARVED);
+          }
           r.full = full;
           // (the backlog without the queue comes from a hitch of the client's at the start; the two runs are two browsers with their own hitches, so the comparison is made between full-speed runs only, and as "not longer":
           // the strict version, with the same hitch in both, is in tests/online/lagcomp.test.mjs)

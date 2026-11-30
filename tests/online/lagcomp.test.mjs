@@ -89,3 +89,29 @@ test("AC 7: starved steps ≤ 2 % with the adaptive queue, and its queue near th
     }
   }
 });
+
+// AC 7 on a client that is not smooth: a phone drawing 15 frames a second takes its steps four at a time, and a stall of a quarter of a second brings a burst. What the lab shows:
+//  - a 15 Hz bursty client: no more than 2 % starved with the queue on (it is 0 % off as well: the kid's inputs reach the Room in time either way);
+//  - a stall: the 250 ms of it (2.5 % of 10 s) are starved steps in both, and the burst that follows stays as a backlog of about 9 steps without the queue — with it the backlog is played down (about 2);
+//  - heavy jitter (120 ms): the queue holds starved steps to about 6 %, against 0.3 % for a Room that never plays a backlog down but keeps a longer queue (3.3 steps on average against 2.5): the
+//    price of a shorter queue — reported, not promised (the target is clamped at QUEUE_MAX, as the spec says), with a ceiling that fails on a disaster.
+test("AC 7: a bursty client (15 frames a second; a stall of 250 ms) and heavy jitter — the queue on keeps starved steps low and plays the backlog down; the numbers of each row are reported", tc => {
+  const o = CFG.ONLINE, base = { lagMs: 75, mode: o.REWIND_RTT_SHARE, seconds: 10, dadSpeed: 0.5 };
+  const both = opts => ({ on: run({ ...base, ...opts, adapt: true }), off: run({ ...base, ...opts, adapt: false }) });
+  const say = (name, r) => tc.diagnostic(`${name}: queue on — starved ${r.on.starvedPct.toFixed(2)} %, mean ${r.on.queueMean.toFixed(2)}; off — starved ${r.off.starvedPct.toFixed(2)} %, mean ${r.off.queueMean.toFixed(2)}`);
+  for (const jitterMs of [0, 40]) {
+    const r = both({ frameEvery: 4, jitterMs });
+    say(`15 Hz bursts, jitter ${jitterMs}`, r);
+    assert.ok(r.on.starvedPct <= 2, `15 Hz bursts, jitter ${jitterMs}: starved ${r.on.starvedPct.toFixed(2)} % with the queue on`);
+    assert.ok(r.on.queueMean <= o.QUEUE_MAX + o.CATCHUP_SLACK);
+  }
+  const stall = both({ frameEvery: 4, stallAt: 4, jitterMs: 40 });
+  say("15 Hz bursts with a stall of 250 ms, jitter 40", stall);
+  const own = 100 * Math.round(0.25 / CFG.STEP) / (base.seconds * 60);   // the stall's own starved steps: nothing the Room can do about them
+  assert.ok(stall.on.starvedPct <= own + 1, `a stall starves its own ${own.toFixed(1)} % and the queue adds at most one point: ${stall.on.starvedPct.toFixed(2)} %`);
+  assert.ok(stall.on.starvedPct <= stall.off.starvedPct + 0.5, "and no more than the Room without the queue");
+  assert.ok(stall.on.queueMean < stall.off.queueMean - 3, `the burst after the stall stays as a backlog without the queue (${stall.off.queueMean.toFixed(2)}) and is played down with it (${stall.on.queueMean.toFixed(2)})`);
+  const heavy = both({ jitterMs: 120 });
+  say("jitter 120", heavy);
+  assert.ok(heavy.on.starvedPct <= 15, `heavy jitter: starved ${heavy.on.starvedPct.toFixed(2)} % with the queue on (a ceiling, not the bar)`);
+});

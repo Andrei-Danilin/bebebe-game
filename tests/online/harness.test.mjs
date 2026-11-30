@@ -24,11 +24,10 @@ test("a start whose port is taken moves on to other ports and ends with a health
     assert.notEqual(new URL(server.http).port, String(busy.port), "it moved to another port");
     assert.equal((await fetch(`${server.http}/health`)).ok, true, "and that server answers");
     assert.match(server.logs(), /Address already in use/, "(the first attempt's output is kept in the logs)");
-    // a restart keeps the port the server has now
-    const before = server.http;
+    // a restart keeps its port: the same URL answers again
+    const url = server.http;
     await server.restart();
-    assert.equal(server.http, before);
-    assert.equal((await fetch(`${server.http}/health`)).ok, true);
+    assert.equal((await fetch(`${url}/health`)).ok, true, "the server answers on the same URL after the restart");
   } finally {
     console.log = log;
     if (server) await server.stop();

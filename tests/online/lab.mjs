@@ -17,7 +17,7 @@ export const flat = g => withGame(g, () => {   // an empty level: nothing to wal
  * One try. `mode`: "none" (no compensation: Dad as he is), or the REWIND_RTT_SHARE to use (0.5: the spec's half a round trip; 1: the whole round trip).
  * Dad walks +x at dadSpeed (× his chase speed); from turnAt (s) he bends to `bend` rad (null: stops). kidRule: "chase" (toward the drawn Dad) or a distance (flees from the drawn Dad inside it).
  */
-export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, adapt = true, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0 }) {
+export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, adapt = true, frameEvery = 1, stallAt = null, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0 }) {
   const cfg = CFG.ONLINE, oldShare = cfg.REWIND_RTT_SHARE;
   if (mode !== "none") cfg.REWIND_RTT_SHARE = mode;
   try {
@@ -33,7 +33,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
     let seed = 11;
     const jit = () => (jitterMs ? ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * jitterMs : 0);
     const toServer = [], toClient = [], execTick = new Map();
-    let depthSum = 0;   // the kid's queue depth at each step, for the mean
+    let owed = 0, depthSum = 0;   // the kid's queue depth at each step, for the mean
     let lastIn = 0, lastOut = 0, pending = null, touch = null, hugTick = null, pushTick = null, minScreen = Infinity, reacted = false, consumed = 0;
     const n = Math.round(seconds * 60);
     for (let step = 1; step <= n; step++) {
@@ -55,7 +55,12 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
         if (kidRule === "chase") stick = { mx: dx / d, my: dy / d, tiptoe: false };
         else { if (d < kidRule) reacted = true; if (reacted) stick = { mx: -dx / d, my: -dy / d, tiptoe: false }; }   // "flee": runs away from the Dad he sees once he is within kidRule px
       }
-      const steps = step === 1 ? 1 + backlog : 1;
+      // the client's steps come due one per game step; it takes them at its frames: every step (frameEvery 1), or every frameEvery-th in a burst (4: 15 frames a second, a slow phone or a software
+      // renderer), and none during a stall of 250 ms at stallAt (s), the owed steps then coming at once
+      owed += step === 1 ? 1 + backlog : 1;
+      const frameNow = step % frameEvery === 0 && !(stallAt !== null && t >= stallAt * 1000 && t < stallAt * 1000 + 250);
+      const steps = frameNow ? owed : 0;
+      owed -= steps;
       for (let k = 0; k < steps; k++) {
         predictStep(V, hero, stick);
         if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) { lastOut = Math.max(lastOut, t + lagMs + jit()); toServer.push({ at: lastOut, m: { seq: predictor.n, ...stick, kiss: false, kit: false } }); }

@@ -30,22 +30,27 @@ export async function startServer({ vars = {}, env = null, ports = null } = {}) 
   if (!existsSync(WRANGLER)) throw new Error("online/node_modules is missing: run `npm ci --prefix online`");
   const state = mkdtempSync(path.join(tmpdir(), "bebebe-online-"));   // a fresh Durable Object state per server: no room survives from an earlier run
   let port = 0, inspector = 0, http = "", args = /** @type {string[]} */ ([]);
-  // freePort() asks the system for a port, closes it, and wrangler binds it a moment later: another test file (node --test runs files in parallel) can take it in between. So the ports are chosen
-  // per attempt, and a start that dies with "Address already in use" is tried again on fresh ports (`ports`: the first attempt's [port, inspector], for the test of exactly that)
+  // freePort() asks the system for a port, closes it, and wrangler binds it a moment later. `npm run test:online` runs one file at a time (--test-concurrency=1), but a Playwright run beside it, an
+  // earlier wrangler / workerd that has not let go yet, or the two picks themselves (the port and the inspector's) can take the port in between. So the ports are chosen per attempt (the two always
+  // different), and a start that dies with "Address already in use" is tried again on fresh ones (`ports`: the first attempt's [port, inspector], for the test of exactly that)
   const choose = async first => {
-    [port, inspector] = first && ports ? ports : [await freePort(), await freePort()];
+    if (first && ports) [port, inspector] = ports;
+    else { port = await freePort(); do inspector = await freePort(); while (inspector === port); }
     args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state, ...(env ? ["--env", env] : [])];
     for (const [k, v] of Object.entries({ TEST_HOOKS: "1", TEST_QUICK_DROP: "0", TEST_STATS_FLUSH_MS: "200", ...vars })) args.push("--var", `${k}:${v}`);
     http = `http://127.0.0.1:${port}`;
   };
   let out = "", child = null, exited = true;
+  // the whole process tree of wrangler (workerd is its child): a process that is already gone is not an error (ESRCH)
+  const killTree = c => {
+    if (!c || !c.pid) return;
+    try {
+      if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(c.pid), "/T", "/F"], { stdio: "ignore" });
+      else process.kill(-c.pid, "SIGKILL");
+    } catch { /* already gone */ }
+  };
   const kill = async () => {
-    if (child && !exited) {
-      try {
-        if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-        else process.kill(-child.pid, "SIGKILL");
-      } catch { /* already gone */ }
-    }
+    if (child && !exited) killTree(child);
     await sleep(500);
   };
   // → true when it answers /health; false when wrangler exited at once because its port was taken (the caller tries again); anything else throws
@@ -58,11 +63,11 @@ export async function startServer({ vars = {}, env = null, ports = null } = {}) 
     const mark = out.length;
     c.stdout.on("data", d => { out += d; });
     c.stderr.on("data", d => { out += d; });
-    c.on("exit", () => { if (c === child) exited = true; });
+    c.on("close", () => { if (c === child) exited = true; });   // (close, not exit: exit can come before the last of stdout / stderr has been read, and the reason is in it)
     const deadline = Date.now() + 90_000;
     for (;;) {
       if (exited) {
-        if (BUSY.test(out.slice(mark))) return false;
+        if (BUSY.test(out.slice(mark))) { killTree(c); return false; }   // (wrangler's children may still hold the ports)
         await stop(); throw new Error(`wrangler exited early:
 ${out}`);
       }
