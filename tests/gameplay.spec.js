@@ -376,6 +376,7 @@ test("winning level 20 finishes the world", async ({ page }) => {
   // level 20: the world is done, the win screen offers the map instead of a next level (SPEC-017)
   await page.evaluate(() => { const b = window.__bb; b.progress.worlds.school.unlocked = 20; b.progress.seen.ending = true; b.level = 20; b.startGame(1); });   // SPEC-022: the ending was seen
   await winLevel(page);
+  await step(page, 5.1);   // SPEC-051: a boss level: the coin rain (CFG.RAIN.TIME) comes before the win screen
   await frames(page);
   const end = await page.evaluate(() => ({ mode: window.__bb.mode, buttons: window.__bb.buttonNames, line: window.__bb.winLine, reward: window.__bb.lastReward, unlocked: window.__bb.progress.worlds.school.unlocked }));
   expect(end.mode).toBe("win");

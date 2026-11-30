@@ -9,7 +9,7 @@ export const slotName = i => "p" + (i + 1);
 
 // the game of a lobby: the five Little One slots in order, a human in each slot a human holds (a dropped one's slot is a bot while he is away),
 // a bot in every other; each kid spends his own gear (kisses, kits, glove charges: fields of his Little One, rules.js invOf — SPEC-013 step 5)
-export function makeGame(lobby, { seed, auto = false } = {}) {
+export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   const slots = lobby.slots.map((s, i) => {
     const human = !!s && s.awayUntil === null;
     if (!human) return { slot: slotName(i), kind: "bot", ...(s ? { look: s.look, name: nameOf(s) } : {}) };
@@ -17,7 +17,9 @@ export function makeGame(lobby, { seed, auto = false } = {}) {
     return { slot: slotName(i), kind: "player", look: s.look, name: nameOf(s), glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0,
       kisses: g.kisses ?? 0, kits: g.kits ?? 0, upgrades: g.upgrades ?? {} };
   });
-  const game = createGame({ world: lobby.world, n: lobby.n, seed, mode: "online-a", slots });
+  // SPEC-051: a boss level's coin rain is half on a replay: the host's map says whether he has won this level before (the pinned play's map, else the lobby's)
+  const replay = !!(((map ?? lobby.play?.map ?? lobby.map)?.[lobby.world]?.won ?? 0) & (1 << (lobby.n - 1)));
+  const game = createGame({ world: lobby.world, n: lobby.n, seed, mode: "online-a", slots, replay });
   if (auto) game.autoOn = true;   // tests only (TEST_AUTO): the core's autopilot plays the human slots
   return game;
 }
@@ -129,7 +131,8 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
   const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
   const friends = slots.filter(i => i !== ownerSlot && here(lobby.slots[i], now)).length;
-  const statsOf = i => { const m = perSlot[slotName(i)]; return { ...level.stats, playerHugs: m ? m.hugs : 0, starCoins: m ? m.starCoins : 0 }; };
+  const statsOf = i => { const m = perSlot[slotName(i)]; return { ...level.stats, playerHugs: m ? m.hugs : 0, starCoins: m ? m.starCoins : 0, rainCoins: m ? m.rainCoins ?? 0 : 0 }; };
+  const rainOf = i => (perSlot[slotName(i)] ? perSlot[slotName(i)].rainCoins ?? 0 : 0);   // SPEC-051: the coin rain's coins each kid collected himself: his own, never in the share
   const hugsOf = i => (perSlot[slotName(i)] ? perSlot[slotName(i)].hugs : 0) * REWARD.PER_HUG;
   const team = computeReward(freshProgress(), { ...level, stats: level.stats }, entitlement).reward;   // the team's stars, for the screens of the friends
   let oc = null, split = null, owner = null;
@@ -148,14 +151,14 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
     const hugs = hugsOf(i), m = base(i), starCoins = statsOf(i).starCoins, line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []);
     const part = (reason, amount) => (amount ? [{ reason, amount }] : []);
     if (i === ownerSlot) {
-      const toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, hugs, total: split.owner + hugs };
-      const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...part("hugs", hugs)];
-      return { ...m, owner: true, host: ownerSlot, friends, coins, lines: [...line("onlineLevel", split.owner), ...line("hugs", hugs)], opened, gain,
+      const rain = rainOf(i), toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, hugs, ...(rain ? { rain } : {}), total: split.owner + hugs + rain };
+      const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...part("hugs", hugs), ...part("rain", rain)];
+      return { ...m, owner: true, host: ownerSlot, friends, coins, lines: [...line("onlineLevel", split.owner), ...line("hugs", hugs), ...line("rain", rain)], opened, gain,
         reward: { ...oc.reward, parts, coins: coins.total, starCoins } };
     }
-    const share = split ? split.each : 0, coins = { share, hugs, total: share + hugs };
-    return { ...m, owner: false, host: ownerSlot, friends, coins, lines: [...line("onlineShare", share), ...line("hugs", hugs)], opened, gain: null,
-      reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...part("hugs", hugs)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
+    const rain = rainOf(i), share = split ? split.each : 0, coins = { share, hugs, ...(rain ? { rain } : {}), total: share + hugs + rain };
+    return { ...m, owner: false, host: ownerSlot, friends, coins, lines: [...line("onlineShare", share), ...line("hugs", hugs), ...line("rain", rain)], opened, gain: null,
+      reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...part("hugs", hugs), ...part("rain", rain)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
   });
   return { results, owner };
 }
@@ -176,5 +179,10 @@ export function forceWin(game, spec = {}) {
     (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });
     (spec.stars ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; } });
     winNow();
+    // SPEC-051: a boss level starts its coin rain (the level is over after it): `rain[i]` coins taken by kid i at once, the rain itself plays on (`rainNow`: end it now)
+    if (game.rain) {
+      (spec.rain ?? []).forEach((n, i) => { const slot = slotName(i); for (let k = 0; k < n; k++) { game.rain.got[slot] += CFG.RAIN.VALUE; game.stats.rainCoins += CFG.RAIN.VALUE; } });
+      if (spec.rainNow) { game.rain.t = CFG.RAIN.TIME; step(game, CFG.STEP); }
+    }
   });
 }

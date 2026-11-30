@@ -20,6 +20,7 @@ import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
+import { drawRainBanner } from "./rain.js";
 import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawScene, drawStory } from "./story.js";
@@ -92,6 +93,7 @@ export function drawUI(t) {
   ctx.clearRect(0, 0, UW, UH);
   if (!inMenus()) { drawMarkers(t); drawMood(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); } else ui.moodInfo = null;
   if (mode === "play" && ui.banner) drawBanner();
+  if (!inMenus()) drawRainBanner();                    // SPEC-051: "Coin rain!" and the countdown (nothing outside the rain)
   if (mode === "play" && ui.onlinePlay) drawOnlineBadge();   // SPEC-013: the ping badge of the online HUD
   drawOverlay();
   if (PHONE && nameInput) {                // телефон: поле ввода следует за своей подписью (клавиатура могла поменять высоту экрана)

@@ -365,6 +365,10 @@ export const LOOK = {
   BANNER_TIME: 2,            // сек — надпись «Уровень N: тип» в начале уровня появляется и исчезает
   BANNER_FADE: 0.4,          // сек — появление и исчезание
   BANNER_REPEAT: 1,          // сек — перезапуск раньше этого после прошлой надписи её не показывает
+  // SPEC-051 (монетный дождь после босса; вид придумал Claude): большой отсчёт 5…1 идёт с начала дождя; banner — сек, сколько под цифрой стоит плашка «Монетный дождь!»; bannerSize / countSize — кегль на компьютере (UI px),
+  // phoneBanner / phoneCount — на телефоне (CSS px, не мельче PHONE_TEXT.title); fall — сек, за которые монетка падает до земли (от высоты sky клеток); coin — радиус монетки (клеток), y — высота над землёй,
+  // spin — оборотов в сек, glint — вспышек в сек; thick / face / seg — толщина диска, вынос лица, граней; bounce [скорость, высота] отскока; rise — на сколько клеток улетают остатки; tilt — наклон к камере; ringPulse [база, размах, частота] кольца света; deskY / deskMin — верх и мельчайший кегль надписи на компьютере; swell — раздувание: banner [сек появления, начало] и count (доля); plateH — высота плашки «🪙 N» (CSS px на телефоне, UI px на компьютере); gold / ink — цвета плашки и числа
+  RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8", thick: 0.09, face: 0.047, seg: 24, bounce: [2.2, 0.35], rise: 2.5, tilt: -0.8, ringPulse: [0.35, 0.2, 5], deskY: 96, deskMin: 20, swell: { banner: [0.25, 0.7], count: 0.18 } },
   // надпись уровня на телефоне (SPEC-006 AC 13), CSS px: высота, поля по бокам текста, отступ текста от края, скругление,
   // шаг поиска места; прямоугольник героя на экране: полуширина тела в радиусах героя, полувысота имени в его кеглях,
   // запас под ногами в полуширинах тела
@@ -391,7 +395,7 @@ export const LOOK = {
   // POOL — HTMLAudioElements unlocked in the first gesture and reused for the music (iOS plays only elements a gesture started once); DUCK_IN — s to dip under a jingle; DISPOSE_PAD — s a faded track
   // lives on; XFADE_MIN / XFADE_PAD — the shortest loop crossfade and the pause after it; STANDBY_LAST — s before the end the loop goes on without a loaded standby; ABORT_FADE — s to take a refused loop
   // crossfade back; BLOCKED_WAIT — s before a refused loop is tried again; DECODED_MAX — the decoded sounds' memory (bytes) must stay under this (SPEC-052: 14 → 17 MB for the 14 new sounds; 15.8 MB measured).
-  AUDIO: { MASTER: 0.8, MUSIC_MENU: 0.7, MUSIC_PLAY: 0.35, MUSIC_PAUSE: 0.25, OTHERS: 0.7, SCREEN_XFADE: 1, LOOP_XFADE: 2, MAX_VOICES: 8, RETRIGGER: 0.05,
+  AUDIO: { MASTER: 0.8, MUSIC_MENU: 0.7, MUSIC_PLAY: 0.35, MUSIC_PAUSE: 0.25, MUSIC_RAIN: 0.12, OTHERS: 0.7, SCREEN_XFADE: 1, LOOP_XFADE: 2, MAX_VOICES: 8, RETRIGGER: 0.05,
     dir: "assets/audio/", GAP: { coin: 0.06 }, LOG_MAX: 50, LOAD_PARALLEL: 4, LOOP_EDGE: 0.001, LOOP_FADE: 0.05, STEAL_FADE: 0.02,
     WIN_COUNT: { start: 0.9, star: 0.45, coin: 0.07, coinMax: 12 },
     JINGLE_DIP: 0.1, JINGLE_BACK: 0.5, LEVEL_RAMP: 0.3, MUSIC_RETRY: 20, CURVE_N: 64,

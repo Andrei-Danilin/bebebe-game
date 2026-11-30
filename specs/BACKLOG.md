@@ -452,3 +452,6 @@ One line each: what, where it came from. The spec author turns a line into a spe
 - (SPEC-052 review) `roomState` says why a slot was freed (removed vs left) so guests hear no `leave` on a Remove — today only the owner who pressed Remove (and the removed kid, whose state is cleared) is silent.
 - (SPEC-052) decoded sounds 15.8 MB of 17: release the world-only trick sounds when leaving a world, or encode the four jingles mono (−3 MB) — then lower `AUDIO.DECODED_MAX` again.
 - (SPEC-059 review) the live smoke creates its room as a `full` profile only while `CFG.MONETIZATION.enforce` is false — the monetization spec must give the smoke a full entitlement (e.g. `?full=1` while `debugParam` is on), or every release turns red.
+- (SPEC-051 follow-up, later) Share the rain coin geometries and materials, warm the coin material in `warm.js`, and rebuild `faceMat` when `item_coin` loads late (`rain3d.js`).
+- (SPEC-051 follow-up, later) `walkDistances` work buffers in `G.scratch`: no typed-array allocation in a running game (SPEC-040 AC 10).
+- (SPEC-051 follow-up, later) On a very narrow phone top the "Coin rain!" banner is dropped and only the digit shows; find room for it.

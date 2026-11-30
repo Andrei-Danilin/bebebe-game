@@ -196,12 +196,14 @@ export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_q
   "🤗": "ui_hug", "😴": "ui_sleep", "💤": "ui_sleep", "❗": "ui_alert", "🏁": "ui_flag", "👀": "ui_eyes", "⏱": "ui_timer", "👣": "ui_tiptoe",
   "⏭": "ui_skip",   // SPEC-049: 42_icons_extra — the practice's Skip (the home screen's music switch draws ui_music_on / ui_music_off itself, home.js)
   // SPEC-052 AC 8: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
-  "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus" };
+  "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus",
+  "🌧": "ui_coin_rain" };   // SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
 // SPEC-052: the online screens' icons (sheet 43, lazy: not resident — the home screen's 25 MB budget): the online screens list them in screenArt, the win screen of an online level lists the two it uses
 export const ONLINE_ART = ["ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus"];
 export const ONLINE_WIN_ART = ["ui_friends_bonus", "ui_unlock"];
+export const RAIN_WIN_ART = ["ui_coin_rain"];   // SPEC-051 (sheet 43, lazy): the win screen of a boss level lists it when its reward has a coin rain line
 // SPEC-027: новая картинка не загрузилась — прежняя (а нет и её — рисунок кодом или эмодзи, как у всякой картинки SPEC-020)
-export const ART_FALLBACK = { menu_play: "ui_play", menu_story: "ui_story", menu_character: "ui_bag", tab_progress: "star_gold", menu_online: "ui_friends" };
+export const ART_FALLBACK = { menu_play: "ui_play", menu_story: "ui_story", menu_character: "ui_bag", tab_progress: "star_gold", menu_online: "ui_friends", ui_coin_rain: "item_coin" };   // SPEC-051: the coin rain's icon falls back to the coin sprite
 // первая загруженная картинка из name и его запасных (ART_FALLBACK) или null
 export function artPick(name) {
   for (let n = name; n; n = ART_FALLBACK[n]) if (art(n)) return n;

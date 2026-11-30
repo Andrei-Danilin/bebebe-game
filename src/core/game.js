@@ -14,7 +14,8 @@ import { startKindWalk, updateKindWalk } from "./kindwalk.js";
 import { bossFor } from "./mood.js";
 import { moveEntity } from "./path.js";
 import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
-import { checkContacts, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winNow } from "./rules.js";
+import { updateRain } from "./rain.js";
+import { checkContacts, finishWin, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
@@ -33,7 +34,7 @@ const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
  * @typedef {{ type: string, [field: string]: any }} Effect   an effect for the client in g.fx (AC 5; { type: "game", e } carries a GameEvent)
  * @typedef {{ s: number, draws: number }} RngStream   the game's rng state (mulberry32)
  * @typedef {{ world?: string, n?: number, players?: number, slots?: Slot[], mode?: string, stock?: any, practice?: any,
- *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object }} GameOptions   newGame / createGame options (AC 1, 2, 10)
+ *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean }} GameOptions   newGame / createGame options (AC 1, 2, 10)
  * @typedef {ReturnType<typeof newGame>} Game   one game's whole state (AC 1)
  */
 // SPEC-012 AC 1: the state of one game — plain data (the grids are typed arrays), nothing of the client. opts: world, n (level),
@@ -48,7 +49,10 @@ export function newGame(opts = {}) {
     // SPEC-012 AC 3: the controls of each player slot (p1…p5, big): { mx, my, kiss, kit, act, tiptoe } — the core reads nothing else
     inputs: {},
     // SPEC-012 AC 1c: the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won"
+    // SPEC-051: on a boss level (level 20) "kindWalk" → "rain" (CFG.RAIN.TIME of coin rain) → "won"
     phase: "play",
+    replay: !!opts.replay,                                   // SPEC-051: the level was won before (a replay's coin rain is half) — the creator says so (the client from its progress, the Room from the host's map)
+    rain: null,                                              // SPEC-051: the coin rain's state (rain.js startRain): { t, over, count, coins, got, radius, seq }, null before it
     littles: [], big: null, botAttackCd: 0, prevToken: null, attackToken: null,
     stats: { hugs: 0, time: 0 }, items: [], itemCd: 5, itemSeq: 0, pendingWin: 0,
     shots: [], shotSeq: 0,                                   // SPEC-043: the launched world items (football, plane, snowball): { id, kind, x, y, dx, dy, left, bounces, t, by, seen }
@@ -177,7 +181,8 @@ export function buildGame(world, n, slots) {
   G.kisses = [];
   G.kitHintDone = false; G.heardHintDone = false;
   G.attackToken = null; G.prevToken = null; G.botAttackCd = rand(3, 5);
-  G.stats = { hugs: 0, time: 0, playerHugs: 0, rests: 0, starCoins: 0, pushes: 0 };
+  G.stats = { hugs: 0, time: 0, playerHugs: 0, rests: 0, starCoins: 0, pushes: 0, rainCoins: 0 };
+  G.rain = null;
   G.autoNavs = {}; G.autoMove = [];
   initTrick();                                               // SPEC-042: the level's trick starts from zero (a practice game has none)
   if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
@@ -209,7 +214,7 @@ function stickOf(inp, ap) {
 // through the same slot), then the slot's 🩹 and 💋 edge flags fire and are consumed. __bb.autoThink runs this too.
 export function readInputs(dt) {
   G.autoMove = [];
-  const auto = G.autoOn && G.phase !== "won";
+  const auto = G.autoOn && G.phase !== "won";                // SPEC-051: in the coin rain the autopilot collects coins (autopilot.js rainCoin)
   for (const l of G.littles) {
     if (l.kind !== "player") continue;
     const inp = G.inputs[l.slot] || (G.inputs[l.slot] = newInput());
@@ -252,7 +257,14 @@ export function update(dt) {
       const f = Math.exp(-7 * dt); l.kx *= f; l.ky *= f;
     } else { l.kx = 0; l.ky = 0; }
   }
-  if (G.big.kind) { updateKindWalk(dt); calmTrick(); }       // SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
+  if (G.phase === "rain") {                                  // SPEC-051: the coin rain — Dad is inside; players walk and collect; bots stand and cheer; no hugs, pushes, items, rests
+    readInputs(dt); updatePlayers(dt);
+    for (const l of G.littles) if (l.kind !== "player") { l.moving = false; l.speedFrac = 0; }
+    calmTrick(); separate(false);
+    if (updateRain(dt)) finishWin();
+    return;
+  }
+  if (G.big.kind) { updateKindWalk(dt); calmTrick(); if (G.phase === "rain") return; }   // SPEC-051: the kind walk ended in the rain's start — the rest of this step is the walk's, the rain's first step is the next one. SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
   else { readInputs(dt); updatePlayers(dt); updateBots(dt); stepTrick(dt); if (G.big.player) updateBigPlayer(dt); else updateBig(dt); }
   updateHugAnim(dt);
   updateKisses(dt);
@@ -277,6 +289,6 @@ export function update(dt) {
 // stepFn — один шаг (по умолчанию update; клиент даёт свой stepGame: ввод, эффекты и их таймеры — как в игре)
 export function simRun(seconds, dt = CFG.STEP, stepFn = update) {
   const n = Math.round(seconds / dt);
-  for (let i = 0; G.phase !== "won" && (i < n || G.pendingWin > 0); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается
+  for (let i = 0; G.phase !== "won" && (i < n || G.pendingWin > 0 || G.phase === "rain"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
   return { ended: G.phase === "won", win: G.phase === "won" && !G.tutorialGame, time: G.stats.time };   // SPEC-029: a practice game ends without a win screen
 }

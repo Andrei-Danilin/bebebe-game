@@ -51,7 +51,8 @@ export function wantedTrack() {
   if (mode === "play" || mode === "pause" || mode === "win" || mode === "lose") return G.tutorialGame ? "story" : levelTrack();   // practice games: story; a level: its world's track
   return "theme";                                             // home, map, level card, character, grown-ups, language
 }
-const levelFor = () => (mode === "play" ? A.MUSIC_PLAY : mode === "pause" ? A.MUSIC_PAUSE : A.MUSIC_MENU);
+const levelFor = () => (mode === "play" ? (G.phase === "rain" ? A.MUSIC_RAIN : A.MUSIC_PLAY) :   // SPEC-051 (MUSIC_RAIN: the music stays dipped through the coin rain, after the win jingle)
+   mode === "pause" ? A.MUSIC_PAUSE : A.MUSIC_MENU);
 
 // ---------- fades on the audio clock ----------
 // a gain moves from its value now to `to` in `sec` s along an equal-power curve (up: the sine quarter, down: the cosine quarter)

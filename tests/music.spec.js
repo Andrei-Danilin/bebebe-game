@@ -3,7 +3,7 @@
 // AudioContext; the first tap starts everything (the engine and the music). __bb.audio.track = the track that sounds, __bb.audio.music =
 // { track, id, time, dur, elements, crossing } of the playing pair, __bb.audio.levels = the bus gains.
 const { test, expect } = require("./pw");
-const { openGame, openSim } = require("./helpers");
+const { openGame, openSim, startBoss, step } = require("./helpers");
 
 const MUSIC_NAMES = ["theme", "story", "boss", "theme_song", "world_field", "world_city", "world_school", "world_beach", "world_winter"];
 
@@ -201,4 +201,22 @@ test("sim mode: no music, no element", async ({ page }) => {
   await page.mouse.click(5, 5);
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => [window.__bb.audio.track, window.__bb.audio.music.elements, window.__bb.audioContext()])).toEqual([null, 0, null]);
+});
+
+// SPEC-051 AC 7: after the win jingle the music stays dipped for the whole coin rain (AUDIO.MUSIC_RAIN), and is the play level again outside a rain
+test("the music bus sits at MUSIC_RAIN through a boss level's coin rain, after the win jingle", async ({ page }) => {
+  test.slow();
+  await openGame(page);
+  await gesture(page);
+  await startBoss(page);
+  await untilLevel(page, 0.35);
+  const time0 = await page.evaluate(() => window.__bb.CFG.RAIN.TIME), dip = await page.evaluate(() => window.__bb.CFG.AUDIO.MUSIC_RAIN);
+  try {
+    await page.evaluate(() => { window.__bb.CFG.RAIN.TIME = 40; });   // a long rain: the real-time loop plays it while the bus settles
+    await step(page, 6);
+    expect(await page.evaluate(() => window.__bb.game.phase)).toBe("rain");
+    await untilLevel(page, dip, 20_000);
+    expect(await page.evaluate(() => window.__bb.game.phase), "still raining").toBe("rain");
+    expect((await levels(page)).music).toBeCloseTo(dip, 2);
+  } finally { await page.evaluate(t => { window.__bb.CFG.RAIN.TIME = t; }, time0); }
 });

@@ -1283,6 +1283,46 @@ test.describe("the online level on a phone, 667×375: the buttons are for this d
   });
 });
 
+// ---------- SPEC-051 AC 9: the coin rain, drawn from the Room's snapshots ----------
+test.describe("the online coin rain on a phone, 667×375", () => {
+  test.use(PHONE_CTX);
+  test("the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside", async ({ page }) => {
+    test.setTimeout(120_000);
+    await setUrl(page, MOCK);
+    const errors = await openGame(page, { query: "?phone=1", quality: "low" });
+    const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
+    let sock = null;
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+      sock = ws;
+      ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 1 })); ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 20, phase: "play", locked: false, map: null, slots })); }
+        else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
+      });
+    });
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+    let tick = 1;
+    const coins = Array.from({ length: 20 }, (_, k) => [k + 1, 300 + (k % 5) * 40, 200 + Math.floor(k / 5) * 40, 0.05 * (k + 1)]);
+    const push = (t, g) => { const sn = snapshotOf(tick++, [snapLittle(0), snapLittle(1), snapLittle(2), snapLittle(3), snapLittle(4)]); sn.big.kd = 1; sn.big.in = 1; sn.hud.ph = "rain"; sn.rain = { t, ov: 0, n: 20, c: coins, g }; sock.send(JSON.stringify(sn)); };
+    const at = async (t, g) => { for (let i = 0; i < 5; i++) { push(t, g); await page.waitForTimeout(150); } return page.evaluate(() => ({ hud: window.__bb.rainHud, rain: window.__bb.rain, phase: window.__bb.game.phase, inside: window.__bb.game.big.inside, floors: window.__bb.textFloors, ui: window.__bb.uiSize })); };
+    const a = await at(0.4, [0, 4, 0, 0, 0]);
+    expect(a.phase).toBe("rain");
+    expect(a.inside, "Dad is inside").toBe(true);
+    expect(a.hud.banner, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+    expect(a.hud.rect, "the countdown shows 5 from the start").toMatchObject({ kind: "count", text: "5" });
+    expect(a.hud.plate.text, "this kid's own count (slot 2): 4").toBe("🪙 4");
+    expect(a.hud.meshes, "the coins of the snapshot are drawn").toBe(20);
+    expect(a.rain.count).toBe(20);
+    const b = await at(2.4, [0, 6, 0, 0, 0]);
+    expect(b.hud.rect).toMatchObject({ kind: "count", text: "3" });
+    expect(b.hud.rect.size * b.ui.cssW / b.ui.w, "not below PHONE_TEXT.title").toBeGreaterThanOrEqual(b.floors.title - 0.01);
+    expect(b.hud.plate.text).toBe("🪙 6");
+    expect(errors).toEqual([]);
+  });
+});
+
 // ---------- AC 16: errors and offline — each a clear screen with Back to menu, and single play is untouched ----------
 // nothing of an online session is left on the page: no room, no token, no level, no error, and (given a moment) no ping
 const noSession = page => page.evaluate(() => { const o = window.__bb.online; return { status: o.status, error: o.error, hasToken: o.hasToken, state: o.state, active: o.play.active, removed: o.removed }; });

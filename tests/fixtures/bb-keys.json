@@ -170,6 +170,8 @@
  "progress": "getter",
  "progressInfo": "getter",
  "pushWaves": "getter",
+ "rain": "getter",
+ "rainHud": "getter",
  "randomOutfit": "function",
  "reportError": "function",
  "resetArtUse": "function",

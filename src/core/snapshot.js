@@ -26,9 +26,9 @@ export function decodeLittle(l, s) {
 
 // ---------- Dad ----------
 export const encodeBig = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,
-  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash) });
+  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}) });   // SPEC-051: in — inside his house during the coin rain
 export function decodeBig(B, nb) {
-  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl;
+  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in;
 }
 
 // ---------- things on the ground and in the air ----------
@@ -40,6 +40,17 @@ export const encodeKiss = k => ({ id: k.id, o: k.owner, x: r1(k.x), y: r1(k.y), 
 export const decodeKiss = q => ({ id: q.id, owner: q.o, x: q.x, y: q.y, dx: q.dx, dy: q.dy, travel: 0 });
 export const encodeShot = s => ({ id: s.id, k: s.kind, x: r1(s.x), y: r1(s.y), dx: r2(s.dx), dy: r2(s.dy), by: s.by });
 export const decodeShot = q => ({ id: q.id, kind: q.k, x: q.x, y: q.y, dx: q.dx, dy: q.dy, by: q.by, t: 0, left: 0, bounces: 0, seen: true });
+
+// ---------- the coin rain (SPEC-051) ----------
+// t — seconds into the rain, ov — over, n — the coins it rained, c — the coins still lying [id, x, y, land second] (a taken coin is simply gone), g — each slot's collected worth in slot order.
+// A snapshot of a level that is not in its rain has none. The client's view game gets `g.rain` of the same shape as the core's (coins have no owner there: nothing reads it)
+export const encodeRain = (rain, game) => ({ t: r2(rain.t), ov: rain.over ? 1 : 0, n: rain.count, c: rain.coins.filter(c => !c.by).map(c => [c.id, r1(c.x), r1(c.y), r2(c.land)]), g: game.littles.map(l => rain.got[l.slot] ?? 0) });
+export function decodeRain(g, rs) {
+  if (!rs) { g.rain = null; return; }
+  const got = {};
+  g.littles.forEach((l, i) => { got[l.slot] = rs.g[i] ?? 0; });
+  g.rain = { t: rs.t, over: !!rs.ov, count: rs.n, seq: rs.n, radius: {}, got, coins: rs.c.map(c => ({ id: c[0], x: c[1], y: c[2], land: c[3], slot: "", by: "" })) };
+}
 
 // ---------- the world trick's moving state ----------
 // puddles — who is wet; sprinklers — each head's phase; the truck — where it is; the bell — its phase and the rings; the waves — up and how far; the footprints — the prints made since the
@@ -82,7 +93,7 @@ export function encodeSnapshot(game, tick, events, lost = 0) {
   return { type: "snapshot", tick, littles: game.littles.map(encodeLittle), big: encodeBig(game.big), items: game.items.map(encodeItem), stars: game.bonusStars.map(encodeStar),
     kisses: game.kisses.map(encodeKiss), shots: game.shots.map(encodeShot),
     hud: { t: r1(s.time), hugs: s.hugs, hp: game.big.hp, mhp: game.big.maxHp, ph: game.phase },
-    ...(game.trick ? { trick: encodeTrick(game.trick) } : {}), events, ...(lost ? { lost } : {}) };
+    ...(game.trick ? { trick: encodeTrick(game.trick) } : {}), ...(game.rain ? { rain: encodeRain(game.rain, game) } : {}), events, ...(lost ? { lost } : {}) };
 }
 /** the hud part of a snapshot onto the view game */
 export function decodeHud(g, hud) {

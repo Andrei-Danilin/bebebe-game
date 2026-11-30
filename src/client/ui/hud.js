@@ -26,6 +26,7 @@ import { G } from "../../core/active.js";
 import { gloveOf, invOf } from "../../core/rules.js";
 import { bellPhase } from "../../core/tricks/bell.js";
 import { textW } from "./measure.js";
+import { drawRainPlate } from "./rain.js";
 
 // Сердечко i в полоске: 1 — целое, 0.5 — половинка, 0 — пустое
 export const heartFill = (i, hp) => clamp(hp - i, 0, 1);
@@ -93,6 +94,7 @@ export function drawHUD(t) {
   rr(UW / 2 - 95, 8, 110, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
   label(timerText(), UW / 2 - 40, 25, 14, OUT);
   drawBellHud(UW / 2 - 95, 48, 110, 34, 14, t, 14, 9);                       // SPEC-042: the school bell under the timer
+  drawRainPlate(UW / 2 - 95, 48, 110, 34, 14, 14, 9);                        // SPEC-051: in the coin rain the bell's place shows the rain count
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
   iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16);
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)

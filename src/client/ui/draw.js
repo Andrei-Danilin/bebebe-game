@@ -164,7 +164,7 @@ function moodSprite(name, x, y, s, alpha = 1) {
 export function drawMood(t) {
   const m = modelOf(G.big);
   ui.moodInfo = null;
-  if (!m || !m.anchors) return;
+  if (!m || !m.anchors || G.big.inside) return;               // SPEC-051: Dad is inside his house during the coin rain
   const ML = LOOK.MOOD_LOOK, mood = m.mood || moodOf(G.big);
   ui.moodInfo = moodNow; moodNow.mood = mood; moodNow.face = m.faceHex || ""; moodNow.sprites.length = 0; moodNow.cloud = 0;
   if (G.big.slip > 0) return;
@@ -189,7 +189,7 @@ export function drawMarkers(t) {
     const s = toScreen(G.safeZone.x + G.safeZone.w / 2, G.safeZone.y + G.safeZone.h - 22, 0);
     ctx.save(); ctx.globalAlpha = 0.75; fitText("🛡 " + L().safe, s.x, s.y, fz(14, "hint"), PHONE ? cpx(200) : 150, "center", "#14532d", 900, PHONE ? minPx("hint") : 9); ctx.restore();
   }
-  if (G.big.stun <= 0) {
+  if (G.big.stun <= 0 && !G.big.inside) {
     const back = G.big.dir + Math.PI, p = toScreen(G.big.x + Math.cos(back) * (G.big.r + 16), G.big.y + Math.sin(back) * (G.big.r + 16), 4);
     drawHeart(p.x, p.y - 7, 14, "#ff6fa8");
   }
@@ -243,7 +243,7 @@ export function drawMarkers(t) {
   }
   const bh = toScreen(G.big.x, G.big.y, 134);
   ui.bigTag = null;
-  if (G.big.slip <= 0) {                                    // имя Большого над головой — выше значков «!», «?!», «💦» (они на bh.y − 18…+14)
+  if (G.big.slip <= 0 && !G.big.inside) {                                    // имя Большого над головой — выше значков «!», «?!», «💦» (они на bh.y − 18…+14)
     ctx.save(); if (inBush(G.big)) ctx.globalAlpha = 0.4;
     // SPEC-048 AC 8: over the team's chips (or the mini-map) the name goes below his feet instead (his marks stay above)
     const nm = nameFor("big"), sz = fz(14, "main");
@@ -261,7 +261,7 @@ export function drawMarkers(t) {
     ui.bigTag = { x: at.x - w / 2, y: at.y - h / 2, w, h, below: under, sz, blocks: blocks.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })) };   // (blocks, sz: what the test moves the place below onto)
     ctx.restore();
   }
-  const mark = bigMark();
+  const mark = G.big.inside ? "" : bigMark();
   if (SLIP_MARKS.includes(mark)) label(mark, bh.x + 10, bh.y + 30, 20, "#fff");   // SPEC-043: the banana's mark and the ones of the other things that lay him down
   else if (mark === "✈" || mark === "🧁") label(mark, bh.x + 24, bh.y + 2, fz(26, "main"), "#fff");   // SPEC-043: watching the plane, walking to a cupcake
   else if (mark === "?!") label(mark, bh.x + 22, bh.y, 22, "#fff");
