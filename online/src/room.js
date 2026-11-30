@@ -14,8 +14,8 @@ import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { MessageRate, sha256Hex } from "./limits.js";
 import { log } from "./log.js";
-import { CORE_BUILD, canHost, levelOpenOnMap, mapAfterGain } from "../../src/core/index.js";
-import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
+import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
+import { OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
 import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
@@ -55,6 +55,7 @@ export class Room extends DurableObject {
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
     this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
+    this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
     this.queues = [];                   // per slot: the kid's inputs waiting to be played, one per game step (sim.js InputQueue); its `consumed` is the ackSeq of his snapshots
     this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
@@ -221,10 +222,14 @@ export class Room extends DurableObject {
   rejectJoin(ws, code) { this.count("rejectedJoins"); this.refuse(ws, code); }
 
   async hello(ws, me, msg) {
-    if (msg.core !== CORE_BUILD) {                                    // the level is built from the world and its number by BOTH sides: another core would draw another level
-      log("core_mismatch");
-      this.count("protocolErrors");
-      send(ws, { type: "updateRequired", protocol: PROTOCOL }); this.closing.add(ws); try { ws.close(1008, "updateRequired"); } catch { /* already closed */ }
+    // SPEC-060 AC 4: only the shared online game must agree (COMPAT.version, core/compat.js), not the whole core: an older client is told to update, a NEWER one (the site was deployed before this
+    // server) that the server is being updated; neither takes a slot. hello.core is no longer compared (it stays in the hello for logs)
+    const verdict = compatVerdict(msg.compat, serverCompat(this.env));
+    if (verdict !== "ok") {
+      log(verdict === "old" ? "compat_old" : "compat_new");
+      this.count(verdict === "old" ? "compatOld" : "compatNew");
+      if (verdict === "old") { send(ws, { type: "updateRequired", protocol: PROTOCOL }); this.closing.add(ws); try { ws.close(1008, "updateRequired"); } catch { /* already closed */ } }
+      else this.refuse(ws, "serverOlder");
       return;
     }
     if (me.slot !== null || this.helloing.has(ws)) return send(ws, errorMsg("badMessage"));   // a second hello on the same socket (also one that arrives while the first is hashing)
@@ -366,6 +371,10 @@ export class Room extends DurableObject {
       // what the owner can play (AC 12). During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
       case "setProgress": if (L.phase === "play") { L.nextMap = msg.worlds; L.nextFor = mine.tokenHash; } else { L.map = msg.worlds; L.mapFor = mine.tokenHash; } break;
       case "leave": return this.drop(ws, "leave");
+      case "mismatch":                                                // SPEC-060 AC 5: this client's own build of the level is not the Room's: it leaves, the others play on
+        if (!this.game) return;                                       // no level is running: nothing to say about a level
+        log("level_mismatch"); this.count("levelMismatches");
+        return this.drop(ws, "leave");
       case "start": return this.startPlay(ws);
       case "setLevel":
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
@@ -534,8 +543,16 @@ export class Room extends DurableObject {
   sendState(ws) {
     const L = this.lobby;
     if (!L || att(ws).slot === null) return;
-    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, map: this.ownerMap(),
+    const sig = this.levelSig();
+    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, map: this.ownerMap(), ...(sig ? { sig } : {}),
       slots: L.slots.map(s => (s ? { kind: "human", name: s.name, look: s.look, connected: s.awayUntil === null } : { kind: "bot" })) });
+  }
+
+  // SPEC-060 AC 5: the signature of the level that is running (core/compat.js levelSignature of the Room's own built level), told in the roomState so each client can compare the level IT built. Cached per game
+  levelSig() {
+    if (!this.game) return null;
+    if (this.sigFor !== this.game) { this.sigFor = this.game; this.sigValue = levelSignature(this.game); }
+    return this.sigValue;
   }
 
   async webSocketClose(ws) {

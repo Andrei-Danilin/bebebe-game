@@ -25,21 +25,21 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "mismatch", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
   assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
 });
 
 test("hello: valid, token optional, unknown fields dropped", () => {
-  assert.deepEqual(ok(HELLO), { type: "hello", protocol: 1, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "" }, "no core: an empty one (the Room answers updateRequired)");
+  assert.deepEqual(ok(HELLO), { type: "hello", protocol: 1, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "", compat: 0 }, "no core: an empty one (logs only); no compat: 0 (the Room answers updateRequired)");
   assert.equal(ok({ ...HELLO, core: "0123abcdef" }).core, "0123abcdef", "the core fingerprint of the client");
   assert.equal(ok({ ...HELLO, core: "NOT-A-HASH!" }).core, "", "a malformed one counts as none");
   const token = "A".repeat(32);
   assert.equal(ok({ ...HELLO, token, extra: "x", platform: "ios", entitlement: "full" }).token, token);
   assert.equal(ok({ ...HELLO, ownerKey: token }).ownerKey, token, "the creator's one-time key");
   bad({ ...HELLO, ownerKey: "short" });
-  assert.deepEqual(Object.keys(ok({ ...HELLO, extra: 1, name: "Ann", deviceId: "d" })).sort(), ["clientVersion", "core", "entitlement", "platform", "protocol", "type"]);
+  assert.deepEqual(Object.keys(ok({ ...HELLO, extra: 1, name: "Ann", deviceId: "d" })).sort(), ["clientVersion", "compat", "core", "entitlement", "platform", "protocol", "type"]);
   for (const patch of [{ platform: "tv" }, { entitlement: "gold" }, { clientVersion: 1 }, { clientVersion: "" }, { token: "short" }, { token: 7 }, { token: "!".repeat(32) }, { protocol: undefined }, { protocol: "1" }])
     bad({ ...HELLO, ...patch });
 });

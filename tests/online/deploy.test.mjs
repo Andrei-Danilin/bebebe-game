@@ -12,6 +12,7 @@ import { CFG } from "../../src/core/config.js";
 import { originAllowed, originsFor } from "../../online/src/limits.js";
 import { PROTOCOL } from "../../online/src/protocol.js";
 import { CORE_BUILD } from "../../src/core/build.js";
+import { COMPAT } from "../../src/core/compat.js";
 import { startServer } from "./harness.mjs";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
@@ -158,7 +159,7 @@ test("AC 1: the production Worker refuses a page on localhost and answers the si
   const good = await fetch(production.http + "/health", { headers: { Origin: site } });
   assert.equal(good.status, 200);
   assert.equal(good.headers.get("access-control-allow-origin"), site);
-  assert.deepEqual(await good.json(), { ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: null });
+  assert.deepEqual(await good.json(), { ok: true, protocol: PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, sha: null });
   for (const origin of [local, site, PAGES_ORIGIN, "capacitor://localhost"]) {
     const r = await fetch(staging.http + "/health", { headers: { Origin: origin } });
     assert.equal(r.status, 200, `staging from ${origin}`);
@@ -169,9 +170,11 @@ test("AC 1: the production Worker refuses a page on localhost and answers the si
 
 test("AC 2: the deploy smoke (scripts/online-smoke.js) plays one short room against the Worker and is green; a wrong address or protocol fails", async () => {
   const { smoke } = require("../../scripts/online-smoke.js");
-  const ok = await smoke({ url: staging.ws, seconds: 4, protocol: PROTOCOL });   // SPEC-059: the server base, as CFG.ONLINE.SERVERS holds it
+  const ok = await smoke({ url: staging.ws, seconds: 4, protocol: PROTOCOL, compat: COMPAT.version });   // SPEC-059: the server base, as CFG.ONLINE.SERVERS holds it
   assert.deepEqual(ok.problems, []);
-  assert.match(ok.lines.join("\n"), /\/health ok[\s\S]*room played: 2 kids/);
+  assert.match(ok.lines.join("\n"), new RegExp(`/health ok \\(protocol 1, core [0-9a-f]{10}, compat ${COMPAT.version}\\)[\\s\\S]*room played: 2 kids`));
+  const wrongCompat = await smoke({ url: staging.ws, seconds: 1, protocol: PROTOCOL, compat: COMPAT.version + 1, healthWaitMs: 0 });   // SPEC-060 AC 11: a server of another version of the shared game
+  assert.match(wrongCompat.problems.join(), new RegExp(`/health compat ${COMPAT.version}, this checkout is ${COMPAT.version + 1}`));
   const wrongProtocol = await smoke({ url: staging.ws, seconds: 1, protocol: PROTOCOL + 1, healthWaitMs: 0 });
   assert.match(wrongProtocol.problems.join(), /\/health protocol 1, this checkout speaks 2/);
   const gone = await smoke({ url: "ws://127.0.0.1:1", seconds: 1, healthWaitMs: 0 });
@@ -205,7 +208,7 @@ test("SPEC-059 AC 5: the smoke makes its room with the client's own URLs: a serv
 test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live site's exact origin with the allow-origin header (the browser's CORS check), and a preflight too", async () => {
   const origin = "https://play.bebebe-atrapar.workers.dev";
   assert.equal(origin, SITE_ORIGIN, "the live site (CFG.ONLINE.SHARE_BASE) is that origin");
-  const r = await fetch(production.http + "/rooms?_ip=10.0.0.59", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full" }) });
+  const r = await fetch(production.http + "/rooms?_ip=10.0.0.59", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: COMPAT.version }) });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("access-control-allow-origin"), origin);
   assert.match((await r.json()).code, /^[A-Z0-9]{5}$/);

@@ -70,13 +70,17 @@ ${out}`); }
   return { http, ws: `ws://127.0.0.1:${port}`, logs: () => out, restart, stop };
 }
 
-export const post = (server, p, { ip, headers = {}, query = "", body } = {}) =>
-  fetch(`${server.http}${p}?${ip ? `_ip=${ip}&` : ""}${query}`, { method: "POST", headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+// SPEC-060: POST /rooms carries the client's compat version, like the real client (a body given as a TEXT is sent as it is: a test of a client that sends none passes a string); an object body
+// without a `compat` key, and no body at all, get this checkout's COMPAT.version
+export const post = (server, p, { ip, headers = {}, query = "", body } = {}) => {
+  if (p === "/rooms" && (body === undefined || (body && typeof body === "object" && !("compat" in body)))) body = { ...(body ?? {}), compat: COMPAT.version };
+  return fetch(`${server.http}${p}?${ip ? `_ip=${ip}&` : ""}${query}`, { method: "POST", headers: body === undefined ? headers : { "Content-Type": "application/json", ...headers }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+};
 
 const ownerKeys = new Map();   // room code → the creator's one-time key (the first join() of that code presents it)
 /** POST /rooms → the code (the room is created); its ownerKey is kept for the first join() */
-export async function newRoom(server, ip, entitlement = "full", share = undefined) {
-  const r = await post(server, "/rooms", { ip, body: { entitlement, ...(share === undefined ? {} : { share }) } });
+export async function newRoom(server, ip, entitlement = "full", share = undefined, compat = COMPAT.version) {
+  const r = await post(server, "/rooms", { ip, body: { entitlement, compat, ...(share === undefined ? {} : { share }) } });
   if (r.status !== 200) throw new Error(`POST /rooms ${r.status}`);
   const { code, ownerKey } = await r.json();
   ownerKeys.set(code, ownerKey);
@@ -115,7 +119,8 @@ export function connect(server, room, { ip, headers } = {}) {
 }
 export const issuedTokens = [];   // every session token a test was given (the log spy looks for them)
 import { CORE_BUILD } from "../../src/core/build.js";
-export const HELLO = { type: "hello", protocol: 1, core: CORE_BUILD, clientVersion: "1.0.0", platform: "web", entitlement: "full" };
+import { COMPAT } from "../../src/core/compat.js";
+export const HELLO = { type: "hello", protocol: 1, core: CORE_BUILD, compat: COMPAT.version, clientVersion: "1.0.0", platform: "web", entitlement: "full" };
 
 /** connect and say hello → { c, welcome, state }; the first join of a room created by newRoom() is the creator (it presents the ownerKey) unless `guest` */
 export async function join(server, room, { ip, hello = {}, guest = false } = {}) {

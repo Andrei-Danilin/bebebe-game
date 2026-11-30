@@ -2,6 +2,7 @@
 // types and ranges are checked, the input vector is clamped to length 1, unknown fields are dropped (the result holds only the
 // fields of the message type), a text over CFG.ONLINE.MAX_MSG bytes is refused. Pure (no Workers API), so Node tests import it.
 import { CFG, GLOVES, UPGRADES, WORLDS, levelsPerWorld, upgTop } from "../../src/core/config.js";
+import { COMPAT } from "../../src/core/compat.js";
 import { validShare } from "../../src/core/online-reward.js";
 import { HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
 
@@ -18,6 +19,19 @@ export function acceptedProtocol(p, now = Date.now(), cfg = CFG.ONLINE) {
   if (last < 1 || h[last].protocol !== cfg.PROTOCOL || h[last - 1].protocol !== p) return false;
   return now < Date.parse(h[last].since + "T00:00:00Z") + cfg.PROTOCOL_GRACE_DAYS * 86_400_000;
 }
+/**
+ * SPEC-060 AC 4: the online compatibility version this server speaks — COMPAT.version (src/core/compat.js). A test server (TEST_HOOKS=1) may name another with TEST_COMPAT, so a test can make
+ * the Room older or newer than a client without editing the core.
+ * @param {any} [env]
+ */
+export function serverCompat(env) {
+  const t = env && env.TEST_HOOKS === "1" ? Number(env.TEST_COMPAT) : NaN;
+  return Number.isInteger(t) && t >= 1 && t <= 9999 ? t : COMPAT.version;
+}
+/** SPEC-060 AC 4: a client's compat version (0: none sent, an old client) against the server's → "ok" (equal) | "old" (the client must update: updateRequired) | "new" (the server is older: serverOlder) */
+export const compatVerdict = (client, server = COMPAT.version) => (client === server ? "ok" : client < server ? "old" : "new");
+/** the compat field of a hello or a POST /rooms body: a whole number 1…9999; absent → 0 (an old client); anything else → undefined (refused) @param {unknown} v */
+export const compatOf = v => (v === undefined ? 0 : whole(v, 1, 9999));
 export const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
@@ -90,10 +104,12 @@ const NORMALISE = {
     // token (a rejoin) and ownerKey (the creator's one-time key from POST /rooms) are optional, both random strings of the same shape
     const opt = v => (v === undefined ? undefined : typeof v === "string" && TOKEN_RE.test(v) ? v : null);
     const token = opt(m.token), ownerKey = opt(m.ownerKey);
-    // core: the fingerprint of the client's game core (core/build.js CORE_BUILD); a missing or different one is refused by the Room with updateRequired (it is not a malformed message)
+    // core: the fingerprint of the client's game core (core/build.js CORE_BUILD): for logs only since SPEC-060 — the Room decides on compat
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
-    if ([clientVersion, platform, entitlement].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: m.protocol, clientVersion, platform, entitlement, core, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    // compat (SPEC-060): the version of the shared online game (core/compat.js); a missing one is 0 and the Room answers updateRequired, a malformed one is a bad message
+    const compat = compatOf(m.compat);
+    if ([clientVersion, platform, entitlement, compat].includes(undefined) || token === null || ownerKey === null) return undefined;
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {
@@ -123,6 +139,7 @@ const NORMALISE = {
     return { seq, ...clampVector(mx, my), kiss, kit, tiptoe };
   },
   leave() { return {}; },
+  mismatch() { return {}; },   // SPEC-060 AC 5: this client's own build of the running level is not the Room's (levelSignature): it is leaving
   ping(m) {
     const t = m.t === undefined ? undefined : whole(m.t, 0, Number.MAX_SAFE_INTEGER);
     return m.t !== undefined && t === undefined ? undefined : t === undefined ? {} : { t };
