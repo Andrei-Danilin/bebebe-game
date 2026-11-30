@@ -36,7 +36,7 @@ test("input: applyControls puts a step's controls into the slot; 💋 and 🩹 s
   const c = (mx, my, kiss = false, kit = false, tiptoe = false) => ({ mx, my, kiss, kit, tiptoe });
   assert.equal(applyControls(g, 1, c(1, 0)), false, "slot 2 is a bot");
   assert.equal(applyControls(g, 0, c(0.6, 0.8, true, false, true)), true);
-  assert.deepEqual(g.inputs.p1, { mx: 0.6, my: 0.8, kiss: true, kit: false, act: false, tiptoe: true });
+  assert.deepEqual(g.inputs.p1, { mx: 0.6, my: 0.8, kiss: true, kit: false, act: false, tiptoe: true, hold: false });
   applyControls(g, 0, c(0, 0));
   assert.equal(g.inputs.p1.kiss, true, "a later step without the press does not erase it");
   Object.assign(g.littles[0], { x: 300, y: 300, dir: 0 });   // out of the house (no kisses from home)
@@ -58,7 +58,7 @@ test("InputQueue: a message covers the steps up to its seq; one step each in ord
   const got = [q.next(), q.next(), q.next()];
   assert.deepEqual(got.map(x => [x.mx, x.kiss]), [[1, true], [1, false], [-1, false]], "the press is on the first step of its entry only");
   assert.equal(q.consumed, 3, "consumed = the ackSeq");
-  for (let i = 0; i < 6; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false }, "an empty queue: the kid stands (a stick held past the client's steps is movement it cannot replay)");
+  for (let i = 0; i < 6; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false, hold: true }, "an empty queue: the kid stands (a stick held past the client's steps is movement it cannot replay)");
   assert.equal(q.consumed, 3, "the steps with nothing to play are not acknowledged");
   // a burst of up to half a second is kept whole (a slow client sends its steps together); beyond INPUT_MAX_QUEUE the oldest are dropped and count as consumed
   const kept = new InputQueue();
@@ -254,7 +254,7 @@ test("SPEC-062 AC 2: the input queue counts starved steps (no input to play) and
   for (let i = 0; i < 3; i++) q.next();
   assert.equal(q.depth(), 0);
   assert.equal(q.takeStarved(), 0, "every step so far had an input");
-  for (let i = 0; i < 5; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false });
+  for (let i = 0; i < 5; i++) assert.deepEqual(q.next(), { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false, hold: true });
   assert.equal(q.takeStarved(), 5, "five steps with nothing to play: he stood still on the Room");
   assert.equal(q.takeStarved(), 0, "taken: counted from zero again");
   assert.equal(q.starvedTotal, 5, "the level's total stays");
@@ -318,3 +318,23 @@ test("SPEC-062: the catch-up is a budget — a client that sends steps faster th
   assert.ok(played <= real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds + 1, `${played} steps played in ${real} game steps (allowed ${real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds})`);
   assert.ok(played >= real, "never fewer than real time");
 });
+
+test("SPEC-062: a step with no input leaves the kid's pose and animation alone for HOLD_STEPS steps (no flicker of his legs on the others' screens); a longer silence stops him", () => {
+  const keep = CFG.ONLINE.QUEUE_TARGET;
+  CFG.ONLINE.QUEUE_TARGET = 0;   // (one step per game step: the count of dry steps below is exact)
+  try { holdTest(); } finally { CFG.ONLINE.QUEUE_TARGET = keep; }
+});
+function holdTest() {
+  const g = makeGame(lobby([human(0)]), { seed: 4 }), q = new InputQueue();
+  calmWorld(g, 0);
+  const l = g.littles[0];
+  for (let s = 2; s <= 6; s += 2) q.push({ seq: s, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false });
+  for (let i = 0; i < 6; i++) { feedInput(g, 0, q); stepGame(g); }
+  assert.equal(l.moving, true, "running");
+  const x = l.x;
+  const seen = [];
+  for (let i = 0; i < CFG.ONLINE.HOLD_STEPS + 2; i++) { feedInput(g, 0, q); stepGame(g); seen.push(l.moving); }
+  assert.deepEqual(seen.slice(0, CFG.ONLINE.HOLD_STEPS), Array(CFG.ONLINE.HOLD_STEPS).fill(true), "the queue ran dry: still running, as far as anyone can see");
+  assert.equal(seen[CFG.ONLINE.HOLD_STEPS], false, "silent for longer: he stands");
+  assert.ok(Math.abs(l.x - x) < 1e-6, "and he never moved on the Room without an input");
+}

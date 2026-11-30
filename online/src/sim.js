@@ -51,7 +51,7 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
 export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.credit = CFG.ONLINE.CATCHUP_BURST; this.played = 0; }
+  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.credit = CFG.ONLINE.CATCHUP_BURST; this.played = 0; this.dry = 0; }
   /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
   depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
   /** SPEC-062 AC 2: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
@@ -72,21 +72,23 @@ export class InputQueue {
   next() {
     if (this.rem === 0) { const e = this.q.shift(); if (e) { this.cur = e; this.rem = e.n; this.first = true; } }
     if (this.rem > 0) {
-      this.rem--; this.consumed++; this.played++;   // played: steps really walked (consumed also counts the ones shed from a too long queue)
+      this.rem--; this.consumed++; this.played++; this.dry = 0;   // played: steps really walked (consumed also counts the ones shed from a too long queue)
       const e = this.cur, out = { mx: e.mx, my: e.my, tiptoe: e.tiptoe, kiss: this.first && e.kiss, kit: this.first && e.kit };
       this.first = false;
       return out;
     }
     if (!this.cur) return null;                                // (before his first input: not a starved step, the level has only just begun)
     this.starved++; this.starvedTotal++;                      // SPEC-062 AC 2: a step with no input — counted per snapshot (the panel) and per level (the log)
-    return { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false };   // nothing to play: he stands (never walks on a stale stick)
+    // nothing to play: he does not move (never walks on a stale stick). For the first HOLD_STEPS of it his pose and animation stay as they were (hold: movePlayer leaves him alone) — a queue that runs
+    // dry for a step now and then must not make his legs flicker on the others' screens; a kid who sent nothing for longer stands
+    return { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false, hold: ++this.dry <= CFG.ONLINE.HOLD_STEPS };
   }
 }
 // one step's controls into the kid's input slot: the stick as given, the 💋 / 🩹 presses stay set until the step consumes them
 export function applyControls(game, i, c) {
   const inp = game.inputs[slotName(i)];
   if (!inp || !c) return false;
-  inp.mx = c.mx; inp.my = c.my; inp.tiptoe = c.tiptoe;
+  inp.mx = c.mx; inp.my = c.my; inp.tiptoe = c.tiptoe; inp.hold = !!c.hold;
   inp.kiss ||= c.kiss; inp.kit ||= c.kit;
   return true;
 }

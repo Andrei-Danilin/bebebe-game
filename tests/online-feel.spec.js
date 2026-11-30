@@ -14,10 +14,15 @@ const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.
 const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 
+// the Room limits one address to ROOMS_PER_IP_MIN rooms a minute: these tests make more, so each page names its own fake address on the test server (?_ip=, TEST_HOOKS) for POST /rooms
+let fakeIp = 1;
+const ownAddress = page => page.route("**/rooms", r => r.continue({ url: r.request().url() + "?_ip=10.62." + (fakeIp >> 8) + "." + (fakeIp++ & 255) }));
+
 // a level of one kid (the Room plays his game, Dad calmed with the hook _calm) → the page, in play
 async function startLevel(browser, server, query, { calm = true, viewport = { width: 480, height: 320 }, lang = "en", ctxOpts = {}, before = null } = {}) {
   const ctx = await browser.newContext({ viewport, ...ctxOpts }), page = await ctx.newPage();
   await setUrl(page, server.ws);
+  await ownAddress(page);
   const errors = await openGame(page, { quality: "low", query, lang });
   if (before) await before(page);
   await tap(page, "home:online"); await frames(page);

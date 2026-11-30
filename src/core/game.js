@@ -26,7 +26,7 @@ import { G, setActiveGame } from "./active.js";
 const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
 // SPEC-025 AC 9: the types of the core's public API (JSDoc for `npm run typecheck`; nothing here runs)
 /**
- * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean }} Input   a slot's controls (SPEC-012 AC 3)
+ * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean, hold?: boolean }} Input   a slot's controls (SPEC-012 AC 3; hold — SPEC-062: the Room had no input for this step)
  * @typedef {{ shared: boolean, kisses: number, kits: number, gloves: { mittens: number, mega: number } }} Stock   a game's stock (AC 2)
  * @typedef {{ slot: string, kind?: string, look?: any, name?: string | null, glove?: string | null, gloveCharges?: number,
  *   kisses?: number, kits?: number, upgrades?: Record<string, number>, skin?: any, boss?: string }} Slot   a player or bot slot (AC 2)
@@ -230,6 +230,7 @@ export function readInputs(dt) {
 // it predicts (online/predict.js), on the view game of the same level
 /** @param {any} l @param {Input | undefined} inp @param {{ x: number, y: number } | undefined} ap @param {number} dt */
 export function movePlayer(l, inp, ap, dt) {
+  if (inp && inp.hold) return;            // SPEC-062: the online Room had no input for this kid this step (his queue ran dry for a moment): he stays as he is, pose and animation too — his legs do not flicker for the others
   l.moving = false; l.speedFrac = 0;
   if (!canAct(l)) return;
   const v = stickOf(inp, ap), m = Math.hypot(v.x, v.y);
