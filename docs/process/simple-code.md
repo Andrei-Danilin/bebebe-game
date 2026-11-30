@@ -1,0 +1,68 @@
+# Simple code — the rules every spec is written and reviewed by
+
+> Andrei, 2026-11-30: the code must be **minimal, safe and uniform**: less code, reuse, low complexity, no tangle. The implementer reads this before writing. The `simplicity-reviewer` checks every spec's diff against it. The automatic gates of SPEC-065 enforce the measurable parts.
+> Sources:
+> - Google's code review guide ("Is the change more complex than it should be?", over-engineering);
+> - Anthropic's `code-simplifier` agent (clarity over brevity, behaviour preserved);
+> - SonarSource's Cognitive Complexity;
+> - knip (dead code), jscpd (copies).
+
+## 1. Solve today's problem
+- Build what the spec asks, nothing for "later". No option, parameter, flag or layer that no caller uses today. When "later" comes, the code is changed then, with its real shape known.
+- A spec that replaces something **removes the old thing in the same spec**: old helpers, branches for states that no longer exist, migration leftovers, commented-out code.
+
+## 2. Reuse before writing
+- Before writing a helper, look for one. Check the module table in `docs/architecture.md` and the canonical helpers below. A second copy of something that exists is a review finding.
+- **The rule of three:** the second time a piece of logic appears, note it. The third time, extract it. Do not invent an abstraction for one use.
+- **One way to do one thing.** Canonical helpers. Add a row when a new one is made, and remove the old way at the same time.
+
+| Need | Use |
+|---|---|
+| a button's width, a row of buttons, a label in a button | `ui/btnlayout.js` (SPEC-064) |
+| a card's inner box | the card content box of `ui/paper.js` (SPEC-064) |
+| text that must fit (titles, paragraphs, names) | `ui/text.js` |
+| a picture with a fallback, no flash | `art()` / `artLazy` / `artReady` (`art.js`, SPEC-040/048) |
+| storage | `save.js` only (never `localStorage` directly) |
+| numbers | `CFG` (`src/core/config.js`), looks and sizes `LOOK` (`src/client/look.js`) |
+| a network message | `online/src/protocol.js` validators on the server; checked decoders in `src/core/snapshot.js` on the client |
+| timers | `dt`-based, in the owning module's tick (never frame counts or `setInterval` in game code) |
+| texts | `I18N` + `L()` (`src/i18n.js`), four languages |
+
+## 3. Small, flat, readable
+- **A function does one thing.**
+  - Cognitive complexity at most **15** per function;
+  - nesting at most **4** levels;
+  - at most about **60 lines**;
+  - at most **5** parameters (pass an object beyond that);
+  - files at most **900 lines** (the existing test).
+- **Clarity beats brevity.**
+  - no nested ternaries (use `if`/`else` or a small table);
+  - no dense one-liners that need a second read;
+  - no clever tricks;
+  - early returns over deep `if` chains;
+  - a lookup table over a long `switch`.
+- **Names say what a thing is in the game's words** (`littles`, `big`, `hug`, `room`), the same word everywhere for the same thing.
+- **Export only what other modules use.** A module is "deep": a small interface over its work. Unused exports are dead code (knip finds them).
+- **Comments say why**, and name the spec or decision behind a rule. A comment that repeats the code is removed. A long comment is a sign the code should be simpler.
+
+## 4. Safe by default
+- **Validate at the edge, once:** every network message, URL parameter, fragment, imported save and stored value is checked where it enters (protocol validators, `save.js`). Inner code trusts checked data and does not re-check it everywhere.
+- **No HTML from data** (no `innerHTML`, `outerHTML` or `insertAdjacentHTML` with anything not a constant); the UI is drawn on the canvas.
+- **No secret in code, tests, logs or messages.** Logs carry numbers only: no IP, name, code or token.
+- **Errors are handled once, where something can be done.**
+  - no empty `catch {}` without a comment saying why it is safe to ignore;
+  - no error swallowed so that a feature silently stops;
+  - a failure the kid would notice shows the existing error or fallback.
+- **No new dependency without a reason** written in the spec. Each one is code we did not write, more to update, and more attack surface. Prefer a few lines of our own over a package for a small job.
+
+## 5. Tests are code too
+- The same rules apply: no copied test helpers (use `tests/helpers.js`), no test that needs a second read to know what it checks, one behaviour per test name.
+
+## 6. How the reviews use this
+- `simplicity-reviewer` (opus) reviews every spec's diff by these rules, in parallel with the other reviewers (`orchestration-rules.md` §1). Its HIGH findings are fixed in the fix round like the others':
+  - a new copy of an existing helper;
+  - a second way of doing one thing;
+  - new code over the limits of §3;
+  - dead code left behind;
+  - an unsafe pattern of §4.
+- The final report of a spec gives the **net lines** of `src/` (added − removed). A spec that adds a feature may grow the code; a spec that fixes or reworks should not.
