@@ -1,4 +1,4 @@
-// SPEC-013 review fixes M8 and M10: the test hooks are dead without TEST_HOOKS (a deployed Worker must not honour ?_ip=, ?_codes=, _win, _calm or the TEST_* timings), wrangler.toml never
+// SPEC-013 review fixes M8 and M10: the test hooks are dead without TEST_HOOKS (a deployed Worker must not honour ?_ip=, ?_codes=, _win, _calm, _star or the TEST_* timings), wrangler.toml never
 // declares a TEST_ var, and a missing IP_SALT outside dev answers 500 (a deployment mistake must not limit by a public salt).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split 
     const a = await join(server, codes[1], { hello: { ownerKey: keys[1] } });
     a.c.send({ type: "start" });
     await a.c.recv("roomState");
-    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}']) {
+    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}']) {
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }

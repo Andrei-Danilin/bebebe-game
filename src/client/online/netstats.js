@@ -2,7 +2,6 @@
 // no drawing and no DOM (ui/netpanel.js shows them; the lag lab test reads them through __bb.online.play.net). play.js feeds it: a frame (`frame`), a snapshot (`snapshot`) and the predictions
 // it makes or takes back (`count`). Client module.
 import { LOOK } from "../look.js";
-import { net } from "./net.js";
 import { interp } from "./interp.js";
 import { predictor } from "./predict.js";
 import { CFG } from "../../core/config.js";
@@ -40,15 +39,15 @@ const ahead = nowMs => { const rt = nowMs / 1000 - interp.offset - CFG.ONLINE.IN
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 const r1 = v => Math.round(v * 10) / 10;
 
-/** the panel's numbers now: { ping, jitter, maxGap, snapsPerSec, fps, stepsPerFrame, maxSteps, err, maxErr, jumps, queue, starved1s, starvedTotal, buffer, delay, ... } (null: nothing measured yet) */
-export function readNetStats(nowMs) {
+/** the panel's numbers now (`ping`: net.ping, the last pong's round trip, or null — passed in so this module stays free of the connection): { ping, jitter, maxGap, snapsPerSec, fps, stepsPerFrame, maxSteps, err, maxErr, jumps, queue, starved1s, starvedTotal, buffer, delay, ... } (null: nothing measured yet) */
+export function readNetStats(nowMs, ping = null) {
   const f = netStats.frames.filter(x => nowMs - x.t <= 1000), s = netStats.snaps;
   const gaps = s.slice(1).map((x, i) => x.t - s[i].t), m = mean(gaps);
   const jitter = gaps.length > 1 ? Math.sqrt(mean(gaps.map(g => (g - m) ** 2))) : 0;
   const s1 = s.filter(x => nowMs - x.t <= 1000);
   const span = f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0, sspan = s1.length > 1 ? (s1[s1.length - 1].t - s1[0].t) / 1000 : 0;
   return {
-    ping: net.ping, jitter: r1(jitter), maxGap: Math.round(gaps.length ? Math.max(...gaps) : 0),
+    ping, jitter: r1(jitter), maxGap: Math.round(gaps.length ? Math.max(...gaps) : 0),
     snapsPerSec: sspan > 0 ? r1((s1.length - 1) / sspan) : 0, fps: span > 0 ? Math.round((f.length - 1) / span) : 0,
     stepsPerFrame: r1(mean(f.map(x => x.steps))), maxSteps: f.length ? Math.max(...f.map(x => x.steps)) : 0,
     err: r1(predictor.error), maxErr: r1(predictor.maxError), jumps: predictor.jumps,

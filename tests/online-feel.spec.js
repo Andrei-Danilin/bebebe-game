@@ -134,6 +134,68 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
     } finally { await ctx.close(); }
   });
 
+  // AC 4: the legs — the walk phase of the hero grows by the same amount per step with a 150 ms lag as without any (before the fix it was about 3 times as much)
+  test("AC 4: with ?lag=150 the hero's walk phase in 3 s of running grows by the same amount per step as without lag (±10 %)", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const per = {};
+    for (const query of ["", "?lag=150"]) {
+      const { ctx, page, errors } = await startLevel(browser, server, query);
+      try {
+        const before = await page.evaluate(() => ({ walk: window.__bb.littles[0].walk, steps: window.__bb.online.play.steps }));
+        await page.keyboard.down("KeyD");
+        await page.waitForTimeout(3000);
+        await page.keyboard.up("KeyD");
+        const after = await page.evaluate(() => ({ walk: window.__bb.littles[0].walk, steps: window.__bb.online.play.steps }));
+        per[query || "none"] = (after.walk - before.walk) / (after.steps - before.steps);
+        expect(after.steps - before.steps, "he stepped for about 3 s").toBeGreaterThan(100);
+        expect(errors).toEqual([]);
+      } finally { await ctx.close(); }
+    }
+    expect(per.none, "full stick: 12 × CFG.STEP of phase per step while he moves").toBeGreaterThan(0.1);
+    expect(per["?lag=150"] / per.none, `walk per step with lag ${per["?lag=150"].toFixed(3)} against ${per.none.toFixed(3)} without`).toBeGreaterThan(0.9);
+    expect(per["?lag=150"] / per.none).toBeLessThan(1.1);
+  });
+
+  // AC 5: a star on the kid's way, with a 150 ms round trip: it disappears and sounds on his screen when he touches it — before the Room's snapshot shows it gone — once, the coins come
+  // from the Room's event exactly once, and nothing is undone
+  test("AC 5: a star the hero walks onto is hidden at once with one sound (the Room's snapshot still shows it), the coins arrive once from the Room, nothing is put back", async ({ browser }) => {
+    test.setTimeout(240_000);
+    const { ctx, page, errors } = await startLevel(browser, server, "?lag=75&netdebug=1");
+    try {
+      const coins0 = await page.evaluate(() => window.__bb.progress.coins), mark = await page.evaluate(() => { const l = window.__bb.audio.log; return l.length ? l[l.length - 1].n : 0; });
+      // which way is free: a short walk each way, the longest wins; the star goes 70 px further that way (a wall or a bush may stand in the others)
+      const pos = () => page.evaluate(() => ({ x: window.__bb.littles[0].x, y: window.__bb.littles[0].y }));
+      const ways = { KeyD: [1, 0], KeyA: [-1, 0], KeyS: [0, 1], KeyW: [0, -1] };
+      let best = null;
+      for (const [key, v] of Object.entries(ways)) {
+        const p0 = await pos();
+        await page.keyboard.down(key); await page.waitForTimeout(350); await page.keyboard.up(key);
+        const p1 = await pos(), d = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        if (!best || d > best.d) best = { key, v, d };
+      }
+      expect(best.d, "somewhere the kid can walk").toBeGreaterThan(30);
+      await page.waitForTimeout(800);
+      const room = await page.evaluate(() => window.__bb.online.play.latestHero), want = { x: room.x + best.v[0] * 70, y: room.y + best.v[1] * 70 };
+      await page.evaluate(([dx, dy]) => window.__bb.sendOnline({ type: "_star", dx, dy }), [best.v[0] * 70, best.v[1] * 70]);
+      await page.evaluate(w => { window.__want = w; }, want);
+      await page.waitForFunction(() => window.__bb.online.play.latestStars.some(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2), null, { timeout: 20000 });
+      const id = await page.evaluate(() => window.__bb.online.play.latestStars.find(s => Math.abs(s.x - window.__want.x) < 2 && Math.abs(s.y - window.__want.y) < 2).id);
+      await page.keyboard.down(best.key);
+      await page.waitForFunction(() => window.__bb.online.play.net.pick >= 1, null, { timeout: 8000 }).catch(async e => { throw new Error("no predicted pick: " + JSON.stringify(await page.evaluate(() => ({ hero: [window.__bb.littles[0].x, window.__bb.littles[0].y, window.__bb.littles[0].state], stars: window.__bb.online.play.latestStars, shown: window.__bb.game.bonusStars.map(s => [s.id, s.x, s.y]), net: window.__bb.online.play.net.pick, logic: window.__bb.online.play.logic, latestHero: window.__bb.online.play.latestHero, steps: window.__bb.online.play.steps })))); });
+      await page.keyboard.up(best.key);
+      const at = await page.evaluate(i => ({ shown: window.__bb.game.bonusStars.some(s => s.id === i), room: window.__bb.online.play.latestStars.some(s => s.id === i), pick: window.__bb.online.play.net.pick }), id);
+      expect(at.shown, "hidden on his screen at the moment of the touch").toBe(false);
+      expect(at.room, "while the newest snapshot of the Room still shows it").toBe(true);
+      await page.waitForFunction(i => !window.__bb.online.play.latestStars.some(s => s.id === i), id, { timeout: 20000 });   // the Room took it
+      await page.waitForTimeout(1500);
+      const end = await page.evaluate(() => ({ undone: window.__bb.online.play.net.pickUndone, coins: window.__bb.progress.coins, stars: window.__bb.audio.log.filter(e => e.name === "star").length, since: window.__bb.audio.log.length }));
+      expect(end.undone, "nothing put back").toBe(0);
+      expect(end.coins - coins0, "the star's coins come once, from the Room's event").toBe(await page.evaluate(() => window.__bb.CFG.STAR_COINS));
+      expect(await page.evaluate(m => window.__bb.audio.log.filter(e => e.n > m && e.name === "star").length, mark), "one star sound, not two").toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+
   // AC 3: the lag lab — 10 s in each setting, the panel's numbers recorded
   for (const [name, query, minPing] of [["lag 75 (150 ms round trip)", "?lag=75&netdebug=1", 140], ["lag 75 with jitter 40", "?lag=75&jitter=40&netdebug=1", 140]]) {
     test(`AC 3: the lag lab, 10 s at ${name}: the panel's numbers are recorded and make sense`, async ({ browser }) => {

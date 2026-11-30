@@ -94,7 +94,7 @@ function hug(l, a) {
   emit("pop", { key: power > 1 ? "megaHug" : "hug", args: power > 1 ? [power] : [], x: G.big.x, y: G.big.y - 70, color: power > 1 ? "#facc15" : "#ff6fa8", meaning: power > 1 ? "mega" : "hug" });
   emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 12 * power, color: "#ff4d8d" });
   if (power > 1) emit("shake", { t: 0.3 });
-  emit("sfx", { name: power > 1 ? "hug_mega" : "hug", slot: l.slot });
+  emit("sfx", { name: power > 1 ? "hug_mega" : "hug", slot: l.slot, pk: pickKey("hug", l.id) });   // SPEC-062: the key lets the client that began this kid's hug ahead of the Room play the sound once
   if (l.kind === "bot") {
     if (G.attackToken === l) G.attackToken = null;
     l.lurkT = rand(3, 6); l.fleeT = 1.3; l.fleeGoal = null;

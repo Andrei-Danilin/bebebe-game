@@ -1,0 +1,73 @@
+// SPEC-062 AC 6 / 8a / 8b (no browser): the hug and the push on a 150 ms connection, on a virtual clock — the Room's game (Dad driven by a script, the kid's input queue, Dad's history and the
+// rewound check of sim.js lagCompensate), a network delay both ways, and the client (the predicted hero, interp.js's drawn Dad with its lead, predicted.js's hug touch).
+// The kid steers by what he SEES: toward the Dad that is drawn. A try counts as a hug "in time" when the Room hugs no later than a few steps after it could have known of the kid's step that touched
+// Dad's back on his screen (the Room plays his step n at the tick execTick[n]: the network delay plus his input queue); a push "on his screen out of reach" is one that lands while the drawn Dad
+// is nowhere within reach of the kid. The numbers of each setting are printed (the final report of SPEC-062 shows them before and after).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CFG } from "../../src/core/index.js";
+import { bigLead, interp, pushSnapshot, resetInterp, sample } from "../../src/client/online/interp.js";
+import { run } from "./lab.mjs";
+
+const SPEEDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 0.45, 0.65];
+const hugTries = (lagMs, mode, opts = {}) => SPEEDS.map((v, i) => run({ lagMs, mode, dadSpeed: v, ...(i % 3 === 1 ? { turnAt: 1.0 + 0.1 * i, bend: i % 2 ? 0.9 : -0.9 } : i % 3 === 2 ? { turnAt: 1.0 + 0.1 * i, bend: null } : {}), ...opts }));
+const rate = tries => { const valid = tries.filter(t => t.touch); return { valid: valid.length, ok: valid.filter(t => t.inTime).length, pushes: tries.filter(t => t.pushed).length }; };
+
+test("AC 6: a kid who runs into Dad's back on his screen gets the hug in at least 9 of 10 tries on a 150 ms connection — and what it was before the fix", tc => {
+  const cfg = CFG.ONLINE, keep = [cfg.QUEUE_TARGET, cfg.REWIND_RTT_SHARE];
+  const rows = [];
+  try {
+    for (const lagMs of [75, 150]) {
+      // "before": no rewind, no queue catch-up — as master; then each part of the fix on its own; then the fix (rewind × the whole round trip + the queue, catch-up on)
+      for (const [name, mode, target] of [["before (as master)", "none", 0], ["catch-up only", "none", keep[0]], ["rewind × half a round trip (the spec's first formula) + catch-up", 0.5, keep[0]], ["the fix: rewind × the round trip + catch-up", keep[1], keep[0]]]) {
+        cfg.QUEUE_TARGET = target;
+        const r = rate(hugTries(lagMs, mode)), b = rate(hugTries(lagMs, mode, { backlog: 7 }));
+        rows.push({ lagMs, name, ok: r.ok, valid: r.valid, bOk: b.ok, bValid: b.valid });
+        tc.diagnostic(`ping ${2 * lagMs}: ${name}: hug in time ${r.ok}/${r.valid} (pushes ${r.pushes}); after a 7-step hitch of the client's ${b.ok}/${b.valid}`);
+      }
+    }
+  } finally { [cfg.QUEUE_TARGET, cfg.REWIND_RTT_SHARE] = keep; }
+  const fix = rows.filter(r => r.name.startsWith("the fix")), before = rows.filter(r => r.name.startsWith("before"));
+  const at150 = fix.find(r => r.lagMs === 75), was150 = before.find(r => r.lagMs === 75);
+  assert.ok(at150.valid >= 8, `${at150.valid} tries touched Dad's back on the screen`);
+  assert.ok(at150.ok >= Math.ceil(0.9 * at150.valid), `ping 150: ${at150.ok} of ${at150.valid} hugs in time`);
+  assert.ok(at150.bOk >= Math.ceil(0.9 * at150.bValid), `ping 150 after a 7-step hitch of the client's: ${at150.bOk} of ${at150.bValid}`);
+  assert.ok(at150.ok > was150.ok, `the fix helps: ${at150.ok} against ${was150.ok} before`);
+});
+
+test("AC 8a: a kid who runs away from the Dad he sees, out of his reach on his screen, is not pushed — and without the fix he was", tc => {
+  const rule = (lagMs, mode) => Array.from({ length: 10 }, (_, i) => run({ lagMs, mode, dadSpeed: 1, kidRule: 45 + 2 * i, start: { kid: [400, 320], dad: [180 + 10 * i, 320] }, seconds: 3 }));
+  let pushedWithout = 0, pushedWith = 0;
+  for (const lagMs of [75, 150]) {
+    const off = rule(lagMs, "none"), on = rule(lagMs, CFG.ONLINE.REWIND_RTT_SHARE);
+    const screenSafe = tries => tries.filter(r => r.minScreen > 33 + 4);   // the drawn Dad never within reach on his screen
+    pushedWithout += screenSafe(off).filter(r => r.pushed).length; pushedWith += screenSafe(on).filter(r => r.pushed).length;
+    tc.diagnostic(`lag ${lagMs} each way: pushed with Dad out of reach on his screen — without the fix ${screenSafe(off).filter(r => r.pushed).length}/${screenSafe(off).length}, with it ${screenSafe(on).filter(r => r.pushed).length}/${screenSafe(on).length}`);
+  }
+  assert.equal(pushedWith, 0, "with the fix nobody is pushed out of reach");
+  assert.ok(pushedWithout > 0, "(without the fix the lab does produce such pushes: the test can fail)");
+});
+
+test("AC 8b: Dad running straight is drawn about BIG_LEAD_MS ahead of the plain interpolation; a stunned or sliding Dad, a fast turn and a change of speed get no lead", () => {
+  resetInterp();
+  const snap = (tick, x, d = 0, extra = {}) => ({ tick, littles: [], big: { x, y: 100, d, w: 0, stun: 0, slip: 0, ...extra } });
+  const v = 120;                                                          // px/s, a snapshot every 50 ms
+  for (let i = 0; i < 12; i++) pushSnapshot(snap(i * 3, 100 + v * i * 0.05), 1000 + i * 50);
+  const s = sample(1000 + 11 * 50);
+  const L = bigLead(s, { stun: 0, slip: 0 });
+  assert.ok(Math.abs(L.x - v * CFG.ONLINE.BIG_LEAD_MS / 1000) < 1e-6, `${L.x} px ahead: ${v} px/s × ${CFG.ONLINE.BIG_LEAD_MS} ms`);
+  assert.equal(L.y, 0);
+  assert.deepEqual(bigLead(s, { stun: 1, slip: 0 }), { x: 0, y: 0 }, "stunned: none");
+  assert.deepEqual(bigLead(s, { stun: 0, slip: 0.5 }), { x: 0, y: 0 }, "sliding: none");
+  const fresh = (mk) => { resetInterp(); for (let i = 0; i < 12; i++) pushSnapshot(mk(i), 1000 + i * 50); return sample(1000 + 11 * 50); };
+  const turning = fresh(i => snap(i * 3, 100 + v * i * 0.05, i * 0.4));   // 8 rad/s
+  assert.deepEqual(bigLead(turning, { stun: 0, slip: 0 }), { x: 0, y: 0 }, "turning faster than BIG_LEAD_MAX_TURN: none");
+  const calm = fresh(i => snap(i * 3, 100 + v * i * 0.05, i * 0.05));    // 1 rad/s: a lead
+  assert.ok(bigLead(calm, { stun: 0, slip: 0 }).x > 0);
+  const starting = fresh(i => snap(i * 3, i < 10 ? 100 : 100 + v * (i - 10) * 0.05, 0));   // stood, now sets off: the speed of the last two snapshots differs
+  assert.deepEqual(bigLead(starting, { stun: 0, slip: 0 }), { x: 0, y: 0 }, "speed changed by more than half: none");
+  resetInterp();
+  pushSnapshot(snap(0, 100), 1000);
+  assert.deepEqual(bigLead(sample(1000), { stun: 0, slip: 0 }), { x: 0, y: 0 }, "one snapshot only: none");
+  void interp;
+});

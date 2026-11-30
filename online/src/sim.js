@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, movePlayer, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -51,7 +51,7 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
 export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; }
+  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.credit = CFG.ONLINE.CATCHUP_BURST; this.played = 0; }
   /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
   depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
   /** SPEC-062 AC 2: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
@@ -72,7 +72,7 @@ export class InputQueue {
   next() {
     if (this.rem === 0) { const e = this.q.shift(); if (e) { this.cur = e; this.rem = e.n; this.first = true; } }
     if (this.rem > 0) {
-      this.rem--; this.consumed++;
+      this.rem--; this.consumed++; this.played++;   // played: steps really walked (consumed also counts the ones shed from a too long queue)
       const e = this.cur, out = { mx: e.mx, my: e.my, tiptoe: e.tiptoe, kiss: this.first && e.kiss, kit: this.first && e.kit };
       this.first = false;
       return out;
@@ -89,6 +89,40 @@ export function applyControls(game, i, c) {
   inp.mx = c.mx; inp.my = c.my; inp.tiptoe = c.tiptoe;
   inp.kiss ||= c.kiss; inp.kit ||= c.kit;
   return true;
+}
+
+// SPEC-062 AC 6: the lag compensation — the Room keeps where Dad was at each of the last REWIND_KEEP_MS ms (x, y, dir after every step) and, when it judges a hug or a push of kid i, looks at Dad
+// as that kid saw him: the kid's view delay ago (rewindMs). Pure data, no Workers API (Node tests import it)
+export class DadTrail {
+  constructor(keepMs = CFG.ONLINE.REWIND_KEEP_MS) { this.max = Math.ceil(keepMs / 1000 / CFG.STEP) + 1; this.list = []; }
+  /** Dad after a step: call once per game step, after it */
+  push(b) { this.list.push({ x: b.x, y: b.y, dir: b.dir }); if (this.list.length > this.max) this.list.shift(); }
+  /** Dad as he was `ms` ago (at least one step), or the oldest kept; null when nothing is recorded yet */
+  at(ms) {
+    if (!this.list.length) return null;
+    const k = Math.max(1, Math.round(ms / 1000 / CFG.STEP));
+    return this.list[Math.max(0, this.list.length - k)];
+  }
+}
+// how long ago a kid saw Dad when the Room plays his step: his picture was half a round trip old when it arrived and he draws the others INTERP_MS behind that, and his step took half a round trip
+// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + INTERP_MS + the queue, never more than REWIND_CAP_MS
+export const rewindMs = (rtt = 0, depth = 0) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + CFG.ONLINE.INTERP_MS + depth * CFG.STEP * 1000);
+
+// the Room's hook (game.rewind, rules.js checkContacts): Dad as kid l saw him — his view delay ago, from `trail`; `rttOf(slotIndex)` → his smoothed round trip or undefined (then just INTERP_MS),
+// `depthOf(slotIndex)` → the steps waiting in his queue; a bot gets null (Dad as he is)
+export const lagCompensate = (game, trail, rttOf, depthOf = () => 0) => { game.rewind = l => (l.kind === "player" ? trail.at(rewindMs(rttOf(l.id) ?? 0, depthOf(l.id) ?? 0)) : null); };
+// the next step's controls of kid i from his queue (SPEC-062): a queue longer than CFG.ONLINE.QUEUE_TARGET steps is a backlog (a hitch of the client's, a burst on the network: the kid's steps stand
+// in line and every one of his actions reaches the world that much later, for good, since the Room plays one step per game step). It is played down: one extra step of his — moved as the client's
+// replay moves him (the core's movePlayer, position only) — before the step's own, until the queue is at the target
+// The extra steps are a budget (CATCHUP_RATE a second, CATCHUP_BURST saved up): a client that sends steps faster than real time gains 10 % at most, never twice the speed.
+export function feedInput(game, i, q) {
+  q.credit = Math.min(CFG.ONLINE.CATCHUP_BURST, q.credit + CFG.ONLINE.CATCHUP_RATE * CFG.STEP);
+  if (CFG.ONLINE.QUEUE_TARGET > 0 && q.depth() > CFG.ONLINE.QUEUE_TARGET && q.credit >= 1) {
+    q.credit -= 1;
+    const c = q.next();
+    if (c && applyControls(game, i, c)) withGame(game, () => movePlayer(game.littles[i], game.inputs[slotName(i)], undefined, CFG.STEP));
+  }
+  return applyControls(game, i, q.next());
 }
 
 export const stepGame = (game, dt = CFG.STEP) => step(game, dt);
@@ -179,6 +213,10 @@ export function calmWorld(game, slot) {
     game.littles.forEach((l, i) => { if (i !== slot) { l.state = "rest"; l.restTimer = 1e9; l.moving = false; } });
     Object.assign(game.big, { stun: 1e6, stunFace: game.big.dir, stunTurn: 0, moving: false });
   });
+}
+// tests only (TEST_HOOKS, the message _star): a bonus star `dx`, `dy` px from where the kid in `slot` stands, so a test can walk onto one and watch the pickup on his screen and on the Room
+export function dropStar(game, slot, { dx = 0, dy = 0 } = {}) {
+  return withGame(game, () => { const l = game.littles[slot]; return l ? spawnStar(l.x + dx, l.y + dy) : null; });
 }
 export function forceWin(game, spec = {}) {
   withGame(game, () => {

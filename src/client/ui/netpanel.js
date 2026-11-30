@@ -29,7 +29,7 @@ function build() {
 }
 // the numbers as one line of text → the clipboard (a failing clipboard is not an error: the line stays in `data-line` for a test, and on the panel)
 function copyNow() {
-  const line = netLine(readNetStats(performance.now()));
+  const line = netLine(readNetStats(performance.now(), net.ping));
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(line).catch(() => { /* no clipboard */ }); } catch (e) { /* no clipboard */ }
   if (box) box.dataset.copied = line;
   copiedAt = performance.now();
@@ -47,7 +47,7 @@ export function updateNetPanel(nowMs) {
   if (!box) build();
   if (nowMs - readAt < P().refresh * 1000) return;
   readAt = nowMs;
-  const n = readNetStats(nowMs), v = values(n), names = L().netRows;
+  const n = readNetStats(nowMs, net.ping), v = values(n), names = L().netRows;
   shownLine = KEYS.map((k, i) => `${names[k]}: ${v[i]}`).join("\n");
   if (rows) rows.textContent = shownLine;
   if (rows) rows.style.whiteSpace = "pre-wrap";

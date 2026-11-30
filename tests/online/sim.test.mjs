@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
 import { computeReward, levelResult, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -258,4 +258,63 @@ test("SPEC-062 AC 2: the input queue counts starved steps (no input to play) and
   assert.equal(q.takeStarved(), 5, "five steps with nothing to play: he stood still on the Room");
   assert.equal(q.takeStarved(), 0, "taken: counted from zero again");
   assert.equal(q.starvedTotal, 5, "the level's total stays");
+});
+
+test("SPEC-062 AC 6: Dad's history gives his place N ms ago (at least one step back, never beyond what is kept); the kid's view delay is the round trip + INTERP_MS + his queue, capped", () => {
+  const trail = new DadTrail();
+  assert.equal(trail.at(100), null, "nothing recorded yet");
+  for (let i = 1; i <= 40; i++) trail.push({ x: i, y: 0, dir: 0 });          // 40 steps: x = step number
+  const step = CFG.STEP * 1000;
+  assert.equal(trail.at(0).x, 40, "at least one step back is the newest recorded place (the present Dad is the one being judged)");
+  assert.equal(trail.at(100).x, 40 - Math.round(100 / step) + 1);
+  assert.equal(trail.list.length, Math.ceil(CFG.ONLINE.REWIND_KEEP_MS / step) + 1, "only REWIND_KEEP_MS ms are kept");
+  assert.equal(trail.at(5000).x, trail.list[0].x, "asked for more than is kept: the oldest");
+  const o = CFG.ONLINE;
+  assert.equal(rewindMs(0), o.INTERP_MS, "no estimate yet: just the interpolation");
+  assert.equal(rewindMs(150), 150 * o.REWIND_RTT_SHARE + o.INTERP_MS);
+  assert.equal(rewindMs(150, 3), Math.min(o.REWIND_CAP_MS, 150 * o.REWIND_RTT_SHARE + o.INTERP_MS + 3 * step), "his waiting steps count");
+  assert.equal(rewindMs(5000, 30), o.REWIND_CAP_MS, "never more than REWIND_CAP_MS");
+});
+
+test("SPEC-062: a backlog in a kid's queue is played down — one extra step of his per game step until the queue is at QUEUE_TARGET; the kid ends where a replay of every step puts him", () => {
+  const mk = () => { const g = makeGame(lobby([human(0)]), { seed: 4 }); calmWorld(g, 0); return g; };
+  const msg = (seq, mx) => ({ seq, mx, my: 0, kiss: false, kit: false, tiptoe: false });
+  const g = mk(), q = new InputQueue();
+  const x0 = g.littles[0].x;
+  for (let s = 2; s <= 24; s += 2) q.push(msg(s, 1));          // 24 steps arrive at once (a hitch of the client's)
+  assert.equal(q.depth(), 24);
+  const depths = [];
+  for (let i = 0; i < 14; i++) { feedInput(g, 0, q); stepGame(g); depths.push(q.depth()); }
+  assert.ok(depths[0] <= 22 && depths[13] <= CFG.ONLINE.QUEUE_TARGET + 1, `the queue shrinks by two a step down to the target: ${depths.join(",")}`);
+  assert.ok(q.consumed >= 22, `${q.consumed} steps consumed in 14 game steps`);
+  const ref = mk(), rq = new InputQueue();                        // the same 24 steps played one per game step, as a kid with no backlog
+  for (let s = 2; s <= 24; s += 2) rq.push(msg(s, 1));
+  const target = CFG.ONLINE.QUEUE_TARGET;
+  CFG.ONLINE.QUEUE_TARGET = 0;
+  try { for (let i = 0; i < 24; i++) { feedInput(ref, 0, rq); stepGame(ref); } } finally { CFG.ONLINE.QUEUE_TARGET = target; }
+  assert.equal(q.consumed, 24, "every step was played");
+  assert.ok(Math.abs((g.littles[0].x - x0) - (ref.littles[0].x - x0)) < 0.5, `he moved ${(g.littles[0].x - x0).toFixed(2)} px; played one by one: ${(ref.littles[0].x - x0).toFixed(2)}`);
+  // at the target nothing is played extra: one step per game step, as before
+  const h = mk(), p = new InputQueue();
+  for (let s = 1; s <= 2; s++) p.push(msg(s, 1));
+  feedInput(h, 0, p); stepGame(h);
+  assert.equal(p.consumed, 1);
+  // switched off (QUEUE_TARGET 0): the backlog stays
+  const keep = CFG.ONLINE.QUEUE_TARGET;
+  CFG.ONLINE.QUEUE_TARGET = 0;
+  try { const j = mk(), r = new InputQueue(); for (let s = 2; s <= 24; s += 2) r.push(msg(s, 1)); for (let i = 0; i < 5; i++) { feedInput(j, 0, r); stepGame(j); } assert.equal(r.consumed, 5); } finally { CFG.ONLINE.QUEUE_TARGET = keep; }
+});
+
+test("SPEC-062: the catch-up is a budget — a client that sends steps faster than real time for a long while gains at most CATCHUP_RATE a second, never twice the speed", () => {
+  const g = makeGame(lobby([human(0)]), { seed: 4 }), q = new InputQueue();
+  calmWorld(g, 0);
+  let sent = 0;
+  const seconds = 20;
+  for (let i = 0; i < seconds * 60; i++) {
+    sent += 2; q.push({ seq: sent, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false });   // 120 steps a second
+    feedInput(g, 0, q); stepGame(g);
+  }
+  const played = q.played, real = seconds * 60, o = CFG.ONLINE;
+  assert.ok(played <= real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds + 1, `${played} steps played in ${real} game steps (allowed ${real + o.CATCHUP_BURST + o.CATCHUP_RATE * seconds})`);
+  assert.ok(played >= real, "never fewer than real time");
 });

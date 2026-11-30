@@ -35,7 +35,7 @@ const take = g => { const out = g.fx.filter(e => e.type === "sfx"); g.fx.length 
 test("hug: hug, with mittens (power 2+) hug_mega; every event carries the slot of who made it (a bot's is its own slot)", () => {
   const { g } = scene();
   withGame(g, () => { checkContacts(); });
-  assert.deepEqual(take(g), [{ type: "sfx", name: "hug", slot: "p1" }]);
+  assert.deepEqual(take(g), [{ type: "sfx", name: "hug", slot: "p1", pk: "hug#0" }]);   // SPEC-062: the key of the hug, for the client that began it ahead of the Room
   const m = scene();
   withGame(m.g, () => { m.g.stock.gloves.mittens = 3; m.g.littles[0].glove = "mittens"; checkContacts(); });
   assert.deepEqual(take(m.g).map(e => e.name), ["hug_mega"]);
@@ -46,7 +46,7 @@ test("hug: hug, with mittens (power 2+) hug_mega; every event carries the slot o
     Object.assign(b.g.littles[0], { state: "home" });
     checkContacts();
   });
-  assert.deepEqual(take(b.g), [{ type: "sfx", name: "hug", slot: b.g.littles[1].slot }]);
+  assert.deepEqual(take(b.g), [{ type: "sfx", name: "hug", slot: b.g.littles[1].slot, pk: "hug#1" }]);
   assert.equal(b.g.littles[1].kind, "bot");
 });
 
