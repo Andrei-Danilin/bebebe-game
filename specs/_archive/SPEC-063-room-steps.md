@@ -1,6 +1,6 @@
 # SPEC-063 — Online room in clear steps: choose the level, wait for friends with the code, then play
 
-Status: ready
+Status: done (merged by "Merge SPEC-063", see git log)
 Complexity: M
 Branch: SPEC-063-room-steps
 Decided by:
