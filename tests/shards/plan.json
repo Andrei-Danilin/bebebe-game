@@ -142,7 +142,6 @@
    ["modules.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["audio.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -160,6 +159,7 @@
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
    ["pwa.spec.js"],
+   ["site.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
@@ -178,16 +178,16 @@
    ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
    ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
    ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"],
-   ["site.spec.js"],
+   ["tooling.spec.js"],
    ["tricks.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
    ["art.spec.js"],
+   ["assets.spec.js"],
    ["input-safety.spec.js"],
    ["story.spec.js"],
-   ["switches.spec.js"],
-   ["tooling.spec.js"]
+   ["switches.spec.js"]
   ],
   [
    ["levels.spec.js"],

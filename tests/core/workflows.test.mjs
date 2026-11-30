@@ -142,20 +142,11 @@ test("shards.js needs-worker: a whole-file entry counts for every test of the fi
   assert.equal(shards.needsWorker(one, tests, 1), true, "a single listed real-Worker test");
 });
 
-test("every shard of the real plan that runs a real-Worker test is told so (counted from the spec sources, not by the function under test); the Worker harness is only used under the marker", () => {
-  const plan = JSON.parse(fs.readFileSync(new URL("../../tests/shards/plan.json", import.meta.url), "utf8")), tests = shards.listTests();
+test("every spec file that uses the Worker harness (tests/online/harness.mjs) has the marker describe \"… against the real Worker …\" (a source check: no dependency); the shards of the real plan are checked in tests/tooling.spec.js", () => {
   const dir = new URL("../../tests/", import.meta.url), marker = /describe\("[^"]*against the real Worker/;
-  const marked = new Set(fs.readdirSync(dir).filter(f => f.endsWith(".spec.js") && marker.test(fs.readFileSync(new URL(f, dir), "utf8"))));
-  assert.ok(marked.size >= 2, "online.spec.js and online-feel.spec.js carry the marker describe");
-  for (let n = 1; n <= plan.shards; n++) {
-    // a whole-file entry of a marked file, or a listed test under the marker
-    const want = plan.entries[n - 1].some(e => (e.length === 1 && marked.has(e[0])) || e.slice(1).some(x => shards.REAL_WORKER.test(x)));
-    assert.equal(shards.needsWorker(plan, tests, n), want, `shard ${n}: wrangler is installed exactly when a real-Worker test runs in it`);
-  }
-  // a spec file that uses the Worker harness (tests/online/harness.mjs) must have the marker, or the shard that runs it would not get wrangler
-  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".spec.js"))) {
-    if (/online\/harness\.mjs/.test(fs.readFileSync(new URL(f, dir), "utf8"))) assert.ok(marked.has(f), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …"`);
-  }
+  const used = fs.readdirSync(dir).filter(f => f.endsWith(".spec.js") && /online\/harness\.mjs/.test(fs.readFileSync(new URL(f, dir), "utf8")));
+  assert.ok(used.length >= 2, "online.spec.js and online-feel.spec.js use it");
+  for (const f of used) assert.ok(marker.test(fs.readFileSync(new URL(f, dir), "utf8")), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …" (CI installs wrangler by that marker)`);
 });
 
 test("scripts/shards.js: an unknown command exits non-zero with a message and never makes the plan (it would rewrite tests/shards/plan.json: an old ref's shards.js has no needs-worker)", () => {
