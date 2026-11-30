@@ -1,0 +1,6 @@
+{
+  "_about": "SPEC-053 AC 3: code that is copied into the repository instead of installed, so no lock file names it. security.yml turns this list into a throw-away package-lock.json for OSV-Scanner, and maintenance:check compares it with the latest release. Keep it in step with the vendored files (tests/core/security-config.test.mjs checks three against vendor/three/three.core.js REVISION). A new vendored library: add its row.",
+  "packages": [
+    { "name": "three", "version": "0.187.0", "ecosystem": "npm", "path": "vendor/three" }
+  ]
+}

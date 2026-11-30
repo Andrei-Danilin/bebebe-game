@@ -103,7 +103,10 @@ const cell = s => String(s).replace(/\|/g, "\\|");
 
 const lf = s => s.replace(/\r\n/g, "\n");
 // config.js merges the deployment settings of src/core/deploy.js into CFG (`...DEPLOY.ONLINE`, `DEPLOY.MOVE_MAX`): an object literal is evaluated with that table in scope
+// SPEC-053: a dev script that evaluates this repo's own config text, never input: Semgrep's eval rules are silenced for these two lines
+// nosemgrep
 const DEPLOY = new Function(fs.readFileSync(path.join(ROOT, "src", "core", "deploy.js"), "utf8").replace(/^export /gm, "") + "\nreturn DEPLOY;")();
+// nosemgrep
 const literal = text => new Function("DEPLOY", `return (${text});`)(DEPLOY);
 function rows(src, objects = OBJECTS) {
   src = lf(src);
