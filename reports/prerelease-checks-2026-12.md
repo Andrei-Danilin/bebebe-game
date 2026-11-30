@@ -8,7 +8,7 @@ real defect, the test asserts today's behaviour (named "KNOWN LIMIT") or is mark
 |---|---|---|---|
 | 1 | Protocol fuzzing (16 message types) | `tests/online/fuzz.test.mjs` | pass — no crash, no stuck room, limits as specified; see 1 |
 | 2 | Abuse tests | `tests/online/abuse.test.mjs` | pass — 6 limits recorded, 1 reproduced HIGH candidate (R4) |
-| 3 | Client input surfaces | `tests/input-surfaces.spec.js` | pass — 18 tests; 0 defects; 1 design note (R7) |
+| 3 | Client input surfaces | `tests/input-surfaces.spec.js` | pass — 21 tests; **1 defect**: `progress.owned.constructor` as an **array** makes `loadSave`, `importSave` and the `#move=` import throw (review 6.3, SPEC-066; three `test.fail` tests that flip there); 1 design note (R7) |
 | 4 | Service worker | `tests/sw-hardening.spec.js` | pass — 1 LOW defect found (R11, `test.fail`) |
 | 5 | Soak, 30 minutes | `scripts/soak.js` → `reports/soak-2026-12.md` | **borderline** — GPU memory, listeners, meshes flat; JS heap +8 % (one world +10.5 %) and creeping; JS frame cost inconclusive; see 5 |
 | 6 | Licences | — | no incompatible licence; 2 open facts for Andrei |
@@ -17,7 +17,7 @@ real defect, the test asserts today's behaviour (named "KNOWN LIMIT") or is mark
 ## 1. Protocol fuzzing
 
 **What runs.** `tests/online/fuzz.test.mjs` starts the real Worker (`wrangler dev --local`, `TEST_HOOKS=1`), opens 6 sockets in 6 rooms from fake IPs (a new fake address for every connection, so the per-IP limits do
-not get in the way; they are tested in 2), and sends, one at a time with a `ping` marker after each so the answer can be matched, `FUZZ_ITER` messages per type (default 100; 16 types = 1 600 messages). The
+not get in the way; they are tested in 2), and sends, one at a time with a `ping` marker after each so the answer can be matched, `FUZZ_ITER` messages per type (default 25; 16 types = 400 messages; the long runs below used 1 000 to 3 000). The
 generator (fixed seed `FUZZ_SEED` 20261201) makes, per message: a valid one, a mutated one (1–3 fields replaced by `null`, booleans, `0`, `-1`, `2^31`, `2^53`, `1e300`, `Infinity` / `-Infinity` / `1e-999` as number texts,
 an imprecise 30-digit integer, strings with NUL / lone surrogates / markup / `__proto__` / `constructor`, arrays, nested objects up to 60 deep, a `{"__proto__":…}` own key), a message with a field removed, a truncated
 one, one over the size limit (ASCII, and a few characters but over 2 048 **bytes**), a binary frame, a wrong-shape JSON (`null`, `[]`, `7`, `{"type":123}`, `"__proto__"`, `"constructor"`, `"toString"`, `"PING"`, …),
@@ -54,7 +54,7 @@ the local dev mode of workerd, not a room. The test therefore gives every messag
 *Memory.* The working set rises about 55 KB per **new fake address** (every connection of the test comes from a new address, so a Limiter Durable Object each; the control with 6 sockets and no reconnects stays at 66 MB).
 The local server keeps idle Durable Objects; Cloudflare evicts them. In production the same churn costs requests, not memory.
 
-*What the default run keeps checking* (`npm run test:online`, `FUZZ_ITER` 100): the same assertions on 1 600 messages in about 25 s.
+*What the default run keeps checking* (`npm run test:online`, `FUZZ_ITER` 25): the same assertions on about 400 messages in about 10 s. The runs above are from `FUZZ_ITER` 100 and more; the default was lowered in the review fixes to keep the `online` job short, and every session has its own generator, `mulberry32(FUZZ_SEED + id)`.
 
 **Memory: what could and could not be observed.** Observable: the working set of the workerd process (Windows `Get-Process`, via the listening port), sampled at the start, during and after. It stays flat while one
 room is flooded (22 MB of 2 KB garbage in 60 s over 5 sockets: 375 → 375 MB in the first long run, 251 → 253 MB in the second) and grows only with the number of *different addresses and rooms seen* (about 55 KB per
@@ -64,7 +64,7 @@ length and `REJOIN_TIME`), a socket's own state is a rate counter and an attachm
 
 ## 2. Abuse tests
 
-All in `tests/online/abuse.test.mjs` (15 tests, 4 servers with different `TEST_*` timings, about 100 s). Production numbers are the shipped `CFG.ONLINE` values.
+All in `tests/online/abuse.test.mjs` (15 tests, 4 servers with different `TEST_*` timings: `main`, `dropper` (REJOIN_TIME 6 s, the shipped QUICK_DROP, HELLO_TIMEOUT 2 s; it serves every drop and token test), `enforced`, `idler`). Production numbers are the shipped `CFG.ONLINE` values.
 
 | Question | Expected | Measured |
 |---|---|---|
@@ -88,7 +88,7 @@ All in `tests/online/abuse.test.mjs` (15 tests, 4 servers with different `TEST_*
 
 ## 3. Client input surfaces
 
-`tests/input-surfaces.spec.js` (18 tests, 58 s). "Production" here is the page as the site serves it: **there is no `?debug` switch in this game, so all 11 parameters work in production** — the table is the list of what
+`tests/input-surfaces.spec.js` (21 tests: the three `test.fail` tests of the `owned.constructor` array case, one for the stored save, one for a `#move=` link and one for the parents' code, are the one defect of this section; SPEC-066 flips them). "Production" here is the page as the site serves it: **there is no `?debug` switch in this game, so all 11 parameters work in production** — the table is the list of what
 each can do. A test fails when a parameter is added or removed without this list.
 
 | Parameter | What it does in production | Hostile values tested | Verdict |
@@ -187,7 +187,7 @@ No licence incompatible with a proprietary, store-distributed game was found: th
 
 | Id | Where | Repro | Guess |
 |---|---|---|---|
-| R4 | `online/src/room.js:175` (`alarm()`: `if (L.phase !== "play" && …) closeRoom("idle")`), `:466` (`startLoop` has no stop) | `abuse.test.mjs` "KNOWN LIMIT (the review's HIGH candidate…)": `TEST_IDLE_TTL=3`, owner sends `setProgress` + `start`, stands still 9 s: still `play`, tick 2 → 304; with the shipped TTL a level of silent sockets lives as long as the sockets do | **HIGH** (cost: a running Room is a billed, ticking Durable Object; 5 rooms/min/IP, no cap on rooms in play) |
+| R4 | `online/src/room.js:175` (`alarm()`: `if (L.phase !== "play" && …) closeRoom("idle")`), `:466` (`startLoop` has no stop) | `abuse.test.mjs` "KNOWN LIMIT (review H1, reproduced; SPEC-072 fixes it…)": `TEST_IDLE_TTL=3`, owner sends `setProgress` + `start`, stands still 9 s: still `play`, tick 2 → 304; with the shipped TTL a level of silent sockets lives as long as the sockets do | **HIGH** (cost: a running Room is a billed, ticking Durable Object; 5 rooms/min/IP, no cap on rooms in play) |
 | R1 | `online/src/limiter.js`, `worker.js:23-36` (`ipKey`) | `abuse.test.mjs` "KNOWN LIMIT: the join limiter is keyed by the whole address": 3 addresses of one /64 → 60 guesses/min | MEDIUM |
 | R5 | `online/src/room.js:323` (quick drop), `:430` (`banned` by token only), no heartbeat | `abuse.test.mjs` hello-then-drop / silent / removed-kid tests | LOW–MEDIUM |
 | R11 | `sw.js:289` (`rememberShell`: `put(request, copy)` under the full URL) | `sw-hardening.spec.js` "a navigation with a query string…": 8 queries → 8 entries | LOW |
@@ -209,15 +209,14 @@ code, import and save without an error in Chromium (WebKit untested).
 - **Memory of one Room:** not observable from outside (no endpoint reports a lobby's size, no heap per object); see 1.
 - **The soak's drift was not isolated** (S1) and the JS frame cost was not separated from the machine's other work.
 - **A hostile server** (the client against a Worker that sends garbage) was not tested; the client trusts the three configured servers.
-- **CI time:** the new Node tests add about 3 minutes to the `online` job of every Tests run (`fuzz.test.mjs` 64 s with the server start, `abuse.test.mjs` about 110 s with four servers started in parallel); `input-surfaces.spec.js`
-  (58 s locally) and `sw-hardening.spec.js` (36 s) are two more files in the shard plan (`npm run shards` was run). The long fuzz runs (`FUZZ_ITER=1000`, 8 minutes) and `scripts/soak.js` are local only.
+- **CI time:** after the review fixes (fuzz default `FUZZ_ITER` 25 instead of 100, `FUZZ_MEM_SECONDS` 5 instead of 10, the fresh-level check once instead of twice, `abuse.test.mjs` on 4 servers instead of 5 and a 2x-TTL wait in the endless-level test) the two new Node files take, measured on a busy Windows machine, about 61 s (`fuzz.test.mjs`, of which about 20 s are the Windows-only PowerShell memory probe) and 73 s (`abuse.test.mjs`, mostly real waits: REJOIN_TIME 6 s, QUICK_DROP 5 s, HELLO_TIMEOUT, the join-limit test) of the 11.6 minutes of the whole `npm run test:online` (244 tests, all green). On the Linux runner that is about 1 minute 45 s, against about 3 minutes before the fixes; it is still about 1 minute 15 s more than the 30 s the review fixes aimed for, because the abuse waits are the measurement itself. `input-surfaces.spec.js` (21 tests) and `sw-hardening.spec.js` (36 s) are two more files in the shard plan (`npm run shards` was run). The long fuzz runs (`FUZZ_ITER=1000`, 8 minutes) and `scripts/soak.js` are local only.
 
 ## 9. How to repeat
 
 ```
-npm run test:online                                              # fuzz (FUZZ_ITER=100) and abuse, with the rest of the online tests
-FUZZ_ITER=1000 FUZZ_PROGRESS=1 node --test tests/online/fuzz.test.mjs   # the long run (8 minutes; FUZZ_SEED, FUZZ_MEM_SECONDS, FUZZ_CONTROL=1 for valid pings only)
+npm run test:online                                              # fuzz (FUZZ_ITER=25) and abuse, with the rest of the online tests
+FUZZ_ITER=1000 FUZZ_MEM_SECONDS=60 FUZZ_PROGRESS=1 node --test tests/online/fuzz.test.mjs   # the long run, manual only (8 minutes; FUZZ_SEED, FUZZ_CONTROL=1 for valid pings only)
 PORT=8125 npx playwright test tests/input-surfaces.spec.js tests/sw-hardening.spec.js
-node scripts/soak.js [--minutes 30] [--quality medium] [--no-online]     # 32 minutes; writes reports/soak-2026-12.md and .json
+node scripts/soak.js [--minutes 30] [--quality medium] [--no-online]     # 32 minutes; writes reports/soak-<YYYY-MM-DD>.md and .json (the first run's report is reports/soak-2026-12.md)
 semgrep scan --config security/semgrep.yml --metrics=off src online/src scripts sw.js
 ```
