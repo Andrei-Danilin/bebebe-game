@@ -52,7 +52,7 @@ A rollback across a `COMPAT.version` bump leaves site tabs that already run the 
 
 - The workflow comes from `master`. The `ref` input (SPEC-025 AC 13) makes it test, build and deploy that tag. The first job
   resolves the tag to its commit sha once. The sharded tests run on that sha, then its site is built, deployed and checked
-  (`version.txt` = that sha). The online server is redeployed too when production does not run that commit's server code (`-f server=auto`, the default; `force` always, `skip` never — safe only when nothing under `online/` or `src/core/deploy.js` changed since the live server's sha, and no core or translation file either: otherwise the site would run ahead of the server, and the `deploy-site` guard stops it). The oldest ref it can deploy is the tag `v0.1.0`.
+  (`version.txt` = that sha). The online server is redeployed too when production does not run that commit's server code (`-f server=auto`, the default; `force` always, `skip` never — safe only when nothing under `online/` or `src/core/deploy.js` changed since the live server's sha, and no core or translation file either: otherwise the site would run ahead of the server, and the `deploy-site` guard stops it). The oldest release tag it can deploy is `v1.0.0` (Rollback targets, below).
 - Release runs share one concurrency group that keeps only one pending run: a push to `master` while the rollback run waits
   replaces it. Check that the rollback run really starts (`gh run list --workflow release.yml --limit 3`), and push nothing to
   `master` until it has finished.
@@ -110,8 +110,7 @@ bump **only** for a strictly additive, optional change that both ends tolerate (
 **`PROTOCOL` and the grace.** `CFG.ONLINE.PROTOCOL` is part of the probe, so a `PROTOCOL` bump is always a `COMPAT` bump as well. The 30-day grace of `acceptedProtocol` (the previous protocol keeps working) no longer protects old
 clients across it: their hello carries the old `COMPAT.version` and gets `updateRequired`. The grace only keeps the protocol gate itself open; it is not the tool for a change of the wire format.
 
-**Rollback targets.** The oldest ref `release.yml` can deploy is the **SPEC-014 merge (tag `v0.1.0`)**: an older one has no site Worker, no production environment and none of the scripts, and the first step of **Online play (SPEC-059):** a tag from before the SPEC-059 merge ships `/ws` server addresses, so no online room can be created on it, and its live smoke has no room step; the oldest target with working online play is the first tag after the SPEC-059 merge (the v1.0.0 release).
-`resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
+**Rollback targets.** The oldest release tag is **`v1.0.0`**: no tag was made before it (the planned `v0.1.0` never was). It is also the first release with working online play (SPEC-059: older commits ship `/ws` server addresses, so no room can be created on them). `release.yml` can still deploy any commit from the SPEC-014 merge on by its sha; an older one has no site Worker, no production environment and none of the scripts, and the first step of `resolve` fails with a message that says so. Durable Object **migrations are append-only** (`tests/fixtures/do-migrations.json`, a test compares the three environments with it): a rollback to a commit with the
 same migrations just redeploys; a migration is never edited, renamed or removed.
 
 **When production was deployed but the smoke or the site job failed.** The server is live and the site is the old one (the guard keeps a new site from following a missing server). Look at the failed step; then either
