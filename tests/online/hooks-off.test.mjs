@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { CFG } from "../../src/core/config.js";
 import path from "node:path";
 import { ONLINE, connect, join, post, sleep, startServer } from "./harness.mjs";
 
@@ -12,8 +13,8 @@ test("wrangler.toml declares no TEST_ var and no DEV: the hooks and the dev mode
   assert.match(readFileSync(path.join(ONLINE, "package.json"), "utf8"), /"dev": "wrangler dev --local --port 8787 --var DEV:1"/);
 });
 
-test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, the TEST_ timings are ignored", async () => {
-  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50" } });
+test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, the TEST_ timings and TEST_MSG_RATE are ignored", async () => {
+  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_MSG_RATE: "100000" } });
   try {
     // ?_ip is ignored: six rooms from "different" fake addresses are one address and the sixth is over the limit (5 a minute)
     const codes = [], keys = [];
@@ -37,7 +38,8 @@ test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split 
     await sleep(2500);
     const back = await join(server, codes[1], { hello: { token } });
     assert.equal(back.welcome.slot, 0, "REJOIN_TIME is the shipped 60 s");
-    back.c.close();
+    for (let i = 0; i < CFG.ONLINE.MAX_MSG_RATE * 2; i++) back.c.send({ type: "ping", t: i });   // TEST_MSG_RATE is ignored: the shipped rate still closes the socket
+    assert.deepEqual(await back.c.closed, { code: 1008, reason: "rate" });
   } finally { await server.stop(); }
 });
 

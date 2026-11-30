@@ -44,7 +44,7 @@ class Client {
       ws.onerror = () => reject(new Error("socket error"));
       ws.onmessage = e => { this.stats.received++; this.stats.bytes += String(e.data).length; this.onMessage(JSON.parse(e.data), String(e.data).length, resolve); };
       // a close before the welcome (updateRequired, a refusal) settles the join too: without it the run waited for nothing and Node exited silently (SPEC-014 smoke)
-      ws.onclose = () => { if (!this.done) { this.stats.errors.push(`room ${this.room} client ${this.index}: closed`); this.stop(); } reject(new Error("closed before the welcome")); };
+      ws.onclose = e => { if (!this.done) { this.stats.errors.push(`room ${this.room} client ${this.index}: closed${e.code ? ` ${e.code} ${e.reason}` : ""}`); this.stop(); } reject(new Error("closed before the welcome")); };
     });
   }
   send(m) { if (this.ws && this.ws.readyState === 1) { this.ws.send(JSON.stringify(m)); this.stats.sent++; } }
