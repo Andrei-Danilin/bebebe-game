@@ -1,0 +1,5 @@
+# SPEC-053: the one direct requirement of the weekly Semgrep job (.github/workflows/security.yml). The job installs security/semgrep-requirements.txt (every package WITH its SHA-256, pip --require-hashes),
+# never this file. To change the version (the monthly pass, docs/process/maintenance.md "Semgrep"): edit the line below, then regenerate, review the diff and run the job on a SPEC-* branch:
+#   uv pip compile security/semgrep-requirements.in --generate-hashes --python-platform x86_64-manylinux_2_34 --python-version 3.12 --no-header --no-annotate -o security/semgrep-requirements.txt
+# (Python 3.12 = the version setup-python gives the job; manylinux_2_34 = what Semgrep's Linux wheel asks of the runner.)
+semgrep==1.185.0

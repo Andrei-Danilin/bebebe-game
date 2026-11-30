@@ -163,7 +163,7 @@ jobs:
       - run: npm run test:stall --if-present
 
   # SPEC-053 AC 1 / 2: the two per-push security checks, a few seconds each, no npm ci (npm audit reads the lock files). (1) gitleaks (the official release binary, pinned and verified by its published SHA-256: scripts/install-gitleaks.sh) over the commits
-  # THIS push brings (scripts/gitleaks-range.js), config .gitleaks.toml; findings are printed redacted, never in full (CLAUDE.md hard rule 9). (2) npm audit of / and online/ (scripts/audit.js): a high or critical advisory fails, unless
+  # of the whole pushed branch that master does not have (scripts/gitleaks-range.js: origin/master..<pushed sha>, with -m for merge commits; not before..after, because a superseded run is cancelled and its commits would never be scanned), config .gitleaks.toml; findings are printed redacted, never in full (CLAUDE.md hard rule 9). (2) npm audit of / and online/ (scripts/audit.js): a high or critical advisory fails, unless
   # security/audit-ignore.json accepts it with a reason and an expiry of at most 90 days. Not run when called from release.yml (github.workflow is the caller's name there): a new advisory must never block a rollback or a revert, and the
   # commit was scanned on its branch; the weekly security.yml (OSV, Semgrep, full history) reports what appears later. Part of the quick set (SPEC-058): runs on every push.
   security:
@@ -172,9 +172,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # fetch-depth 0 = every branch and its history, so origin/master is there for the range; persist-credentials false = no token left in .git for the steps below (nothing here pushes or fetches again)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
