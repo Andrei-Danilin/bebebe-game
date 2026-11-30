@@ -6,7 +6,7 @@ const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + fail
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { openGame, storedSave } = require("./helpers");
+const { openGame, storedSave, fnv, codeOf } = require("./helpers");
 const { makeServer, startServer } = require("../scripts/serve");
 const { buildSite } = require("../scripts/site");
 const { farewellInputs, pageHtml } = require("../scripts/farewell");
@@ -29,9 +29,6 @@ test.afterAll(async () => {
 });
 
 // ---------- helpers ----------
-// the parents' code as save.js writes it (FNV-1a over the JSON text, base64url of its UTF-8 bytes), made here independently of the farewell page
-const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
-const codeOf = obj => { const json = typeof obj === "string" ? obj : JSON.stringify(obj); return `BB1.${Buffer.from(json, "utf8").toString("base64url")}.${fnv(json)}`; };
 // a played game: a default save of the game with stars, coins, wardrobe items, a worn hat, a name and Spanish
 const FIRST = { stars: { 1: 3, 2: 3, 3: 2 }, unlocked: 4, coins: 777, hat: "crown", name: "Mila", lang: "es" };
 async function playedSave(browser, over = {}) {

@@ -10,7 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, reloadGame, storedSave, softly } = require("./helpers");
+const { openGame, reloadGame, storedSave, putOldSave, softly, codeOf, HTTP_BASE, READY_MS } = require("./helpers");
 
 const SAVES_DIR = path.join(__dirname, "fixtures", "saves");
 const fixture = n => JSON.parse(fs.readFileSync(path.join(SAVES_DIR, n + ".json"), "utf8"));
@@ -401,5 +401,170 @@ test("writes reach an async backend in call order", async ({ page }) => {
     return window.__setLog;
   });
   expect(log).toEqual([11, 22, 33, 44]);
+  expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-066: a hostile or damaged save never stops the game; newer data survives a rollback ----------
+// the four keys that name something an object has already (a text, not an object literal: JSON.parse makes `__proto__` an own key)
+const PROTO = ["constructor", "__proto__", "toString", "hasOwnProperty"];
+const protoKeys = v => PROTO.map(k => `"${k}":${v}`).join(",");
+const OBJ = '{"a":1}';
+const PROTO_SAVE = `{"version":1,${protoKeys(OBJ)},"progress":{"coins":7,${protoKeys(OBJ)},"worlds":{"park":{"unlocked":2,${protoKeys(OBJ)}},${protoKeys(OBJ)}},`
+  + `"owned":{"hats":["crown"],${protoKeys('["x"]')}},"upgrades":{${protoKeys("2")}},"seen":{"intro":true,${protoKeys("true")}},"inv":{"kisses":3,${protoKeys("1")}}},`
+  + `"outfits":{"p1":{"hat":"crown",${protoKeys("1")}},${protoKeys("1")}},"names":{"p1":"Mila",${protoKeys('"x"')}}}`;
+const PROTO_PATHS = [[], ["progress"], ["progress", "worlds"], ["progress", "worlds", "park"], ["progress", "owned"], ["progress", "upgrades"], ["progress", "seen"], ["progress", "inv"], ["outfits"], ["outfits", "p1"], ["names"]];
+const at = (o, p) => p.reduce((x, k) => x[k], o);
+const ownValue = (o, k) => JSON.stringify(Object.getOwnPropertyDescriptor(o, k)?.value);
+const deep = n => "[".repeat(n) + "]".repeat(n);
+// a coin more, written at once; the stored text comes back as text (Playwright's serializer would drop an own __proto__)
+const writeOne = page => page.evaluate(() => { window.__bb.progress.coins += 1; window.__bb.save.queue(); window.__bb.save.flush(); return localStorage.getItem("bebebe-save"); });
+// a one-shot fault in the loader: the next write of <html lang> throws (every useSave ends in it) — the tests' own hook, nothing in src/
+const faultOnce = () => { const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "lang"); let armed = true; Object.defineProperty(HTMLElement.prototype, "lang", { ...d, set(v) { if (armed) { armed = false; throw new Error("test fault"); } d.set.call(this, v); } }); };
+
+test("a stored save with prototype-named keys loads and is written back", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await putStorage(page, { "bebebe-save": PROTO_SAVE });
+  await reloadGame(page);
+  expect(await page.evaluate(() => window.__bb.progress.coins), "the save is loaded").toBe(7);
+  const stored = JSON.parse(await writeOne(page)), orig = JSON.parse(PROTO_SAVE), soft = softly();
+  for (const p of PROTO_PATHS) for (const k of PROTO) {
+    const where = [...p, k].join(".");
+    soft(Object.hasOwn(at(stored, p), k), `${where}: an own key of the stored save`).toBe(true);
+    soft(ownValue(at(stored, p), k), `${where}: unchanged`).toBe(ownValue(at(orig, p), k));
+  }
+  soft.done();
+  expect(await page.evaluate(() => [Object.keys(Object.prototype), ({}).a, Object.getPrototypeOf(window.__bb.progress.owned) === Object.prototype])).toEqual([[], undefined, true]);
+  expect(errors).toEqual([]);
+});
+
+// the three doors of an import
+const DOORS = {
+  importSave: page => page.evaluate(async t => { (await import("./src/client/save.js")).importSave(JSON.parse(t)); }, PROTO_SAVE),
+  "the parents' code": page => page.evaluate(async c => { const s = await import("./src/client/save.js"), r = s.readCode(c); if (!r.ok) throw new Error(r.error); s.importSave(r.save); }, codeOf(PROTO_SAVE)),
+  "#move= link": async page => { await page.goto(HTTP_BASE + "index.html?sim=1#move=" + codeOf(PROTO_SAVE)); await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS }); }
+};
+for (const [door, open] of Object.entries(DOORS)) {
+  test(`an imported hostile save does not switch saving off (${door})`, async ({ page }) => {
+    const errors = await openGame(page, { sim: true });
+    await open(page);
+    expect(await page.evaluate(() => [window.__bb.progress.coins, window.__bb.save.info.noSave, window.__bb.save.info.notes]), "imported, the normal note").toEqual([7, false, []]);
+    expect(JSON.parse(await writeOne(page)).progress.coins, "a coin change is written").toBe(8);
+    expect(errors).toEqual([]);
+  });
+}
+test("an import that throws half way does not switch saving off", async ({ page }) => {
+  await openGame(page, { sim: true });
+  const threw = await page.evaluate(async fault => {
+    (0, eval)(`(${fault})()`);
+    const { importSave } = await import("./src/client/save.js");
+    try { importSave({ version: 1, progress: { coins: 5 } }); return false; } catch (e) { return true; }
+  }, faultOnce.toString());
+  expect(threw, "the fault reached the import").toBe(true);
+  expect(JSON.parse(await writeOne(page)).progress.coins, "a coin change is still written").toBeGreaterThan(0);
+});
+
+test("a save that makes the loader throw is recovered", async ({ page }) => {
+  await openGame(page, { sim: true });
+  await page.addInitScript(`if (localStorage.getItem("bb-test-fault")) { localStorage.removeItem("bb-test-fault"); (${faultOnce})(); }`);
+  const cases = [["a valid backup", { "bebebe-save-backup": copy(goodSave(31)) }, 31, "saveRecovered", "backup"], ["nothing else", {}, 0, "freshStart", "fresh"]];
+  const soft = softly();
+  for (const [name, more, coins, note, from] of cases) {
+    await putStorage(page, { "bebebe-save": goodSave(77), "bb-test-fault": "1", ...more });
+    await reloadGame(page);
+    const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, info: window.__bb.save.info, broken: localStorage.getItem("bebebe-save-broken") }));
+    soft([r.coins, r.info.notes, r.info.recovered], `${name}: coins, note, from`).toEqual([coins, [note], from]);
+    soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(goodSave(77)));
+    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
+  }
+  soft.done();
+});
+
+test("a stored language named constructor does not break the boot", async ({ page }) => {
+  await openGame(page, { sim: true });
+  const soft = softly();
+  for (const lang of ["constructor", "__proto__"]) {
+    const doors = [["the save's lang", () => putStorage(page, { "bebebe-save": `{"version":1,"progress":{},"lang":"${lang}"}` })], ["the old bebebe-lang", () => putOldSave(page, { "bebebe-lang": lang })]];
+    for (const [door, put] of doors) {
+      // a module that does not load: the boot script (first in the page) still shows its error card
+      await put();
+      await page.route(/src\/client\/main\.js/, r => r.abort());
+      await page.reload();
+      await page.waitForSelector("#start-failed", { timeout: 30_000 }).catch(() => {});
+      soft(await page.evaluate(() => document.getElementById("start-failed")?.textContent ?? null), `${door} = ${lang}: the boot error card`).toBe("Something went wrong while starting the game");
+      await page.unroute(/src\/client\/main\.js/);
+      await put();
+      await reloadGame(page);
+      soft(await page.evaluate(() => [window.__bbBoot?.lang, window.__bb.lang]), `${door} = ${lang}: the boot script and the game start in English`).toEqual(["en", "en"]);
+    }
+  }
+  soft.done();
+});
+
+test("an unknown field deeper than the limit is dropped, the rest stays", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const limit = await page.evaluate(() => window.__bb.CFG.SAVE_HELD_DEPTH);
+  expect(limit).toBe(32);
+  const text = `{"version":1,"progress":{"coins":7,"deepP":${deep(6000)},"okP":${deep(limit)}},"deepTop":${deep(6000)},"okTop":${deep(limit)},"overTop":${deep(limit + 1)},"names":{"p1":"Mila","deepN":${deep(6000)}},"lang":"en"}`;
+  const doors = [["stored", async () => { await putStorage(page, { "bebebe-save": text }); await reloadGame(page); }],
+    ["imported", async () => { await putStorage(page, {}); await reloadGame(page); await page.evaluate(async t => { (await import("./src/client/save.js")).importSave(JSON.parse(t)); }, text); }]];
+  const soft = softly();
+  for (const [door, load] of doors) {
+    await load();
+    const s = JSON.parse(await writeOne(page));
+    soft([s.progress.coins, s.names.p1], `${door}: the rest of the save`).toEqual([8, "Mila"]);
+    soft([s.deepTop, s.progress.deepP, s.names.deepN, s.overTop], `${door}: values deeper than the limit are gone`).toEqual([undefined, undefined, undefined, undefined]);
+    soft([JSON.stringify(s.okTop), JSON.stringify(s.progress.okP)], `${door}: values at the limit are kept`).toEqual([deep(limit), deep(limit)]);
+  }
+  soft.done();
+  expect(errors).toEqual([]);
+});
+
+test("a value that cannot be written shows the note once and the game goes on", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const r = await page.evaluate(() => {
+    const b = window.__bb, loop = {};
+    loop.self = loop;
+    b.progress.loop = loop;
+    b.save.queue(); b.save.queue(); b.save.flush();
+    const bad = { noSave: b.save.info.noSave, notes: [...b.save.info.notes] };
+    delete b.progress.loop; b.progress.coins = 41; b.save.queue(); b.save.flush();
+    return { bad, coins: JSON.parse(localStorage.getItem("bebebe-save")).progress.coins };
+  });
+  expect(r.bad, "the one-time note").toEqual({ noSave: true, notes: ["noSave"] });
+  expect(r.coins, "the next change is written again").toBe(41);
+  expect(errors).toEqual([]);
+});
+
+test("a same-version save with extra names and outfit keys survives a write", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const orig = fixture("rollback-same-version").keys["bebebe-save"];
+  await putStorage(page, fixture("rollback-same-version").keys);
+  await reloadGame(page);
+  const s = JSON.parse(await writeOne(page));
+  expect(s.names, "names: the extra key and the two extra bots").toEqual(orig.names);
+  expect(s.outfits, "outfits: the extra keys of the root and of each player").toEqual(orig.outfits);
+  await page.evaluate(() => window.__bb.setName("bot1", "Zoe"));                 // a name typed meanwhile changes only its own place
+  expect((await storedSave(page)).names).toEqual({ ...orig.names, bots: ["Zoe", ...orig.names.bots.slice(1)] });
+  expect(errors).toEqual([]);
+});
+
+test("levels 21-25 of a same-version save survive a write", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const orig = fixture("rollback-same-version").keys["bebebe-save"].progress.worlds.park;
+  await putStorage(page, fixture("rollback-same-version").keys);
+  await reloadGame(page);
+  expect(await page.evaluate(() => window.__bb.progress.worlds.park.unlocked), "this build plays up to its own last level").toBe(20);
+  expect(JSON.parse(await writeOne(page)).progress.worlds.park).toEqual(orig);
+  expect(errors).toEqual([]);
+});
+
+test("an unknown last world is written back", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await putStorage(page, fixture("future-version").keys);
+  await reloadGame(page);
+  expect(await page.evaluate(() => window.__bb.progress.lastWorld), "this build opens on the Park").toBe("park");
+  expect(JSON.parse(await writeOne(page)).progress.lastWorld, "this build did not change it: written back").toBe("moon");
+  await winLevel(page, "field", 1);
+  expect((await storedSave(page)).progress.lastWorld, "a world played here is the new last world").toBe("field");
   expect(errors).toEqual([]);
 });

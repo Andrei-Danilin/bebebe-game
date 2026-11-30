@@ -1,0 +1,29 @@
+{
+  "about": "SPEC-066 AC 7 / 8: a save of THIS version (version 1) written by a slightly newer build of the same version: unknown inner keys of names (nick) and outfits (stage, and cape / shoes inside a player's outfit), two bot names beyond the four this build has, and the Park's levels 21-25 (unlocked 25, stars and won past this build's last level). A rollback to this build and forward again loses none of it: it is written back unchanged.",
+  "keys": {
+    "bebebe-save": {
+      "version": 1,
+      "progress": {
+        "worlds": {
+          "park": { "unlocked": 25, "stars": { "1": 3, "2": 1, "21": 2, "25": 3 }, "won": { "1": true, "2": true, "21": true, "25": true } }
+        },
+        "lastWorld": "park",
+        "coins": 120,
+        "inv": { "mittens": 0, "mega": 0, "kisses": 1, "rescues": 0 },
+        "equip": ["none", "none"],
+        "owned": { "hats": ["crown"], "jackets": [], "pants": [], "big": [] },
+        "upgrades": { "fastFeet": 0, "longItems": 0, "quickHelp": 0 },
+        "seen": { "intro": true, "tutorial": true }
+      },
+      "outfits": {
+        "p1": { "hair": "pink", "hat": "crown", "jacket": "hoodie", "pants": "jeans", "cape": "red" },
+        "p2": { "hair": "black", "hat": "crown", "jacket": "tshirt", "pants": "shorts", "shoes": "boots" },
+        "big": "dad",
+        "stage": "spring"
+      },
+      "names": { "p1": "Mila", "p2": "", "big": "", "bots": ["Ana", "", "", "", "Bo", "Cy"], "nick": "Mi" },
+      "lang": "en",
+      "migrated": { "bebebe-progress": null, "bebebe-outfits": null, "bebebe-names": null, "bebebe-lang": null }
+    }
+  }
+}

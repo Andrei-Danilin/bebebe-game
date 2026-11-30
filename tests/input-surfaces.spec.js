@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, step, READY_MS, ROOT } = require("./helpers");
+const { openGame, reloadGame, step, codeOf, READY_MS, ROOT } = require("./helpers");
 
 // ---------- 1. the URL parameters ----------
 // every read of a query parameter of src/ (`new URLSearchParams(…).get("x")`, `url.searchParams.has("x")`, or a variable that holds either) and what it can do. A new parameter has to be added here (the test below fails) with a decision.
@@ -89,8 +89,6 @@ test("?server= can only name a configured server; ?room= is the invitation link:
 });
 
 // ---------- 2. #move= with hostile data ----------
-const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
-const codeOf = json => `BB1.${Buffer.from(json, "utf8").toString("base64url")}.${fnv(json)}`;   // a VALID checksum: the checksum is FNV, anyone can make it
 const deep = n => "[".repeat(n) + "]".repeat(n);
 const PROTO_KEYS = ["polluted1", "polluted2", "polluted3", "polluted4", "polluted5", "polluted6", "polluted7", "polluted8", "polluted9", "polluted10", "polluted11", "polluted12"];
 const polluter = n => `{"polluted${n}":"yes"}`;
@@ -157,21 +155,17 @@ test("summaryOf and loadProgress of every hostile moved save return finite numbe
   for (const [k, v] of Object.entries(results)) expect(v, k).toEqual([true, true, true]);
 });
 
-// ---------- the one defect these checks found in the loaders (review 6.3; SPEC-066 fixes it) ----------
-// `progress.owned.constructor` as an ARRAY: `OWN_LISTS["constructor"]` finds Object, an inherited function, and `.some` on it throws (save.js holdProgress). As an object it does not throw
-// (it is in MOVES above). Three doors: the stored save, a #move= link, the parents' code. Each test is `test.fail`: it passes while the loader throws and FAILS on the day SPEC-066 fixes it, which
-// is the signal to delete the `test.fail` line (SPEC-066 AC 1 and 2 are these three).
+// ---------- the one defect these checks found in the loaders (review 6.3; fixed by SPEC-066) ----------
+// `progress.owned.constructor` as an ARRAY: `OWN_LISTS["constructor"]` found Object, an inherited function, and `.some` on it threw (save.js holdProgress). Three doors: the stored save, a #move= link, the parents' code.
 const OWNED_ARRAY = '{"version":1,"progress":{"coins":3,"owned":{"constructor":["x"]}}}';
-test("a stored save with owned.constructor as an array loads (KNOWN BUG until SPEC-066: loadSave throws and the game does not start)", async ({ page }) => {
-  test.fail(true, "SPEC-066 (review 6.3): remove this line when the loader is fixed");
+test("a stored save with owned.constructor as an array loads", async ({ page }) => {
   await openGame(page, { sim: true });
   await putStorage(page, { "bebebe-save": OWNED_ARRAY });
   await page.reload();
   await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
   expect(await page.evaluate(() => window.__bb.progress.coins), "the save is loaded").toBe(3);
 });
-test("a #move= link with owned.constructor as an array imports (KNOWN BUG until SPEC-066: the import throws half way)", async ({ browser }) => {
-  test.fail(true, "SPEC-066 (review 6.3): remove this line when the loader is fixed");
+test("a #move= link with owned.constructor as an array imports", async ({ browser }) => {
   const ctx = await browser.newContext(), page = await ctx.newPage();
   try {
     const errors = await openGame(page, { query: "?sim=1#move=" + codeOf(OWNED_ARRAY) });
@@ -180,8 +174,7 @@ test("a #move= link with owned.constructor as an array imports (KNOWN BUG until 
     expect(await page.evaluate(() => window.__bb.save.info.noSave), "saving still works").toBe(false);
   } finally { await ctx.close(); }
 });
-test("the parents' code with owned.constructor as an array imports (KNOWN BUG until SPEC-066: importSave throws and leaves saving off)", async ({ page }) => {
-  test.fail(true, "SPEC-066 (review 6.3): remove this line when the loader is fixed");
+test("the parents' code with owned.constructor as an array imports", async ({ page }) => {
   await openGame(page, { sim: true });
   const r = await page.evaluate(async code => {
     const { readCode, importSave } = await import("./src/client/save.js");
