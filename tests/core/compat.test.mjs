@@ -23,8 +23,11 @@ const probeMs = Date.now() - t0;
 test("the probe hash is COMPAT.probe: the shared online game did not change without a bump", () => {
   const hash = probeTool.probeHash(probe);
   assert.equal(hash, COMPAT.probe,
-    `The shared online game changed (levels, movement, snapshot or vocabulary). Older games can no longer play online with this one. If that is intended: bump COMPAT.version, set COMPAT.probe to ${hash}, ` +
-    `and add a CHANGELOG line "Online: older versions must update". If not: find which part of the probe changed (\`node scripts/compat-probe.js --diff <old.json>\`).`);
+    `The shared online game changed (levels, movement, snapshot, vocabulary or result). Older games can no longer play online with this one, or this one with an older Room. ` +
+    `If an older client on the newer Room (or a newer client on the older Room) would draw, walk, settle coins or read a result differently, or would send or receive a message or field the other side rejects: ` +
+    `bump COMPAT.version, set COMPAT.probe to ${hash}, and add a CHANGELOG line "Online: older versions must update". ` +
+    `If the change is strictly additive and optional (a new optional field the other side ignores): set COMPAT.probe to ${hash} without a bump, and say why in the commit message. ` +
+    `If it is not intended: find which part of the probe changed (\`node scripts/compat-probe.js --diff <old.json>\`).`);
 });
 
 test("COMPAT is a small whole version and a 10-character hash", () => {
@@ -34,7 +37,7 @@ test("COMPAT is a small whole version and a 10-character hash", () => {
 });
 
 test("the probe holds every level of every world, the movement script, the snapshot codec, the vocabulary and the protocol — and is deterministic", async () => {
-  assert.deepEqual(Object.keys(probe), ["levels", "movement", "snapshot", "vocabulary", "protocol"]);
+  assert.deepEqual(Object.keys(probe), ["levels", "movement", "snapshot", "vocabulary", "results", "protocol"]);
   assert.equal(Object.keys(probe.levels).length, WORLDS.length * levelsPerWorld(), "main and bonus worlds, every level");
   assert.ok(probe.levels["beach:20"] && probe.levels["winter:1"] && probe.levels["park:1"]);
   assert.ok(Object.keys(probe.movement).some(k => k.startsWith("open/")) && Object.keys(probe.movement).some(k => k.startsWith("wall/")), "an open layout and a wall");
@@ -68,6 +71,30 @@ test("levelSignature: the same level is the same signature whoever builds it (se
   const k = createGame({ world: "park", n: 3, seed: 1 });
   k.moveGrid[10] ^= 1;
   assert.notEqual(levelSignature(k), before, "the movement grid is part of it");
+});
+
+test("the probe holds the result vocabulary: every line reason and the key tree of each result (SPEC-060 review, AC 1)", () => {
+  const r = probe.results;
+  for (const reason of ["onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare", "hugs", "rain"]) assert.ok(r.reasons.includes(reason), `the result reason ${reason}`);
+  assert.deepEqual(Object.keys(r.won), ["owner", "friend", "friendNoHugs", "bot", "bot2"]);
+  assert.deepEqual(Object.keys(r.won.owner.coins), ["bonus", "hugs", "level", "rain", "toFriends", "total"], "the owner's coins, with the rain");
+  assert.ok(r.won.owner.reward.parts[0].reason && r.won.owner.lines[0].reason, "line and part shapes");
+  assert.ok(r.lost.win && r.lost.mine && r.ownerInfo.split, "a lost result and the owner info are there");
+  // keys only: no value is in it (a number, a text, a slot would vary)
+  assert.equal(JSON.stringify(r).match(/"[0-9]+(\.[0-9]+)?"/g), null, "no numbers recorded");
+  assert.equal(r.won.owner.slot, "*");
+});
+
+test("the probe holds the field tree of an all-fields example of EVERY client message type, and a type without an example fails the probe", async () => {
+  const P = await import("../../online/src/protocol.js");
+  const m = probe.vocabulary.messages;
+  assert.deepEqual(Object.keys(m.fields), [...P.CLIENT_TYPES].sort(), "one entry per type");
+  assert.deepEqual(Object.keys(m.fields.hello), ["clientVersion", "compat", "core", "entitlement", "netdebug", "ownerKey", "platform", "protocol", "token"]);
+  assert.deepEqual(Object.keys(m.fields.ping), ["rtt", "t"]);
+  assert.ok(m.fields.setProgress.worlds.park.reason && m.fields.setGear.upgrades && m.fields.setLook.look.hat, "nested fields are in the tree");
+  // a new type in CLIENT_TYPES without an EXAMPLES entry cannot be skipped: the probe throws
+  await assert.rejects(probeTool.messagesSection([...P.CLIENT_TYPES, "newKind"]), /must list exactly the CLIENT_TYPES.*missing: newKind/);
+  await assert.rejects(probeTool.messagesSection(P.CLIENT_TYPES.filter(t => t !== "ping")), /unknown: ping/);
 });
 
 test("diffProbes names the section and the entry that changed; the --diff command prints them and exits 1 (0 when nothing changed)", () => {

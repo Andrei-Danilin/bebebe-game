@@ -2,13 +2,19 @@
 // (the client walks its own hero with movePlayer), the snapshot codec and the vocabulary of what it can draw. Everything else the client only shows, so a release that changes only
 // the Room's rules, numbers or texts must not lock older clients out of online play (CORE_BUILD, the hash of the whole core, did).
 //   COMPAT.version — a small whole number the hello carries; the Room accepts exactly its own (online/src/room.js). Bumped by hand, on purpose, when the shared game changes.
-//   COMPAT.probe   — the hash of the probe `scripts/compat-probe.js` builds from what both ends share (levels, movement, snapshot codec, vocabulary, protocol). tests/core/compat.test.mjs fails
+//   COMPAT.probe   — the hash of the probe `scripts/compat-probe.js` builds from what both ends share (levels, movement, snapshot codec, vocabulary, result lines and fields, protocol). tests/core/compat.test.mjs fails
 //                    when the probe moves and this value does not: that is the moment to decide "intended: bump the version" or "not intended: find what changed".
 //   levelSignature(game) — a short fingerprint of ONE built level's static map: the Room sends its own in the roomState of a running level and the client compares its own
 //                    (online/play.js): a missed dependency fails safe, per level, instead of drawing the wrong walls. Pure: reads the game it is given. Core module.
 
-/** SPEC-060 AC 2: bump `version` and set `probe` to the new hash (`node scripts/compat-probe.js --write`) when the shared online game changed on purpose, with a CHANGELOG line "Online: older versions must update". */
-export const COMPAT = Object.freeze({ version: 1, probe: "a68ff2715b" });
+/**
+ * SPEC-060 AC 2. When the probe test fails (`node scripts/compat-probe.js --diff <old.json>` says what moved):
+ *  - BUMP `version` (and set `probe` to the new hash, `--write`; CHANGELOG line "Online: older versions must update") when an older client on the newer Room, or a newer client on the older Room,
+ *    would draw, walk, settle coins or read a result differently, or would send or receive a message or field the other side rejects or drops while relying on it. That includes changing or
+ *    removing a field of any server→client message (result, roomState, snapshot, welcome) and adding a result line reason. A CFG.ONLINE.PROTOCOL bump is always a bump (it is in the probe).
+ *  - set only `probe`, NO bump, when the change is strictly additive and optional, so both ends tolerate it (a new optional field the other side ignores); say why in the commit message.
+ */
+export const COMPAT = Object.freeze({ version: 1, probe: "293e088d96" });
 
 // a 53-bit string hash (cyrb53): enough to tell two levels apart, no crypto API (the Room and the browser both run this)
 function hash53(text) {

@@ -8,7 +8,9 @@
 //   movement    movePlayer on a fixed input script, in an open layout and against a wall and a tree, for each speed-changing upgrade and gear: positions to a tenth
 //   snapshot    encodeSnapshot / encodeTrick of a fixed state with every field set, and the list of fields each decoder reads
 //   vocabulary  item kinds, trick kinds, the effect events the core can emit (sfx names, pop keys, burst and hint kinds…), the economy events, and the I18N key paths a pop names (keys, never texts);
-//               the data fields of the shared pickup effects (`pk`) and the client messages of online/src/protocol.js (types, owner-only, the fields of hello and ping)
+//               the data fields of the shared pickup effects (`pk`) and the client messages of online/src/protocol.js (every type, owner-only ones, the field tree of an all-fields example of EACH type)
+//   results     the online result message (online/src/sim.js resultsOf) on a fixed won game with an owner, two friends, a bot and coin rain, and on a lost one: the set of line reasons (`lines[].reason`,
+//               `reward.parts[].reason`) and the key tree of each result (keys only: values vary) — the client reads them (flow.js ONLINE_LINES, ui/win.js RW_TEXT)
 //   protocol    CFG.ONLINE.PROTOCOL
 // NOT in it: texts, prices, rewards, the Big One's and the bots' decisions, the timings only the Room uses. When unsure whether something is shared, it is in; the per-level check (levelSignature in
 // the roomState) catches what the probe misses, but only after a kid has entered a level.
@@ -192,20 +194,76 @@ function effectFields(core) {
   for (const [type, data] of producedEffects(core)) out[type] = [...new Set([...(out[type] ?? []), ...Object.keys(data)])].sort();
   return out;
 }
-// SPEC-062 / SPEC-063: the messages a client may send (online/src/protocol.js is pure and reads only the core): the types, the owner-only ones, and the fields a hello and a ping carry.
-// The Room's own reply fields (the snapshot's ackSeq and q, the roomState's step and sig) are not derived from code: they are additive, and the Room's and the client's tests hold them
-async function messagesSection() {
+// SPEC-062 / SPEC-063 / SPEC-060 review: the messages a client may send (online/src/protocol.js is pure and reads only the core): the types, the owner-only ones, and the field tree of an
+// all-fields example of EACH type, parsed by the Room's own normaliser. EVERY type of CLIENT_TYPES must have an example (a new type fails here until it gets one) and the example must be accepted.
+// The Room's own replies (welcome, roomState, pong, errors) are built inline in room.js, not by a pure function, so their fields are not derived from code: the snapshot and the result are in their
+// own sections, the rest is additive and the Room's and the client's tests hold it (docs/architecture.md "Online compatibility").
+const EXAMPLES = {
+  hello: P => ({ protocol: P.PROTOCOL, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "0123456789", compat: 1, token: "A".repeat(32), ownerKey: "B".repeat(32), netdebug: true }),
+  setLook: () => ({ look: { hair: 0, hat: 0, jacket: 0, pants: 0 } }), setName: () => ({ adj: 0, animal: 0 }),
+  setGear: () => ({ glove: "none", gloveCharges: 1, kisses: 1, kits: 1, upgrades: {} }),
+  setProgress: () => ({ worlds: { park: { open: true, reason: "start", unlocked: 1, won: 0, stars: "" } } }), setLevel: () => ({ world: "park", n: 1 }), setShare: () => ({ pct: 50 }),
+  setStep: () => ({ step: "choosing" }), lock: () => ({ on: true }), remove: () => ({ slot: 0 }), start: () => ({}),
+  input: () => ({ seq: 1, mx: 0.5, my: 0.5, kiss: true, kit: true, tiptoe: true }), netdebug: () => ({ on: true }), leave: () => ({}), mismatch: () => ({}), ping: () => ({ t: 1, rtt: 2 })
+};
+async function messagesSection(types) {   // `types`: the list to check (a test names a type that has no example); default the real CLIENT_TYPES
   const P = await load("online/src/protocol.js");
-  const fields = msg => { const r = P.parseClientMessage(JSON.stringify(msg)); return r.ok ? Object.keys(r.msg).filter(k => k !== "type").sort() : ["REFUSED"]; };
-  const hello = { type: "hello", protocol: P.PROTOCOL, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "0123456789", compat: 1, token: "A".repeat(32), ownerKey: "B".repeat(32), netdebug: true };
-  return { client: [...P.CLIENT_TYPES].sort(), owner: [...P.OWNER_TYPES].sort(), hello: fields(hello), ping: fields({ type: "ping", t: 1, rtt: 2 }), netdebug: fields({ type: "netdebug", on: true }) };
+  types ??= P.CLIENT_TYPES;
+  const missing = [...types].filter(t => !EXAMPLES[t]), extra = Object.keys(EXAMPLES).filter(t => !types.includes(t));
+  if (missing.length || extra.length) throw new Error(`compat probe: EXAMPLES in scripts/compat-probe.js must list exactly the CLIENT_TYPES of online/src/protocol.js (missing: ${missing.join(", ") || "-"}; unknown: ${extra.join(", ") || "-"})`);
+  const fields = {};
+  for (const type of [...types].sort()) {
+    const r = P.parseClientMessage(JSON.stringify({ type, ...EXAMPLES[type](P) }));
+    if (!r.ok) throw new Error(`compat probe: the example of the "${type}" message is refused (${r.error}): fix EXAMPLES in scripts/compat-probe.js`);
+    const { type: _t, ...rest } = r.msg;
+    fields[type] = keyTree(rest);
+  }
+  return { client: [...types].sort(), owner: [...P.OWNER_TYPES].sort(), fields };
+}
+
+// ---------- results ----------
+// the shape of a value, keys only: objects → their sorted keys, each with its shape; an array → the union of its elements' shapes; anything else "*"
+function keyTree(v) {
+  if (Array.isArray(v)) return v.length ? [v.map(keyTree).reduce(mergeTree)] : [];
+  if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map(k => [k, keyTree(v[k])]));
+  return "*";
+}
+function mergeTree(a, b) {
+  if (Array.isArray(a) && Array.isArray(b)) return [a.length && b.length ? mergeTree(a[0], b[0]) : a[0] ?? b[0]].filter(x => x !== undefined);
+  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
+    const out = {};
+    for (const k of [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()) out[k] = k in a && k in b ? mergeTree(a[k], b[k]) : a[k] ?? b[k];
+    return out;
+  }
+  return a === "*" ? b : a;
+}
+// SPEC-060 review: what the Room's `result` message carries (online/src/sim.js resultsOf: the line reasons onlineLevel, onlineBonus, onlineToFriends, onlineShare, hugs, rain…, and every field of the
+// result) — the client words them (flow.js ONLINE_LINES, ui/win.js RW_TEXT) and reads the fields, so a changed or new one is a change of the shared game. Fixed lobby (an owner, two friends, a bot's
+// slot), a won level 20 with hugs, stars and coin rain, and a lost level: only keys and reasons are recorded, never values
+async function resultsSection() {
+  const { forceWin, makeGame, pinPlay, resultsOf } = await load("online/src/sim.js");
+  const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
+  const map = { park: { open: true, reason: "start", unlocked: 20, won: 0x7ffff, stars: "3".repeat(19) } };
+  const lobby = () => ({ world: "park", n: 20, slots: [human(0), human(1), human(2), null, null], owner: 0, map, share: 50, resultSeq: 0 });
+  const NOW = 1e12;   // every kid is here (awayUntil null): the clock is not read for the outcome
+  const won = lobby(); won.play = pinPlay(won);
+  const gw = makeGame(won, { seed: 3 });
+  forceWin(gw, { hugs: [2, 3, 0], stars: [1, 2, 0], rain: [3, 2, 0], rainNow: true });
+  const lost = lobby(), gl = makeGame(lost, { seed: 3 });
+  const W = resultsOf(gw, won, { id: 1, now: NOW }), L = resultsOf(gl, lost, { id: 1, now: NOW });
+  const reasons = new Set();
+  for (const r of [...W.results, ...L.results]) for (const l of [...(r.lines ?? []), ...(r.reward?.parts ?? [])]) reasons.add(l.reason);
+  const label = ["owner", "friend", "friendNoHugs", "bot", "bot2"];
+  return {
+    reasons: [...reasons].sort(), won: Object.fromEntries(W.results.map((r, i) => [label[i], keyTree(r)])), lost: keyTree(L.results[0]), ownerInfo: keyTree(W.owner)
+  };
 }
 
 // ---------- the probe ----------
 async function buildProbe() {
   const core = await load("src/core/index.js");
   return {
-    levels: await levelsSection(core), movement: movementSection(core), snapshot: snapshotSection(core), vocabulary: await vocabularySection(core), protocol: core.CFG.ONLINE.PROTOCOL
+    levels: await levelsSection(core), movement: movementSection(core), snapshot: snapshotSection(core), vocabulary: await vocabularySection(core), results: await resultsSection(), protocol: core.CFG.ONLINE.PROTOCOL
   };
 }
 const canonical = v => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
@@ -235,8 +293,12 @@ async function main() {
     process.exitCode = changed.length ? 1 : 0;
     return;
   }
-  if (arg.includes("--write")) { console.log(`COMPAT = { version: <the old version + 1>, probe: "${hash}" }   // src/core/compat.js, and a CHANGELOG line "Online: older versions must update"`); return; }
+  if (arg.includes("--write")) { console.log(`probe: "${hash}"   // src/core/compat.js COMPAT.probe
+` +
+    `A bump (version = the old one + 1, and a CHANGELOG line "Online: older versions must update") when an older client on the newer Room, or the other way round, would draw, walk, settle coins or read a result differently, or send/receive a message or field the other side rejects or drops.
+` +
+    `The probe alone, no bump, ONLY for a strictly additive, optional change both ends tolerate; say why in the commit message.`); return; }
   console.log(hash);
 }
-module.exports = { buildProbe, probeHash, diffProbes, canonical };
+module.exports = { buildProbe, probeHash, diffProbes, canonical, messagesSection };
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
