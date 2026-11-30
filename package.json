@@ -1,6 +1,6 @@
 {
   "name": "bebebe-atrapar",
-  "version": "1.0.0-dev",
+  "version": "1.0.0",
   "private": true,
   "license": "UNLICENSED",
   "description": "BeBeBe Atrapar — a top-down arcade game designed by kids. Tests only: the game itself needs no build.",
