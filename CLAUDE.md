@@ -5,6 +5,7 @@ A top-down 3D arcade game that Andrei makes with his kids from their scenario an
 - **Game rules (source of truth):** `docs/game-design.md` — every rule says whose decision it is ("решение детей" / "придумал Claude"). A kids' rule never changes without a spec that says so.
 - **Code map:** `docs/architecture.md` (the module table of `src/`, character states, the `window.__bb` debug object).
 - **How work is run:** `docs/process/orchestration-rules.md` + `docs/process/run-templates/RUN_S|M|L.md`.
+- **The release gate:** `docs/process/release-gate.md` (a checklist plus Andrei's Cloudflare billing steps), run **before the Google Play release and before every later release** (SPEC-056 AC 13). The pre-release review: `docs/reviews/2026-12-prerelease.md`; threat model: `docs/security/threat-model.md`.
 
 ## What is in the repo
 
