@@ -47,6 +47,22 @@ Everything the store needs besides the app itself:
 1. **Privacy policy pages:**
    - `privacy.html` on the site (served by SPEC-014's site Worker at `/privacy`), in en/es/pt/ru, plain and short, from the facts above (Appendix A + server privacy + SPEC-055), with the developer name, contact email and the date;
    - the same text in the grown-ups page's Privacy section (SPEC-025 AC 6d, `privacyTitle` / `privacyText`). The link from the app opens behind the parents' gate.
+1a. **The privacy text tells the truth, and the game has it** (Andrei, 2026-11-30, from the SPEC-057 review rows 2.12 and 6.18: the app has no privacy text, and `docs/server-privacy.md` says "we do not ask for your name" while the game has a name field).
+   - **Fix the wording first, at the source.** `docs/server-privacy.md` and the new texts say what really happens:
+     - the kids' names typed in the game stay **on this device only** and are never sent;
+     - online, a kid is shown by a name made of two words from fixed lists;
+     - the server keeps counts only: no IP, name, code or token in logs;
+     - no accounts, no ads, no analytics;
+     - the purchase is checked with Google and the token is not stored (SPEC-055);
+     - the app checks our server for game updates and sends nothing about the kid or the device (SPEC-061).
+   - **One source for all copies.** `privacyTitle` / `privacyText` in `src/i18n.js` (en, es, pt, ru) are the text. `privacy.html` is generated from them by the site build, so the page and the game cannot drift apart.
+   - **In the game:** the grown-ups page (behind the parents' gate) has a Privacy section that shows the full text in the kid's language, scrollable, with the date and the contact email, plus the link to the web page.
+   - **A facts table** in `docs/store/play-console.md`: every sentence of the text → the code or test that makes it true (e.g. "names stay on the device" → the test that no typed name is ever in a network message). The SPEC-056 AC 13 review checks the table against the code.
+   - **Tests:**
+     - the Privacy section opens only after the gate;
+     - it shows the text in all four languages and fits at 640×360;
+     - `privacy.html` equals the I18N text;
+     - no sentence of the text says "we do not ask for your name".
 2. **Terms are not needed.** If Play asks for a website, use the site's home with a link to the privacy page.
 
 ### Play Console answers (`docs/store/play-console.md`, for Andrei to copy)
