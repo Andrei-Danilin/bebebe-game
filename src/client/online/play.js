@@ -28,7 +28,7 @@ import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netsta
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, slotNameText } from "./lobby.js";
 import { bigLead, interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
-import { applyHug, applyPickups, filterEvents, predicted, resetPredicted } from "./predicted.js";
+import { applyHug, applyPickups, confirmMs, filterEvents, latestKeys, predicted, resetPredicted } from "./predicted.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
 
 // the keys of the hero (the view game's single player: WASD and the arrows; deviceInput reads l.controls first)
@@ -112,7 +112,7 @@ function onSnapshot(m) {
   play.pending = m; play.latest = m;
   const mine = "p" + (play.slot + 1), g = play.game;
   if (!g.fx) return;
-  for (const e of filterEvents(m.events, mine)) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
+  for (const e of filterEvents(m.events, mine, performance.now())) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
     if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
     else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
@@ -169,7 +169,7 @@ function applySample(s) {
     if (i === play.slot) return;                          // your hero is predicted
     l.x = lerp(la.x, lb.x, k); l.y = lerp(la.y, lb.y, k); l.dir = lerpAngle(la.d, lb.d, k);
     const n = k < 0.5 ? la : lb;
-    decodeLittle(l, n); l.moving = !!n.mv; l.speedFrac = n.sp; l.walk = lerp(la.w, lb.w, k);
+    decodeLittle(l, n); l.moving = !!(la.mv || lb.mv); l.speedFrac = Math.max(la.sp, lb.sp); l.walk = lerp(la.w, lb.w, k);   // (moving in either of the two snapshots: one snapshot taken in the step a queue ran dry does not make his legs flicker)
   });
   const ba = a.big, bb = b.big, B = g.big;
   B.x = lerp(ba.x, bb.x, k); B.y = lerp(ba.y, bb.y, k); B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
@@ -204,7 +204,8 @@ function clientStep() {
 // one frame of an online level (main.js calls it instead of runFrame): the steps of this device, the newest snapshot (your kid's state, the reconciliation), the sampled rest of
 // the picture, the effects of the snapshots, the view's own timers
 export function onlineFrame(frameTime) {
-  if (!play.active || mode !== "play" || G !== play.game) return;
+  if (!play.active) return;
+  if (mode !== "play" || G !== play.game) { updateNetPanel(performance.now()); return; }   // (a card over the level: the panel goes on showing the connection)
   const g = play.game, hero = play.hero, dt = Math.min(0.1, Math.max(0, frameTime));
   play.frames++;
   if (predicted.hug && predicted.serverHug <= 0) hero.hugAnim = 0;   // SPEC-062: a hug only the screen knows of does not stop his predicted walk (it is shown again after the steps)
@@ -229,8 +230,9 @@ export function onlineFrame(frameTime) {
   hero.x = shown.x; hero.y = shown.y;
   // SPEC-062 AC 5 / 6: his own pickups and hug show at once (he is at predictor.logic: where the Room will have him a moment later; Dad is the one that is drawn)
   const now = performance.now();
-  applyPickups(g, hero, predictor.logic, now);
-  if (applyHug(g, hero, predictor.logic, now, dt) && predicted.serverHug <= 0) {   // on Dad's back, as the core puts a hugging kid (rules.js updateHugAnim)
+  const win = confirmMs(net.ping);
+  applyPickups(g, hero, predictor.logic, now, { win, latest: latestKeys(play.latest) });
+  if (applyHug(g, hero, predictor.logic, now, dt, win) && predicted.serverHug <= 0) {   // on Dad's back, as the core puts a hugging kid (rules.js updateHugAnim)
     const B = g.big, back = B.dir + Math.PI;
     hero.x = B.x + Math.cos(back) * (B.r + hero.r + 2); hero.y = B.y + Math.sin(back) * (B.r + hero.r + 2); hero.dir = B.dir; hero.moving = false;
   }

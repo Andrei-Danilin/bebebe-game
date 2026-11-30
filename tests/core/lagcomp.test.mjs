@@ -2,7 +2,7 @@
 // against Dad as the kid saw him, and a push only when Dad touches the kid in the present AND in the Dad the kid saw. No rewind (a single game, bots): the rules as before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, checkContacts, createGame, hugContact, hugReady, pickKey, pickupKind, spawnStar, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
+import { CFG, GLOVES, catchUpStep, checkContacts, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
 
 const game = () => {
   const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots: [{ slot: "p1", kind: "player" }] });
@@ -98,5 +98,51 @@ test("the hug and pickup rules are the functions the core's steps use (one share
     updateItems(0.01);
     assert.ok(l.fx.boots > 0, "the core gave him the boots");
     assert.ok(g.fx.some(e => e.type === "sfx" && e.pk === "item#77"));
+  });
+});
+
+test("SPEC-062 AC 7: catchUpStep is one extra step of a player's own walking — only when the core would move players this step (not in Dad's walk home, not once won)", () => {
+  const g = game();
+  const l = g.littles[0];
+  withGame(g, () => { g.inputs.p1 = { ...newInput(), mx: 1 }; });
+  const walk = () => { withGame(g, () => { l.x = 300; l.y = 300; l.hugAnim = 0; l.state = "ok"; }); const ok = catchUpStep(g, 0); return [ok, l.x - 300]; };
+  let [ok, dx] = walk();
+  assert.equal(ok, true, "a normal level: he moves");
+  assert.ok(Math.abs(dx - CFG.PLAYER_SPEED * CFG.STEP) < 1.5, `one step of walking: ${dx.toFixed(2)} px`);
+  assert.equal(l.moving, true);
+  withGame(g, () => { g.big.kind = true; g.phase = "kindWalk"; });
+  [ok, dx] = walk();
+  assert.deepEqual([ok, dx], [false, 0], "Dad's walk home: the players stand, so does the extra step");
+  withGame(g, () => { g.phase = "rain"; });
+  [ok] = walk();
+  assert.equal(ok, true, "the coin rain: players walk (Dad is kind and inside, and they still move)");
+  withGame(g, () => { g.big.kind = false; g.phase = "won"; });
+  [ok, dx] = walk();
+  assert.deepEqual([ok, dx], [false, 0], "won: nothing moves");
+  withGame(g, () => { g.phase = "hugEnd"; });
+  [ok] = walk();
+  assert.equal(ok, true, "the last hug's second: the core still walks the players");
+  assert.equal(catchUpStep(g, 1), false, "a bot is no player: no input of his to play");
+});
+
+test("SPEC-062: the hug cooldown is CFG.HUG_CD; the hug sound and the hearts it takes are one definition (hugPower, hugSound); a pickup's effects are one definition (pickupEffects)", () => {
+  const g = game();
+  withGame(g, () => {
+    const l = g.littles[0];
+    checkContacts();
+    assert.ok(Math.abs(l.hugCd - (CFG.HUG_CD + CFG.HUG_ANIM)) < 1e-9, "the cooldown after a hug");
+    assert.equal(hugPower(l), 1);
+    assert.equal(hugSound(1), "hug");
+    l.glove = "mittens"; l.gloveCharges = 2;
+    assert.equal(hugPower(l), GLOVES.mittens.power, "a glove with charges: its power");
+    assert.equal(hugSound(hugPower(l)), "hug_mega");
+    l.gloveCharges = 0;
+    assert.equal(hugPower(l), 1, "no charges: a plain hug");
+    // the core's pickup emits exactly what pickupEffects lists
+    l.hugAnim = 0;                                                  // (off Dad's back: he can pick things up)
+    const s = spawnStar(l.x + 5, l.y);
+    g.fx.length = 0;
+    updateStars(0.01);
+    assert.deepEqual(g.fx.filter(e => e.type !== "game").map(e => { const { type, ...d } = e; return [type, d]; }), pickupEffects("star", s, l));
   });
 });

@@ -25,12 +25,13 @@ test("start (owner): the room plays, snapshots come at about SNAP_HZ with growin
   await sleep(3000);
   const snaps = drain(a.c, "snapshot");
   const hz = snaps.length / 3;
-  assert.ok(hz > 14 && hz < 26, `${snaps.length} snapshots in 3 s = ${hz.toFixed(1)} Hz`);
+  assert.ok(hz > CFG.ONLINE.SNAP_HZ * 0.7 && hz < CFG.ONLINE.SNAP_HZ * 1.3, `${snaps.length} snapshots in 3 s = ${hz.toFixed(1)} Hz`);
   const ticks = snaps.map(s => s.tick);
   assert.ok(ticks.every((t, i) => i === 0 || t > ticks[i - 1]), "ticks grow");
-  assert.ok(ticks.every((t, i) => i === 0 || (t - ticks[i - 1]) % 3 === 0), "a snapshot every third 1/60 s step");
+  const every = Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ);
+  assert.ok(ticks.every((t, i) => i === 0 || (t - ticks[i - 1]) % every === 0), `a snapshot every ${every}. 1/60 s step`);
   const span = ticks.at(-1) - ticks[0], real = snaps.length - 1;
-  assert.ok(span / real >= 3 && span / real < 4.5, `${span} ticks over ${real} snapshots: the game runs at about 60 steps/s`);
+  assert.ok(span / real >= every && span / real < every * 1.5, `${span} ticks over ${real} snapshots: the game runs at about 60 steps/s`);
   const s = snaps.at(-1);
   assert.equal(s.littles.length, 5);
   assert.deepEqual(s.littles.map(l => l.k), [1, 1, 0, 0, 0], "two kids and three bots");
@@ -58,12 +59,13 @@ test("input moves my kid and ackSeq follows; a stale seq is ignored; the vector 
     a.c.send({ type: "input", seq, mx: 30, my: 40, kiss: false, kit: false, tiptoe: false });   // a wild vector: clamped to length 1 (0.6, 0.8)
     await sleep(33);
   }
+  for (let seq = 31; seq <= 30 + CFG.ONLINE.QUEUE_MAX; seq++) { a.c.send({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false }); await sleep(33); }   // SPEC-062: the kid stands (a real client goes on sending): the steps he walked leave the queue's cushion
   a.c.send({ type: "input", seq: 5, mx: -1, my: 0, kiss: false, kit: false, tiptoe: false });   // an old seq: ignored
   await sleep(300);
   const snaps = drain(a.c, "snapshot");
   const acks = snaps.map(s => s.ackSeq);
   assert.ok(acks.every((v, i) => i === 0 || v >= acks[i - 1]), "ackSeq never goes back");
-  assert.equal(acks.at(-1), 30, "the last input applied is acknowledged");
+  assert.ok(acks.at(-1) >= 30, "the last input he walked is acknowledged");
   const last = snaps.at(-1).littles[0];
   const moved = Math.hypot(last.x - x0, last.y - first.littles[0].y);
   const secs = (snaps.at(-1).tick - first.tick) / 60;
@@ -216,4 +218,54 @@ test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth,
   const m = /"ev":"level_end"[^\n]*"starved_steps":(\d+)/.exec(server.logs().split("\n").filter(l => l.includes('"level_end"')).at(-1) ?? "");
   assert.ok(m && Number(m[1]) >= starved, `the level_end line counts the starved steps (${m && m[1]})`);
   a.c.close(); b.c.close();
+});
+
+test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his round trip estimate under HIS slot; the rewind hook is on, Dad's history grows with every step, and the estimate goes when the slot is freed", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
+  b.c.send({ type: "ping", t: 1, rtt: 240 });
+  b.c.send({ type: "ping", t: 2, rtt: 240 });
+  await b.c.recv("pong");
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  await sleep(600);
+  const ask = async c => { c.send(JSON.stringify({ type: "_rewind" })); return c.recv("_rewound", 4000); };
+  const rb = await ask(b.c), ra = await ask(a.c);
+  assert.deepEqual([rb.slot, rb.id], [1, 1], "the slot of the socket and the id of his Little One are the same key");
+  assert.deepEqual([ra.slot, ra.id], [0, 0]);
+  assert.ok(Math.abs(rb.rtt - 240) < 1, `his estimate is his own ping: ${rb.rtt}`);
+  assert.equal(ra.rtt, null, "the other kid sent none: no estimate (the rewind is just the interpolation)");
+  assert.ok(rb.trail >= 10, `Dad's history is filled step by step: ${rb.trail} entries`);
+  assert.ok(rb.rewound && typeof rb.rewound.x === "number" && typeof rb.rewound.dir === "number", "the hook gives a Dad as he was");
+  await sleep(300);
+  const rb2 = await ask(b.c);
+  assert.ok(rb2.trail <= Math.ceil(CFG.ONLINE.REWIND_KEEP_MS / 1000 / CFG.STEP) + 1, "and keeps only REWIND_KEEP_MS");
+  // the kid leaves: his estimate goes with the slot; whoever takes it starts with none
+  b.c.send({ type: "leave" });
+  await until(a.c, "roomState", m => m.slots[1].kind === "bot");
+  const c = await join(server, code, { ip: who, guest: true });
+  const rc = await ask(c.c);
+  assert.equal(rc.slot, 1, "he took the free slot");
+  assert.equal(rc.rtt, null, "and not the estimate of the kid who left");
+  a.c.close(); c.c.close(); b.c.close();
+});
+
+test("SPEC-062: the network panel switched on while connected (`netdebug`): his snapshots carry q from then on, and not after it is switched off", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who });
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  drain(a.c, "snapshot");
+  await sleep(300);
+  assert.ok(drain(a.c, "snapshot").every(s => !("q" in s)), "off: no q");
+  a.c.send({ type: "netdebug", on: true });
+  await sleep(100); drain(a.c, "snapshot");
+  await sleep(300);
+  const on = drain(a.c, "snapshot");
+  assert.ok(on.length > 3 && on.every(s => Array.isArray(s.q)), "on: q in every snapshot");
+  a.c.send({ type: "netdebug", on: false });
+  await sleep(100); drain(a.c, "snapshot");
+  await sleep(300);
+  assert.ok(drain(a.c, "snapshot").every(s => !("q" in s)), "off again");
+  a.c.close();
 });

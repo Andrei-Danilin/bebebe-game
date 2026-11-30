@@ -236,6 +236,11 @@ export function configureNet(search = location.search) {
   net.jitter = ms("jitter", 1000);          // SPEC-062 AC 3: the lag lab — an extra random 0…jitter ms on every message
   net.netdebug = q.get("netdebug") === "1";   // SPEC-062 AC 1
 }
+// SPEC-062 AC 1: the network panel on or off (the grown-ups switch; ?netdebug=1 at the start): the hello says it when the socket opens, a switch while connected tells the Room with `netdebug`
+export function setNetdebug(on) {
+  net.netdebug = !!on;
+  if (welcomed) send({ type: "netdebug", on: net.netdebug });
+}
 // the last message of the Room the game may need again (a test or the debug object reads a copy)
 export const netInfo = () => ({ status: net.status, error: net.error, server: net.server, code: net.code, slot: net.slot, removed: net.removed, ping: net.ping, lag: net.lag, jitter: net.jitter, netdebug: net.netdebug,
   notice: net.notice, attempts: net.attempts, sent: net.sent, snapshots: net.snapshots, hasToken: token !== null, state: net.state ? JSON.parse(JSON.stringify(net.state)) : null,

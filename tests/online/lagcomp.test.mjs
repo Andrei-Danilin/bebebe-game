@@ -13,26 +13,25 @@ const SPEEDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 0.45, 0.65];
 const hugTries = (lagMs, mode, opts = {}) => SPEEDS.map((v, i) => run({ lagMs, mode, dadSpeed: v, ...(i % 3 === 1 ? { turnAt: 1.0 + 0.1 * i, bend: i % 2 ? 0.9 : -0.9 } : i % 3 === 2 ? { turnAt: 1.0 + 0.1 * i, bend: null } : {}), ...opts }));
 const rate = tries => { const valid = tries.filter(t => t.touch); return { valid: valid.length, ok: valid.filter(t => t.inTime).length, pushes: tries.filter(t => t.pushed).length }; };
 
-test("AC 6: a kid who runs into Dad's back on his screen gets the hug in at least 9 of 10 tries on a 150 ms connection — and what it was before the fix", tc => {
-  const cfg = CFG.ONLINE, keep = [cfg.QUEUE_TARGET, cfg.REWIND_RTT_SHARE];
+test("AC 6: a kid who runs into Dad's back on his screen gets the hug in at least 9 of 10 tries on a 150 ms ping (?lag=75 each way) — and what it was before the fix", tc => {
   const rows = [];
-  try {
-    for (const lagMs of [75, 150]) {
-      // "before": no rewind, no queue catch-up — as master; then each part of the fix on its own; then the fix (rewind × the whole round trip + the queue, catch-up on)
-      for (const [name, mode, target] of [["before (as master)", "none", 0], ["catch-up only", "none", keep[0]], ["rewind × half a round trip (the spec's first formula) + catch-up", 0.5, keep[0]], ["the fix: rewind × the round trip + catch-up", keep[1], keep[0]]]) {
-        cfg.QUEUE_TARGET = target;
-        const r = rate(hugTries(lagMs, mode)), b = rate(hugTries(lagMs, mode, { backlog: 7 }));
-        rows.push({ lagMs, name, ok: r.ok, valid: r.valid, bOk: b.ok, bValid: b.valid });
-        tc.diagnostic(`ping ${2 * lagMs}: ${name}: hug in time ${r.ok}/${r.valid} (pushes ${r.pushes}); after a 7-step hitch of the client's ${b.ok}/${b.valid}`);
-      }
+  // ?lag is per direction: "150 ms ping" = ?lag=75, "300 ms ping" = ?lag=150. Rows: before (as master: no rewind, no adaptive queue), each part of the fix alone, the fix
+  for (const lagMs of [75, 150]) {
+    for (const [name, mode, adapt] of [["before (as master)", "none", false], ["adaptive queue only", "none", true], ["rewind × half a round trip (the spec's first formula) + adaptive queue", 0.5, true], ["the fix: rewind × the round trip + adaptive queue", CFG.ONLINE.REWIND_RTT_SHARE, true]]) {
+      const r = rate(hugTries(lagMs, mode, { adapt })), b = rate(hugTries(lagMs, mode, { adapt, backlog: 7 }));
+      rows.push({ lagMs, name, ok: r.ok, valid: r.valid, bOk: b.ok, bValid: b.valid });
+      tc.diagnostic(`ping ${2 * lagMs} ms (?lag=${lagMs} each way): ${name}: hug in time ${r.ok}/${r.valid} (pushes ${r.pushes}); after a 7-step hitch of the client's ${b.ok}/${b.valid}`);
     }
-  } finally { [cfg.QUEUE_TARGET, cfg.REWIND_RTT_SHARE] = keep; }
+  }
   const fix = rows.filter(r => r.name.startsWith("the fix")), before = rows.filter(r => r.name.startsWith("before"));
   const at150 = fix.find(r => r.lagMs === 75), was150 = before.find(r => r.lagMs === 75);
   assert.ok(at150.valid >= 8, `${at150.valid} tries touched Dad's back on the screen`);
-  assert.ok(at150.ok >= Math.ceil(0.9 * at150.valid), `ping 150: ${at150.ok} of ${at150.valid} hugs in time`);
-  assert.ok(at150.bOk >= Math.ceil(0.9 * at150.bValid), `ping 150 after a 7-step hitch of the client's: ${at150.bOk} of ${at150.bValid}`);
+  assert.ok(at150.ok >= Math.ceil(0.9 * at150.valid), `150 ms ping (?lag=75 each way): ${at150.ok} of ${at150.valid} hugs in time`);
+  assert.ok(at150.bOk >= Math.ceil(0.9 * at150.bValid), `150 ms ping after a 7-step hitch of the client's: ${at150.bOk} of ${at150.bValid}`);
   assert.ok(at150.ok > was150.ok, `the fix helps: ${at150.ok} against ${was150.ok} before`);
+  // a 300 ms ping is beyond the 250 ms cap of the rewind (BACKLOG): reported, not promised
+  const at300 = fix.find(r => r.lagMs === 150);
+  tc.diagnostic(`300 ms ping (?lag=150 each way): ${at300.ok}/${at300.valid} with the fix (the rewind is capped at ${CFG.ONLINE.REWIND_CAP_MS} ms)`);
 });
 
 test("AC 8a: a kid who runs away from the Dad he sees, out of his reach on his screen, is not pushed — and without the fix he was", tc => {
@@ -66,6 +65,9 @@ test("AC 8b: Dad running straight is drawn about BIG_LEAD_MS ahead of the plain 
   assert.ok(bigLead(calm, { stun: 0, slip: 0 }).x > 0);
   const starting = fresh(i => snap(i * 3, i < 10 ? 100 : 100 + v * (i - 10) * 0.05, 0));   // stood, now sets off: the speed of the last two snapshots differs
   assert.deepEqual(bigLead(starting, { stun: 0, slip: 0 }), { x: 0, y: 0 }, "speed changed by more than half: none");
+  // a jump between two snapshots (Dad sent home, a restart) is no velocity: the lead never passes what Dad can run in BIG_LEAD_MS
+  const J = bigLead(fresh(i => snap(i * 3, 100 + 400 * i * 0.05, 0)), { stun: 0, slip: 0 });
+  assert.ok(J.x > 0 && J.x <= CFG.BIG_CHASE_MAX * CFG.ONLINE.BIG_LEAD_MS / 1000 + 1e-9, `a very fast Dad is led by at most ${(CFG.BIG_CHASE_MAX * CFG.ONLINE.BIG_LEAD_MS / 1000).toFixed(2)} px: ${J.x}`);
   resetInterp();
   pushSnapshot(snap(0, 100), 1000);
   assert.deepEqual(bigLead(sample(1000), { stun: 0, slip: 0 }), { x: 0, y: 0 }, "one snapshot only: none");

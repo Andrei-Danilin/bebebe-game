@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, movePlayer, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, catchUpStep, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -51,11 +51,29 @@ export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, 
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
 export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
-  constructor(maxQueue = INPUT_MAX_QUEUE) { this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.credit = CFG.ONLINE.CATCHUP_BURST; this.played = 0; this.dry = 0; }
+  constructor(maxQueue = INPUT_MAX_QUEUE) {
+    this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.played = 0;
+    // SPEC-062 AC 7: the adaptive part — the Room's step clock (tick), the gaps between this kid's messages in steps over the last CFG.ONLINE.QUEUE_WINDOW s, the target they give, the budget of extra steps,
+    // and whether the queue is refilling (it ran dry: nothing is played until the target is there again)
+    this.clock = 0; this.lastPush = -1; this.gaps = /** @type {{ at: number, gap: number }[]} */ ([]); this.tgt = CFG.ONLINE.INPUT_STEPS; this.credit = CFG.ONLINE.CATCHUP_BURST; this.waiting = true;
+  }
   /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
   depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
   /** SPEC-062 AC 2: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
   takeStarved() { const n = this.starved; this.starved = 0; return n; }
+  /** one game step of the Room passed (feedInput calls it): the clock the arrival gaps are counted in */
+  tick() { this.clock++; }
+  /** SPEC-062 AC 7: the depth this kid's queue should keep — the 90th percentile of the gaps between his messages, in steps, over the last QUEUE_WINDOW s, from 0 to QUEUE_MAX (before 8 gaps are known: the nominal gap, INPUT_STEPS) */
+  target() { return this.tgt; }
+  noteArrival() {
+    if (this.lastPush >= 0) {
+      this.gaps.push({ at: this.clock, gap: this.clock - this.lastPush });
+      const from = this.clock - Math.round(CFG.ONLINE.QUEUE_WINDOW / CFG.STEP);
+      while (this.gaps.length && this.gaps[0].at < from) this.gaps.shift();
+      if (this.gaps.length >= 8) { const g = this.gaps.map(x => x.gap).sort((x, y) => x - y); this.tgt = Math.max(0, Math.min(CFG.ONLINE.QUEUE_MAX, g[Math.ceil(0.9 * g.length) - 1])); }
+    }
+    this.lastPush = this.clock;
+  }
   /** @param {{ seq: number, mx: number, my: number, kiss: boolean, kit: boolean, tiptoe: boolean }} m → false: stale (a seq not beyond the last) */
   push(m) {
     const n = m.seq - this.last;
@@ -63,32 +81,35 @@ export class InputQueue {
     const steps = Math.min(n, INPUT_MAX_STEPS);
     this.consumed += n - steps;                  // a long silence: only the last steps are played, the rest counts as passed
     this.last = m.seq;
+    this.noteArrival();
     this.q.push({ mx: m.mx, my: m.my, tiptoe: m.tiptoe, kiss: m.kiss, kit: m.kit, n: steps });
     let queued = this.q.reduce((x, e) => x + e.n, 0) + this.rem;
     while (queued > this.max && this.q.length > 1) { const e = this.q.shift(); this.consumed += e.n; queued -= e.n; }
     return true;
   }
-  /** the controls for the next game step: { mx, my, tiptoe, kiss, kit } or null (nothing to apply: stopped) */
+  /** a step with no input to play: counted (per snapshot for the panel, per level for the log); he does not move (never walks on a stale stick). null before his first input (the level has only begun) */
+  idle() {
+    if (!this.cur) return null;
+    this.starved++; this.starvedTotal++;
+    return { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false };
+  }
+  /** the controls for the next game step: { mx, my, tiptoe, kiss, kit } — the next step of his queue, or (nothing to play) idle() */
   next() {
     if (this.rem === 0) { const e = this.q.shift(); if (e) { this.cur = e; this.rem = e.n; this.first = true; } }
     if (this.rem > 0) {
-      this.rem--; this.consumed++; this.played++; this.dry = 0;   // played: steps really walked (consumed also counts the ones shed from a too long queue)
+      this.rem--; this.consumed++; this.played++;   // played: steps really walked (consumed also counts the ones shed from a too long queue)
       const e = this.cur, out = { mx: e.mx, my: e.my, tiptoe: e.tiptoe, kiss: this.first && e.kiss, kit: this.first && e.kit };
       this.first = false;
       return out;
     }
-    if (!this.cur) return null;                                // (before his first input: not a starved step, the level has only just begun)
-    this.starved++; this.starvedTotal++;                      // SPEC-062 AC 2: a step with no input — counted per snapshot (the panel) and per level (the log)
-    // nothing to play: he does not move (never walks on a stale stick). For the first HOLD_STEPS of it his pose and animation stay as they were (hold: movePlayer leaves him alone) — a queue that runs
-    // dry for a step now and then must not make his legs flicker on the others' screens; a kid who sent nothing for longer stands
-    return { mx: 0, my: 0, tiptoe: false, kiss: false, kit: false, hold: ++this.dry <= CFG.ONLINE.HOLD_STEPS };
+    return this.idle();
   }
 }
 // one step's controls into the kid's input slot: the stick as given, the 💋 / 🩹 presses stay set until the step consumes them
 export function applyControls(game, i, c) {
   const inp = game.inputs[slotName(i)];
   if (!inp || !c) return false;
-  inp.mx = c.mx; inp.my = c.my; inp.tiptoe = c.tiptoe; inp.hold = !!c.hold;
+  inp.mx = c.mx; inp.my = c.my; inp.tiptoe = c.tiptoe;
   inp.kiss ||= c.kiss; inp.kit ||= c.kit;
   return true;
 }
@@ -107,23 +128,32 @@ export class DadTrail {
   }
 }
 // how long ago a kid saw Dad when the Room plays his step: his picture was half a round trip old when it arrived and he draws the others INTERP_MS behind that, and his step took half a round trip
-// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + INTERP_MS + the queue, never more than REWIND_CAP_MS
-export const rewindMs = (rtt = 0, depth = 0) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + CFG.ONLINE.INTERP_MS + depth * CFG.STEP * 1000);
+// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + INTERP_MS + the queue, less the BIG_LEAD_MS the client draws Dad ahead (he is shown that much
+// nearer to now), never more than REWIND_CAP_MS
+export const rewindMs = (rtt = 0, depth = 0) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + CFG.ONLINE.INTERP_MS + depth * CFG.STEP * 1000 - CFG.ONLINE.BIG_LEAD_MS);
 
 // the Room's hook (game.rewind, rules.js checkContacts): Dad as kid l saw him — his view delay ago, from `trail`; `rttOf(slotIndex)` → his smoothed round trip or undefined (then just INTERP_MS),
 // `depthOf(slotIndex)` → the steps waiting in his queue; a bot gets null (Dad as he is)
 export const lagCompensate = (game, trail, rttOf, depthOf = () => 0) => { game.rewind = l => (l.kind === "player" ? trail.at(rewindMs(rttOf(l.id) ?? 0, depthOf(l.id) ?? 0)) : null); };
-// the next step's controls of kid i from his queue (SPEC-062): a queue longer than CFG.ONLINE.QUEUE_TARGET steps is a backlog (a hitch of the client's, a burst on the network: the kid's steps stand
-// in line and every one of his actions reaches the world that much later, for good, since the Room plays one step per game step). It is played down: one extra step of his — moved as the client's
-// replay moves him (the core's movePlayer, position only) — before the step's own, until the queue is at the target
-// The extra steps are a budget (CATCHUP_RATE a second, CATCHUP_BURST saved up): a client that sends steps faster than real time gains 10 % at most, never twice the speed.
-export function feedInput(game, i, q) {
+// the next step's controls of kid i from his queue (SPEC-062 AC 7). The Room plays one step per game step, so a backlog in a kid's queue (a client hitch, a burst on the network) would delay every one of
+// his actions for good, and a queue that runs dry stands him still. Adaptive, per kid (q.target(): the 90th percentile of the gaps between his messages in steps, 0…QUEUE_MAX):
+//   - a queue that ran dry is refilled before anything is played again: it waits until it holds the target (counted as starved steps);
+//   - a queue over target + CATCHUP_SLACK (one message) is played down with one extra step of his per game step — the core's catchUpStep, which moves him as the client's replay moves him and does
+//     nothing when the core would not move players this step — until it is at the target. The extra steps are a budget (CATCHUP_RATE a second, CATCHUP_BURST saved up): a client that sends
+//     steps faster than real time gains 10 % at most, never twice the speed.
+// adapt false (CFG.ONLINE.QUEUE_ADAPT 0, or a test server's TEST_NO_CATCHUP): as before this spec — one step per game step, whatever is in the queue
+export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
+  q.tick();
+  if (!adapt) return applyControls(game, i, q.next());
   q.credit = Math.min(CFG.ONLINE.CATCHUP_BURST, q.credit + CFG.ONLINE.CATCHUP_RATE * CFG.STEP);
-  if (CFG.ONLINE.QUEUE_TARGET > 0 && q.depth() > CFG.ONLINE.QUEUE_TARGET && q.credit >= 1) {
+  const target = q.target();
+  if (q.waiting) { if (q.depth() >= Math.max(1, target)) q.waiting = false; else return applyControls(game, i, q.idle()); }
+  if (q.depth() > target + CFG.ONLINE.CATCHUP_SLACK && q.credit >= 1) {
     q.credit -= 1;
     const c = q.next();
-    if (c && applyControls(game, i, c)) withGame(game, () => movePlayer(game.littles[i], game.inputs[slotName(i)], undefined, CFG.STEP));
+    if (c && applyControls(game, i, c)) catchUpStep(game, i);
   }
+  if (q.depth() === 0) { q.waiting = true; return applyControls(game, i, q.idle()); }
   return applyControls(game, i, q.next());
 }
 
@@ -212,7 +242,7 @@ export function calmWorld(game, slot) {
   withGame(game, () => {
     game.items = []; game.itemCd = 1e9;
     game.safeZone = null;   // (a kiss cannot be thrown from the kids' house: a test that spends one needs the house to be no house)
-    game.littles.forEach((l, i) => { if (i !== slot) { l.state = "rest"; l.restTimer = 1e9; l.moving = false; } });
+    game.littles.forEach((l, i) => { if (i !== slot) { l.state = "rest"; l.restTimer = 999; l.moving = false; } });
     Object.assign(game.big, { stun: 1e6, stunFace: game.big.dir, stunTurn: 0, moving: false });
   });
 }

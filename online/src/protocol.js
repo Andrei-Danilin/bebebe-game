@@ -123,6 +123,8 @@ const NORMALISE = {
     if ([seq, mx, my, kiss, kit, tiptoe].includes(undefined)) return undefined;
     return { seq, ...clampVector(mx, my), kiss, kit, tiptoe };
   },
+  // SPEC-062: the network panel was switched on or off while connected (the hello says it at the start)
+  netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },
   // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation)
   ping(m) {

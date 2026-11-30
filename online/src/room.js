@@ -39,6 +39,7 @@ function timing(env) {
   const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (v, dflt) => (t && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : dflt);
   return { rejoin: num(env.TEST_REJOIN_TIME, o.REJOIN_TIME), empty: num(env.TEST_EMPTY_TTL, o.EMPTY_ROOM_TTL), idle: num(env.TEST_IDLE_TTL, o.IDLE_ROOM_TTL),
     speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
+    adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062 AC 7: the adaptive input queue (a test server may switch it off to measure what it does)
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
     // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
     mon: t && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION };
@@ -269,6 +270,7 @@ export class Room extends DurableObject {
     }
     L.emptySince = null;
     this.touch();
+    delete this.rtts[slot];                                             // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
     ws.serializeAttachment({ slot, token, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
     this.fixLevel();                                                  // a new owner has another map
     if (this.game) { this.freshQueue(slot); humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined }); }   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
@@ -285,6 +287,7 @@ export class Room extends DurableObject {
     const L = this.lobby;
     this.dropHeld(L.slots[i]);
     L.slots[i] = null;
+    delete this.rtts[i];                                               // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
   // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
@@ -334,6 +337,7 @@ export class Room extends DurableObject {
     if (!rate.hit()) { log("msg_rate_close"); this.closing.add(ws); ws.close(1008, "rate"); return; }
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
@@ -361,6 +365,7 @@ export class Room extends DurableObject {
       case "input":
         if (this.game) this.queues[me.slot]?.push(msg);   // played back one per game step (feedInputs); a stale seq is dropped by the queue
         return;
+      case "netdebug": ws.serializeAttachment({ ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
       case "setGear": {
@@ -476,7 +481,7 @@ export class Room extends DurableObject {
   }
   // the next step's controls of every kid who plays: one entry of his queue each (the queue holds his last stick for a moment when it runs dry)
   feedInputs() {
-    this.queues.forEach((q, i) => { if (this.game.inputs[slotName(i)]) feedInput(this.game, i, q); });
+    this.queues.forEach((q, i) => { if (this.game.inputs[slotName(i)]) feedInput(this.game, i, q, this.t.adapt); });
   }
   sendSnapshots(game = this.game) {
     const { events, lost } = drainEvents(game), { type, tick, ...rest } = snapshotOf(game, this.tick, events, lost);

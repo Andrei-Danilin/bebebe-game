@@ -17,7 +17,7 @@ export const flat = g => withGame(g, () => {   // an empty level: nothing to wal
  * One try. `mode`: "none" (no compensation: Dad as he is), or the REWIND_RTT_SHARE to use (0.5: the spec's half a round trip; 1: the whole round trip).
  * Dad walks +x at dadSpeed (× his chase speed); from turnAt (s) he bends to `bend` rad (null: stops). kidRule: "chase" (toward the drawn Dad) or a distance (flees from the drawn Dad inside it).
  */
-export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0 }) {
+export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, adapt = true, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0 }) {
   const cfg = CFG.ONLINE, oldShare = cfg.REWIND_RTT_SHARE;
   if (mode !== "none") cfg.REWIND_RTT_SHARE = mode;
   try {
@@ -66,7 +66,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       while (toServer.length && toServer[0].at <= t) q.push(toServer.shift().m);
       const dadStick = withGame(S, () => (turnAt !== null && step * DT >= turnAt ? (bend === null ? { mx: 0, my: 0 } : { mx: Math.cos(bend) * dadSpeed, my: Math.sin(bend) * dadSpeed }) : { mx: dadSpeed, my: 0 }));
       Object.assign(S.inputs.big, dadStick);
-      feedInput(S, 0, q);
+      feedInput(S, 0, q, adapt);
       const hugs0 = S.stats.hugs, st0 = S.littles[0].state;
       stepGame(S);
       trail.push(S.big);

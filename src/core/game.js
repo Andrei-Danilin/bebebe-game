@@ -26,7 +26,7 @@ import { G, setActiveGame } from "./active.js";
 const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
 // SPEC-025 AC 9: the types of the core's public API (JSDoc for `npm run typecheck`; nothing here runs)
 /**
- * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean, hold?: boolean }} Input   a slot's controls (SPEC-012 AC 3; hold — SPEC-062: the Room had no input for this step)
+ * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean }} Input   a slot's controls (SPEC-012 AC 3)
  * @typedef {{ shared: boolean, kisses: number, kits: number, gloves: { mittens: number, mega: number } }} Stock   a game's stock (AC 2)
  * @typedef {{ slot: string, kind?: string, look?: any, name?: string | null, glove?: string | null, gloveCharges?: number,
  *   kisses?: number, kits?: number, upgrades?: Record<string, number>, skin?: any, boss?: string }} Slot   a player or bot slot (AC 2)
@@ -230,7 +230,6 @@ export function readInputs(dt) {
 // it predicts (online/predict.js), on the view game of the same level
 /** @param {any} l @param {Input | undefined} inp @param {{ x: number, y: number } | undefined} ap @param {number} dt */
 export function movePlayer(l, inp, ap, dt) {
-  if (inp && inp.hold) return;            // SPEC-062: the online Room had no input for this kid this step (his queue ran dry for a moment): he stays as he is, pose and animation too — his legs do not flicker for the others
   l.moving = false; l.speedFrac = 0;
   if (!canAct(l)) return;
   const v = stickOf(inp, ap), m = Math.hypot(v.x, v.y);
@@ -242,6 +241,21 @@ export function movePlayer(l, inp, ap, dt) {
     l.moving = true;
     l.speedFrac = m;                      // SPEC-019: доля своей скорости (≤ TIPTOE_MULT — на цыпочках, тихо)
   }
+}
+// SPEC-062: would this step of the core move the players from their controls? (update() below: the coin rain and a normal level do; Dad's walk home, the win, do not)
+const playersMove = () => G.phase === "rain" || (!G.big.kind && G.phase !== "won");
+/**
+ * SPEC-062: one EXTRA step of player i's own walking (movePlayer, position and legs only) before the game step — the online Room plays a backlog of a kid's inputs down with it (online/src/sim.js
+ * feedInput), moving him as the client's replay moves him. It does nothing unless the core would move the players this step; the autopilot's stick is added as updatePlayers adds it. → true when he moved
+ * @param {Game} g @param {number} i
+ */
+export function catchUpStep(g, i) {
+  return withGame(g, () => {
+    const l = G.littles[i];
+    if (!l || l.kind !== "player" || !playersMove()) return false;
+    movePlayer(l, G.inputs[l.slot], G.autoMove[l.id], CFG.STEP);
+    return true;
+  });
 }
 function updatePlayers(dt) {
   for (const l of G.littles) if (l.kind === "player") movePlayer(l, G.inputs[l.slot], G.autoMove[l.id], dt);

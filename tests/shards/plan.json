@@ -2,24 +2,24 @@
  "shards": 10,
  "entries": [
   [
+   ["audio-offline.spec.js"],
    ["back.spec.js"],
-   ["fixedstep.spec.js"],
+   ["invariants.spec.js"],
    ["menus.spec.js"],
-   ["offline.spec.js"],
+   ["wardrobe.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
+   ["entitlement.spec.js"],
    ["grownups.spec.js"],
    ["houses.spec.js"],
-   ["modules.spec.js"],
-   ["noflash.spec.js"],
-   ["online-feel.spec.js"]
+   ["names.spec.js"],
+   ["noflash.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
    ["env.spec.js"],
    ["music-resilience.spec.js"],
+   ["online-feel.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -75,9 +75,9 @@
    ["rain.spec.js"]
   ],
   [
-   ["balance.spec.js"],
-   ["entitlement.spec.js"],
+   ["fixedstep.spec.js"],
    ["move.spec.js"],
+   ["offline.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad Start on the card joins"],
@@ -127,19 +127,19 @@
    ["smoke.spec.js"]
   ],
   [
+   ["balance.spec.js"],
    ["i18n.spec.js"],
    ["lifecycle.spec.js"],
-   ["names.spec.js"],
    ["storyfit.spec.js"],
    ["tip.spec.js"]
   ],
   [
+   ["bosses.spec.js"],
    ["economy.spec.js"],
    ["errors.spec.js"],
    ["gameplay.spec.js"],
-   ["invariants.spec.js"],
    ["look3d.spec.js"],
-   ["wardrobe.spec.js"]
+   ["modules.spec.js"]
   ],
   [
    ["assets.spec.js"],

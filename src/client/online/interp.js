@@ -68,6 +68,7 @@ export function bigLead(s, big) {
       if (top > 0 && Math.abs(speed - before) > CFG.ONLINE.BIG_LEAD_SPEED_DIFF * top) return none;
     }
   }
-  const lead = CFG.ONLINE.BIG_LEAD_MS / 1000;
+  const cap = speed > CFG.BIG_CHASE_MAX ? CFG.BIG_CHASE_MAX / speed : 1;   // never faster than Dad can run (a teleport between two snapshots is no velocity)
+  const lead = CFG.ONLINE.BIG_LEAD_MS / 1000 * cap;
   return { x: vx * lead, y: vy * lead };
 }

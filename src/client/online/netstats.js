@@ -33,7 +33,7 @@ export function statsSnapshot(nowMs, q) {
   while (netStats.snaps.length && nowMs - netStats.snaps[0].t > W().jitterWindow * 1000) netStats.snaps.shift();
 }
 /** @param {"pick" | "pickUndone" | "hug" | "hugUndone"} what */
-export function statsCount(what) { netStats.counts[what]++; }
+export function statsCount(what, n = 1) { netStats.counts[what] += n; }
 // the interpolation buffer: the snapshots newer than the moment being drawn (now − offset − INTERP_MS) — what the picture can still move into; 0 = it has run dry and shows the last one
 const ahead = nowMs => { const rt = nowMs / 1000 - interp.offset - CFG.ONLINE.INTERP_MS / 1000; return interp.snaps.filter(x => x.t > rt).length; };
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
@@ -52,7 +52,7 @@ export function readNetStats(nowMs, ping = null) {
     stepsPerFrame: r1(mean(f.map(x => x.steps))), maxSteps: f.length ? Math.max(...f.map(x => x.steps)) : 0,
     err: r1(predictor.error), maxErr: r1(predictor.maxError), jumps: predictor.jumps,
     queue: netStats.depth, starved1s: s1.reduce((t, x) => t + x.starved, 0), starvedTotal: netStats.starvedTotal, snapTotal: netStats.snapTotal,
-    buffer: ahead(nowMs), delay: CFG.ONLINE.INTERP_MS,
+    buffer: ahead(nowMs), delay: Math.round(CFG.ONLINE.INTERP_MS + (ping ?? 0) / 2),   // the measured age of the drawn picture: INTERP_MS behind the newest snapshot, which was half a round trip on its way
     pick: netStats.counts.pick, pickUndone: netStats.counts.pickUndone, hug: netStats.counts.hug, hugUndone: netStats.counts.hugUndone
   };
 }

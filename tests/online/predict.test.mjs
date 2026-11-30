@@ -114,10 +114,10 @@ test("interpolation: the others are drawn INTERP_MS behind, between the two snap
   assert.ok(Math.abs(interp.offset - (t0 / 1000 + 0.04)) < 1e-9, "the offset is the smallest delay: a late snapshot does not move it");
   const now = t0 + 600 + 40;                                         // the snapshot of tick 36 (i = 12) just arrived
   const s = sample(now);
-  // rt = now − offset − 100 ms = tick 36's time − 100 ms = 500 ms of game time: between tick 27 (450 ms) and tick 30 (500 ms) → exactly at tick 30
-  assert.ok(s.rt > 0.49 && s.rt < 0.51);
+  // rt = now − offset − INTERP_MS = tick 36's time − INTERP_MS (600 ms − 100 = 500 ms, between tick 27 (450 ms) and tick 30 (500 ms): exactly at tick 30)
+  assert.ok(Math.abs(s.rt - (0.6 - CFG.ONLINE.INTERP_MS / 1000)) < 1e-9);
   const x = s.a.littles[0].x + (s.b.littles[0].x - s.a.littles[0].x) * s.k;
-  assert.ok(Math.abs(x - 100) < 1e-6, `the x at that moment is ${x} (tick 30 = snapshot 10 = x 100)`);
+  assert.ok(Math.abs(x - s.rt * 200) < 1e-6, `the x at that moment is ${x} (snapshots 50 ms apart, x = 10 per snapshot: ${s.rt * 200})`);
   // before the first and after the last: the nearest snapshot, no extrapolation
   assert.equal(sample(0).k, 0);
   const late = sample(t0 + 5000);

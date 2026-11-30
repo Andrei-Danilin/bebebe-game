@@ -38,7 +38,7 @@ function copyNow() {
 const f = v => String(v);
 /** the values of the rows, in the order of KEYS */
 function values(n) {
-  return [n.ping === null ? "-" : L().pingMs(n.ping), `${n.jitter} (max ${n.maxGap})`, f(n.snapsPerSec), f(n.fps), `${n.stepsPerFrame} (max ${n.maxSteps})`,
+  return [n.ping === null ? "-" : L().pingMs(n.ping), `${n.jitter} (↑${n.maxGap})`, f(n.snapsPerSec), f(n.fps), `${n.stepsPerFrame} (↑${n.maxSteps})`,
     `${n.err} / ${n.maxErr} / ${n.jumps}`, n.queue < 0 ? "-" : `${n.queue} / ${n.starved1s}`, `${n.buffer} / ${n.delay}`, `${n.pick} ✗${n.pickUndone} / ${n.hug} ✗${n.hugUndone}`];
 }
 // every frame of an online level: shows the panel when it is on, refreshes its numbers every P().refresh seconds

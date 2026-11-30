@@ -6,7 +6,7 @@ import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { mulberry32 } from "./util.js";
-import { pickKey, touchesStar } from "./pickup.js";
+import { emitPickup, touchesStar } from "./pickup.js";
 import { inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
 import { G } from "./active.js";
 
@@ -120,10 +120,7 @@ export function updateRain(dt) {
     if (!l) continue;
     c.by = l.slot; rain.got[l.slot] += R.VALUE; G.stats.rainCoins += R.VALUE;
     logEvent("rainCoin", { who: l.id });
-    const pk = pickKey("coin", c.id);   // SPEC-062: the effects carry the coin's key (the client shows its own pickup ahead of the Room)
-    emit("pop", { key: null, args: ["+" + R.VALUE], x: c.x, y: c.y - 30, color: R.COLOR, pk });
-    emit("burst", { kind: "star", x: c.x, y: c.y, n: R.BURST, color: R.COLOR, pk });
-    emit("sfx", { name: "coin", slot: l.slot, pk });
+    emitPickup("coin", c, l);   // SPEC-062: the same effects as everywhere (pickup.js), carrying the coin's key
   }
   if (rain.t >= R.TIME) { rain.t = R.TIME; rain.over = true; return true; }
   return false;

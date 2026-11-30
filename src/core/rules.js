@@ -10,8 +10,8 @@ import { fastTarget } from "./progress-rules.js";
 import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
 import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
-import { dadDown, itemLife, touchWorldItem, WORLD_KINDS, worldItemKind } from "./worlditems.js";
-import { hugContact, hugReady, pickKey, pickupSound, touchesItem, touchesStar } from "./pickup.js";
+import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
+import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -75,18 +75,20 @@ function push(t, wide = false) {
   emit("sfx", { name: "push", slot: BIG });
   countPush();
 }
+// SPEC-062: how many hearts kid l's hug takes (a glove with charges: 2–3) — the online client reads it for the sound of the hug it shows ahead of the Room
+export const hugPower = l => { const gl = l.kind === "player" ? gloveOf(l.id) : null; return gl ? GLOVES[gl].power : 1; };
 function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
   const gl = l.kind === "player" ? gloveOf(l.id) : null;
-  if (gl) { power = GLOVES[gl].power; if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
+  if (gl) { power = hugPower(l); if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
   const mood0 = bigMood();
   G.big.hp = Math.max(0, G.big.hp - power); G.big.hugCd = CFG.HUG_STUN + 0.3; G.big.stun = CFG.HUG_STUN; G.big.stunFace = a; G.big.flash = 0.3;
   G.big.stunTurn = Math.abs(normAng(a - G.big.dir)) / CFG.HUG_STUN;   // медленно поворачивается, пока в шоке
   G.big.state = "chase"; G.big.lastSeen = { x: l.x, y: l.y };
   G.big.slip = 0; G.big.slideT = 0; G.big.watch = 0; G.big.cake = 0;   // SPEC-043: the hug ends whatever held him (slide, plane look, cupcake walk)
   if (bigMood() !== mood0) emit("mood", { level: bigMood() });
-  l.hugCd = 1.5 + CFG.HUG_ANIM; l.hugAnim = CFG.HUG_ANIM;   // запрыгивает на спину
+  l.hugCd = CFG.HUG_CD + CFG.HUG_ANIM; l.hugAnim = CFG.HUG_ANIM;   // запрыгивает на спину
   l.path = [];
   G.stats.hugs++;
   if (l.kind === "player") G.stats.playerHugs++;
@@ -94,7 +96,7 @@ function hug(l, a) {
   emit("pop", { key: power > 1 ? "megaHug" : "hug", args: power > 1 ? [power] : [], x: G.big.x, y: G.big.y - 70, color: power > 1 ? "#facc15" : "#ff6fa8", meaning: power > 1 ? "mega" : "hug" });
   emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 12 * power, color: "#ff4d8d" });
   if (power > 1) emit("shake", { t: 0.3 });
-  emit("sfx", { name: power > 1 ? "hug_mega" : "hug", slot: l.slot, pk: pickKey("hug", l.id) });   // SPEC-062: the key lets the client that began this kid's hug ahead of the Room play the sound once
+  emit("sfx", { name: hugSound(power), slot: l.slot, pk: pickKey("hug", l.id) });   // SPEC-062: the key lets the client that began this kid's hug ahead of the Room play the sound once
   if (l.kind === "bot") {
     if (G.attackToken === l) G.attackToken = null;
     l.lurkT = rand(3, 6); l.fleeT = 1.3; l.fleeGoal = null;
@@ -270,10 +272,7 @@ export function updateStars(dt) {
     G.stats.starCoins += CFG.STAR_COINS;
     logEvent("star", { who: l.id });
     logEcon("coins", { slot: l.slot, reason: "star", amount: CFG.STAR_COINS });   // клиент кладёт их в копилку сразу: остаются, даже если уровень не выигран
-    const pk = pickKey("star", s.id);   // SPEC-062: the effects carry the pickup's key, so the client that showed it ahead of the Room does not play them twice
-    emit("pop", { key: null, args: ["+" + CFG.STAR_COINS], x: s.x, y: s.y - 30, color: "#fde047", pk });
-    emit("burst", { kind: "star", x: s.x, y: s.y, n: 16, color: "#fde047", pk });
-    emit("sfx", { name: "star", slot: l.slot, pk });
+    emitPickup("star", s, l);   // SPEC-062: the effects (pop, burst, sound) carry the pickup's key — one definition with the online client's prediction (pickup.js)
   }
   G.bonusStars = G.bonusStars.filter(s => s.t < s.life);
 }
@@ -301,17 +300,14 @@ export function updateItems(dt) {
       }
       continue;
     }
-    if (WORLD_KINDS.includes(it.kind)) { touchWorldItem(it); continue; }   // SPEC-043: the world's own item
+    if (!pickupKind(it.kind)) { touchWorldItem(it); continue; }   // SPEC-043: the world's own item (the banana was handled above)
     const l = G.littles.find(q => touchesItem(q, it));
     if (l) {
       it.t = 999;
       logEvent("item", { kind: it.kind, who: l.id });
       const base = it.kind === "boots" ? CFG.BOOTS_TIME : it.kind === "cloak" ? CFG.CLOAK_TIME : CFG.SHIELD_TIME;
       l.fx[it.kind] = base * (1 + playerBonus(l, "longItems"));   // SPEC-009: игроку дольше («долгие вещи»)
-      const pk = pickKey("item", it.id);
-      emit("pop", { key: "items", args: [it.kind], x: l.x, y: l.y - 40, color: "#c4b5fd", pk });
-      emit("burst", { kind: "star", x: l.x, y: l.y, n: 10, color: "#fde047", pk });
-      emit("sfx", { name: pickupSound(it.kind), slot: l.slot, pk });   // SPEC-047: the shield is a plain pickup
+      emitPickup("item", it, l);
     }
   }
   G.items = G.items.filter(it => it.t < it.life);

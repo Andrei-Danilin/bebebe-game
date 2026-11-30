@@ -12,6 +12,7 @@ const SHOTS = process.env.SHOTS_062 || path.join(__dirname, "..", "test-results"
 const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
+const CFG_HZ_FLOOR = 15;   // (snapshots a second: nominal SNAP_HZ 30; a software-GL test page takes the newest of them per frame)
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 
 // the Room limits one address to ROOMS_PER_IP_MIN rooms a minute: these tests make more, so each page names its own fake address on the test server (?_ip=, TEST_HOOKS) for POST /rooms
@@ -50,9 +51,9 @@ async function walkAndSample(page, ms) {
   }
   return samples;
 }
-function summarize(samples, label, extra = {}) {
+function summarize(samples, label, extra = {}, snapHz = 30) {
   const last = samples[samples.length - 1], good = f => samples.map(f).filter(v => v !== null && v !== undefined);
-  const ticksPerSnap = 60 / 20;
+  const ticksPerSnap = 60 / snapHz;
   const r = {
     label, samples: samples.length, ping: Math.round(mean(good(s => s.ping))), jitter: +mean(good(s => s.jitter)).toFixed(1), maxGap: Math.max(...good(s => s.maxGap)),
     snapsPerSec: +mean(good(s => s.snapsPerSec).filter(v => v > 0)).toFixed(1), fps: Math.round(mean(good(s => s.fps).filter(v => v > 0))), stepsPerFrame: +mean(good(s => s.stepsPerFrame).filter(v => v > 0)).toFixed(2),
@@ -65,9 +66,14 @@ function summarize(samples, label, extra = {}) {
 
 test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
   test.describe.configure({ mode: "serial" });
-  let server;
-  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });
-  test.afterAll(async () => { if (server) await server.stop(); });
+  let server, plain;
+  test.beforeAll(async () => {
+    test.setTimeout(240_000);
+    const { startServer } = await import("./online/harness.mjs");
+    server = await startServer({ vars: { TEST_CATCHUP: "1" } });
+    plain = await startServer({ vars: { TEST_CATCHUP: "1", TEST_NO_CATCHUP: "1" } });   // the same Room with the adaptive input queue off (as before SPEC-062): the lab's other column
+  });
+  test.afterAll(async () => { if (server) await server.stop(); if (plain) await plain.stop(); });
 
   // AC 1 / 2: the panel — off by default; on with ?netdebug=1 it shows its rows in the page's language, the Room's queue for this kid, and Copy gives one line of plain numbers
   test("AC 1 / 2: no panel and no `q` without netdebug; with ?netdebug=1 the panel shows the numbers, the Room reports this kid's queue, and Copy puts one line of plain numbers away", async ({ browser }) => {
@@ -201,21 +207,26 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
     } finally { await ctx.close(); }
   });
 
-  // AC 3: the lag lab — 10 s in each setting, the panel's numbers recorded
-  for (const [name, query, minPing] of [["lag 75 (150 ms round trip)", "?lag=75&netdebug=1", 140], ["lag 75 with jitter 40", "?lag=75&jitter=40&netdebug=1", 140]]) {
-    test(`AC 3: the lag lab, 10 s at ${name}: the panel's numbers are recorded and make sense`, async ({ browser }) => {
-      test.setTimeout(240_000);
-      const { ctx, page, errors } = await startLevel(browser, server, query);
-      try {
-        const samples = await walkAndSample(page, 10_000);
-        const r = summarize(samples, name);
-        test.info().annotations.push({ type: "lab", description: JSON.stringify(r) });
-        console.log("LAB " + JSON.stringify(r));
-        expect(r.ping, "the ping shows the round trip of the lag").toBeGreaterThanOrEqual(minPing);
-        expect(r.snapsPerSec, "snapshots a second (nominal 20)").toBeGreaterThan(10);
-        expect(r.jumps, "no jump").toBe(0);
-        expect(errors).toEqual([]);
-      } finally { await ctx.close(); }
-    });
+  // AC 3 / 7: the lag lab — 10 s in each setting, with the adaptive input queue on (the Room as it ships) and off; the panel's numbers recorded. With it ON the Room must have had input for
+  // 98 % of the steps: starved ≤ 2 % in both settings (the bar of AC 7)
+  for (const [name, query, minPing] of [["lag 75 (150 ms ping)", "?lag=75&netdebug=1", 140], ["lag 75 with jitter 40", "?lag=75&jitter=40&netdebug=1", 140]]) {
+    for (const on of [true, false]) {
+      test(`AC 3 / 7: the lag lab, 10 s at ${name}, adaptive queue ${on ? "ON" : "OFF"}: the panel's numbers are recorded${on ? " and starved steps are at most 2 %" : ""}`, async ({ browser }) => {
+        test.setTimeout(240_000);
+        const { ctx, page, errors } = await startLevel(browser, on ? server : plain, query);
+        try {
+          const samples = await walkAndSample(page, 10_000);
+          const hz = await page.evaluate(() => window.__bb.CFG.ONLINE.SNAP_HZ);
+          const r = summarize(samples, name + (on ? ", queue on" : ", queue off"), { queueAdapt: on }, hz);
+          test.info().annotations.push({ type: "lab", description: JSON.stringify(r) });
+          console.log("LAB " + JSON.stringify(r));
+          expect(r.ping, "the ping shows the round trip of the lag").toBeGreaterThanOrEqual(minPing);
+          expect(r.snapsPerSec, "snapshots a second").toBeGreaterThan(CFG_HZ_FLOOR);
+          expect(r.jumps, "no jump").toBe(0);
+          if (on) expect(r.starvedPct, `starved steps with the adaptive queue (${r.starved} of ${r.snaps} snapshots' steps)`).toBeLessThanOrEqual(2);
+          expect(errors).toEqual([]);
+        } finally { await ctx.close(); }
+      });
+    }
   }
 });
