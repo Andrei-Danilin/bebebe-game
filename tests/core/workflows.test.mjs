@@ -5,6 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
 
 const read = f => fs.readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -124,10 +125,10 @@ test("tests.yml: the job names are the same as before (gh run watch, the report 
 const require = createRequire(import.meta.url);
 const shards = require("../../scripts/shards.js");
 
-test("tests.yml: the wrangler install step asks `needs-worker` (no hand list of spec files)", () => {
-  const y = read("tests.yml");
-  assert.match(y, /node scripts\/shards\.js needs-worker \$\{\{ matrix\.shard \}\}/);
-  assert.doesNotMatch(y, /grep -Eq '[^']*online\.spec\.js/, "a list of file names is what let online-feel.spec.js fall through");
+test("tests.yml: the wrangler install step asks `needs-worker`, and installs in doubt (an old rollback ref has no such command; a failing command prints nothing)", () => {
+  const y = read("tests.yml"), step = y.slice(y.indexOf("Install wrangler (online/)"));
+  assert.ok(step.includes(`if ! grep -q 'needs-worker' scripts/shards.js || [ "$(node scripts/shards.js needs-worker \${{ matrix.shard }})" != "false" ]; then npm ci --prefix online;`), "installs unless the command exists and says exactly false");
+  assert.ok(!/grep -Eq '[^']*online\.spec\.js/.test(y), "a list of file names is what let online-feel.spec.js fall through");
 });
 
 test("shards.js needs-worker: a whole-file entry counts for every test of the file; a shard with no real-Worker test, or only the mock tests of a file that has some, does not", () => {
@@ -141,19 +142,27 @@ test("shards.js needs-worker: a whole-file entry counts for every test of the fi
   assert.equal(shards.needsWorker(one, tests, 1), true, "a single listed real-Worker test");
 });
 
-test("every shard of the real plan that runs a real-Worker test is told so, and every spec file that starts the Worker carries the marker describe", () => {
+test("every shard of the real plan that runs a real-Worker test is told so (counted from the spec sources, not by the function under test); the Worker harness is only used under the marker", () => {
   const plan = JSON.parse(fs.readFileSync(new URL("../../tests/shards/plan.json", import.meta.url), "utf8")), tests = shards.listTests();
-  const real = tests.filter(t => t.titles.some(x => shards.REAL_WORKER.test(x)));
-  assert.ok(real.length >= 10, `${real.length} real-Worker tests found by the marker`);
+  const dir = new URL("../../tests/", import.meta.url), marker = /describe\("[^"]*against the real Worker/;
+  const marked = new Set(fs.readdirSync(dir).filter(f => f.endsWith(".spec.js") && marker.test(fs.readFileSync(new URL(f, dir), "utf8"))));
+  assert.ok(marked.size >= 2, "online.spec.js and online-feel.spec.js carry the marker describe");
   for (let n = 1; n <= plan.shards; n++) {
-    const has = real.some(t => plan.entries[n - 1].some(e => shards.matches(e, t)));
-    assert.equal(shards.needsWorker(plan, tests, n), has, `shard ${n}: wrangler is installed exactly when a real-Worker test runs in it`);
+    // a whole-file entry of a marked file, or a listed test under the marker
+    const want = plan.entries[n - 1].some(e => (e.length === 1 && marked.has(e[0])) || e.slice(1).some(x => shards.REAL_WORKER.test(x)));
+    assert.equal(shards.needsWorker(plan, tests, n), want, `shard ${n}: wrangler is installed exactly when a real-Worker test runs in it`);
   }
   // a spec file that uses the Worker harness (tests/online/harness.mjs) must have the marker, or the shard that runs it would not get wrangler
-  const dir = new URL("../../tests/", import.meta.url);
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".spec.js"))) {
-    const src = fs.readFileSync(new URL(f, dir), "utf8");
-    if (!/online\/harness\.mjs/.test(src)) continue;   // (scripts/serve.js has a startServer too: the site's own static server is no Worker)
-    assert.ok(real.some(t => t.file === f), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …"`);
+    if (/online\/harness\.mjs/.test(fs.readFileSync(new URL(f, dir), "utf8"))) assert.ok(marked.has(f), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …"`);
   }
+});
+
+test("scripts/shards.js: an unknown command exits non-zero with a message and never makes the plan (it would rewrite tests/shards/plan.json: an old ref's shards.js has no needs-worker)", () => {
+  const planPath = new URL("../../tests/shards/plan.json", import.meta.url), before = fs.readFileSync(planPath, "utf8");
+  const r = spawnSync(process.execPath, ["scripts/shards.js", "no-such-command", "3"], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /unknown command "no-such-command"/);
+  assert.equal(r.stdout, "", "nothing on stdout (the workflow reads it)");
+  assert.equal(fs.readFileSync(planPath, "utf8"), before, "the plan is untouched");
 });

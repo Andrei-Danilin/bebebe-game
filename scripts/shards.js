@@ -146,7 +146,9 @@ if (require.main === module) {
   } else if (cmd === "needs-worker") {
     const plan = readJson(PLAN), n = Number(rest[0]);
     if (!Number.isInteger(n) || n < 1 || n > plan.shards) { console.error(`shards: needs-worker <1…${plan.shards}>`); process.exit(2); }
-    console.log(needsWorker(plan, listTests(), n) ? "true" : "false");
+    let tests;
+    try { tests = listTests(); } catch (e) { console.error(`shards: could not list the tests: ${e.message}`); process.exit(1); }   // never "false" on a failure: the workflow installs when in doubt
+    console.log(needsWorker(plan, tests, n) ? "true" : "false");
   } else if (cmd === "times") {
     fs.mkdirSync(DIR, { recursive: true });
     const live = new Set(listTests().map(x => x.key)), t = Object.fromEntries(Object.entries(foldTimes(rest)).filter(([k]) => live.has(k)));
@@ -160,6 +162,9 @@ if (require.main === module) {
     const problems = check(readJson(PLAN), listTests());
     if (problems.length) { console.error(problems.join("\n") + "\nshards: run npm run shards"); process.exit(1); }
     console.log("shards: every test is in exactly one shard");
+  } else if (cmd !== undefined) {
+    console.error(`shards: unknown command "${cmd}" (list <n> | needs-worker <n> | times <report.jsonl …> | --ran <report.json> | --check; none: make the plan)`);   // never the plan maker: it rewrites plan.json
+    process.exit(2);
   } else {
     fs.mkdirSync(DIR, { recursive: true });
     const tests = listTests(), { plan, seconds } = makePlan(tests, loadTimes());
