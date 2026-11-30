@@ -27,6 +27,7 @@ export const net = {
   ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
+  resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
   awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
@@ -37,7 +38,8 @@ export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
-  roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052): told with the old and the new roomState once the new one is kept — who joined or left the lobby gets its sound   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
+  left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063 AC 8b): the room was left (fresh): the lobby's pictures are let go
+  roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052, SPEC-063): told with the old and the new roomState once the new one is kept — the owner's step first (lobby.stepFromRoom), who joined or left gets its sound
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
@@ -113,7 +115,7 @@ function tellRoomState(prev, m) {
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
@@ -180,8 +182,9 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
+  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false, resync: false });
   gen++;
+  try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
   token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false;
 }

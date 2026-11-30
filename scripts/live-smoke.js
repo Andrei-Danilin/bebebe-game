@@ -20,11 +20,18 @@ function bootFlags() { window.__bbNoIntro = true; window.__bbNoTutorial = true; 
 /** wait until `fn` (run in the page) is truthy, else false after `ms` (never throws) */
 const until = (page, fn, arg, ms) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
 
+/** SPEC-063: the lobby's Leave button asks "Leave the room?" first (an older site leaves at once): tap it and answer Yes when the card comes */
+async function leaveRoomNow(page) {
+  const tapped = await page.evaluate(() => window.__bb.tapButton("online:leave"));
+  if (tapped && (await page.waitForSelector("#leaveRoom button", { timeout: 2000 }).then(() => true, () => false))) await page.locator("#leaveRoom button").first().click();
+  return tapped;
+}
+
 /** SPEC-059 AC 4: the room step of the smoke → problems. `calls` collects the page's POST /rooms answers (see smokeSite); `lines` gets the ok line. */
 async function roomStep(page, lines, calls) {
   const was = calls.length, said = () => (calls.length > was ? ` (${calls.slice(was).join("; ")})` : "");
   // every way out after Create goes through here: the way back to the menu is tried first (a lobby or an error screen both have a leave / back button), then the problem is returned
-  const back = async problem => { await page.evaluate(() => { const b = window.__bb; if (!b.tapButton("online:leave")) b.tapButton("online:back"); }); await until(page, () => window.__bb.mode === "home", null, 10_000); return [problem]; };
+  const back = async problem => { if (!(await leaveRoomNow(page))) await page.evaluate(() => window.__bb.tapButton("online:back")); await until(page, () => window.__bb.mode === "home", null, 10_000); return [problem]; };
   const tapped = await page.evaluate(() => window.__bb.tapButton("home:online"));
   if (!tapped) return ["there is no Online button on the home screen (or the page has no server address)"];
   if (!(await until(page, () => window.__bb.mode === "online" && window.__bb.buttonRects.some(b => b.id === "online:create"), null, 20_000))) return ["Online opened no screen with a Create room button"];
@@ -35,7 +42,7 @@ async function roomStep(page, lines, calls) {
   if (o.error || o.view !== "lobby") return back(`creating a room failed: the game says "${o.error}" (server ${o.server})${said() || " (no POST /rooms answer seen)"}`);
   if (!/^[A-Z0-9]{5}$/.test(o.code || "")) return back(`the lobby has no room code: ${JSON.stringify(o.code)}${said()}`);
   const made = calls.slice(was).find(c => c.includes("→ 200"));
-  await page.evaluate(() => window.__bb.tapButton("online:leave"));
+  await leaveRoomNow(page);
   const left = await until(page, () => window.__bb.mode === "home" && window.__bb.online.status === "idle", null, 20_000);
   if (!left) return ["leaving the room did not return to the menu"];
   lines.push(`a room is created: the lobby shows its code; left the room (the empty room closes itself after EMPTY_ROOM_TTL)${made ? ` (${made})` : ""}`);

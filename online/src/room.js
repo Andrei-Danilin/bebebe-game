@@ -1,6 +1,6 @@
 // SPEC-013 AC 1-6: the Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
 // is played, and sleeps otherwise (WebSocket Hibernation API: `ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose`; no timer in the lobby).
-//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held }, written to storage on every change (AC 6) and
+//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held, step (SPEC-063: "choosing" | "waiting", the step of the owner's screen) }, written to storage on every change (AC 6) and
 //            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
 //            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
 //   tokens   the session token a kid gets in `welcome` lives in his socket's attachment and in his client; the Room stores only its SHA-256 (tokenHash),
@@ -83,6 +83,7 @@ export class Room extends DurableObject {
     if (L.share === undefined) { L.share = CFG.ONLINE.SHARE_DEFAULT; changed = true; }
     if (!L.held) { L.held = []; L.resultSeq ??= 0; changed = true; }
     if (L.round === undefined) { L.round = 0; changed = true; }
+    if (L.step === undefined) { L.step = "choosing"; changed = true; }   // SPEC-063: a lobby stored before the owner's step existed
     L.slots.forEach((s, i) => {
       if (!s) return;
       if (live.has(i) && s.awayUntil !== null) { s.awayUntil = null; changed = true; }
@@ -194,7 +195,7 @@ export class Room extends DurableObject {
     const ownerKey = randomString(), now = Date.now();
     this.lobby = { code, owner: null, slots: Array(CFG.ONLINE.MAX_LITTLES).fill(null), world: "park", n: 1, locked: false, phase: "lobby", map: null, seq: 0,
       lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [],
-      share, resultSeq: 0, held: [], round: 0 };
+      share, resultSeq: 0, held: [], round: 0, step: "choosing" };
     await this.save();
     await this.schedule();
     log("room_created");
@@ -360,7 +361,7 @@ export class Room extends DurableObject {
     if (msg.type !== "leave") mine.acted = true;                      // he did something beyond hello and ping: his slot is not a hello-then-drop (see drop)
     if (OWNER_TYPES.includes(msg.type) && me.slot !== L.owner) return send(ws, errorMsg("notOwner"));
     // a lobby message that changes nothing writes nothing and tells nobody: the lobby's choices before and after
-    const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked]);
+    const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked, L.step]);
     switch (msg.type) {
       case "input":
         if (this.game) this.queues[me.slot]?.push(msg);   // played back one per game step (feedInputs); a stale seq is dropped by the queue
@@ -392,11 +393,16 @@ export class Room extends DurableObject {
         await this.changed();
         this.shout({ type: "shareChanged", by: me.slot, pct: msg.pct });
         return;
+      // SPEC-063 AC 7: the step the owner's screen is on (choosing a level / waiting for friends) — the friends' screen says it; the Room only keeps and tells it (Start works from either)
+      case "setStep":
+        if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
+        L.step = msg.step;
+        break;
       case "lock": L.locked = msg.on; break;   // no new joins; the kids who are in rejoin with their token as before
       case "remove": return this.removeKid(ws, msg.slot);
       default: return;
     }
-    if (JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked]) === before) return;   // nothing changed
+    if (JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked, L.step]) === before) return;   // nothing changed
     this.touch();
     if (this.game && (msg.type === "setLook" || msg.type === "setName")) humanJoined(this.game, me.slot, mine);   // the game carries the look and name
     await this.changed({ soon: true });
@@ -539,6 +545,7 @@ export class Room extends DurableObject {
   // back to the lobby: the pin goes, the map sent during the level becomes the room's
   leavePlay(L) {
     L.phase = "lobby";
+    L.step = "choosing";   // SPEC-063 AC 4: after a level the room is back at the choice of the next one
     delete L.play;
     if (L.nextMap) { L.map = L.nextMap; L.mapFor = L.nextFor; }
     delete L.nextMap; delete L.nextFor;
@@ -553,7 +560,7 @@ export class Room extends DurableObject {
   sendState(ws) {
     const L = this.lobby;
     if (!L || att(ws).slot === null) return;
-    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, map: this.ownerMap(),
+    send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, step: L.step, map: this.ownerMap(),
       slots: L.slots.map(s => (s ? { kind: "human", name: s.name, look: s.look, connected: s.awayUntil === null } : { kind: "bot" })) });
   }
 

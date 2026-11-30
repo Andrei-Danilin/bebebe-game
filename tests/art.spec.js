@@ -346,7 +346,7 @@ test.describe("on a phone (SPEC-032)", () => {
 });
 
 // SPEC-052 AC 7 / 8 / 9: the online icons (art/43). The home Online button carries menu_online like Play, Story and Character; the online screens — the Online menu, Create and Join,
-// the lobby's Map and Friends tabs (owner, bot, reconnecting and locked states) and the online win screen with the friends bonus line — draw no emoji as text with the art loaded
+// the lobby's two steps (owner, bot, reconnecting and locked states) and the online win screen with the friends bonus line — draw no emoji as text with the art loaded
 const MOCK_ONLINE = "ws://127.0.0.1:59999";
 const kidOf = (adj, animal, extra = {}) => ({ kind: "human", name: { adj, animal }, look: { hair: 1, hat: 2, jacket: 3, pants: 4 }, connected: true, ...extra });
 async function onlineMock(page) {
@@ -386,20 +386,20 @@ async function onlineEmojiLeft(page, mock) {
   await page.evaluate(() => window.__bb.tapButton("online:back")); await view("entry");
   await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await view("lobby");
   await frames(page);
-  await page.evaluate(() => { const b = window.__bb; if (b.online.tab !== "map") b.tapButton("online:tab:map"); });
+  await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:invite"));
   await reset(() => {});
-  await scan("lobby map", () => {});
-  await page.evaluate(() => window.__bb.tapButton("online:tab:friends"));
-  await page.waitForFunction(() => window.__bb.online.tab === "friends");
+  await scan("lobby step 1 (the map)", () => {});
+  await page.evaluate(() => window.__bb.tapButton("online:invite"));
+  await page.waitForFunction(() => window.__bb.online.step === "waiting" && window.__bb.buttonRects.some(r => r.id === "online:changeLevel"));
   await reset(() => {});
-  await scan("lobby friends", () => {}, ["ui_crown", "ui_bot", "ui_reconnect", "ui_link"]);
+  await scan("lobby step 2 (waiting)", () => {}, ["ui_crown", "ui_bot", "ui_reconnect", "ui_link"]);
   mock.set({ locked: true });
   await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.state.locked === true);
   await reset(() => {});
   await scan("lobby locked", () => {}, ["ui_unlock"]);
-  await page.evaluate(() => window.__bb.tapButton("online:tab:map")); await page.waitForFunction(() => window.__bb.online.tab === "map");
+  await page.evaluate(() => window.__bb.tapButton("online:changeLevel")); await page.waitForFunction(() => window.__bb.online.step === "choosing");
   await reset(() => {});
-  await scan("lobby map locked", () => {});
+  await scan("lobby step 1 locked", () => {});
   // the online win screen: the friends bonus line (👫)
   await scan("online win", () => {
     const b = window.__bb;

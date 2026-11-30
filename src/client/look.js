@@ -112,8 +112,21 @@ export const LOOK = {
     nextCard: { w: 520, phoneW: 520, margin: 16, pad: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
     // SPEC-046: the host's map in the lobby (ui/online-map.js): level cells per row, the size of a world chip / a level cell (a phone one is never under the 44 CSS px button size), the share row
     cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460,
+    // SPEC-063 AC 8a: a kid's slot = a picture area on top and a name band below it (two lines at the slot's text size, never over the figure): pad (inside the card), gap (between the picture and the
+    // band), lineK (a line's height in text sizes), picMin (the smallest picture area height), strip / phoneStrip (the width kept free beside the picture for the owner's ✕ Remove, computer / phone CSS px),
+    // markPic (the crown and the bot badge: a part of the picture area's smaller side), markMin (their smallest size)
+    slot: { pad: 4, gap: 2, lineK: 1.2, picMin: 24, strip: 36, phoneStrip: 44, markPic: 0.2, markMin: 14 },
+    // SPEC-063: the two steps of the room (ui/online.js). bigCode / phoneBigCode: the room code on step 2 (the biggest thing on the screen), codeH / phoneCodeH its row; chipH / chipW: the small card of the level
+    // (world picture, level number, coins share), hintRows: the grown-ups' line; rowGap / phoneRowGap between the rows; faces / phoneFaces: the friends' faces next to the main button of step 1 (the diameter),
+    // faceOverlap (a part of the diameter), facesMax (the most shown); titleW: the step title's part of the top row; chipPic: the world picture's part of the chip's height; smallCode: the "Room ABCDE" line of step 1
+    room: { bigCode: 62, phoneBigCode: 34, codeH: 76, phoneCodeH: 46, chipH: 46, phoneChipH: 40, chipW: 200, phoneChipW: 150, hintRows: 2, rowGap: 10, phoneRowGap: 4, faces: 34, phoneFaces: 30, faceOverlap: 0.25, facesMax: 4,
+      titleW: 0.38, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
     // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against; SPEC-050: the boss face (place x / y of its centre, size) and the "done" stamp (size; same y, mirrored x) in the corners of a cell
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
+  // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture): turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
+  // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this — and how many pictures one frame may make (all five slots of a room: the flat figure is
+  // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure and is tried again after retryMs ms)
+  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 3.15, lookY: 0.53, samples: 4, maxH: 256, perFrame: 5, retryMs: 3000 },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)
@@ -380,7 +393,7 @@ export const LOOK = {
   // кегль (на телефоне не мельче PHONE_TEXT.main), подпись отдыхающего ниже на rest px мира. SPEC-021: сама точка — nameTagH()
   // (верх головы с шапкой по CFG.KID_LOOK). SPEC-048 AC 8: below — имя Большого под его ногами (× кегль), box — высота его рамки (× кегль), beside — зазор,
   // когда имя мешает и сверху и снизу и встаёт сбоку от кружков команды (px)
-  NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4 },
+  NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4, maxW: 135, minDesk: 11, lineK: 1.15 },   // SPEC-063 AC 8a: maxW — the widest a name over a head is (UI px; a phone: CSS px); a longer one goes on two lines (the first word above the rest), minDesk — the smallest it shrinks to on a computer
   BANNER_SAVE_NOTE: 6,       // SPEC-025 phase 2: сек — заметка о сохранении (восстановили / новая игра / не сохраняет) внизу меню
   PERF_LOOK: { frames: 300, overlayMs: 500 },   // SPEC-025 AC 15b: __bb.perf() — кадров в окне; ?perf=1 — обновление панели (мс)
   // SPEC-047 (sound and music; the numbers are Claude's, the kids tune the volumes after listening): the audio engine and the audio

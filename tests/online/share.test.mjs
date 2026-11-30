@@ -240,3 +240,16 @@ test("SPEC-046 review fix: the counter and the kept results are written before a
   assert.deepEqual([m.late, m.id], [true, 1], "his share was kept in the storage");
   back.c.close(); a.c.close();
 });
+
+test("SPEC-063 AC 4 / 7: the level ends and the room is at the choice of the next level again (step choosing), the owner's waiting step is forgotten", async () => {
+  const r = await room(1, { start: false });
+  const [a, b] = r.all;
+  a.c.send({ type: "setStep", step: "waiting" });
+  await until(b.c, "roomState", m => m.step === "waiting");
+  a.c.send({ type: "start" });
+  await until(b.c, "roomState", m => m.phase === "play");
+  win(a.c);
+  const back = await until(b.c, "roomState", m => m.phase === "lobby");
+  assert.equal(back.step, "choosing", "after the level: step 1 for everybody");
+  closeAll(r);
+});

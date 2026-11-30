@@ -28,14 +28,23 @@ const lobbyDump = page => page.evaluate(() => {
   return { status: n.status, error: n.error, notice: n.notice, slot: n.slot, owner: n.state && n.state.owner, phase: n.state && n.state.phase, round: n.state && n.state.round, hasMap: !!(n.state && n.state.map),
     sent: n.sent, sentBy: n.sentBy, dropped: n.dropped, snapshots: n.snapshots, view: n.view, mode: window.__bb.mode, lag: n.lag, jitter: n.jitter, trace: n.trace };
 }).catch(() => null);
-// Start of a REAL Room: wait until the Room has taken this kid as its owner with his map (both are in the roomState, which is what shows the lobby), tap Start, and if the level has not begun after
-// 20 s look again (the Start button may be gone because it has) and tap again. A second tap is a lost Start: it is counted, shown (annotation, console.warn with the state) and fails the test softly —
-// a re-tap must not hide a bug. If the lobby never gets ready, or the level never begins, the error carries the client's state
+// Start of a REAL Room (SPEC-063 steps + SPEC-062 guarantees): wait until the Room has taken this kid as its owner with his map (both are in the roomState, which is what shows the lobby). Alone in the room he is on
+// step 1 (Invite friends →, no Start): go to step 2 first, tap Start, and answer the "nobody here" card with "Play with bots". With friends in the room Start is there on step 1 and is tapped at once. If the level
+// has not begun after 20 s look again (the Start button may be gone because it has) and tap again. A second tap is a lost Start: it is counted, shown (annotation, console.warn with the state) and fails the test
+// softly — a re-tap must not hide a bug. If the lobby never gets ready, or the level never begins, the error carries the client's state
 async function startFromLobby(page, server = null) {
-  await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.slot >= 0 && o.state && o.state.owner === o.slot && o.state.phase === "lobby" && !!o.state.map; }, null, { timeout: 30000 })
+  await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.slot >= 0 && o.state && o.state.owner === o.slot && o.state.phase === "lobby" && !!o.state.map && window.__bb.buttonRects.some(r => r.id === "online:start" || r.id === "online:invite"); }, null, { timeout: 30000 })
     .catch(async e => { throw new Error("the lobby never got ready for Start: " + JSON.stringify(await lobbyDump(page)) + " — " + e.message + (server ? "\nROOM LOG: " + server.logs().split("\n").filter(l => /dbg_|player_|error/.test(l)).slice(-12).join("\n") : "")); });
-  await tap(page, "online:start");
+  const alone = await page.evaluate(() => !window.__bb.buttonRects.some(r => r.id === "online:start"));
+  if (alone) await tap(page, "online:invite");
   const begun = () => window.__bb.online.state && window.__bb.online.state.phase === "play" || (window.__bb.mode === "play" && window.__bb.online.play.active);
+  const press = async () => {
+    await tap(page, "online:start");
+    if (!alone) return;
+    await page.waitForFunction(() => document.getElementById("nobodyHere") || (window.__bb.online.state && window.__bb.online.state.phase === "play"), null, { timeout: 15000 }).catch(() => {});
+    if (await page.locator("#nobodyHere").count()) await page.locator("#nobodyHere button").nth(1).click();
+  };
+  await press();
   let retaps = 0;
   for (let tries = 1; tries <= 3; tries++) {
     if (await page.waitForFunction(begun, null, { timeout: 20000 }).then(() => true, () => false)) break;
@@ -44,7 +53,7 @@ async function startFromLobby(page, server = null) {
     const state = await lobbyDump(page);
     console.warn("Start was lost; tapping it again (" + retaps + "): " + JSON.stringify(state));
     test.info().annotations.push({ type: "lost-start", description: JSON.stringify(state) });
-    await tap(page, "online:start");
+    await press();
   }
   expect.soft(retaps, "the first Start was lost (see the annotation: the client's state)").toBe(0);
 }
