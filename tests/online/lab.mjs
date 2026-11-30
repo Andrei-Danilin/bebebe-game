@@ -33,6 +33,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
     let seed = 11;
     const jit = () => (jitterMs ? ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * jitterMs : 0);
     const toServer = [], toClient = [], execTick = new Map();
+    let depthSum = 0;   // the kid's queue depth at each step, for the mean
     let lastIn = 0, lastOut = 0, pending = null, touch = null, hugTick = null, pushTick = null, minScreen = Infinity, reacted = false, consumed = 0;
     const n = Math.round(seconds * 60);
     for (let step = 1; step <= n; step++) {
@@ -67,6 +68,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       const dadStick = withGame(S, () => (turnAt !== null && step * DT >= turnAt ? (bend === null ? { mx: 0, my: 0 } : { mx: Math.cos(bend) * dadSpeed, my: Math.sin(bend) * dadSpeed }) : { mx: dadSpeed, my: 0 }));
       Object.assign(S.inputs.big, dadStick);
       feedInput(S, 0, q, adapt);
+      depthSum += q.depth();
       const hugs0 = S.stats.hugs, st0 = S.littles[0].state;
       stepGame(S);
       trail.push(S.big);
@@ -83,6 +85,6 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       void at;
     }
     const exec = touch ? execTick.get(touch.n) ?? null : null;
-    return { touch, hugTick, pushTick, exec, minScreen, inTime: touch !== null && hugTick !== null && exec !== null && hugTick <= exec + 3 && (pushTick === null || pushTick > hugTick), pushed: pushTick !== null, backlog: q.depth() };
+    return { starvedPct: 100 * q.starvedTotal / n, queueMean: depthSum / n, touch, hugTick, pushTick, exec, minScreen, inTime: touch !== null && hugTick !== null && exec !== null && hugTick <= exec + 3 && (pushTick === null || pushTick > hugTick), pushed: pushTick !== null, backlog: q.depth() };
   } finally { cfg.REWIND_RTT_SHARE = oldShare; }
 }

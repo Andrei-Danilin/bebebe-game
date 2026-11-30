@@ -73,3 +73,19 @@ test("AC 8b: Dad running straight is drawn about BIG_LEAD_MS ahead of the plain 
   assert.deepEqual(bigLead(sample(1000), { stun: 0, slip: 0 }), { x: 0, y: 0 }, "one snapshot only: none");
   void interp;
 });
+
+// AC 7 (the bar, deterministic): the adaptive input queue of a kid keeps starved steps at 2 % or less and his queue near its target, in both settings of the lag lab (lag 75 = a 150 ms ping; lag 75 with
+// jitter 40) — also after a hitch of the client's at the start (7 steps in one frame, what the browser lab showed), where the queue without it keeps a backlog of about 7 steps for good
+test("AC 7: starved steps ≤ 2 % with the adaptive queue, and its queue near the target, in the lag lab (lag 75; lag 75 + jitter 40), with and without a hitch at the start; without it the hitch stays as a backlog", tc => {
+  const o = CFG.ONLINE;
+  for (const [name, jitterMs] of [["lag 75", 0], ["lag 75 + jitter 40", 40]]) {
+    for (const backlog of [0, 7]) {
+      const on = run({ lagMs: 75, mode: o.REWIND_RTT_SHARE, jitterMs, backlog, adapt: true, seconds: 10, dadSpeed: 0.5 });
+      const off = run({ lagMs: 75, mode: o.REWIND_RTT_SHARE, jitterMs, backlog, adapt: false, seconds: 10, dadSpeed: 0.5 });
+      tc.diagnostic(`${name}, hitch ${backlog}: queue on — starved ${on.starvedPct.toFixed(2)} %, queue mean ${on.queueMean.toFixed(2)}; off — starved ${off.starvedPct.toFixed(2)} %, queue mean ${off.queueMean.toFixed(2)}`);
+      assert.ok(on.starvedPct <= 2, `${name}, hitch ${backlog}: starved ${on.starvedPct.toFixed(2)} % with the adaptive queue`);
+      assert.ok(on.queueMean <= o.QUEUE_MAX + o.CATCHUP_SLACK, `${name}, hitch ${backlog}: queue mean ${on.queueMean.toFixed(2)} (at most ${o.QUEUE_MAX + o.CATCHUP_SLACK})`);
+      if (backlog) assert.ok(on.queueMean < off.queueMean - 2, `${name}: the hitch stays as a backlog without the queue (${off.queueMean.toFixed(2)}) and is played down with it (${on.queueMean.toFixed(2)})`);
+    }
+  }
+});
