@@ -49,7 +49,7 @@ export function hostMapGeom(f, y0, y1) {
 
 const ring = (x, y, s) => { const p = c(K().ringPad); rr(x - p, y - p, s + 2 * p, s + 2 * p, s * K().ringR); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); };
 // one world chip: the world's icon on its ground colour, a lock (🔒) or a gift (🎁, the Full game) on a world that is shut, a ring on the chosen world
-function worldChip(w, x, y, s, info, sel) {
+export function worldChip(w, x, y, s, info, sel) {
   rr(x, y, s, s, s * K().r); fillStroke(info.open ? THEMES[w].g1 : A().closed, c(K().line), M().ink);
   ctx.globalAlpha = info.open ? 1 : K().dim; emojiAt(WORLD_ICONS[w], x + s / 2, y + s / 2 + s / K().ref, s * K().icon, K().ink); ctx.globalAlpha = 1;
   if (!info.open) emojiAt(info.reason === "purchase" ? "🎁" : "🔒", x + s * K().markAt, y + s * K().markAt, s * K().mark, K().ink);

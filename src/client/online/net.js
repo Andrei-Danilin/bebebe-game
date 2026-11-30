@@ -35,6 +35,7 @@ export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
+  left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063 AC 8b): the room was left (fresh): the lobby's pictures are let go
   roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052): told with the old and the new roomState once the new one is kept — who joined or left the lobby gets its sound   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
 // memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
@@ -174,6 +175,7 @@ function fresh() {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false });
   gen++;
+  try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
   token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false;
 }

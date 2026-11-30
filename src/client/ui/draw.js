@@ -20,7 +20,7 @@ import { moodOf } from "../three/sync.js";
 import { drawArt, drawArt9, drawArtFit, fillT } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
-import { fitText, fmtTime, fz, label, labelStroke, noteText } from "./text.js";
+import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
@@ -122,6 +122,16 @@ export function drawKit(x, y, s) {
 // рисует drawMarkers, обходит надпись уровня на телефоне (heroScreenRect) — один источник
 // SPEC-021: высота точки имени над ногами (px мира) — верх головы с шапкой: голова больше (LOOK.KID_LOOK), имя выше
 export const nameTagH = () => (LOOK.KID_LOOK.headY + (KID_HEAD_R + LOOK.KID_LOOK.tagTop) * LOOK.KID_LOOK.head) * LITTLE_SCALE * CELL;
+// SPEC-063 AC 8a: a name over a head is at most LOOK.NAME_TAG.maxW wide (a phone: CSS px); a longer one — two online words — goes on two lines (the first word above the rest) and shrinks only when a word
+// is still too wide, down to the floor of its kind (cat: "main" for a player's own tag, "hint" for the others'; a computer: NAME_TAG.minDesk). Never cut, never over the box.
+export const tagMaxW = () => (PHONE ? cpx(LOOK.NAME_TAG.maxW) : LOOK.NAME_TAG.maxW);
+export const tagFit = (name, size, cat) => nameFit(name, tagMaxW(), size, Math.min(size, PHONE ? minPx(cat) : LOOK.NAME_TAG.minDesk));
+export function nameLabel(name, x, y, size, color, cat) {
+  const b = tagFit(name, size, cat), lh = b.sz * LOOK.NAME_TAG.lineK;
+  b.rows.forEach((r, i) => label(r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
+  if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });
+  return b;
+}
 export function playerNameTag(l) {
   const T = LOOK.NAME_TAG, hd = toScreen(l.x, l.y, nameTagH()), size = PHONE ? Math.max(T.size, minPx("main")) : T.size;
   return { hd, x: hd.x, y: hd.y - T.up, size, stroke: labelStroke(size) };
@@ -201,17 +211,17 @@ export function drawMarkers(t) {
         const z = (t * 1.2 + l.id * 0.3) % 1;
         ctx.save(); ctx.globalAlpha = 1 - z; label("z", hd.x + 10 + z * 14, hd.y - 6 - z * 22, fz(12, "hint") + z * 8, "#e0e7ff"); ctx.restore();
         label(fmtTime(Math.max(0, l.restTimer)), hd.x, hd.y + 6, fz(isPlayer ? 14 : 11, "hint"), isPlayer ? P_COLORS[l.id] : "#e5e7eb");
-      } else label("🏠 " + name, hd.x, hd.y - 6, fz(isPlayer ? 13 : 10, "hint"), "#e5e7eb");
+      } else nameLabel("🏠 " + name, hd.x, hd.y - 6, fz(isPlayer ? 13 : 10, "hint"), "#e5e7eb", "hint");
       continue;
     }
     if (l.state === "ok") {
       const tag = playerNameTag(l), hd = tag.hd;
       ctx.save(); if (inBush(l)) ctx.globalAlpha = 0.4;     // в кустах имя бледное
       if (isPlayer) {
-        label(name, tag.x, tag.y, tag.size, P_COLORS[l.id]);
+        nameLabel(name, tag.x, tag.y, tag.size, P_COLORS[l.id], "main");
         if (PHONE) noteText("main", tag.size);
         ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(hd.x - 5, hd.y - 1); ctx.lineTo(hd.x + 5, hd.y - 1); ctx.lineTo(hd.x, hd.y + 5); ctx.fill();
-      } else label(name, hd.x, hd.y - 4, fz(11, "hint"), "#ffffff");
+      } else nameLabel(name, hd.x, hd.y - 4, fz(11, "hint"), "#ffffff", "hint");
       ctx.restore();
       const ic = (l.fx.boots > 0 ? "👟" : "") + (l.fx.cloak > 0 ? "👻" : "") + (l.fx.shield > 0 ? "🛡" : "");
       if (l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN) {   // в доме Большого: большой отсчёт 3, 2, 1 (выше значков предметов)

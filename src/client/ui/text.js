@@ -255,6 +255,24 @@ export function sideFit(text, w, h, gap, share, picW, size, min) {
   }
 }
 // SPEC-031: текст истории не влез в своё место и самым мелким — в textOverflows этого кадра (ширина и высота строк, место)
+/**
+ * SPEC-063 AC 8a: where a kid's (online) name goes in a box `maxW` wide. One line at `size` when it fits; else on two lines at `size`, the first word above the rest (the adjective on top in English and Russian,
+ * the animal in Spanish and Portuguese, where the game words it that way); only when a word still does not fit is the size lowered, down to `min` — never cut with "…". Measured with LOOK.TEXT_TEST_SCALE
+ * (scaledW) like the other fits. `fit: false` = a word is wider than the box even at `min` (the caller notes it as an overflow).
+ * @param {string} text @param {number} maxW @param {number} size @param {number} min @returns {{ rows: string[], sz: number, fit: boolean, w: number }}
+ */
+export function nameFit(text, maxW, size, min) {
+  const words = text.split(" "), rows2 = words.length > 1 ? [words[0], words.slice(1).join(" ")] : [text];
+  const widest = (rows, sz) => { ctx.font = `800 ${sz}px system-ui, "Segoe UI", sans-serif`; return Math.max(...rows.map(scaledW)); };
+  if (widest([text], size) <= maxW) return { rows: [text], sz: size, fit: true, w: widest([text], size) };
+  let sz = Math.max(min, size);
+  for (;;) {
+    const w = widest(rows2, sz);
+    if (w <= maxW) return { rows: rows2, sz, fit: true, w };
+    if (sz <= min) return { rows: rows2, sz, fit: false, w };
+    sz = Math.max(min, sz - 0.5);
+  }
+}
 export function noteUnfit(text, b, maxW, maxH) {
   if (ui.textOverflows.length < 50) ui.textOverflows.push({ text, w: Math.round(b.w), maxW: Math.round(maxW), h: Math.round(b.rows.length * b.sz * 1.2), maxH: Math.round(maxH) });
 }

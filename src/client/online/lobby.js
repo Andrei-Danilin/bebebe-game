@@ -9,6 +9,7 @@ import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../sav
 import { validShare } from "../../core/online-reward.js";
 import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
+import { ui } from "../state.js";
 import { ensureName, net, nameMsg, removedByMe, send, shareMsg } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
@@ -38,6 +39,23 @@ export const ownerName = () => { const s = net.state, q = s && s.owner !== null 
 export const locked = () => !!(net.state && net.state.locked);
 export const toggleLock = () => { if (isOwner()) send({ type: "lock", on: !locked() }); };
 export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
+// ---------- the room's steps (SPEC-063) ----------
+// The owner's screen is on step 1 ("choosing": the map and the share) or step 2 ("waiting": the code and the slots filling). The owner's own step is `ui.online.step` (his screen is the truth for him); every change is
+// told to the Room (`setStep`) so a friend's screen says "{owner} is choosing a level…" or "Waiting for {owner} to start…". A friend's step is the owner's, from the Room's roomState. The Room keeps nothing else.
+const STEPS = ["choosing", "waiting"];
+export const step = () => (isOwner() ? (ui.online.step === "waiting" ? "waiting" : "choosing") : net.state && net.state.step === "waiting" ? "waiting" : "choosing");
+export function setStep(next) {
+  if (!isOwner() || !STEPS.includes(next)) return;
+  ui.online.step = next;
+  if (net.state && net.state.phase === "lobby") send({ type: "setStep", step: next });
+}
+// the kids in the room besides me who are there now (a 📶 kid who dropped is not): the faces beside Start, and what decides "Nobody has joined yet"
+export const friends = () => slotsView().filter(s => s.kind === "human" && !s.you && !s.away);
+// called with every new roomState (net.js hooks.roomState): a kid who just became the owner (the crown passed) stands on the step his friends were shown; after a level (a new round) every screen is on step 1 again
+export function stepFromRoom(prev, next) {
+  if (!next || next.owner !== net.slot || net.slot < 0) return;
+  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) ui.online.step = next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing";
+}
 export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
 // SPEC-052 AC 4: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped

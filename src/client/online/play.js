@@ -61,6 +61,7 @@ export function startOnlinePlay() {
   sendPing();                  // SPEC-062 AC 6: the Room learns this kid's round trip (the ping carries the last one) before the first hug
   play.round = st.round;
   hooks.snapshot = onSnapshot;
+  ui.online.step = "choosing";   // (back from this level the owner is at the choice of the next one)
   ui.onlinePlay = true; ui.onlineSlot = me; ui.onlineResult = false; ui.onlinePress = k => { if (k === "kiss") play.pk = true; else play.pt = true; };
   ui.onlineDone = backToRoom; ui.onlineStop = endOnlinePlay;
   openOnlineLevel(game);
@@ -76,7 +77,7 @@ export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnl
 // "Back to map" on the result screen
 export function backToRoom() {
   ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null; ui.onlineNext = null;
-  ui.online.tab = "map";   // everybody lands on the host's map, the level the win opened highlighted (SPEC-046 AC 10)
+  ui.online.step = "choosing";   // SPEC-063 AC 4: the room is at the choice of the next level again (SPEC-046 AC 10: the level the win opened is highlighted)
   stopPlay();
   closeOnlineLevel();
 }

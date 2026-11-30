@@ -29,7 +29,7 @@ test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, 
   expect(p.memory.geometries).toBeGreaterThan(0);
   expect(p.memory.textures).toBeGreaterThan(0);
   expect(p.programs).toBeGreaterThan(0);
-  expect(Object.keys(p.caches).sort()).toEqual(["art", "mapBg", "minimap", "paper", "previews"]);
+  expect(Object.keys(p.caches).sort()).toEqual(["art", "mapBg", "minimap", "paper", "previews", "slotPics"]);
   expect(p.heap === null || p.heap > 0, "the heap where the browser tells it").toBe(true);
   expect(p.dpr).toBeGreaterThan(0);
   expect(p.canvas.ui.w > 0 && p.canvas.gl.w > 0).toBe(true);
