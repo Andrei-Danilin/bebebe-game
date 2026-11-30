@@ -264,7 +264,7 @@ export function update(dt) {
     if (updateRain(dt)) finishWin();
     return;
   }
-  if (G.big.kind) { updateKindWalk(dt); calmTrick(); if (G.phase === "rain") return; }   // SPEC-051: the kind walk ended in the rain's start — the rest of this step is the walk's, the rain's first step is the next one       // SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
+  if (G.big.kind) { updateKindWalk(dt); calmTrick(); if (G.phase === "rain") return; }   // SPEC-051: the kind walk ended in the rain's start — the rest of this step is the walk's, the rain's first step is the next one. SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
   else { readInputs(dt); updatePlayers(dt); updateBots(dt); stepTrick(dt); if (G.big.player) updateBigPlayer(dt); else updateBig(dt); }
   updateHugAnim(dt);
   updateKisses(dt);

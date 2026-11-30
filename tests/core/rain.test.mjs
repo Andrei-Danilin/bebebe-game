@@ -286,6 +286,7 @@ test("a kid inside Dad's house when the rain starts is put out of the door: his 
   }
 });
 
+// a guard test: the step the rain starts in used to go on as a play step (a hug next to Dad made a second win); it must not
 test("the rain starts once: a kid touching Dad at that moment makes no second hug, win or rain", () => {
   const g = mk("park", LAST);
   withGame(g, () => { g.big.hp = 0; startKindWalk(); });

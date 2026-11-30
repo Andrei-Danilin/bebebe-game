@@ -112,6 +112,29 @@ test("the app hidden in the middle of the rain settles the win with the coins so
   expect(errors).toEqual([]);
 });
 
+test("a win settled on hide in the rain, the kid comes back, collects and leaves through the menu before the rain ends: what he collected is paid", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await startBoss(page);
+  await step(page, 1.4); await toRain(page);
+  const a = (await walk(page, 1.5)).got.p1;
+  expect(a).toBeGreaterThan(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const b2 = await walk(page, 1.5);                                       // back again, more coins, the rain is still on
+  expect(b2.phase).toBe("rain");
+  const total = b2.got.p1;
+  expect(total).toBeGreaterThan(a);
+  await page.evaluate(() => { const b = window.__bb; b.mode = "pause"; b.toMap(); });
+  const r = await page.evaluate(() => { const b = window.__bb; return { mode: b.mode, paid: b.ledger().filter(e => e.reason === "rain").map(e => e.amount), wins: b.events.filter(e => e.type === "win").length }; });
+  expect(r.mode).toBe("map");
+  expect(r.paid.reduce((x, y) => x + y, 0), "all he collected, once").toBe(total);
+  expect(r.wins).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test("a kiss and a rescue kit do nothing in the rain", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   await startBoss(page);
@@ -188,9 +211,12 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
       const errors = await openGame(page);
       await startBoss(page);
       await step(page, 1.4); await toRain(page);
-      await page.evaluate(() => { window.__bb.mode = "pause"; });
+      // while PLAYING (real frames: a blink flips every 42 ms of the frame clock): a long rain so it does not end under the samples, the old time put back after
+      const time0 = await page.evaluate(() => { const b = window.__bb, t = b.CFG.RAIN.TIME; b.CFG.RAIN.TIME = 60; b.mode = "play"; return t; });
       const seen = [];
-      for (let i = 0; i < 14; i++) { await frames(page); seen.push(await page.evaluate(() => [0, 1, 4].map(i => window.__bb.model(i).root.visible))); await page.waitForTimeout(23); }
+      try { for (let i = 0; i < 24; i++) { await frames(page); seen.push(await page.evaluate(() => [0, 1, 4].map(i => window.__bb.model(i).root.visible))); await page.waitForTimeout(17); } }
+      finally { await page.evaluate(t => { window.__bb.CFG.RAIN.TIME = t; window.__bb.mode = "pause"; }, time0); }
+      expect(await page.evaluate(() => window.__bb.game.phase), "it was raining the whole time").toBe("rain");
       expect(seen.flat().every(v => v === true), `a model blinked: ${JSON.stringify(seen)}`).toBe(true);
       expect(await page.evaluate(() => window.__bb.game.littles.every(l => l.invuln === 0))).toBe(true);
       expect(errors).toEqual([]);

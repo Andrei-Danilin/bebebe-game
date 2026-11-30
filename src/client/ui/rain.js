@@ -1,4 +1,4 @@
-// SPEC-051: the coin rain's HUD — the "Coin rain!" banner for the first second, then the big countdown 5…1 in the top middle, and the plate with the player's rain count
+// SPEC-051: the coin rain's HUD — the big countdown 5…1 in the top middle from the start, "Coin rain!" under it for the first second, and the plate with the player's rain count
 // beside the timer. All of it reads the core's clock (G.rain.t), so a pause freezes it. Client module.
 import { CFG } from "../../core/config.js";
 import { clamp } from "../../core/util.js";

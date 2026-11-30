@@ -136,6 +136,8 @@ export function openMapTab() {
 // выход из идущего уровня до победы (пауза → Меню, перезапуск или другой уровень): платим только обнимашки.
 // Последнее сердечко уже снято (pendingWin идёт) — это победа: засчитываем её, как если бы досмотрели (правило детей: обнял — победил)
 function leaveLevel() {
+  // SPEC-051: a win settled on hide, the rain went on, and the kid leaves in it: what he collected since is paid now (the result event will not come); settledRain makes a second call pay nothing
+  if (!G.tutorialGame && settledGame === G && G.phase === "rain" && (mode === "play" || mode === "pause")) payRainLate({ stats: { rainCoins: G.stats.rainCoins } });
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause")) return;   // SPEC-029: тренировка не платит
   // SPEC-051: leaving during the coin rain is the win (already logged) plus the coins collected so far (levelResult carries them)
   if (G.phase === "rain") giveReward(true);
@@ -152,7 +154,7 @@ function payRainLate(e) {
   addCoins("rain", extra); saveProgress();
   const part = r.parts.find(p => p.reason === "rain");
   if (part) part.amount += extra;
-  else r.parts.splice(r.parts.some(p => p.reason === "hugs") ? r.parts.findIndex(p => p.reason === "hugs") + 1 : r.parts.length, 0, { reason: "rain", amount: extra });
+  else { const at = r.parts.findIndex(p => p.reason === "rests"); r.parts.splice(at < 0 ? r.parts.length : at, 0, { reason: "rain", amount: extra }); }   // computeReward's order: …, hugs, rain, rests
   r.coins += extra;
   settledRain += extra;
 }

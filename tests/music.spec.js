@@ -210,12 +210,13 @@ test("the music bus sits at MUSIC_RAIN through a boss level's coin rain, after t
   await gesture(page);
   await startBoss(page);
   await untilLevel(page, 0.35);
+  const time0 = await page.evaluate(() => window.__bb.CFG.RAIN.TIME), dip = await page.evaluate(() => window.__bb.CFG.AUDIO.MUSIC_RAIN);
   try {
     await page.evaluate(() => { window.__bb.CFG.RAIN.TIME = 40; });   // a long rain: the real-time loop plays it while the bus settles
     await step(page, 6);
     expect(await page.evaluate(() => window.__bb.game.phase)).toBe("rain");
-    await untilLevel(page, 0.12, 20_000);
+    await untilLevel(page, dip, 20_000);
     expect(await page.evaluate(() => window.__bb.game.phase), "still raining").toBe("rain");
-    expect((await levels(page)).music).toBeCloseTo(0.12, 2);
-  } finally { await page.evaluate(() => { window.__bb.CFG.RAIN.TIME = 5; }); }
+    expect((await levels(page)).music).toBeCloseTo(dip, 2);
+  } finally { await page.evaluate(t => { window.__bb.CFG.RAIN.TIME = t; }, time0); }
 });
