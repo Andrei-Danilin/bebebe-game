@@ -120,12 +120,13 @@ export const LOOK = {
     // (world picture, level number, coins share), hintRows: the grown-ups' line; rowGap / phoneRowGap between the rows; faces / phoneFaces: the friends' faces next to the main button of step 1 (the diameter),
     // faceOverlap (a part of the diameter), facesMax (the most shown); titleW: the step title's part of the top row; chipPic: the world picture's part of the chip's height; smallCode: the "Room ABCDE" line of step 1
     room: { bigCode: 62, phoneBigCode: 34, codeH: 76, phoneCodeH: 46, chipH: 46, phoneChipH: 40, chipW: 200, phoneChipW: 150, hintRows: 2, rowGap: 10, phoneRowGap: 4, faces: 34, phoneFaces: 30, faceOverlap: 0.25, facesMax: 4,
-      titleW: 0.3, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
+      titleW: 0.38, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
     // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against; SPEC-050: the boss face (place x / y of its centre, size) and the "done" stamp (size; same y, mirrored x) in the corners of a cell
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
   // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture): turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
-  // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this
-  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.7, camZ: 2.95, lookY: 0.5, samples: 4, maxH: 256 },
+  // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this — and how many pictures one frame may make (all five slots of a room: the flat figure is
+  // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure)
+  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 3.15, lookY: 0.53, samples: 4, maxH: 256, perFrame: 5 },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)
@@ -392,7 +393,7 @@ export const LOOK = {
   // кегль (на телефоне не мельче PHONE_TEXT.main), подпись отдыхающего ниже на rest px мира. SPEC-021: сама точка — nameTagH()
   // (верх головы с шапкой по CFG.KID_LOOK). SPEC-048 AC 8: below — имя Большого под его ногами (× кегль), box — высота его рамки (× кегль), beside — зазор,
   // когда имя мешает и сверху и снизу и встаёт сбоку от кружков команды (px)
-  NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4, maxW: 110, minDesk: 11, lineK: 1.15 },   // SPEC-063 AC 8a: maxW — the widest a name over a head is (UI px; a phone: CSS px); a longer one goes on two lines (the first word above the rest), minDesk — the smallest it shrinks to on a computer
+  NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4, maxW: 135, minDesk: 11, lineK: 1.15 },   // SPEC-063 AC 8a: maxW — the widest a name over a head is (UI px; a phone: CSS px); a longer one goes on two lines (the first word above the rest), minDesk — the smallest it shrinks to on a computer
   BANNER_SAVE_NOTE: 6,       // SPEC-025 phase 2: сек — заметка о сохранении (восстановили / новая игра / не сохраняет) внизу меню
   PERF_LOOK: { frames: 300, overlayMs: 500 },   // SPEC-025 AC 15b: __bb.perf() — кадров в окне; ?perf=1 — обновление панели (мс)
   // SPEC-047 (sound and music; the numbers are Claude's, the kids tune the volumes after listening): the audio engine and the audio

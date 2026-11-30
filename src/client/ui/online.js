@@ -343,12 +343,11 @@ function slotsRow(f, y, h, owner) {
 }
 // the rows of the waiting screen, top to bottom (the code row, the level chip and the grown-ups' line, the slots, the name picker, the last row): the slots get what the others leave (a phone's frame is short)
 export function waitGeom(f) {
-  const B = f.B, codeH = c(PHONE ? R().phoneCodeH : R().codeH), chipH = c(PHONE ? R().phoneChipH : R().chipH), rg = rgap();
-  const avail = f.Y1 - f.Y0 - 2 * B - codeH - chipH - 4 * rg;
-  let slotsH = avail, gap = rg;
-  const cap = c(PHONE ? 200 : 230);
-  if (slotsH > cap) { gap = Math.min(c(26), rg + (slotsH - cap) / 4); slotsH = cap; }
-  const codeY = f.Y0 + Math.max(0, avail - slotsH - 4 * (gap - rg)) / 2, chipY = codeY + codeH + gap, slotsY = chipY + chipH + gap, nameY = slotsY + slotsH + gap;
+  const B = f.B, codeH = c(PHONE ? R().phoneCodeH : R().codeH), chipH = c(PHONE ? R().phoneChipH : R().chipH), rg = rgap(), gaps = [rg / 2, rg, rg, f.g];   // the last gap is between buttons: no closer than the buttons' gap
+  const sum = gaps.reduce((a, v) => a + v, 0), avail = f.Y1 - f.Y0 - 2 * B - codeH - chipH - sum;
+  const cap = c(PHONE ? 200 : 230), slotsH = Math.min(avail, cap), extra = Math.min(c(16), (avail - slotsH) / 3);   // a tall frame: the slots stop at the cap and the rows get more air, the rest is left over top and bottom
+  const gs = gaps.map((v, i) => (i === 3 ? v : v + extra)), top = f.Y0 + (avail - slotsH - 3 * extra) / 2;
+  const codeY = top, chipY = codeY + codeH + gs[0], slotsY = chipY + chipH + gs[1], nameY = slotsY + slotsH + gs[2];
   return { codeY, codeH, chipY, chipH, slotsY, slotsH, nameY, bottomY: f.Y1 - B };
 }
 // the share row under the host's map: the owner's "Coins for friends: 50 %" with − and +, a guest's line "{name} shares 50% of the level's coins"
@@ -377,7 +376,7 @@ export function nameLayout(kind, text) {
     return { rows: b.rows, sz: b.sz, fit: b.fit, min: PHONE ? minPx(kind === "tag" ? "main" : "hint") : LOOK.NAME_TAG.minDesk, box: { w: b.w, maxW: tagMaxW() } };
   }
   const toastSize = c(PHONE ? O().phoneText : O().text - 2);
-  if (kind === "toast") { const w = chooseGeom(f).title.w - c(10); return rows(noteRows(text, toastSize, minMain(), w, 2, {}), w, 1); }   // step 1: the pill sits in the title row, one row high
+  if (kind === "toast") return rows(noteRows(text, toastSize, minMain(), W - c(10), 2, {}), W - c(10));                    // step 1: the pill takes the title row (and grows down over the gap when it needs two rows)
   if (kind === "toastWait") return rows(noteRows(text, toastSize, minMain(), W - c(10), 2, {}), W - c(10));              // the waiting screen: the whole row under the code
   if (kind === "toastLevel") { const w = Math.min(c(PHONE ? O().phoneToastW : O().toastW), UW - 2 * c(O().badgeX)) - c(10); return rows(noteRows(text, toastSize, minMain(), w, 2, {}), w); }
   if (kind === "next") { const K = nextGeom(); return rows(noteRows(text, K.tSize, minMain(), K.w - 2 * K.pad, 2, { maxH: K.textH }), K.w - 2 * K.pad); }
@@ -385,8 +384,8 @@ export function nameLayout(kind, text) {
   throw new Error("nameLayout: no such kind " + kind);
 }
 // where a friend's line about the owner goes: beside Leave in the last row
-const leaveWidth = (f, bsz) => Math.max(c(PHONE ? 100 : 160), need("◀ " + L().leaveRoom, bsz));
-function waitLine(f) { const bsz = c(PHONE ? O().phoneBtn : O().btn - 2), x = f.X0 + leaveWidth(f, bsz) + f.g; return { x, w: f.X1 - x }; }
+const leaveWidth = (f, bsz) => Math.max(c(PHONE ? 90 : 160), need("◀ " + L().leaveRoom, bsz));
+function waitLine(f) { const bsz = PHONE ? minMain() : O().btn - 2, x = f.X0 + leaveWidth(f, bsz) + f.g; return { x, w: f.X1 - x }; }
 // step 1's title row: the title (left) and the small code (right)
 function chooseGeom(f) {
   const W = f.X1 - f.X0, th = c(PHONE ? O().phoneTitle * 1.3 : O().title * 1.3), cw = Math.min(W * 0.4, c(PHONE ? 170 : 220));
@@ -394,25 +393,25 @@ function chooseGeom(f) {
 }
 // the waiting screen: the owner on step 2 and a friend (who has no Start, Lock, Remove or Change level)
 function drawWait(f) {
-  const owner = lobby.isOwner(), G = waitGeom(f), W = f.X1 - f.X0, g = f.g, B = f.B, bsz = c(PHONE ? O().phoneBtn : O().btn - 2);
+  const owner = lobby.isOwner(), G = waitGeom(f), W = f.X1 - f.X0, g = f.g, B = f.B, bsz = PHONE ? minMain() : O().btn - 2;   // (the last row has four buttons: a phone writes them at the main text floor)
   codeRow(f, G.codeY, G.codeH, L().stepWait, PHONE ? R().phoneBigCode : R().bigCode);
   const spot = { x: f.X0, y: G.chipY, w: W, h: G.chipH };
   if (!pillUp()) {
     const chipW = c(PHONE ? R().phoneChipW : R().chipW);
     levelChip({ x: f.X0, y: G.chipY, w: chipW, h: G.chipH });
     const hx = f.X0 + chipW + g, hw = f.X1 - hx;
-    if (owner) textRows("online:hint", L().tellFriend, hx, G.chipY, hw, G.chipH, c(PHONE ? O().phoneText - 2 : O().text - 2), 800, O().soft);
+    if (owner) textRows("online:hint", L().tellFriend, hx, G.chipY, hw, G.chipH, c(PHONE ? O().phoneText : O().text - 2), 800, O().soft);
   }
   slotsRow(f, G.slotsY, G.slotsH, owner);
   nameRow(f, G.nameY);
   // the last row: Leave · Lock · Change level · Start (owner); a friend has the line about the owner beside Leave
   const y = G.bottomY, startText = "▶ " + L().startLevel, leaveText = "◀ " + L().leaveRoom, changeText = "✏ " + L().changeLevel;
-  let leaveW = Math.max(c(PHONE ? 100 : 160), need(leaveText, bsz)), lockW = 0, changeW = 0, startW = 0, lockText = "";
+  let leaveW = leaveWidth(f, bsz), lockW = 0, changeW = 0, startW = 0, lockText = "";
   if (owner) {
     lockText = lobby.locked() ? "🔓 " + L().unlockRoom : "🔒 " + L().lockRoom;
-    lockW = Math.max(need("🔓 " + L().unlockRoom, bsz), need("🔒 " + L().lockRoom, bsz), c(PHONE ? 130 : 200));
-    changeW = Math.max(need(changeText, bsz), c(PHONE ? 130 : 180));
-    startW = Math.max(need(startText, bsz + c(3)), c(PHONE ? 110 : 200));
+    lockW = Math.max(need("🔓 " + L().unlockRoom, bsz), need("🔒 " + L().lockRoom, bsz), c(PHONE ? 90 : 200));
+    changeW = Math.max(need(changeText, bsz), c(PHONE ? 90 : 180));
+    startW = Math.max(need(startText, bsz + c(PHONE ? 0 : 3)), c(PHONE ? 100 : 200));
     const over = leaveW + lockW + changeW + startW + 3 * g - W;
     if (over > 0) { const k = (leaveW + lockW + changeW + startW - over) / (leaveW + lockW + changeW + startW); leaveW *= k; lockW *= k; changeW *= k; startW *= k; }
   }
@@ -420,7 +419,7 @@ function drawWait(f) {
   if (owner) {
     mk("online:lock", f.X0 + leaveW + g, y, lockW, B, lockText, lobby.locked() ? M().ok : M().shop, lobby.toggleLock, { size: bsz });
     mk("online:changeLevel", f.X0 + leaveW + lockW + 2 * g, y, changeW, B, changeText, M().icon, () => lobby.setStep("choosing"), { size: bsz });
-    mk("online:start", f.X1 - startW, y, startW, B, startText, M().play, pressStart, { size: bsz + c(3), main: true });
+    mk("online:start", f.X1 - startW, y, startW, B, startText, M().play, pressStart, { size: bsz + c(PHONE ? 0 : 3), main: true });
   } else {
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
     textRows("online:wait", text, L2.x, y, L2.w, B, c(PHONE ? O().phoneText + 1 : O().text + 2), 800, M().ink);
@@ -430,10 +429,12 @@ function drawWait(f) {
 // step 1 (the owner): the host's map and the share of the coins, the room's code in a small line at the top; no Start until friends are in the room (Invite friends →)
 function drawChoose(f) {
   const g = f.g, B = f.B, bsz = c(PHONE ? O().phoneBtn : O().btn - 2), T = chooseGeom(f), th = T.th, tw = T.title.w, cw = T.code.w, code = L().roomLine(net.code || "");
-  const ts = fitText(L().stepChoose, f.X0, f.Y0 + th / 2, c(PHONE ? O().phoneTitle : O().title), tw, "left", M().ink, 900, minMain());
-  rect("online:title", f.X0, f.Y0, tw, th, L().stepChoose, { size: ts });
-  const cs = fitText(code, f.X1, f.Y0 + th / 2, c(PHONE ? R().phoneSmallCode : R().smallCode), cw, "right", O().soft, 800, minMain());
-  rect("online:codeSmall", f.X1 - cw, f.Y0, cw, th, code, { size: cs, code: net.code });
+  if (!pillUp()) {   // (a toast or the reconnecting pill takes the whole title row for itself)
+    const ts = fitText(L().stepChoose, f.X0, f.Y0 + th / 2, c(PHONE ? O().phoneTitle : O().title), tw, "left", M().ink, 900, minMain());
+    rect("online:title", f.X0, f.Y0, tw, th, L().stepChoose, { size: ts });
+    const cs = fitText(code, f.X1, f.Y0 + th / 2, c(PHONE ? R().phoneSmallCode : R().smallCode), cw, "right", O().soft, 800, minMain());
+    rect("online:codeSmall", f.X1 - cw, f.Y0, cw, th, code, { size: cs, code: net.code });
+  }
   const y0 = f.Y0 + th + g, y1 = f.Y1 - B - g, G = hostMapGeom(f, y0, y1);
   drawHostMap(G, { rect, title: L().hostMap(lobby.ownerName()), titleOpen: !pillUp(), tapLocked: () => { st().toast = { text: L().onlineNotice.levelLocked, t: ui.T }; } });
   shareRow(G.row);
@@ -443,7 +444,7 @@ function drawChoose(f) {
   mk("online:leave", f.X0, y, leaveW, B, leaveText, M().back, leaveLobby, { size: bsz });
   mk(friends.length ? "online:start" : "online:invite", f.X1 - mainW, y, mainW, B, mainText, M().play, friends.length ? lobby.start : () => lobby.setStep("waiting"), { size: bsz + c(3), main: true });
   if (friends.length) drawFaces(friends, f.X1 - mainW - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
-  banner({ banner: { x: f.X0, y: f.Y0, w: tw, h: th }, toast: { x: f.X0, y: f.Y0, w: tw, h: th } });
+  banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });
 }
 // the friends who are in the room, as small faces to the left of xr (the last one nearest), at most R().facesMax
 function drawFaces(friends, xr, cy, d, B) {

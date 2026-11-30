@@ -748,6 +748,8 @@ const enterRoom = async (page, opts, { create = false, query = "", lang = "en" }
 const stepOf = page => page.evaluate(() => window.__bb.online.step);
 const sentOf = (mock, type) => mock.sent.filter(m => m.type === type);
 const idsOf = async page => (await screen(page)).buttons.map(b => b.id);
+// the owner alone in the room starts a level with bots: Invite friends →, Start, and the card's second button (Play with bots)
+const playWithBots = async page => { await tap(page, "online:invite"); await tap(page, "online:start"); await page.waitForSelector("#nobodyHere"); await page.locator("#nobodyHere button").nth(1).click(); };
 const MAP_IDS = ["online:world:park", "online:stop:1", "online:share:plus", "online:share:minus"];
 
 test.describe("SPEC-063: the room's steps", () => {
@@ -1227,7 +1229,7 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
   const slots = names.map(([a, b], i) => human(a, b, { hair: i, hat: i + 1, jacket: i, pants: i }, i === 4 ? { connected: false } : {}));
   const wd = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
   const map = { park: wd(true, "start", 20, 2 ** 20 - 1, "3".repeat(20)), field: wd(true, "previous", 7, 0b111111, "321321"), city: wd(false, "locked", 1, 0, ""), school: wd(false, "purchase", 1, 0, ""), beach: wd(false, "locked", 1, 0, ""), winter: wd(false, "locked", 1, 0, "") };
-  await mockServer(page, { slots, slot: guest ? 1 : 0, owner: 0, world: "field", n: 7, locked: true, share: 100, step: "waiting", map });
+  await mockServer(page, { slots, slot: guest ? 1 : 0, owner: 0, world: "field", n: 7, locked: true, share: 100, step: guest ? "waiting" : "choosing", map });
   await page.evaluate(() => { const b = window.__bb; Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) }); });
   await page.evaluate(([a, c]) => window.__bb.setOnlineName(a, c), names[guest ? 1 : 0]);
   await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
@@ -1235,7 +1237,7 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
   await waitView(page, "lobby");
   const measure = async page2 => { await frames(page2); return page2.evaluate(() => ({ buttons: window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")), hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, sizes: window.__bb.textSizes, floors: window.__bb.textFloors, ui: window.__bb.uiSize, scale: window.__bb.uiSize.scale })); };
-  const I = await page.evaluate(() => window.__bb.I18N[window.__bb.lang]), nm = await page.evaluate(([a, c]) => window.__bb.I18N[window.__bb.lang].onlineName(a, c), names[0]);
+  const I = await page.evaluate(([a, c]) => { const q = window.__bb.I18N[window.__bb.lang], nm0 = q.onlineName(a, c); return { stepWait: q.stepWait, stepChoose: q.stepChoose, rLevel: q.rLevel, unlockRoom: q.unlockRoom, tellFriend: q.tellFriend, startLevel: q.startLevel, roomLine: q.roomLine("K7QX2"), hostMap: q.hostMap(nm0), waitOwner: q.waitOwner(nm0) }; }, names[0]);
   // the owner has two screens (step 1: the host's map; step 2, through the friends' faces: the waiting screen), a friend one (the waiting screen)
   for (const view of guest ? ["wait"] : ["choose", "wait"]) {
     if (!guest && view === "wait") { await tap(page, "online:faces"); await page.waitForFunction(() => window.__bb.online.step === "waiting"); }
@@ -1268,7 +1270,7 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
       expect(d.hud.find(h => h.id === "online:title").text).toBe(I.stepWait);
       expect(d.hud.find(h => h.id === "online:code").text).toBe("K7QX2");
       expect(d.hud.find(h => h.id === "online:levelCard").text).toBe(`${I.rLevel} 7 🪙 100%`);
-      if (guest) expect(d.hud.find(h => h.id === "online:wait")?.text.replace(/\s+/g, " "), "the line about the owner, whole").toBe((I.waitOwner(nm) + "  🔒").replace(/\s+/g, " "));
+      if (guest) expect(d.hud.find(h => h.id === "online:wait")?.text.replace(/\s+/g, " "), "the line about the owner, whole").toBe((I.waitOwner + "  🔒").replace(/\s+/g, " "));
       else {
         expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + I.unlockRoom);   // the room is locked: the button says what it will do
         expect(d.hud.find(h => h.id === "online:hint").text.replace(/\s+/g, " ")).toBe(I.tellFriend);
@@ -1278,8 +1280,8 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
       for (let n = 1; n <= 20; n++) expect(ids.has("online:stop:" + n), `level ${n}`).toBe(true);
       for (const w of ["park", "field", "city", "school", "beach", "winter"]) expect(ids.has("online:world:" + w), w).toBe(true);
       expect(d.hud.find(h => h.id === "online:title").text).toBe(I.stepChoose);
-      expect(d.hud.find(h => h.id === "online:codeSmall").text).toBe(I.roomLine("K7QX2"));
-      expect(d.hud.find(h => h.id === "online:hostMap").text).toBe(I.hostMap(nm));
+      expect(d.hud.find(h => h.id === "online:codeSmall").text).toBe(I.roomLine);
+      expect(d.hud.find(h => h.id === "online:hostMap").text).toBe(I.hostMap);
       expect(d.hud.find(h => h.id === "online:sharePct").text, "the share line").toContain("100");
       expect(d.buttons.find(b => b.id === "online:start").text, "friends are here: Start").toBe("▶ " + I.startLevel);
       expect(ids.has("online:faces"), "the friends' faces").toBe(true);
@@ -1526,12 +1528,12 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.ledger().map(e => [e.reason, e.amount])), "the host's ledger: the level's coins he keeps and his hugs; 'To friends' is on the screen only").toEqual([["onlineLevel", 20], ["hugs", 2]]);
       expect(await page.evaluate(() => window.__bb.progress.worlds.park.unlocked), "his next level").toBe(2);
       expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + I.back]);
-      // Enter goes back to the map of the room: the lobby on its Map page, the level the win opened chosen
+      // Enter goes back to the room: step 1 with the map, the level the win opened chosen
       await page.keyboard.press("Enter");
       await waitView(page, "lobby");
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
       await page.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2);
-      expect(await online(page).then(o => [o.tab, o.map.stops.filter(q => q.chosen).map(q => q.n)])).toEqual(["map", [2]]);
+      expect(await online(page).then(o => [o.step, o.map.stops.filter(q => q.chosen).map(q => q.n)])).toEqual(["choosing", [2]]);
     });
     test(`a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -2001,7 +2003,10 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(oa.code).toMatch(ALPHABET);
       expect([oa.slot, oa.state.owner, oa.state.slots[0].kind]).toEqual([0, 0, "human"]);
       expect(frames_.join("")).not.toContain("Tito");
-      // B joins by typing the code in the overlay
+      // A is on step 1 (no Start with nobody there): Invite friends → shows the code, then B joins by typing it
+      expect((await screen(a)).buttons.map(q => q.id)).not.toContain("online:start");
+      await tap(a, "online:invite");
+      await a.waitForFunction(() => window.__bb.online.state.step === "waiting", null, { timeout: 15000 });   // (the Room has the owner's step)
       await tap(b, "home:online"); await frames(b);
       await click(b, "online:join");
       await b.waitForSelector("input.name-input");
@@ -2009,8 +2014,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await b.keyboard.press("Enter");
       await waitView(b, "lobby");
       expect(await online(b).then(o => [o.code, o.slot])).toEqual([oa.code, 1]);
-      // both see both kids, each in his own language (the Friends page of the lobby)
-      await tap(a, "online:tab:friends"); await tap(b, "online:tab:friends");
+      // both see both kids, each in his own language (A is on step 2, B has the waiting screen)
       await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human" && window.__bb.online.state.slots[1].name, null, { timeout: 15000 });
       await b.waitForFunction(() => window.__bb.online.state.slots[0].name, null, { timeout: 15000 });
       const texts = async (p, i) => (await screen(p)).hud.find(h => h.id === "online:slot:" + i).text;
@@ -2020,12 +2024,21 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(await texts(b, 1), "… and in Spanish").toBe("Oso Feliz");
       // the owner's controls are visible to the owner only
       const ia = (await screen(a)).buttons.map(q => q.id), ib = (await screen(b)).buttons.map(q => q.id);
-      for (const id of ["online:start", "online:lock", "online:remove:1"]) { expect(ia, `owner ${id}`).toContain(id); expect(ib, `guest ${id}`).not.toContain(id); }
-      await tap(a, "online:tab:map"); await tap(b, "online:tab:map");   // the Map page: the owner's chips and levels are buttons, the guest only sees them
-      await a.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 }); await b.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 });
+      for (const id of ["online:start", "online:lock", "online:remove:1", "online:changeLevel"]) { expect(ia, `owner ${id}`).toContain(id); expect(ib, `guest ${id}`).not.toContain(id); }
+      // B: the level's card and "Waiting for … to start…" (the Room told him the owner's step: waiting)
+      expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Esperando que Pingüino Rápido empiece…");
+      expect((await screen(b)).hud.find(h => h.id === "online:levelCard").text).toMatch(/^Nivel 1 /);
+      // A: Change level → step 1 (the map; a friend is in, so Start); B is told "… está eligiendo un nivel…"
+      await tap(a, "online:changeLevel");
+      await a.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 });
+      await b.waitForFunction(() => window.__bb.online.state.step === "choosing", null, { timeout: 15000 });
       const ma = (await screen(a)).buttons.map(q => q.id), mb = (await screen(b)).buttons.map(q => q.id);
-      for (const id of ["online:world:park", "online:stop:1", "online:share:plus"]) { expect(ma, `owner ${id}`).toContain(id); expect(mb, `guest ${id}`).not.toContain(id); }
-      await tap(a, "online:tab:friends"); await tap(b, "online:tab:friends");
+      for (const id of ["online:world:park", "online:stop:1", "online:share:plus", "online:start"]) { expect(ma, `owner ${id}`).toContain(id); expect(mb, `guest ${id}`).not.toContain(id); }
+      expect(ma, "a friend is in the room: Start, not Invite").not.toContain("online:invite");
+      expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Pingüino Rápido está eligiendo un nivel…");
+      await tap(a, "online:faces");                                                   // back to step 2: the friend sees "waiting" again
+      await b.waitForFunction(() => window.__bb.online.state.step === "waiting", null, { timeout: 15000 });
+      await buttonDrawn(a, "online:lock");
       expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Esperando que Pingüino Rápido empiece…");
       // Lock reaches the guest's roomState
       await tap(a, "online:lock");
@@ -2144,7 +2157,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await tap(a, "home:online"); await frames(a);
       await click(a, "online:create");
       await waitView(a, "lobby");
-      await tap(a, "online:start");
+      await playWithBots(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       // the Room's own doing — a Dad push, a bot walking into the kid, a boots item changing his speed — is a correction the client cannot predict, by design: this measures the prediction, so the world is calmed
       // (test hook _calm: no items, the other kids at rest, Dad stunned). 10 s of walking, a short walk in each direction, over and over
@@ -2257,23 +2270,22 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       for (const p of [b, c]) { await tap(p, "home:online"); await p.evaluate(k => window.__bb.joinOnline(k), code); await waitView(p, "lobby"); }
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.online.state.slots.slice(0, 3).every(s => s.kind === "human" && s.name), null, { timeout: 30000 });
       expect(await online(a).then(o => o.state.share), "the creator's saved share went with the room").toBe(30);
-      // the guests read the host's share on his map, in their own languages
+      // the guests read the host's share on the level's card, in their own languages
       const names = await Promise.all([b, c].map(p => p.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineName(0, 0))));
-      expect(await hudText(b, "online:shareInfo")).toBe(`${names[0]} comparte el 30% de las monedas del nivel`);
-      expect(await hudText(c, "online:shareInfo")).toBe(`${names[1]} делится 30% монеток уровня`);
-      expect(await hudText(b, "online:hostMap")).toBe(`Mapa de ${names[0]}`);
+      expect(await hudText(b, "online:levelCard")).toBe("Nivel 1 🪙 30%");
+      expect(await hudText(c, "online:levelCard")).toBe("Уровень 1 🪙 30%");
+      expect(await hudText(a, "online:hostMap"), "the host's own map is titled with his name").toBe(`Fast Penguin's map`.replace("Fast Penguin", await a.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineName(...Object.values(window.__bb.onlineName)))));
       // the host raises it to 40: everybody gets the toast with his name, then the new line
       await tap(a, "online:share:plus");
       expect(await hudText(b, "online:toast")).toBe(`${names[0]} ahora comparte el 40%`);
       expect(await hudText(c, "online:toast")).toBe(`Теперь ${names[1]} делится 40%`);
-      await expect.poll(() => hudText(b, "online:shareInfo")).toBe(`${names[0]} comparte el 40% de las monedas del nivel`);
+      await expect.poll(() => hudText(b, "online:levelCard")).toBe("Nivel 1 🪙 40%");
       expect(await a.evaluate(() => window.__bb.onlineShare), "saved as online.share").toBe(40);
       expect(await hudText(a, "online:sharePct")).toBe("Coins for friends: 40 %");
-      // the map everybody plays on is the host's: level 1 of the Park chosen, level 2 shut
-      for (const p of [a, b, c]) {
-        const m = await p.evaluate(() => window.__bb.online.map);
-        expect([m.world, m.n, m.stops.filter(q => !q.locked).map(q => q.n)], "the Park, level 1, the only open level").toEqual(["park", 1, [1]]);
-      }
+      // the map the room plays on is the host's (his screen draws it; the friends see the level's card): level 1 of the Park chosen, level 2 shut
+      const m1 = await a.evaluate(() => window.__bb.online.map);
+      expect([m1.world, m1.n, m1.stops.filter(q => !q.locked).map(q => q.n)], "the Park, level 1, the only open level").toEqual(["park", 1, [1]]);
+      for (const p of [b, c]) expect(await p.evaluate(() => [window.__bb.online.state.world, window.__bb.online.state.n, window.__bb.online.map]), "a friend's room state names the level; he draws no map").toEqual(["park", 1, null]);
       // start and win with the Room's test hook: the host did 2 hugs, B 1, C 3
       await tap(a, "online:start");
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
@@ -2303,14 +2315,18 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([after[2].park, after[2].last], "C's save: nothing of the world changed").toEqual([before[2].park, before[2].last]);
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the host's save is written").toBe(2);
       expect((await storedSave(a)).online.share, "and so is his share").toBe(40);
-      // Back to map: everybody lands on the host's map with the opened level (2) highlighted and open
+      // Back to map: the host is at step 1 with his map, the opened level (2) highlighted and open — and, with his friends still in the room, Start directly (AC 4); the friends' cards say Level 2
       for (const p of [a, b, c]) await p.keyboard.press("Enter");
       for (const p of [a, b, c]) await waitView(p, "lobby", 30000);
-      for (const p of [a, b, c]) {
-        await p.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
-        const o = await online(p), m = o.map;
-        expect([o.tab, m.stops.filter(q => q.chosen).map(q => q.n), m.stops[1].locked, m.stops[2].locked], "the opened level is chosen and open, the next one is shut").toEqual(["map", [2], false, true]);
-        expect(m.stops[0].stars, "level 1's stars are on the map").toBeGreaterThanOrEqual(1);
+      await a.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
+      const oa2 = await online(a), m = oa2.map;
+      expect([oa2.step, m.stops.filter(q => q.chosen).map(q => q.n), m.stops[1].locked, m.stops[2].locked], "the opened level is chosen and open, the next one is shut").toEqual(["choosing", [2], false, true]);
+      expect(m.stops[0].stars, "level 1's stars are on the map").toBeGreaterThanOrEqual(1);
+      await buttonDrawn(a, "online:start");
+      expect((await screen(a)).buttons.map(q => q.id), "friends are in the room: Start, no Invite").not.toContain("online:invite");
+      for (const p of [b, c]) {
+        await p.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "online:levelCard" && /2/.test(h.text)) && window.__bb.online.state.n === 2, null, { timeout: 30000 });
+        expect((await screen(p)).hud.find(h => h.id === "online:wait").text, "the friend is told the owner is choosing the next level").toMatch(/choosing a level|eligiendo|выбирает/);
       }
       for (const e of errs) expect(e).toEqual([]);
     } finally { await Promise.all(ctxs.map(x => x.close())); }
@@ -2344,7 +2360,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([after.state.owner, after.state.phase, after.state.slots[0].kind, after.state.slots[0].connected]).toEqual([0, "lobby", "human", true]);
       expect(await online(a).then(o => o.view)).toBe("lobby");
       // (2) mid-level
-      await tap(a, "online:start");
+      await playWithBots(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       const restartedAgain = server.restart();
       await a.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 30000 });
@@ -2355,7 +2371,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await waitView(a, "lobby", 60000);
       expect(await a.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.online.slot, window.__bb.online.error])).toEqual(["online", false, 0, null]);
       // and the room works: a new level starts
-      await tap(a, "online:start");
+      await playWithBots(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       expect(errors.filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), "no error but the browser's own note of the reconnect attempts that the dead server refused").toEqual([]);
     } finally { await ctx.close(); }

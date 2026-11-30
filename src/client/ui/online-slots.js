@@ -83,7 +83,7 @@ export function drawFace(cx, cy, r, look) {
 /** @type {Map<number, { i: number, key: string, w: number, h: number, canvas: HTMLCanvasElement | null, renders: number, at: number }>} */
 const pics = new Map();
 let budget = 0, totalRenders = 0;
-/** one new picture at most per frame: the first drawn frame of a lobby with five new looks does not stall (the flat figure stands in meanwhile) */
+/** the pictures a frame may make: LOOK.HERO_PIC.perFrame (all five slots, so the lobby's first frame already shows the heroes: no flat → 3D swap; a look that comes later costs one picture) */
 export const beginSlotFrame = () => { budget = 0; };
 // the picture of the hero of `look` for slot i in a picture area (the pixels: its size × the screen's pixel ratio, at most LOOK.HERO_PIC.maxH tall); null while it is not ready
 function heroPicture(i, look, pic) {
@@ -91,7 +91,7 @@ function heroPicture(i, look, pic) {
   const w = Math.max(1, Math.round(pic.w * k * cap)), h = Math.max(1, Math.round(pic.h * k * cap)), key = heroKey(look);
   const e = pics.get(i);
   if (e && e.key === key && e.w === w && e.h === h && (e.canvas || performance.now() - e.at < 3000)) return e.canvas;   // (a picture that failed is tried again after 3 s)
-  if (budget >= 1) return e ? e.canvas : null;                                                                           // the old picture stands one more frame
+  if (budget >= LOOK.HERO_PIC.perFrame) return e ? e.canvas : null;                                                       // over the budget: the old picture stands one more frame
   budget++;
   const cv = renderHeroPicture(look, w, h), renders = (e ? e.renders : 0) + 1;
   if (e && e.canvas) { e.canvas.width = e.canvas.height = 0; }
