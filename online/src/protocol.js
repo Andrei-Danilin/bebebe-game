@@ -23,6 +23,8 @@ export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
 export const PHASES = Object.freeze(["lobby", "play"]);
 // why a world is open or closed on the owner's map (progress-rules.js worldOpen: start, previous, bonus, played, locked; SPEC-045: purchase)
+// SPEC-063 AC 7: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
+export const STEPS = Object.freeze(["choosing", "waiting"]);
 export const MAP_REASONS = Object.freeze(["start", "previous", "bonus", "played", "locked", "purchase"]);
 export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
 const MAX_SEQ = 2 ** 31 - 1;
@@ -114,6 +116,7 @@ const NORMALISE = {
     return world === undefined || n === undefined ? undefined : { world, n };
   },
   setShare(m) { const pct = shareOf(m.pct); return pct === undefined ? undefined : { pct }; },
+  setStep(m) { const step = oneOf(m.step, STEPS); return step === undefined ? undefined : { step }; },   // SPEC-063 AC 7
   lock(m) { return typeof m.on === "boolean" ? { on: m.on } : undefined; },
   remove(m) { const slot = whole(m.slot, 0, CFG.ONLINE.MAX_LITTLES - 1); return slot === undefined ? undefined : { slot }; },
   start() { return {}; },
@@ -136,7 +139,7 @@ const NORMALISE = {
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));
 // messages only the room owner may send (SPEC-013 AC 4)
-export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "lock", "remove", "start"]);
+export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "setStep", "lock", "remove", "start"]);
 
 const bytes = text => new TextEncoder().encode(text).length;
 

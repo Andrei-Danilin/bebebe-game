@@ -25,8 +25,8 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
-  assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "start"]);
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
+  assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "setStep", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
 });
@@ -204,4 +204,10 @@ test("SPEC-062: netdebug — the panel switched on or off while connected: a boo
   assert.deepEqual(ok({ type: "netdebug", on: true }), { type: "netdebug", on: true });
   assert.deepEqual(ok({ type: "netdebug", on: false }), { type: "netdebug", on: false });
   bad({ type: "netdebug" }); bad({ type: "netdebug", on: 1 });
+});
+
+test("SPEC-063 AC 7: setStep takes choosing or waiting and nothing else; owner only", () => {
+  for (const step of ["choosing", "waiting"]) assert.deepEqual(ok({ type: "setStep", step, extra: 1 }), { type: "setStep", step });
+  for (const step of ["start", "play", "", "Choosing", 1, null, undefined, true]) bad({ type: "setStep", step });
+  assert.ok(OWNER_TYPES.includes("setStep"), "owner only");
 });
