@@ -42,7 +42,7 @@ test("a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, 
   assert.match(s.startedAt, /^\d{4}-\d\d-\d\dT/);
   assert.ok(Date.parse(s.endedAt) - Date.parse(s.startedAt) >= 5500, "the play window is the one measured");
   assert.ok(s.snapshots.perSecondPerKid > CFG.ONLINE.SNAP_HZ * 0.6 && s.snapshots.perSecondPerKid < CFG.ONLINE.SNAP_HZ * 1.4, `${s.snapshots.perSecondPerKid} snapshots a second`);
-  assert.equal(s.snapshots.gapMs.nominal, 1000 / CFG.ONLINE.SNAP_HZ);
+  assert.ok(Math.abs(s.snapshots.gapMs.nominal - 1000 / CFG.ONLINE.SNAP_HZ) < 0.1, "the nominal gap (rounded to a tenth)");
   assert.equal(s.stepRate.nominalPerSecond, 60);
   assert.ok(s.stepRate.kidsMeasured >= 3 && s.stepRate.p50 > 30 && s.stepRate.p50 < 90, `the Room's step rate ${JSON.stringify(s.stepRate)} (a Room that keeps up plays 60 ticks a second)`);
   assert.equal(s.generator.clientLimited, false, JSON.stringify(s.generator));

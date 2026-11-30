@@ -73,3 +73,18 @@ test("the two fields that drifted: the rest timer and the danger timer are sent 
   assert.deepEqual([s.littles[0].rt, s.littles[0].dg, s.littles[0].he, s.littles[0].kc], [12.3, 1.5, 1, 0.5]);
   assert.equal("rt" in s.littles[1], false, "a zero is left out (the budget)");
 });
+
+test("SPEC-062: Dad's hug cooldown goes in the snapshot (`hc`) when it is not zero and the view game's Dad gets it back; at zero the field is left out", () => {
+  const g = makeGame({ world: "park", n: 1, slots: [human(0)] }, { seed: 3 });
+  g.big.hugCd = 0.3;
+  const s = JSON.parse(JSON.stringify(snapshotOf(g, 1, [])));
+  assert.equal(s.big.hc, 0.3);
+  const view = viewOf("park", 1);
+  decodeBig(view.big, s.big);
+  assert.equal(view.big.hugCd, 0.3);
+  g.big.hugCd = 0;
+  const z = JSON.parse(JSON.stringify(snapshotOf(g, 2, [])));
+  assert.equal("hc" in z.big, false, "a zero is left out (the budget)");
+  decodeBig(view.big, z.big);
+  assert.equal(view.big.hugCd, 0);
+});

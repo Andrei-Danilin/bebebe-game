@@ -97,7 +97,7 @@ test("AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and 
   expect(dep, "SPEC-013: the online Worker's own npm dependency (wrangler) too").toMatch(/package-ecosystem: "?npm"?\s+directory: "?\/online"?[\s\S]*?interval: "?weekly"?/);
   // SPEC-013 review fix M9: wrangler is installed only in the shards that list a real-Worker test, and the lock file of online/ is cached
   const wf = read(".github/workflows/tests.yml");
-  expect(wf).toMatch(/grep -Eq '\^online\\?\.spec\\?\.js\$\|against the real Worker'/);
+  expect(wf, "SPEC-062: the install asks shards.js needs-worker and installs in doubt (no list of file names)").toContain(`if ! grep -q 'needs-worker' scripts/shards.js || [ "$(node scripts/shards.js needs-worker \${{ matrix.shard }})" != "false" ]; then npm ci --prefix online;`);
   expect(wf, "online/package-lock.json is cached").toMatch(/cache-dependency-path: \|\n\s+online\/package-lock\.json\n\s+package-lock\.json/);
   expect(wf).toMatch(/cache-dependency-path: \|\n\s+package-lock\.json\n\s+online\/package-lock\.json/);
   expect(read("tests/online.spec.js"), "the describe the workflow greps for").toMatch(/test\.describe\("against the real Worker \(wrangler dev --local\)"/);
@@ -117,6 +117,19 @@ test("AC 11 / 11b: Dependabot (npm + actions, weekly, grouped, never three) and 
   expect(claude).toMatch(/Dependabot/);
   expect(claude).toMatch(/deps:/);
   expect(claude).toMatch(/\.github\/rulesets\/master\.json/);
+});
+
+// SPEC-062: wrangler is installed in every shard of the real plan that runs a real-Worker test. Here, not in the core job (that one runs without node_modules and `playwright test --list` needs
+// them): the answer of `shards.js needs-worker` for each shard against the spec sources — a whole-file entry of a file with the marker describe, or a listed test under the marker
+test("SPEC-062: needs-worker is true for exactly the shards of the real plan that run a real-Worker test", { tag: "@fast" }, () => {
+  const shards = require("../scripts/shards.js"), plan = JSON.parse(read("tests/shards/plan.json")), tests = shards.listTests();
+  const marked = new Set(fs.readdirSync(path.join(ROOT, "tests")).filter(f => f.endsWith(".spec.js") && /describe\("[^"]*against the real Worker/.test(read("tests/" + f))));
+  expect(marked.size, "online.spec.js and online-feel.spec.js carry the marker").toBeGreaterThanOrEqual(2);
+  for (let n = 1; n <= plan.shards; n++) {
+    const want = plan.entries[n - 1].some(e => (e.length === 1 && marked.has(e[0])) || e.slice(1).some(x => shards.REAL_WORKER.test(x)));
+    expect(shards.needsWorker(plan, tests, n), `shard ${n}`).toBe(want);
+  }
+  expect(plan.entries.some((_, i) => shards.needsWorker(plan, tests, i + 1)), "at least one shard runs the real Worker").toBe(true);
 });
 
 test("AC 12: package.json version = the game-version meta of index.html; SW_VERSION = version + build counter, written by npm run precache", { tag: "@fast" }, () => {

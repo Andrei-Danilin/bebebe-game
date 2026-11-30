@@ -209,6 +209,7 @@ There you can:
   stars and coins). If a save ever gets broken, the game loads the newest good copy by itself and says so.
 - See the game's **version** (like `1.0.0-dev+<code>`; the code after `+` names the exact build).
 - Read the **Error log** (kept only on this device, never sent).
+- **Network panel** (SPEC-062): a switch that shows a small box of numbers (ping, jitter, frames per second and so on) in the corner of an online level, with a **Copy** button that puts them in one line of plain text (no names, no codes). Off by default, never saved.
 - **Erase all data on this device** — the game starts as on a new device.
 
 "Reset progress" is only on the grown-ups page, behind the grown-up question, and can't happen by accident: the first
@@ -394,6 +395,7 @@ Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in eac
 - A quiet sound tells the lobby when a friend joins or leaves (SPEC-052).
 - `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are the Cloudflare servers; the live site always uses `prod`).
 - `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.
+- `?jitter=40` adds a random 0–40 ms on top of `?lag`, to feel an unsteady connection; `?netdebug=1` shows the network panel (the same as the grown-ups switch; SPEC-062).
 - `npm run test:online` runs the server tests (`tests/online/`, in plain Node against `wrangler dev --local`).
 - `node scripts/fake-clients.js --rooms 2 --clients 3 --seconds 20` plays pretend kids against the running server (messages per second, snapshot sizes, ping; `--url ws://host:port`, `--spread-ips` for a test server). It is the load generator behind `npm run load -- --url wss://… --rooms 50 --players 5 --minutes 5` (SPEC-014, results in `docs/server-capacity.md`).
 

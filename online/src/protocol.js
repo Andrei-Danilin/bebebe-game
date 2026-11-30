@@ -92,8 +92,9 @@ const NORMALISE = {
     const token = opt(m.token), ownerKey = opt(m.ownerKey);
     // core: the fingerprint of the client's game core (core/build.js CORE_BUILD); a missing or different one is refused by the Room with updateRequired (it is not a malformed message)
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
-    if ([clientVersion, platform, entitlement].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: m.protocol, clientVersion, platform, entitlement, core, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    const netdebug = flag(m.netdebug);   // SPEC-062 AC 2: the client wants its input queue reported in its snapshots (the network panel); absent = no
+    if ([clientVersion, platform, entitlement, netdebug].includes(undefined) || token === null || ownerKey === null) return undefined;
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, ...(netdebug ? { netdebug: true } : {}), ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {
@@ -122,10 +123,15 @@ const NORMALISE = {
     if ([seq, mx, my, kiss, kit, tiptoe].includes(undefined)) return undefined;
     return { seq, ...clampVector(mx, my), kiss, kit, tiptoe };
   },
+  // SPEC-062: the network panel was switched on or off while connected (the hello says it at the start)
+  netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },
+  // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation)
   ping(m) {
     const t = m.t === undefined ? undefined : whole(m.t, 0, Number.MAX_SAFE_INTEGER);
-    return m.t !== undefined && t === undefined ? undefined : t === undefined ? {} : { t };
+    const rtt = m.rtt === undefined ? undefined : whole(m.rtt, 0, 60_000);
+    if ((m.t !== undefined && t === undefined) || (m.rtt !== undefined && rtt === undefined)) return undefined;
+    return { ...(t === undefined ? {} : { t }), ...(rtt === undefined ? {} : { rtt }) };
   }
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));

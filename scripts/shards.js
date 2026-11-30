@@ -5,6 +5,8 @@
 //   node scripts/shards.js                  make the plan from the times and the tests as they are now (npm run shards; npm run shards:check only checks)
 //   node scripts/shards.js --check          the plan runs every test exactly once (a test file added or a test renamed → red)
 //   node scripts/shards.js list <n>         the test list of shard n (the lines `--test-list` reads)
+//   node scripts/shards.js needs-worker <n> prints `true` when a test of shard n (a whole-file entry expanded to its tests) starts the real Worker (a describe titled "… against the real Worker …"): the
+//                                           workflow installs wrangler (online/) in exactly those shards
 //   node scripts/shards.js --ran <merged.json>   a CI run's merged JSON report holds every test of the suite once (the `report` job)
 //   node scripts/shards.js times <report.jsonl …>   fold the test times of unzipped blob reports of a CI run into times.json (tests no longer in the suite are dropped)
 //                                           (the Tests workflow's blob-report-<n> artifacts: `gh run download <id>`, unzip each)
@@ -102,6 +104,11 @@ function ranOnce(report, tests) {
   for (const k of seen.keys()) if (!tests.some(t => t.key === k)) problems.push(`ran but is not in the suite: ${k}`);
   return problems;
 }
+// the marker every browser test that starts the real Worker (`wrangler dev --local`, tests/online/harness.mjs) carries in the title of its describe; tests/core/workflows.test.mjs checks that
+// every spec file that starts one has it (a new file cannot fall through)
+const REAL_WORKER = /against the real Worker/;
+// does shard n of `plan` run a real-Worker test? Entries are expanded: a whole-file entry stands for every test of the file
+const needsWorker = (plan, tests, n) => tests.some(t => plan.entries[n - 1].some(e => matches(e, t)) && t.titles.some(x => REAL_WORKER.test(x)));
 const listOf = (plan, n) => plan.entries[n - 1].map(e => e.join(SEP)).join("\n") + "\n";
 
 // times.json: fold the durations of finished tests of unzipped blob reports (report.jsonl) in; several reports → the median per test
@@ -128,7 +135,7 @@ const dump = o => JSON.stringify(o, null, 1) + "\n";
 // the plan: one line per entry (a readable diff when a test moves)
 const dumpPlan = p => `{\n "shards": ${p.shards},\n "entries": [\n${p.entries.map(list => "  [\n" + list.map(e => "   " + JSON.stringify(e)).join(",\n") + "\n  ]").join(",\n")}\n ]\n}\n`;
 
-module.exports = { SHARDS, SEP, PLAN, TIMES, listTests, makePlan, check, ranOnce, listOf, matches, loadTimes };
+module.exports = { SHARDS, SEP, PLAN, TIMES, REAL_WORKER, listTests, makePlan, check, ranOnce, listOf, matches, needsWorker, loadTimes };
 
 if (require.main === module) {
   const [cmd, ...rest] = process.argv.slice(2);
@@ -136,6 +143,12 @@ if (require.main === module) {
     const plan = readJson(PLAN), n = Number(rest[0]);
     if (!Number.isInteger(n) || n < 1 || n > plan.shards) { console.error(`shards: list <1…${plan.shards}>`); process.exit(2); }
     process.stdout.write(listOf(plan, n));
+  } else if (cmd === "needs-worker") {
+    const plan = readJson(PLAN), n = Number(rest[0]);
+    if (!Number.isInteger(n) || n < 1 || n > plan.shards) { console.error(`shards: needs-worker <1…${plan.shards}>`); process.exit(2); }
+    let tests;
+    try { tests = listTests(); } catch (e) { console.error(`shards: could not list the tests: ${e.message}`); process.exit(1); }   // never "false" on a failure: the workflow installs when in doubt
+    console.log(needsWorker(plan, tests, n) ? "true" : "false");
   } else if (cmd === "times") {
     fs.mkdirSync(DIR, { recursive: true });
     const live = new Set(listTests().map(x => x.key)), t = Object.fromEntries(Object.entries(foldTimes(rest)).filter(([k]) => live.has(k)));
@@ -149,6 +162,9 @@ if (require.main === module) {
     const problems = check(readJson(PLAN), listTests());
     if (problems.length) { console.error(problems.join("\n") + "\nshards: run npm run shards"); process.exit(1); }
     console.log("shards: every test is in exactly one shard");
+  } else if (cmd !== undefined) {
+    console.error(`shards: unknown command "${cmd}" (list <n> | needs-worker <n> | times <report.jsonl …> | --ran <report.json> | --check; none: make the plan)`);   // never the plan maker: it rewrites plan.json
+    process.exit(2);
   } else {
     fs.mkdirSync(DIR, { recursive: true });
     const tests = listTests(), { plan, seconds } = makePlan(tests, loadTimes());

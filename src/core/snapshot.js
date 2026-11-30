@@ -26,9 +26,9 @@ export function decodeLittle(l, s) {
 
 // ---------- Dad ----------
 export const encodeBig = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,
-  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}) });   // SPEC-051: in — inside his house during the coin rain
+  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}), ...(b.hugCd > 0 ? { hc: r2(b.hugCd) } : {}) });   // SPEC-062: hc — Dad's hug cooldown (the client's predicted hug asks it), left out at 0   // SPEC-051: in — inside his house during the coin rain
 export function decodeBig(B, nb) {
-  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in;
+  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in; B.hugCd = nb.hc ?? 0;
 }
 
 // ---------- things on the ground and in the air ----------

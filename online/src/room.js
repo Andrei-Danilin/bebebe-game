@@ -17,7 +17,7 @@ import { log } from "./log.js";
 import { CORE_BUILD, canHost, levelOpenOnMap, mapAfterGain } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, errorMsg, parseClientMessage } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
-import { InputQueue, applyControls, calmWorld, drainEvents, forceWin, gearBack, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, gearBack, humanGone, humanJoined, feedInput, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -39,6 +39,7 @@ function timing(env) {
   const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (v, dflt) => (t && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : dflt);
   return { rejoin: num(env.TEST_REJOIN_TIME, o.REJOIN_TIME), empty: num(env.TEST_EMPTY_TTL, o.EMPTY_ROOM_TTL), idle: num(env.TEST_IDLE_TTL, o.IDLE_ROOM_TTL),
     speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
+    adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062 AC 7: the adaptive input queue (a test server may switch it off to measure what it does)
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
     // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
     mon: t && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION };
@@ -56,8 +57,10 @@ export class Room extends DurableObject {
     this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
+    this.trail = new DadTrail();        // SPEC-062: where Dad was at each of the last REWIND_KEEP_MS ms (the hug and push checks look at Dad as a kid saw him)
+    this.rtts = [];                     // SPEC-062: per slot, the running estimate of the kid's round trip in ms (from the `rtt` of his pings)
     this.queues = [];                   // per slot: the kid's inputs waiting to be played, one per game step (sim.js InputQueue); its `consumed` is the ackSeq of his snapshots
-    this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
+    this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     this.pend = {};                     // counters waiting to go to the Stats object (batched: flushed at most every STATS_FLUSH_MS)
     this.pendTimer = null;
     this.reported = -1;                 // the number of connected kids Stats was last told, and when
@@ -267,9 +270,10 @@ export class Room extends DurableObject {
     }
     L.emptySince = null;
     this.touch();
-    ws.serializeAttachment({ slot, token });
+    delete this.rtts[slot];                                             // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
+    ws.serializeAttachment({ slot, token, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
     this.fixLevel();                                                  // a new owner has another map
-    if (this.game) { this.queues[slot] = this.newQueue(); humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined }); }   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
+    if (this.game) { this.freshQueue(slot); humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined }); }   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
     await this.save();
     await this.schedule();
     send(ws, { type: "welcome", token, slot });
@@ -283,6 +287,7 @@ export class Room extends DurableObject {
     const L = this.lobby;
     this.dropHeld(L.slots[i]);
     L.slots[i] = null;
+    delete this.rtts[i];                                               // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
   // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
@@ -306,7 +311,7 @@ export class Room extends DurableObject {
     if (me.slot === null || !L || !L.slots[me.slot]) return;
     ws.serializeAttachment({ slot: null });
     const i = me.slot;
-    if (this.game) { humanGone(this.game, i); this.queues[i] = this.newQueue(); }
+    if (this.game) { humanGone(this.game, i); this.freshQueue(i); }
     // SPEC-014: a kid who says hello and drops within QUICK_DROP seconds, having sent nothing (no name, look, gear, input, …), never really played: his slot is free at once (five fast joins and drops must
     // not fill a room for REJOIN_TIME). Never the owner (the creator who switches to the messenger to fetch the link comes back to his room), never a slot that did anything, never a kid who stayed
     const quick = why !== "leave" && this.t.quick > 0 && L.owner !== i && !L.slots[i].acted && typeof L.slots[i].joinedAt === "number" && Date.now() - L.slots[i].joinedAt < this.t.quick * 1000;
@@ -332,6 +337,8 @@ export class Room extends DurableObject {
     if (!rate.hit()) { log("msg_rate_close"); this.closing.add(ws); ws.close(1008, "rate"); return; }
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }   // TEST_HOOKS only
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
       this.count("protocolErrors");
@@ -341,7 +348,10 @@ export class Room extends DurableObject {
       return;
     }
     const msg = parsed.msg, me = att(ws);
-    if (msg.type === "ping") return send(ws, { type: "pong", ...(msg.t === undefined ? {} : { t: msg.t }) });
+    if (msg.type === "ping") {
+      if (msg.rtt !== undefined && me.slot !== null) this.noteRtt(me.slot, msg.rtt);
+      return send(ws, { type: "pong", ...(msg.t === undefined ? {} : { t: msg.t }) });
+    }
     if (!this.lobby) return this.refuse(ws, "roomNotFound");
     if (msg.type === "hello") return this.hello(ws, me, msg);
     if (me.slot === null) return send(ws, errorMsg("needHello"));
@@ -355,6 +365,7 @@ export class Room extends DurableObject {
       case "input":
         if (this.game) this.queues[me.slot]?.push(msg);   // played back one per game step (feedInputs); a stale seq is dropped by the queue
         return;
+      case "netdebug": ws.serializeAttachment({ ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
       case "setGear": {
@@ -411,7 +422,7 @@ export class Room extends DurableObject {
       this.closing.add(other);
       try { other.close(1000, "removed"); } catch { /* gone */ }
     }
-    if (this.game) { humanGone(this.game, slot); this.queues[slot] = this.newQueue(); }
+    if (this.game) { humanGone(this.game, slot); this.freshQueue(slot); }
     L.slots[slot] = null;
     this.touch();
     log("player_removed", { slot });
@@ -425,7 +436,7 @@ export class Room extends DurableObject {
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto, map: this.ownerMap() }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
-    this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
+    this.tick = 0; this.acc = 0; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     L.phase = "play";
     L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
@@ -440,6 +451,10 @@ export class Room extends DurableObject {
     this.loop = setInterval(() => { try { this.onTimer(); } catch { log("sim_error"); this.endPlay(false).catch(() => {}); } }, TIMER_MS);
   }
   stopLoop() { if (this.loop !== null) { clearInterval(this.loop); this.loop = null; } }
+  // a slot's queue starts again (a kid joined, left or was removed): what it counted of starved steps stays in the level's total (SPEC-062)
+  freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; }
+  // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading)
+  noteRtt(i, rtt) { const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
   newQueue() { return new InputQueue(this.t.catchup ? Infinity : undefined); }   // (TEST_CATCHUP: a stalled test page's burst of steps is kept, not shed)
   // the timer: the game's clock is the elapsed real time (× TEST_SPEED in tests) in whole steps of CFG.STEP; a backlog beyond MAX_CATCHUP steps is dropped
   onTimer() {
@@ -456,6 +471,7 @@ export class Room extends DurableObject {
       this.feedInputs();
       const t0 = performance.now();
       stepGame(this.game);
+      this.trail.push(this.game.big);   // SPEC-062: Dad after this step, for the hug and push checks of the next ones
       this.metrics.steps++;
       if (performance.now() - t0 > CFG.ONLINE.SLOW_STEP_MS) this.metrics.slow++;   // a step over 8 ms is counted (the clock only moves between events in Workers, so this is best-effort there)
       this.tick++;
@@ -465,13 +481,16 @@ export class Room extends DurableObject {
   }
   // the next step's controls of every kid who plays: one entry of his queue each (the queue holds his last stick for a moment when it runs dry)
   feedInputs() {
-    this.queues.forEach((q, i) => { if (this.game.inputs[slotName(i)]) applyControls(this.game, i, q.next()); });
+    this.queues.forEach((q, i) => { if (this.game.inputs[slotName(i)]) feedInput(this.game, i, q, this.t.adapt); });
   }
   sendSnapshots(game = this.game) {
     const { events, lost } = drainEvents(game), { type, tick, ...rest } = snapshotOf(game, this.tick, events, lost);
     for (const ws of this.ctx.getWebSockets()) {
       const a = att(ws);
-      if (a.slot !== null) send(ws, { type, tick, ackSeq: this.queues[a.slot]?.consumed ?? 0, ...rest });
+      if (a.slot === null) continue;
+      const q = this.queues[a.slot];
+      // SPEC-062 AC 2: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot] — only for a client that said netdebug in its hello
+      send(ws, { type, tick, ackSeq: q?.consumed ?? 0, ...(a.nd && q ? { q: [q.depth(), q.takeStarved()] } : {}), ...rest });
     }
   }
   // the level is over (won) or nobody is left: a last snapshot, a result for each kid who is here, the timer off, the lobby again
@@ -486,7 +505,7 @@ export class Room extends DurableObject {
       this.sendSnapshots(game);
       settled = this.settle(game, L);   // results made and the kept ones stored in the lobby (no sending yet)
     }
-    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped });
+    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped, starved_steps: this.queues.reduce((s, q) => s + q.starvedTotal, 0) + this.metrics.starved });
     this.count("slowSteps", this.metrics.slow + this.metrics.late);
     if (!L) return;
     this.leavePlay(L);

@@ -10,7 +10,8 @@ import { fastTarget } from "./progress-rules.js";
 import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
 import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
-import { dadDown, itemLife, touchWorldItem, WORLD_KINDS, worldItemKind } from "./worlditems.js";
+import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
+import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
 import { G } from "./active.js";
 
 // прибавка улучшения k для этого маленького: его уровень (взят при создании; у ботов нет) × step
@@ -74,18 +75,20 @@ function push(t, wide = false) {
   emit("sfx", { name: "push", slot: BIG });
   countPush();
 }
+// SPEC-062: how many hearts kid l's hug takes (a glove with charges: 2–3) — the online client reads it for the sound of the hug it shows ahead of the Room
+export const hugPower = l => { const gl = l.kind === "player" ? gloveOf(l.id) : null; return gl ? GLOVES[gl].power : 1; };
 function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
   const gl = l.kind === "player" ? gloveOf(l.id) : null;
-  if (gl) { power = GLOVES[gl].power; if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
+  if (gl) { power = hugPower(l); if (perKid()) l.gloveCharges--; else G.stock.gloves[gl]--; logEcon("spent", { slot: l.slot, kind: "glove", glove: gl }); }   // рукавицы: сразу 2–3 сердечка
   const mood0 = bigMood();
   G.big.hp = Math.max(0, G.big.hp - power); G.big.hugCd = CFG.HUG_STUN + 0.3; G.big.stun = CFG.HUG_STUN; G.big.stunFace = a; G.big.flash = 0.3;
   G.big.stunTurn = Math.abs(normAng(a - G.big.dir)) / CFG.HUG_STUN;   // медленно поворачивается, пока в шоке
   G.big.state = "chase"; G.big.lastSeen = { x: l.x, y: l.y };
   G.big.slip = 0; G.big.slideT = 0; G.big.watch = 0; G.big.cake = 0;   // SPEC-043: the hug ends whatever held him (slide, plane look, cupcake walk)
   if (bigMood() !== mood0) emit("mood", { level: bigMood() });
-  l.hugCd = 1.5 + CFG.HUG_ANIM; l.hugAnim = CFG.HUG_ANIM;   // запрыгивает на спину
+  l.hugCd = CFG.HUG_CD + CFG.HUG_ANIM; l.hugAnim = CFG.HUG_ANIM;   // запрыгивает на спину
   l.path = [];
   G.stats.hugs++;
   if (l.kind === "player") G.stats.playerHugs++;
@@ -93,7 +96,7 @@ function hug(l, a) {
   emit("pop", { key: power > 1 ? "megaHug" : "hug", args: power > 1 ? [power] : [], x: G.big.x, y: G.big.y - 70, color: power > 1 ? "#facc15" : "#ff6fa8", meaning: power > 1 ? "mega" : "hug" });
   emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 12 * power, color: "#ff4d8d" });
   if (power > 1) emit("shake", { t: 0.3 });
-  emit("sfx", { name: power > 1 ? "hug_mega" : "hug", slot: l.slot });
+  emit("sfx", { name: hugSound(power), slot: l.slot, pk: pickKey("hug", l.id) });   // SPEC-062: the key lets the client that began this kid's hug ahead of the Room play the sound once
   if (l.kind === "bot") {
     if (G.attackToken === l) G.attackToken = null;
     l.lurkT = rand(3, 6); l.fleeT = 1.3; l.fleeGoal = null;
@@ -263,15 +266,13 @@ export function updateStars(dt) {
   if (G.starCd <= 0) { if (G.bonusStars.length < CFG.STAR_MAX) spawnStar(); G.starCd = rand(CFG.STAR_EVERY[0], CFG.STAR_EVERY[1]); }
   for (const s of G.bonusStars) {
     s.t += dt;
-    const l = G.littles.find(q => q.kind === "player" && canAct(q) && dist(q, s) < q.r + CFG.STAR_PICK);
+    const l = G.littles.find(q => touchesStar(q, s));
     if (!l) continue;
     s.t = s.life;
     G.stats.starCoins += CFG.STAR_COINS;
     logEvent("star", { who: l.id });
     logEcon("coins", { slot: l.slot, reason: "star", amount: CFG.STAR_COINS });   // клиент кладёт их в копилку сразу: остаются, даже если уровень не выигран
-    emit("pop", { key: null, args: ["+" + CFG.STAR_COINS], x: s.x, y: s.y - 30, color: "#fde047" });
-    emit("burst", { kind: "star", x: s.x, y: s.y, n: 16, color: "#fde047" });
-    emit("sfx", { name: "star", slot: l.slot });
+    emitPickup("star", s, l);   // SPEC-062: the effects (pop, burst, sound) carry the pickup's key — one definition with the online client's prediction (pickup.js)
   }
   G.bonusStars = G.bonusStars.filter(s => s.t < s.life);
 }
@@ -299,16 +300,14 @@ export function updateItems(dt) {
       }
       continue;
     }
-    if (WORLD_KINDS.includes(it.kind)) { touchWorldItem(it); continue; }   // SPEC-043: the world's own item
-    const l = G.littles.find(q => q.state === "ok" && q.hugAnim <= 0 && dist(q, it) < q.r + 16);
+    if (!pickupKind(it.kind)) { touchWorldItem(it); continue; }   // SPEC-043: the world's own item (the banana was handled above)
+    const l = G.littles.find(q => touchesItem(q, it));
     if (l) {
       it.t = 999;
       logEvent("item", { kind: it.kind, who: l.id });
       const base = it.kind === "boots" ? CFG.BOOTS_TIME : it.kind === "cloak" ? CFG.CLOAK_TIME : CFG.SHIELD_TIME;
       l.fx[it.kind] = base * (1 + playerBonus(l, "longItems"));   // SPEC-009: игроку дольше («долгие вещи»)
-      emit("pop", { key: "items", args: [it.kind], x: l.x, y: l.y - 40, color: "#c4b5fd" });
-      emit("burst", { kind: "star", x: l.x, y: l.y, n: 10, color: "#fde047" });
-      emit("sfx", { name: it.kind === "boots" ? "boots" : it.kind === "cloak" ? "cloak" : "pickup", slot: l.slot });   // SPEC-047: the shield is a plain pickup
+      emitPickup("item", it, l);
     }
   }
   G.items = G.items.filter(it => it.t < it.life);
@@ -335,19 +334,23 @@ export function separate(withBig = true) {
     else { G.big.x -= dx / d * (min - d); G.big.y -= dy / d * (min - d); resolveWalls(G.big); }
   }
 }
+// SPEC-062: the push geometry of kid l against Dad at `p`: within reach and in front of him
+const pushContact = (l, p) => Math.hypot(l.x - p.x, l.y - p.y) <= G.big.r + l.r + 4 && angDiff(p.dir, Math.atan2(l.y - p.y, l.x - p.x)) < 1.9;
 export function checkContacts() {
   if (G.pendingWin > 0) return;                              // SPEC-022: злость кончилась — ни обнимашек, ни толчков (он добреет)
   for (const l of G.littles) {
     if (G.phase === "won") return;
     if (!canAct(l)) continue;   // голова кружится: не обнимает, толкнуть нельзя
-    const dx = l.x - G.big.x, dy = l.y - G.big.y, d = Math.hypot(dx, dy);
-    if (d > G.big.r + l.r + 4) continue;
-    const a = Math.atan2(dy, dx), diff = angDiff(G.big.dir, a);
-    if (diff > CFG.BEHIND_ANGLE || G.big.slip > 0) {                   // сзади — или Большой лежит после банана
+    // SPEC-062: the Room gives a kid he sees Dad a little in the past (his connection): the hug is judged against that Dad (G.rewind(l): { x, y, dir } or null — bots, a single game: Dad as he is);
+    // a push needs the contact in the present AND in the Dad the kid saw (no "I ran away and he pushed me")
+    const rw = G.rewind ? G.rewind(l) : null, pose = rw ?? G.big;
+    if (!rw && Math.hypot(l.x - G.big.x, l.y - G.big.y) > G.big.r + l.r + 4) continue;
+    if (rw && !hugContact(l, rw) && !pushContact(l, G.big)) continue;
+    if (hugContact(l, pose)) {                                          // сзади — или Большой лежит после банана
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
-      if (wants && G.big.hugCd <= 0 && l.hugCd <= 0 && G.big.stun <= 0) hug(l, a);
+      if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (diff < 1.9 && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, G.big) && (!rw || pushContact(l, rw)) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------

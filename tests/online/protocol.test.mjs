@@ -16,7 +16,7 @@ test("CFG.ONLINE holds the spec's numbers", () => {
   const o = CFG.ONLINE;
   assert.equal(o.CODE_LEN, 5);
   assert.equal(o.CODE_ALPHABET, "ABCDEFGHJKMNPQRSTUVWXYZ23456789");
-  assert.deepEqual([o.MAX_LITTLES, o.SNAP_HZ, o.INTERP_MS, o.MAX_MSG, o.MAX_MSG_RATE], [5, 20, 100, 2048, 60]);
+  assert.deepEqual([o.MAX_LITTLES, o.SNAP_HZ, o.INTERP_MS, o.MAX_MSG, o.MAX_MSG_RATE], [5, 30, 70, 2048, 60]);
   assert.deepEqual([o.REJOIN_TIME, o.EMPTY_ROOM_TTL, o.IDLE_ROOM_TTL, o.ROOMS_PER_IP_MIN, o.JOINS_PER_IP_MIN], [60, 120, 900, 5, 20]);
   assert.ok(o.ORIGINS.includes("capacitor://localhost") && o.ORIGINS.includes("https://localhost") && o.ORIGINS.includes(SITE_ORIGIN));
   assert.ok(!o.ORIGINS.some(x => x.startsWith("http://localhost")), "SPEC-014: localhost is per environment (ORIGINS_EXTRA of wrangler.toml), not in the shared list");
@@ -25,7 +25,7 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "start"].sort());
   assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
@@ -188,4 +188,20 @@ test("SPEC-046 AC 4: setShare takes 0…100 in steps of SHARE_STEP and nothing e
   for (let pct = 0; pct <= 100; pct += 10) assert.deepEqual(ok({ type: "setShare", pct, extra: 1 }), { type: "setShare", pct });
   for (const pct of [5, 15, 101, -10, 110, 33.5, "50", null, undefined, NaN, 1e9]) bad({ type: "setShare", pct });
   assert.ok(OWNER_TYPES.includes("setShare"), "owner only");
+});
+
+test("SPEC-062: hello may say netdebug (a flag, only true is kept); ping may carry the client's measured round trip `rtt` (0…60000 ms)", () => {
+  assert.equal(ok({ ...HELLO, netdebug: true }).netdebug, true);
+  assert.equal("netdebug" in ok(HELLO), false, "left out: nothing grows");
+  assert.equal("netdebug" in ok({ ...HELLO, netdebug: false }), false);
+  bad({ ...HELLO, netdebug: "yes" });
+  assert.deepEqual(ok({ type: "ping", t: 5, rtt: 150 }), { type: "ping", t: 5, rtt: 150 });
+  assert.deepEqual(ok({ type: "ping", rtt: 0 }), { type: "ping", rtt: 0 });
+  bad({ type: "ping", t: 5, rtt: -1 }); bad({ type: "ping", rtt: 1.5 }); bad({ type: "ping", rtt: "150" }); bad({ type: "ping", rtt: 60_001 });
+});
+
+test("SPEC-062: netdebug — the panel switched on or off while connected: a boolean `on`, nothing else", () => {
+  assert.deepEqual(ok({ type: "netdebug", on: true }), { type: "netdebug", on: true });
+  assert.deepEqual(ok({ type: "netdebug", on: false }), { type: "netdebug", on: false });
+  bad({ type: "netdebug" }); bad({ type: "netdebug", on: 1 });
 });

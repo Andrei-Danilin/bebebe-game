@@ -78,6 +78,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Fixed
 
+- Online: legs run at the right speed, stars and hugs answer at once, Dad pushes only when he really reaches you (SPEC-062).
 - Online rooms work on the live site again: creating a room no longer fails with "Something went wrong" (the server addresses lost a stray `/ws`), every release now creates and leaves a room on the live site before it counts as green, and the Online button is a painted violet button like the others (SPEC-059).
 
 ## [1.0.0-dev] - what is in the game today
