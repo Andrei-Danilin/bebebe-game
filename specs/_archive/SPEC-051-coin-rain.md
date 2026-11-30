@@ -1,6 +1,6 @@
 # SPEC-051 — Coin rain after every boss
 
-Status: ready
+Status: done (merged by "Merge SPEC-051", see git log)
 Complexity: M
 Branch: SPEC-051-coin-rain
 Decided by:
