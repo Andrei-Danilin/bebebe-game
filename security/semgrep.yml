@@ -1,6 +1,7 @@
 # SPEC-053 AC 4: the project's own Semgrep rules (security.yml runs them beside the registry packs p/javascript, p/secrets, p/nodejsscan over src/, online/src/ and scripts/).
-# ERROR fails the weekly job and opens an issue; WARNING goes to the job summary. A line that is really fine gets `// nosemgrep: <rule id>` and a reason in the same comment.
-# Tested on fixtures: tests/core/security-config.test.mjs checks the file's shape; the planted-finding branch of SPEC-053 checks the innerHTML rule end to end.
+# ERROR fails the weekly job and opens an issue; WARNING goes to the job summary. A line that is really fine gets `// nosemgrep: <rule id>` and a reason in the same comment (never a bare `// nosemgrep`: a test fails on it).
+# Tested on fixtures: security/semgrep-tests/semgrep.js (`// ruleid:` = the rule must report the next line, `// ok:` = it must not) is run by `semgrep --test` in the semgrep job of security.yml BEFORE the scan
+# (locally: `semgrep --test --config security/semgrep.yml security/semgrep-tests/semgrep.js`); tests/core/security-config.test.mjs checks that every rule here has fixtures of both kinds.
 rules:
   - id: bebebe-no-innerhtml-with-data
     languages: [javascript]
@@ -32,20 +33,38 @@ rules:
       - pattern: setTimeout("...", ...)
       - pattern: setInterval("...", ...)
 
+  # Taint mode. The SOURCE is the raw message parameter of webSocketMessage (a method, async or not). The one allowed use is as the argument of parseClientMessage (online/src/protocol.js), whose result
+  # is the SANITIZER (a parsed message is checked data). Any other use of the raw message — JSON.parse(message) beside or instead of the parser, message.startsWith(..), an alias of it passed to a call —
+  # is a SINK. The `if (… .hooks …)` branches of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that guard.
   - id: bebebe-ws-message-must-be-parsed-by-protocol
     languages: [javascript]
     severity: ERROR
     message: >-
-      The Room's webSocketMessage handler must pass every message through parseClientMessage (online/src/protocol.js): the one place that checks size, shape and types of what a
-      client sends. A handler that skips it trusts the network.
+      The raw WebSocket message of webSocketMessage is used for something other than the argument of parseClientMessage (online/src/protocol.js): the one place that checks size, shape and
+      types of what a client sends. Parse it there first and use the result; a handler that reads the raw text itself trusts the network.
+    mode: taint
     paths:
       include:
         - online/src/
-    patterns:
-      - pattern: |
-          class $C { ... async webSocketMessage($WS, $MSG) { ... } ... }
-      - pattern-not: |
-          class $C { ... async webSocketMessage($WS, $MSG) { ... $X = parseClientMessage($MSG); ... } ... }
+    pattern-sources:
+      - patterns:
+          - pattern: $MSG
+          - pattern-either:
+              - pattern-inside: |
+                  webSocketMessage($WS, $MSG) { ... }
+              - pattern-inside: |
+                  async webSocketMessage($WS, $MSG) { ... }
+    pattern-sanitizers:
+      - pattern: parseClientMessage(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $F(..., $X, ...)
+              - pattern: $X.$M(...)
+          - focus-metavariable: $X
+          - pattern-not-inside: parseClientMessage($X)
+          - pattern-not-inside: |
+              if (<... $T.hooks ...>) $S
 
   - id: bebebe-no-pii-in-console
     languages: [javascript]
@@ -79,9 +98,9 @@ rules:
 
   - id: bebebe-console-in-server-is-not-the-logger
     languages: [javascript]
-    severity: WARNING
+    severity: ERROR
     message: >-
-      console.* in the Worker: the only logger is log() of online/src/log.js (events and numbers). Use it, or say in a nosemgrep comment why not.
+      console.* in the Worker: the only logger is log() of online/src/log.js (events and numbers; docs/server-privacy.md). Use it, or say in a nosemgrep comment why not.
     paths:
       include:
         - online/src/

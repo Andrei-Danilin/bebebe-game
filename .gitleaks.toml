@@ -1,6 +1,8 @@
 # SPEC-053 AC 1: the gitleaks config (tests.yml `security` job on every push; security.yml scans the whole history weekly). It extends the default rules: nothing is
 # switched off. A false positive gets an [[allowlists]] entry BELOW with a `description` that says WHY it is not a secret (tests/core/security-config.test.mjs fails on an
 # entry with no description) and the narrowest `paths` / `regexes` that cover it. A real secret is never allow-listed: it is revoked, and removed with a new commit.
+# A secret that is ALREADY in master's history and has been revoked is the one thing an [[allowlists]] entry must not hide (it would silence the next, real, one in the same file): its fingerprint goes into
+# `.gitleaksignore` instead, with the comment "# revoked on YYYY-MM-DD, <what>" above it (see that file and docs/process/maintenance.md section 1). No inline allow marker is ever used in the code (a test fails on it).
 # (No false positive is known today: the default rules find nothing in the whole history. Never commit a real-looking provider token as a test value.)
 title = "bebebe-game"
 

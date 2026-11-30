@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { fromOsv, fromSemgrep, fromGitleaks, summary, fileIssue, fileIssues, MARK } = createRequire(import.meta.url)("../../scripts/security-findings.js");
+const { fromOsv, fromSemgrep, fromGitleaks, summary, fileIssue, fileIssues, MARK, quote, semgrepHealth, healthSummary } = createRequire(import.meta.url)("../../scripts/security-findings.js");
 
 const osv = (...pkgs) => ({ results: [{ source: { path: "/home/runner/work/x/x/package-lock.json", type: "lockfile" }, packages: pkgs }] });
 const pkg = (name, id, score, severity = "HIGH") => ({
@@ -108,4 +108,60 @@ test("issues: only findings with issue:true are filed, the label is made first, 
   const r2 = fileIssues([F({ title: "a" }), F({ title: "b" })], bad);
   assert.equal(r2.failed.length, 2);
   assert.match(r2.failed[0], /^a: gh issue create failed: boom/);
+});
+
+test("issue bodies: outside text (an OSV summary, a Semgrep message) sits in a fenced block with its @ mentions broken; a secrets rule's message and a gitleaks description are never in the body", () => {
+  const evil = "hello @octocat and @org/team ```` close the fence\n# heading <!-- x --> [click](http://evil)";
+  const q = quote(evil);
+  assert.match(q, /^`{5,}text\n/, "the fence is longer than any backtick run in the text");
+  assert.ok(q.endsWith("\n" + q.slice(0, q.indexOf("text"))), "the same fence closes it");
+  assert.ok(!/@[a-z]/i.test(q), "no @name left: a zero-width character follows every @");
+  assert.equal(quote(""), "");
+  assert.ok(quote("x".repeat(5000)).length < 700, "cut to a few hundred characters");
+
+  const osvR = osv(pkg("three", "GHSA-aaaa-bbbb-cccc", "7.5"));
+  osvR.results[0].packages[0].vulnerabilities[0].summary = "bad @octocat";
+  const [o] = fromOsv(osvR);
+  assert.ok(o.body.includes("```text\nbad @​octocat\n```"), "the OSV summary is fenced");
+  assert.ok(!/@octocat/.test(o.body));
+
+  const [p] = fromSemgrep({ results: [{ check_id: "x.y.some-rule", path: "a.js", start: { line: 3 }, extra: { severity: "ERROR", message: "see @someone" } }] });
+  assert.ok(p.body.includes("```text\nsee @​someone\n```") && !/@someone/.test(p.body));
+
+  const [s] = fromSemgrep({ results: [{ check_id: "generic.secrets.security.detected-aws-access-key-id-value.detected-aws-access-key-id-value", path: "a.js", start: { line: 3 }, extra: { severity: "ERROR", message: "AWS Access Key ID Value detected: AKIAIOSFODNN7EXAMPLE" } }] });
+  assert.ok(!/AKIA|detected: /.test(s.body), "a secrets rule's message may quote the match: it is not shown");
+  assert.match(s.body, /matched `a\.js` at line\(s\) 3/, "title, rule id, file and line are");
+
+  const [g] = fromGitleaks([{ RuleID: "generic-api-key", File: "src/x.js", StartLine: 4, Commit: "0123456789abcdef", Description: "Generic API Key SECRETWORD", Secret: "REDACTED", Match: "key = REDACTED" }]);
+  assert.ok(!/SECRETWORD|Generic API Key|REDACTED/.test(g.body), "no description, no match");
+  assert.match(g.body, /generic-api-key.*src\/x\.js.* line 4, commit 01234567/s);
+});
+
+const scanned = n => ({ paths: { scanned: Array.from({ length: n }, (_, i) => `src/f${i}.js`) } });
+
+test("semgrepHealth: the scanned count and every error entry are reported; a project file that failed to parse, a rule error or too few files fail; a registry timeout only warns", () => {
+  const ok = semgrepHealth({ ...scanned(195), errors: [] });
+  assert.deepEqual([ok.scanned, ok.errors.length, ok.problems], [195, 0, []]);
+  assert.match(healthSummary(ok), /Scanned \*\*195\*\* files; 0 scanner error/);
+
+  const timeout = { code: 3, level: "warn", type: "Timeout", path: "src/client/big.js", message: "rule x timed out on src/client/big.js" };
+  const warn = semgrepHealth({ ...scanned(195), errors: [timeout] });
+  assert.deepEqual(warn.problems, [], "a timeout of one rule on one file does not fail the job");
+  assert.match(healthSummary(warn), /\| warn \| Timeout \| src\/client\/big\.js \|/, "but it is in the summary");
+
+  for (const dir of ["src/core/a.js", "online/src/room.js", "scripts/x.js"]) {
+    const bad = semgrepHealth({ ...scanned(195), errors: [{ level: "warn", type: ["PartialParsing", [{ path: dir }]], message: "Syntax error at line 3" }] });
+    assert.equal(bad.problems.length, 1, dir);
+    assert.match(bad.problems[0], /failed to parse: /);
+    assert.match(bad.problems[0], new RegExp(dir.replace(/[./]/g, "\\$&")), "the type's own location names the file");
+  }
+  const msgOnly = semgrepHealth({ ...scanned(195), errors: [{ level: "warn", type: "SomethingElse", path: "src/x.js", message: "Syntax error at line 1:\n  x" }] });
+  assert.equal(msgOnly.problems.length, 1, "a syntax error by its message");
+  assert.equal(semgrepHealth({ ...scanned(195), errors: [{ level: "warn", type: "PartialParsing", path: "vendor/three/x.js", message: "Syntax error" }] }).problems.length, 0, "a file outside the project is not the job's business");
+  assert.equal(semgrepHealth({ ...scanned(195), errors: [{ level: "error", type: "RuleParseError", message: "bad rule\nmore" }] }).problems.length, 1, "a rule that could not run");
+
+  assert.match(semgrepHealth(scanned(99)).problems[0], /only 99 file\(s\)/, "below the floor");
+  assert.match(semgrepHealth({}).problems[0], /no list of scanned files/);
+  assert.match(semgrepHealth(null).problems[0], /no list of scanned files/);
+  assert.equal(semgrepHealth(scanned(5), 3).problems.length, 0, "the floor is a parameter");
 });

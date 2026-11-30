@@ -5,14 +5,29 @@
 //   node scripts/security-findings.js issues [--dry] <findings.json>...
 //        → files or updates one issue per finding with issue:true (label security or maintenance) with the `gh` CLI (GH_TOKEN = the workflow's GITHUB_TOKEN, GH_REPO the repository)
 // A finding: { title, body, level: "ERROR" | "WARNING", issue: boolean, label: "security" | "maintenance" }. A report never carries a secret's value: gitleaks runs with --redact, and nothing here prints
-// the Secret / Match fields at all (CLAUDE.md hard rule 9).
+// the Secret / Match fields at all (CLAUDE.md hard rule 9); outside text (an OSV summary, a registry rule's message) goes into a fenced block with its @ mentions neutralised, and a finding of a
+// secret scanner (gitleaks, Semgrep's secrets rules) carries only the title, the rule id, the file, the line and the commit — never a message or a match (review fix, SPEC-053).
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ERROR_SCORE = 7;   // CVSS score from which an OSV advisory fails the job (high); lower ones still open an issue
 const MAX_LINES = 20;    // lines listed in one issue body of a Semgrep finding
+const MIN_SCANNED = 100; // a Semgrep run that scanned fewer files than this did not look at the project (src/, online/src/, scripts/ hold ~190): the job fails
+const PROJECT_DIRS = /^(src|online\/src|scripts)\//;   // what a Semgrep run must be able to parse
+const ZWSP = String.fromCharCode(0x200b);   // after an @: GitHub then does not read a mention
+const MAX_TEXT = 600;    // characters of outside text kept in an issue body
 const MARK = "<!-- security-findings: stable title, body rewritten by the weekly run -->";
+
+/** outside text (an advisory summary, a rule's message) as a fenced block: no markup, no @mention (GitHub notifies the name), at most MAX_TEXT characters, one fence longer than any backtick run inside it */
+function quote(text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim().slice(0, MAX_TEXT).replace(/@/g, "@" + ZWSP);
+  if (!t) return "";
+  const run = Math.max(0, ...(t.match(/`+/g) || []).map(r => r.length)), fence = "`".repeat(Math.max(3, run + 1));
+  return `${fence}text\n${t}\n${fence}`;
+}
+/** a secrets rule of Semgrep (p/secrets: generic.secrets…; any rule id that says secret, credential, password, token, private key): its message may quote the match, so it is never shown */
+const isSecretRule = id => /secret|credential|password|passwd|private-?key|api-?key|token/i.test(String(id || ""));
 
 const finding = (title, body, level, label = "security", issue = true) => ({ title, body: `${body}\n\n${MARK}`, level, label, issue });
 
@@ -36,7 +51,7 @@ function fromOsv(report) {
         const title = `security: ${v.id} in ${pkg.name} (${pkg.ecosystem || "npm"})`;
         const where = `${pkg.name}@${pkg.version} in \`${place(r.source && r.source.path)}\``;
         const prev = out.get(title);
-        const body = `OSV-Scanner found **${v.id}** (${(group.aliases || v.aliases || []).filter(a => a !== v.id).join(", ") || "no alias"}) in ${where}.\n\n${v.summary || ""}\n\nSeverity: ${Number.isFinite(score) ? "CVSS " + score : String((v.database_specific || {}).severity || "unknown")}.\nDetails: https://osv.dev/${v.id}\n\nFix: update the package (Dependabot's PR, docs/process/maintenance.md), or for the vendored three.js a new vendoring spec. Close this issue when the next weekly run no longer reports it.`;
+        const body = `OSV-Scanner found **${v.id}** (${(group.aliases || v.aliases || []).filter(a => a !== v.id).join(", ") || "no alias"}) in ${where}.\n\n${quote(v.summary)}\n\nSeverity: ${Number.isFinite(score) ? "CVSS " + score : String((v.database_specific || {}).severity || "unknown")}.\nDetails: https://osv.dev/${v.id}\n\nFix: update the package (Dependabot's PR, docs/process/maintenance.md), or for the vendored three.js a new vendoring spec. Close this issue when the next weekly run no longer reports it.`;
         if (!prev) out.set(title, finding(title, body, level));
         else if (!prev.body.includes(where)) prev.body = prev.body.replace(`\n\n${MARK}`, `\n\nAlso in ${where}.\n\n${MARK}`);
       }
@@ -52,13 +67,13 @@ function fromSemgrep(report) {
     const level = String((r.extra || {}).severity || "WARNING").toUpperCase() === "ERROR" ? "ERROR" : "WARNING";
     const rule = String(r.check_id || "unknown").split(".").pop();
     const key = `${rule}\u0000${r.path}`;
-    if (!groups.has(key)) groups.set(key, { rule, path: String(r.path).replace(/\\/g, "/"), level, message: (r.extra || {}).message || "", lines: [] });
+    if (!groups.has(key)) groups.set(key, { rule, secret: isSecretRule(r.check_id), path: String(r.path).replace(/\\/g, "/"), level, message: (r.extra || {}).message || "", lines: [] });
     groups.get(key).lines.push(r.start && r.start.line);
   }
   return [...groups.values()].map(g => {
     const lines = [...new Set(g.lines)].filter(Boolean).sort((a, b) => a - b);
     const shown = lines.slice(0, MAX_LINES).join(", ") + (lines.length > MAX_LINES ? `, … (${lines.length} in all)` : "");
-    return finding(`security: semgrep ${g.rule} in ${g.path}`, `Semgrep rule **${g.rule}** (${g.level}) matched \`${g.path}\` at line(s) ${shown}.\n\n${g.message.replace(/\s+/g, " ").trim()}\n\nFix the code, or — only when the line is really fine — add \`// nosemgrep: ${g.rule}\` with the reason in the same comment. Rules: security/semgrep.yml.`, g.level, "security", g.level === "ERROR");
+    return finding(`security: semgrep ${g.rule} in ${g.path}`, `Semgrep rule **${g.rule}** (${g.level}) matched \`${g.path}\` at line(s) ${shown}.${g.secret ? " The rule's message is not shown here (a secrets rule may quote the match)." : `\n\n${quote(g.message)}`}\n\nFix the code, or — only when the line is really fine — add \`// nosemgrep: ${g.rule}\` with the reason in the same comment. Rules: security/semgrep.yml.`, g.level, "security", g.level === "ERROR");
   });
 }
 
@@ -68,9 +83,50 @@ function fromGitleaks(report) {
   for (const f of Array.isArray(report) ? report : []) {
     const title = `security: possible secret (${f.RuleID}) in ${String(f.File).replace(/\\/g, "/")} at ${String(f.Commit || "").slice(0, 8)}`;
     if (seen.has(title)) continue;
-    seen.set(title, finding(title, `gitleaks found a possible **${f.RuleID}** in \`${f.File}\` line ${f.StartLine}, commit ${String(f.Commit || "").slice(0, 8)} (${f.Description || "rule"}). The value is not shown here.\n\nIf it is real: **revoke it first**, then remove it with a new commit (history is never rewritten on master). If it is a made-up test value: add a narrow, explained entry to .gitleaks.toml.`, "ERROR"));
+    seen.set(title, finding(title, `gitleaks found a possible **${f.RuleID}** in \`${f.File}\` line ${f.StartLine}, commit ${String(f.Commit || "").slice(0, 8)}. The value is not shown here.\n\nIf it is real: **revoke it first**, then remove it with a new commit (history is never rewritten on master). If it is a made-up test value: add a narrow, explained entry to .gitleaks.toml.`, "ERROR"));
   }
   return [...seen.values()];
+}
+
+/** the path an entry of Semgrep's `errors[]` is about, relative and with forward slashes ("" when it names none) */
+function errorPath(e) {
+  const t = Array.isArray(e.type) ? e.type[1] : null, first = Array.isArray(t) && t[0] && typeof t[0] === "object" ? t[0] : null;
+  const raw = e.path || (e.spans && e.spans[0] && e.spans[0].file) || (first && first.path) || "";
+  const f = String(raw).replace(/\\/g, "/"), cwd = process.cwd().replace(/\\/g, "/") + "/";
+  return f.startsWith(cwd) ? f.slice(cwd.length) : f;
+}
+
+/**
+ * How well did Semgrep look at the project? From its JSON report: the number of files it scanned, every `errors[]` entry (summary lines), and the problems that fail the job: a project file under src/,
+ * online/src/ or scripts/ that failed to parse (a file Semgrep cannot read is a file no rule saw), a rule that could not run (level error), a count of scanned files below MIN_SCANNED, or a report with no count.
+ * A timeout of one registry rule on one file stays a warning (it is listed, it does not fail).
+ * @returns {{ scanned: number, errors: { level: string, type: string, path: string, message: string }[], problems: string[] }}
+ */
+function semgrepHealth(report, floor = MIN_SCANNED) {
+  const scannedList = report && report.paths && Array.isArray(report.paths.scanned) ? report.paths.scanned : null;
+  const scanned = scannedList ? scannedList.length : 0;
+  const errors = ((report && report.errors) || []).map(e => ({
+    level: String(e.level || "").toLowerCase(),
+    type: String(Array.isArray(e.type) ? e.type[0] : e.type || "error"),
+    path: errorPath(e),
+    message: String(e.message || e.long_msg || e.short_msg || "").split("\n")[0].slice(0, 200),
+  }));
+  const problems = [];
+  if (!scannedList) problems.push("the report has no list of scanned files (paths.scanned): not a complete Semgrep report");
+  else if (scanned < floor) problems.push(`Semgrep scanned only ${scanned} file(s), fewer than ${floor}: it did not look at the project`);
+  for (const e of errors) {
+    const parse = /pars|syntax|lexical/i.test(e.type) || /syntax error|parse error|partial pars/i.test(e.message);
+    if (PROJECT_DIRS.test(e.path) && parse) problems.push(`a project file failed to parse: ${e.path} (${e.type})`);
+    else if (e.level === "error") problems.push(`Semgrep error: ${e.message || e.type}`);
+  }
+  return { scanned, errors, problems };
+}
+
+/** the job-summary section of semgrepHealth: the count and every error entry */
+function healthSummary(h) {
+  const esc = x => String(x).replace(/\|/g, "\\|").replace(/@/g, "@\u200b");
+  const rows = h.errors.slice(0, 50).map(e => `| ${esc(e.level || "-")} | ${esc(e.type)} | ${esc(e.path || "-")} | ${esc(e.message)} |`);
+  return `Scanned **${h.scanned}** files; ${h.errors.length} scanner error(s)${h.errors.length > 50 ? " (the first 50 are listed)" : ""}.\n${rows.length ? `\n| Level | Type | File | Message |\n| --- | --- | --- | --- |\n${rows.join("\n")}\n` : ""}${h.problems.length ? `\n**Fails the job:**\n${h.problems.map(p => `- ${esc(p)}`).join("\n")}\n` : ""}`;
 }
 
 const KINDS = { osv: fromOsv, semgrep: fromSemgrep, gitleaks: fromGitleaks };
@@ -125,14 +181,14 @@ function main(argv) {
     else if (kind !== "gitleaks") { console.error(`security-findings: ${report} is missing or empty: the scanner did not run to the end`); return 1; }   // gitleaks writes no file when clean
     const findings = KINDS[kind](data);
     if (opt("--out")) fs.writeFileSync(opt("--out"), JSON.stringify(findings, null, 2));
-    const md = summary(`${kind}`, findings);
+    const health = kind === "semgrep" ? semgrepHealth(data) : null;
+    const md = summary(`${kind}`, findings) + (health ? "\n" + healthSummary(health) : "");
     if (opt("--summary")) fs.appendFileSync(opt("--summary"), md + "\n");
     console.log(md);
     const errors = findings.filter(f => f.level === "ERROR");
-    // Semgrep reports a rule that could not be run (a bad rule file, a crash) in `errors`; a timeout of one registry rule on one file is only a warning and does not fail the job
-    const broken = kind === "semgrep" && data ? (data.errors || []).filter(e => String(e.level).toLowerCase() === "error") : [];
-    for (const e of broken) console.error(`security-findings: semgrep error: ${String(e.message || e.type).split("\n")[0].slice(0, 200)}`);
-    if (broken.length) return 1;
+    // Semgrep: a project file that failed to parse, a rule that could not run, too few files scanned (semgrepHealth); a timeout of one registry rule on one file is only listed
+    for (const p of health ? health.problems : []) console.error(`security-findings: ${p}`);
+    if (health && health.problems.length) return 1;
     if (errors.length) console.error(`security-findings: ${errors.length} finding(s) at level ERROR: the job fails`);
     return errors.length ? 1 : 0;
   }
@@ -153,7 +209,7 @@ function main(argv) {
   return 2;
 }
 
-module.exports = { fromOsv, fromSemgrep, fromGitleaks, summary, fileIssue, fileIssues, finding, MARK, ERROR_SCORE };
+module.exports = { quote, semgrepHealth, healthSummary, fromOsv, fromSemgrep, fromGitleaks, summary, fileIssue, fileIssues, finding, MARK, ERROR_SCORE };
 
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error("security-findings: " + e.message); process.exitCode = 1; }

@@ -1,0 +1,5 @@
+# SPEC-053: the ONE escape for a secret that is already in the history of master. A weekly full-history scan (security.yml) would stay red forever on a secret that was committed once, even after it is
+# revoked and removed; history is never rewritten on master. So: FIRST revoke the secret at its provider, THEN add the finding's fingerprint (the `Fingerprint` of gitleaks' report, or the line
+# "commit:file:rule:line" of its log) below, with a comment line directly above it in exactly this form:
+#   # revoked on YYYY-MM-DD, <what it was and where it was revoked>
+# tests/core/security-config.test.mjs fails on a fingerprint without that comment. Never add a fingerprint of a live secret. No entry exists today (the history is clean).
