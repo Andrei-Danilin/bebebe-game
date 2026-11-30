@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, step, ROOT } = require("./helpers");
+const { openGame, reloadGame, step, READY_MS, ROOT } = require("./helpers");
 
 // ---------- 1. the URL parameters ----------
 // every read of a query parameter of src/ (`new URLSearchParams(…).get("x")`, `url.searchParams.has("x")`, or a variable that holds either) and what it can do. A new parameter has to be added here (the test below fails) with a decision.
@@ -167,7 +167,7 @@ test("a stored save with owned.constructor as an array loads (KNOWN BUG until SP
   await openGame(page, { sim: true });
   await putStorage(page, { "bebebe-save": OWNED_ARRAY });
   await page.reload();
-  await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
   expect(await page.evaluate(() => window.__bb.progress.coins), "the save is loaded").toBe(3);
 });
 test("a #move= link with owned.constructor as an array imports (KNOWN BUG until SPEC-066: the import throws half way)", async ({ browser }) => {

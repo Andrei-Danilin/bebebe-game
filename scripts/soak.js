@@ -5,7 +5,7 @@
 //   JS heap (CDP Runtime.getHeapUsage), three.js geometries / textures / programs (renderer.info), draw calls and the frame time p50 / p95 (window.__bb.perf()), CDP Performance metrics (Nodes,
 //   JSEventListeners, Documents), and the event listeners of window, document and both canvases (CDP DOMDebugger.getEventListeners).
 // Pass (the exit code is 0 only when every row of the verdict passes; docs/process/release-gate.md line 4 lists the same rules): per world, the last cycle's value is within the tolerance of the
-// second cycle's (the first cycle warms the caches up; a world with fewer than 3 cycles is not judged): JS heap, geometries, textures, shader programs, listeners, JS listeners, DOM nodes ±10 % plus a small
+// second cycle's (the first cycle warms the caches up; a world with fewer than 3 cycles is not judged, and a row that judges no world fails): JS heap, geometries, textures, shader programs, listeners, JS listeners, DOM nodes ±10 % plus a small
 // slack; the frame interval p95 +10 % (+1.5 ms); the JS cost of a frame p95 +25 % (+0.5 ms); no page error; every online room segment ok. GPU memory is not measured, only three.js object counts (geometries,
 // textures, programs). With --no-online the online row fails: that is a development run, not a gate run. It prints a table and writes the Markdown report.
 /* global window, document */   // the evaluate bodies run in the page
@@ -145,13 +145,17 @@ async function run(res) {
   const byWorld = Object.fromEntries(WORLDS.map(w => [w, samples.filter(s => s.world === w)]));
   const cmp = (name, get, tolerance = 0.1, slack = 0) => {
     const bad = [];
+    let judged = 0;
     for (const w of WORLDS) {
       const list = byWorld[w];
       if (list.length < 3) continue;            // at least: warm-up cycle, a reference cycle and a last one
       const ref = list[1], last = list[list.length - 1], a = get(ref), b = get(last);
       if (a == null || b == null) continue;
+      judged++;
       if (b > a * (1 + tolerance) + slack) bad.push(`${w}: ${a} → ${b}`);
     }
+    // a row that judged no world (too few cycles, a metric missing) is not a pass
+    if (judged === 0) bad.push("no world judged (fewer than 3 cycles, or the metric is missing)");
     verdict.push({ name, pass: bad.length === 0, detail: bad.length ? bad.join("; ") : `last cycle ≤ second cycle +${tolerance * 100} %` });
   };
   cmp("JS heap", s => s.heapMB, 0.1, 1);

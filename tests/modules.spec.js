@@ -768,6 +768,7 @@ const INDEX_READERS = {
   "scripts/precache.js": "writes the shell's import map (module hashes), <meta name=\"src-hash\"> (AC 9) and the entry script's version",
   "scripts/site.js": "writes the shell's Content Security Policy into _headers: read back from the meta tag of index.html, never retyped (SPEC-053 AC 8)",
   "tests/csp.spec.js": "the shell's policy: the meta tag against _headers, the hashes of its inline scripts (SPEC-053 AC 8)",
+  "tests/input-surfaces.spec.js": "the shell's inline script: no HTML sink, eval or string timer (SPEC-057 AC 3)",
   "tests/modules.spec.js": "the shell: the import map, the file:// notice, no inline game code (AC 1)",
   "tests/pwa.spec.js": "the shell: the import map (three.js version) and the page the network-first test serves",
   "tests/site.spec.js": "the shell's Content Security Policy, which the built site's _headers must repeat (SPEC-053 AC 8)"

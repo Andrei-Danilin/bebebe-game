@@ -310,4 +310,4 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
     Object.assign(b.littles[0], { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: spot.x - 34, y: spot.y });
   }, [world, players, replay, level]);
 }
-module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
+module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
