@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 
 const read = f => fs.readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -116,4 +117,43 @@ test("tests.yml: the job names are the same as before (gh run watch, the report 
   const jobs = jobsOf(read("tests.yml"));
   assert.deepEqual([jobs.lint.name, jobs.typecheck.name, jobs.core.name, jobs.online.name, jobs.stall.name, jobs.test.name, jobs.report.name],
     ["lint", "typecheck", "core (Node)", "online (Node + wrangler)", "stall guard (Node)", "shard ${{ matrix.shard }}/10", "merge reports"]);
+});
+
+// SPEC-062: wrangler (online/) is installed in every shard that runs a real-Worker test. The rule is not a list of file names: scripts/shards.js `needs-worker` expands the shard's entries (a whole file
+// stands for all its tests) and looks for the marker describe "against the real Worker". The close run of SPEC-062 went red because the old grep saw only `online.spec.js` as a whole-file entry.
+const require = createRequire(import.meta.url);
+const shards = require("../../scripts/shards.js");
+
+test("tests.yml: the wrangler install step asks `needs-worker` (no hand list of spec files)", () => {
+  const y = read("tests.yml");
+  assert.match(y, /node scripts\/shards\.js needs-worker \$\{\{ matrix\.shard \}\}/);
+  assert.doesNotMatch(y, /grep -Eq '[^']*online\.spec\.js/, "a list of file names is what let online-feel.spec.js fall through");
+});
+
+test("shards.js needs-worker: a whole-file entry counts for every test of the file; a shard with no real-Worker test, or only the mock tests of a file that has some, does not", () => {
+  const T = (file, ...titles) => ({ file, titles, key: [file, ...titles].join(shards.SEP) });
+  const tests = [T("online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 1"), T("online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 3"),
+    T("online.spec.js", "the menu", "a mock test"), T("online.spec.js", "against the real Worker (wrangler dev --local)", "play"), T("tower.spec.js", "a test")];
+  const plan = { shards: 4, entries: [[["online-feel.spec.js"]], [["online.spec.js", "the menu", "a mock test"]], [["online.spec.js"]], [["tower.spec.js"]]] };
+  assert.deepEqual([1, 2, 3, 4].map(n => shards.needsWorker(plan, tests, n)), [true, false, true, false],
+    "online-feel.spec.js as a whole-file entry (the case the old grep missed) and online.spec.js as a whole file need wrangler; one mock test of online.spec.js and an unrelated file do not");
+  const one = { shards: 1, entries: [[["online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 3"]]] };
+  assert.equal(shards.needsWorker(one, tests, 1), true, "a single listed real-Worker test");
+});
+
+test("every shard of the real plan that runs a real-Worker test is told so, and every spec file that starts the Worker carries the marker describe", () => {
+  const plan = JSON.parse(fs.readFileSync(new URL("../../tests/shards/plan.json", import.meta.url), "utf8")), tests = shards.listTests();
+  const real = tests.filter(t => t.titles.some(x => shards.REAL_WORKER.test(x)));
+  assert.ok(real.length >= 10, `${real.length} real-Worker tests found by the marker`);
+  for (let n = 1; n <= plan.shards; n++) {
+    const has = real.some(t => plan.entries[n - 1].some(e => shards.matches(e, t)));
+    assert.equal(shards.needsWorker(plan, tests, n), has, `shard ${n}: wrangler is installed exactly when a real-Worker test runs in it`);
+  }
+  // a spec file that uses the Worker harness (tests/online/harness.mjs) must have the marker, or the shard that runs it would not get wrangler
+  const dir = new URL("../../tests/", import.meta.url);
+  for (const f of fs.readdirSync(dir).filter(x => x.endsWith(".spec.js"))) {
+    const src = fs.readFileSync(new URL(f, dir), "utf8");
+    if (!/online\/harness\.mjs/.test(src)) continue;   // (scripts/serve.js has a startServer too: the site's own static server is no Worker)
+    assert.ok(real.some(t => t.file === f), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …"`);
+  }
 });
