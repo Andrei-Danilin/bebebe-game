@@ -58,7 +58,12 @@ async function check(env, today) {
 
   // npm outdated of the two projects
   for (const dir of [".", "online"]) {
-    const out = await soft(`npm outdated ${dir}`, async () => env.outdated(dir));
+    let out = await soft(`npm outdated ${dir}`, async () => env.outdated(dir));
+    // `npm outdated --json` that failed (no registry, no node_modules) answers { "error": { code, summary, detail } }: that is a note, not a package named "error"
+    if (out && out.error && typeof out.error === "object" && !("current" in out.error) && !("latest" in out.error)) {
+      notes.push(`npm outdated ${dir}: not checked (${String(out.error.summary || out.error.code || "npm reported an error").split("\n")[0].slice(0, 160)})`);
+      out = null;
+    }
     for (const [name, o] of Object.entries(out || {})) add(`npm ${dir}`, name, o.current, o.latest, o.wanted && o.wanted !== o.current ? `wanted ${o.wanted}` : "");
   }
 

@@ -102,3 +102,15 @@ test("a failed lookup (the registry is down) is reported as not checked and neve
   assert.ok(r.notes.some(n => /npm outdated \.: not checked \(npm missing\)/.test(n)));
   assert.match(render(r), /### Not checked/);
 });
+
+test("npm outdated that answered { error } is a not-checked note, never a package named error", async () => {
+  const e = env({ outdated: dir => (dir === "." ? { error: { code: "ENOENT", summary: "no node_modules here", detail: "run npm ci" } } : { eslint: { current: "10.1.0", wanted: "10.1.0", latest: "11.0.0" } }) });
+  const r = await check(e, TODAY);
+  assert.ok(!r.rows.some(x => x.name === "error"), "no row for the error");
+  assert.ok(r.notes.some(n => /^npm outdated \.: not checked \(no node_modules here\)$/.test(n)), r.notes.join("|"));
+  assert.ok(r.rows.some(x => x.name === "eslint" && x.area === "npm online"), "the other folder is still read");
+  assert.match(render(r), /### Not checked/);
+  // a package that really is called "error" (it would have current / latest) is still a row
+  const r2 = await check(env({ outdated: () => ({ error: { current: "1.0.0", wanted: "1.0.0", latest: "2.0.0" } }) }), TODAY);
+  assert.ok(r2.rows.some(x => x.name === "error"));
+});

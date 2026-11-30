@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { loadIgnore, advisories, evaluate, validDate, MAX_DAYS } = createRequire(import.meta.url)("../../scripts/audit.js");
+const { loadIgnore, advisories, evaluate, validDate, runAudit, run, MAX_DAYS } = createRequire(import.meta.url)("../../scripts/audit.js");
 const TODAY = "2026-11-30";
 
 // a report in the format of `npm audit --json` (npm 7+): the advisory sits in the `via` of the package that has it; a dependent only names that package
@@ -82,4 +82,35 @@ test("evaluate: advisories of several folders are judged together; the folder is
   const a = report({ name: "badlib", via: [HIGH] });
   const v = evaluate([{ dir: ".", report: a }, { dir: "online", report: a }], [], TODAY);
   assert.deepEqual(v.failures.map(f => f.dir), [".", "online"]);
+});
+
+// ---- fail closed: the gate that could not look is never green (the spawn function is injected: no npm, no network)
+const quiet = fn => { const o = [console.log, console.error]; console.log = console.error = () => {}; try { return fn(); } finally { [console.log, console.error] = o; } };
+const spawnOf = (...outs) => { const calls = []; const f = dir => { calls.push(dir); const o = outs[Math.min(calls.length - 1, outs.length - 1)]; return { stdout: o.stdout ?? "", stderr: o.stderr ?? "" }; }; f.calls = calls; return f; };
+const clean = { stdout: JSON.stringify({ vulnerabilities: {}, metadata: { vulnerabilities: {} } }) };
+const errorJson = { stdout: JSON.stringify({ error: { code: "ENOAUDIT", summary: "registry down" } }) };
+
+test("runAudit: an error report, text that is not JSON, or a report with no vulnerabilities field fails after three tries; a good answer on a later try passes", () => {
+  for (const bad of [errorJson, { stdout: "<html>502 Bad Gateway</html>", stderr: "" }, { stdout: "", stderr: "npm ERR! network" }, { stdout: JSON.stringify({ metadata: {} }) }]) {
+    const sp = spawnOf(bad);
+    assert.throws(() => runAudit("somewhere", 3, sp), /npm audit failed in somewhere after 3 tries/);
+    assert.equal(sp.calls.length, 3, "three tries, no more");
+  }
+  assert.throws(() => runAudit("d", 3, spawnOf(errorJson)), /ENOAUDIT registry down/, "the reason is in the message");
+  const sp = spawnOf(errorJson, { stdout: "nope" }, clean);
+  assert.deepEqual(runAudit("d", 3, sp).vulnerabilities, {});
+  assert.equal(sp.calls.length, 3, "the third try answered");
+});
+
+test("run: every fail-closed path exits non-zero; a clean report exits 0; a high advisory exits 1", () => {
+  const args = ["--dir", "x", "--today", TODAY];
+  assert.equal(quiet(() => run(args, spawnOf(errorJson))), 1, "npm audit error JSON");
+  assert.equal(quiet(() => run(args, spawnOf({ stdout: "not json at all" }))), 1, "output that is not JSON");
+  const sp = spawnOf({ stdout: "", stderr: "boom" });
+  assert.equal(quiet(() => run(args, sp)), 1, "three failed tries");
+  assert.equal(sp.calls.length, 3);
+  assert.equal(quiet(() => run(["--today", "yesterday"], spawnOf(clean))), 2, "a bad --today");
+  assert.equal(quiet(() => run(args, spawnOf(clean))), 0, "a clean report");
+  const high = { stdout: JSON.stringify({ ...report({ name: "badlib", via: [HIGH] }), metadata: { vulnerabilities: { high: 1 } } }) };
+  assert.equal(quiet(() => run(args, spawnOf(high))), 1, "an unaccepted high advisory");
 });

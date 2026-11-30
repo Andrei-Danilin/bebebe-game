@@ -93,11 +93,20 @@ function evaluate(runs, entries, today) {
   return { failures, ignored, unknownIgnore };
 }
 
-/** `npm audit --json` in a folder, retried (a registry hiccup is not a vulnerability) */
-function runAudit(dir, tries = 3) {
+/** the real `npm audit --json` of a folder: { stdout, stderr } (injectable for the tests: runAudit and run take the function that does this) */
+const npmAudit = dir => spawnSync(process.platform === "win32" ? "npm audit --json" : "npm", process.platform === "win32" ? [] : ["audit", "--json"], { cwd: dir, encoding: "utf8", shell: process.platform === "win32", maxBuffer: 64 * 1024 * 1024 });
+
+/**
+ * `npm audit --json` in a folder, retried (a registry hiccup is not a vulnerability). FAILS CLOSED: an error report, output that is not JSON, or a report with no `vulnerabilities` field after
+ * `tries` tries throws — a gate that could not look is never green.
+ * @param {string} dir
+ * @param {number} [tries]
+ * @param {(dir: string) => { stdout?: any, stderr?: any }} [spawn]
+ */
+function runAudit(dir, tries = 3, spawn = npmAudit) {
   let last = "";
   for (let i = 0; i < tries; i++) {
-    const r = spawnSync(process.platform === "win32" ? "npm audit --json" : "npm", process.platform === "win32" ? [] : ["audit", "--json"], { cwd: dir, encoding: "utf8", shell: process.platform === "win32", maxBuffer: 64 * 1024 * 1024 });
+    const r = spawn(dir);
     try {
       const report = JSON.parse(r.stdout || "");
       if (report && report.vulnerabilities && !report.error) return report;
@@ -107,14 +116,14 @@ function runAudit(dir, tries = 3) {
   throw new Error(`npm audit failed in ${dir} after ${tries} tries: ${last}`);
 }
 
-function main(argv) {
+function main(argv, spawn = npmAudit) {
   const opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
   const today = opt("--today") || todayUtc();
   if (!validDate(today)) { console.error(`audit: --today "${today}" is not YYYY-MM-DD`); return 2; }
   const dirs = argv.flatMap((a, i) => (a === "--dir" ? [path.resolve(argv[i + 1])] : []));
   if (!dirs.length) dirs.push(ROOT, path.join(ROOT, "online"));
   const { entries, problems } = loadIgnore(fs.existsSync(IGNORE_FILE) ? fs.readFileSync(IGNORE_FILE, "utf8") : null, today);
-  const runs = dirs.map(dir => ({ dir: path.relative(ROOT, dir) || ".", report: runAudit(dir) }));
+  const runs = dirs.map(dir => ({ dir: path.relative(ROOT, dir) || ".", report: runAudit(dir, 3, spawn) }));
   const { failures, ignored, unknownIgnore } = evaluate(runs, entries, today);
   for (const r of runs) {
     const m = (r.report.metadata && r.report.metadata.vulnerabilities) || {};
@@ -132,8 +141,11 @@ function main(argv) {
   return 0;
 }
 
-module.exports = { loadIgnore, advisories, evaluate, validDate, MAX_DAYS };
-
-if (require.main === module) {
-  try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error("audit: " + e.message); process.exitCode = 1; }
+/** main, with any thrown error (npm audit could not run) turned into exit code 1 */
+function run(argv, spawn = npmAudit) {
+  try { return main(argv, spawn); } catch (e) { console.error("audit: " + e.message); return 1; }
 }
+
+module.exports = { loadIgnore, advisories, evaluate, validDate, runAudit, run, MAX_DAYS };
+
+if (require.main === module) process.exitCode = run(process.argv.slice(2));
