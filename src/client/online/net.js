@@ -3,6 +3,7 @@
 // with backoff (1, 2, 4, 8 s), the ping badge, `?lag=<ms>` (debug: every message is delayed both ways) and the errors the screen says in words
 // (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
 import { CORE_BUILD } from "../../core/build.js";
+import { COMPAT } from "../../core/compat.js";
 import { CFG } from "../../core/config.js";
 import { serverUrls } from "../../core/deploy.js";
 import { progress } from "../../core/economy.js";
@@ -39,6 +40,7 @@ export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null)
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
 let welcomed = false;   // this connection got its welcome (the hello was accepted)
+let healthTimer = 0;    // SPEC-060 AC 8: the retry of GET /health while the screen says "the server is updating"
 let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
 // ---------- which server ----------
@@ -84,14 +86,66 @@ export function send(msg) {
   later(() => { if (sock.readyState === 1) sock.send(text); }, net.lag);
   return true;
 }
-function stopTimers() { clearTimeout(retryTimer); clearInterval(pingTimer); retryTimer = 0; pingTimer = 0; }
+function stopTimers() { clearTimeout(retryTimer); clearInterval(pingTimer); clearInterval(healthTimer); retryTimer = 0; pingTimer = 0; healthTimer = 0; }
 // the room cannot be used (any more): the screen says why (error), the token is forgotten, the socket closed
 export function fail(code) {
   net.error = code; net.status = "error";
   intent = "closed"; token = null; ownerKey = null; stopTimers();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
+  if (code === "serverOlder") watchHealth();
 }
-const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed"]);
+// serverOlder (SPEC-060): the Room speaks an older version of the shared game than this client (the site was deployed before its server, or an app is newer than the server): nothing to update on this device
+const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed", "serverOlder"]);
+
+// ---------- the version check (SPEC-060 AC 7, 8) ----------
+/**
+ * GET /health once, with a short timeout (CFG.ONLINE.HEALTH_TIMEOUT): the server's COMPAT version against ours →
+ * "ok" (the same) · "updateRequired" (the server's is newer: this game must update) · "serverOlder" (the server's is older, or says none: it is being updated) · null (no answer, a wrong one: go on as before).
+ * @param {string} base the server base (serverChoice().url) @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<"ok" | "updateRequired" | "serverOlder" | null>}
+ */
+export async function checkCompat(base, fetchImpl = fetch) {
+  const url = serverUrls(base).health;
+  if (!url) return null;
+  const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CFG.ONLINE.HEALTH_TIMEOUT * 1000);
+  try {
+    const res = await fetchImpl(url, ctl ? { signal: ctl.signal } : {});
+    const body = res.ok ? await res.json() : null;
+    if (!body || body.ok !== true) return null;
+    const theirs = Number.isInteger(body.compat) ? body.compat : 0;
+    return theirs === COMPAT.version ? "ok" : theirs > COMPAT.version ? "updateRequired" : "serverOlder";
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+/**
+ * Called when the Online screen opens or a room link is followed: ask /health first, so the update message comes at once instead of after the kid picked a level. A mismatch ends the session
+ * in `error` (updateRequired / serverOlder); otherwise `go` (the link's joinRoom) runs. `go` given: the screen says "connecting" until the answer. A session started meanwhile (Create, Join, Back) drops the answer.
+ * @param {(() => void) | null} [go]
+ */
+export async function preflight(go = null) {
+  const mine = gen, srv = serverChoice();
+  if (!srv.url) return;
+  if (go) net.status = "connecting";
+  const verdict = await checkCompat(srv.url);
+  if (mine !== gen) return;
+  if (verdict === "updateRequired" || verdict === "serverOlder") { fail(verdict); return; }
+  if (go) go();
+}
+// AC 8: "the server is updating" asks /health again every CFG.ONLINE.HEALTH_RETRY s while the screen is open: when the server has caught up the screen turns into the normal entry
+function watchHealth() {
+  clearInterval(healthTimer);
+  const mine = gen;
+  healthTimer = setInterval(async () => {
+    const verdict = await checkCompat(serverChoice().url);
+    if (mine !== gen || net.error !== "serverOlder") { clearInterval(healthTimer); return; }
+    if (verdict === "ok") fresh();                                   // the normal entry (Create room · Join)
+    else if (verdict === "updateRequired") fail("updateRequired");   // the other way round now: this game is the old one
+  }, CFG.ONLINE.HEALTH_RETRY * 1000);
+}
+// SPEC-060 AC 5: the level this device built is not the one the Room built (levelSignature): say so, leave the room cleanly (the Room frees the slot, a bot plays it, the others play on), show the update message
+export function levelMismatch() {
+  send({ type: "mismatch" });
+  fail("updateRequired");
+}
 
 // SPEC-052: the sound hook hears the old and the new roomState once the new one is kept; a failure there never touches the lobby
 function tellRoomState(prev, m) {
@@ -138,7 +192,7 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
-    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
   sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, net.lag); };
@@ -185,11 +239,12 @@ export async function createRoom() {
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let res;
-  try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField() }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
+  try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField(), compat: COMPAT.version }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
   catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game
   if (res.status === 429) { fail("rateLimited"); return; }
+  if (res.status === 426 || res.status === 409) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "serverOlder" ? "serverOlder" : "updateRequired"); return; }   // SPEC-060: this game is older / the server is older than this game
   const body = res.ok ? await res.json().catch(() => null) : null;
   if (!body || typeof body.code !== "string") { fail("other"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;

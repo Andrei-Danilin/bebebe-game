@@ -4,7 +4,7 @@
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const fs = require("fs");
 const path = require("path");
-const { LANGS, openGame, frames, step, gameSource, ROOT } = require("./helpers");
+const { LANGS, openGame, frames, step, gameSource, ROOT, mockHealth } = require("./helpers");
 
 const failedLoads = e => e.includes("Failed to load resource") || e.includes("ERR_");
 const INDEX_SRC = gameSource();   // SPEC-011 AC 8c: src/** (the game code)
@@ -354,6 +354,7 @@ async function onlineMock(page) {
   let room = { type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 1, phase: "lobby", locked: false, share: 50, map: null,
     slots: [kidOf(0, 0), kidOf(5, 7, { connected: false }), { kind: "bot" }, { kind: "bot" }, { kind: "bot" }] };
   await page.addInitScript(u => { window.__bbOnlineUrl = u; }, MOCK_ONLINE);
+  await mockHealth(page);   // (SPEC-060: the Online screen asks GET /health first; a refused fetch is a console error)
   await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
     sockets.push(ws);
     ws.onMessage(raw => {

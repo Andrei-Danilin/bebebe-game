@@ -8,14 +8,15 @@ const SHARE_BASE = "https://play.bebebe-atrapar.workers.dev/";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
 
 /**
- * SPEC-059: the one place that turns an online server's base into the URLs the client calls: { base, rooms: "<https base>/rooms", ws: "<wss base>/ws?room=" } (append the room code to ws).
+ * SPEC-059: the one place that turns an online server's base into the URLs the client calls: { base, rooms: "<https base>/rooms", health: "<https base>/health", ws: "<wss base>/ws?room=" } (append the room code to ws; SPEC-060: health is GET /health, the early version check).
  * A base that ends in "/" or "/ws" (a wrong or old address) gives the same URLs instead of a 404; an empty base (no server) gives empty URLs. net.js uses it, and so do the release smoke and the tests.
  * @param {string} base
  */
 export function serverUrls(base) {
   const b = String(base || "").trim().replace(/[/]+$/, "").replace(/[/]ws$/, "").replace(/[/]+$/, "").replace(/^http/, "ws");   // the ws(s):// form, whatever scheme came in
-  if (!b) return { base: "", rooms: "", ws: "" };
-  return { base: b, rooms: `${b.replace(/^ws/, "http")}/rooms`, ws: `${b}/ws?room=` };
+  if (!b) return { base: "", rooms: "", health: "", ws: "" };
+  const http = b.replace(/^ws/, "http");
+  return { base: b, rooms: `${http}/rooms`, health: `${http}/health`, ws: `${b}/ws?room=` };
 }
 
 export const DEPLOY = {
@@ -28,8 +29,8 @@ export const DEPLOY = {
     // through serverUrls below — an address that ended in /ws made the live site call /ws/rooms, a 404)
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev" },
     // PROTOCOL_HISTORY — the protocol versions in order, with the UTC day the server began to require each; PROTOCOL (config.js) is the last, and the one before is accepted for PROTOCOL_GRACE_DAYS
-    // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. While the Room also requires the exact CORE_BUILD
-    // (hello.core), a change of the core or of the texts refuses older clients whatever the protocol: the grace matters once the Room can serve the previous core (BACKLOG)
+    // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. The protocol number is for a change of the wire format
+    // itself; a change of the shared online game (levels, movement, the snapshot, the vocabulary) is COMPAT.version of compat.js (SPEC-060: the Room no longer compares CORE_BUILD) and needs no PROTOCOL bump
     PROTOCOL_GRACE_DAYS: 30,
     PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }]
   },

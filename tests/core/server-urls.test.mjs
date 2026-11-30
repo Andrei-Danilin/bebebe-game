@@ -34,8 +34,9 @@ test("AC 2: a base that ends in / or /ws gives the same URLs (a wrong address fa
   const want = serverUrls("wss://host.example");
   for (const b of ["wss://host.example/", "wss://host.example/ws", "wss://host.example/ws/", "wss://host.example//", " wss://host.example/ws "]) assert.deepEqual(serverUrls(b), want, JSON.stringify(b));
   assert.deepEqual(serverUrls("https://host.example"), want);
-  assert.deepEqual(serverUrls("ws://127.0.0.1:59999/ws"), { base: "ws://127.0.0.1:59999", rooms: "http://127.0.0.1:59999/rooms", ws: "ws://127.0.0.1:59999/ws?room=" });
-  assert.deepEqual(serverUrls(""), { base: "", rooms: "", ws: "" }, "no server: no URLs");
+  assert.deepEqual(serverUrls("ws://127.0.0.1:59999/ws"), { base: "ws://127.0.0.1:59999", rooms: "http://127.0.0.1:59999/rooms", health: "http://127.0.0.1:59999/health", ws: "ws://127.0.0.1:59999/ws?room=" });
+  assert.deepEqual(serverUrls(""), { base: "", rooms: "", health: "", ws: "" }, "no server: no URLs");
+  assert.equal(serverUrls("wss://host.example/ws").health, "https://host.example/health", "SPEC-060: GET /health, the early version check");
 });
 
 test("AC 2: net.js builds its URLs only through serverUrls (the two paths cannot drift)", () => {

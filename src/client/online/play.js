@@ -10,6 +10,7 @@
 // - The end: the Room's `result` for this kid → his save (the owner: coins, hugs and the world's stars and next level; the others: their own hugs and star coins), the win screen,
 //   "Back to the room". Client module.
 import { G } from "../../core/active.js";
+import { levelSignature } from "../../core/compat.js";
 import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
@@ -23,7 +24,7 @@ import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, se
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
-import { applied, hooks, leaveRoom, net, send } from "./net.js";
+import { applied, hooks, leaveRoom, levelMismatch, net, send } from "./net.js";
 import { nameText, slotNameText } from "./lobby.js";
 import { interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
@@ -40,6 +41,9 @@ export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, ste
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic } });
 export const onlinePlaying = () => play.active;
 
+// SPEC-060 AC 5: this device's signature of the level it built (core/compat.js). Tests may name another one with window.__bbForceSig (an init script, like __bbOnlineUrl), to be the client whose core disagrees
+const mySignature = game => (typeof window !== "undefined" && typeof window.__bbForceSig === "string" ? window.__bbForceSig : levelSignature(game));
+
 // ---------- start and end ----------
 export function startOnlinePlay() {
   const st = net.state, me = net.slot;
@@ -47,6 +51,8 @@ export function startOnlinePlay() {
   const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? s.look : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
   slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: BIG_SKINS[DAD_SKIN] }));
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true });
+  // SPEC-060 AC 5: the Room names the level it built; a client whose own build of the same level is not the same one (a shared part changed that the version key did not catch) must not draw it
+  if (st.sig && mySignature(game) !== st.sig) { levelMismatch(); return; }
   const hero = game.littles[me];
   hero.controls = KEYS;
   st.slots.forEach((s, i) => { game.littles[i].onlineName = s.kind === "human" ? nameText(s.name) : undefined; });

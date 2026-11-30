@@ -12,7 +12,7 @@ import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { CFG } from "../../core/config.js";
-import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
+import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, preflight, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
 import { EMOJI_ART } from "../art.js";
@@ -89,13 +89,14 @@ export function openOnline() {
   lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
   if (!serverChoice().url) rejectLocal("unavailable");   // prod has no server yet: say so, connect to nothing
+  else preflight();                                      // SPEC-060 AC 7: one GET /health — the update message comes now, not after a level was picked
 }
-// the shared link: straight into the join
+// the shared link: the version check first (SPEC-060 AC 7), then the join
 export function openOnlineLink(code) {
   openOnline();
   if (net.error) return;
   st().code = code;
-  joinRoom(code);
+  preflight(() => joinRoom(code));
 }
 // Escape / pad B / the back buttons: where "back" leads from this view
 export function onlineBack() {
@@ -261,12 +262,19 @@ const drawConnecting = () => drawText(L().connecting, "online:connecting");
 // SPEC-014 review fix: on the web (an address the page was fetched from) "The game needs an update" has a way out — the newest version is asked for and the page reloads (index.html is network-first, so the new
 // modules come with the reload). An app from a store has none: the store updates it.
 const webPage = () => /^https?:$/.test(location.protocol);
+// SPEC-060 AC 9: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: the store updates it, and until SPEC-061 the screen says so. `?app=1` is the test door
+// (like ?standalone=1)
+export const nativeApp = () => {
+  try { const C = /** @type {any} */ (window).Capacitor; return !!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform()) || new URLSearchParams(location.search).get("app") === "1"; } catch (e) { return false; }
+};
 export function updateNow() {
   const reload = () => location.reload();
   try { Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(r => r && r.update()).catch(() => { /* no worker: the reload is the update */ }).finally(reload); } catch (e) { reload(); }
 }
 function drawError() {
-  const text = L().onlineErr[net.error] || L().onlineErr.other, update = net.error === "updateRequired" && webPage();
+  // updateRequired: on the web the Update now button; in an app the words "Update the game in Google Play" and no button (SPEC-061 replaces them with its own Update now)
+  const app = nativeApp(), old = net.error === "updateRequired";
+  const text = (old && app ? L().onlineErr.updateRequiredApp : L().onlineErr[net.error]) || L().onlineErr.other, update = old && !app && webPage();
   const f = frame(), th = title(f, L().online);
   const mh = message(f, f.Y0 + th + c(PHONE ? 8 : 40), text, "online:error");
   backButton(f, L().backToMenu, !update);

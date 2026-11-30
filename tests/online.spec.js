@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor } = require("./helpers");
+const { openGame, frames, ROOT, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
 const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
@@ -17,7 +17,7 @@ const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "w
 const MOCK = "ws://127.0.0.1:59999";
 const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
 
-const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
+const setUrl = async (page, url) => { await page.addInitScript(u => { window.__bbOnlineUrl = u; }, url); if (url === MOCK) await mockHealth(page); };   // (SPEC-060: the mock server answers GET /health too)
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const online = page => page.evaluate(() => window.__bb.online);
 // a screen change is drawn only once its pictures are in (the old canvas stays up meanwhile, up to ART_WAIT): a test reads the rects of the screen it means, never the old one
@@ -297,7 +297,7 @@ test.describe("the server is down, not there yet, or too old", () => {
     await tap(page, "online:create");
     await waitView(page, "error");
     expect(await hudText(page, "online:error")).toBe("The game needs an update to play online");
-    expect(mock.sent.find(m => m.http)).toEqual({ http: { entitlement: "full", share: 50 } });   // (SPEC-046: the creator's saved share goes with the entitlement)
+    expect(mock.sent.find(m => m.http)).toEqual({ http: { entitlement: "full", share: 50, compat: COMPAT_VERSION } });   // (SPEC-046: the creator's saved share goes with the entitlement)
     await tap(page, "online:back");
     // removed: the Room says `removed` after the welcome
     mock.sockets.length = 0;
@@ -1527,6 +1527,166 @@ test.describe("errors and offline", () => {
   });
 });
 
+// ---------- SPEC-060: the compatibility key on the screens ----------
+// The mock server answers GET /health with the version it is told (helpers.js mockHealth; a later route wins), so each test makes the server older, newer or equal to this checkout
+test.describe("SPEC-060: online compatibility on the screens", () => {
+  const SLOTS = [human(0, 0), BOT, BOT, BOT, BOT];
+  const errorText = (page, key) => page.evaluate(k => window.__bb.I18N[window.__bb.lang].onlineErr[k], key);
+  const buttonIds = page => page.evaluate(() => window.__bb.buttonRects.map(q => q.id));
+
+  test("the new texts exist in four languages and say something of their own", { tag: "@fast" }, async ({ page }) => {
+    await openGame(page, { sim: true });
+    const r = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, { ...Object.fromEntries(["serverOlder", "updateRequiredApp", "updateRequired"].map(k => [k, window.__bb.I18N[l].onlineErr[k]])) }])));
+    for (const l of ["en", "es", "pt", "ru"]) {
+      for (const k of ["serverOlder", "updateRequiredApp"]) expect(r[l][k], `${l} ${k}`).toEqual(expect.any(String));
+      expect(new Set([r[l].serverOlder, r[l].updateRequiredApp, r[l].updateRequired]).size, `${l}: three different messages`).toBe(3);
+    }
+    expect(r.en.serverOlder).toBe("The online game is being updated. Try again in a minute.");
+    expect(r.en.updateRequiredApp).toBe("Update the game in Google Play to play online");
+    expect(r.es.serverOlder).toMatch(/Probá/);   // Argentina: voseo
+    expect(r.pt.updateRequiredApp).toMatch(/Atualize/);   // pt-BR: você
+  });
+
+  test("AC 7: a server whose version is NEWER than this game says 'update' the moment Online opens (before Create or Join), with Update now; nothing connects", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await mockHealth(page, COMPAT_VERSION + 1);
+    const mock = await mockServer(page, { slots: SLOTS });
+    await openGame(page);
+    await tap(page, "home:online");
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("updateRequired");
+    expect(await hudText(page, "online:error")).toBe(await errorText(page, "updateRequired"));
+    expect(await buttonIds(page), "Update now and Back to menu").toEqual(expect.arrayContaining(["online:update", "online:back"]));
+    expect(mock.sockets.length + mock.sent.length, "no room was asked for, no socket opened").toBe(0);
+    await tap(page, "online:back");
+    expect(await noSession(page)).toEqual(IDLE);
+  });
+
+  test("AC 7 / 8: a server whose version is OLDER (or says none) says 'being updated, try again in a minute' with Back to menu only, asks /health again, and turns into the normal entry when it has caught up; leaving stops the asking", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await mockHealth(page, null);                      // an older server: its /health has no compat
+    const asked = [];
+    page.on("request", r => { if (/\/health$/.test(r.url())) asked.push(Date.now()); });
+    await mockServer(page, { slots: SLOTS });
+    await openGame(page);
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.HEALTH_RETRY = 1; });
+    await tap(page, "home:online");
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("serverOlder");
+    expect(await hudText(page, "online:error")).toBe("The online game is being updated. Try again in a minute.");
+    expect(await buttonIds(page), "no Update now: there is nothing to update on this device").toEqual(["online:back"]);
+    await expect.poll(() => asked.length, { timeout: 10000 }).toBeGreaterThan(2);        // the first ask + the retries
+    await mockHealth(page, COMPAT_VERSION - 1);        // an older one with a number: still the same screen
+    await page.waitForTimeout(1500);
+    expect(await online(page).then(o => o.view)).toBe("error");
+    await mockHealth(page);                            // the server has caught up
+    await waitView(page, "entry", 15000);
+    expect(await noSession(page)).toEqual(IDLE);
+    expect((await screen(page)).buttons.map(b => b.id)).toEqual(expect.arrayContaining(["online:create", "online:join"]));
+    // and a retry that finds the server NEWER than this game turns the message into 'update'
+    await mockHealth(page, null);
+    await page.evaluate(() => { window.__bb.leaveOnline(); window.__bb.toHome(); });
+    await tap(page, "home:online");
+    await waitView(page, "error");
+    await mockHealth(page, COMPAT_VERSION + 1);
+    await page.waitForFunction(() => window.__bb.online.error === "updateRequired", null, { timeout: 15000 });
+    // leaving stops the asking
+    await tap(page, "online:back");
+    const n = asked.length;
+    await page.waitForTimeout(2500);
+    expect(asked.length, "no /health once the screen is closed").toBe(n);
+  });
+
+  test("AC 7: a room link asks /health first: a newer or older server shows its message and does not join; an equal one (or none that answers) joins as before; the hello and POST /rooms carry compat", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), human(5, 5), BOT, BOT, BOT], code: "ABCDE", slot: 1, owner: 0 });
+    await mockHealth(page, COMPAT_VERSION + 1);
+    await openGame(page, { query: "?room=abcde" });
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("updateRequired");
+    expect(mock.sockets.length, "the link did not join").toBe(0);
+    await tap(page, "online:back");
+    await mockHealth(page, null);
+    await page.evaluate(() => window.__bb.openOnlineLink("ABCDE"));
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("serverOlder");
+    expect(mock.sockets.length).toBe(0);
+    await tap(page, "online:back");
+    await mockHealth(page);
+    await page.evaluate(() => window.__bb.openOnlineLink("ABCDE"));
+    await waitView(page, "lobby");
+    expect(mock.sent.find(m => m.type === "hello").compat, "the hello carries COMPAT.version").toBe(COMPAT_VERSION);
+    await page.evaluate(() => { window.__bb.leaveOnline(); });
+    await page.route(/127\.0\.0\.1:59999\/health/, route => route.abort());      // no answer at all: go on as before
+    await page.evaluate(() => window.__bb.openOnlineLink("ABCDE"));
+    await waitView(page, "lobby");
+    expect(mock.sent.filter(m => m.type === "hello")).toHaveLength(2);
+    await page.evaluate(() => { window.__bb.leaveOnline(); });
+    await mockHealth(page);
+    await page.evaluate(() => { window.__bb.toHome(); });
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:create");
+    await waitView(page, "lobby");
+    expect(mock.sent.find(m => m.http).http.compat, "POST /rooms carries it too").toBe(COMPAT_VERSION);
+  });
+
+  test("a POST /rooms answered 426 or 409, and a hello answered with the error serverOlder, give the same two screens", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await mockServer(page, { slots: SLOTS });
+    await openGame(page);
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+    for (const [status, error, want] of [[426, "updateRequired", "updateRequired"], [409, "serverOlder", "serverOlder"], [426, "x", "updateRequired"]]) {
+      await page.route(/127\.0\.0\.1:59999\/rooms/, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ status, headers: cors, contentType: "application/json", body: JSON.stringify({ error }) })));
+      await page.evaluate(() => window.__bb.openOnline());
+      await tap(page, "online:create");
+      await waitView(page, "error");
+      expect(await online(page).then(o => o.error), `${status} ${error}`).toBe(want);
+      await tap(page, "online:back");
+    }
+    await page.unroute(/127\.0\.0\.1:59999\/ws/);
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => { if (JSON.parse(String(raw)).type === "hello") ws.send(JSON.stringify({ type: "error", code: "serverOlder" })); }));
+    await page.evaluate(() => { window.__bb.openOnline(); window.__bb.joinOnline("K7QX2"); });
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("serverOlder");
+    expect(await buttonIds(page)).toEqual(["online:back"]);
+  });
+
+  test("AC 9: in an installed app (?app=1: the test door of the Capacitor check) the update message says 'Update the game in Google Play' and has no Update now button", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await mockHealth(page, COMPAT_VERSION + 1);
+    await mockServer(page, { slots: SLOTS });
+    await openGame(page, { query: "?app=1" });
+    await tap(page, "home:online");
+    await waitView(page, "error");
+    expect(await online(page).then(o => o.error)).toBe("updateRequired");
+    expect(await hudText(page, "online:error")).toBe("Update the game in Google Play to play online");
+    expect(await buttonIds(page), "no web page to reload: only Back to menu").toEqual(["online:back"]);
+  });
+
+  for (const [what, query, compat] of [["serverOlder (the web)", "", null], ["the app's update message", "?app=1", COMPAT_VERSION + 1]]) {
+    test(`the ${what} screen fits at 667×375 in four languages`, async ({ browser }) => {
+      const ctx = await browser.newContext(PHONE_CTX), page = await ctx.newPage();
+      try {
+        await setUrl(page, MOCK);
+        await mockHealth(page, compat);
+        await mockServer(page, { slots: SLOTS });
+        await openGame(page, { query });
+        await tap(page, "home:online");
+        await waitView(page, "error");
+        for (const lang of LANGS) {
+          await page.evaluate(l => window.__bb.setLang(l), lang);
+          await frames(page);
+          const s = await screen(page);
+          expect(s.overflows, lang).toEqual([]);
+          const key = compat === null ? "serverOlder" : "updateRequiredApp";
+          expect(await hudText(page, "online:error"), lang).toBe(await errorText(page, key));
+        }
+      } finally { await ctx.close(); }
+    });
+  }
+});
+
 // ---------- the real Worker ----------
 test.describe("against the real Worker (wrangler dev --local)", () => {
   // on CI a missing wrangler is a red, never a skip (beforeAll's startServer throws "online/node_modules is missing"; the workflow installs wrangler in every shard that lists one of these tests);
@@ -1936,5 +2096,39 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
     const r = await smokeSite({ url: HTTP_BASE, onlineUrl: server.ws });
     expect(r.problems).toEqual([]);
     expect(r.lines.join("\n")).toMatch(/the menu opens[\s\S]*a room is created: the lobby shows its code; left the room \(the empty room closes itself after EMPTY_ROOM_TTL\) \(POST http:\/\/127\.0\.0\.1:\d+\/rooms → 200\)[\s\S]*a practice level starts/);
+  });
+
+  // SPEC-060 AC 5: the per-level check on two real browsers. The friend's page is told (window.__bbForceSig, an init script) that its own build of the level has another signature: when the Room starts the
+  // level it sends the update message instead of drawing it and leaves; the owner plays on; the Room counts it
+  test("SPEC-060 AC 5: a client whose own build of the level is not the Room's leaves with the update message, the other kid keeps playing, the Room counts it", async ({ browser }) => {
+    test.setTimeout(420_000);
+    const ctxA = await browser.newContext({ viewport: { width: 480, height: 320 } }), ctxB = await browser.newContext({ viewport: { width: 480, height: 320 } });
+    const a = await ctxA.newPage(), b = await ctxB.newPage();
+    try {
+      await setUrl(a, server.ws); await setUrl(b, server.ws);
+      await b.addInitScript(() => { window.__bbForceSig = "ffffffffffffff"; });
+      await openGame(a, { lang: "en", quality: "low" }); await openGame(b, { lang: "en", quality: "low" });
+      await tap(a, "home:online"); await frames(a);
+      await click(a, "online:create");
+      await waitView(a, "lobby");
+      const code = await online(a).then(o => o.code);
+      await tap(b, "home:online");
+      await b.evaluate(c => window.__bb.joinOnline(c), code);
+      await waitView(b, "lobby");
+      await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human", null, { timeout: 20000 });
+      const before = await (await fetch(`${server.http}/metrics`)).json();
+      await tap(a, "online:start");
+      await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
+      await waitView(b, "error", 90000);
+      expect(await online(b).then(o => [o.error, o.play.active]), "the friend is told to update and never drew the level").toEqual(["updateRequired", false]);
+      expect(await hudText(b, "online:error")).toBe("The game needs an update to play online");
+      // the owner plays on: his slot's neighbour is a bot now, and snapshots keep coming
+      await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "bot", null, { timeout: 20000 });
+      const s0 = await a.evaluate(() => window.__bb.online.snapshots);
+      await a.waitForFunction(n => window.__bb.online.snapshots > n + 10, s0, { timeout: 60000 });
+      expect(await a.evaluate(() => [window.__bb.mode, window.__bb.online.error, window.__bb.online.play.active])).toEqual(["play", null, true]);
+      await expect.poll(async () => (await (await fetch(`${server.http}/metrics`)).json()).levelMismatches, { timeout: 15000 }).toBe(before.levelMismatches + 1);
+      expect(server.logs()).toMatch(/"ev":"level_mismatch"/);
+    } finally { await ctxA.close(); await ctxB.close(); }
   });
 });

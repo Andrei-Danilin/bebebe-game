@@ -284,4 +284,11 @@ function textFloor(floors, cat) {
   return v;
 }
 
-module.exports = { putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
+// SPEC-060: the online compatibility version of this checkout (src/core/compat.js COMPAT.version) and the mock online server's GET /health: the page asks it when the Online screen opens (and a refused fetch is a
+// console error, which a test that checks the page's errors would count), so every mock Room answers it like the Worker, with the version it is told (default: the checkout's)
+const COMPAT_VERSION = Number(fs.readFileSync(path.join(ROOT, "src", "core", "compat.js"), "utf8").match(/version:\s*(\d+)/)[1]);
+async function mockHealth(page, compat = COMPAT_VERSION, host = /127\.0\.0\.1:59999\/health/) {
+  const core = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
+  await page.route(host, route => route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ ok: true, protocol: 1, core, ...(compat === null ? {} : { compat }), sha: null }) }));
+}
+module.exports = { COMPAT_VERSION, mockHealth, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
