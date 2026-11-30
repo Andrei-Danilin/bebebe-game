@@ -35,6 +35,9 @@ export function predictStep(game, hero, input) {
  */
 export function reconcile(game, hero, server, ack) {
   const before = { x: predictor.logic.x, y: predictor.logic.y };
+  // SPEC-062 AC 4: the replay moves the position only — the animation state (the legs' phase, the facing, "is running") belongs to the real steps (predictStep): a replay of the lag's
+  // 10 steps on every snapshot made the legs run 3–4 times too fast
+  const { walk, dir, moving, speedFrac } = hero;
   hero.x = server.x; hero.y = server.y;
   withGame(game, () => {
     for (let k = ack + 1; k <= predictor.n; k++) {
@@ -42,6 +45,7 @@ export function reconcile(game, hero, server, ack) {
       if (s) movePlayer(hero, { mx: s.mx, my: s.my, kiss: false, kit: false, act: false, tiptoe: s.tiptoe }, undefined, CFG.STEP);
     }
   });
+  Object.assign(hero, { walk, dir, moving, speedFrac });
   const after = { x: hero.x, y: hero.y }, dx = before.x - after.x, dy = before.y - after.y, err = Math.hypot(dx, dy);
   predictor.snaps++;
   predictor.error = err; predictor.errors += err; predictor.maxError = Math.max(predictor.maxError, err);

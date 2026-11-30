@@ -163,3 +163,37 @@ test("slow frames do not make the prediction wrong: a frame every 100 ms and eve
     }
   }
 });
+
+// SPEC-062 AC 4: the replay moves the position only. The walk phase (l.walk, the legs) advances once per real step, as in a single game: with lag the same running makes the same
+// legs. Before the fix every snapshot replayed the steps of the lag on top of the real ones and the legs ran 3–4 times too fast.
+test("SPEC-062 AC 4: with 150 ms lag the hero's walk phase in 3 s of running grows as offline (±10 %); the replay keeps dir, moving and speedFrac", () => {
+  const grow = lagMs => {   // lagMs < 0: no network at all (a single game: predictStep only)
+    const lobby = { world: "park", n: 1, slots: [human(0), null, null, null, null] };
+    const server = makeGame(lobby, { seed: 5 });
+    calm(server);
+    const view = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, ...[1, 2, 3, 4].map(i => ({ slot: "bot" + i, kind: "bot" }))] });
+    calm(view);
+    const hero = view.littles[0];
+    resetPredict(hero.x, hero.y);
+    const q = new InputQueue(), toServer = [], toClient = [];
+    const stick = { mx: 1, my: 0, tiptoe: false };
+    const w0 = hero.walk;
+    for (let step = 1; step <= 180; step++) {
+      const t = step * DT * 1000;
+      predictStep(view, hero, stick);
+      if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) toServer.push({ at: t + lagMs, m: { seq: predictor.n, ...stick, kiss: false, kit: false } });
+      while (toServer.length && toServer[0].at <= t) q.push(toServer.shift().m);
+      applyControls(server, 0, q.next());
+      stepGame(server);
+      if (step % 3 === 0) toClient.push({ at: t + lagMs, s: { ...snapshotOf(server, step, []), ackSeq: q.consumed } });
+      let newest = null;
+      while (toClient.length && toClient[0].at <= t) newest = toClient.shift().s;
+      if (newest && lagMs >= 0) { hero.state = newest.littles[0].st; reconcile(view, hero, { x: newest.littles[0].x, y: newest.littles[0].y }, newest.ackSeq); }
+    }
+    return { walk: hero.walk - w0, hero };
+  };
+  const offline = grow(-1), lagged = grow(150);
+  assert.ok(offline.walk > 30, `3 s of running at full stick: ${offline.walk.toFixed(1)} (12 a second at full stick)`);
+  assert.ok(Math.abs(lagged.walk / offline.walk - 1) < 0.1, `with lag the walk phase grew ${lagged.walk.toFixed(1)} against ${offline.walk.toFixed(1)} offline`);
+  assert.ok(lagged.hero.moving && Math.abs(lagged.hero.speedFrac - 1) < 1e-9, "he is still running after the replay");
+});
