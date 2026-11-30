@@ -44,4 +44,5 @@ export * from "./economy.js";
 export * from "./progress-rules.js";
 export * from "./online-reward.js";
 export * from "./snapshot.js";
+export * from "./compat.js";
 export * from "./build.js";
