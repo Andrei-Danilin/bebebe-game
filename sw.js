@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.0-dev-b15";
-const SRC_HASH = "bac029bb1a";
+const SRC_HASH = "4850cb0794";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,11 +44,11 @@ const PRECACHE_SRC = [
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=0075b02e10", "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=0f8a23825a",
   "./src/client/main.js?v=f6b608592e", "./src/client/move.js?v=5052965148", "./src/client/names.js?v=600f088d5b",
-  "./src/client/online/interp.js?v=5bb99bf564", "./src/client/online/lobby.js?v=fdf49a236f",
-  "./src/client/online/net.js?v=c9520d0114", "./src/client/online/netstats.js?v=6c44a021cb",
-  "./src/client/online/play.js?v=7432e64571", "./src/client/online/predict.js?v=0be009ccbe",
-  "./src/client/online/predicted.js?v=c61700ef39", "./src/client/outfits.js?v=892a6a1d6e",
-  "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
+  "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
+  "./src/client/online/lobby.js?v=fdf49a236f", "./src/client/online/net.js?v=6b4d154602",
+  "./src/client/online/netstats.js?v=6c44a021cb", "./src/client/online/play.js?v=7432e64571",
+  "./src/client/online/predict.js?v=0be009ccbe", "./src/client/online/predicted.js?v=c61700ef39",
+  "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=2462f1b4ae", "./src/client/ports.js?v=f57acde97d",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
   "./src/client/save.js?v=c9512db603", "./src/client/screen-art.js?v=ff9c663e71",

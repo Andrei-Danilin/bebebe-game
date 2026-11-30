@@ -90,12 +90,13 @@ test("AC 7: starved steps ≤ 2 % with the adaptive queue, and its queue near th
   }
 });
 
-// AC 7 on a client that is not smooth: a phone drawing 15 frames a second takes its steps four at a time, and a stall of a quarter of a second brings a burst. What the lab shows:
-//  - a 15 Hz bursty client: no more than 2 % starved with the queue on (it is 0 % off as well: the kid's inputs reach the Room in time either way);
-//  - a stall: the 250 ms of it (2.5 % of 10 s) are starved steps in both, and the burst that follows stays as a backlog of about 9 steps without the queue — with it the backlog is played down (about 2);
-//  - heavy jitter (120 ms): the queue holds starved steps to about 6 %, against 0.3 % for a Room that never plays a backlog down but keeps a longer queue (3.3 steps on average against 2.5): the
-//    price of a shorter queue — reported, not promised (the target is clamped at QUEUE_MAX, as the spec says), with a ceiling that fails on a disaster.
-test("AC 7: a bursty client (15 frames a second; a stall of 250 ms) and heavy jitter — the queue on keeps starved steps low and plays the backlog down; the numbers of each row are reported", tc => {
+// AC 7 on a client that is not smooth: a phone drawing 15 frames a second takes its steps four at a time, and a stall of a quarter of a second brings a burst. What each row shows — and what it does NOT:
+//  - 15 Hz bursts: starved ≤ 2 % with the queue on. It is the same with it off (0 % and 0.17 %): this row checks that a bursty client is not starved, it does not exercise the adaptive queue;
+//  - a stall: its 250 ms (2.5 % of 10 s) are starved steps in both, whatever the Room does; the burst that follows stays as a backlog of about 11 steps without the queue and is played down to about 2
+//    with it — this row does exercise it (the queue is the difference), starved steps are not;
+//  - heavy jitter (120 ms): the price of a short queue — about 6 % starved against 0.3 % for a Room that keeps a longer queue (3.3 steps on average against 2.5). Reported, with a ceiling that fails on a
+//    disaster, and the queue's own bounds (near its target, shorter than without). The target is clamped at QUEUE_MAX, as the spec says.
+test("AC 7: bursty clients (15 frames a second: starved ≤ 2 %; a stall of 250 ms: the backlog is played down) and heavy jitter (a ceiling and the queue's bounds); the numbers of each row are reported", tc => {
   const o = CFG.ONLINE, base = { lagMs: 75, mode: o.REWIND_RTT_SHARE, seconds: 10, dadSpeed: 0.5 };
   const both = opts => ({ on: run({ ...base, ...opts, adapt: true }), off: run({ ...base, ...opts, adapt: false }) });
   const say = (name, r) => tc.diagnostic(`${name}: queue on — starved ${r.on.starvedPct.toFixed(2)} %, mean ${r.on.queueMean.toFixed(2)}; off — starved ${r.off.starvedPct.toFixed(2)} %, mean ${r.off.queueMean.toFixed(2)}`);
@@ -113,5 +114,7 @@ test("AC 7: a bursty client (15 frames a second; a stall of 250 ms) and heavy ji
   assert.ok(stall.on.queueMean < stall.off.queueMean - 3, `the burst after the stall stays as a backlog without the queue (${stall.off.queueMean.toFixed(2)}) and is played down with it (${stall.on.queueMean.toFixed(2)})`);
   const heavy = both({ jitterMs: 120 });
   say("jitter 120", heavy);
-  assert.ok(heavy.on.starvedPct <= 15, `heavy jitter: starved ${heavy.on.starvedPct.toFixed(2)} % with the queue on (a ceiling, not the bar)`);
+  assert.ok(heavy.on.starvedPct <= 8, `heavy jitter: starved ${heavy.on.starvedPct.toFixed(2)} % with the queue on (a ceiling, not the bar: 5.8 measured)`);
+  assert.ok(heavy.on.queueMean <= o.QUEUE_MAX + o.CATCHUP_SLACK, `heavy jitter: the queue stays near its target (mean ${heavy.on.queueMean.toFixed(2)})`);
+  assert.ok(heavy.on.queueMean < heavy.off.queueMean, `and is shorter than without the queue (${heavy.off.queueMean.toFixed(2)})`);
 });

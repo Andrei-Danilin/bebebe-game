@@ -63,15 +63,20 @@ export async function startServer({ vars = {}, env = null, ports = null } = {}) 
     const mark = out.length;
     c.stdout.on("data", d => { out += d; });
     c.stderr.on("data", d => { out += d; });
-    c.on("close", () => { if (c === child) exited = true; });   // (close, not exit: exit can come before the last of stdout / stderr has been read, and the reason is in it)
+    c.on("close", () => { if (c === child) exited = true; });
+    c.on("exit", () => { if (process.platform === "win32" && c === child) killTree(c); });   // (wrangler gone: on Windows its workerd child does not follow it, and would hold the ports)   // (close, not exit: exit can come before the last of stdout / stderr has been read, and the reason is in it)
     const deadline = Date.now() + 90_000;
+    // the probe of /health is never cancelled: the first request of a (re)started Worker starts it, which takes seconds on a busy machine, and cancelling it again and again (a short timeout) kept it from
+    // ever finishing. One probe is in flight at a time; the loop looks at the process every turn, so a stranger that holds the port and never answers is no hang either
+    let ready = false, probing = false;
     for (;;) {
       if (exited) {
         if (BUSY.test(out.slice(mark))) { killTree(c); return false; }   // (wrangler's children may still hold the ports)
         await stop(); throw new Error(`wrangler exited early:
 ${out}`);
       }
-      try { if ((await fetch(`${http}/health`, { signal: AbortSignal.timeout(2000) })).ok) return true; } catch { /* not listening yet (or something else holds the port and never answers: the next turn looks at the process again) */ }
+      if (ready) return true;
+      if (!probing) { probing = true; fetch(`${http}/health`).then(r => { if (r.ok) ready = true; }, () => { /* not listening yet */ }).finally(() => { probing = false; }); }
       if (Date.now() > deadline) { await stop(); throw new Error(`wrangler did not start in 90 s:
 ${out}`); }
       await sleep(300);
