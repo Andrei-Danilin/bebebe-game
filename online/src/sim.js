@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, catchUpStep, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CFG, FULL, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -253,8 +253,14 @@ export function calmWorld(game, slot) {
   });
 }
 // tests only (TEST_HOOKS, the message _star): a bonus star `dx`, `dy` px from where the kid in `slot` stands, so a test can walk onto one and watch the pickup on his screen and on the Room
+// → the star, or null when there is no such kid or the place is outside the map or inside something solid (a wall, a house, water): a star nobody can walk onto is a mistake of the test, and the
+// Room says so (error "badStar") instead of placing it
 export function dropStar(game, slot, { dx = 0, dy = 0 } = {}) {
-  return withGame(game, () => { const l = game.littles[slot]; return l ? spawnStar(l.x + dx, l.y + dy) : null; });
+  return withGame(game, () => {
+    const l = game.littles[slot];
+    if (!l || moveSolidAt(l.x + dx, l.y + dy)) return null;
+    return spawnStar(l.x + dx, l.y + dy);
+  });
 }
 export function forceWin(game, spec = {}) {
   withGame(game, () => {

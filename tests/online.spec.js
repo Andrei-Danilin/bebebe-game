@@ -50,6 +50,41 @@ async function click(page, id) {
 const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
 // the lobby's Leave button asks "Leave the room?" first (SPEC-063): tap it and answer Yes
 const leaveYes = async page => { await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom"); await page.locator("#leaveRoom button").first().click(); };
+// the client's side of a room, for a message that says what happened when a wait times out: where it is, what it sent by type, what the closed socket refused, the last messages in and out
+const lobbyDump = page => page.evaluate(() => {
+  const n = window.__bb.online;
+  return { status: n.status, error: n.error, notice: n.notice, slot: n.slot, owner: n.state && n.state.owner, phase: n.state && n.state.phase, round: n.state && n.state.round, hasMap: !!(n.state && n.state.map),
+    sent: n.sent, sentBy: n.sentBy, dropped: n.dropped, snapshots: n.snapshots, view: n.view, mode: window.__bb.mode, lag: n.lag, jitter: n.jitter, trace: n.trace };
+}).catch(() => null);
+// Start of a REAL Room (SPEC-063 steps + SPEC-062 guarantees): wait until the Room has taken this kid as its owner with his map (both are in the roomState, which is what shows the lobby). Alone in the room he is on
+// step 1 (Invite friends →, no Start): go to step 2 first, tap Start, and answer the "nobody here" card with "Play with bots". With friends in the room Start is there on step 1 and is tapped at once. If the level
+// has not begun after 20 s look again (the Start button may be gone because it has) and tap again. A second tap is a lost Start: it is counted, shown (annotation, console.warn with the state) and fails the test
+// softly — a re-tap must not hide a bug. If the lobby never gets ready, or the level never begins, the error carries the client's state
+async function startFromLobby(page) {
+  await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.slot >= 0 && o.state && o.state.owner === o.slot && o.state.phase === "lobby" && !!o.state.map && window.__bb.buttonRects.some(r => r.id === "online:start" || r.id === "online:invite"); }, null, { timeout: 30000 })
+    .catch(async e => { throw new Error("the lobby never got ready for Start: " + JSON.stringify(await lobbyDump(page)) + " — " + e.message); });
+  const alone = await page.evaluate(() => !window.__bb.buttonRects.some(r => r.id === "online:start"));
+  if (alone) await tap(page, "online:invite");
+  const begun = () => window.__bb.online.state && window.__bb.online.state.phase === "play" || (window.__bb.mode === "play" && window.__bb.online.play.active);
+  const press = async () => {
+    await tap(page, "online:start");
+    if (!alone) return;
+    await page.waitForFunction(() => document.getElementById("nobodyHere") || (window.__bb.online.state && window.__bb.online.state.phase === "play"), null, { timeout: 15000 }).catch(() => {});
+    if (await page.locator("#nobodyHere").count()) await page.locator("#nobodyHere button").nth(1).click();
+  };
+  await press();
+  let retaps = 0;
+  for (let tries = 1; tries <= 3; tries++) {
+    if (await page.waitForFunction(begun, null, { timeout: 20000 }).then(() => true, () => false)) break;
+    if (await page.evaluate(() => !window.__bb.buttonRects.some(r => r.id === "online:start") || begun())) break;   // (gone: the level began in the meantime)
+    retaps++;
+    const state = await lobbyDump(page);
+    console.warn("Start was lost; tapping it again (" + retaps + "): " + JSON.stringify(state));
+    test.info().annotations.push({ type: "lost-start", description: JSON.stringify(state) });
+    await press();
+  }
+  expect.soft(retaps, "the first Start was lost (see the annotation: the client's state)").toBe(0);
+}
 
 // ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
 async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, share = 50, map = null, step = "choosing", onHello = null } = {}) {
@@ -415,6 +450,28 @@ test.describe("the lobby and the messages a client sends", () => {
     });
   }
 
+  // SPEC-062 (found by a flaky CI test): the owner's map and share are sent once per CONNECTION, not once per session. A Room that comes back from a deploy can have lost what the kids chose in the last
+  // LOBBY_WRITE_MS (the lobby is written a moment after a choice): his name, look and gear were sent again after every welcome, the map (what he can play) and the share were not, and a Start for
+  // anything but Park 1 was then refused with no word to the kid. The mock is a Room that comes back with no map
+  test("a reconnect: the owner sends his map and the share again (a Room that came back may have lost them)", async ({ page }) => {
+    const slots = [human(0, 0), BOT, BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const count = type => mock.sent.filter(m => m.type === type).length;
+    await expect.poll(() => count("setProgress"), "the owner's map goes out with the first roomState that names him").toBe(1);
+    await expect.poll(() => count("setShare")).toBe(1);
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.trace.filter(x => x.endsWith("welcome")).length >= 2, null, { timeout: 15000 });
+    await expect.poll(() => count("setProgress"), "after the welcome of the new connection the map goes out again").toBe(2);
+    await expect.poll(() => count("setShare"), "and the share").toBe(2);
+    expect(mock.sent.filter(m => m.type === "setProgress")[1].worlds, "the same map").toEqual(mock.sent.filter(m => m.type === "setProgress")[0].worlds);
+  });
+
   // review fix (low): a busy Room (rateLimited) while we reconnect is one more backoff step, not the end of the session
   test("rateLimited during a reconnect is another wait, then the lobby comes back", async ({ page }) => {
     const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
@@ -749,8 +806,6 @@ const enterRoom = async (page, opts, { create = false, query = "", lang = "en" }
 const stepOf = page => page.evaluate(() => window.__bb.online.step);
 const sentOf = (mock, type) => mock.sent.filter(m => m.type === type);
 const idsOf = async page => (await screen(page)).buttons.map(b => b.id);
-// the owner alone in the room starts a level with bots: Invite friends →, Start, and the card's second button (Play with bots)
-const playWithBots = async page => { await tap(page, "online:invite"); await tap(page, "online:start"); await page.waitForSelector("#nobodyHere"); await page.locator("#nobodyHere button").nth(1).click(); };
 const MAP_IDS = ["online:world:park", "online:stop:1", "online:share:plus", "online:share:minus"];
 
 test.describe("SPEC-063: the room's steps", () => {
@@ -2224,7 +2279,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await b.evaluate(c => window.__bb.joinOnline(c), code);
       await waitView(b, "lobby");
       await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human", null, { timeout: 20000 });
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       for (const p of [a, b]) {
         const g = await p.evaluate(() => ({ world: window.__bb.world, level: window.__bb.level, kids: window.__bb.littles.length }));
@@ -2287,7 +2342,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await tap(a, "home:online"); await frames(a);
       await click(a, "online:create");
       await waitView(a, "lobby");
-      await playWithBots(a);
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       // the Room's own doing — a Dad push, a bot walking into the kid, a boots item changing his speed — is a correction the client cannot predict, by design: this measures the prediction, so the world is calmed
       // (test hook _calm: no items, the other kids at rest, Dad stunned). 10 s of walking, a short walk in each direction, over and over
@@ -2348,7 +2403,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
         expect(new Set(text).size, `${lang}: three distinct names ${text}`).toBe(3);
       }
       // A starts; everyone plays
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       for (const [p, i] of [[a, 0], [b, 1], [c, 2]]) {
         const g = await p.evaluate(() => ({ kinds: window.__bb.littles.map(l => l.kind), names: window.__bb.littles.map(l => window.__bb.nameOf(l)), lang: window.__bb.lang }));
@@ -2417,7 +2472,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([m1.world, m1.n, m1.stops.filter(q => !q.locked).map(q => q.n)], "the Park, level 1, the only open level").toEqual(["park", 1, [1]]);
       for (const p of [b, c]) expect(await p.evaluate(() => [window.__bb.online.state.world, window.__bb.online.state.n, window.__bb.online.map]), "a friend's room state names the level; he draws no map").toEqual(["park", 1, null]);
       // start and win with the Room's test hook: the host did 2 hugs, B 1, C 3
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       await a.evaluate(() => window.__bb.sendOnline({ type: "_win", hugs: [2, 1, 3], stars: [0, 0, 0] }));
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 90000 });
@@ -2490,7 +2545,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([after.state.owner, after.state.phase, after.state.slots[0].kind, after.state.slots[0].connected]).toEqual([0, "lobby", "human", true]);
       expect(await online(a).then(o => o.view)).toBe("lobby");
       // (2) mid-level
-      await playWithBots(a);
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       const restartedAgain = server.restart();
       await a.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 30000 });
@@ -2501,7 +2556,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await waitView(a, "lobby", 60000);
       expect(await a.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.online.slot, window.__bb.online.error])).toEqual(["online", false, 0, null]);
       // and the room works: a new level starts
-      await playWithBots(a);
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       expect(errors.filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), "no error but the browser's own note of the reconnect attempts that the dead server refused").toEqual([]);
     } finally { await ctx.close(); }

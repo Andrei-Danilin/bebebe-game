@@ -9,6 +9,7 @@ import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
 import { entitlement, helloFields } from "../entitlement.js";
 import { vrand } from "../../core/util.js";
+import { makeDelayLine } from "./delay.js";
 import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
 
@@ -24,6 +25,7 @@ export const net = {
   status: "idle", error: /** @type {string | null} */ (null), server: "", code: /** @type {string | null} */ (null), slot: -1,
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
   ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
+  sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
   awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
@@ -80,17 +82,20 @@ export const shareMsg = (pct = onlineShareField()) => ({ type: "setShare", pct }
 
 // ---------- the connection ----------
 // ?lag: both directions are delayed by net.lag ms; SPEC-062 AC 3 ?jitter: each message by a random 0…net.jitter ms more — but never past the one before it (a socket keeps its order)
-const lastAt = { out: 0, in: 0 };
+// (one delay line per direction, not one timer per message: timers cut their delay to whole milliseconds, so two messages released together could run in the other order — delay.js)
+const lastAt = { out: 0, in: 0 }, lines = { out: makeDelayLine(), in: makeDelayLine() };
 function later(fn, dir) {
   if (net.lag <= 0 && net.jitter <= 0) return fn();
   const now = performance.now(), at = Math.max(lastAt[dir], now + net.lag + vrand() * net.jitter);
   lastAt[dir] = at;
-  return setTimeout(fn, at - now);
+  lines[dir].push(at, fn);
 }
+const QUIET = new Set(["snapshot", "input", "ping", "pong"]);
+function note(mark, type) { if (QUIET.has(type)) return; net.trace.push(`${Math.round(performance.now())} ${mark}${type}`); if (net.trace.length > 16) net.trace.shift(); }
 export function send(msg) {
-  if (!ws || ws.readyState !== 1) return false;
+  if (!ws || ws.readyState !== 1) { net.dropped++; note("✗", msg.type); return false; }
   const text = JSON.stringify(msg), sock = ws;
-  net.sent++;
+  net.sent++; net.sentBy[msg.type] = (net.sentBy[msg.type] ?? 0) + 1; note("→", msg.type);
   later(() => { if (sock.readyState === 1) sock.send(text); }, "out");
   return true;
 }
@@ -108,8 +113,9 @@ function tellRoomState(prev, m) {
   try { if (hooks.roomState) hooks.roomState(prev, m); } catch (e) { /* a sound is not worth the room */ }
 }
 function onMessage(m) {
+  note("←", m.type);
   switch (m.type) {
-    case "welcome": welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
@@ -125,6 +131,8 @@ function onMessage(m) {
     default: break;
   }
 }
+// (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
+// and the Room ignores a message that changes nothing)
 let progressSent = false, shareSent = false;
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
 function afterWelcome() {
@@ -246,5 +254,5 @@ export function setNetdebug(on) {
 }
 // the last message of the Room the game may need again (a test or the debug object reads a copy)
 export const netInfo = () => ({ status: net.status, error: net.error, server: net.server, code: net.code, slot: net.slot, removed: net.removed, ping: net.ping, lag: net.lag, jitter: net.jitter, netdebug: net.netdebug,
-  notice: net.notice, attempts: net.attempts, sent: net.sent, snapshots: net.snapshots, hasToken: token !== null, state: net.state ? JSON.parse(JSON.stringify(net.state)) : null,
+  notice: net.notice, attempts: net.attempts, sent: net.sent, sentBy: { ...net.sentBy }, dropped: net.dropped, trace: [...net.trace], snapshots: net.snapshots, hasToken: token !== null, state: net.state ? JSON.parse(JSON.stringify(net.state)) : null,
   result: net.result ? JSON.parse(JSON.stringify(net.result)) : null });

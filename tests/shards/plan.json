@@ -3,31 +3,32 @@
  "entries": [
   [
    ["back.spec.js"],
+   ["bosses.spec.js"],
    ["entitlement.spec.js"],
    ["names.spec.js"],
    ["phone.spec.js"],
    ["worlds.spec.js"]
   ],
   [
+   ["env.spec.js"],
    ["grownups.spec.js"],
    ["invariants.spec.js"],
    ["lifecycle.spec.js"],
    ["menus.spec.js"],
-   ["modules.spec.js"],
    ["offline.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["houses.spec.js"],
    ["music-resilience.spec.js"],
    ["rain.spec.js"],
+   ["site.spec.js"],
    ["storyfit.spec.js"]
   ],
   [
+   ["assets.spec.js"],
    ["audio.spec.js"],
    ["i18n.spec.js"],
    ["smoke.spec.js"],
-   ["tooling.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
@@ -54,6 +55,7 @@
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","five kids, five looks: each slot draws a picture whose key is that kid's look; a bot stays the grey flat figure; the flat figure stands in until the picture is in"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","leaving the room frees the pictures"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","the lobby with five looks holds its memory: five pictures, the preview cache stays under its cap, the renderer's geometries and textures do not grow with the changes"],
+   ["online.spec.js","SPEC-063: the room's steps","AC 4: after a level the room is at step 1 again (a new round of the Room), whatever step the owner was on"],
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend lands on the waiting screen — his slot, the others, the level's card, \"{owner} is choosing a level…\" and then \"Waiting for {owner} to start…\"; no Start, Lock, Remove, Change level or map"],
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend on a phone (667×375) — the same layout; his Back asks \"Leave the room?\""],
    ["online.spec.js","SPEC-063: the room's steps","AC 8: the texts of the steps in the four languages"],
@@ -83,9 +85,8 @@
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in pt: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"],
    ["online.spec.js","the next-level card on a phone, 667×375","the card fits, in en: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)"],
-   ["online.spec.js","the next-level card on a phone, 667×375","the card fits, in es: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)"],
-   ["site.spec.js"],
-   ["tip.spec.js"]
+   ["tip.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
@@ -102,7 +103,6 @@
    ["online.spec.js","SPEC-063: the room's steps","AC 2: Invite friends → step 2 — the code is the biggest thing on the screen, Share, the grown-ups' line, five slots, the level's card, Lock, Change level, Start"],
    ["online.spec.js","SPEC-063: the room's steps","AC 3: a friend who joins while the card is open closes it; the owner stays on step 2 with the friend in a slot"],
    ["online.spec.js","SPEC-063: the room's steps","AC 3: Start with nobody in the room asks first — Wait (Enter, A, Back) keeps the room, Play with bots starts; the card shows the code"],
-   ["online.spec.js","SPEC-063: the room's steps","AC 4: after a level the room is at step 1 again (a new round of the Room), whatever step the owner was on"],
    ["online.spec.js","SPEC-063: the room's steps","AC 4: with friends in the room step 1's main button is Start (their faces beside it); with nobody left it is Invite friends → again"],
    ["online.spec.js","SPEC-063: the room's steps","AC 5: Back walks the steps — 2 → 1 → the question \"Leave the room?\" (Escape closes it: No); Enter on Yes leaves"],
    ["online.spec.js","the lobby and the messages a client sends","a drop shows 'Reconnecting…' on a device that is offline (es)"],
@@ -110,6 +110,7 @@
    ["online.spec.js","the lobby and the messages a client sends","a dropped connection: 'The server is updating' on the screen, the same token with the next hello (1 s backoff); the lobby comes back"],
    ["online.spec.js","the lobby and the messages a client sends","a guest has no map: the level's card shows the owner's level and share, and a share change shows a toast with the owner's name"],
    ["online.spec.js","the lobby and the messages a client sends","a guest who sees a slot become a bot hears one leave (the Room sends no reason: a Remove sounds like a leave to him)"],
+   ["online.spec.js","the lobby and the messages a client sends","a reconnect: the owner sends his map and the share again (a Room that came back may have lost them)"],
    ["online.spec.js","the lobby and the messages a client sends","Create room → hello with the entitlement and the owner key → lobby; the name, look, gear and map follow; typed names never leave"],
    ["online.spec.js","the lobby and the messages a client sends","rateLimited during a reconnect is another wait, then the lobby comes back"],
    ["online.spec.js","the lobby and the messages a client sends","serverRestart: the four texts of the spec"],
@@ -141,29 +142,7 @@
   ],
   [
    ["fixedstep.spec.js"],
-   ["gameplay.spec.js"],
-   ["levels.spec.js"],
    ["move.spec.js"],
-   ["perf.spec.js","rotate overlay","SPEC-040 AC 3: no render3D under the rotate overlay"],
-   ["perf.spec.js","SPEC-040 AC 12: phone frame time p50/p95 of the busiest level of Park, Beach and Winter (recorded)"],
-   ["perf.spec.js","SPEC-040 AC 3: a paused level renders once, settles, and then renders nothing"],
-   ["perf.spec.js","SPEC-040 AC 3: a resize under a full-screen page, and the way back, leave the world drawn"],
-   ["perf.spec.js","SPEC-040 AC 3: no render3D while story, scene, Character pages and the grown-ups page cover the 3D"],
-   ["perf.spec.js","SPEC-040 AC 3: the menus render at most LOOK.MENU_FPS (30) frames per second"],
-   ["perf.spec.js","SPEC-040 AC 3: the wardrobe previews keep animating while the world behind is not drawn"],
-   ["perf.spec.js","SPEC-040 AC 4: leaving the card another way ends the warm-up for good and leaves a consistent 3D"],
-   ["perf.spec.js","SPEC-040 AC 4: the first 60 frames of a new world (Beach 3 after Park) (phone view): p95 ≤ steady × 1.5, no program or geometry first made in them"],
-   ["perf.spec.js","SPEC-040 AC 4: the first 60 frames of the first boss (Park 20) (phone view): p95 ≤ steady × 1.5, no program or geometry first made in them"],
-   ["perf.spec.js","SPEC-040 AC 4: the warm-up does not change the game Play starts; Play before its end starts the level; a Retry builds nothing"],
-   ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
-   ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
-   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"]
-  ],
-  [
-   ["bosses.spec.js"],
-   ["env.spec.js"],
-   ["errors.spec.js"],
-   ["noflash.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -187,6 +166,7 @@
    ["online.spec.js","errors and offline","the room is gone when we come back (the Room restarted without its lobby): the reconnect is answered 'no such room' and the screen says so"],
    ["online.spec.js","results that arrive with no level on screen, 667×375","a friend still on his win screen when the next level ends: the new result is applied exactly once and is the screen"],
    ["online.spec.js","results that arrive with no level on screen, 667×375","the owner is back from an absence while the next level runs: his kept result is applied once, a toast says the coins, he plays the running level (no result screen)"],
+   ["online.spec.js","the next-level card on a phone, 667×375","the card fits, in es: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)"],
    ["online.spec.js","the next-level card on a phone, 667×375","the card fits, in pt: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)"],
    ["online.spec.js","the next-level card on a phone, 667×375","the card fits, in ru: texts whole, buttons ≥ 44 CSS px and apart, all inside the screen (667)"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
@@ -203,6 +183,27 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
+   ["perf.spec.js","rotate overlay","SPEC-040 AC 3: no render3D under the rotate overlay"],
+   ["perf.spec.js","SPEC-040 AC 12: phone frame time p50/p95 of the busiest level of Park, Beach and Winter (recorded)"],
+   ["perf.spec.js","SPEC-040 AC 3: a paused level renders once, settles, and then renders nothing"],
+   ["perf.spec.js","SPEC-040 AC 3: a resize under a full-screen page, and the way back, leave the world drawn"],
+   ["perf.spec.js","SPEC-040 AC 3: no render3D while story, scene, Character pages and the grown-ups page cover the 3D"],
+   ["perf.spec.js","SPEC-040 AC 3: the menus render at most LOOK.MENU_FPS (30) frames per second"],
+   ["perf.spec.js","SPEC-040 AC 3: the wardrobe previews keep animating while the world behind is not drawn"],
+   ["perf.spec.js","SPEC-040 AC 4: leaving the card another way ends the warm-up for good and leaves a consistent 3D"],
+   ["perf.spec.js","SPEC-040 AC 4: the first 60 frames of a new world (Beach 3 after Park) (phone view): p95 ≤ steady × 1.5, no program or geometry first made in them"],
+   ["perf.spec.js","SPEC-040 AC 4: the first 60 frames of the first boss (Park 20) (phone view): p95 ≤ steady × 1.5, no program or geometry first made in them"],
+   ["perf.spec.js","SPEC-040 AC 4: the warm-up does not change the game Play starts; Play before its end starts the level; a Retry builds nothing"],
+   ["perf.spec.js","SPEC-040 AC 9: measureText calls per frame on the home and Character screens drop at least 5×"],
+   ["perf.spec.js","SPEC-040 scan: the busiest level of each world is the one in BUSIEST (PERF_SCAN=1)"],
+   ["perf.spec.js","SPEC-047 AC 12: with music playing the memory numbers hold — sprites at most 25 MB, no music AudioBuffer, old tracks let go"],
+   ["tricks.spec.js"]
+  ],
+  [
+   ["errors.spec.js"],
+   ["gameplay.spec.js"],
+   ["modules.spec.js"],
+   ["noflash.spec.js"],
    ["story.spec.js"]
   ],
   [
@@ -222,8 +223,8 @@
   [
    ["art.spec.js"],
    ["balance.spec.js"],
+   ["levels.spec.js"],
    ["quality.spec.js"],
-   ["tricks.spec.js"],
    ["tutorial.spec.js"]
   ]
  ]

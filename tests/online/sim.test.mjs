@@ -2,8 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { computeReward, levelResult, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
-import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { computeReward, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
+import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -365,4 +365,19 @@ test("SPEC-062 AC 7: a client gone quiet (a card over his level, a background ta
   for (let i = 0; i < 4; i++) { feedInput(g, 0, q); stepGame(g); }
   assert.equal(q.consumed, last.seq, "then what he sent is played: his last steps leave the queue");
   assert.equal(CFG.ONLINE.CATCHUP_SLACK, CFG.ONLINE.INPUT_STEPS, "the slack is one message (INPUT_STEPS steps)");
+});
+
+test("SPEC-062 (test hook): dropStar puts a star on open ground and refuses one outside the map or inside something solid — a bad call fails loudly (the Room answers `badStar`) instead of placing an unreachable star", () => {
+  const g = makeGame(lobby([human(0)]), { seed: 4 });
+  const l = g.littles[0];
+  const open = withGame(g, () => { for (const d of [[70, 0], [-70, 0], [0, 70], [0, -70]]) if (!moveSolidAt(l.x + d[0], l.y + d[1])) return d; return null; });
+  assert.ok(open, "somewhere around the spawn is open");
+  const s = dropStar(g, 0, { dx: open[0], dy: open[1] });
+  assert.ok(s && Math.abs(s.x - (l.x + open[0])) < 1e-9, "a star on open ground is placed");
+  assert.equal(dropStar(g, 0, { dx: -l.x - 27, dy: 0 }), null, "off the map (x −27): refused");
+  assert.equal(dropStar(g, 0, { dx: 0, dy: 5000 }), null, "far below the map: refused");
+  assert.equal(dropStar(g, 9, { dx: 1, dy: 1 }), null, "no such kid: null");
+  const wall = withGame(g, () => { for (let y = 8; y < 640; y += 16) for (let x = 8; x < 960; x += 16) if (moveSolidAt(x, y)) return [x, y]; return null; });
+  assert.ok(wall, "the level has a solid cell");
+  assert.equal(dropStar(g, 0, { dx: wall[0] - l.x, dy: wall[1] - l.y }), null, "inside a wall, a house or the water: refused");
 });

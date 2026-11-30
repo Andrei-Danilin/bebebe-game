@@ -269,3 +269,24 @@ test("SPEC-062: the network panel switched on while connected (`netdebug`): his 
   assert.ok(drain(a.c, "snapshot").every(s => !("q" in s)), "off again");
   a.c.close();
 });
+
+test("SPEC-062: the owner's map after the server restarts at once (a choice is stored LOBBY_WRITE_MS later): the restored room may or may not have it, and the map sent again after the welcome is there either way", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who });
+  const worlds = { park: { open: true, reason: "start", unlocked: 3, won: 3, stars: "321" } };
+  a.c.send({ type: "setProgress", worlds });
+  await until(a.c, "roomState", m => m.map?.park?.unlocked === 3);
+  await server.restart();                                            // at once: a kill that comes before the write loses the choice (how soon the kill comes is the machine's: so both are allowed here)
+  await a.c.closed;
+  const back = connect(server, code, { ip: who });
+  await back.opened;
+  back.send({ ...HELLO, token: a.welcome.token });
+  assert.equal((await back.recv("welcome")).slot, 0);
+  const rs = await until(back, "roomState", () => true);
+  assert.ok(rs.map === null || rs.map.park?.unlocked === 3, "the map is either gone (the write had not happened) or whole — never half of it");
+  back.send({ type: "setProgress", worlds });                         // what net.js now does after every welcome (the deterministic proof that it does is the mock test of tests/online.spec.js)
+  const again = rs.map ? rs : await until(back, "roomState", m => m.map?.park?.unlocked === 3);
+  assert.equal(again.owner, 0);
+  assert.equal(again.map.park.unlocked, 3);
+  back.close();
+});

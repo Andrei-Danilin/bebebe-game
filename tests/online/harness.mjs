@@ -16,6 +16,7 @@ const freePort = () => new Promise((resolve, reject) => {
   s.once("error", reject);
   s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
+const BUSY = /Address already in use/i, TRIES = 3;
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /**
@@ -23,39 +24,59 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
  * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier), TEST_AUTO=1 (the autopilot plays the kids) and TEST_QUICK_DROP (seconds; 0 here by default: a kid who drops right after joining keeps his slot, as most tests expect) and TEST_STATS_FLUSH_MS (200 here), TEST_CATCHUP=1 (the Room never drops game time after a stall nor sheds a burst of queued steps: a loaded test machine)).
  * SPEC-014: `env` (staging | production) starts that wrangler.toml environment (its own vars, e.g. ORIGINS_EXTRA) instead of the dev top level.
  * Returns { http, ws, logs() (everything wrangler printed, across restarts), restart() (kills the process and starts it again on the same port with
- * the same Durable Object state: a deploy or an eviction), stop() }.
+ * the same Durable Object state: a deploy or an eviction), stop() }. A start whose port was taken in between ("Address already in use") moves on to fresh ports, up to 3 tries.
  */
-export async function startServer({ vars = {}, env = null } = {}) {
+export async function startServer({ vars = {}, env = null, ports = null } = {}) {
   if (!existsSync(WRANGLER)) throw new Error("online/node_modules is missing: run `npm ci --prefix online`");
-  const [port, inspector] = [await freePort(), await freePort()];
   const state = mkdtempSync(path.join(tmpdir(), "bebebe-online-"));   // a fresh Durable Object state per server: no room survives from an earlier run
-  const args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state, ...(env ? ["--env", env] : [])];
-  for (const [k, v] of Object.entries({ TEST_HOOKS: "1", TEST_QUICK_DROP: "0", TEST_STATS_FLUSH_MS: "200", ...vars })) args.push("--var", `${k}:${v}`);
-  const http = `http://127.0.0.1:${port}`;
+  let port = 0, inspector = 0, http = "", args = /** @type {string[]} */ ([]);
+  // freePort() asks the system for a port, closes it, and wrangler binds it a moment later. `npm run test:online` runs one file at a time (--test-concurrency=1), but a Playwright run beside it, an
+  // earlier wrangler / workerd that has not let go yet, or the two picks themselves (the port and the inspector's) can take the port in between. So the ports are chosen per attempt (the two always
+  // different), and a start that dies with "Address already in use" is tried again on fresh ones (`ports`: the first attempt's [port, inspector], for the test of exactly that)
+  const choose = async first => {
+    if (first && ports) [port, inspector] = ports;
+    else { port = await freePort(); do inspector = await freePort(); while (inspector === port); }
+    args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state, ...(env ? ["--env", env] : [])];
+    for (const [k, v] of Object.entries({ TEST_HOOKS: "1", TEST_QUICK_DROP: "0", TEST_STATS_FLUSH_MS: "200", ...vars })) args.push("--var", `${k}:${v}`);
+    http = `http://127.0.0.1:${port}`;
+  };
   let out = "", child = null, exited = true;
+  // the whole process tree of wrangler (workerd is its child): a process that is already gone is not an error (ESRCH)
+  const killTree = c => {
+    if (!c || !c.pid) return;
+    try {
+      if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(c.pid), "/T", "/F"], { stdio: "ignore" });
+      else process.kill(-c.pid, "SIGKILL");
+    } catch { /* already gone */ }
+  };
   const kill = async () => {
-    if (child && !exited) {
-      try {
-        if (process.platform === "win32") execFileSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
-        else process.kill(-child.pid, "SIGKILL");
-      } catch { /* already gone */ }
-    }
+    if (child && !exited) killTree(child);
     await sleep(500);
   };
+  // → true when it answers /health; false when wrangler exited at once because its port was taken (the caller tries again); anything else throws
   const launch = async () => {
     exited = false;
     const c = child = spawn(process.execPath, args, {
       cwd: ONLINE, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
       env: { ...process.env, NO_COLOR: "1", WRANGLER_SEND_METRICS: "false", CI: "1" }
     });
+    const mark = out.length;
     c.stdout.on("data", d => { out += d; });
     c.stderr.on("data", d => { out += d; });
-    c.on("exit", () => { if (c === child) exited = true; });
+    c.on("close", () => { if (c === child) exited = true; });
+    c.on("exit", () => { if (process.platform === "win32" && c === child) killTree(c); });   // (wrangler gone: on Windows its workerd child does not follow it, and would hold the ports)   // (close, not exit: exit can come before the last of stdout / stderr has been read, and the reason is in it)
     const deadline = Date.now() + 90_000;
+    // the probe of /health is never cancelled: the first request of a (re)started Worker starts it, which takes seconds on a busy machine, and cancelling it again and again (a short timeout) kept it from
+    // ever finishing. One probe is in flight at a time; the loop looks at the process every turn, so a stranger that holds the port and never answers is no hang either
+    let ready = false, probing = false;
     for (;;) {
-      if (exited) { await stop(); throw new Error(`wrangler exited early:
-${out}`); }
-      try { if ((await fetch(`${http}/health`)).ok) return; } catch { /* not listening yet */ }
+      if (exited) {
+        if (BUSY.test(out.slice(mark))) { killTree(c); return false; }   // (wrangler's children may still hold the ports)
+        await stop(); throw new Error(`wrangler exited early:
+${out}`);
+      }
+      if (ready) return true;
+      if (!probing) { probing = true; fetch(`${http}/health`).then(r => { if (r.ok) ready = true; }, () => { /* not listening yet */ }).finally(() => { probing = false; }); }
       if (Date.now() > deadline) { await stop(); throw new Error(`wrangler did not start in 90 s:
 ${out}`); }
       await sleep(300);
@@ -65,9 +86,25 @@ ${out}`); }
     await kill();
     try { rmSync(state, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* a locked temp dir is not a test failure */ }
   };
-  const restart = async () => { await kill(); await launch(); };
-  await launch();
-  return { http, ws: `ws://127.0.0.1:${port}`, logs: () => out, restart, stop };
+  // a restart keeps its port (a test that restarts expects the same URL); if it is still held (the old process is slow to let go) it waits and tries again — up to 3 tries, then the error is loud
+  const restart = async () => {
+    await kill();
+    for (let t = 1; t <= TRIES; t++) {
+      if (await launch()) return;
+      console.log(`harness: port ${port} is still taken at the restart (try ${t} of ${TRIES}): waiting`);
+      await sleep(700 * t);
+    }
+    await stop(); throw new Error(`wrangler could not take its port ${port} again after ${TRIES} tries:
+${out}`);
+  };
+  const server = { http: "", ws: "", logs: () => out, restart, stop };
+  for (let t = 1; t <= TRIES; t++) {
+    await choose(t === 1);
+    if (await launch()) { server.http = http; server.ws = `ws://127.0.0.1:${port}`; return server; }
+    console.log(`harness: port ${port} (or ${inspector}) was taken before wrangler could bind it (try ${t} of ${TRIES}): trying other ports`);
+  }
+  await stop(); throw new Error(`wrangler found its ports taken ${TRIES} times:
+${out}`);
 }
 
 export const post = (server, p, { ip, headers = {}, query = "", body } = {}) =>

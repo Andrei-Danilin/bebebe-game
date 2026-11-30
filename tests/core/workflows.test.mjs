@@ -4,6 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
 
 const read = f => fs.readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -116,4 +118,42 @@ test("tests.yml: the job names are the same as before (gh run watch, the report 
   const jobs = jobsOf(read("tests.yml"));
   assert.deepEqual([jobs.lint.name, jobs.typecheck.name, jobs.core.name, jobs.online.name, jobs.stall.name, jobs.test.name, jobs.report.name],
     ["lint", "typecheck", "core (Node)", "online (Node + wrangler)", "stall guard (Node)", "shard ${{ matrix.shard }}/10", "merge reports"]);
+});
+
+// SPEC-062: wrangler (online/) is installed in every shard that runs a real-Worker test. The rule is not a list of file names: scripts/shards.js `needs-worker` expands the shard's entries (a whole file
+// stands for all its tests) and looks for the marker describe "against the real Worker". The close run of SPEC-062 went red because the old grep saw only `online.spec.js` as a whole-file entry.
+const require = createRequire(import.meta.url);
+const shards = require("../../scripts/shards.js");
+
+test("tests.yml: the wrangler install step asks `needs-worker`, and installs in doubt (an old rollback ref has no such command; a failing command prints nothing)", () => {
+  const y = read("tests.yml"), step = y.slice(y.indexOf("Install wrangler (online/)"));
+  assert.ok(step.includes(`if ! grep -q 'needs-worker' scripts/shards.js || [ "$(node scripts/shards.js needs-worker \${{ matrix.shard }})" != "false" ]; then npm ci --prefix online;`), "installs unless the command exists and says exactly false");
+  assert.ok(!/grep -Eq '[^']*online\.spec\.js/.test(y), "a list of file names is what let online-feel.spec.js fall through");
+});
+
+test("shards.js needs-worker: a whole-file entry counts for every test of the file; a shard with no real-Worker test, or only the mock tests of a file that has some, does not", () => {
+  const T = (file, ...titles) => ({ file, titles, key: [file, ...titles].join(shards.SEP) });
+  const tests = [T("online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 1"), T("online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 3"),
+    T("online.spec.js", "the menu", "a mock test"), T("online.spec.js", "against the real Worker (wrangler dev --local)", "play"), T("tower.spec.js", "a test")];
+  const plan = { shards: 4, entries: [[["online-feel.spec.js"]], [["online.spec.js", "the menu", "a mock test"]], [["online.spec.js"]], [["tower.spec.js"]]] };
+  assert.deepEqual([1, 2, 3, 4].map(n => shards.needsWorker(plan, tests, n)), [true, false, true, false],
+    "online-feel.spec.js as a whole-file entry (the case the old grep missed) and online.spec.js as a whole file need wrangler; one mock test of online.spec.js and an unrelated file do not");
+  const one = { shards: 1, entries: [[["online-feel.spec.js", "SPEC-062 against the real Worker (wrangler dev --local)", "AC 3"]]] };
+  assert.equal(shards.needsWorker(one, tests, 1), true, "a single listed real-Worker test");
+});
+
+test("every spec file that uses the Worker harness (tests/online/harness.mjs) has the marker describe \"… against the real Worker …\" (a source check: no dependency); the shards of the real plan are checked in tests/tooling.spec.js", () => {
+  const dir = new URL("../../tests/", import.meta.url), marker = /describe\("[^"]*against the real Worker/;
+  const used = fs.readdirSync(dir).filter(f => f.endsWith(".spec.js") && /online\/harness\.mjs/.test(fs.readFileSync(new URL(f, dir), "utf8")));
+  assert.ok(used.length >= 2, "online.spec.js and online-feel.spec.js use it");
+  for (const f of used) assert.ok(marker.test(fs.readFileSync(new URL(f, dir), "utf8")), `${f} uses the real Worker harness: put its tests in a describe titled "… against the real Worker …" (CI installs wrangler by that marker)`);
+});
+
+test("scripts/shards.js: an unknown command exits non-zero with a message and never makes the plan (it would rewrite tests/shards/plan.json: an old ref's shards.js has no needs-worker)", () => {
+  const planPath = new URL("../../tests/shards/plan.json", import.meta.url), before = fs.readFileSync(planPath, "utf8");
+  const r = spawnSync(process.execPath, ["scripts/shards.js", "no-such-command", "3"], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /unknown command "no-such-command"/);
+  assert.equal(r.stdout, "", "nothing on stdout (the workflow reads it)");
+  assert.equal(fs.readFileSync(planPath, "utf8"), before, "the plan is untouched");
 });
