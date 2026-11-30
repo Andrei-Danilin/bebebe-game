@@ -100,7 +100,7 @@ function payLevel(result) {
 export function applyGameEvent(e) {
   if (e.type === "coins") { addCoins(e.reason, e.amount, e); saveProgress(); }
   else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
-  else if (e.type === "result" && settledGame === G) setMode("win");   // SPEC-025 AC 14b: paid when the app was hidden — not again
+  else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // SPEC-025 AC 14b: paid when the app was hidden — not again (SPEC-051: but the rain's coins collected since are)
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }   // SPEC-047: the stars and coins are counted in sound
   // SPEC-039: a practice win goes on with the tutorial in fx.js (drainEvents → tutorialNext): flow.js does not import tutorial.js
 }
@@ -144,10 +144,21 @@ function leaveLevel() {
 // SPEC-025 AC 14b: the app is hidden while the win is already decided (the Big One's hearts at 0, the hug end or the kind walk
 // running): the win is recorded and saved now, as leaving the level records it (its full reward, hugs line included); the level
 // goes on when the app comes back, and its result event then pays nothing (settledGame). Nothing else is settled on hide
-let settledGame = null;
+let settledGame = null, settledRain = 0;   // settledRain: the rain coins that settling already paid
+// SPEC-051: the win was settled in the middle of the kind walk or the rain; the coins the rain gave after that are paid now as one more `rain` line and the win screen's line shows the whole count
+function payRainLate(e) {
+  const extra = (e.stats.rainCoins ?? 0) - settledRain, r = lastReward;
+  if (extra <= 0 || !r) return;
+  addCoins("rain", extra); saveProgress();
+  const part = r.parts.find(p => p.reason === "rain");
+  if (part) part.amount += extra;
+  else r.parts.splice(r.parts.some(p => p.reason === "hugs") ? r.parts.findIndex(p => p.reason === "hugs") + 1 : r.parts.length, 0, { reason: "rain", amount: extra });
+  r.coins += extra;
+  settledRain += extra;
+}
 export function settleDecidedWin() {
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause") || !(G.pendingWin > 0 || G.phase === "rain") || G.big.hp > 0) return false;   // SPEC-051: or the coin rain is on
-  settledGame = G;
+  settledGame = G; settledRain = G.stats.rainCoins ?? 0;
   giveReward(true);
   return true;
 }

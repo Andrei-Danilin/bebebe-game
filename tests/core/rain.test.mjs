@@ -1,7 +1,7 @@
 // SPEC-051 AC 1-6, 11: the coin rain after a boss — headless. Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, COLS, REWARD, WORLDS, autopilot, computeReward, createGame, freshProgress, inDanger, inSafe, levelsPerWorld, levelCoinsOf, rainCount, startKindWalk, step, throwKiss, useRescueKit, walkDistances, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, REWARD, WORLDS, autopilot, computeReward, createGame, freshProgress, inDanger, inSafe, levelsPerWorld, winNow, levelCoinsOf, rainCount, startKindWalk, step, throwKiss, useRescueKit, walkDistances, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP, R = CFG.RAIN, LAST = levelsPerWorld();
 const mk = (world, n, o = {}) => createGame({ world, n, seed: 5, fx: true, ...o });
@@ -160,7 +160,7 @@ test("every kid stands up safe at the start: downed, limping home, resting; no r
   const rests = g.stats.rests;
   toRain(g);
   assert.equal(g.phase, "rain");
-  assert.ok(g.littles.every(l => l.state === "ok" && l.dizzy === 0 && l.hugAnim === 0 && l.invuln > R.TIME), "everyone on his feet and safe");
+  assert.ok(g.littles.every(l => l.state === "ok" && l.dizzy === 0 && l.hugAnim === 0 && l.invuln === 0), "everyone on his feet (safe: nothing pushes in the rain)");
   assert.equal(g.stats.rests, rests, "no rest is counted for the standing up");
   assert.deepEqual([g.items.length, g.bonusStars.length, g.kisses.length], [0, 0, 0]);
   assert.equal(g.big.inside, true);
@@ -263,4 +263,61 @@ test("the autopilot collects in the rain, greedily: the coin nearest by walking,
   run(g, 0.2);
   const still = g.rain.coins.find(c => c.id === id);
   assert.ok(!still || still.by || g.autoNavs[0].rainTarget === id, "no dithering: the target changes only when it is taken");
+});
+
+test("a kid inside Dad's house when the rain starts is put out of the door: his quota is placed, each coin within the radius of walking", () => {
+  const slots = [{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }];
+  for (const world of ["park", "city", "beach"]) {
+    const g = mk(world, LAST, { slots });
+    withGame(g, () => { g.big.hp = 0; startKindWalk(); });
+    const z = g.dangerZone;
+    for (let i = 0; i < 400 && g.phase === "kindWalk"; i++) {
+      withGame(g, () => { Object.assign(g.littles[1], { x: z.x + z.w / 2, y: z.y + z.h / 2, dangerT: 0 }); });   // kid 2 stands in the middle of Dad's house all the way
+      step(g, DT);
+    }
+    assert.equal(g.phase, "rain");
+    const kid = g.littles[1];
+    assert.ok(!withGame(g, () => inDanger(kid)), `${world}: he is out of Dad's house`);
+    const mine = g.rain.coins.filter(c => c.slot === "p2"), want = g.rain.count / 2;
+    assert.equal(mine.length, want, `${world}: his full quota is placed (${mine.length} of ${want})`);
+    const walk = withGame(g, () => walkDistances(kid));
+    assert.ok(mine.every(c => walk[cellOf(c)] <= g.rain.radius.p2), `${world}: each within the radius of walking`);
+    assert.ok(withGame(g, () => inDanger(g.big)), "Dad is inside his house");
+  }
+});
+
+test("the rain starts once: a kid touching Dad at that moment makes no second hug, win or rain", () => {
+  const g = mk("park", LAST);
+  withGame(g, () => { g.big.hp = 0; startKindWalk(); });
+  const near = () => withGame(g, () => { const b = g.big, back = b.dir + Math.PI; Object.assign(g.littles[0], { x: b.x + Math.cos(back) * (b.r + 14), y: b.y + Math.sin(back) * (b.r + 14), hugCd: 0, hugAnim: 0 }); b.hugCd = 0; b.stun = 0; });
+  for (let i = 0; i < 400 && g.phase === "kindWalk"; i++) { near(); step(g, DT); }
+  assert.equal(g.phase, "rain");
+  const rain = g.rain, hugs = g.events.filter(e => e.type === "hug").length, wins = g.events.filter(e => e.type === "win").length;
+  for (let i = 0; i < 30; i++) { near(); step(g, DT); }
+  assert.equal(g.rain, rain, "the same rain, not a new one");
+  assert.deepEqual([g.events.filter(e => e.type === "hug").length, g.events.filter(e => e.type === "win").length], [hugs, wins], "no hug, no second win");
+  assert.equal(wins, 1);
+  assert.equal(g.bonusStars.length, 0, "no star on the cleared map");
+  assert.equal(g.big.stun, 0);
+});
+
+test("the rain also keeps the clock still when the win skips the walk (a debug win): Dad is kind, the fast star holds", () => {
+  const g = mk("park", LAST);
+  withGame(g, () => winNow());
+  assert.equal(g.phase, "rain");
+  assert.equal(g.big.kind, true);
+  const t0 = g.stats.time;
+  run(g, 2);
+  assert.equal(g.stats.time, t0);
+});
+
+test("at the start: no kid is invulnerable (no blinking), the bots cheer once each", () => {
+  const g = mk("park", LAST, { fx: true });
+  withGame(g, () => { for (const l of g.littles) l.invuln = 3; });
+  withGame(g, () => { g.big.hp = 0; startKindWalk(); });
+  for (let i = 0; i < 400 && g.phase === "kindWalk"; i++) { g.fx.length = 0; step(g, DT); }   // the fx of the very step the rain starts in
+  assert.equal(g.phase, "rain");
+  assert.ok(g.littles.every(l => l.invuln === 0), "invuln 0: the models do not blink");
+  const cheers = g.fx.filter(f => f.type === "pop" && f.key === "cheer");
+  assert.equal(cheers.length, g.littles.filter(l => l.kind !== "player").length, "one cheer per bot");
 });

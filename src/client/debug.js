@@ -307,7 +307,7 @@ export function installDebug() {
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },
-    get rainHud() { return { rect: ui.rainRect && { ...ui.rainRect }, plate: ui.rainPlate && { ...ui.rainPlate }, meshes: coinMeshes.size, fadeT: ui.rainFadeT }; },
+    get rainHud() { return { rect: ui.rainRect && { ...ui.rainRect }, banner: ui.rainBanner && { ...ui.rainBanner }, plate: ui.rainPlate && { ...ui.rainPlate }, meshes: coinMeshes.size, fadeT: ui.rainFadeT }; },
     // всё состояние мира, которое levelReport сохраняет и возвращает (для теста «не трогает идущую игру»)
     worldState() { return JSON.stringify({ obstacles: G.obstacles, bushes: G.bushes, floors: G.floors, decor: G.decor, trees: G.trees, flowers: G.flowers, safeZone: G.safeZone, dangerZone: G.dangerZone, trick: G.trick && { name: G.trick.name, pieces: G.trick.pieces, meta: G.trick.meta }, spawns: G.spawns, reachable: Array.from(G.reachable).join(""), grids: [G.blocked, G.blockedBig, G.moveGrid, G.seeGrid, G.moveGridBig].map(g => g.join("")) }); },
     // детали 3D-карты с метками: [{ piece, color }] (для тестов оформления) и цвет текстуры земли в точке

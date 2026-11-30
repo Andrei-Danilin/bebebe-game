@@ -1310,7 +1310,8 @@ test.describe("the online coin rain on a phone, 667×375", () => {
     const a = await at(0.4, [0, 4, 0, 0, 0]);
     expect(a.phase).toBe("rain");
     expect(a.inside, "Dad is inside").toBe(true);
-    expect(a.hud.rect, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+    expect(a.hud.banner, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+    expect(a.hud.rect, "the countdown shows 5 from the start").toMatchObject({ kind: "count", text: "5" });
     expect(a.hud.plate.text, "this kid's own count (slot 2): 4").toBe("🪙 4");
     expect(a.hud.meshes, "the coins of the snapshot are drawn").toBe(20);
     expect(a.rain.count).toBe(20);

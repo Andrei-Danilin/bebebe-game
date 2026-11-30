@@ -367,8 +367,8 @@ export const LOOK = {
   BANNER_REPEAT: 1,          // сек — перезапуск раньше этого после прошлой надписи её не показывает
   // SPEC-051 (монетный дождь после босса; вид придумал Claude): banner — сек плашки «Монетный дождь!» в начале дождя, потом большой отсчёт 5…1; bannerSize / countSize — кегль на компьютере (UI px),
   // phoneBanner / phoneCount — на телефоне (CSS px, не мельче PHONE_TEXT.title); fall — сек, за которые монетка падает до земли (от высоты sky клеток); coin — радиус монетки (клеток), y — высота над землёй,
-  // spin — оборотов в сек, glint — вспышек в сек; plateH — высота плашки «🪙 N» (CSS px на телефоне, UI px на компьютере); gold / ink — цвета плашки и числа
-  RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8" },
+  // spin — оборотов в сек, glint — вспышек в сек; thick / face / seg — толщина диска, вынос лица, граней; bounce [скорость, высота] отскока; rise — на сколько клеток улетают остатки; tilt — наклон к камере; ringPulse [база, размах, частота] кольца света; deskY / deskMin — верх и мельчайший кегль надписи на компьютере; swell — раздувание: banner [сек появления, начало] и count (доля); plateH — высота плашки «🪙 N» (CSS px на телефоне, UI px на компьютере); gold / ink — цвета плашки и числа
+  RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8", thick: 0.09, face: 0.047, seg: 24, bounce: [2.2, 0.35], rise: 2.5, tilt: -0.8, ringPulse: [0.35, 0.2, 5], deskY: 96, deskMin: 20, swell: { banner: [0.25, 0.7], count: 0.18 } },
   // надпись уровня на телефоне (SPEC-006 AC 13), CSS px: высота, поля по бокам текста, отступ текста от края, скругление,
   // шаг поиска места; прямоугольник героя на экране: полуширина тела в радиусах героя, полувысота имени в его кеглях,
   // запас под ногами в полуширинах тела

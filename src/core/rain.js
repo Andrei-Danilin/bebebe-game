@@ -2,10 +2,11 @@
 // The win on level 20 of any world (the Boss stop of the map): Dad is already kind and home; every kid stands up where he is, coins fall
 // around the players, the players collect for CFG.RAIN.TIME s (bots never do), then the result is final and the win screen shows the line.
 import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config.js";
+import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { dist, mulberry32 } from "./util.js";
-import { canAct, inDanger, inSafe } from "./world.js";
+import { canAct, inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
 import { G } from "./active.js";
 
 // the rain falls after the win on level 20 of a world, never in a practice game
@@ -23,7 +24,9 @@ export function rainCount(world, replay) {
 const STEPS = Object.freeze([[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]);
 export function walkDistances(l) {
   const N = COLS * ROWS, d = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
-  const open = i => !G.blocked[i] && !inDanger({ x: ((i % COLS) + 0.5) * CELL, y: (((i / COLS) | 0) + 0.5) * CELL });
+  const mask = new Uint8Array(N);                            // the walkable cells, made once per call
+  for (let i = 0; i < N; i++) mask[i] = !G.blocked[i] && !inDangerXY(((i % COLS) + 0.5) * CELL, (((i / COLS) | 0) + 0.5) * CELL) ? 1 : 0;
+  const open = i => mask[i] === 1;
   const sx = Math.min(COLS - 1, Math.max(0, Math.floor(l.x / CELL))), sy = Math.min(ROWS - 1, Math.max(0, Math.floor(l.y / CELL)));
   d[sy * COLS + sx] = 0;
   for (;;) {
@@ -74,16 +77,24 @@ function placeFor(l, quota, placed, rnd, rain) {
   placed.push(...picked);
   return picked;
 }
+// a kid standing inside Dad's house goes out of the door where he is nearest to it (as throwOut does) — Dad is about to go in, and the coins are placed on what a kid can walk
+function leaveDadsHouse(l) {
+  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
+  const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  l.x = p.x; l.y = p.y;
+}
 // AC 1 / 2: the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed
 export function startRain() {
   const R = CFG.RAIN, B = G.big, z = G.dangerZone;
   G.phase = "rain"; G.pendingWin = 0;
-  Object.assign(B, { inside: true, moving: false, stun: 0, slip: 0, slideT: 0, watch: 0, cake: 0, pushCd: 0, blush: 0, path: [], state: "look", noise: 0 });
+  Object.assign(B, { inside: true, kind: true, moving: false, stun: 0, slip: 0, slideT: 0, watch: 0, cake: 0, pushCd: 0, blush: 0, path: [], state: "look", noise: 0 });
   if (z) { B.x = z.x + z.w / 2; B.y = z.y + z.h / 2; }
   G.attackToken = null; G.prevToken = null;
   for (const l of G.littles) {                                // every kid on his feet where he is: a downed one, one limping home and one resting stand up (no rest is counted for it)
     Object.assign(l, { state: "ok", downTimer: 0, rescue: 0, helped: false, restTimer: 0, hugAnim: 0, dizzy: 0, dangerT: 0, kx: 0, ky: 0, path: [], fleeT: 0, fleeGoal: null, botWait: 0, task: "idle", moving: false, speedFrac: 0 });
-    l.invuln = R.TIME + R.FADE + 1;                           // safe: nothing pushes in the rain (Dad is inside, checkContacts does not run) — and for the kids' sake nothing can
+    l.invuln = 0;                                             // (nothing pushes in the rain: Dad is inside and checkContacts does not run — so no blinking either)
+    if (inDanger(l)) leaveDadsHouse(l);
+    if (l.kind !== "player") emit("pop", { key: "cheer", args: [], x: l.x, y: l.y - 40, color: "#facc15" });   // the bots stand and cheer
   }
   G.items = []; G.bonusStars = []; G.kisses = []; G.shots = [];   // what lay on the map disappears
   const players = G.littles.filter(l => l.kind === "player"), count = rainCount(G.world, G.replay);
@@ -108,8 +119,8 @@ export function updateRain(dt) {
     if (!l) continue;
     c.by = l.slot; rain.got[l.slot] += R.VALUE; G.stats.rainCoins += R.VALUE;
     logEvent("rainCoin", { who: l.id });
-    emit("pop", { key: null, args: ["+" + R.VALUE], x: c.x, y: c.y - 30, color: "#fde047" });
-    emit("burst", { kind: "star", x: c.x, y: c.y, n: 8, color: "#fde047" });
+    emit("pop", { key: null, args: ["+" + R.VALUE], x: c.x, y: c.y - 30, color: R.COLOR });
+    emit("burst", { kind: "star", x: c.x, y: c.y, n: R.BURST, color: R.COLOR });
     emit("sfx", { name: "coin", slot: l.slot });
   }
   if (rain.t >= R.TIME) { rain.t = R.TIME; rain.over = true; return true; }

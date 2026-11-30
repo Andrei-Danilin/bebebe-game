@@ -29,7 +29,7 @@ export const ui = {
   introDue: false,   // SPEC-048: the first launch's comic is still to open (main.js decides it at start and clears it when it opens; screen-art.js prefetches its picture meanwhile)
   tipPlay: /** @type {null | number} */ (null),   // SPEC-048 AC 6: the tip card came after Play (the number of players the level starts with): OK starts the level, Back goes to the map; null: the ? button's card
   freezeT: 0, bellRect: null, freezeRect: null,   // SPEC-042: the "Freeze!" banner's time left and the drawn bell / banner (the probes)
-  rainFadeT: 0, rainRect: null, rainPlate: null,   // SPEC-051: the seconds the coins left at the end of the rain have faded (client clock), the drawn banner / countdown and the count plate (the probes)
+  rainFadeT: 0, rainRect: null, rainBanner: null, rainPlate: null,   // SPEC-051: the seconds the coins left at the end of the rain have faded (client clock), the drawn banner / countdown and the count plate (the probes)
   tiptoe: [false, false],   // SPEC-032 AC 1: кнопка 👣 каждого игрока (касания) — на цыпочках включено; в начале уровня — выключено
   bubbleTextOff: false,     // SPEC-032 AC 12 (тесты): облачка меряются, но букв не рисуют — кадр без них сравнивается с обычным
   langSel: 0,               // SPEC-032 AC 13: the highlighted button of the language screen (index in LANGS; English at start)

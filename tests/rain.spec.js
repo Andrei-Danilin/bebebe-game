@@ -1,27 +1,8 @@
 // SPEC-051 AC 7, 8, 12: the coin rain after a boss, on the client — the banner and countdown, the coins, the HUD count, pause and leaving, the win line.
 // The rules themselves (counts, placement, collecting, the reward part) are in tests/core/rain.test.mjs.
 const { test, expect } = require("./pw");
-const { openGame, step, frames, LANGS } = require("./helpers");
+const { openGame, step, frames, LANGS, startBoss } = require("./helpers");
 
-// level 20 of `world` running with `n` players, Dad one hug from the kind walk; `replay`: the level was won before
-async function startBoss(page, { world = "park", players = 1, replay = false, level = 20 } = {}) {
-  await page.evaluate(([world, players, replay, level]) => {
-    const b = window.__bb;
-    b.progress.worlds[world].won[20] = replay; b.progress.worlds[world].unlocked = 20;
-    b.world = world; b.level = level; b.startGame(players);
-    // an open spot (free, walkable cells around it, away from both houses) for Dad, the kid right behind him
-    const g = b.game, free = (cx, cy) => { const i = cy * 30 + cx; return !g.blocked[i] && !!g.reachable[i]; };
-    let spot = null;
-    for (const [rx, ry] of [[2, 1], [1, 1], [1, 0]]) for (let cy = 4; cy < 17 && !spot; cy++) for (let cx = 8; cx < 24 && !spot; cx++) {
-      const p = { x: (cx + 0.5) * 32, y: (cy + 0.5) * 32 };
-      let ok = !b.inSafe(p) && !b.inDanger(p);
-      for (let dx = -rx; dx <= 1 && ok; dx++) for (let dy = -ry; dy <= ry && ok; dy++) ok = free(cx + dx, cy + dy);
-      if (ok) spot = p;
-    }
-    Object.assign(b.big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, x: spot.x, y: spot.y, dir: 0 });
-    Object.assign(b.littles[0], { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: spot.x - 34, y: spot.y });
-  }, [world, players, replay, level]);
-}
 // steps the game until it is in the coin rain (the hug, Dad's walk home): returns the seconds it took
 const toRain = (page, max = 8) => page.evaluate(max => { const b = window.__bb; let t = 0; while (b.game.phase !== "rain" && t < max) { b.update(1 / 60); t += 1 / 60; } return t; }, max);
 // the scripted walk: every player walks to the nearest coin by the way round (the core's autopilot does it through the players' own inputs, as a kid's stick would) for `sec` of the game
@@ -104,6 +85,33 @@ test("leaving the level during the rain pays the win and the coins collected so 
   expect(errors).toEqual([]);
 });
 
+test("the app hidden in the middle of the rain settles the win with the coins so far; the coins collected after are paid at the end, and the win line shows them all", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await startBoss(page);
+  await step(page, 1.4); await toRain(page);
+  const w1 = await walk(page, 2);
+  expect(w1.phase).toBe("rain");
+  const a = w1.got.p1;
+  expect(a, "some coins before the hide").toBeGreaterThan(0);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  const mid = await page.evaluate(() => { const b = window.__bb; return { paid: b.ledger().filter(e => e.reason === "rain").map(e => e.amount), won: b.progress.worlds.park.won[20], mode: b.mode }; });
+  expect(mid).toEqual({ paid: [a], won: true, mode: "pause" });
+  const w2 = await walk(page, 6);                                        // the level goes on (the page is shown again) and ends
+  expect(w2.phase).toBe("won");
+  const total = w2.got.p1;
+  expect(total, "more coins after the hide").toBeGreaterThan(a);
+  const end = await page.evaluate(() => { const b = window.__bb; return { mode: b.mode, paid: b.ledger().filter(e => e.reason === "rain").map(e => e.amount), line: b.lastReward.parts.find(p => p.reason === "rain").amount, coins: b.lastReward.coins, parts: b.lastReward.parts.reduce((s, p) => s + p.amount, 0) }; });
+  expect(end.mode).toBe("win");
+  expect(end.paid.reduce((x, y) => x + y, 0), "everything collected is paid, nothing twice").toBe(total);
+  expect(end.line, "the win line shows the whole count").toBe(total);
+  expect(end.coins, "and the reward's total agrees with its lines").toBe(end.parts);
+  expect(errors).toEqual([]);
+});
+
 test("a kiss and a rescue kit do nothing in the rain", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   await startBoss(page);
@@ -127,7 +135,9 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
       await frames(page);
       const at = async t => { await page.evaluate(t => { window.__bb.game.rain.t = t; }, t); await frames(page); return page.evaluate(() => ({ hud: window.__bb.rainHud, rects: window.__bb.hudRects, floors: window.__bb.textFloors, rain: window.__bb.rain, ui: window.__bb.uiSize, buttons: window.__bb.buttonRects })); };
       const hold = await at(0.4);
-      expect(hold.hud.rect, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+      expect(hold.hud.rect, "the countdown shows 5 from the first moment").toMatchObject({ kind: "count", text: "5" });
+      expect(hold.hud.banner, "the banner sits with the 5 in the first second").toMatchObject({ kind: "banner", text: "Coin rain!" });
+      expect(hold.hud.banner.y, "under the digit").toBeGreaterThanOrEqual(hold.hud.rect.y + hold.hud.rect.h - 0.5);
       expect(hold.hud.plate.text, "the count plate").toBe("🪙 0");
       expect(hold.hud.meshes, "the coins are drawn").toBeGreaterThan(0);
       const rects = hold.rects.filter(r => r.id.startsWith("rain")), others = hold.rects.filter(r => !r.id.startsWith("rain"));
@@ -136,9 +146,10 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
         expect(r.x, `${r.id} on screen`).toBeGreaterThanOrEqual(0); expect(r.x + r.w).toBeLessThanOrEqual(hold.ui.w);
       }
       if (touch) expect(hold.hud.rect.size * hold.ui.cssW / hold.ui.w, "not below PHONE_TEXT.title").toBeGreaterThanOrEqual(hold.floors.title - 0.01);
-      for (const [t, n] of [[1.2, "4"], [1.5, "4"], [2.4, "3"], [3.4, "2"], [4.4, "1"], [4.99, "1"]]) {
+      for (const [t, n] of [[0.0, "5"], [0.99, "5"], [1.2, "4"], [1.5, "4"], [2.4, "3"], [3.4, "2"], [4.4, "1"], [4.99, "1"]]) {
         const d = await at(t);
         expect(d.hud.rect, `at ${t} s`).toMatchObject({ kind: "count", text: n });
+        expect(!!d.hud.banner, `the banner only in the first second (${t} s)`).toBe(t < 1);
         if (touch) expect(d.hud.rect.size * d.ui.cssW / d.ui.w, `count size at ${t}`).toBeGreaterThanOrEqual(d.floors.title - 0.01);
       }
       // the banner in every language, also 15 % wider than this machine's font (CI's): it shows and nothing is cut
@@ -147,16 +158,41 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
           for (const lg of LANGS) for (const f of [1, 1.15]) {
             await page.evaluate(([lg, f]) => { window.__bb.CFG.TEXT_TEST_SCALE = f; window.__bb.setLang(lg); window.__bb.clearTextOverflows && window.__bb.clearTextOverflows(); }, [lg, f]);
             const d = await at(0.4);
-            expect(!!d.hud.rect, `${lg} ×${f}: the banner is shown`).toBe(true);
-            expect(d.hud.rect, `${lg} ×${f}`).toMatchObject({ kind: "banner", text: await page.evaluate(lg => window.__bb.I18N[lg].coinRain, lg) });
+            expect(!!d.hud.banner, `${lg} ×${f}: the banner is shown`).toBe(true);
+            expect(d.hud.banner, `${lg} ×${f}`).toMatchObject({ kind: "banner", text: await page.evaluate(lg => window.__bb.I18N[lg].coinRain, lg) });
             expect(await page.evaluate(() => window.__bb.textOverflows.filter(q => q.text.includes("!") || q.text.includes("🪙"))), `${lg} ×${f}: nothing cut`).toEqual([]);
           }
         } finally { await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.setLang("en"); }); }
       }
-      // pause freezes: the clock holds while the real time runs
-      const t0 = (await at(2.2)).rain.t;
-      await page.waitForTimeout(500);
-      expect(await page.evaluate(() => window.__bb.rain.t), "paused: the countdown holds").toBe(t0);
+      expect(errors).toEqual([]);
+    });
+
+    test(`pause (the real path) freezes the countdown; resume goes on (${name})`, async ({ page }) => {
+      test.slow();
+      const errors = await openGame(page);
+      await startBoss(page);
+      await step(page, 1.4); await toRain(page);
+      await page.evaluate(() => { window.__bb.game.rain.t = 0.5; window.__bb.mode = "play"; });   // play: the real-time frames run the game
+      await page.waitForFunction(() => window.__bb.rain.t > 0.9, null, { timeout: 20_000 });
+      await page.keyboard.press("Escape");   // the real path: Escape pauses
+      const t0 = await page.evaluate(() => window.__bb.rain.t);
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(() => [window.__bb.mode, window.__bb.rain.t]), "paused: the countdown holds").toEqual(["pause", t0]);
+      await page.keyboard.press("Escape");   // and resumes
+      await page.waitForFunction(t => window.__bb.rain.t > t + 0.2, t0, { timeout: 20_000 });
+      expect(errors).toEqual([]);
+    });
+
+    test(`the kids stay visible through the rain: no blinking (${name})`, async ({ page }) => {
+      test.slow();
+      const errors = await openGame(page);
+      await startBoss(page);
+      await step(page, 1.4); await toRain(page);
+      await page.evaluate(() => { window.__bb.mode = "pause"; });
+      const seen = [];
+      for (let i = 0; i < 14; i++) { await frames(page); seen.push(await page.evaluate(() => [0, 1, 4].map(i => window.__bb.model(i).root.visible))); await page.waitForTimeout(23); }
+      expect(seen.flat().every(v => v === true), `a model blinked: ${JSON.stringify(seen)}`).toBe(true);
+      expect(await page.evaluate(() => window.__bb.game.littles.every(l => l.invuln === 0))).toBe(true);
       expect(errors).toEqual([]);
     });
 

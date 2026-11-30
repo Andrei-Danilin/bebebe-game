@@ -284,4 +284,23 @@ function textFloor(floors, cat) {
   return v;
 }
 
-module.exports = { putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
+// SPEC-051: level `level` (20: a boss) of `world` running with `players` players, Dad one hug from the kind walk on an open spot with the kid right behind him; `replay`: the level was won before
+async function startBoss(page, { world = "park", players = 1, replay = false, level = 20 } = {}) {
+  await page.evaluate(([world, players, replay, level]) => {
+    const b = window.__bb;
+    b.progress.worlds[world].won[20] = replay; b.progress.worlds[world].unlocked = 20;
+    b.world = world; b.level = level; b.startGame(players);
+    // an open spot (free, walkable cells around it, away from both houses) for Dad, the kid right behind him
+    const g = b.game, free = (cx, cy) => { const i = cy * 30 + cx; return !g.blocked[i] && !!g.reachable[i]; };
+    let spot = null;
+    for (const [rx, ry] of [[2, 1], [1, 1], [1, 0]]) for (let cy = 4; cy < 17 && !spot; cy++) for (let cx = 8; cx < 24 && !spot; cx++) {
+      const p = { x: (cx + 0.5) * 32, y: (cy + 0.5) * 32 };
+      let ok = !b.inSafe(p) && !b.inDanger(p);
+      for (let dx = -rx; dx <= 1 && ok; dx++) for (let dy = -ry; dy <= ry && ok; dy++) ok = free(cx + dx, cy + dy);
+      if (ok) spot = p;
+    }
+    Object.assign(b.big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, x: spot.x, y: spot.y, dir: 0 });
+    Object.assign(b.littles[0], { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: spot.x - 34, y: spot.y });
+  }, [world, players, replay, level]);
+}
+module.exports = { startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
