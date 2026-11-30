@@ -29,8 +29,9 @@ export const DEPLOY = {
     // through serverUrls below — an address that ended in /ws made the live site call /ws/rooms, a 404)
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev" },
     // PROTOCOL_HISTORY — the protocol versions in order, with the UTC day the server began to require each; PROTOCOL (config.js) is the last, and the one before is accepted for PROTOCOL_GRACE_DAYS
-    // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. The protocol number is for a change of the wire format
-    // itself; a change of the shared online game (levels, movement, the snapshot, the vocabulary) is COMPAT.version of compat.js (SPEC-060: the Room no longer compares CORE_BUILD) and needs no PROTOCOL bump
+    // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. SPEC-060: the Room also compares COMPAT.version (compat.js),
+    // and CFG.ONLINE.PROTOCOL is part of the compat probe, so a PROTOCOL bump is ALWAYS a COMPAT bump too: the grace below no longer keeps an old client online across it (its hello carries the old
+    // COMPAT.version and gets updateRequired). It stays as the protocol gate only; a change of the wire format is a COMPAT bump (docs/architecture.md "Online compatibility")
     PROTOCOL_GRACE_DAYS: 30,
     PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }]
   },
