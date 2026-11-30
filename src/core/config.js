@@ -259,6 +259,7 @@ export const CFG = {
     // рисуется Большой (не больше), BIG_LEAD_MAX_TURN — быстрее этого (рад/сек, 180°) поворачивающемуся Большому упреждения нет, BIG_LEAD_SPEED_DIFF — скорости Большого в двух последних снимках
     // отличаются больше, чем на эту долю — упреждения нет
     REWIND_KEEP_MS: 300, REWIND_CAP_MS: 250, REWIND_RTT_SHARE: 1, QUEUE_ADAPT: 1, QUEUE_MAX: 4, QUEUE_WINDOW: 5, CATCHUP_SLACK: 2, LATE_WORD_MUL: 2, CATCHUP_RATE: 6, CATCHUP_BURST: 30, CONFIRM_MARGIN_MS: 50, RTT_SMOOTH: 0.3, PICK_CONFIRM_MS: 400, BIG_LEAD_MS: 50, BIG_LEAD_MAX_TURN: Math.PI, BIG_LEAD_SPEED_DIFF: 0.5,
+    HEALTH_TIMEOUT: 4, HEALTH_RETRY: 15,   // SPEC-060: сек — сколько клиент ждёт ответ GET /health (проверка версии при входе в онлайн; нет ответа — идём как раньше) и как часто спрашивает снова на экране «сервер обновляется»
     ...DEPLOY.ONLINE },   // SPEC-014: ORIGINS, SERVERS, SHARE_BASE, PROTOCOL_HISTORY, PROTOCOL_GRACE_DAYS (deploy.js: not part of CORE_BUILD)
   // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude, проверить с детьми). WORLD_ITEMS_ON 0 — ни в одном мире (игра до SPEC-043);
   // в тренировках их нет всегда. WORLD_ITEM — предмет мира (парк — банан, он и так везде); числа — в WORLD_ITEMS (меняется число — ничего не кэшируется)

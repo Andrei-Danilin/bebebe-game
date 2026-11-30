@@ -284,6 +284,13 @@ function textFloor(floors, cat) {
   return v;
 }
 
+// SPEC-060: the online compatibility version of this checkout (src/core/compat.js COMPAT.version) and the mock online server's GET /health: the page asks it when the Online screen opens (and a refused fetch is a
+// console error, which a test that checks the page's errors would count), so every mock Room answers it like the Worker, with the version it is told (default: the checkout's)
+const COMPAT_VERSION = Number(fs.readFileSync(path.join(ROOT, "src", "core", "compat.js"), "utf8").match(/version:\s*(\d+)/)[1]);
+async function mockHealth(page, compat = COMPAT_VERSION, host = /127\.0\.0\.1:59999\/health/) {
+  const core = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
+  await page.route(host, route => route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ ok: true, protocol: 1, core, ...(compat === null ? {} : { compat }), sha: null }) }));
+}
 // SPEC-051: level `level` (20: a boss) of `world` running with `players` players, Dad one hug from the kind walk on an open spot with the kid right behind him; `replay`: the level was won before
 async function startBoss(page, { world = "park", players = 1, replay = false, level = 20 } = {}) {
   await page.evaluate(([world, players, replay, level]) => {
@@ -303,4 +310,4 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
     Object.assign(b.littles[0], { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: spot.x - 34, y: spot.y });
   }, [world, players, replay, level]);
 }
-module.exports = { startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };
+module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, HTTP_BASE, ROOT };

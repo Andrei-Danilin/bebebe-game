@@ -19,10 +19,14 @@ const withField = open => ({ park: parkDone, field: world(open, open ? "previous
 
 test("POST /rooms: only the Full game can create a room; no body, a free creator or garbage cannot", async () => {
   const who = ip();
-  for (const body of [undefined, { entitlement: "free" }, { entitlement: "gold" }, {}, "not json", "x".repeat(300)]) {
+  for (const body of [undefined, { entitlement: "free" }, { entitlement: "gold" }, {}]) {   // (the harness adds this checkout's compat version to these)
     const r = await post(server, "/rooms", { ip: who, body });
     assert.equal(r.status, 403, JSON.stringify(body)?.slice(0, 30));
     assert.deepEqual(await r.json(), { error: "needFull" });
+  }
+  for (const body of ["not json", "x".repeat(300)]) {   // garbage says no compat version either (SPEC-060: an old client — updateRequired comes before the Full game check) and makes no room
+    const r = await post(server, "/rooms", { ip: who, body });
+    assert.equal(r.status, 426, body.slice(0, 30));
   }
   const r = await post(server, "/rooms", { ip: who, body: { entitlement: "full" } });
   assert.equal(r.status, 200);

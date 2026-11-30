@@ -1,6 +1,6 @@
-// SPEC-013 review fix H2: the client and the Room must run the same core (both build the level from world + n). npm run precache writes src/core/build.js — CORE_BUILD, the hash of
-// src/core/** (itself excluded) and src/i18n.js; the client sends it in its hello; the Room answers updateRequired to any other. Here: the constant is fresh (a stale one fails), it
-// moves with any core file, and the real Worker refuses a hello with another core or none.
+// SPEC-013 review fix H2: npm run precache writes src/core/build.js — CORE_BUILD, the hash of src/core/** (itself excluded) and src/i18n.js; the client sends it in its hello. Since SPEC-060 the Room
+// does not compare it any more (COMPAT.version decides: tests/online/compat.test.mjs); the release train and /health still use it. Here: the constant is fresh (a stale one fails), it moves with
+// any core file, and the real Worker does not refuse a hello for it.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -31,17 +31,17 @@ test("the fingerprint moves with any core file or the texts, and with nothing el
   assert.equal(precache.coreHashOf(files.map(f => ({ ...f }))), base, "the same files: the same hash");
 });
 
-test("the Room refuses a client whose core is not its own, or who sends none: updateRequired, then closed; the right one is welcome", async () => {
+test("SPEC-060 AC 3: the Room no longer compares CORE_BUILD — a client of another core (or none) is welcome when its compat version is the Room's; one with no compat is refused", async () => {
   const who = "10.12.0.1", code = await newRoom(server, who);
-  for (const core of ["0123456789", undefined]) {
-    const c = connect(server, code, { ip: who });
-    await c.opened;
-    c.send({ ...HELLO, ...(core ? { core } : { core: undefined }) });
-    assert.deepEqual(await c.recv("updateRequired"), { type: "updateRequired", protocol: 1 }, String(core));
-    assert.equal((await c.closed).code, 1008);
-  }
-  assert.match(server.logs(), /"ev":"core_mismatch"/);
-  const a = await join(server, code, { ip: who });
-  assert.equal(a.welcome.slot, 0, "the refused ones took no slot");
-  a.c.close();
+  const a = await join(server, code, { ip: who, hello: { core: "0123456789" } });
+  assert.equal(a.welcome.slot, 0, "another core: welcome (the core hash is for logs and the release train, not for the Room)");
+  const b = await join(server, code, { ip: who, hello: { core: undefined }, guest: true });
+  assert.equal(b.welcome.slot, 1, "no core at all: welcome too");
+  const c = connect(server, code, { ip: who });
+  await c.opened;
+  c.send({ ...HELLO, compat: undefined });
+  assert.deepEqual(await c.recv("updateRequired"), { type: "updateRequired", protocol: 1 }, "no compat (an old client)");
+  assert.equal((await c.closed).code, 1008);
+  assert.doesNotMatch(server.logs(), /"ev":"core_mismatch"/);
+  a.c.close(); b.c.close();
 });

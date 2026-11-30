@@ -12,7 +12,7 @@ import { HELLO, connect, drain, issuedTokens, join, newRoom, sleep, startServer,
 const DAY = 86_400_000, day = s => Date.parse(s + "T00:00:00Z");
 let n = 1;
 const ip = () => `10.47.${(n >> 8) & 255}.${n++ & 255}`;
-const KEYS = ["roomsLive", "playersLive", "roomsCreatedToday", "slowSteps", "protocolErrors", "rejectedJoins"];
+const KEYS = ["roomsLive", "playersLive", "roomsCreatedToday", "slowSteps", "protocolErrors", "rejectedJoins", "compatOld", "compatNew", "levelMismatches"];   // (SPEC-060: the last three)
 const metrics = async (srv, headers = {}) => fetch(`${srv.http}/metrics`, { headers });
 // polls /metrics until `ok(m)`; the counters are batched (TEST_STATS_FLUSH_MS 200 here)
 async function metricsUntil(srv, ok, ms = 10_000) {

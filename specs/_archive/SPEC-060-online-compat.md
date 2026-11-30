@@ -1,6 +1,6 @@
 # SPEC-060 — Online compatibility: refuse an older game only when the shared game really changed
 
-Status: ready
+Status: done (merged by "Merge SPEC-060", see git log)
 Complexity: M
 Branch: SPEC-060-online-compat
 Decided by:

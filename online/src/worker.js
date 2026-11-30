@@ -7,7 +7,7 @@ import { Limiter } from "./limiter.js";
 import { ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "./limits.js";
 import { log } from "./log.js";
 import { CORE_BUILD } from "../../src/core/build.js";
-import { ENTITLEMENTS, PROTOCOL, shareOf } from "./protocol.js";
+import { ENTITLEMENTS, PROTOCOL, compatOf, compatVerdict, serverCompat, shareOf } from "./protocol.js";
 import { refusedSocket } from "./refuse.js";
 import { Room } from "./room.js";
 import { Stats } from "./stats.js";
@@ -45,26 +45,30 @@ function metricsAllowed(request, env) {
   return typeof env.METRICS_KEY === "string" && env.METRICS_KEY.length >= 16 && typeof key === "string" && key.length === env.METRICS_KEY.length
     && [...key].reduce((diff, ch, i) => diff | (ch.charCodeAt(0) ^ env.METRICS_KEY.charCodeAt(i)), 0) === 0;   // (a comparison that takes the same time whatever the first wrong character)
 }
-// the joins this Worker turns away (rate-limited, a code that cannot exist) are counted in this isolate and sent about once a second: best effort, one Stats call per second at most
-let rejectedNow = 0, rejectedSent = 0;
-function noteRejected(env, ctx) {
-  rejectedNow++;
+// what this Worker turns away (rate-limited joins, a code that cannot exist, a client of another compat version) is counted in this isolate and sent about once a second: best effort, one Stats
+// call per second at most
+const pendingCounts = /** @type {Record<string, number>} */ ({});
+let countsSent = 0;
+function noteCount(env, ctx, kind) {
+  pendingCounts[kind] = (pendingCounts[kind] ?? 0) + 1;
   const now = Date.now();
-  if (!env.STATS || now - rejectedSent < 1000) return;
-  rejectedSent = now;
-  const n = rejectedNow; rejectedNow = 0;
-  ctx.waitUntil(statsOf(env).count({ rejectedJoins: n }).catch(() => { /* metrics are best effort */ }));
+  if (!env.STATS || now - countsSent < 1000) return;
+  countsSent = now;
+  const add = { ...pendingCounts };
+  for (const k of Object.keys(pendingCounts)) delete pendingCounts[k];
+  ctx.waitUntil(statsOf(env).count(add).catch(() => { /* metrics are best effort */ }));
 }
+const noteRejected = (env, ctx) => noteCount(env, ctx, "rejectedJoins");
 
-// the POST body ({ "entitlement": "free" | "full", "share": 0…100 }): the creator's entitlement (anything else, or no body, is undefined) and his saved share of the level's coins for
-// friends (SPEC-046 AC 4: validated as setShare is; a missing or wrong one is the default)
+// the POST body ({ "entitlement": "free" | "full", "share": 0…100, "compat": 1…9999 }): the creator's entitlement (anything else, or no body, is undefined), his saved share of the level's coins for
+// friends (SPEC-046 AC 4: validated as setShare is; a missing or wrong one is the default) and the version of the shared online game he runs (SPEC-060: missing or malformed = 0, an old client)
 async function readBody(request) {
   try {
     const text = await request.text();
-    if (text.length > 256) return {};
+    if (text.length > 256) return { compat: 0 };
     const b = JSON.parse(text), e = b?.entitlement;
-    return { entitlement: ENTITLEMENTS.includes(e) ? e : undefined, share: shareOf(b?.share) };
-  } catch { return {}; }
+    return { entitlement: ENTITLEMENTS.includes(e) ? e : undefined, share: shareOf(b?.share), compat: compatOf(b?.compat) ?? 0 };
+  } catch { return { compat: 0 }; }
 }
 
 // → { code, ownerKey } (the key is shown to the creator once: the hello that presents it becomes the owner), or null after ROOM_TRIES live codes
@@ -86,7 +90,7 @@ export default {
     const headers = cors(origin);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
 
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, sha: typeof env.SERVER_SHA === "string" && env.SERVER_SHA ? env.SERVER_SHA : null }, 200, headers);   // SPEC-014: what this server runs — the release train decides from it (scripts/release-scope.js)
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, compat: serverCompat(env), sha: typeof env.SERVER_SHA === "string" && env.SERVER_SHA ? env.SERVER_SHA : null }, 200, headers);   // SPEC-014: what this server runs — the release train decides from it (scripts/release-scope.js)
 
     if (url.pathname === "/metrics" && request.method === "GET") {
       if (!metricsAllowed(request, env)) return json({ error: "notFound" }, 404, headers);
@@ -102,6 +106,13 @@ export default {
       // first hello says it again (room.js). Trusted for now: a store receipt check is a later spec
       const mon = env.TEST_HOOKS === "1" && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION;
       const body = await readBody(request);
+      // SPEC-060 AC 4: a client of another version of the shared online game never makes a room: an older one must update (426), a newer one (the site was deployed first) waits for this server (409)
+      const verdict = compatVerdict(body.compat ?? 0, serverCompat(env));
+      if (verdict !== "ok") {
+        log(verdict === "old" ? "compat_old" : "compat_new");
+        noteCount(env, ctx, verdict === "old" ? "compatOld" : "compatNew");
+        return verdict === "old" ? json({ error: "updateRequired" }, 426, headers) : json({ error: "serverOlder" }, 409, headers);
+      }
       if (!canHost(body.entitlement, mon)) { log("host_refused"); return json({ error: "needFull" }, 403, headers); }
       if (!(await allowed(env, request, url, "room"))) { noteRejected(env, ctx); log("rate_limited_rooms"); return json({ error: "rateLimited" }, 429, headers); }
       const room = await createRoom(env, url, body.share);

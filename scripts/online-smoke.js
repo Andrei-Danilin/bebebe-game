@@ -1,6 +1,7 @@
 // SPEC-014 AC 2: the smoke of a deployed online server (the release train runs it after `wrangler deploy --env staging`, and again after production):
 //   node scripts/online-smoke.js --env staging|prod        (the address is CFG.ONLINE.SERVERS[env], the server base without a path; `--url wss://host` names another, a trailing /ws is tolerated)
-// 1. GET /health → { ok: true, protocol, core, sha } with this checkout's CFG.ONLINE.PROTOCOL and CORE_BUILD, and (--sha <commit>) the commit the train just deployed (an old server, a wrong Worker or a deploy that
+// 1. GET /health → { ok: true, protocol, core, compat, sha } with this checkout's CFG.ONLINE.PROTOCOL, CORE_BUILD and COMPAT.version (SPEC-060 AC 11: a server that speaks another version of the shared online game would refuse
+//    or be refused by every client of this commit), and (--sha <commit>) the commit the train just deployed (an old server, a wrong Worker or a deploy that
 //    did not take fails here);
 // 2. scripts/fake-clients.js plays one short room against it — the room is made with POST <base>/rooms and joined over <base>/ws?room=, both URLs built by serverUrls of src/core/deploy.js, the helper the
 //    real client uses (SPEC-059: this smoke used to strip a /ws the client could not, and passed while the site called /ws/rooms): two kids join, the owner starts a level, snapshots flow, pings come back, no
@@ -21,7 +22,7 @@ const pause = ms => new Promise(r => setTimeout(r, ms));
  * GET /health until it says what is expected (protocol, core, sha), asking every `everyMs` for up to `waitMs`: a new Worker version needs seconds to reach every location, so the first answer after a
  * deploy may still be the old server's. → { body } when it matches, else { problem } (the last thing it said). `waitMs: 0` asks once.
  */
-async function waitHealth({ http, protocol, core, sha, waitMs = 60_000, everyMs = 5000, fetchImpl = fetch, sleep = pause }) {
+async function waitHealth({ http, protocol, core, compat, sha, waitMs = 60_000, everyMs = 5000, fetchImpl = fetch, sleep = pause }) {
   let problem;
   for (let waited = 0; ; waited += everyMs) {
     try {
@@ -30,6 +31,7 @@ async function waitHealth({ http, protocol, core, sha, waitMs = 60_000, everyMs 
       if (!res.ok || !body || body.ok !== true) problem = `GET /health → ${res.status} ${JSON.stringify(body)}`;
       else if (protocol !== undefined && body.protocol !== protocol) problem = `/health protocol ${body.protocol}, this checkout speaks ${protocol}`;
       else if (core !== undefined && body.core !== core) problem = `/health core ${body.core}, this checkout is ${core}`;
+      else if (compat !== undefined && body.compat !== compat) problem = `/health compat ${body.compat}, this checkout is ${compat}`;
       else if (sha !== undefined && body.sha !== sha) problem = `/health sha ${body.sha}, expected ${sha}`;
       else return { body };
     } catch (e) { problem = `GET /health failed: ${e.message}`; }
@@ -38,15 +40,25 @@ async function waitHealth({ http, protocol, core, sha, waitMs = 60_000, everyMs 
   }
 }
 
-/** → { problems: string[], lines: string[] } */
-async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause }) {
+// SPEC-060 review: /health already says this commit while a Room Durable Object can still run the previous code for several seconds after a deploy (seen: the fake kids got `updateRequired` ~9 s after
+// it, and passed minutes later). A room that was REFUSED for the version (updateRequired / serverOlder, or the socket closed before the welcome after such a message) is tried again; any other failure is final.
+const isRefusal = e => /updateRequired|serverOlder/.test(e);
+const refusedOnly = errors => errors.some(isRefusal) && errors.every(e => /updateRequired|serverOlder|closed/.test(e));
+
+/** → { problems: string[], lines: string[] }; `runRoom` is the room player (fake-clients `run`), `retries` × `retryMs`: see above */
+async function smoke({ url, seconds = 8, rooms = 1, clients = 2, protocol, core, compat, sha, healthWaitMs = 60_000, healthEveryMs = 5000, fetchImpl = fetch, sleep = pause, runRoom = run, retries = 3, retryMs = 10_000 }) {
   const problems = [], lines = [];
   const base = (await serverUrls(url)).base, http = base.replace(/^ws/, "http");   // /health is on the same host
-  const h = await waitHealth({ http, protocol, core, sha, waitMs: healthWaitMs, everyMs: healthEveryMs, fetchImpl, sleep });
+  const h = await waitHealth({ http, protocol, core, compat, sha, waitMs: healthWaitMs, everyMs: healthEveryMs, fetchImpl, sleep });
   if (h.problem) problems.push(h.problem);
-  else lines.push(`/health ok (protocol ${h.body.protocol}, core ${h.body.core}${h.body.sha ? `, commit ${h.body.sha.slice(0, 7)}` : ""})`);
+  else lines.push(`/health ok (protocol ${h.body.protocol}, core ${h.body.core}, compat ${h.body.compat}${h.body.sha ? `, commit ${h.body.sha.slice(0, 7)}` : ""})`);
   if (problems.length) return { problems, lines };
-  const r = await run({ rooms, clients, seconds, url: base });
+  let r = await runRoom({ rooms, clients, seconds, url: base });
+  for (let n = 1; n <= retries && refusedOnly(r.errors); n++) {
+    lines.push(`retry ${n}: the Room still runs the previous version (${[...new Set(r.errors.filter(isRefusal))].join("; ")}); trying again in ${Math.round(retryMs / 1000)} s`);
+    await sleep(retryMs);
+    r = await runRoom({ rooms, clients, seconds, url: base });
+  }
   if (r.errors.length) problems.push(...r.errors);
   if (r.rooms !== rooms) problems.push(`${r.rooms} of ${rooms} rooms were made`);
   if (!r.snapshotsPerSecondPerClient) problems.push("no snapshots arrived: the level did not start");
@@ -63,11 +75,12 @@ if (require.main === module) {
     const url = arg("--url") || (env ? await serverUrl(env) : null);
     if (!url) { console.error("usage: node scripts/online-smoke.js --env staging|prod  (or --url wss://host)"); process.exit(2); }
     const { CFG } = await import("../src/core/config.js");
+    const { COMPAT } = await import("../src/core/compat.js");
     const seconds = Number(arg("--seconds") || 8);
     console.log(`online smoke: ${url}`);
     const sha = arg("--sha");
     const { headCoreOf } = require("./release-scope.js");
-    const { problems, lines } = await smoke({ url, seconds, protocol: CFG.ONLINE.PROTOCOL, core: headCoreOf(path.resolve(__dirname, "..")), ...(sha ? { sha } : {}) });
+    const { problems, lines } = await smoke({ url, seconds, protocol: CFG.ONLINE.PROTOCOL, core: headCoreOf(path.resolve(__dirname, "..")), compat: COMPAT.version, ...(sha ? { sha } : {}) });
     for (const l of lines) console.log("ok   " + l);
     for (const p of problems) console.log("FAIL " + p);
     process.exitCode = problems.length ? 1 : 0;   // not process.exit(): a piped stdout on Windows lost lines

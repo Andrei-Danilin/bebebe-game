@@ -9,7 +9,9 @@
 // machine's one address and the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN) apply — as they will to a real load test from one machine.
 const path = require("path");
 const { pathToFileURL } = require("url");
-const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (the Room refuses another: updateRequired)
+const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (hello.core: for the Room's logs; SPEC-060: the Room decides on compat)
+// SPEC-060: this checkout's COMPAT.version (src/core/compat.js), read as text: the Room accepts exactly its own, in hello.compat and in the POST /rooms body
+const compatVersion = () => Number(/version:\s*(\d+)/.exec(require("fs").readFileSync(path.resolve(__dirname, "..", "src", "core", "compat.js"), "utf8"))[1]);
 // the protocol this checkout speaks (CFG.ONLINE.PROTOCOL): the Room refuses a hello of one it does not serve (SPEC-014 review fix: it was a literal 1)
 // the real client's URL builder (src/core/deploy.js serverUrls: ESM, so loaded with import())
 const urlsOf = base => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));
@@ -25,8 +27,8 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 /** POST <base>/rooms → { code, ownerKey }; `base` is the server base (CFG.ONLINE.SERVERS form) */
 async function createRoom(base, ip) {
   const { rooms } = await urlsOf(base);
-  const res = await fetch(`${rooms}${ip ? `?_ip=${ip}` : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full" }) });
-  if (!res.ok) throw new Error(`POST ${rooms} → ${res.status}`);
+  const res = await fetch(`${rooms}${ip ? `?_ip=${ip}` : ""}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: compatVersion() }) });
+  if (!res.ok) { const why = await res.json().then(b => (b && typeof b.error === "string" ? ` ${b.error}` : ""), () => ""); throw new Error(`POST ${rooms} → ${res.status}${why}`); }   // the Worker's error code (updateRequired, serverOlder) tells a refused version from a broken server
   return res.json();
 }
 
@@ -38,7 +40,7 @@ class Client {
     const { ws: wsUrl } = await urlsOf(this.opts.url);
     return new Promise((resolve, reject) => {
       const ws = this.ws = new WebSocket(`${wsUrl}${code}${ip ? `&_ip=${ip}` : ""}`);
-      ws.onopen = () => this.send({ type: "hello", protocol: this.opts.protocol, core: coreBuild(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
+      ws.onopen = () => this.send({ type: "hello", protocol: this.opts.protocol, core: coreBuild(), compat: compatVersion(), clientVersion: "fake", platform: "web", entitlement: "full", ...(this.ownerKey ? { ownerKey: this.ownerKey } : {}) });
       ws.onerror = () => reject(new Error("socket error"));
       ws.onmessage = e => { this.stats.received++; this.stats.bytes += String(e.data).length; this.onMessage(JSON.parse(e.data), String(e.data).length, resolve); };
       // a close before the welcome (updateRequired, a refusal) settles the join too: without it the run waited for nothing and Node exited silently (SPEC-014 smoke)
