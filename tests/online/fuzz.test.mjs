@@ -228,7 +228,7 @@ async function session(srv, id, iterations) {
     if (s.c.closed) {
       bump(stats.closes, `${s.c.closed.code}:${s.c.closed.reason || "-"}`);
       stats.reconnects++;
-      let back = await hello(srv, s.code, freshIp(), { token: s.token });
+      const back = await hello(srv, s.code, freshIp(), { token: s.token });
       if (!back.token) { s = await open(); rooms.add(s.code); }
       else s = { code: s.code, ...back };
     }

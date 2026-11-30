@@ -105,7 +105,7 @@ const MOVES = {
 };
 const probe = page => page.evaluate(keys => {
   const b = window.__bb;
-  let plays = null;
+  let plays;
   try { b.world = "park"; b.level = 1; b.startGame(1); plays = b.mode; b.mode = "home"; } catch (e) { plays = "threw " + e.message; }
   return { ready: window.__bbReady === true, coins: b.progress.coins, polluted: keys.filter(k => ({})[k] !== undefined), objectKeys: Object.keys(Object.prototype), hash: location.hash, copies: b.save.info.copies, noSave: b.save.info.noSave, notes: b.save.info.notes, plays };
 }, PROTO_KEYS);
