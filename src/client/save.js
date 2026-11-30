@@ -93,7 +93,24 @@ export const validSave = s => plainObj(s) && Number.isInteger(s.version) && s.ve
 const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), settings: plainObj, entitlement: plainObj, online: plainObj };
 const navLangs = () => (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]);
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
-function emptyHeld() { return { top: {}, progress: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, outfits: [] }; }
+// SPEC-066 AC 1: a map of keys that came from a save has no prototype, so a key named __proto__ or constructor is only a key
+function bag() { return Object.create(null); }
+function emptyProgressHeld() { return { progress: bag(), worlds: bag(), worldFields: bag(), worldOver: bag(), owned: bag(), ownedKeys: bag(), upgrades: bag(), seen: bag(), outfits: [] }; }
+function emptyHeld() { return { top: bag(), ...emptyProgressHeld() }; }
+// SPEC-066 AC 5: an unknown value is kept (and written back) only down to CFG.SAVE_HELD_DEPTH levels. A loop, not recursion: the check itself cannot overflow the stack
+const isObj = x => !!x && typeof x === "object";
+function depthOk(v, max) {
+  let level = [v];
+  for (let d = 0; d < max; d++) level = level.flatMap(x => (isObj(x) ? Object.values(x) : []));
+  return !level.some(isObj);
+}
+// the entries of a save (its root, progress, their maps and a world: `levels` deep) whose value is deeper than the limit are dropped — what is left cannot make a write throw
+function dropDeep(o, levels) {
+  for (const [k, v] of Object.entries(o)) {
+    if (depthOk(v, CFG.SAVE_HELD_DEPTH)) continue;
+    if (levels > 1 && plainObj(v)) dropDeep(v, levels - 1); else delete o[k];
+  }
+}
 // AC 3: what a stored progress has that this version does not know (worlds, world fields, ids, keys) — kept and written back;
 // in a newer version's save also its known fields that fail this version's schema (unchanged)
 function holdProgress(h, pv, fut) {
@@ -196,7 +213,7 @@ function writeMain(text) {
 // task are one write); nothing before loadSave has applied the stored save, nothing after "Erase all data"
 export function queueSave() {
   if (!loaded || loading || erased) return;
-  pending.set(SAVE_KEYS.save, JSON.stringify(saveObject()));
+  try { pending.set(SAVE_KEYS.save, JSON.stringify(saveObject())); } catch (e) { storageFailed(); return; }   // SPEC-066 AC 6: a value that cannot be written (a cycle): the one-time note, the game plays from memory
   if (!flushQueued) { flushQueued = true; queueMicrotask(() => { flushQueued = false; flushSaves(); }); }
 }
 // writes every pending key now (the localStorage backend is synchronous: done when this returns) — also on hide and pagehide
@@ -239,6 +256,7 @@ function tryUse(s) {
 // a stored save → the game (progress cleaned by the core's schema, outfits by id, names, language)
 function useSave(s) {
   future = s.version > SAVE_VERSION; futureVersion = s.version;
+  dropDeep(s, 4);
   held = holdSave(s);
   migrated = plainObj(s.migrated) ? { ...s.migrated } : {};
   persist = plainObj(s.persist) ? { ...s.persist } : null;
@@ -476,7 +494,7 @@ async function copyText(name) {
   return plainObj(c) && validSave(c.save) ? { text: t, save: c.save } : null;
 }
 // a reset (fresh progress): what the stored progress held for newer versions goes too; the migration record stays (AC 6b)
-export function forgetHeldProgress() { const top = held.top; held = emptyHeld(); held.top = top; }
+export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() }; }
 // AC 6b: "Erase all data on this device" — every bebebe-* key, the old keys included (the one exception); nothing is written after
 export async function eraseAll() {
   erased = true; pending.clear();

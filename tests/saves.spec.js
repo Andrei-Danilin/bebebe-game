@@ -441,7 +441,7 @@ test("a stored save with prototype-named keys loads and is written back", async 
 const DOORS = {
   importSave: page => page.evaluate(async t => { (await import("./src/client/save.js")).importSave(JSON.parse(t)); }, PROTO_SAVE),
   "the parents' code": page => page.evaluate(async c => { const s = await import("./src/client/save.js"), r = s.readCode(c); if (!r.ok) throw new Error(r.error); s.importSave(r.save); }, codeOf(PROTO_SAVE)),
-  "#move= link": async page => { await page.goto(HTTP_BASE + "index.html?sim=1#move=" + codeOf(PROTO_SAVE)); await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS }); }
+  "#move= link": async page => { await page.goto("about:blank"); await page.goto(HTTP_BASE + "index.html?sim=1#move=" + codeOf(PROTO_SAVE)); await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS }); }
 };
 for (const [door, open] of Object.entries(DOORS)) {
   test(`an imported hostile save does not switch saving off (${door})`, async ({ page }) => {
