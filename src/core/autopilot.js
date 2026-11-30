@@ -1,5 +1,5 @@
 // SPEC-008 / SPEC-011: the autopilot — plays the Little Ones the way a player does (balance report, tests). Core module.
-import { CELL, CFG } from "./config.js";
+import { CELL, CFG, COLS } from "./config.js";
 import { angDiff, dist, normAng } from "./util.js";
 import { bigListens } from "./hearing.js";
 import { steerPoint } from "./path.js";
@@ -7,6 +7,7 @@ import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickQuiet } from "./tricks/query.js";
 import { canSee, inCone } from "./vision.js";
 import { canUseKit, gameInv, moveSpeed } from "./rules.js";
+import { walkDistances } from "./rain.js";
 import { launcherGoal, WORLD_KINDS } from "./worlditems.js";
 import { canAct, inSafe, los, seeSolidAt } from "./world.js";
 import { G } from "./active.js";
@@ -73,10 +74,33 @@ const autoTiptoe = l => bigListens() && dist(l, G.big) <= (CFG.HEAR_RADIUS + CFG
   angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) >= CFG.VISION_HALF;
 // Решение автопилота для игрока l на этот шаг (SPEC-012 AC 3: через тот же вход, что у игрока): «стик» autoMove[l.id] = { x, y }
 // (длина ≤ 1, прибавляется к стику слота) и нажатия 💋 / 🩹 — флаги inp.kiss / inp.kit его слота (readInputs нажимает их сразу)
+// SPEC-051: in the coin rain both styles do the same, greedily: the coin that lies nearest by WALKING (the way round a hedge counts, as a player would see it), kept until it is
+// taken (no dithering between two), the way to it by steerPoint (around the obstacles). The distances are made again only when the target is gone.
+function rainCoin(l, n) {
+  const R = G.rain;
+  let c = n.rainTarget ? R.coins.find(q => q.id === n.rainTarget && !q.by) : null;
+  if (!c) {
+    const walk = walkDistances(l), landed = R.coins.filter(q => !q.by && R.t >= q.land), from = landed.length ? landed : R.coins.filter(q => !q.by);
+    let best = Infinity;
+    for (const q of from) { const d = walk[Math.floor(q.y / CELL) * COLS + Math.floor(q.x / CELL)]; if (d < best) { best = d; c = q; } }
+  }
+  n.rainTarget = c ? c.id : 0;
+  return c;
+}
 export function autoDecide(l, inp, dt) {
   const A = CFG.AUTOPILOT;
   const n = autoNav(l);
   n.x = l.x; n.y = l.y;
+  if (G.phase === "rain") {                                // SPEC-051: collect (no kisses, kits or hiding: nothing is there)
+    const c = canAct(l) && rainCoin(l, n);
+    if (!c) return;
+    const { tx, ty } = steerPoint(n, c.x, c.y, dt, false, () => A.repath);
+    const dx = tx - l.x, dy = ty - l.y, d = Math.hypot(dx, dy);
+    if (d < A.minStep) return;
+    const m = Math.min(1, d / (moveSpeed(l) * dt));
+    G.autoMove[l.id] = { x: dx / d * m, y: dy / d * m };
+    return;
+  }
   // 🩹: лежит долго и никто не поднимает (или уже хромает в домик, отдыхает)
   if (G.autoStyle === "careful" && canUseKit(l) && (l.state !== "down" || (l.rescue <= 0 && l.downTimer < CFG.DOWN_TIME - A.kitWait))) { inp.kit = true; return; }
   if (!canAct(l)) return;

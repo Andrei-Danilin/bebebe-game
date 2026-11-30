@@ -194,7 +194,7 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.rainPlace = null; }
+export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
@@ -458,7 +458,7 @@ export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("
 // the result of an online level for this kid (online/sim.js resultOf): the coin lines into his save, and for the owner the world's stars and the next level (m.gain)
 // SPEC-046 AC 11: the owner applies `gain` through the single-play path and adds "onlineLevel" and "hugs"; a friend adds "onlineShare" and "hugs"; no negative line ("To friends" is on the screen only),
 // no zero line. The star coins were paid as picked up
-const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs"]);
+const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rain"]);   // SPEC-051: + the coin rain's own coins
 export function applyOnlineResult(m) {
   if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
   for (const ln of m.lines || []) { if (ONLINE_LINES.includes(ln.reason) && Number.isInteger(ln.amount) && ln.amount > 0) { addCoins(ln.reason, ln.amount); saveProgress(); } }

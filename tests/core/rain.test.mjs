@@ -1,7 +1,7 @@
 // SPEC-051 AC 1-6, 11: the coin rain after a boss — headless. Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, COLS, REWARD, WORLDS, computeReward, createGame, freshProgress, inDanger, inSafe, levelsPerWorld, levelCoinsOf, rainCount, startKindWalk, step, throwKiss, useRescueKit, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, REWARD, WORLDS, autopilot, computeReward, createGame, freshProgress, inDanger, inSafe, levelsPerWorld, levelCoinsOf, rainCount, startKindWalk, step, throwKiss, useRescueKit, walkDistances, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP, R = CFG.RAIN, LAST = levelsPerWorld();
 const mk = (world, n, o = {}) => createGame({ world, n, seed: 5, fx: true, ...o });
@@ -70,16 +70,17 @@ test("placement: free cells in the radius, away from the houses and walls, apart
   for (const w of WORLDS) {
     const g = toRain(mk(w, LAST)), cs = g.rain.coins, p = g.littles[0];
     withGame(g, () => {
+      const walk = walkDistances(p);
       assert.equal(new Set(cs.map(cellOf)).size, cs.length, `${w}: no two coins on one cell`);
       for (const c of cs) {
         assert.ok(!g.blocked[cellOf(c)], `${w}: not on a wall or water`);
         assert.ok(g.reachable[cellOf(c)], `${w}: walkable`);
         assert.ok(!inSafe(c) && !inDanger(c), `${w}: not inside either house`);
-        assert.ok(distCells(c, p) <= g.rain.radius[p.slot], `${w}: within the radius of the player`);
+        assert.ok(walk[cellOf(c)] <= g.rain.radius[p.slot], `${w}: within the radius of the player, by walking (${walk[cellOf(c)].toFixed(1)} of ${g.rain.radius[p.slot]})`);
       }
       for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) assert.ok(distCells(cs[i], cs[j]) >= R.SPACING - 0.01, `${w}: spacing`);
     });
-    assert.equal(g.rain.radius[p.slot], R.RADIUS, `${w}: open ground: the radius did not grow`);
+    assert.ok(g.rain.radius[p.slot] >= R.RADIUS && (g.rain.radius[p.slot] - R.RADIUS) % R.RADIUS_GROW === 0, `${w}: the radius is RADIUS grown in steps of RADIUS_GROW (${g.rain.radius[p.slot]})`);
     const again = toRain(mk(w, LAST));
     assert.deepEqual(again.rain.coins.map(c => [c.x, c.y, c.land]), cs.map(c => [c.x, c.y, c.land]), `${w}: the same game gives the same coins`);
     assert.deepEqual(cs.map(c => c.land).sort((a, b) => a - b), cs.map(c => c.land), "the landing order is the list order");
@@ -97,7 +98,7 @@ test("placement: the coins are split evenly between the players (the rest round-
     assert.deepEqual(per, per.map((_, k) => Math.floor(n / players) + (k < n % players ? 1 : 0)), "the remainder goes round-robin from the first");
   }
   const g = toRain(mk("park", LAST, { slots: [{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }] }));
-  for (const l of g.littles.filter(q => q.kind === "player")) for (const c of g.rain.coins.filter(q => q.slot === l.slot)) assert.ok(distCells(c, l) <= g.rain.radius[l.slot], "each coin within the radius of the player it fell for");
+  for (const l of g.littles.filter(q => q.kind === "player")) { const walk = withGame(g, () => walkDistances(l)); for (const c of g.rain.coins.filter(q => q.slot === l.slot)) assert.ok(walk[cellOf(c)] <= g.rain.radius[l.slot], "each coin within the walking radius of the player it fell for"); }
 });
 
 test("placement: too few free cells in the radius, the radius grows by 2 until the coins fit", () => {
@@ -107,7 +108,8 @@ test("placement: too few free cells in the radius, the radius grows by 2 until t
     const g = toRain(mk("park", LAST)), p = g.littles[0];
     assert.ok(g.rain.radius[p.slot] > 2 && (g.rain.radius[p.slot] - 2) % R.RADIUS_GROW === 0, `grown by steps of ${R.RADIUS_GROW}: ${g.rain.radius[p.slot]}`);
     assert.equal(g.rain.coins.length, g.rain.count);
-    assert.ok(g.rain.coins.every(c => distCells(c, p) <= g.rain.radius[p.slot]));
+    const walk = withGame(g, () => walkDistances(p));
+    assert.ok(g.rain.coins.every(c => walk[cellOf(c)] <= g.rain.radius[p.slot]));
   } finally { R.RADIUS = radius0; }
 });
 
@@ -220,4 +222,45 @@ test("leaving the level keeps the rain out of a lost level's reward; a win witho
   const p = freshProgress();
   const lost = computeReward(p, { world: "park", n: LAST, time: 90, win: false, nobodyOut: true, fast: false, stats: { hugs: 1, playerHugs: 2, rests: 0, starCoins: 0, rainCoins: 5 }, perSlot: {} });
   assert.deepEqual(lost.lines.map(l => l.reason), ["hugs"]);
+});
+
+test("placement: by walking, not in a straight line — no coin lands behind a wall out of reach", () => {
+  // the walking distance of a cell is never less than the straight one, and at least one level has cells whose way round is longer than the radius
+  let longer = 0;
+  for (const w of WORLDS) {
+    const g = toRain(mk(w, LAST)), p = g.littles[0], walk = withGame(g, () => walkDistances(p));
+    for (const c of g.rain.coins) {
+      assert.ok(walk[cellOf(c)] >= distCells(c, p) - 1.5, `${w}: a way is never shorter than the straight line (± the cell the kid stands in)`);
+      assert.ok(Number.isFinite(walk[cellOf(c)]), `${w}: every coin can be walked to`);
+    }
+    withGame(g, () => { for (let cy = 0; cy < 20; cy++) for (let cx = 0; cx < COLS; cx++) { const i = cy * COLS + cx; if (!g.blocked[i] && Math.hypot(cx + 0.5 - p.x / CELL, cy + 0.5 - p.y / CELL) <= R.RADIUS && walk[i] > R.RADIUS) longer++; } });
+  }
+  assert.ok(longer > 0, "somewhere a cell inside the straight-line radius is farther than the radius by walking (the old rule would have put a coin there)");
+});
+
+test("the autopilot collects in the rain, greedily: the coin nearest by walking, kept until it is taken; only through the players' inputs", () => {
+  for (const style of ["careful", "reckless"]) {
+    const g = mk("beach", LAST);
+    withGame(g, () => autopilot(true, style));
+    toRain(g);
+    const walk = withGame(g, () => walkDistances(g.littles[0])), rain = g.rain;
+    run(g, DT);
+    const t0 = g.autoNavs[0].rainTarget, c0 = rain.coins.find(c => c.id === t0);
+    assert.ok(c0 && !c0.by, `${style}: he has a target`);
+    const nearest = Math.min(...rain.coins.map(c => walk[cellOf(c)]));
+    assert.equal(walk[cellOf(c0)], nearest, `${style}: the target is a coin nearest by walking`);
+    run(g, R.TIME);
+    assert.equal(g.phase, "won");
+    assert.ok(g.rain.got.p1 >= 0.3 * g.rain.count, `${style}: collected ${g.rain.got.p1} of ${g.rain.count}`);
+    assert.ok(g.littles.slice(1).every(l => !l.moving && g.rain.got[l.slot] === 0), "the bots stand and collect nothing");
+  }
+  // a target is kept until taken: the nearest-by-walking coin of the first look is the one he goes for first
+  const g = mk("park", LAST);
+  withGame(g, () => autopilot(true, "careful"));
+  toRain(g);
+  run(g, 1.2);
+  const id = g.autoNavs[0].rainTarget;
+  run(g, 0.2);
+  const still = g.rain.coins.find(c => c.id === id);
+  assert.ok(!still || still.by || g.autoNavs[0].rainTarget === id, "no dithering: the target changes only when it is taken");
 });

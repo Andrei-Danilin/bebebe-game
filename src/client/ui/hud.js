@@ -278,17 +278,13 @@ function heroScreenRect(l) {
 // табличек HUD, кнопок и героя. Ищем от края к середине экрана; на каждой высоте сначала полный текст, потом короткий;
 // нигде не влезли — ещё раз с самым коротким (SPEC-016, без имени мира). Нигде не влезло — null: надпись не показываем.
 function placePhoneBanner() {
-  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
-  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(LOOK.PHONE_BANNER.pad) });
-  return placePhoneBox([[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]], cpx(LOOK.PHONE_BANNER.h));
-}
-// the one search for a free box of the phone's screen (SPEC-006 AC 13; SPEC-051: the coin rain's banner and countdown use it too): tiers — [[{ text, variant, w }]]: the variants tried at every height,
-// widest-wanted first, the next tier only when no variant of the one before fits anywhere; h — the box's height (UI px) → { x, y, w, h, text, variant } or null
-export function placePhoneBox(tiers, h) {
-  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), step = cpx(P.scan), mid = UH / 2;
+  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), h = cpx(P.h), step = cpx(P.scan), mid = UH / 2;
   const hero = camHero(), hr = hero && heroScreenRect(hero);
   const blocks = [minimapRect(), ...ui.buttons, ...ui.hudRects];
   if (hr) blocks.push(hr);
+  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
+  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(P.pad) });
+  const tiers = [[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]];
   // самый широкий свободный отрезок по x для плашки на высоте y
   const span = y => {
     let segs = [[m, UW - m]];

@@ -14,7 +14,7 @@ import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { frameSteps, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
@@ -172,6 +172,7 @@ function applySample(s) {
   g.kisses = lerpList(a.kisses, b.kisses, k).map(decodeKiss);
   g.shots = lerpList(a.shots, b.shots, k).map(decodeShot);
   decodeHud(g, near.hud);
+  decodeRain(g, near.rain);                                // SPEC-051: the coin rain's clock, coins and each kid's count (none outside it)
   if (g.trick && near.trick) decodeTrick(g.trick, near.trick);
 }
 

@@ -423,7 +423,7 @@ export class Room extends DurableObject {
     const L = this.lobby;
     if (L.phase !== "lobby" || this.game) return send(ws, errorMsg("badPhase"));
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
-    try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto }); }
+    try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto, map: this.ownerMap() }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
     this.tick = 0; this.acc = 0; this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0 };
     L.phase = "play";

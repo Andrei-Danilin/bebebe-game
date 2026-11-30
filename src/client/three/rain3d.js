@@ -5,22 +5,45 @@ import { CFG } from "../../core/config.js";
 import { LOOK } from "../look.js";
 import { ui } from "../state.js";
 import { coinGroup, coinMeshes } from "./pools.js";
-import { disposeTree, ownMat, part, sphere, toon } from "./materials.js";
+import { art } from "../art.js";
+import { disposeTree, sharedTex, toon } from "./materials.js";
 import { P } from "./setup.js";
 import { G } from "../../core/active.js";
 
-// a coin: a gold disc standing on its edge (it faces the camera a little), a lighter rim, a white glint that flashes, a ring of light on the ground
+// the game's coin (the hand-drawn gold coin of the HUD, art item_coin) on both faces of a thin disc, a darker gold edge round it, a white glint that flashes and a ring of light on the
+// ground; the disc spins on its vertical axis, so the face turns to the camera and away like the bonus stars. The face texture is drawn once, shared by every coin (a code-drawn
+// gold face with a darker rim stands in when the picture is not in)
+let faceMat = null;
+function coinFace() {
+  if (faceMat) return faceMat;
+  const cv = document.createElement("canvas"); cv.width = cv.height = 128;
+  const c = cv.getContext("2d"), img = art("item_coin");
+  if (img) c.drawImage(img, 0, 0, 128, 128);
+  else {
+    const g = c.createRadialGradient(56, 52, 8, 64, 64, 60); g.addColorStop(0, "#fde68a"); g.addColorStop(1, "#f59e0b");
+    c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2); c.fillStyle = g; c.fill(); c.lineWidth = 8; c.strokeStyle = "#b45309"; c.stroke();
+    c.beginPath(); c.arc(64, 64, 38, 0, Math.PI * 2); c.lineWidth = 4; c.stroke();
+  }
+  const tex = sharedTex(new THREE.CanvasTexture(cv)); tex.colorSpace = THREE.SRGBColorSpace;
+  faceMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.3 });   // shared by all coins, never freed (not marked own)
+  return faceMat;
+}
 function makeCoinMesh() {
   const R = LOOK.RAIN_LOOK, g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const gold = ownMat("#facc15", true); gold.emissive = new THREE.Color("#a16207"); gold.emissiveIntensity = 0.4;
-  const spin = new THREE.Group(); body.add(spin);
-  const disc = part(new THREE.CylinderGeometry(R.coin, R.coin, 0.08, 22), "", 0.03, gold); disc.rotation.x = Math.PI / 2; spin.add(disc);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R.coin * 0.82, 0.025, 6, 22), toon("#fde68a")); spin.add(rim);
-  const glint = new THREE.Mesh(sphere(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false })); glint.material.userData.own = true;
-  glint.position.set(-R.coin * 0.4, R.coin * 0.45, 0.07); spin.add(glint);
+  const spin = new THREE.Group(), mats = []; body.add(spin);
+  const edge = new THREE.Mesh(new THREE.CylinderGeometry(R.coin * 0.96, R.coin * 0.96, 0.09, 24), toon("#b45309")); edge.rotation.x = Math.PI / 2; spin.add(edge);
+  const face = coinFace();
+  for (const side of [1, -1]) {
+    const fm = face.clone(); fm.userData.own = true; mats.push(fm);   // its own material: the coin fades alone at the end (the texture stays shared)
+    const f = new THREE.Mesh(new THREE.CircleGeometry(R.coin, 24), fm);
+    f.position.z = side * 0.047; if (side < 0) f.rotation.y = Math.PI;
+    spin.add(f);
+  }
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(R.coin * 0.22, 8), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false })); glint.material.userData.own = true;
+  glint.position.set(-R.coin * 0.4, R.coin * 0.45, 0.06); spin.add(glint);
   const rm = new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.5, depthWrite: false }); rm.userData.own = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(R.coin * 0.9, R.coin * 1.3, 18), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
-  Object.assign(g.userData, { body, spin, glint, ring, gold });
+  Object.assign(g.userData, { body, spin, glint, ring, mats });
   body.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
@@ -47,12 +70,13 @@ export function syncRain(t) {
     g.position.set(P(c.x), 0, P(c.y));
     u.body.position.y = h;
     u.spin.rotation.y = t * R.spin * Math.PI * 2 + c.id;
-    u.body.rotation.x = -0.5;
+    u.body.rotation.x = -0.8;                              // tilted to the camera (it looks down at 63°) so the face reads, like the bonus star
     const landed = rain.t >= c.land;
     u.ring.visible = landed && !fade;
     u.ring.material.opacity = 0.35 + Math.sin(t * 5 + c.id) * 0.2;
     u.glint.material.opacity = Math.max(0, Math.sin(t * R.glint * Math.PI * 2 + c.id * 1.7)) ** 6;   // a short flash now and then
-    u.gold.opacity = 1 - fade; u.gold.userData.outline.opacity = 1 - fade;
+    for (const m of u.mats) m.opacity = 1 - fade;
+    u.body.scale.setScalar(1 - 0.5 * fade);
     g.visible = true;
   }
 }

@@ -24,25 +24,16 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
 }
 // steps the game until it is in the coin rain (the hug, Dad's walk home): returns the seconds it took
 const toRain = (page, max = 8) => page.evaluate(max => { const b = window.__bb; let t = 0; while (b.game.phase !== "rain" && t < max) { b.update(1 / 60); t += 1 / 60; } return t; }, max);
-// the scripted walk (player 1 on WASD, player 2 on the arrows when two play): each player walks (keys) to the nearest landed coin that fell for him, else any, for `sec` of the game (it ends with the rain)
-async function walk(page, sec, players = 1) {
-  return page.evaluate(([sec, players]) => {
-    const b = window.__bb, down = new Set();
-    const key = (code, on) => { if (on === down.has(code)) return; if (on) down.add(code); else down.delete(code); window.dispatchEvent(new KeyboardEvent(on ? "keydown" : "keyup", { code })); };
-    for (let i = 0; i < Math.round(sec * 60) && b.game.phase === "rain"; i++) {
-      const r = b.game.rain, K = [{ up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" }, { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" }];
-      for (let p = 0; p < players; p++) {
-        const l = b.game.littles[p], k = players === 1 ? { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD" } : K[p];
-        const lying = r.coins.filter(c => !c.by && r.t >= c.land), own = lying.filter(c => c.slot === l.slot), pool = own.length ? own : lying;
-        const c = pool.sort((a, z) => Math.hypot(a.x - l.x, a.y - l.y) - Math.hypot(z.x - l.x, z.y - l.y))[0];
-        const dx = c ? c.x - l.x : 0, dy = c ? c.y - l.y : 0;
-        key(k.left, dx < -6); key(k.right, dx > 6); key(k.up, dy < -6); key(k.down, dy > 6);
-      }
-      b.update(1 / 60);
-    }
-    for (const code of [...down]) key(code, false);
+// the scripted walk: every player walks to the nearest coin by the way round (the core's autopilot does it through the players' own inputs, as a kid's stick would) for `sec` of the game
+// (it ends with the rain); `_players` is only for the reader: the autopilot plays every player of the game
+async function walk(page, sec, _players = 1) {
+  return page.evaluate(sec => {
+    const b = window.__bb;
+    b.autopilot(true, "careful");
+    for (let i = 0; i < Math.round(sec * 60) && b.game.phase === "rain"; i++) b.update(1 / 60);
+    b.autopilot(false);
     return { phase: b.game.phase, got: { ...b.game.rain.got } };
-  }, [sec, players]);
+  }, sec);
 }
 const rainLine = page => page.evaluate(() => { const r = window.__bb.lastReward; return r && (r.parts.find(p => p.reason === "rain") || { amount: 0 }).amount; });
 
@@ -156,8 +147,9 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
           for (const lg of LANGS) for (const f of [1, 1.15]) {
             await page.evaluate(([lg, f]) => { window.__bb.CFG.TEXT_TEST_SCALE = f; window.__bb.setLang(lg); window.__bb.clearTextOverflows && window.__bb.clearTextOverflows(); }, [lg, f]);
             const d = await at(0.4);
+            expect(!!d.hud.rect, `${lg} ×${f}: the banner is shown`).toBe(true);
             expect(d.hud.rect, `${lg} ×${f}`).toMatchObject({ kind: "banner", text: await page.evaluate(lg => window.__bb.I18N[lg].coinRain, lg) });
-            expect(await page.evaluate(() => window.__bb.textOverflows.filter(q => q.text.includes("!") || q.text.includes("🪙")).length), `${lg} ×${f}: nothing cut`).toBe(0);
+            expect(await page.evaluate(() => window.__bb.textOverflows.filter(q => q.text.includes("!") || q.text.includes("🪙"))), `${lg} ×${f}: nothing cut`).toEqual([]);
           }
         } finally { await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.setLang("en"); }); }
       }

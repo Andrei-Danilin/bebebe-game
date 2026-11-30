@@ -214,7 +214,7 @@ function stickOf(inp, ap) {
 // through the same slot), then the slot's 🩹 and 💋 edge flags fire and are consumed. __bb.autoThink runs this too.
 export function readInputs(dt) {
   G.autoMove = [];
-  const auto = G.autoOn && G.phase !== "won" && G.phase !== "rain";   // SPEC-051: the autopilot collects coins in the rain through rain-autopilot (phase 2)
+  const auto = G.autoOn && G.phase !== "won";                // SPEC-051: in the coin rain the autopilot collects coins (autopilot.js rainCoin)
   for (const l of G.littles) {
     if (l.kind !== "player") continue;
     const inp = G.inputs[l.slot] || (G.inputs[l.slot] = newInput());

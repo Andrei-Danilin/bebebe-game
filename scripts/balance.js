@@ -43,6 +43,7 @@ function runLevel({ world, n, style, seed, progress = null, dt = null }) {   // 
     ...(count("worldItem") ? { worldItems: count("worldItem") } : {}),   // SPEC-043: a launch, a hit, a slide or a meal of a world item (left out when none: the recorded reference game has none)
     coinsEvents: coins, events: ev.length, logFull: ev.length >= b.CFG.EVENT_LOG_MAX, maxGap, noHug
   };
+  if (b.rain) out.rain = { got: b.rain.got.p1 ?? 0, count: b.rain.count, radius: b.rain.radius.p1 };   // SPEC-051: the coin rain of a boss level: what the player collected of how many
   b.autopilot(false); b.seedRandom(); b.mode = "home";
   return out;
 }
@@ -170,7 +171,31 @@ function economyPlan(runs, B, worlds, perWorld, upgradeKeys, seeds) {
     if (n % E.UPG_EVERY !== 0 && !(w === xw && n >= xa && n <= xz)) continue;
     upgrades.push({ world: w, n, style: "careful", seed: seedOf(seeds[w], n, 0), progress: { upgrades: maxed } });
   }
-  return { replay, upgrades };
+  // SPEC-051: the coin rain is measured on more seeds than the other targets (its share of a few coins is a coarse number): the boss level of each world with the seeds after the first SEEDS
+  // (first wins) and with RAIN_SEEDS seeds as a replay (the level already won: half the coins)
+  const rain = [];
+  for (const w of worlds) {
+    for (let k = B.SEEDS; k < B.RAIN_SEEDS; k++) rain.push({ world: w, n: perWorld, style: "careful", seed: seedOf(seeds[w], perWorld, k), rainKind: "first" });
+    for (let k = 0; k < B.RAIN_SEEDS; k++) rain.push({ world: w, n: perWorld, style: "careful", seed: seedOf(seeds[w], perWorld, k), rainKind: "replay",
+      progress: { worlds: { [w]: { unlocked: perWorld, stars: { [perWorld]: 3 }, won: { [perWorld]: true } } } } });
+  }
+  return { replay, upgrades, rain };
+}
+// ---------- SPEC-051 AC 10: the coin rain ----------
+// Per world, a careful player's coins in the rain after level 20: the median of his first-win runs (every seed) and of the replay run(s), as a share of the coins that fell
+function analyseRain(runs, rainRuns, B, worlds, perWorld) {
+  const R = B.RAIN_SHARE, rows = [];
+  const of = (rs, w) => rs.filter(r => r.world === w && r.win && r.rain), share = rs => median(rs.map(r => r.rain.got / r.rain.count));
+  for (const w of worlds) {
+    const first = of([...runs.filter(r => r.style === "careful" && r.n === perWorld), ...rainRuns.filter(r => r.rainKind === "first")], w), replay = of(rainRuns.filter(r => r.rainKind === "replay"), w);
+    rows.push({ world: w, firstRuns: first.length, firstCoins: median(first.map(r => r.rain.got)), firstCount: first[0] ? first[0].rain.count : null, firstShare: share(first),
+      replayRuns: replay.length, replayCoins: median(replay.map(r => r.rain.got)), replayCount: replay[0] ? replay[0].rain.count : null, replayShare: share(replay) });
+  }
+  // the first win is the one in the band; a replay (half the coins, the kids' rule) is easier by itself: it must not fall under the band's floor, how high it goes is only reported
+  const ok = v => v !== null && v >= R[0] && v <= R[1], bad = rows.flatMap(r => [ok(r.firstShare) ? null : `${r.world} first ${pct(r.firstShare ?? 0)}`, r.replayRuns && !(r.replayShare >= R[0]) ? `${r.world} replay ${pct(r.replayShare)}` : null]).filter(Boolean);
+  const target = { name: `coin rain: a careful player collects ${pct(R[0])}–${pct(R[1])} of the coins on a first win, at least ${pct(R[0])} on a replay, every world (median)`,
+    value: rows.map(r => `${r.world} ${pct(r.firstShare ?? 0)}/${r.replayRuns ? pct(r.replayShare) : "—"}`).join(", "), want: `${pct(R[0])}–${pct(R[1])}`, ok: bad.length === 0, detail: bad.join(", ") };
+  return { rows, target };
 }
 // Income per level (the median of its careful runs' coins) and the pace targets; prices = { cheapest, mega, top, upgrades }
 function analyseEconomy(runs, replayRuns, upgradeRuns, B, worlds, perWorld, prices) {
@@ -267,6 +292,11 @@ function markdown(rep) {
         `${l.rescueRate === null ? "—" : pct(l.rescueRate)} | ${fmt(l.rests, 1)} | ${fmt(l.stars, 1)} | ${fmt(l.coins, 1)} | ${parts} | ${fmt(l.bonusStars, 1)} |`);
     }
   }
+  if (rep.rain) {
+    L.push("", "## Coin rain (SPEC-051)", "", `After the win on level 20 of a world, the players collect coins (\`CFG.RAIN\`). The careful autopilot collects greedily (the coin nearest by walking). First win = the careful runs of level 20 (RAIN_SEEDS of them in all, more than the other targets use); replay = the same seeds with the level already won (half the coins). Share = coins collected / coins that fell (median); target ${pct(B.RAIN_SHARE[0])}–${pct(B.RAIN_SHARE[1])} on a first win, at least ${pct(B.RAIN_SHARE[0])} on a replay.`, "",
+      "| World | First win: coins / fell | Share | Replay: coins / fell | Share |", "|---|---|---|---|---|");
+    for (const r of rep.rain.rows) L.push(`| ${r.world} | ${fmt(r.firstCoins, 1)} / ${r.firstCount ?? "—"} (${r.firstRuns} runs) | ${r.firstShare === null ? "—" : pct(r.firstShare)} | ${r.replayRuns ? `${fmt(r.replayCoins, 1)} / ${r.replayCount}` : "—"} | ${r.replayRuns ? pct(r.replayShare) : "—"} |`);
+  }
   const ec = rep.economy;
   if (ec) {
     const eg = ec.targets.filter(t => t.ok).length;
@@ -353,18 +383,22 @@ async function main() {
     const extra = economyPlan(runs, B, worlds, perWorld, upgradeKeys, seeds), replayRuns = [], upgradeRuns = [];
     for (const job of extra.replay) replayRuns.push({ ...(await page.evaluate(runLevel, job)), pass: "replay" });
     for (const job of extra.upgrades) upgradeRuns.push({ ...(await page.evaluate(runLevel, job)), pass: "upgrades" });
+    const rainRuns = [];
+    for (const job of extra.rain) rainRuns.push({ ...(await page.evaluate(runLevel, job)), pass: "rain", rainKind: job.rainKind });
     if (errors.length) throw new Error("page errors:\n" + errors.join("\n"));
     const { levels, targets } = analyse(runs, B, worlds, perWorld);
-    const stuck = stuckRuns([...runs, ...replayRuns, ...upgradeRuns], B);
+    const stuck = stuckRuns([...runs, ...replayRuns, ...upgradeRuns, ...rainRuns], B);
     targets.push(stuckTarget(stuck, B));
+    const rain = analyseRain(runs, rainRuns, B, worlds, perWorld);
+    targets.push(rain.target);
     const economy = analyseEconomy(runs, replayRuns, upgradeRuns, B, worlds, perWorld, prices);
     const rep = { generated: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC", durationSec: Math.round((Date.now() - t0) / 1000),
-      step, settings: B, worlds, perWorld, targets, stuck, economy, levels, runs, replayRuns, upgradeRuns };
+      step, settings: B, worlds, perWorld, targets, stuck, economy, rain, levels, runs, replayRuns, upgradeRuns, rainRuns };
     fs.mkdirSync(OUT_DIR, { recursive: true });
     // one run per line: small diffs when a spec changes a number
-    const { runs: all, replayRuns: rr, upgradeRuns: ur, ...head } = rep;
+    const { runs: all, replayRuns: rr, upgradeRuns: ur, rainRuns: rnr, ...head } = rep;
     const lines = (name, list) => ` "${name}": [\n` + list.map(r => JSON.stringify(r)).join(",\n") + "\n ]";
-    const json = JSON.stringify(head, null, 1).replace(/\n}$/, ",\n") + [lines("runs", all), lines("replayRuns", rr), lines("upgradeRuns", ur)].join(",\n") + "\n}\n";
+    const json = JSON.stringify(head, null, 1).replace(/\n}$/, ",\n") + [lines("runs", all), lines("replayRuns", rr), lines("upgradeRuns", ur), lines("rainRuns", rnr)].join(",\n") + "\n}\n";
     fs.writeFileSync(path.join(OUT_DIR, "balance.json"), json);
     fs.writeFileSync(path.join(OUT_DIR, "balance.md"), markdown(rep));
     const red = targets.filter(t => !t.ok);
@@ -377,4 +411,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { runLevel, stuckRuns, stuckTarget, analyse, analyseEconomy, economyPlan, spearman, median };
+module.exports = { runLevel, stuckRuns, stuckTarget, analyse, analyseEconomy, analyseRain, economyPlan, spearman, median };

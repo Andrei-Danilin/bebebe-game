@@ -72,8 +72,8 @@ export const CFG = {
   // SPEC-051 (решение Кости и Андрея: монетный дождь после босса — уровень 20 каждого мира; числа придумал Claude, проверить по отчёту баланса): WAIT — сек после победы (папа добрел),
   // когда дождь начинается, даже если папа не дошёл до двери; TIME — сек дождя; DROP — сек, за которые монетки приземляются; FADE — сек, за которые остатки улетают и гаснут (клиент);
   // BASE + PER_WORLD × индекс сложности мира — монеток за первую победу, REPLAY_SHARE — доля при повторе (округление вверх); VALUE — цена монетки;
-  // RADIUS клеток вокруг каждого игрока (не хватает места — растёт на RADIUS_GROW), SPACING клеток между монетками
-  RAIN: { WAIT: 3, TIME: 5, DROP: 1, FADE: 0.3, BASE: 20, PER_WORLD: 4, VALUE: 1, REPLAY_SHARE: 0.5, RADIUS: 8, RADIUS_GROW: 2, SPACING: 1 },
+  // RADIUS клеток ХОДЬБЫ от каждого игрока (не хватает места — растёт на RADIUS_GROW; SPEC-051 баланс: 8 → 6.5, у осторожного автопилота первая победа 61–79 % монеток во всех мирах), SPACING клеток между монетками
+  RAIN: { WAIT: 3, TIME: 5, DROP: 1, FADE: 0.3, BASE: 20, PER_WORLD: 4, VALUE: 1, REPLAY_SHARE: 0.5, RADIUS: 6.5, RADIUS_GROW: 2, SPACING: 1 },
   WIDE_PUSH_SHAKE: 0.4,      // сек — тряска экрана от широкого толчка
   BOSS_EXTRA_HP: 2,          // злости у босса Парка, Поля и Города больше обычной на столько (может быть больше BIG_HP_MAX)
   MAIN_BOSS_EXTRA_HP: 3,     // у самого злого папы (Школа 20)
@@ -205,7 +205,7 @@ export const CFG = {
   // SPEC-032: Dad hears less (kids) — measured school 0.4286 → TREND_RHO_WORLD.school 0.428 (на измеренное; правила под цель не подгоняются)
   // SPEC-037: STALL — страж «папа не стоит»: окно TIME сек, в котором он сдвинулся меньше MOVE_CELLS клеток (patrol / search) — стоит (tests/stall/);
   // LONG_TIME — то же, но patrol + search + look вместе (дольше — стоит на месте, tests/stall/); STUCK_TIME — забег, где дольше стольких сек игры не снято ни одно сердечко (ни одной обнимашки; до конца забега), отчёт баланса помечает «stuck» (scripts/balance.js); GUARD_TIME — сколько играет страж на уровень
-  BALANCE: { SEEDS: 3, TIME_LIMIT: 480, WIN_SEEDS: 2, STALL: { TIME: 3, MOVE_CELLS: 0.5, LONG_TIME: 15, STUCK_TIME: 240, GUARD_TIME: 120 }, TREND_RHO: 0.5, TREND_RHO_WORLD: { city: 0.475, school: 0.428 }, LATE_VS_EARLY: 1.5, RESCUE_RATE: [0.5, 0.9],
+  BALANCE: { SEEDS: 3, TIME_LIMIT: 480, WIN_SEEDS: 2, STALL: { TIME: 3, MOVE_CELLS: 0.5, LONG_TIME: 15, STUCK_TIME: 240, GUARD_TIME: 120 }, TREND_RHO: 0.5, TREND_RHO_WORLD: { city: 0.475, school: 0.428 }, LATE_VS_EARLY: 1.5, RESCUE_RATE: [0.5, 0.9], RAIN_SEEDS: 9, RAIN_SHARE: [0.55, 0.85],   // SPEC-051: a careful player collects this share of the coin rain on a first win (the median of his runs, every world); a replay: at least the first number
     RESTS_MAX: 2, RECKLESS_EVERY: 5, EARLY: [1, 5], MAZE: [17, 20],
     CI_LEVELS: [["park", 3], ["park", 18], ["field", 4], ["field", 19], ["city", 2], ["city", 18], ["school", 2], ["school", 19], ["beach", 4], ["beach", 17],
       ["winter", 5], ["winter", 20]],

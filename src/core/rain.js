@@ -18,26 +18,50 @@ export function rainCount(world, replay) {
 // the game's rain state while the phase lasts (and after it, for the client's fade): G.rain = { t, over, count, seq, coins: [{ id, x, y, land, slot, by }],
 // got: { [slot]: the coins' worth collected }, radius: { [slot]: the radius the coins fell in (cells) } }
 // a coin: land — the second of the rain it lands (it can be taken from then on), slot — the player it fell for, by — the slot that took it ("" while it lies)
+// AC 4: the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
+// 8 ways, a diagonal step √2 and only when both cells beside it are free — so a hedge, a wall or the water lengthen the way; Infinity: no way
+const STEPS = Object.freeze([[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]);
+export function walkDistances(l) {
+  const N = COLS * ROWS, d = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
+  const open = i => !G.blocked[i] && !inDanger({ x: ((i % COLS) + 0.5) * CELL, y: (((i / COLS) | 0) + 0.5) * CELL });
+  const sx = Math.min(COLS - 1, Math.max(0, Math.floor(l.x / CELL))), sy = Math.min(ROWS - 1, Math.max(0, Math.floor(l.y / CELL)));
+  d[sy * COLS + sx] = 0;
+  for (;;) {
+    let u = -1, best = Infinity;
+    for (let i = 0; i < N; i++) if (!done[i] && d[i] < best) { best = d[i]; u = i; }
+    if (u < 0) break;
+    done[u] = 1;
+    const ux = u % COLS, uy = (u / COLS) | 0;
+    for (const [dx, dy, w] of STEPS) {
+      const x = ux + dx, y = uy + dy;
+      if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
+      const v = y * COLS + x;
+      if (done[v] || !open(v) || (dx && dy && (!open(uy * COLS + x) || !open(y * COLS + ux)))) continue;
+      if (best + w < d[v]) d[v] = best + w;
+    }
+  }
+  return d;
+}
+// the free cells within `radius` cells of WALKING from kid l (dist: his walkDistances), not in `taken`; → [{ x, y, c }] in cell order
 const freeCell = (cx, cy) => {
   const i = cy * COLS + cx, p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
-  return !G.blocked[i] && !!G.reachable[i] && !inSafe(p) && !inDanger(p);   // not a wall, a tree or water; not inside either house
+  return !G.blocked[i] && !inSafe(p) && !inDanger(p);   // not a wall, a tree or water; not inside either house
 };
-// the free cells within `radius` cells of (x, y), not in `taken`; → [{ x, y }] in cell order
-function cellsAround(l, radius, taken) {
-  const out = [], px = l.x / CELL, py = l.y / CELL;
+function cellsAround(dist, radius, taken) {
+  const out = [];
   for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) {
-    if (Math.hypot(cx + 0.5 - px, cy + 0.5 - py) > radius || taken.has(cy * COLS + cx) || !freeCell(cx, cy)) continue;
+    if (dist[cy * COLS + cx] > radius || taken.has(cy * COLS + cx) || !freeCell(cx, cy)) continue;
     out.push({ x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, c: cy * COLS + cx });
   }
   return out;
 }
-// AC 4: the coins for one player: `quota` of them on free cells within the radius (it grows until they fit), at least SPACING cells apart and
+// AC 4: the coins for one player: `quota` of them on free cells within the radius of walking (it grows until they fit), at least SPACING cells apart and
 // not on a cell another player's coin took; picked in a shuffled order of the rain's own rng (deterministic)
 function placeFor(l, quota, placed, rnd, rain) {
-  const R = CFG.RAIN, far = (COLS + ROWS) * 2;
+  const R = CFG.RAIN, far = (COLS + ROWS) * 2, walk = walkDistances(l);
   let radius = R.RADIUS, picked;
   for (;; radius += R.RADIUS_GROW) {
-    const cells = cellsAround(l, radius, new Set(placed.map(q => q.c)));
+    const cells = cellsAround(walk, radius, new Set(placed.map(q => q.c)));
     for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
     picked = [];
     for (const c of cells) {

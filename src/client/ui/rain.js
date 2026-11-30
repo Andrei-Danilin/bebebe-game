@@ -6,11 +6,11 @@ import { G } from "../../core/active.js";
 import { L } from "../../i18n.js";
 import { myHeroes } from "../flow.js";
 import { LOOK } from "../look.js";
-import { CSS_W, ctx, PHONE, UH, UW } from "../screen.js";
+import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { fillStroke, rr } from "./draw.js";
 import { textW } from "./measure.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { cpx, hudFont, minimapRect, minPx } from "./layout.js";
 import { fitText, labelFit, lastFit, noteText } from "./text.js";
 
 // is the coin rain on screen (the phase, in play or its pause)
@@ -30,26 +30,29 @@ export function drawRainPlate(x, y, w, h, r, size, min, phone = false) {
   if (phone) noteText("main", sz);
   ui.rainPlate = { x, y, w, h, text, size: sz };
 }
-// the box of the phone's banner and countdown, found once per rain (it does not jump while the hero runs): free of the HUD plates, the mini-map, the buttons and the hero, like the level banner
-// (hud.js placePhoneBox, handed in by screens.js: hud.js imports this module for the count plate). Tier 1: wide enough for the banner text; tier 2: only the digit of the countdown (the banner is then not shown). null: nowhere
-function rainSpot(placePhoneBox) {
-  const R = LOOK.RAIN_LOOK, key = `${UW}x${UH}x${CSS_W}x${LOOK.TEXT_TEST_SCALE}:${G.rain.seq}`;
-  if (!ui.rainPlace || ui.rainPlace.key !== key) {
-    const h = cpx(R.phoneCount) * 1.25, pad = 2 * cpx(LOOK.PHONE_BANNER.pad);
-    ctx.font = hudFont(cpx(R.phoneBanner));
-    const wide = { text: L().coinRain, variant: "banner", w: textW(L().coinRain) * LOOK.TEXT_TEST_SCALE + pad };
-    ctx.font = hudFont(cpx(R.phoneCount));
-    const digit = { text: "5", variant: "count", w: textW("5") * LOOK.TEXT_TEST_SCALE + pad };
-    ui.rainPlace = { key, spot: placePhoneBox([[wide], [digit]], h) };
+// the phone's box for the banner (kind "banner") or the countdown's digit (kind "count"): the top middle — right under the count plate, centred on it as far as the free space allows
+// (the mini-map, the team chips, the HUD plates and buttons are blocks to its left and right; the hero is not: the digit is only ever a moment on him) → { x, y, w, h } or null (no room)
+function rainBox(kind) {
+  const pl = ui.rainPlate, R = LOOK.RAIN_LOOK;
+  if (!pl) return null;
+  const m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), cx = pl.x + pl.w / 2, y0 = pl.y + pl.h + gap, h = cpx(R.phoneCount) * 1.25;
+  let left = m, right = UW - m;
+  for (const b of [minimapRect(), ...ui.buttons, ...ui.hudRects]) {
+    if (b.y >= y0 + h + gap || b.y + b.h <= y0 - gap + 0.5) continue;   // (+ 0.5: the count plate just above is no block)
+    if (b.x >= cx) right = Math.min(right, b.x - gap); else if (b.x + b.w <= cx) left = Math.max(left, b.x + b.w + gap); else return null;
   }
-  return ui.rainPlace.spot;
+  ctx.font = hudFont(kind === "banner" ? minPx("title") : cpx(R.phoneCount));   // the banner shrinks to the floor of the title size to fit (labelFit): the box must hold it at that size
+  const w = textW(kind === "banner" ? L().coinRain : "5") * LOOK.TEXT_TEST_SCALE + 2 * cpx(LOOK.PHONE_BANNER.pad);
+  if (w > right - left) return null;
+  const c = Math.min(Math.max(cx, left + w / 2), right - w / 2);
+  return { x: c - w / 2, y: y0, w, h };
 }
-// the banner / countdown: on a computer centred at the top middle under the HUD; on a phone in the free box (rainSpot)
-export function drawRainBanner(placePhoneBox) {
+// the banner / countdown: on a computer centred at the top middle under the HUD; on a phone in the top middle box (rainBox)
+export function drawRainBanner() {
   ui.rainRect = null;
   if (!rainOn()) return;
-  const R = LOOK.RAIN_LOOK, banner = G.rain.t < R.banner, spot = PHONE ? rainSpot(placePhoneBox) : null;
-  if (PHONE && (!spot || (banner && spot.variant !== "banner"))) return;   // nowhere free: not shown (the count plate still counts); a box for the digit only: no banner
+  const R = LOOK.RAIN_LOOK, banner = G.rain.t < R.banner, spot = PHONE ? rainBox(banner ? "banner" : "count") : null;
+  if (PHONE && !spot) return;                                            // nowhere free: not shown (the count plate still counts)
   const text = banner ? L().coinRain : String(rainSeconds());
   const size = PHONE ? cpx(banner ? R.phoneBanner : R.phoneCount) : banner ? R.bannerSize : R.countSize, min = PHONE ? minPx("title") : 20;
   const cx = PHONE ? spot.x + spot.w / 2 : UW / 2, cy = PHONE ? spot.y + spot.h / 2 : 96 + size * 0.62;
@@ -57,7 +60,7 @@ export function drawRainBanner(placePhoneBox) {
   // the banner pops in (a short swell), the countdown's number swells at each new second
   const k = banner ? clamp(G.rain.t / 0.25, 0, 1) : 1 - (G.rain.t % 1), swell = banner ? 0.7 + 0.3 * k : 1 + 0.18 * k * k;
   ctx.save(); ctx.globalAlpha = banner ? clamp(Math.min(G.rain.t, R.banner - G.rain.t) / 0.2, 0, 1) : 1;
-  labelFit(text, cx, cy, size * swell, maxW, R.gold, "center", min);
+  labelFit(text, cx, cy, size * swell, maxW, R.gold, "center", min, PHONE);   // (PHONE: the fit is judged ×TEXT_TEST_SCALE, as the box was made)
   ctx.restore();
   if (PHONE) noteText("title", lastFit.sz / swell);
   ui.rainRect = { kind: banner ? "banner" : "count", text, x: cx - lastFit.w / 2, y: cy - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, size: lastFit.sz };
