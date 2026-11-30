@@ -37,6 +37,8 @@ export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
 export const PHASES = Object.freeze(["lobby", "play"]);
 // why a world is open or closed on the owner's map (progress-rules.js worldOpen: start, previous, bonus, played, locked; SPEC-045: purchase)
+// SPEC-063 AC 7: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
+export const STEPS = Object.freeze(["choosing", "waiting"]);
 export const MAP_REASONS = Object.freeze(["start", "previous", "bonus", "played", "locked", "purchase"]);
 export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
 const MAX_SEQ = 2 ** 31 - 1;
@@ -108,8 +110,9 @@ const NORMALISE = {
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
     // compat (SPEC-060): the version of the shared online game (core/compat.js); a missing one is 0 and the Room answers updateRequired, a malformed one is a bad message
     const compat = compatOf(m.compat);
-    if ([clientVersion, platform, entitlement, compat].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    const netdebug = flag(m.netdebug);   // SPEC-062 AC 2: the client wants its input queue reported in its snapshots (the network panel); absent = no
+    if ([clientVersion, platform, entitlement, compat, netdebug].includes(undefined) || token === null || ownerKey === null) return undefined;
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {
@@ -129,6 +132,7 @@ const NORMALISE = {
     return world === undefined || n === undefined ? undefined : { world, n };
   },
   setShare(m) { const pct = shareOf(m.pct); return pct === undefined ? undefined : { pct }; },
+  setStep(m) { const step = oneOf(m.step, STEPS); return step === undefined ? undefined : { step }; },   // SPEC-063 AC 7
   lock(m) { return typeof m.on === "boolean" ? { on: m.on } : undefined; },
   remove(m) { const slot = whole(m.slot, 0, CFG.ONLINE.MAX_LITTLES - 1); return slot === undefined ? undefined : { slot }; },
   start() { return {}; },
@@ -138,16 +142,21 @@ const NORMALISE = {
     if ([seq, mx, my, kiss, kit, tiptoe].includes(undefined)) return undefined;
     return { seq, ...clampVector(mx, my), kiss, kit, tiptoe };
   },
+  // SPEC-062: the network panel was switched on or off while connected (the hello says it at the start)
+  netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },
   mismatch() { return {}; },   // SPEC-060 AC 5: this client's own build of the running level is not the Room's (levelSignature): it is leaving
+  // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation)
   ping(m) {
     const t = m.t === undefined ? undefined : whole(m.t, 0, Number.MAX_SAFE_INTEGER);
-    return m.t !== undefined && t === undefined ? undefined : t === undefined ? {} : { t };
+    const rtt = m.rtt === undefined ? undefined : whole(m.rtt, 0, 60_000);
+    if ((m.t !== undefined && t === undefined) || (m.rtt !== undefined && rtt === undefined)) return undefined;
+    return { ...(t === undefined ? {} : { t }), ...(rtt === undefined ? {} : { rtt }) };
   }
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));
 // messages only the room owner may send (SPEC-013 AC 4)
-export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "lock", "remove", "start"]);
+export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "setStep", "lock", "remove", "start"]);
 
 const bytes = text => new TextEncoder().encode(text).length;
 

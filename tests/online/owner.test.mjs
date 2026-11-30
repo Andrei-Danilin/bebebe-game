@@ -165,3 +165,31 @@ test("a free kid can host while the Full game is not enforced (the beta): everyb
   a.c.close();
   await sleep(50);
 });
+
+test("SPEC-063 AC 7: setStep — the owner's step is in the roomState (choosing at first), told to everybody, owner only, the lobby only", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
+  assert.equal(a.state.step, "choosing", "a new room is at the choice of the level");
+  assert.equal(b.state.step, "choosing", "the friend's state says it too");
+  drain(a.c, "roomState"); drain(b.c, "roomState");
+  send(b.c, { type: "setStep", step: "waiting" });
+  assert.deepEqual(await b.c.recv("error"), { type: "error", code: "notOwner" }, "a guest's step is refused like the other owner-only messages");
+  for (const step of ["start", "", null, 2]) { send(a.c, { type: "setStep", step }); assert.equal((await a.c.recv("error")).code, "badMessage", JSON.stringify(step)); }
+  assert.deepEqual(drain(b.c, "roomState"), [], "nothing changed: nobody is told");
+  send(a.c, { type: "setStep", step: "waiting" });
+  assert.equal((await until(b.c, "roomState", m => m.step === "waiting")).step, "waiting", "the friend sees the owner's step");
+  await until(a.c, "roomState", m => m.step === "waiting");
+  drain(a.c, "roomState"); drain(b.c, "roomState");
+  send(a.c, { type: "setStep", step: "waiting" });
+  send(a.c, { type: "setStep", step: "choosing" });
+  const back = await until(b.c, "roomState", () => true);
+  assert.equal(back.step, "choosing", "the repeated value told nobody: the next state is the change");
+  // Start works from either step (the client enforces the flow); the level ends → the room is at "choosing" again
+  send(a.c, { type: "setStep", step: "waiting" });
+  await until(b.c, "roomState", m => m.step === "waiting");
+  send(a.c, { type: "start" });
+  assert.equal((await until(b.c, "roomState", m => m.phase === "play")).phase, "play", "Start from the waiting step");
+  send(a.c, { type: "setStep", step: "choosing" });
+  assert.equal((await until(a.c, "error", () => true)).code, "badPhase", "not during a level");
+  a.c.close(); b.c.close();
+});

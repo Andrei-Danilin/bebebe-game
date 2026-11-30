@@ -20,6 +20,7 @@ import { buildVersion, errorLog, hideCard } from "../errors.js";
 import { armReset, confirmReset, progressReplaced, resetConfirmReady } from "../reset.js";
 import { eraseAll, importSave, listCopies, readCode, restoreCopy, saveCode, saveInfo, takeNote } from "../save.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
+import { net, setNetdebug } from "../online/net.js";
 import { ui } from "../state.js";
 
 // ---------- the gate ----------
@@ -102,6 +103,8 @@ function showPage(note = null) {
   // SPEC-047 AC 9: the Music and Sounds switches (the home screen has them too); the page is drawn again with the new words
   button(row, ui.music ? L().musicOn : L().musicOff, () => { toggleMusic(); showPage(note); }, "music");
   button(row, ui.sfx ? L().soundsOn : L().soundsOff, () => { toggleSound(); showPage(note); }, "sounds");
+  // SPEC-062 AC 1: the network panel of an online level — a switch for grown-ups and for us; off by default, not saved (a new page load starts it off, unless ?netdebug=1)
+  button(row, net.netdebug ? L().netOn : L().netOff, () => { setNetdebug(!net.netdebug); showPage(note); }, "netdebug");
   act(L().quality, "quality", showQuality);
   act(L().fullGame, "fullGame", showFullGame);   // SPEC-045 AC 5: what the Full game opens (the purchase itself comes with the app packaging spec)
   act(L().restoreCopy, "restoreCopy", showCopies);

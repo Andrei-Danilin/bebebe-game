@@ -100,7 +100,7 @@ function payLevel(result) {
 export function applyGameEvent(e) {
   if (e.type === "coins") { addCoins(e.reason, e.amount, e); saveProgress(); }
   else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
-  else if (e.type === "result" && settledGame === G) setMode("win");   // SPEC-025 AC 14b: paid when the app was hidden — not again
+  else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // SPEC-025 AC 14b: paid when the app was hidden — not again (SPEC-051: but the rain's coins collected since are)
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }   // SPEC-047: the stars and coins are counted in sound
   // SPEC-039: a practice win goes on with the tutorial in fx.js (drainEvents → tutorialNext): flow.js does not import tutorial.js
 }
@@ -136,6 +136,8 @@ export function openMapTab() {
 // выход из идущего уровня до победы (пауза → Меню, перезапуск или другой уровень): платим только обнимашки.
 // Последнее сердечко уже снято (pendingWin идёт) — это победа: засчитываем её, как если бы досмотрели (правило детей: обнял — победил)
 function leaveLevel() {
+  // SPEC-051: a win settled on hide, the rain went on, and the kid leaves in it: what he collected since is paid now (the result event will not come); settledRain makes a second call pay nothing
+  if (!G.tutorialGame && settledGame === G && G.phase === "rain" && (mode === "play" || mode === "pause")) payRainLate({ stats: { rainCoins: G.stats.rainCoins } });
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause")) return;   // SPEC-029: тренировка не платит
   // SPEC-051: leaving during the coin rain is the win (already logged) plus the coins collected so far (levelResult carries them)
   if (G.phase === "rain") giveReward(true);
@@ -144,10 +146,20 @@ function leaveLevel() {
 // SPEC-025 AC 14b: the app is hidden while the win is already decided (the Big One's hearts at 0, the hug end or the kind walk
 // running): the win is recorded and saved now, as leaving the level records it (its full reward, hugs line included); the level
 // goes on when the app comes back, and its result event then pays nothing (settledGame). Nothing else is settled on hide
-let settledGame = null;
+let settledGame = null, settledRain = 0;   // settledRain: the rain coins that settling already paid
+// SPEC-051: the win was settled in the middle of the kind walk or the rain; the coins the rain gave after that are paid now as one more `rain` line and the win screen's line shows the whole count
+function payRainLate(e) {
+  const extra = (e.stats.rainCoins ?? 0) - settledRain, r = lastReward;
+  if (extra <= 0 || !r) return;
+  addCoins("rain", extra); saveProgress();
+  const parts = r.parts.map(p => (p.reason === "rain" ? { ...p, amount: p.amount + extra } : p));
+  if (!r.parts.some(p => p.reason === "rain")) { const at = parts.findIndex(p => p.reason === "rests"); parts.splice(at < 0 ? parts.length : at, 0, { reason: "rain", amount: extra }); }   // computeReward's order: …, hugs, rain, rests
+  lastReward = { ...r, parts, coins: r.coins + extra };   // the reward is replaced, not changed: the win screen reads the new one (as giveReward sets it)
+  settledRain += extra;
+}
 export function settleDecidedWin() {
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause") || !(G.pendingWin > 0 || G.phase === "rain") || G.big.hp > 0) return false;   // SPEC-051: or the coin rain is on
-  settledGame = G;
+  settledGame = G; settledRain = G.stats.rainCoins ?? 0;
   giveReward(true);
   return true;
 }

@@ -29,7 +29,7 @@ export const ui = {
   introDue: false,   // SPEC-048: the first launch's comic is still to open (main.js decides it at start and clears it when it opens; screen-art.js prefetches its picture meanwhile)
   tipPlay: /** @type {null | number} */ (null),   // SPEC-048 AC 6: the tip card came after Play (the number of players the level starts with): OK starts the level, Back goes to the map; null: the ? button's card
   freezeT: 0, bellRect: null, freezeRect: null,   // SPEC-042: the "Freeze!" banner's time left and the drawn bell / banner (the probes)
-  rainFadeT: 0, rainRect: null, rainPlate: null,   // SPEC-051: the seconds the coins left at the end of the rain have faded (client clock), the drawn banner / countdown and the count plate (the probes)
+  rainFadeT: 0, rainRect: null, rainBanner: null, rainPlate: null,   // SPEC-051: the seconds the coins left at the end of the rain have faded (client clock), the drawn banner / countdown and the count plate (the probes)
   tiptoe: [false, false],   // SPEC-032 AC 1: кнопка 👣 каждого игрока (касания) — на цыпочках включено; в начале уровня — выключено
   bubbleTextOff: false,     // SPEC-032 AC 12 (тесты): облачка меряются, но букв не рисуют — кадр без них сравнивается с обычным
   langSel: 0,               // SPEC-032 AC 13: the highlighted button of the language screen (index in LANGS; English at start)
@@ -43,7 +43,7 @@ export const ui = {
   resetArmed: false,
   // SPEC-013: the online screens (ui/online.js): joining — the code is being typed; focus / ring — the button the keys and the pad stand on (null: the screen's main one); code — what was typed;
   // toast — a short note { text, t }; view — the view drawn last; shared — what Share did last { how, url, text } (the probe); onlineBack — what Escape does there (online.js sets it)
-  online: { joining: false, tab: "map", mapInfo: /** @type {any} */ (null), focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
+  online: { joining: false, step: /** @type {"choosing" | "waiting"} */ ("choosing"), mapInfo: /** @type {any} */ (null), focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
   onlineBack: /** @type {null | (() => void)} */ (null),
   // SPEC-013 step 5 (online/play.js): an online level is on this device (the view game: nothing pauses, the 💋 / 🩹 presses go to the Room), its result screen is up, and what the buttons do
   onlinePlay: false, onlineSlot: -1, onlineResult: false, onlineNote: /** @type {null | string} */ (null), onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),

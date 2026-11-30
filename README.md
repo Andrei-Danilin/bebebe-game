@@ -47,6 +47,10 @@ the coach with a football, the builder in a hard hat with a road cone — a bit 
 School level 20 is **the grumpiest dad**: when he pushes, every kid close in front of him falls at once (WHOOSH!) —
 but afterwards he stands still a little longer, so you can hug him. The bonus worlds have no boss yet.
 
+**Coin rain!** After you beat level 20 of any world and Dad walks home, coins fall around every player for 5 seconds:
+run and collect as many as you can (the bots just cheer). A first win rains 20 coins in the Park, up to 36 in Winter; a
+replay rains half. Each kid keeps what he collected himself, also online.
+
 The story comes from Kostya: the comic "How it began" opens the very first game, a picture shows each boss before
 his level, the bonus worlds have their pictures, and after School level 20 comes "How it ended" and a thank-you card.
 Every scene can be skipped and watched again in **Story** (▶ on the chapter picture).
@@ -205,6 +209,7 @@ There you can:
   stars and coins). If a save ever gets broken, the game loads the newest good copy by itself and says so.
 - See the game's **version** (like `1.0.0-dev+<code>`; the code after `+` names the exact build).
 - Read the **Error log** (kept only on this device, never sent).
+- **Network panel** (SPEC-062): a switch that shows a small box of numbers (ping, jitter, frames per second and so on) in the corner of an online level, with a **Copy** button that puts them in one line of plain text (no names, no codes). Off by default, never saved.
 - **Erase all data on this device** — the game starts as on a new device.
 
 "Reset progress" is only on the grown-ups page, behind the grown-up question, and can't happen by accident: the first
@@ -230,6 +235,7 @@ Coins (the win screen shows one line for each):
 | ⭐ New stars | 6 × 0.7 for each star above your best on that level (the line rounded) — each star pays only once, ever |
 | ✨ Bonus stars | +3 each, every time (rests never eat them; they go into the coin box the moment you pick them up) |
 | 🤗 Hugs | +1 for every hug by a player, every time |
+| 🌧 Coin rain | +1 for every coin you collect in the rain after level 20 (not scaled, not cut by rests; online never shared) |
 
 Leaving a level before the win (pause → Map or Home) pays the hugs only; leaving during the final hug still counts as the win.
 
@@ -389,6 +395,7 @@ Open `http://localhost:8123/` in two browser windows, tap **👥 Online** in eac
 - A quiet sound tells the lobby when a friend joins or leaves (SPEC-052).
 - `?server=local|staging|prod` picks the server (debug; `staging` and `prod` are the Cloudflare servers; the live site always uses `prod`).
 - `?lag=150` adds 150 ms of delay both ways, to feel how the game plays on a slow connection.
+- `?jitter=40` adds a random 0–40 ms on top of `?lag`, to feel an unsteady connection; `?netdebug=1` shows the network panel (the same as the grown-ups switch; SPEC-062).
 - `npm run test:online` runs the server tests (`tests/online/`, in plain Node against `wrangler dev --local`).
 - `node scripts/fake-clients.js --rooms 2 --clients 3 --seconds 20` plays pretend kids against the running server (messages per second, snapshot sizes, ping; `--url ws://host:port`, `--spread-ips` for a test server). It is the load generator behind `npm run load -- --url wss://… --rooms 50 --players 5 --minutes 5` (SPEC-014, results in `docs/server-capacity.md`).
 

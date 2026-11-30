@@ -17,6 +17,7 @@ import { ui } from "./state.js";
 import { previewCount } from "./three/previews.js";
 import { renderer } from "./three/setup.js";
 import { mmBase } from "./ui/minimap.js";
+import { slotPictureCount } from "./ui/online-slots.js";
 
 const frames = { real: new Float64Array(LOOK.PERF_LOOK.frames), game: new Float64Array(LOOK.PERF_LOOK.frames), n: 0, i: 0 };
 
@@ -45,7 +46,7 @@ export function perfReport() {
     artBytes: artBytes(),
     memory: info ? { ...info.memory } : null,
     programs: info && info.programs ? info.programs.length : 0,
-    caches: { previews: previewCount(), art: artImgs.size, paper: paperCache.length, mapBg: ui.mapBgCache ? 1 : 0, minimap: mmBase ? 1 : 0 },
+    caches: { previews: previewCount(), art: artImgs.size, paper: paperCache.length, mapBg: ui.mapBgCache ? 1 : 0, minimap: mmBase ? 1 : 0, slotPics: slotPictureCount() },
     heap: mem && mem.usedJSHeapSize ? mem.usedJSHeapSize : null,
     dpr: DPR,
     canvas: { ui: { w: canvas.width, h: canvas.height }, gl: gl ? { w: gl.width, h: gl.height } : null },

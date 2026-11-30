@@ -292,5 +292,9 @@
  "onlineFrames": "function",
  "myHeroes": "function",
  "onlineTick": "function",
- "sendOnline": "function"
+ "sendOnline": "function",
+ "nameLayout": "function",
+ "heroRect": "function",
+ "slotPictures": "getter",
+ "heroRenders": "getter"
 }

@@ -1,7 +1,7 @@
 // SPEC-046 AC 7 (client): the host's map in the online lobby — the owner's world strip (six world chips) and the 20 levels of the chosen world with their stars, as on the menu map
-// (ui/map.js: the same colours from LOOK.MENU_LOOK.map, the same world icons and themes), drawn from the Room's roomState (online/lobby.js: `hostMap`), the same for everybody. The owner taps a
-// world chip or a level (they are buttons: `online:world:<name>`, `online:stop:<n>`); a guest sees the very same drawing, read-only (no buttons). A locked level or world — also the
-// "purchase" lock of the Full game, a 🎁 — looks locked for everybody. The menu map itself (ui/map.js) reads the local progress and the active game, so it is not called here: the lobby shows
+// (ui/map.js: the same colours from LOOK.MENU_LOOK.map, the same world icons and themes), drawn from the Room's roomState (online/lobby.js: `hostMap`), the owner's screen only (SPEC-063: a friend has the level's card, no map). The owner taps a
+// world chip or a level (they are buttons: `online:world:<name>`, `online:stop:<n>`). A locked level or world — also the
+// "purchase" lock of the Full game, a 🎁 — looks locked. The menu map itself (ui/map.js) reads the local progress and the active game, so it is not called here: the lobby shows
 // somebody else's map. The pictures of the menu map are not used (the lobby screen has no picture list to wait for): code-drawn chips and cells. Client module.
 import { levelsPerWorld, WORLDS } from "../../core/config.js";
 import { bossFor } from "../../core/mood.js";
@@ -49,36 +49,33 @@ export function hostMapGeom(f, y0, y1) {
 
 const ring = (x, y, s) => { const p = c(K().ringPad); rr(x - p, y - p, s + 2 * p, s + 2 * p, s * K().ringR); ctx.lineWidth = c(A().ringW); ctx.strokeStyle = A().ring; ctx.stroke(); };
 // one world chip: the world's icon on its ground colour, a lock (🔒) or a gift (🎁, the Full game) on a world that is shut, a ring on the chosen world
-function worldChip(w, x, y, s, info, sel) {
+export function worldChip(w, x, y, s, info, sel) {
   rr(x, y, s, s, s * K().r); fillStroke(info.open ? THEMES[w].g1 : A().closed, c(K().line), M().ink);
   ctx.globalAlpha = info.open ? 1 : K().dim; emojiAt(WORLD_ICONS[w], x + s / 2, y + s / 2 + s / K().ref, s * K().icon, K().ink); ctx.globalAlpha = 1;
   if (!info.open) emojiAt(info.reason === "purchase" ? "🎁" : "🔒", x + s * K().markAt, y + s * K().markAt, s * K().mark, K().ink);
   if (sel) ring(x, y, s);
 }
 /**
- * Draw the host's map into the geometry `G` (hostMapGeom). The owner's chips and cells are buttons (`act`), a guest's are only drawn; `rect(id, x, y, w, h, text, extra)` records a text for the tests.
+ * Draw the host's map into the geometry `G` (hostMapGeom). The chips and cells are buttons (`act`).
  * Writes `ui.online.mapInfo` (what is drawn: for tests and __bb.online.map). `titleOpen`: the title may be drawn (no toast or reconnecting pill is using its place).
- * @param {ReturnType<typeof hostMapGeom>} G @param {{ rect: Function, title: string, titleOpen: boolean, tapLocked: () => void }} io
+ * @param {ReturnType<typeof hostMapGeom>} G @param {{ title: string, titleOpen: boolean, tapLocked: () => void }} io
  */
 export function drawHostMap(G, io) {
-  const owner = lobby.isOwner(), ch = lobby.chosen(), view = lobby.mapView();   // (the map is decoded once per frame)
+  const ch = lobby.chosen(), view = lobby.mapView();   // (the map is decoded once per frame)
   const stops = [], worlds = [], winfo = Object.fromEntries(WORLDS.map(w => [w, lobby.worldInfo(w, view)]));
   WORLDS.forEach((w, i) => {
     const info = winfo[w], x = G.strip.x + i * (G.s + G.g), sel = w === ch.world;
     worldChip(w, x, G.strip.y, G.s, info, sel);
-    if (owner) regButton(x, G.strip.y, G.s, G.s, WORLD_ICONS[w], () => { ui.online.ring = false; if (!lobby.pickWorld(w)) io.tapLocked(); }, "online:world:" + w, G.s);
-    else io.rect("online:world:" + w, x, G.strip.y, G.s, G.s, WORLD_ICONS[w], { open: info.open, chosen: sel });
+    regButton(x, G.strip.y, G.s, G.s, WORLD_ICONS[w], () => { ui.online.ring = false; if (!lobby.pickWorld(w)) io.tapLocked(); }, "online:world:" + w, G.s);
     worlds.push({ world: w, open: info.open, reason: info.reason, chosen: sel });
   });
   if (io.titleOpen) textRows("online:hostMap", io.title, G.title.x + c(K().titlePad), G.title.y, G.title.w - c(K().titlePad), G.title.h, c((PHONE ? O().phoneText : O().text) + K().titleBoost), 900, M().ink);
   G.cells.forEach(q => {
     const info = lobby.stopInfo(ch.world, q.n, view), isChosen = q.n === ch.n, boss = !!bossFor(ch.world, q.n), next = !info.locked && q.n === winfo[ch.world].unlocked && !info.won;
     const { size: sz } = paintStop({ ...q, boss: boss }, { ...info, sel: isChosen, next }, { shape: "cell", cell: K() });
-    if (owner) {
-      const b = regButton(q.x, q.y, q.w, q.h, String(q.n), () => { ui.online.ring = false; if (!lobby.pickStop(q.n)) io.tapLocked(); }, "online:stop:" + q.n, textW(String(q.n)));
-      b.size = sz;
-    } else io.rect("online:stop:" + q.n, q.x, q.y, q.w, q.h, String(q.n), { size: sz });
+    const b = regButton(q.x, q.y, q.w, q.h, String(q.n), () => { ui.online.ring = false; if (!lobby.pickStop(q.n)) io.tapLocked(); }, "online:stop:" + q.n, textW(String(q.n)));
+    b.size = sz;
     stops.push({ n: q.n, locked: info.locked, stars: info.stars, chosen: isChosen, next, boss: boss, won: !!info.won });
   });
-  ui.online.mapInfo = { world: ch.world, n: ch.n, readOnly: !owner, host: lobby.ownerName(), worlds, stops };
+  ui.online.mapInfo = { world: ch.world, n: ch.n, host: lobby.ownerName(), worlds, stops };
 }

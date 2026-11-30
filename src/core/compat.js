@@ -8,7 +8,7 @@
 //                    (online/play.js): a missed dependency fails safe, per level, instead of drawing the wrong walls. Pure: reads the game it is given. Core module.
 
 /** SPEC-060 AC 2: bump `version` and set `probe` to the new hash (`node scripts/compat-probe.js --write`) when the shared online game changed on purpose, with a CHANGELOG line "Online: older versions must update". */
-export const COMPAT = Object.freeze({ version: 1, probe: "09a7994d8a" });
+export const COMPAT = Object.freeze({ version: 1, probe: "a68ff2715b" });
 
 // a 53-bit string hash (cyrb53): enough to tell two levels apart, no crypto API (the Room and the browser both run this)
 function hash53(text) {

@@ -9,6 +9,7 @@ import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../sav
 import { validShare } from "../../core/online-reward.js";
 import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
+import { ui } from "../state.js";
 import { ensureName, net, nameMsg, removedByMe, send, shareMsg } from "./net.js";
 
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
@@ -36,9 +37,38 @@ export function slotsView() {
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };
 export const locked = () => !!(net.state && net.state.locked);
-export const toggleLock = () => { if (isOwner()) send({ type: "lock", on: !locked() }); };
-export function removeKid(i) { if (isOwner() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
-export const start = () => { if (isOwner() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
+// the owner's actions go to the Room only while the socket is welcomed: after a drop (status "reconnecting") a press would be lost silently, so it does nothing (the screen draws those buttons disabled)
+export const live = () => net.status === "open";
+export const toggleLock = () => { if (isOwner() && live()) send({ type: "lock", on: !locked() }); };
+export function removeKid(i) { if (isOwner() && live() && i !== net.slot && net.state && net.state.slots[i]?.kind === "human") { removedByMe.add(i); send({ type: "remove", slot: i }); } }
+// ---------- the room's steps (SPEC-063) ----------
+// The owner's screen is on step 1 ("choosing": the map and the share) or step 2 ("waiting": the code and the slots filling). The owner's own step is `ui.online.step` (his screen is the truth for him); every change is
+// told to the Room (`setStep`) so a friend's screen says "{owner} is choosing a level…" or "Waiting for {owner} to start…". A friend's step is the owner's, from the Room's roomState. The Room keeps nothing else.
+const STEPS = ["choosing", "waiting"];
+export const step = () => (isOwner() ? (ui.online.step === "waiting" ? "waiting" : "choosing") : net.state && net.state.step === "waiting" ? "waiting" : "choosing");
+// the owner's own step; another step is another screen, so the ring of the keys and the pad is put back (its index means nothing there)
+function setLocal(next) {
+  if (ui.online.step === next) return;
+  ui.online.step = next; ui.online.focus = null; ui.online.ring = false;
+}
+export const resetStep = () => setLocal("choosing");   // (a level starts or ends: the room is at the choice of the next one)
+export function setStep(next) {
+  if (!isOwner() || !live() || !STEPS.includes(next)) return;
+  setLocal(next);
+  if (net.state && net.state.phase === "lobby") send({ type: "setStep", step: next });
+}
+// the kids in the room besides me who are there now (a 📶 kid who dropped is not): the faces beside Start, and what decides "Nobody has joined yet"
+export const friends = () => slotsView().filter(s => s.kind === "human" && !s.you && !s.away);
+// called with every new roomState, first thing (ui/online.js hooks.roomState): a kid who just became the owner (the crown passed, or he joined as owner) stands on the step his friends were shown; after a level (a new
+// phase or round) every screen is on step 1 again; and the first state after a (re)welcome puts right a `setStep` that was lost while the socket was closed (the Room's step is not mine: tell it mine)
+export function stepFromRoom(prev, next) {
+  const resync = net.resync;
+  net.resync = false;
+  if (!next || next.owner !== net.slot || net.slot < 0) return;
+  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) { setLocal(next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing"); return; }
+  if (resync && next.phase === "lobby" && (next.step === "waiting" ? "waiting" : "choosing") !== step()) send({ type: "setStep", step: step() });
+}
+export const start = () => { if (isOwner() && live() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
 // SPEC-052 AC 4: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped
 // kid is connected again) → joined; a kid goes (a human slot is a bot now, or a connected kid dropped) → left. Our own slot is never counted. The slot of a kid this owner pressed Remove on is
@@ -76,7 +106,7 @@ export function stopInfo(w, n, view = mapView()) {
   const wp = view.p.worlds[w];
   return { locked: !levelOpenOnMap(view.map, w, n), stars: Math.max(0, Math.min(CFG.STARS_PER_LEVEL, wp.stars[n] || 0)), won: !!wp.won[n] };
 }
-const inLobby = () => isOwner() && !!net.state && net.state.phase === "lobby";
+const inLobby = () => isOwner() && live() && !!net.state && net.state.phase === "lobby";
 // the owner taps a world chip: that world's next level to play; false: it is shut (the screen says so)
 export function pickWorld(w) {
   if (!inLobby()) return true;

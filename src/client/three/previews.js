@@ -11,6 +11,7 @@ import { disposeTree, toon } from "./materials.js";
 import { renderer } from "./setup.js";
 import { phoneSkinCols, progressGeom } from "../ui/layout.js";
 import { G } from "../../core/active.js";
+import { LOOK } from "../look.js";
 
 // SPEC-027 (тесты): модель маленького — номер в littles или «p1» / «p2» (превью гардероба, из кэша)
 // SPEC-040 AC 10: a look is a pure function of the four picks (makeLook), so the cache key is made from the picks — nothing is stringified or
@@ -69,6 +70,49 @@ export function renderPreviews(t) {
   });
   renderer.setScissorTest(false);
 }
+
+// ---------- SPEC-063 AC 8b: one hero of a look as a small picture (the online lobby's slots) ----------
+// The same model (`previewModel`, the cache and its cap of 24), light and scene as the wardrobe's previews, rendered ONCE into a render target and read back into an offscreen canvas;
+// the lobby then draws the canvas like any picture, so a waiting room costs no 3D frames. The hero stands facing the viewer with the idle's arms (no ground disc, a clear background).
+// Null: no renderer (no WebGL, sim mode) or the render failed (a lost context) — the caller draws the flat figure.
+let heroTarget = null, heroOwner = null;   // one render target for all of them: reused while the renderer and the size are the same
+export const heroKey = look => lookKey(look);
+/** @param {{ hair: number, hat: number, jacket: number, pants: number }} look @param {number} w @param {number} h px (the picture's own size) @returns {HTMLCanvasElement | null} */
+export function renderHeroPicture(look, w, h) {
+  if (!renderer || w < 1 || h < 1) return null;
+  const H = LOOK.HERO_PIC;
+  try {
+    if (renderer.getContext().isContextLost()) return null;
+    const m = previewModel(lookKey(look), () => buildLittleModel(makeLook(look), false));
+    previewCache.forEach(pm => { pm.root.visible = false; });
+    m.root.visible = true; m.root.rotation.y = H.turn;
+    m.legs[0].rotation.x = 0; m.legs[1].rotation.x = 0; m.arms[0].rotation.x = H.arm; m.arms[1].rotation.x = -H.arm;
+    if (m.cape) m.cape.rotation.x = H.cape;
+    const bg = previewScene.background, ground = pGround.visible;
+    previewScene.background = null; pGround.visible = false;
+    previewCam.position.set(0, H.camY, H.camZ); previewCam.lookAt(0, H.lookY, 0);
+    previewCam.aspect = w / h; previewCam.updateProjectionMatrix();
+    if (!heroTarget || heroOwner !== renderer || heroTarget.width !== w || heroTarget.height !== h) {
+      if (heroTarget) heroTarget.dispose();
+      heroTarget = new THREE.WebGLRenderTarget(w, h, { samples: H.samples, colorSpace: THREE.SRGBColorSpace });   // an sRGB target: the card gets the colours of the screen
+      heroOwner = renderer;
+    }
+    const was = { color: renderer.getClearColor(new THREE.Color()).getHex(), alpha: renderer.getClearAlpha(), target: renderer.getRenderTarget() };
+    renderer.setRenderTarget(heroTarget); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.render(previewScene, previewCam);
+    const px = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(heroTarget, 0, 0, w, h, px);
+    renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
+    previewScene.background = bg; pGround.visible = ground; m.root.visible = false;
+    const cv = document.createElement("canvas"), cx = cv.getContext("2d"), img = cx.createImageData(w, h), row = w * 4;
+    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);   // rows come bottom-up
+    cv.width = w; cv.height = h;
+    cx.putImageData(img, 0, 0);
+    return cv;
+  } catch (e) { return null; }
+}
+// the render target is the one big thing a lobby holds besides the pictures: let it go when the lobby is left
+export function freeHeroTarget() { if (heroTarget) { heroTarget.dispose(); heroTarget = null; heroOwner = null; } }
 
 // ---------- SPEC-040 AC 3: the previews without the world ----------
 // The Character pages cover the 3D, so the world is not drawn there; but the previews are drawn into the same canvas, and a canvas

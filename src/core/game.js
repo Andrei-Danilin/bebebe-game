@@ -46,6 +46,8 @@ export function newGame(opts = {}) {
     // SPEC-012 AC 2: how the game is played ("local" | "online-a" | "online-b"; the core does not use it yet) and the shared
     // stock of a local game { shared, kisses, kits, gloves: { mittens, mega } } (spent through progress until AC 6b)
     net: opts.mode ?? "local", stock: stockOf(opts.stock),
+    // SPEC-062: the online Room's lag compensation — rewind(l) → Dad as kid l saw him ({ x, y, dir }), or null (his real place); rules.js checkContacts asks it for hugs and pushes. null: a single game, the tests
+    rewind: /** @type {null | ((l: any) => { x: number, y: number, dir: number } | null)} */ (null),
     // SPEC-012 AC 3: the controls of each player slot (p1…p5, big): { mx, my, kiss, kit, act, tiptoe } — the core reads nothing else
     inputs: {},
     // SPEC-012 AC 1c: the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won"
@@ -240,6 +242,21 @@ export function movePlayer(l, inp, ap, dt) {
     l.speedFrac = m;                      // SPEC-019: доля своей скорости (≤ TIPTOE_MULT — на цыпочках, тихо)
   }
 }
+// SPEC-062: would this step of the core move the players from their controls? (update() below: the coin rain and a normal level do; Dad's walk home, the win, do not)
+const playersMove = () => G.phase === "rain" || (!G.big.kind && G.phase !== "won");
+/**
+ * SPEC-062: one EXTRA step of player i's own walking (movePlayer, position and legs only) before the game step — the online Room plays a backlog of a kid's inputs down with it (online/src/sim.js
+ * feedInput), moving him as the client's replay moves him. It does nothing unless the core would move the players this step; the autopilot's stick is added as updatePlayers adds it. → true when he moved
+ * @param {Game} g @param {number} i
+ */
+export function catchUpStep(g, i) {
+  return withGame(g, () => {
+    const l = G.littles[i];
+    if (!l || l.kind !== "player" || !playersMove()) return false;
+    movePlayer(l, G.inputs[l.slot], G.autoMove[l.id], CFG.STEP);
+    return true;
+  });
+}
 function updatePlayers(dt) {
   for (const l of G.littles) if (l.kind === "player") movePlayer(l, G.inputs[l.slot], G.autoMove[l.id], dt);
 }
@@ -264,7 +281,7 @@ export function update(dt) {
     if (updateRain(dt)) finishWin();
     return;
   }
-  if (G.big.kind) { updateKindWalk(dt); calmTrick(); }       // SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
+  if (G.big.kind) { updateKindWalk(dt); calmTrick(); if (G.phase === "rain") return; }   // SPEC-051: the kind walk ended in the rain's start — the rest of this step is the walk's, the rain's first step is the next one. SPEC-022: идёт домой; маленькие стоят и радуются; SPEC-042: хитрость отпускает его и детей
   else { readInputs(dt); updatePlayers(dt); updateBots(dt); stepTrick(dt); if (G.big.player) updateBigPlayer(dt); else updateBig(dt); }
   updateHugAnim(dt);
   updateKisses(dt);

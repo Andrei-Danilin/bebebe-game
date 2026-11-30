@@ -18,7 +18,7 @@ import { camHero, toScreen } from "../three/camera.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
 import { fitButton } from "./buttons.js";
-import { circle, drawKiss, drawKit, drawMitten, drawSticks, fillStroke, hpHeart, iconButton, nameTagH, playerNameTag, rr, toggleFullscreen } from "./draw.js";
+import { circle, drawKiss, drawKit, drawMitten, drawSticks, fillStroke, hpHeart, iconButton, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { fitText, fmtTime, fz, label, labelFit, lastFit, noteRows, noteText } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, phoneTopBar } from "./layout.js";
@@ -264,13 +264,14 @@ export function tiptoeButton(pi, t) {
 }
 
 // прямоугольник героя на экране (UI px): от ног до имени над головой (playerNameTag, как в drawMarkers), шириной с тело или имя
-function heroScreenRect(l) {
+export function heroScreenRect(l) {
   const P = LOOK.PHONE_BANNER, tag = playerNameTag(l), head = tag.hd, feet = toScreen(l.x, l.y);
   const side = P.heroSide * Math.max(Math.abs(toScreen(l.x + l.r, l.y).x - feet.x), Math.abs(toScreen(l.x + l.r, l.y, nameTagH()).x - head.x));
-  ctx.font = hudFont(tag.size);
-  const nw = textW(nameOf(l)) + tag.stroke;   // с обводкой
+  const b = tagFit(nameOf(l), tag.size, "main");   // SPEC-063: the tag's real rows — a two-word online name stands on two lines
+  ctx.font = hudFont(b.sz);
+  const nw = Math.max(...b.rows.map(textW)) + tag.stroke;   // с обводкой
   const x0 = Math.min(feet.x - side, tag.x - nw / 2), x1 = Math.max(feet.x + side, tag.x + nw / 2);
-  const y0 = tag.y - tag.size * P.heroText, y1 = feet.y + side * P.heroFeet;
+  const y0 = tag.y - tag.size * P.heroText - (b.rows.length - 1) * b.sz * LOOK.NAME_TAG.lineK, y1 = feet.y + side * P.heroFeet;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 // место надписи уровня на телефоне (SPEC-006 AC 13): в той половине экрана, где нет героя — сверху под верхней полосой

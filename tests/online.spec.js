@@ -13,6 +13,7 @@ const { openGame, frames, ROOT, HTTP_BASE, LANGS, storedSave, reloadGame, step, 
 const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
 
 const PHONE_CTX = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
+const PHONE_640 = { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true };   // SPEC-049: the smallest phone the game is checked on
 const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "wrangler.js");
 const MOCK = "ws://127.0.0.1:59999";
 const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
@@ -47,11 +48,50 @@ async function click(page, id) {
   await frames(page);
 }
 const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
+// the lobby's Leave button asks "Leave the room?" first (SPEC-063): tap it and answer Yes
+const leaveYes = async page => { await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom"); await page.locator("#leaveRoom button").first().click(); };
+// the client's side of a room, for a message that says what happened when a wait times out: where it is, what it sent by type, what the closed socket refused, the last messages in and out
+const lobbyDump = page => page.evaluate(() => {
+  const n = window.__bb.online;
+  return { status: n.status, error: n.error, notice: n.notice, slot: n.slot, owner: n.state && n.state.owner, phase: n.state && n.state.phase, round: n.state && n.state.round, hasMap: !!(n.state && n.state.map),
+    sent: n.sent, sentBy: n.sentBy, dropped: n.dropped, snapshots: n.snapshots, view: n.view, mode: window.__bb.mode, lag: n.lag, jitter: n.jitter, trace: n.trace };
+}).catch(() => null);
+// Start of a REAL Room (SPEC-063 steps + SPEC-062 guarantees): wait until the Room has taken this kid as its owner with his map (both are in the roomState, which is what shows the lobby). Alone in the room he is on
+// step 1 (Invite friends →, no Start): go to step 2 first, tap Start, and answer the "nobody here" card with "Play with bots". With friends in the room Start is there on step 1 and is tapped at once. If the level
+// has not begun after 20 s look again (the Start button may be gone because it has) and tap again. A second tap is a lost Start: it is counted, shown (annotation, console.warn with the state) and fails the test
+// softly — a re-tap must not hide a bug. If the lobby never gets ready, or the level never begins, the error carries the client's state
+async function startFromLobby(page) {
+  await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.slot >= 0 && o.state && o.state.owner === o.slot && o.state.phase === "lobby" && !!o.state.map && window.__bb.buttonRects.some(r => r.id === "online:start" || r.id === "online:invite"); }, null, { timeout: 30000 })
+    .catch(async e => { throw new Error("the lobby never got ready for Start: " + JSON.stringify(await lobbyDump(page)) + " — " + e.message); });
+  const alone = await page.evaluate(() => !window.__bb.buttonRects.some(r => r.id === "online:start"));
+  if (alone) await tap(page, "online:invite");
+  const begun = () => window.__bb.online.state && window.__bb.online.state.phase === "play" || (window.__bb.mode === "play" && window.__bb.online.play.active);
+  const press = async () => {
+    await tap(page, "online:start");
+    if (!alone) return;
+    await page.waitForFunction(() => document.getElementById("nobodyHere") || (window.__bb.online.state && window.__bb.online.state.phase === "play"), null, { timeout: 15000 }).catch(() => {});
+    if (await page.locator("#nobodyHere").count()) await page.locator("#nobodyHere button").nth(1).click();
+  };
+  await press();
+  let retaps = 0;
+  for (let tries = 1; tries <= 3; tries++) {
+    if (await page.waitForFunction(begun, null, { timeout: 20000 }).then(() => true, () => false)) break;
+    if (await page.evaluate(() => !window.__bb.buttonRects.some(r => r.id === "online:start") || begun())) break;   // (gone: the level began in the meantime)
+    retaps++;
+    const state = await lobbyDump(page);
+    console.warn("Start was lost; tapping it again (" + retaps + "): " + JSON.stringify(state));
+    test.info().annotations.push({ type: "lost-start", description: JSON.stringify(state) });
+    await press();
+  }
+  expect.soft(retaps, "the first Start was lost (see the annotation: the client's state)").toBe(0);
+}
 
 // ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
-async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, share = 50, map = null, onHello = null } = {}) {
-  const sent = [], sockets = [];
-  const state = () => ({ type: "roomState", code, owner, world, n, phase: "lobby", locked, share, map, slots });
+async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, share = 50, map = null, step = "choosing", onHello = null } = {}) {
+  const sent = [], sockets = [], cur = { slots, owner, world, n, locked, share, map, step };
+  const state = () => ({ type: "roomState", code, owner: cur.owner, world: cur.world, n: cur.n, phase: "lobby", locked: cur.locked, share: cur.share, step: cur.step, ...(cur.round === undefined ? {} : { round: cur.round }), map: cur.map, slots: cur.slots });
+  // SPEC-063: the Room changes something (a kid joins, the owner picks a level or moves to step 2): everybody gets the new roomState
+  const set = patch => { Object.assign(cur, patch); for (const ws of sockets) ws.send(JSON.stringify(state())); };
   await page.route(/127\.0\.0\.1:59999\/rooms/, route => {
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
@@ -67,7 +107,7 @@ async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", wo
       else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
     });
   });
-  return { sent, sockets, state };
+  return { sent, sockets, state, set };
 }
 // the audio clock has passed the last sound by AUDIO.RETRIGGER: the next sound of the same name is a new one, not the same one twice
 const settled = page => page.waitForFunction(() => { const c = window.__bb.audioContext(), l = window.__bb.audio.log, last = l[l.length - 1]; return !last || c.currentTime > last.at + window.__bb.CFG.AUDIO.RETRIGGER + 0.01; });
@@ -352,8 +392,8 @@ test.describe("the lobby and the messages a client sends", () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(stored).not.toContain("t".repeat(32));
     expect(await online(page).then(o => o.hasToken)).toBe(true);
-    // Leave: the Room is told, the screen goes home, the token is forgotten
-    await tap(page, "online:leave");
+    // Leave (it asks first): the Room is told, the screen goes home, the token is forgotten
+    await leaveYes(page);
     await expect.poll(types).toContain("leave");
     expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, window.__bb.online.hasToken])).toEqual(["home", "idle", false]);
     expect(errors).toEqual([]);
@@ -410,6 +450,28 @@ test.describe("the lobby and the messages a client sends", () => {
     });
   }
 
+  // SPEC-062 (found by a flaky CI test): the owner's map and share are sent once per CONNECTION, not once per session. A Room that comes back from a deploy can have lost what the kids chose in the last
+  // LOBBY_WRITE_MS (the lobby is written a moment after a choice): his name, look and gear were sent again after every welcome, the map (what he can play) and the share were not, and a Start for
+  // anything but Park 1 was then refused with no word to the kid. The mock is a Room that comes back with no map
+  test("a reconnect: the owner sends his map and the share again (a Room that came back may have lost them)", async ({ page }) => {
+    const slots = [human(0, 0), BOT, BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const count = type => mock.sent.filter(m => m.type === type).length;
+    await expect.poll(() => count("setProgress"), "the owner's map goes out with the first roomState that names him").toBe(1);
+    await expect.poll(() => count("setShare")).toBe(1);
+    mock.sockets[0].close({ code: 1006, reason: "gone" });
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 4000 });
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.trace.filter(x => x.endsWith("welcome")).length >= 2, null, { timeout: 15000 });
+    await expect.poll(() => count("setProgress"), "after the welcome of the new connection the map goes out again").toBe(2);
+    await expect.poll(() => count("setShare"), "and the share").toBe(2);
+    expect(mock.sent.filter(m => m.type === "setProgress")[1].worlds, "the same map").toEqual(mock.sent.filter(m => m.type === "setProgress")[0].worlds);
+  });
+
   // review fix (low): a busy Room (rateLimited) while we reconnect is one more backoff step, not the end of the session
   test("rateLimited during a reconnect is another wait, then the lobby comes back", async ({ page }) => {
     const slots = [human(0, 0), human(1, 1), BOT, BOT, BOT];
@@ -428,7 +490,7 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(await page.evaluate(() => window.__bb.online.error), "never the give-up screen").toBeNull();
   });
 
-  test("the lobby of the owner and of a guest: who sees which controls; Start, Lock, Remove, the host's map, the share and the name pickers send their messages", async ({ page }) => {
+  test("the lobby of the owner and of a guest: who sees which controls; the host's map, the share, Start, Lock, Remove and the name pickers send their messages", async ({ page }) => {
     const slots = [human(0, 0), human(5, 7), human(9, 9), BOT, BOT];
     const mock = await mockServer(page, { slots, slot: 0, owner: 0 });
     await setUrl(page, MOCK);
@@ -444,32 +506,15 @@ test.describe("the lobby and the messages a client sends", () => {
     await waitView(page, "lobby");
     const owner = await screen(page);
     const ids = owner.buttons.map(q => q.id);
-    // the room opens on the host's map: the tabs, the world chips, the 20 levels, the share control, Lock, Start, Leave
-    expect(await online(page).then(o => o.tab)).toBe("map");
-    for (const id of ["online:tab:friends", "online:tab:map", "online:world:park", "online:world:winter", "online:stop:1", "online:stop:20", "online:share:minus", "online:share:plus", "online:start", "online:lock", "online:leave"]) expect(ids, id).toContain(id);
+    // the room opens on step 1, the host's map: the world chips, the 20 levels, the share control, Start (friends are here), Leave — no tabs any more
+    expect(await online(page).then(o => o.step)).toBe("choosing");
+    for (const id of ["online:world:park", "online:world:winter", "online:stop:1", "online:stop:20", "online:share:minus", "online:share:plus", "online:start", "online:leave"]) expect(ids, id).toContain(id);
+    expect(ids.filter(id => /^online:tab:/.test(id)), "no tabs").toEqual([]);
     expect(owner.hud.find(h => h.id === "online:hostMap").text, "titled with the host's map").toBe("Fast Penguin's map");
     expect(owner.hud.find(h => h.id === "online:sharePct").text).toBe("Coins for friends: 50 %");
-    expect(ids, "the Friends page has the rest").not.toContain("online:remove:1");
-    await tap(page, "online:tab:friends");
-    await page.waitForFunction(() => window.__bb.online.tab === "friends" && window.__bb.buttonRects.some(r => r.id === "online:remove:1"));
-    const friends = await screen(page), fids = friends.buttons.map(q => q.id);
-    for (const id of ["online:share", "online:remove:1", "online:remove:2", "online:name:dice", "online:adj:prev", "online:adj:next", "online:animal:prev", "online:animal:next", "online:leave"]) expect(fids, id).toContain(id);
-    expect(fids, "no Remove for himself, a bot or an empty slot").not.toContain("online:remove:0");
-    expect(fids).not.toContain("online:remove:3");
-    expect(friends.hud.find(h => h.id === "online:slot:0").you).toBe(true);
-    expect(friends.hud.find(h => h.id === "online:slot:0").owner).toBe(true);
-    expect(friends.hud.find(h => h.id === "online:slot:3").bot).toBe(true);
+    for (const id of ["online:lock", "online:remove:1", "online:name:dice"]) expect(ids, `${id} is step 2's`).not.toContain(id);
     const sentAfter = async (id, type) => { const k = mock.sent.length; await tap(page, id); await expect.poll(() => mock.sent.slice(k).map(m => m.type)).toContain(type); return mock.sent.slice(k).find(m => m.type === type); };
-    expect(await sentAfter("online:start", "start")).toEqual({ type: "start" });
-    expect(await sentAfter("online:lock", "lock")).toEqual({ type: "lock", on: true });
-    expect(await sentAfter("online:remove:1", "remove")).toEqual({ type: "remove", slot: 1 });
-    expect(await sentAfter("online:adj:next", "setName")).toEqual({ type: "setName", adj: 1, animal: 0 });
-    expect(await sentAfter("online:animal:prev", "setName")).toEqual({ type: "setName", adj: 1, animal: 15 });
-    await tap(page, "online:name:dice");
-    await expect.poll(() => mock.sent.filter(m => m.type === "setName").length).toBe(4);   // (the first one came after the welcome)
     // the map: a world chip picks that world's next level, a level cell picks the level (the mock does not move the chosen level: the map works from the roomState), a shut one says so
-    await tap(page, "online:tab:map");
-    await page.waitForFunction(() => window.__bb.online.map);
     expect(await sentAfter("online:world:field", "setLevel")).toEqual({ type: "setLevel", world: "field", n: 4 });
     expect(await sentAfter("online:stop:2", "setLevel")).toEqual({ type: "setLevel", world: "park", n: 2 });
     const k = mock.sent.length;
@@ -480,8 +525,26 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(await sentAfter("online:share:plus", "setShare")).toEqual({ type: "setShare", pct: 60 });
     expect(await page.evaluate(() => window.__bb.onlineShare)).toBe(60);
     expect(await sentAfter("online:share:minus", "setShare")).toEqual({ type: "setShare", pct: 40 });   // (the mock keeps saying 50: the step is from the room's value)
-    // the guest of the same room: none of the owner's controls, 'Waiting for … to start…'
-    await tap(page, "online:leave");
+    // step 2 (the faces of the friends are the way there): the code, Share, Lock, Remove, the name pickers
+    await tap(page, "online:faces");
+    await page.waitForFunction(() => window.__bb.online.step === "waiting" && window.__bb.buttonRects.some(r => r.id === "online:remove:1"));
+    const friends = await screen(page), fids = friends.buttons.map(q => q.id);
+    for (const id of ["online:share", "online:remove:1", "online:remove:2", "online:name:dice", "online:adj:prev", "online:adj:next", "online:animal:prev", "online:animal:next", "online:lock", "online:changeLevel", "online:start", "online:leave"]) expect(fids, id).toContain(id);
+    expect(fids, "no Remove for himself, a bot or an empty slot").not.toContain("online:remove:0");
+    expect(fids).not.toContain("online:remove:3");
+    expect(fids.filter(id => /^online:(world|stop):/.test(id)), "the map is step 1's").toEqual([]);
+    expect(friends.hud.find(h => h.id === "online:slot:0").you).toBe(true);
+    expect(friends.hud.find(h => h.id === "online:slot:0").owner).toBe(true);
+    expect(friends.hud.find(h => h.id === "online:slot:3").bot).toBe(true);
+    expect(await sentAfter("online:lock", "lock")).toEqual({ type: "lock", on: true });
+    expect(await sentAfter("online:remove:1", "remove")).toEqual({ type: "remove", slot: 1 });
+    expect(await sentAfter("online:adj:next", "setName")).toEqual({ type: "setName", adj: 1, animal: 0 });
+    expect(await sentAfter("online:animal:prev", "setName")).toEqual({ type: "setName", adj: 1, animal: 15 });
+    await tap(page, "online:name:dice");
+    await expect.poll(() => mock.sent.filter(m => m.type === "setName").length).toBe(4);   // (the first one came after the welcome)
+    expect(await sentAfter("online:start", "start")).toEqual({ type: "start" });
+    // the guest of the same room: none of the owner's controls, the level's card and 'Waiting for … to start…'
+    await leaveYes(page);
     const guestMock = await mockServer(page, { slots, slot: 2, owner: 0 });
     await page.unroute(/127\.0\.0\.1:59999\/ws/);
     await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
@@ -491,19 +554,15 @@ test.describe("the lobby and the messages a client sends", () => {
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
+    await buttonDrawn(page, "online:name:dice");
     const guest = await screen(page);
     const gids = guest.buttons.map(q => q.id);
-    for (const id of ["online:start", "online:lock", "online:remove:1", "online:world:park", "online:stop:2", "online:share:plus", "online:share:minus"]) expect(gids, id).not.toContain(id);
-    for (const id of ["online:tab:friends", "online:tab:map", "online:leave"]) expect(gids, id).toContain(id);
-    expect(guest.hud.find(h => h.id === "online:shareInfo").text, "the guest's line").toBe("Fast Penguin shares 50% of the level's coins");
-    expect(guest.hud.find(h => h.id === "online:stop:1"), "the map is there, read-only").toBeTruthy();
-    expect(guest.hud.find(h => h.id === "online:hostMap").text).toBe("Fast Penguin's map");
-    await tap(page, "online:tab:friends");
-    await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:name:dice"));
-    const guest2 = await screen(page);
-    for (const id of ["online:share", "online:name:dice", "online:adj:next"]) expect(guest2.buttons.map(q => q.id), id).toContain(id);
-    const waitText = await page.evaluate(() => window.__bb.I18N.en.waitOwner(window.__bb.I18N.en.onlineName(0, 0)));
-    expect(waitText).toBe("Waiting for Fast Penguin to start…");
+    for (const id of ["online:start", "online:invite", "online:lock", "online:changeLevel", "online:remove:1", "online:world:park", "online:stop:2", "online:share:plus", "online:share:minus"]) expect(gids, id).not.toContain(id);
+    for (const id of ["online:share", "online:name:dice", "online:adj:next", "online:leave"]) expect(gids, id).toContain(id);
+    expect(guest.hud.find(h => h.id === "online:levelCard").text, "the level's card replaces the map").toBe("Level 1 🪙 50%");
+    expect(guest.hud.filter(h => /^online:(stop|world|hostMap|shareInfo)/.test(h.id)), "no map for a guest").toEqual([]);
+    const waitText = await page.evaluate(() => window.__bb.I18N.en.ownerChoosing(window.__bb.I18N.en.onlineName(0, 0)));
+    expect(waitText).toBe("Fast Penguin is choosing a level…");
     expect(guest.hud.find(h => h.id === "online:wait").text).toBe(waitText);
   });
 
@@ -518,9 +577,9 @@ test.describe("the lobby and the messages a client sends", () => {
     await waitView(page, "lobby");
     await buttonDrawn(page, "online:share:plus");
     const focused = async () => { await frames(page); return page.evaluate(() => { const o = window.__bb.online, ids = window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")).map(b => b.id); return o.ring ? ids[o.focus] : null; }); };
-    await page.keyboard.press("ArrowLeft");                                   // the ring appears on the main button (Start)
+    await page.keyboard.press("ArrowLeft");                                   // the ring appears on the main button (Start: a friend is in the room)
     expect(await focused()).toBe("online:start");
-    for (const want of ["online:lock", "online:leave", "online:share:plus"]) { await page.keyboard.press("ArrowLeft"); expect(await focused()).toBe(want); }
+    for (const want of ["online:leave", "online:share:plus"]) { await page.keyboard.press("ArrowLeft"); expect(await focused()).toBe(want); }
     const k = mock.sent.length;
     await page.keyboard.press("Enter");
     await expect.poll(() => mock.sent.slice(k).filter(m => m.type === "setShare")).toEqual([{ type: "setShare", pct: 60 }]);
@@ -536,30 +595,48 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(mock.sent.slice(k).filter(m => m.type === "setLevel")).toEqual([]);
   });
 
-  test("a guest sees the host's map read-only with the owner's level highlighted, locked levels and worlds look locked, and a share change shows a toast with the owner's name", async ({ page }) => {
-    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+  const MAP63 = (() => {
     const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
-    const map = { park: world(true, "start", 7, 0b111111, "3321"), field: world(true, "previous", 2, 0, ""), city: world(false, "locked", 1, 0, ""), school: world(false, "purchase", 1, 0, ""), beach: world(false, "locked", 1, 0, ""), winter: world(false, "locked", 1, 0, "") };
-    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 5, share: 30, map });
+    return { park: world(true, "start", 7, 0b111111, "3321"), field: world(true, "previous", 2, 0, ""), city: world(false, "locked", 1, 0, ""), school: world(false, "purchase", 1, 0, ""), beach: world(false, "locked", 1, 0, ""), winter: world(false, "locked", 1, 0, "") };
+  })();
+  test("the owner's map (step 1) shows the room's level highlighted, locked levels and worlds look locked, and a share change shows a toast with the owner's name", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 5, share: 30, map: MAP63 });
     await setUrl(page, MOCK);
     await openGame(page);
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
     const g = await screen(page);
-    expect(g.hud.find(h => h.id === "online:shareInfo").text).toBe("Fast Penguin shares 30% of the level's coins");
-    expect(g.buttons.filter(b => /^online:(stop|world):/.test(b.id)), "no button of the map for a guest").toEqual([]);
+    expect(g.hud.find(h => h.id === "online:sharePct").text).toBe("Coins for friends: 30 %");
     const m = await online(page).then(o => o.map);
-    expect(m.readOnly).toBe(true);
-    expect(m.stops.filter(q => q.chosen).map(q => q.n), "the owner's pick").toEqual([5]);
+    expect(m.stops.filter(q => q.chosen).map(q => q.n), "the room's pick").toEqual([5]);
     expect(m.stops.filter(q => !q.locked).map(q => q.n), "levels 1..7 are open").toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(m.stops[0].stars, "stars of level 1").toBe(3);
     expect(m.worlds.map(w => [w.world, w.open, w.reason, w.chosen])).toEqual([["park", true, "start", true], ["field", true, "previous", false], ["city", false, "locked", false], ["school", false, "purchase", false], ["beach", false, "locked", false], ["winter", false, "locked", false]]);
-    // a change of the share: the toast for everybody, then the new line
-    for (const ws of mock.sockets) ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 5, phase: "lobby", locked: false, share: 70, map, slots }));
+    // a change of the share: the toast for everybody (in the title row of step 1), then the new share on the control
+    mock.set({ share: 70 });
     for (const ws of mock.sockets) ws.send(JSON.stringify({ type: "shareChanged", by: 0, pct: 70 }));
     expect(await hudText(page, "online:toast")).toBe("Fast Penguin now shares 70%");
-    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:shareInfo")?.text).toBe("Fast Penguin shares 70% of the level's coins");
+    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:sharePct")?.text).toBe("Coins for friends: 70 %");
+  });
+
+  test("a guest has no map: the level's card shows the owner's level and share, and a share change shows a toast with the owner's name", async ({ page }) => {
+    const slots = [human(0, 0), human(5, 7), BOT, BOT, BOT];
+    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 5, share: 30, map: MAP63 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    const g = await screen(page);
+    expect(g.buttons.filter(b => /^online:(stop|world|share:)/.test(b.id)), "no button of the map for a guest").toEqual([]);
+    expect(g.hud.find(h => h.id === "online:levelCard").text).toBe("Level 5 🪙 30%");
+    expect(await online(page).then(o => o.map), "no map is drawn for a guest").toBeNull();
+    mock.set({ share: 70 });
+    for (const ws of mock.sockets) ws.send(JSON.stringify({ type: "shareChanged", by: 0, pct: 70 }));
+    expect(await hudText(page, "online:toast")).toBe("Fast Penguin now shares 70%");
+    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:levelCard")?.text).toBe("Level 5 🪙 70%");
   });
 
   // SPEC-052 AC 4: `join` for everybody already in the lobby when a kid joins (or comes back), `leave` when a kid leaves or drops — both quiet (OTHERS), only while the room is a lobby;
@@ -608,7 +685,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
-    await tap(page, "online:tab:friends");
+    await tap(page, "online:faces");
     await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:remove:1"));
     const leaves = () => page.evaluate(() => window.__bb.audio.log.filter(e => e.name === "leave").length);
     await tap(page, "online:remove:1");
@@ -637,7 +714,7 @@ test.describe("the lobby and the messages a client sends", () => {
     const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
     const lock = world(false, "locked", 1, 0, "");
     const map = { park: world(true, "start", 20, 0b101, "30"), field: world(true, "previous", 20, 0, ""), city: lock, school: lock, beach: world(true, "start", 20, 0, ""), winter: lock };
-    const mock = await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 5, share: 30, map });
+    const mock = await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 5, share: 30, map });
     await setUrl(page, MOCK);
     await openGame(page);
     await tap(page, "home:online");
@@ -667,7 +744,7 @@ test.describe("the lobby and the messages a client sends", () => {
         const world = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
         const lock = world(false, "locked", 1, 0, "");
         const map = { park: world(true, "start", 20, 2 ** 19 - 1, "3333333333333333333"), field: lock, city: lock, school: lock, beach: lock, winter: lock };   // levels 1–19 won
-        await mockServer(page, { slots, slot: 1, owner: 0, world: "park", n: 20, share: 30, map });
+        await mockServer(page, { slots, slot: 0, owner: 0, world: "park", n: 20, share: 30, map });
         await setUrl(page, MOCK);
         await openGame(page, { query });
         await tap(page, "home:online");
@@ -677,7 +754,7 @@ test.describe("the lobby and the messages a client sends", () => {
         const d = await screen(page), problems = [];
         const overlap = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
         for (let n = 10; n <= 20; n++) {
-          const r = d.hud.find(h => h.id === "online:stop:" + n), s = r.w;
+          const r = d.buttons.find(b => b.id === "online:stop:" + n), s = r.w;
           const num = { x: r.x + s / 2 - 0.62 * r.size, y: r.y + s * K.numY - 0.36 * r.size, w: 1.24 * r.size, h: 0.72 * r.size };   // two digits: 0.62 em each, cap height 0.72 em
           const box = (cx, size) => ({ x: r.x + s * cx - s * size / 2, y: r.y + s * K.markAtY - s * size / 2, w: s * size, h: s * size });
           if (n === 20 && overlap(num, box(K.markAtX, K.markSize))) problems.push(`${n}: the boss face covers the number`);
@@ -696,7 +773,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
-    await tap(page, "online:tab:friends");   // (the room code and Share are on the Friends page)
+    await tap(page, "online:invite");        // (the room code and Share are on step 2)
     await tap(page, "online:share");
     await page.waitForSelector("#gate");
     expect(await online(page).then(o => o.shared), "nothing is shared before the gate").toBeNull();
@@ -711,6 +788,540 @@ test.describe("the lobby and the messages a client sends", () => {
     expect(shared.url).toMatch(/\?room=K7QX2$|\?room=K7QX2&/);
     expect(shared.text).toContain("K7QX2");
     expect(["share", "copy"]).toContain(shared.how);
+  });
+});
+
+// ---------- SPEC-063: the room in clear steps ----------
+// The owner: 1 "Choose a level" (the map, the share, the code in a small line; Invite friends →, never Start with nobody there) → 2 "Waiting for friends" (the code, big; Share; the slots; the level's card;
+// Lock, Change level, Start); a friend has the waiting screen only. The mock Room answers like the Worker (and `mock.set` plays what the Room tells later: a kid joins, a level is picked, the owner's step).
+const enterRoom = async (page, opts, { create = false, query = "", lang = "en" } = {}) => {
+  const mock = await mockServer(page, opts);
+  await setUrl(page, MOCK);
+  const errors = await openGame(page, { query, lang });
+  await tap(page, "home:online");
+  if (create) await click(page, "online:create"); else await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+  await waitView(page, "lobby");
+  return { mock, errors };
+};
+const stepOf = page => page.evaluate(() => window.__bb.online.step);
+const sentOf = (mock, type) => mock.sent.filter(m => m.type === type);
+const idsOf = async page => (await screen(page)).buttons.map(b => b.id);
+const MAP_IDS = ["online:world:park", "online:stop:1", "online:share:plus", "online:share:minus"];
+
+test.describe("SPEC-063: the room's steps", () => {
+  test("AC 1: after Create the room is on step 1 — Choose a level, the code in a small line, the map and the share; the main button is Invite friends → and there is no Start", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 }, { create: true });
+    await buttonDrawn(page, "online:invite");
+    const d = await screen(page), ids = d.buttons.map(b => b.id), text = id => d.hud.find(h => h.id === id)?.text;
+    expect(await stepOf(page)).toBe("choosing");
+    for (const id of [...MAP_IDS, "online:stop:20", "online:invite", "online:leave"]) expect(ids, id).toContain(id);
+    for (const id of ["online:start", "online:lock", "online:changeLevel", "online:share", "online:name:dice"]) expect(ids, `no ${id} on step 1`).not.toContain(id);
+    expect(text("online:title")).toBe("Choose a level");
+    expect(text("online:codeSmall"), "the code is never hidden: a small line at the top").toBe("Room K7QX2");
+    expect(text("online:code"), "the big code is step 2's").toBeUndefined();
+    expect(text("online:sharePct")).toBe("Coins for friends: 50 %");
+    expect(d.buttons.find(b => b.id === "online:invite").text).toBe("Invite friends →");
+    expect(d.buttons.find(b => b.id === "online:invite"), "the main button: the ring starts on it").toBeTruthy();
+    expect(sentOf(mock, "setStep"), "nothing is told to the Room before the owner moves").toEqual([]);
+    // Enter is the main button of the step
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await expect.poll(() => sentOf(mock, "setStep")).toEqual([{ type: "setStep", step: "waiting" }]);
+  });
+
+  test("AC 2: Invite friends → step 2 — the code is the biggest thing on the screen, Share, the grown-ups' line, five slots, the level's card, Lock, Change level, Start", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, world: "park", n: 1, share: 70 });
+    await tap(page, "online:invite");
+    await buttonDrawn(page, "online:changeLevel");
+    const d = await screen(page), ids = d.buttons.map(b => b.id), text = id => d.hud.find(h => h.id === id)?.text;
+    expect(await stepOf(page)).toBe("waiting");
+    expect(sentOf(mock, "setStep")).toEqual([{ type: "setStep", step: "waiting" }]);
+    expect(text("online:code")).toBe("K7QX2");
+    const big = d.hud.find(h => h.id === "online:code").size, others = [...d.hud.filter(h => h.id !== "online:code" && h.size).map(h => h.size), ...d.buttons.filter(b => b.size).map(b => b.size)];
+    expect(big, "the code is bigger than every other text").toBeGreaterThan(Math.max(...others));
+    for (const id of ["online:share", "online:lock", "online:changeLevel", "online:start", "online:leave", "online:name:dice", "online:adj:next"]) expect(ids, id).toContain(id);
+    for (const id of [...MAP_IDS, "online:invite"]) expect(ids, `no ${id} on step 2`).not.toContain(id);
+    expect(text("online:title")).toBe("Waiting for friends");
+    expect(text("online:hint")).toBe("Tell your friend the code, or send the link");
+    expect(d.hud.find(h => h.id === "online:levelCard")).toMatchObject({ text: "Level 1 🪙 70%", world: "park", n: 1, pct: 70 });
+    for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slot:" + i), `slot ${i}`).toBeTruthy();
+    expect(d.buttons.find(b => b.id === "online:changeLevel").text).toBe("✏ Change level");
+    // Change level: back to step 1 with the owner's map, and the Room is told
+    await tap(page, "online:changeLevel");
+    await page.waitForFunction(() => window.__bb.online.step === "choosing" && window.__bb.buttonRects.some(r => r.id === "online:stop:1"));
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing"]);
+    expect(await idsOf(page)).toContain("online:invite");
+  });
+
+  test("AC 3: Start with nobody in the room asks first — Wait (Enter, A, Back) keeps the room, Play with bots starts; the card shows the code", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await buttonDrawn(page, "online:start");
+    const card = () => page.evaluate(() => { const el = document.getElementById("nobodyHere"); return el && { text: el.firstElementChild.firstElementChild.textContent, buttons: [...el.querySelectorAll("button")].map(b => b.textContent) }; });
+    await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    expect(await card()).toEqual({ text: "Nobody has joined yet. Wait for friends or play with bots? Code: K7QX2", buttons: ["Wait", "Play with bots"] });
+    expect(sentOf(mock, "start"), "the card is the answer: nothing started").toEqual([]);
+    await page.keyboard.press("Enter");                                           // the highlighted button is Wait
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    expect(await stepOf(page), "the room stays on step 2").toBe("waiting");
+    await tap(page, "online:start"); await page.waitForSelector("#nobodyHere");
+    await page.keyboard.press("Escape");                                          // Back (Escape, B) is Wait too
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    await tap(page, "online:start"); await page.waitForSelector("#nobodyHere");
+    await page.locator("#nobodyHere button", { hasText: "Wait" }).click();
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    expect(sentOf(mock, "start"), "three times Wait: still no start").toEqual([]);
+    await tap(page, "online:start"); await page.waitForSelector("#nobodyHere");
+    await page.locator("#nobodyHere button", { hasText: "Play with bots" }).click();
+    await expect.poll(() => sentOf(mock, "start")).toEqual([{ type: "start" }]);
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+  });
+
+  test("AC 3: a friend who joins while the card is open closes it; the owner stays on step 2 with the friend in a slot", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await buttonDrawn(page, "online:start");
+    await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    mock.set({ slots: [human(0, 0), human(5, 7), BOT, BOT, BOT] });
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    expect(await stepOf(page)).toBe("waiting");
+    const d = await screen(page);
+    expect(d.hud.find(h => h.id === "online:slot:1").text, "the friend is in his slot").toBe("Clever Hedgehog");
+    expect(d.hud.find(h => h.id === "online:slot:1").bot).toBe(false);
+    expect(sentOf(mock, "start")).toEqual([]);
+    // with a friend there Start goes straight on
+    await tap(page, "online:start");
+    await expect.poll(() => sentOf(mock, "start")).toEqual([{ type: "start" }]);
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+  });
+
+  test("AC 5: Back walks the steps — 2 → 1 → the question \"Leave the room?\" (Escape closes it: No); Enter on Yes leaves", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 0, owner: 0 });
+    await page.waitForFunction(() => window.__bb.online.state);
+    // a friend is in the room already: step 1's main button is Start, the faces are the way to step 2
+    await buttonDrawn(page, "online:faces");
+    await tap(page, "online:faces");
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await buttonDrawn(page, "online:changeLevel");
+    await page.keyboard.press("Escape");                                          // 2 → 1
+    await page.waitForFunction(() => window.__bb.online.step === "choosing");
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing"]);
+    expect(await page.evaluate(() => window.__bb.mode), "still in the room").toBe("online");
+    await page.keyboard.press("Escape");                                          // 1 → the question
+    await page.waitForSelector("#leaveRoom");
+    expect(await page.evaluate(() => window.__bb.online.status), "asked first: the room is not left yet").toBe("open");
+    await page.keyboard.press("Escape");                                          // … No
+    await expect(page.locator("#leaveRoom")).toHaveCount(0);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status])).toEqual(["online", "open"]);
+    await page.keyboard.press("Escape"); await page.waitForSelector("#leaveRoom");
+    await page.keyboard.press("Enter");                                           // the highlighted button is Yes
+    await expect.poll(() => sentOf(mock, "leave")).toEqual([{ type: "leave" }]);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status])).toEqual(["home", "idle"]);
+  });
+
+  test("AC 4: with friends in the room step 1's main button is Start (their faces beside it); with nobody left it is Invite friends → again", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), human(2, 2), BOT, BOT], slot: 0, owner: 0 });
+    await buttonDrawn(page, "online:start");
+    const d = await screen(page), ids = d.buttons.map(b => b.id);
+    expect(ids).toContain("online:start"); expect(ids).not.toContain("online:invite");
+    expect(d.buttons.find(b => b.id === "online:start").text).toBe("▶ Start");
+    expect(d.buttons.find(b => b.id === "online:faces").text, "two friends' faces").toBe("2");
+    expect(ids, "the map is there: this is step 1").toContain("online:stop:1");
+    expect(await online(page).then(o => o.friends)).toBe(2);
+    mock.set({ slots: [human(0, 0), human(5, 7), BOT, BOT, BOT] });
+    await expect.poll(async () => (await screen(page)).buttons.find(b => b.id === "online:faces")?.text).toBe("1");
+    mock.set({ slots: [human(0, 0), human(5, 7, undefined, { connected: false }), BOT, BOT, BOT] });   // a dropped kid (📶) is not here now
+    await buttonDrawn(page, "online:invite");
+    expect(await idsOf(page)).not.toContain("online:faces");
+    mock.set({ slots: [human(0, 0), BOT, BOT, BOT, BOT] });
+    expect(await idsOf(page)).toContain("online:invite");
+    mock.set({ slots: [human(0, 0), human(5, 7), BOT, BOT, BOT] });
+    await buttonDrawn(page, "online:start");
+    await tap(page, "online:start");
+    await expect.poll(() => sentOf(mock, "start")).toEqual([{ type: "start" }]);
+  });
+
+  test("AC 4: after a level the room is at step 1 again (a new round of the Room), whatever step the owner was on", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:faces");
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    mock.set({ slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], round: 1 });
+    await page.waitForFunction(() => window.__bb.online.step === "choosing");
+    await buttonDrawn(page, "online:start");
+    expect(await idsOf(page), "step 1 with a friend: Start directly").toContain("online:stop:1");
+  });
+
+  test("AC 6: a friend lands on the waiting screen — his slot, the others, the level's card, \"{owner} is choosing a level…\" and then \"Waiting for {owner} to start…\"; no Start, Lock, Remove, Change level or map", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), human(2, 2), BOT, BOT], slot: 1, owner: 0, world: "park", n: 5, share: 30 });
+    await buttonDrawn(page, "online:leave");
+    const wait = async () => (await screen(page)).hud.find(h => h.id === "online:wait").text;
+    const d = await screen(page), ids = d.buttons.map(b => b.id);
+    for (const id of ["online:start", "online:invite", "online:lock", "online:changeLevel", "online:remove:2", ...MAP_IDS, "online:stop:5"]) expect(ids, id).not.toContain(id);
+    for (const id of ["online:leave", "online:share", "online:name:dice"]) expect(ids, id).toContain(id);
+    expect(d.hud.filter(h => /^online:(stop|world):/.test(h.id)), "no map for a friend: the level's card replaces it").toEqual([]);
+    expect(d.hud.find(h => h.id === "online:title").text).toBe("Waiting for friends");
+    expect(d.hud.find(h => h.id === "online:code").text).toBe("K7QX2");
+    expect(d.hud.find(h => h.id === "online:slot:1").you, "his own slot").toBe(true);
+    expect(d.hud.find(h => h.id === "online:slot:0").owner).toBe(true);
+    expect(d.hud.find(h => h.id === "online:levelCard")).toMatchObject({ text: "Level 5 🪙 30%", world: "park", n: 5, pct: 30 });
+    expect(await wait(), "the owner is on step 1").toBe("Fast Penguin is choosing a level…");
+    mock.set({ step: "waiting" });
+    await expect.poll(wait).toBe("Waiting for Fast Penguin to start…");
+    // the card follows the owner's picks (the level, the share)
+    mock.set({ world: "field", n: 4, share: 70 });
+    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:levelCard")?.text).toBe("Level 4 🪙 70%");
+    expect((await screen(page)).hud.find(h => h.id === "online:levelCard").world).toBe("field");
+    mock.set({ step: "choosing" });
+    await expect.poll(wait).toBe("Fast Penguin is choosing a level…");
+    expect(sentOf(mock, "setStep"), "a friend never sends the owner's message").toEqual([]);
+  });
+
+  test("AC 6: a friend on a phone (667×375) — the same layout; his Back asks \"Leave the room?\"", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+    try {
+      await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 1, owner: 0 }, { query: "?phone=1" });
+      await buttonDrawn(page, "online:leave");
+      expect((await screen(page)).hud.find(h => h.id === "online:wait").text).toBe("Fast Penguin is choosing a level…");
+      await page.evaluate(() => window.__bb.goBack());
+      await page.waitForSelector("#leaveRoom");
+      expect(await page.evaluate(() => window.__bb.online.status)).toBe("open");
+    } finally { await context.close(); }
+  });
+
+  test("review: another step is another screen — the ring and the pad's focus are put back (B on step 2, then A presses Invite, not a level cell)", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await buttonDrawn(page, "online:changeLevel");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");        // the ring is on the third button of step 2
+    expect(await page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus !== null])).toEqual([true, true]);
+    await page.keyboard.press("Escape");                                         // B: back to step 1 — the ring is gone with the screen it was on
+    await page.waitForFunction(() => window.__bb.online.step === "choosing" && window.__bb.buttonRects.some(r => r.id === "online:invite"));
+    expect(await page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus])).toEqual([false, null]);
+    await page.keyboard.press("Enter");                                          // A: the step's main button
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing", "waiting"]);
+    expect(sentOf(mock, "setLevel"), "no level cell was pressed").toEqual([]);
+  });
+
+  test("review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await buttonDrawn(page, "online:invite");
+    mock.sockets[0].close();
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting");
+    const mark = mock.sent.length;
+    await tap(page, "online:invite");                                            // pressed while the socket is closed: it does nothing (the pill says why)
+    await tap(page, "online:share:plus");
+    await frames(page);
+    expect(await stepOf(page), "the owner stays on step 1").toBe("choosing");
+    expect(mock.sent.slice(mark).filter(m => m.type === "setStep" || m.type === "setShare"), "nothing was sent").toEqual([]);
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state, null, { timeout: 15000 });
+    await tap(page, "online:invite");                                            // the welcome is in: it works
+    await expect.poll(() => sentOf(mock, "setStep")).toEqual([{ type: "setStep", step: "waiting" }]);
+    // the Nobody card: a press lost to a drop keeps it open
+    await buttonDrawn(page, "online:start");
+    await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    mock.sockets[mock.sockets.length - 1].close();
+    await page.waitForFunction(() => window.__bb.online.status === "reconnecting");
+    await page.locator("#nobodyHere button").nth(1).click();
+    expect(await page.locator("#nobodyHere").count(), "the card stays: Play with bots was not sent").toBe(1);
+    expect(sentOf(mock, "start")).toEqual([]);
+    await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 15000 });
+    await page.locator("#nobodyHere button").nth(1).click();
+    await expect.poll(() => sentOf(mock, "start")).toEqual([{ type: "start" }]);
+  });
+
+  test("review: a Room that forgot the owner's step (restarted) is told it again after the reconnect", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite");
+    await expect.poll(() => sentOf(mock, "setStep").length).toBe(1);
+    mock.set({ step: "choosing" });                                              // (the Room restarted and says step 1 in its next state — the welcome's)
+    mock.sockets[mock.sockets.length - 1].close();
+    await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.state && window.__bb.online.state.step === "choosing" && window.__bb.online.attempts === 0, null, { timeout: 15000 });
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step), { timeout: 10000 }).toEqual(["waiting", "waiting"]);
+    expect(await stepOf(page)).toBe("waiting");
+  });
+
+  test("review: the lobby's Leave button asks too (owner and friend); a friend's Enter without the ring does nothing", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 1, owner: 0 });
+    await buttonDrawn(page, "online:leave");
+    expect((await screen(page)).buttons.filter(b => b.id === "online:leave").length).toBe(1);
+    await page.keyboard.press("Enter");                                          // a friend's waiting screen has no main button
+    await frames(page);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status, !!document.getElementById("leaveRoom")]), "Enter leaves nothing").toEqual(["online", "open", false]);
+    expect(sentOf(mock, "leave")).toEqual([]);
+    await tap(page, "online:leave");
+    await page.waitForSelector("#leaveRoom");
+    expect(await page.evaluate(() => window.__bb.online.status), "asked first").toBe("open");
+    await page.keyboard.press("Escape");                                         // No
+    await expect(page.locator("#leaveRoom")).toHaveCount(0);
+    await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom");
+    await page.locator("#leaveRoom button").first().click();                     // Yes
+    await expect.poll(() => sentOf(mock, "leave")).toEqual([{ type: "leave" }]);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.status])).toEqual(["home", "idle"]);
+  });
+
+  const enterAgain = async page => { await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "lobby"); };
+  test("review: a card about the room goes with the room — the \"Nobody has joined\" card and the question close when the room is left", async ({ page }) => {
+    await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await tap(page, "online:invite"); await tap(page, "online:start");
+    await page.waitForSelector("#nobodyHere");
+    await page.evaluate(() => { window.__bb.leaveOnline(); });                   // the room is gone (a lost connection, a Remove, the system): its card goes
+    await expect(page.locator("#nobodyHere")).toHaveCount(0);
+    await enterAgain(page);
+    await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom");
+    await page.evaluate(() => { window.__bb.leaveOnline(); });
+    await expect(page.locator("#leaveRoom")).toHaveCount(0);
+  });
+
+  test("review: a kid who becomes the owner (the crown passes) is on the step his friends were shown", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), human(5, 7), BOT, BOT, BOT], slot: 1, owner: 0, step: "waiting" });
+    await buttonDrawn(page, "online:leave");
+    expect((await screen(page)).buttons.map(b => b.id), "a friend so far").not.toContain("online:start");
+    mock.set({ owner: 1, slots: [BOT, human(5, 7), BOT, BOT, BOT], step: "waiting" });   // the owner left: the crown is his
+    await buttonDrawn(page, "online:changeLevel");
+    expect(await stepOf(page), "the step the room had").toBe("waiting");
+    expect((await screen(page)).buttons.map(b => b.id)).toEqual(expect.arrayContaining(["online:lock", "online:start", "online:changeLevel"]));
+    mock.set({ step: "choosing", owner: 1 });                                      // (the Room's word is not his: he is the owner now, the step is his)
+    await frames(page);
+    expect(await stepOf(page), "an owner's step is his own").toBe("waiting");
+    expect(sentOf(mock, "setStep"), "his step was told back to the Room only after a (re)welcome").toEqual([]);
+  });
+
+  test("review: a player's tag over his head on a phone is measured with its real rows (a two-word name stands taller)", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+    try {
+      await openGame(page, { query: "?phone=1" });
+      await page.evaluate(() => { window.__bb.startGame(1); });
+      await page.evaluate(() => { window.__bb.littles[0].onlineName = "Bot"; });
+      await frames(page);
+      const one = await page.evaluate(() => window.__bb.heroRect(0));
+      await page.evaluate(() => { window.__bb.littles[0].onlineName = "Sparkly Hippopotamus"; });
+      await frames(page);
+      const two = await page.evaluate(() => window.__bb.heroRect(0));
+      const lay = await page.evaluate(() => window.__bb.nameLayout("tag", "Sparkly Hippopotamus"));
+      expect(lay.rows.length).toBe(2);
+      expect(one.y - two.y, "the rect reaches one row higher").toBeGreaterThan(lay.sz * 0.9);
+    } finally { await context.close(); }
+  });
+
+  test("AC 8: the texts of the steps in the four languages", async () => {   // (no page: src/i18n.js is shared data, imported in Node)
+    const { I18N } = await import(require("url").pathToFileURL(path.join(ROOT, "src", "i18n.js")).href);
+    for (const lang of LANGS) {
+      const T = I18N[lang];
+      for (const k of ["stepChoose", "stepWait", "inviteFriends", "changeLevel", "tellFriend", "waitBtn", "playBots"]) expect(typeof T[k], `${lang}.${k}`).toBe("string");
+      expect(T.roomLine("K7QX2"), lang).toContain("K7QX2");
+      expect(T.nobodyAsk("K7QX2"), `${lang}: the card shows the code`).toContain("K7QX2");
+      expect(T.ownerChoosing("Fast Penguin"), lang).toContain("Fast Penguin");
+      expect(T.waitOwner("Fast Penguin"), lang).toContain("Fast Penguin");
+    }
+    expect(I18N.es.inviteFriends).toBe("Invitar amigos");
+    expect(I18N.es.tellFriend, "voseo").toMatch(/Decile/);
+    expect(I18N.pt.tellFriend, "você").toMatch(/Diga/);
+    expect(I18N.ru.ownerChoosing("Быстрый Пингвин")).toBe("Быстрый Пингвин выбирает уровень…");
+  });
+});
+
+// ---------- SPEC-063 AC 8a: two-word names fit; the name never covers the kid's picture ----------
+// A name is "adjective + animal" (or animal + adjective in Spanish and Portuguese), 16 × 16 of them. In a slot of the waiting screen, over a head in the level and in a toast it goes on two lines when it
+// does not fit on one (never cut with "…", never wider than its box), and is lowered only when a word is still too wide, never below the floor. The measures are the functions the drawing calls (__bb.nameLayout).
+for (const [label, ctxOpts] of [["640×360", PHONE_640], ["667×375", PHONE_CTX]]) {
+  test(`AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (${label})`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const context = await browser.newContext(ctxOpts), page = await context.newPage();
+    try {
+      await openGame(page, { query: "?phone=1", sim: true });                      // (a sim page: the measures draw nothing)
+      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });   // (the fonts of CI and iPhone are wider than ours)
+      for (const lang of LANGS) {
+        const bad = await page.evaluate(lang0 => {
+          const b = window.__bb, I = b.I18N[lang0], out = [], seen = { rows2: 0, shrunk: 0, n: 0 };
+          for (let a = 0; a < 16; a++) for (let n = 0; n < 16; n++) {
+            const name = I.onlineName(a, n);
+            const cases = [["slot", name], ["tag", name], ["bot", name], ["home", name], ["toast", I.shareChanged(name, 50)], ["toastWait", I.shareChanged(name, 50)], ["toastLevel", I.shareChanged(name, 50)], ["next", I.nextStarted(name)], ["wait", I.waitOwner(name)], ["wait", I.ownerChoosing(name)]];
+            for (const [kind, text] of cases) {
+              const r = b.nameLayout(kind, text);
+              seen.n++;
+              if (r.rows.length === 2) seen.rows2++;
+              if (r.sz < 15) seen.shrunk++;
+              const why = [];
+              if (!r.fit) why.push("does not fit");
+              if (r.sz < r.min - 0.01) why.push(`size ${r.sz} < floor ${r.min}`);
+              if (r.rows.length > 2) why.push(`${r.rows.length} rows`);
+              if (r.rows.join(" ") !== text) why.push(`rows say "${r.rows.join(" ")}"`);
+              if (r.box.w > r.box.maxW + 0.01) why.push(`wider than its box (${r.box.w} > ${r.box.maxW})`);
+              if (why.length) out.push(`${kind} "${text}": ${why.join(", ")}`);
+            }
+          }
+          return { out: out.slice(0, 12), count: out.length, seen };
+        }, lang);
+        expect(bad.out, `${lang} ${label}: ${bad.count} of ${bad.seen.n} do not fit`).toEqual([]);
+        expect(bad.seen.rows2, `${lang}: a long name does go on two lines`).toBeGreaterThan(0);
+      }
+    } finally { await context.close(); }
+  });
+}
+
+test("AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size", async ({ browser }) => {
+  const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+  try {
+    await openGame(page, { query: "?phone=1" });
+    const r = await page.evaluate(() => {
+      const b = window.__bb, I = b.I18N.en, long = b.nameLayout("slot", I.onlineName(10, 10)), bot = b.nameLayout("slot", "Bot"), fluffy = b.nameLayout("slot", I.onlineName(10, 8));
+      return { long: long.rows, longSz: long.sz, bot: bot.rows, fluffy: fluffy.rows, fluffySz: fluffy.sz, es: b.nameLayout("slot", b.I18N.es.onlineName(11, 12)).rows };
+    });
+    expect(r.long, "Fluffy Elephant: the adjective above the animal").toEqual(["Fluffy", "Elephant"]);
+    expect(r.long.join(" ")).toBe("Fluffy Elephant");
+    expect(r.bot).toEqual(["Bot"]);
+    expect(r.es, "Spanish words it animal-first: that is the order it is written in").toEqual(["Hipopótamo", "Afortunado"]);
+  } finally { await context.close(); }
+});
+
+// the five longest names of a language (by letters), a lobby of five humans drawn for a friend
+const longestNames = lang => page => page.evaluate(l => { const I = window.__bb.I18N[l], all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); }, lang);
+const overlapBox = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+const SLOT_VIEWS = [["640×360", PHONE_640, "?phone=1"], ["667×375", PHONE_CTX, "?phone=1"], ["1280×720", { viewport: { width: 1280, height: 720 } }, ""], ["1920×1080", { viewport: { width: 1920, height: 1080 } }, ""]];
+for (const [label, ctxOpts, query] of SLOT_VIEWS) {
+  test(`AC 8a: the five longest names of each language, drawn: the name's box never meets the figure's, nothing is cut or over a button (${label})`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    for (const lang of LANGS) {                                                   // (a context per language: the language is chosen at the start and kept in the browser's storage)
+      const context = await browser.newContext(ctxOpts), page = await context.newPage();
+      try {
+        const mock = await mockServer(page, { slots: [human(0, 0), human(0, 0), human(0, 0), human(0, 0), BOT], slot: 1, owner: 0 });
+        await setUrl(page, MOCK);
+        await openGame(page, { query, lang });
+        await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+        await tap(page, "home:online");
+        await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+        await waitView(page, "lobby");
+        const names = await longestNames(lang)(page);
+        mock.set({ slots: [...names.slice(0, 4).map(([a, b], i) => human(a, b, { hair: i, hat: i, jacket: i, pants: i })), BOT], owner: 0 });
+        const first = await page.evaluate(([a, b, l]) => window.__bb.I18N[l].onlineName(a, b), [...names[0], lang]);
+        await page.waitForFunction(n => window.__bb.hudRects.find(h => h.id === "online:slot:0")?.text === n, first, { timeout: 20000 }).catch(async e => { throw new Error(`${e.message}
+${JSON.stringify(await page.evaluate(([first, names]) => ({ want: first, names, st: window.__bb.online.state.slots.map(q => q.name), hud: window.__bb.hudRects.map(h => [h.id, h.text]) }), [first, names]))}`); });
+        const d = await screen(page), problems = [];
+        for (let i = 0; i < 5; i++) {
+          const name = d.hud.find(h => h.id === "online:slot:" + i), pic = d.hud.find(h => h.id === "online:slotpic:" + i);
+          if (!name || !pic) { problems.push(`slot ${i}: no name or picture rect`); continue; }
+          if (overlapBox(name, pic)) problems.push(`slot ${i}: the name's box meets the picture area`);
+          if (pic.fig && overlapBox(name, pic.fig)) problems.push(`slot ${i}: the name's box meets the figure`);
+          if (name.rows.length > 2 || name.rows.some(r => /…/.test(r))) problems.push(`slot ${i}: ${JSON.stringify(name.rows)}`);
+          if (name.rows.join(" ") !== name.text) problems.push(`slot ${i}: rows ${JSON.stringify(name.rows)} for "${name.text}"`);
+          for (const bt of d.buttons) if (overlapBox(name, bt)) problems.push(`slot ${i}: the name is over ${bt.id}`);
+          for (const h of d.hud) if (h.id !== name.id && overlapBox(name, h)) problems.push(`slot ${i}: the name is over ${h.id}`);
+        }
+        expect(problems, `${lang} ${label}`).toEqual([]);
+        expect(d.overflows, `${lang} ${label}: texts that do not fit`).toEqual([]);
+      } finally { await context.close(); }
+    }
+  });
+}
+
+// ---------- SPEC-063 AC 8b: the real heroes in the slots ----------
+const LOOKS5 = [{ hair: 0, hat: 0, jacket: 0, pants: 0 }, { hair: 1, hat: 1, jacket: 1, pants: 1 }, { hair: 2, hat: 2, jacket: 2, pants: 2 }, { hair: 3, hat: 3, jacket: 3, pants: 3 }, { hair: 4, hat: 4, jacket: 4, pants: 4 }];
+const lookKey = l => `L${l.hair}|${l.hat}|${l.jacket}|${l.pants}`;
+const five = (looks = LOOKS5) => looks.map((l, i) => human(i, i + 1, l));
+const pictures = page => page.evaluate(() => window.__bb.slotPictures);
+test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
+  test("five kids, five looks: each slot draws a picture whose key is that kid's look; a bot stays the grey flat figure; the flat figure stands in until the picture is in", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0, LOOKS5[0]), BOT, BOT, BOT, BOT], slot: 1, owner: 0 });
+    await buttonDrawn(page, "online:leave");
+    const first = await screen(page);
+    expect(first.hud.find(h => h.id === "online:slotpic:1").hero, "a bot: no hero, the grey flat figure").toBe(false);
+    mock.set({ slots: [...five(), ].slice(0, 5) });
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 5 && window.__bb.slotPictures.every(p => p.ready), null, { timeout: 30000 });
+    const pics = await pictures(page);
+    expect(pics.map(p => p.key).sort()).toEqual(LOOKS5.map(lookKey).sort());
+    LOOKS5.forEach((l, i) => expect(pics.find(p => p.i === i).key, `slot ${i}`).toBe(lookKey(l)));
+    expect(pics.every(p => p.renders === 1 && p.h <= 256 && p.w > 0), "each rendered once, at most 256 px tall").toBe(true);
+    const d = await screen(page);
+    for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slotpic:" + i).hero, `slot ${i} draws its picture`).toBe(true);
+    // a slot that becomes a bot lets its picture go
+    mock.set({ slots: [...five().slice(0, 3), BOT, BOT] });
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 3);
+    expect((await screen(page)).hud.find(h => h.id === "online:slotpic:3").hero).toBe(false);
+  });
+
+  test("a look change re-renders only that slot; the same look sent again renders nothing", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: five(), slot: 1, owner: 0 });
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 5 && window.__bb.slotPictures.every(p => p.ready), null, { timeout: 30000 });
+    const before = await pictures(page), total = await page.evaluate(() => window.__bb.heroRenders);
+    mock.set({ slots: five() });                                                  // the Room says the same again
+    await frames(page); await frames(page);
+    expect(await page.evaluate(() => window.__bb.heroRenders), "nothing changed: nothing rendered").toBe(total);
+    const next = { hair: 5, hat: 6, jacket: 7, pants: 8 };
+    mock.set({ slots: five([LOOKS5[0], LOOKS5[1], next, LOOKS5[3], LOOKS5[4]]) });
+    await page.waitForFunction(k => window.__bb.slotPictures.find(p => p.i === 2).key === k, lookKey(next), { timeout: 20000 });
+    const after = await pictures(page);
+    expect(after.find(p => p.i === 2).renders, "slot 2 was rendered again").toBe(before.find(p => p.i === 2).renders + 1);
+    for (const i of [0, 1, 3, 4]) expect(after.find(p => p.i === i), `slot ${i} untouched`).toEqual(before.find(p => p.i === i));
+    expect(await page.evaluate(() => window.__bb.heroRenders)).toBe(total + 1);
+  });
+
+  test("leaving the room frees the pictures", async ({ page }) => {
+    const texturesNow = pg => pg.evaluate(() => window.__bb.perf().memory.textures);
+    await mockServer(page, { slots: five(), slot: 1, owner: 0 });
+    await setUrl(page, MOCK);
+    await openGame(page);
+    const before = await texturesNow(page);
+    await tap(page, "home:online");
+    await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+    await waitView(page, "lobby");
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 5, null, { timeout: 30000 });
+    const inLobby = await texturesNow(page);
+    expect(await page.evaluate(() => window.__bb.perf().caches.slotPics)).toBe(5);
+    await leaveYes(page);
+    await page.waitForFunction(() => window.__bb.mode === "home");
+    expect(await pictures(page)).toEqual([]);
+    expect(await page.evaluate(() => window.__bb.perf().caches.slotPics)).toBe(0);
+    // the render target the pictures were drawn through is let go too: the renderer holds one texture less than in the lobby, and no more than before it (the cached models' own are the preview cache's)
+    const after = await texturesNow(page);
+    expect(after, "the render target's texture is gone").toBeLessThan(inLobby);
+    expect(after, "nothing the lobby made is left but the preview cache's models").toBeLessThanOrEqual(before + 1);
+  });
+
+  test("the lobby with five looks holds its memory: five pictures, the preview cache stays under its cap, the renderer's geometries and textures do not grow with the changes", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: five(), slot: 1, owner: 0 });
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 5 && window.__bb.slotPictures.every(p => p.ready), null, { timeout: 30000 });
+    const mem = () => page.evaluate(() => { const p = window.__bb.perf(); return { slotPics: p.caches.slotPics, previews: p.caches.previews, geometries: p.memory.geometries, textures: p.memory.textures, programs: p.programs }; });
+    const base = await mem();
+    expect(base.slotPics).toBe(5);
+    expect(base.previews, "the models of the looks, in the preview cache").toBe(5);
+    const round = async r => {
+      const looks = LOOKS5.map((l, i) => ({ hair: (l.hair + r + 1) % 8, hat: (l.hat + r * 2 + 1) % 12, jacket: (l.jacket + r * 3 + 1) % 15, pants: (l.pants + r + i) % 10 }));
+      mock.set({ slots: five(looks) });
+      await page.waitForFunction(ks => window.__bb.slotPictures.length === 5 && ks.every((k, i) => window.__bb.slotPictures.find(p => p.i === i).key === k), looks.map(lookKey), { timeout: 30000 });
+    };
+    await round(0);
+    const one = await mem(), perModel = (one.geometries - base.geometries) / (one.previews - base.previews);   // what a cached model costs the renderer
+    let peak = one;
+    for (let r = 1; r < 9; r++) { await round(r); const m = await mem(); if (m.geometries > peak.geometries) peak = m; expect(m.slotPics).toBe(5); expect(m.previews, "the cap of 24 models holds").toBeLessThanOrEqual(25); }   // 9 × 5 new looks: more than the cache holds, so it is emptied and filled again
+    const end = await mem();
+    expect(end.geometries, "geometries stay within what the cap of 24 cached models costs").toBeLessThanOrEqual(base.geometries + (25 - base.previews) * perModel * 1.1);
+    expect(end.textures, "textures: no growth with the looks").toBeLessThanOrEqual(peak.textures + 2);
+    expect(end.programs, "no new shaders").toBeLessThanOrEqual(base.programs + 1);
+  });
+
+  test("at 640×360 nothing overlaps the name band: the names, the pictures, the ✕ and the other rows are apart", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_640), page = await context.newPage();
+    try {
+      await enterRoom(page, { slots: five(), slot: 0, owner: 0 }, { query: "?phone=1" });
+      await tap(page, "online:faces");
+      await buttonDrawn(page, "online:remove:1");
+      await page.waitForFunction(() => window.__bb.slotPictures.length === 5, null, { timeout: 30000 });
+      await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+      const d = await screen(page), problems = [];
+      for (let i = 0; i < 5; i++) {
+        const name = d.hud.find(h => h.id === "online:slot:" + i), pic = d.hud.find(h => h.id === "online:slotpic:" + i);
+        if (overlapBox(name, pic)) problems.push(`slot ${i}: the name meets the picture`);
+        for (const b of d.buttons) if (overlapBox(name, b)) problems.push(`slot ${i}: the name is over ${b.id}`);
+        for (const b of d.buttons) if (overlapBox(pic, b)) problems.push(`slot ${i}: the picture area is under ${b.id}`);
+        for (const h of d.hud) if (h.id !== name.id && h.id !== pic.id && (overlapBox(name, h) || overlapBox(pic, h))) problems.push(`slot ${i}: ${h.id} is on it`);
+      }
+      expect(problems).toEqual([]);
+      expect(d.overflows).toEqual([]);
+    } finally { await context.close(); }
   });
 });
 
@@ -803,7 +1414,7 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
   const slots = names.map(([a, b], i) => human(a, b, { hair: i, hat: i + 1, jacket: i, pants: i }, i === 4 ? { connected: false } : {}));
   const wd = (open, reason, unlocked, won, stars) => ({ open, reason, unlocked, won, stars });
   const map = { park: wd(true, "start", 20, 2 ** 20 - 1, "3".repeat(20)), field: wd(true, "previous", 7, 0b111111, "321321"), city: wd(false, "locked", 1, 0, ""), school: wd(false, "purchase", 1, 0, ""), beach: wd(false, "locked", 1, 0, ""), winter: wd(false, "locked", 1, 0, "") };
-  await mockServer(page, { slots, slot: guest ? 1 : 0, owner: 0, world: "field", n: 7, locked: true, share: 100, map });
+  await mockServer(page, { slots, slot: guest ? 1 : 0, owner: 0, world: "field", n: 7, locked: true, share: 100, step: guest ? "waiting" : "choosing", map });
   await page.evaluate(() => { const b = window.__bb; Object.assign(b.progress.worlds.park, { unlocked: 20, won: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true])) }); });
   await page.evaluate(([a, c]) => window.__bb.setOnlineName(a, c), names[guest ? 1 : 0]);
   await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
@@ -811,8 +1422,11 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
   await waitView(page, "lobby");
   const measure = async page2 => { await frames(page2); return page2.evaluate(() => ({ buttons: window.__bb.buttonRects.filter(b => String(b.id).startsWith("online:")), hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, sizes: window.__bb.textSizes, floors: window.__bb.textFloors, ui: window.__bb.uiSize, scale: window.__bb.uiSize.scale })); };
-  for (const tab of ["map", "friends"]) {
-    if (tab === "friends") { await tap(page, "online:tab:friends"); await page.waitForFunction(() => window.__bb.online.tab === "friends" && window.__bb.buttonRects.some(r => r.id === "online:name:dice")); }
+  const I = await page.evaluate(([a, c]) => { const q = window.__bb.I18N[window.__bb.lang], nm0 = q.onlineName(a, c); return { stepWait: q.stepWait, stepChoose: q.stepChoose, rLevel: q.rLevel, unlockRoom: q.unlockRoom, tellFriend: q.tellFriend, startLevel: q.startLevel, roomLine: q.roomLine("K7QX2"), hostMap: q.hostMap(nm0), waitOwner: q.waitOwner(nm0) }; }, names[0]);
+  // the owner has two screens (step 1: the host's map; step 2, through the friends' faces: the waiting screen), a friend one (the waiting screen)
+  for (const view of guest ? ["wait"] : ["choose", "wait"]) {
+    if (!guest && view === "wait") { await tap(page, "online:faces"); await page.waitForFunction(() => window.__bb.online.step === "waiting"); }
+    if (view === "wait") await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:name:dice") && window.__bb.slotPictures.length > 0);
     else await page.waitForFunction(() => window.__bb.online.map);
     const d = await measure(page);
     const s = d.ui.scale, overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
@@ -827,34 +1441,50 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
     d.buttons.forEach((a, i) => d.buttons.slice(i + 1).forEach(b => { if (overlaps(a, b, 8 / s - 0.05)) out.push(`${a.id} and ${b.id} closer than 8 CSS px`); }));
     d.hud.forEach((a, i) => { if (!inside(a)) out.push(`${a.id} outside`); if (/…/.test(a.text || "") && a.id !== "online:wait") out.push(`${a.id} cut "${a.text}"`); d.hud.slice(i + 1).forEach(b => { if (overlaps(a, b)) out.push(`${a.id} on ${b.id}`); }); });
     for (const [cat, px] of phone ? Object.entries(d.sizes) : []) if (px * s < textFloor(d.floors, cat) - 0.05) out.push(`smallest ${cat} text ${px * s} CSS px`);
-    expect(out, `${lang} ${tab}${guest ? " (guest)" : ""}: the lobby`).toEqual([]);
-    expect(d.overflows, `${lang} ${tab}: texts that do not fit`).toEqual([]);
+    expect(out, `${lang} ${view}${guest ? " (guest)" : ""}: the lobby`).toEqual([]);
+    expect(d.overflows, `${lang} ${view}: texts that do not fit`).toEqual([]);
     const ids = new Set([...d.buttons.map(b => b.id), ...d.hud.map(h => h.id)]);
-    if (tab === "friends") {
-      for (let i = 0; i < 5; i++) expect(d.hud.find(h => h.id === "online:slot:" + i), `slot ${i}`).toBeTruthy();
+    if (view === "wait") {
+      for (let i = 0; i < 5; i++) {
+        const name = d.hud.find(h => h.id === "online:slot:" + i), pic = d.hud.find(h => h.id === "online:slotpic:" + i);
+        expect(name, `slot ${i}`).toBeTruthy();
+        expect(overlaps(name, pic), `slot ${i}: the name is not over the picture`).toBe(false);
+        expect(name.rows.join(" "), `slot ${i}: the whole name`).toBe(name.text);
+      }
       expect(d.hud.find(h => h.id === "online:slot:4").away, "the 📶 slot").toBe(true);
+      expect(d.hud.find(h => h.id === "online:title").text).toBe(I.stepWait);
+      expect(d.hud.find(h => h.id === "online:code").text).toBe("K7QX2");
+      expect(d.hud.find(h => h.id === "online:levelCard").text).toBe(`${I.rLevel} 7 🪙 100%`);
+      if (guest) expect(d.hud.find(h => h.id === "online:wait")?.text.replace(/\s+/g, " "), "the line about the owner, whole").toBe((I.waitOwner + "  🔒").replace(/\s+/g, " "));
+      else {
+        expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + I.unlockRoom);   // the room is locked: the button says what it will do
+        expect(d.hud.find(h => h.id === "online:hint").text.replace(/\s+/g, " ")).toBe(I.tellFriend);
+        for (const id of ["online:changeLevel", "online:start", "online:remove:1"]) expect(ids.has(id), id).toBe(true);
+      }
     } else {
       for (let n = 1; n <= 20; n++) expect(ids.has("online:stop:" + n), `level ${n}`).toBe(true);
       for (const w of ["park", "field", "city", "school", "beach", "winter"]) expect(ids.has("online:world:" + w), w).toBe(true);
-      const title = d.hud.find(h => h.id === "online:hostMap").text, I = await page.evaluate(() => window.__bb.I18N[window.__bb.lang]);
-      expect(title).toBe(await page.evaluate(([nm]) => window.__bb.I18N[window.__bb.lang].hostMap(nm), [await page.evaluate(([a, c]) => window.__bb.I18N[window.__bb.lang].onlineName(a, c), names[0])]));
-      expect(typeof I.shareLabel).toBe("string");
-      const shown = (d.hud.find(h => h.id === (guest ? "online:shareInfo" : "online:sharePct")) || {}).text;
-      expect(shown, "the share line").toContain("100");
-      expect(d.buttons.some(b => /^online:(stop|world):/.test(b.id)), "the map's buttons are the owner's").toBe(!guest);
+      expect(d.hud.find(h => h.id === "online:title").text).toBe(I.stepChoose);
+      expect(d.hud.find(h => h.id === "online:codeSmall").text).toBe(I.roomLine);
+      expect(d.hud.find(h => h.id === "online:hostMap").text).toBe(I.hostMap);
+      expect(d.hud.find(h => h.id === "online:sharePct").text, "the share line").toContain("100");
+      expect(d.buttons.find(b => b.id === "online:start").text, "friends are here: Start").toBe("▶ " + I.startLevel);
+      expect(ids.has("online:faces"), "the friends' faces").toBe(true);
     }
   }
-  // the bottom row: the lock button says what it will do (the room is locked: Unlock); a guest has the wait line
-  const lockText = await page.evaluate(() => window.__bb.I18N[window.__bb.lang].unlockRoom);
-  const last = await measure(page);
-  if (guest) expect(last.hud.find(h => h.id === "online:wait")?.text.replace(/\s+/g, " "), "the wait line, whole (the sentence itself ends with …)").toBe(await page.evaluate(([a, c]) => { const I = window.__bb.I18N[window.__bb.lang]; return (I.waitOwner(I.onlineName(a, c)) + "  🔒").replace(/\s+/g, " "); }, names[0]));
-  else expect(last.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + lockText);
 }
 test.describe("the lobby on a phone, 667×375", () => {
   test.use(PHONE_CTX);
   for (const lang of LANGS) {
-    test(`everything fits, in ${lang}: the five longest names, the host's map and the owner's controls (667)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true); });
-    test(`everything fits for a guest, in ${lang}: the map read-only and the share line (667)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true, { guest: true }); });
+    test(`everything fits, in ${lang}: the five longest names, step 1's map and step 2's waiting screen of the owner (667)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true); });
+    test(`everything fits for a friend, in ${lang}: the waiting screen with the level's card (667)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true, { guest: true }); });
+  }
+});
+test.describe("the lobby on the smallest phone, 640×360", () => {
+  test.use(PHONE_640);
+  for (const lang of ["en", "es", "ru", "pt"]) {
+    test(`everything fits, in ${lang}: the owner's two steps (640)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true); });
+    test(`everything fits for a friend, in ${lang} (640)`, async ({ page }) => { test.setTimeout(90_000); await fitLobby(page, lang, true, { guest: true }); });
   }
 });
 test.describe("the lobby on a computer, 960×640", () => {
@@ -1083,12 +1713,12 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.ledger().map(e => [e.reason, e.amount])), "the host's ledger: the level's coins he keeps and his hugs; 'To friends' is on the screen only").toEqual([["onlineLevel", 20], ["hugs", 2]]);
       expect(await page.evaluate(() => window.__bb.progress.worlds.park.unlocked), "his next level").toBe(2);
       expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + I.back]);
-      // Enter goes back to the map of the room: the lobby on its Map page, the level the win opened chosen
+      // Enter goes back to the room: step 1 with the map, the level the win opened chosen
       await page.keyboard.press("Enter");
       await waitView(page, "lobby");
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
       await page.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2);
-      expect(await online(page).then(o => [o.tab, o.map.stops.filter(q => q.chosen).map(q => q.n)])).toEqual(["map", [2]]);
+      expect(await online(page).then(o => [o.step, o.map.stops.filter(q => q.chosen).map(q => q.n)])).toEqual(["choosing", [2]]);
     });
     test(`a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -1310,7 +1940,8 @@ test.describe("the online coin rain on a phone, 667×375", () => {
     const a = await at(0.4, [0, 4, 0, 0, 0]);
     expect(a.phase).toBe("rain");
     expect(a.inside, "Dad is inside").toBe(true);
-    expect(a.hud.rect, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+    expect(a.hud.banner, "the banner").toMatchObject({ kind: "banner", text: "Coin rain!" });
+    expect(a.hud.rect, "the countdown shows 5 from the start").toMatchObject({ kind: "count", text: "5" });
     expect(a.hud.plate.text, "this kid's own count (slot 2): 4").toBe("🪙 4");
     expect(a.hud.meshes, "the coins of the snapshot are drawn").toBe(20);
     expect(a.rain.count).toBe(20);
@@ -1717,7 +2348,10 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(oa.code).toMatch(ALPHABET);
       expect([oa.slot, oa.state.owner, oa.state.slots[0].kind]).toEqual([0, 0, "human"]);
       expect(frames_.join("")).not.toContain("Tito");
-      // B joins by typing the code in the overlay
+      // A is on step 1 (no Start with nobody there): Invite friends → shows the code, then B joins by typing it
+      expect((await screen(a)).buttons.map(q => q.id)).not.toContain("online:start");
+      await tap(a, "online:invite");
+      await a.waitForFunction(() => window.__bb.online.state.step === "waiting", null, { timeout: 15000 });   // (the Room has the owner's step)
       await tap(b, "home:online"); await frames(b);
       await click(b, "online:join");
       await b.waitForSelector("input.name-input");
@@ -1725,8 +2359,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await b.keyboard.press("Enter");
       await waitView(b, "lobby");
       expect(await online(b).then(o => [o.code, o.slot])).toEqual([oa.code, 1]);
-      // both see both kids, each in his own language (the Friends page of the lobby)
-      await tap(a, "online:tab:friends"); await tap(b, "online:tab:friends");
+      // both see both kids, each in his own language (A is on step 2, B has the waiting screen)
       await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human" && window.__bb.online.state.slots[1].name, null, { timeout: 15000 });
       await b.waitForFunction(() => window.__bb.online.state.slots[0].name, null, { timeout: 15000 });
       const texts = async (p, i) => (await screen(p)).hud.find(h => h.id === "online:slot:" + i).text;
@@ -1736,12 +2369,21 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(await texts(b, 1), "… and in Spanish").toBe("Oso Feliz");
       // the owner's controls are visible to the owner only
       const ia = (await screen(a)).buttons.map(q => q.id), ib = (await screen(b)).buttons.map(q => q.id);
-      for (const id of ["online:start", "online:lock", "online:remove:1"]) { expect(ia, `owner ${id}`).toContain(id); expect(ib, `guest ${id}`).not.toContain(id); }
-      await tap(a, "online:tab:map"); await tap(b, "online:tab:map");   // the Map page: the owner's chips and levels are buttons, the guest only sees them
-      await a.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 }); await b.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 });
+      for (const id of ["online:start", "online:lock", "online:remove:1", "online:changeLevel"]) { expect(ia, `owner ${id}`).toContain(id); expect(ib, `guest ${id}`).not.toContain(id); }
+      // B: the level's card and "Waiting for … to start…" (the Room told him the owner's step: waiting)
+      expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Esperando que Pingüino Rápido empiece…");
+      expect((await screen(b)).hud.find(h => h.id === "online:levelCard").text).toMatch(/^Nivel 1 /);
+      // A: Change level → step 1 (the map; a friend is in, so Start); B is told "… está eligiendo un nivel…"
+      await tap(a, "online:changeLevel");
+      await a.waitForFunction(() => window.__bb.online.map, null, { timeout: 15000 });
+      await b.waitForFunction(() => window.__bb.online.state.step === "choosing", null, { timeout: 15000 });
       const ma = (await screen(a)).buttons.map(q => q.id), mb = (await screen(b)).buttons.map(q => q.id);
-      for (const id of ["online:world:park", "online:stop:1", "online:share:plus"]) { expect(ma, `owner ${id}`).toContain(id); expect(mb, `guest ${id}`).not.toContain(id); }
-      await tap(a, "online:tab:friends"); await tap(b, "online:tab:friends");
+      for (const id of ["online:world:park", "online:stop:1", "online:share:plus", "online:start"]) { expect(ma, `owner ${id}`).toContain(id); expect(mb, `guest ${id}`).not.toContain(id); }
+      expect(ma, "a friend is in the room: Start, not Invite").not.toContain("online:invite");
+      expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Pingüino Rápido está eligiendo un nivel…");
+      await tap(a, "online:faces");                                                   // back to step 2: the friend sees "waiting" again
+      await b.waitForFunction(() => window.__bb.online.state.step === "waiting", null, { timeout: 15000 });
+      await buttonDrawn(a, "online:lock");
       expect((await screen(b)).hud.find(h => h.id === "online:wait").text).toBe("Esperando que Pingüino Rápido empiece…");
       // Lock reaches the guest's roomState
       await tap(a, "online:lock");
@@ -1797,7 +2439,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await b.evaluate(c => window.__bb.joinOnline(c), code);
       await waitView(b, "lobby");
       await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human", null, { timeout: 20000 });
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       for (const p of [a, b]) {
         const g = await p.evaluate(() => ({ world: window.__bb.world, level: window.__bb.level, kids: window.__bb.littles.length }));
@@ -1860,7 +2502,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await tap(a, "home:online"); await frames(a);
       await click(a, "online:create");
       await waitView(a, "lobby");
-      await tap(a, "online:start");
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       // the Room's own doing — a Dad push, a bot walking into the kid, a boots item changing his speed — is a correction the client cannot predict, by design: this measures the prediction, so the world is calmed
       // (test hook _calm: no items, the other kids at rest, Dad stunned). 10 s of walking, a short walk in each direction, over and over
@@ -1921,7 +2563,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
         expect(new Set(text).size, `${lang}: three distinct names ${text}`).toBe(3);
       }
       // A starts; everyone plays
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       for (const [p, i] of [[a, 0], [b, 1], [c, 2]]) {
         const g = await p.evaluate(() => ({ kinds: window.__bb.littles.map(l => l.kind), names: window.__bb.littles.map(l => window.__bb.nameOf(l)), lang: window.__bb.lang }));
@@ -1973,25 +2615,24 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       for (const p of [b, c]) { await tap(p, "home:online"); await p.evaluate(k => window.__bb.joinOnline(k), code); await waitView(p, "lobby"); }
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.online.state.slots.slice(0, 3).every(s => s.kind === "human" && s.name), null, { timeout: 30000 });
       expect(await online(a).then(o => o.state.share), "the creator's saved share went with the room").toBe(30);
-      // the guests read the host's share on his map, in their own languages
+      // the guests read the host's share on the level's card, in their own languages
       const names = await Promise.all([b, c].map(p => p.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineName(0, 0))));
-      expect(await hudText(b, "online:shareInfo")).toBe(`${names[0]} comparte el 30% de las monedas del nivel`);
-      expect(await hudText(c, "online:shareInfo")).toBe(`${names[1]} делится 30% монеток уровня`);
-      expect(await hudText(b, "online:hostMap")).toBe(`Mapa de ${names[0]}`);
+      expect(await hudText(b, "online:levelCard")).toBe("Nivel 1 🪙 30%");
+      expect(await hudText(c, "online:levelCard")).toBe("Уровень 1 🪙 30%");
+      expect(await hudText(a, "online:hostMap"), "the host's own map is titled with his name").toBe(`Fast Penguin's map`.replace("Fast Penguin", await a.evaluate(() => window.__bb.I18N[window.__bb.lang].onlineName(...Object.values(window.__bb.onlineName)))));
       // the host raises it to 40: everybody gets the toast with his name, then the new line
       await tap(a, "online:share:plus");
       expect(await hudText(b, "online:toast")).toBe(`${names[0]} ahora comparte el 40%`);
       expect(await hudText(c, "online:toast")).toBe(`Теперь ${names[1]} делится 40%`);
-      await expect.poll(() => hudText(b, "online:shareInfo")).toBe(`${names[0]} comparte el 40% de las monedas del nivel`);
+      await expect.poll(() => hudText(b, "online:levelCard")).toBe("Nivel 1 🪙 40%");
       expect(await a.evaluate(() => window.__bb.onlineShare), "saved as online.share").toBe(40);
       expect(await hudText(a, "online:sharePct")).toBe("Coins for friends: 40 %");
-      // the map everybody plays on is the host's: level 1 of the Park chosen, level 2 shut
-      for (const p of [a, b, c]) {
-        const m = await p.evaluate(() => window.__bb.online.map);
-        expect([m.world, m.n, m.stops.filter(q => !q.locked).map(q => q.n)], "the Park, level 1, the only open level").toEqual(["park", 1, [1]]);
-      }
+      // the map the room plays on is the host's (his screen draws it; the friends see the level's card): level 1 of the Park chosen, level 2 shut
+      const m1 = await a.evaluate(() => window.__bb.online.map);
+      expect([m1.world, m1.n, m1.stops.filter(q => !q.locked).map(q => q.n)], "the Park, level 1, the only open level").toEqual(["park", 1, [1]]);
+      for (const p of [b, c]) expect(await p.evaluate(() => [window.__bb.online.state.world, window.__bb.online.state.n, window.__bb.online.map]), "a friend's room state names the level; he draws no map").toEqual(["park", 1, null]);
       // start and win with the Room's test hook: the host did 2 hugs, B 1, C 3
-      await tap(a, "online:start");
+      await startFromLobby(a);
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       await a.evaluate(() => window.__bb.sendOnline({ type: "_win", hugs: [2, 1, 3], stars: [0, 0, 0] }));
       for (const p of [a, b, c]) await p.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 90000 });
@@ -2019,14 +2660,18 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([after[2].park, after[2].last], "C's save: nothing of the world changed").toEqual([before[2].park, before[2].last]);
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the host's save is written").toBe(2);
       expect((await storedSave(a)).online.share, "and so is his share").toBe(40);
-      // Back to map: everybody lands on the host's map with the opened level (2) highlighted and open
+      // Back to map: the host is at step 1 with his map, the opened level (2) highlighted and open — and, with his friends still in the room, Start directly (AC 4); the friends' cards say Level 2
       for (const p of [a, b, c]) await p.keyboard.press("Enter");
       for (const p of [a, b, c]) await waitView(p, "lobby", 30000);
-      for (const p of [a, b, c]) {
-        await p.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
-        const o = await online(p), m = o.map;
-        expect([o.tab, m.stops.filter(q => q.chosen).map(q => q.n), m.stops[1].locked, m.stops[2].locked], "the opened level is chosen and open, the next one is shut").toEqual(["map", [2], false, true]);
-        expect(m.stops[0].stars, "level 1's stars are on the map").toBeGreaterThanOrEqual(1);
+      await a.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
+      const oa2 = await online(a), m = oa2.map;
+      expect([oa2.step, m.stops.filter(q => q.chosen).map(q => q.n), m.stops[1].locked, m.stops[2].locked], "the opened level is chosen and open, the next one is shut").toEqual(["choosing", [2], false, true]);
+      expect(m.stops[0].stars, "level 1's stars are on the map").toBeGreaterThanOrEqual(1);
+      await buttonDrawn(a, "online:start");
+      expect((await screen(a)).buttons.map(q => q.id), "friends are in the room: Start, no Invite").not.toContain("online:invite");
+      for (const p of [b, c]) {
+        await p.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "online:levelCard" && /2/.test(h.text)) && window.__bb.online.state.n === 2, null, { timeout: 30000 });
+        expect((await screen(p)).hud.find(h => h.id === "online:wait").text, "the friend is told the owner is choosing the next level").toMatch(/choosing a level|eligiendo|выбирает/);
       }
       for (const e of errs) expect(e).toEqual([]);
     } finally { await Promise.all(ctxs.map(x => x.close())); }
@@ -2060,7 +2705,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect([after.state.owner, after.state.phase, after.state.slots[0].kind, after.state.slots[0].connected]).toEqual([0, "lobby", "human", true]);
       expect(await online(a).then(o => o.view)).toBe("lobby");
       // (2) mid-level
-      await tap(a, "online:start");
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       const restartedAgain = server.restart();
       await a.waitForFunction(() => window.__bb.online.status === "reconnecting", null, { timeout: 30000 });
@@ -2071,7 +2716,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await waitView(a, "lobby", 60000);
       expect(await a.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.online.slot, window.__bb.online.error])).toEqual(["online", false, 0, null]);
       // and the room works: a new level starts
-      await tap(a, "online:start");
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 120000 });
       expect(errors.filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), "no error but the browser's own note of the reconnect attempts that the dead server refused").toEqual([]);
     } finally { await ctx.close(); }
@@ -2117,7 +2762,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       await waitView(b, "lobby");
       await a.waitForFunction(() => window.__bb.online.state.slots[1].kind === "human", null, { timeout: 20000 });
       const before = await (await fetch(`${server.http}/metrics`)).json();
-      await tap(a, "online:start");
+      await startFromLobby(a);
       await a.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 90000 });
       await waitView(b, "error", 90000);
       expect(await online(b).then(o => [o.error, o.play.active]), "the friend is told to update and never drew the level").toEqual(["updateRequired", false]);

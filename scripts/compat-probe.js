@@ -7,7 +7,8 @@
 //   levels      the static map of every level of every world (main and bonus, 1…20): core/compat.js levelSignature, with the level's type and its world trick
 //   movement    movePlayer on a fixed input script, in an open layout and against a wall and a tree, for each speed-changing upgrade and gear: positions to a tenth
 //   snapshot    encodeSnapshot / encodeTrick of a fixed state with every field set, and the list of fields each decoder reads
-//   vocabulary  item kinds, trick kinds, the effect events the core can emit (sfx names, pop keys, burst and hint kinds…), the economy events, and the I18N key paths a pop names (keys, never texts)
+//   vocabulary  item kinds, trick kinds, the effect events the core can emit (sfx names, pop keys, burst and hint kinds…), the economy events, and the I18N key paths a pop names (keys, never texts);
+//               the data fields of the shared pickup effects (`pk`) and the client messages of online/src/protocol.js (types, owner-only, the fields of hello and ping)
 //   protocol    CFG.ONLINE.PROTOCOL
 // NOT in it: texts, prices, rewards, the Big One's and the bots' decisions, the timings only the Room uses. When unsure whether something is shared, it is in; the per-level check (levelSignature in
 // the roomState) catches what the probe misses, but only after a kid has entered a level.
@@ -84,7 +85,7 @@ function fixedGame(core) {
       walk: 3.14 + i, downTimer: 2.5 + i, rescue: 0.4 + i / 100, dizzy: 1.5 + i, hugAnim: 0.3 + i / 100, invuln: 1, kisses: 2 + i, kits: 1 + i, gloveCharges: 3 + i, restTimer: 4.5 + i, dangerT: 0.7 + i / 100, kissCd: 0.2 + i / 100, helped: true });
     Object.assign(l.fx, { boots: 1.5 + i, cloak: 2.5 + i, shield: 3.5 + i });
   });
-  Object.assign(g.big, { x: 300.04, y: 310.06, dir: -1.23, hp: 7, maxHp: 9, state: "chase", moving: true, walk: 5.5, stun: 1.2, slip: 0.8, slipKind: "football", blush: 1.1, kind: true, flash: 0.6, inside: true });
+  Object.assign(g.big, { x: 300.04, y: 310.06, dir: -1.23, hp: 7, maxHp: 9, state: "chase", moving: true, walk: 5.5, stun: 1.2, slip: 0.8, slipKind: "football", blush: 1.1, kind: true, flash: 0.6, inside: true, hugCd: 1.234 });
   g.items = [{ id: 11, kind: "banana", x: 10.04, y: 20.06, t: 1.5, life: 8.25 }];
   g.bonusStars = [{ id: 12, x: 30.04, y: 40.06, t: 2.5, life: 9.25 }];
   g.kisses = [{ id: 13, owner: 2, x: 50.04, y: 60.06, dx: 0.71, dy: -0.71 }];
@@ -134,19 +135,39 @@ function callText(src, open) {
   return src.slice(open + 1);
 }
 const literals = expr => [...expr.matchAll(/"([^"]*)"/g)].map(m => m[1]);
-// what the core can say to a client: scans src/core for emit("<type>", { name | key | kind: … }) and logEcon("<type>")
-function scanVocabulary() {
+// SPEC-062 moved the pickup and hug effects into functions both ends call (core/pickup.js), so the scan below cannot read their names off an `emit("sfx", { name: "star" })`. These are the producers it
+// knows by name: the sound functions are asked for every kind they know, and `emitPickup`'s `emit(type, data)` is covered by asking `pickupEffects` for each kind of pickup. A new function of this
+// kind shows as a `dynamicEmits` count (the probe moves), and gets a line here
+const SOUND_PRODUCERS = { hugSound: core => [1, 2].map(core.hugSound), pickupSound: core => ["boots", "cloak", "shield"].map(core.pickupSound) };
+const COVERED_EMITS = new Set(["emit(type, data)"]);   // core/pickup.js emitPickup: for (const [type, data] of pickupEffects(...)) emit(type, data)
+function producedEffects(core) {
+  const out = [], o = { id: 1, x: 10, y: 10, kind: "boots" }, l = { x: 10, y: 10, slot: "p1" };
+  for (const [kind, kinds] of [["star", ["star"]], ["coin", ["coin"]], ["item", ["boots", "cloak", "shield"]]]) for (const k of kinds) out.push(...core.pickupEffects(kind, { ...o, kind: k }, l));
+  return out;
+}
+// what the core can say to a client: scans src/core for emit("<type>", { name | key | kind: … }) and logEcon("<type>"), and adds what the shared effect functions produce
+function scanVocabulary(core) {
   const events = {}, econ = new Set();
+  const entryOf = t => events[t] ?? (events[t] = { name: new Set(), key: new Set(), kind: new Set() });
   let dynamic = 0;
   for (const file of walk(path.join(ROOT, "src", "core")).sort()) {
     const src = stripComments(fs.readFileSync(file, "utf8"));
     for (const m of src.matchAll(/(?<!function )\bemit\(/g)) {
       const args = callText(src, m.index + m[0].length - 1), t = /^\s*"(\w+)"/.exec(args);
-      if (!t) { dynamic++; continue; }
-      const entry = events[t[1]] ?? (events[t[1]] = { name: new Set(), key: new Set(), kind: new Set() });
-      for (const f of ["name", "key", "kind"]) { const v = new RegExp(`\\b${f}:\\s*([^,}]+)`).exec(args); if (v) literals(v[1]).forEach(s => entry[f].add(s)); }
+      if (!t) { if (!COVERED_EMITS.has(`emit(${args.trim()})`)) dynamic++; continue; }
+      const entry = entryOf(t[1]);
+      for (const f of ["name", "key", "kind"]) {
+        const v = new RegExp(`\\b${f}:\\s*([^,}]+)`).exec(args);
+        if (!v) continue;
+        literals(v[1]).forEach(s => entry[f].add(s));
+        if (f === "name") for (const [fn, names] of Object.entries(SOUND_PRODUCERS)) if (v[1].includes(fn + "(")) names(core).forEach(s => entry[f].add(s));
+      }
     }
     for (const m of src.matchAll(/\blogEcon\(\s*"(\w+)"/g)) econ.add(m[1]);
+  }
+  for (const [type, data] of producedEffects(core)) {
+    const entry = entryOf(type);
+    for (const f of ["name", "key", "kind"]) if (typeof data[f] === "string") entry[f].add(data[f]);
   }
   const out = {};
   for (const t of Object.keys(events).sort()) out[t] = Object.fromEntries(Object.entries(events[t]).filter(([, v]) => v.size).map(([k, v]) => [k, [...v].sort()]));
@@ -155,7 +176,7 @@ function scanVocabulary() {
 async function vocabularySection(core) {
   const { CFG, TRICK_MODS } = core;
   const { I18N } = await load("src/i18n.js");
-  const scan = scanVocabulary();
+  const scan = scanVocabulary(core);
   const items = [...new Set(["boots", "cloak", "shield", "banana", ...Object.values(CFG.WORLD_ITEM)])].sort();
   // the I18N paths a pop can name: its key (a path of I18N.<lang>, with the kind of value it is — a text, a function of args, or a table by args[0]), and for the item table the kinds it must hold
   const en = I18N.en, keys = {};
@@ -163,7 +184,21 @@ async function vocabularySection(core) {
     const v = en[k];
     keys[k] = v === undefined ? "missing" : typeof v === "function" ? "function" : typeof v === "object" ? "table:" + Object.keys(v).sort().join(",") : "text";
   }
-  return { items, tricks: Object.keys(TRICK_MODS).sort(), ...scan, popKeys: keys };
+  return { items, tricks: Object.keys(TRICK_MODS).sort(), ...scan, popKeys: keys, effectFields: effectFields(core), messages: await messagesSection() };
+}
+// the data fields each kind of effect the shared functions produce carries (the `pk` of SPEC-062 among them): the client reads them
+function effectFields(core) {
+  const out = {};
+  for (const [type, data] of producedEffects(core)) out[type] = [...new Set([...(out[type] ?? []), ...Object.keys(data)])].sort();
+  return out;
+}
+// SPEC-062 / SPEC-063: the messages a client may send (online/src/protocol.js is pure and reads only the core): the types, the owner-only ones, and the fields a hello and a ping carry.
+// The Room's own reply fields (the snapshot's ackSeq and q, the roomState's step and sig) are not derived from code: they are additive, and the Room's and the client's tests hold them
+async function messagesSection() {
+  const P = await load("online/src/protocol.js");
+  const fields = msg => { const r = P.parseClientMessage(JSON.stringify(msg)); return r.ok ? Object.keys(r.msg).filter(k => k !== "type").sort() : ["REFUSED"]; };
+  const hello = { type: "hello", protocol: P.PROTOCOL, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "0123456789", compat: 1, token: "A".repeat(32), ownerKey: "B".repeat(32), netdebug: true };
+  return { client: [...P.CLIENT_TYPES].sort(), owner: [...P.OWNER_TYPES].sort(), hello: fields(hello), ping: fields({ type: "ping", t: 1, rtt: 2 }), netdebug: fields({ type: "netdebug", on: true }) };
 }
 
 // ---------- the probe ----------

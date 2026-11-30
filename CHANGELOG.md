@@ -9,6 +9,8 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- Online: a new version no longer locks out older ones unless the shared game (the levels, the walk, what is drawn) changed; a game that is behind the server, or ahead of it, is told so before a room starts, and a level a game builds differently is left cleanly while the others play on (SPEC-060).
+- Coin rain: after beating level 20 of a world, coins fall around each kid for 5 seconds — collect as many as you can (online too, each kid keeps his own; a replay rains half) (SPEC-051).
 - Real sounds for the world tricks and items (a louder splash in the puddles, sprinkler, truck, bell, wave, crunch, kick, bonk, whee, munch, freeze), quiet sounds when a friend joins or leaves the online lobby, and pictures in the game's style instead of emoji on the online screens and the home Online button (SPEC-052).
 - The game and its online rooms now live on Cloudflare: kids in different homes can play together at
   https://play.bebebe-atrapar.workers.dev/, every release goes out in one step (the server first, then the site), the old
@@ -39,6 +41,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Changed
 
+- Online: the room goes in clear steps — choose the level, then invite friends with the room code and wait for them, then play; each kid's own hero stands in his place, and two-word names fit on a phone (SPEC-063).
 - CI: the full test suite runs once per spec, and a merge is not tested twice (SPEC-058).
 - Small fixes and new pictures: a first-launch tutorial that was left in the middle is offered once more ("Shall we finish learning how to play?"); the game no longer stutters on 59.94 / 60.05 Hz screens; the desktop Back button and Alt+Left no longer reopen the Leave dialog; "… is open!" shows after a quick Retry; new mittens are worn at once; new Skip and Music icons; the level maps show each world's own houses; the smallest checked screen is 640×360 (SPEC-049).
 - The game now runs in fixed 1/60 s steps, so it plays the same on every screen, a slow phone or a fast tablet (SPEC-034).
@@ -77,6 +80,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Fixed
 
+- Online: legs run at the right speed, stars and hugs answer at once, Dad pushes only when he really reaches you (SPEC-062).
 - Online rooms work on the live site again: creating a room no longer fails with "Something went wrong" (the server addresses lost a stray `/ws`), every release now creates and leaves a room on the live site before it counts as green, and the Online button is a painted violet button like the others (SPEC-059).
 
 ## [1.0.0-dev] - what is in the game today

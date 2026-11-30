@@ -184,13 +184,14 @@ jobs:
             package-lock.json
             online/package-lock.json
       - run: npm ci
-      # SPEC-013 (review fix M9): the online browser tests that start the real Worker (describe "against the real Worker …" of tests/online.spec.js) need wrangler, which lives in online/ only;
-      # it is installed in the shards whose list holds one of them (or the whole online.spec.js) and nowhere else — those tests FAIL, never skip, when CI lacks it. A rollback ref from
-      # before SPEC-013 has no online/ folder.
+      # SPEC-013 (review fix M9): the online browser tests that start the real Worker (a describe "… against the real Worker …", in tests/online.spec.js and tests/online-feel.spec.js) need wrangler,
+      # which lives in online/ only; it is installed in the shards that run one of them — `needs-worker` expands a whole-file entry to its tests, so no list of file names is kept here (SPEC-062: a
+      # new real-Worker file fell through the old one; tests/core/workflows.test.mjs checks the marker) — and nowhere else; those tests FAIL, never skip, when CI lacks it. In doubt it installs: an old rollback ref (release.yml runs this file
+      # on the ref's checkout) has no `needs-worker` command in its scripts/shards.js, and a failing command prints nothing, so both install wrangler; a ref from before SPEC-013 has no online/ folder.
       - name: Install wrangler (online/) when this shard has a real-Worker test
         if: ${{ hashFiles('online/package.json') != '' }}
         run: |
-          if node scripts/shards.js list ${{ matrix.shard }} | grep -Eq '^online.spec.js$|against the real Worker'; then npm ci --prefix online; else echo "no real-Worker test in this shard: wrangler not installed"; fi
+          if ! grep -q 'needs-worker' scripts/shards.js || [ "$(node scripts/shards.js needs-worker ${{ matrix.shard }})" != "false" ]; then npm ci --prefix online; else echo "no real-Worker test in this shard: wrangler not installed"; fi
       - name: Playwright version
         id: pw
         run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
