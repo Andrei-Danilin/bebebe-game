@@ -4,16 +4,19 @@
 // server restarts mid-lobby, mid-level, with a kept result) and in tests/online.spec.js (the client's screen).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { CFG, } from "../../src/core/config.js";
 import { I18N } from "../../src/i18n.js";
 import { acceptedProtocol, parseClientMessage } from "../../online/src/protocol.js";
+import { armLeases, dropLease, holdLease, leaseAlarm } from "../../online/src/limits.js";
 import { HELLO, connect, drain, issuedTokens, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
 const DAY = 86_400_000, day = s => Date.parse(s + "T00:00:00Z");
 let n = 1;
 const ip = () => `10.47.${(n >> 8) & 255}.${n++ & 255}`;
 const KEYS = ["roomsLive", "playersLive", "roomsCreatedToday", "slowSteps", "protocolErrors", "rejectedJoins", "compatOld", "compatNew", "levelMismatches"];   // (SPEC-060: the last three)
-const metrics = async (srv, headers = {}) => fetch(`${srv.http}/metrics`, { headers });
+const STAGING_KEY = "s".repeat(24);   // SPEC-072 AC 11: staging has no METRICS_OPEN any more: its /metrics answers only this key (a test server's own secret)
+const metrics = async (srv, headers = srv === staging || srv === counting ? { "X-Metrics-Key": STAGING_KEY } : {}) => fetch(`${srv.http}/metrics`, { headers });
 // polls /metrics until `ok(m)`; the counters are batched (TEST_STATS_FLUSH_MS 200 here)
 async function metricsUntil(srv, ok, ms = 10_000) {
   const end = Date.now() + ms;
@@ -54,15 +57,55 @@ test("AC 8: the current protocol is served; the previous one for PROTOCOL_GRACE_
   assert.deepEqual(parseClientMessage(JSON.stringify({ type: "hello", clientVersion: "1", platform: "web", entitlement: "free" }), cfg).error, "badMessage", "no number at all is a malformed hello");
 });
 
+// ---------- SPEC-072 AC 6: the lease book (pure: over a Map, the way a Durable Object's storage is used; `wrangler dev` never evicts, so only here can an eviction be shown) ----------
+const mapStorage = m => ({ get: async k => m.get(k), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async k => { m.delete(k); } });
+const CAP = CFG.ONLINE.ROOMS_OPEN_PER_IP, LEASE_MS = CFG.ONLINE.LEASE_S * 1000;
+
+test("a rebuilt lease book still enforces the cap: the count is in the storage, not in memory (an evicted Limiter forgets nothing)", async () => {
+  const m = new Map(), t0 = 5_000_000;
+  for (let i = 0; i < CAP; i++) assert.equal(await holdLease(mapStorage(m), `room${i}`, CAP, t0), "new", `room ${i}`);
+  assert.equal(await holdLease(mapStorage(m), "one-too-many", CAP, t0 + 1000), false, "built again on the same storage: the next room is still refused");
+  assert.equal(await holdLease(mapStorage(m), "room0", CAP, t0 + 2000), "renewed", "a room that holds a place renews it (it takes no new one)");
+  await dropLease(mapStorage(m), "room3", t0 + 3000);
+  assert.equal(await holdLease(mapStorage(m), "one-too-many", CAP, t0 + 4000), "new", "a released place is free at once");
+});
+
+test("a lease that is not renewed expires; one that is renewed does not; a renewal passes the cap; an empty book leaves no row", async () => {
+  const m = new Map(), s = mapStorage(m), t0 = 9_000_000;
+  for (let i = 0; i < CAP; i++) await holdLease(s, `room${i}`, CAP, t0);
+  assert.equal(await holdLease(s, "late", CAP, t0 + LEASE_MS - 1), false, "just before the lease runs out: still held");
+  assert.equal(await holdLease(s, "late", CAP, t0 + LEASE_MS), "new", "LEASE_S later every lease that was not renewed is gone");
+  await holdLease(s, "room9", Infinity, t0 + LEASE_MS + 10);   // (a renewal of a room whose lease had run out: counted again, whatever the cap says)
+  for (let i = 0; i < CAP; i++) await dropLease(s, `room${i}`, t0 + LEASE_MS + 20);
+  await dropLease(s, "late", t0 + LEASE_MS + 20); await dropLease(s, "room9", t0 + LEASE_MS + 20);
+  assert.equal(m.size, 0, "nothing is kept for an address with no room in play");
+});
+
+// SPEC-072 review: the Limiter's alarm falls just after the last lease runs out, forgets the leases that ran out and, with none left, deletes the object's rows (a storage with an alarm, over a Map)
+test("the Limiter's alarm: set for the last lease, prunes what ran out, wipes the object when none is left", async () => {
+  const m = new Map(), alarm = { at: null, wiped: 0 }, t0 = 1_000_000;
+  const s = { ...mapStorage(m), setAlarm: async at => { alarm.at = at; }, deleteAlarm: async () => { alarm.at = null; }, deleteAll: async () => { m.clear(); alarm.wiped++; } };
+  await armLeases(s, t0);
+  assert.equal(alarm.at, null, "no lease: no alarm");
+  await holdLease(s, "a", CAP, t0); await holdLease(s, "b", CAP, t0 + 5000);
+  await armLeases(s, t0 + 5000);
+  assert.ok(alarm.at >= t0 + 5000 + LEASE_MS && alarm.at < t0 + 5000 + LEASE_MS + 1000, "the alarm falls when the last lease runs out");
+  await leaseAlarm(s, t0 + LEASE_MS + 100);
+  assert.deepEqual(Object.keys(m.get("leases")), ["b"], "a was pruned, b is still held");
+  assert.ok(alarm.at > t0 + LEASE_MS, "and the alarm is set again for b");
+  await leaseAlarm(s, alarm.at);
+  assert.deepEqual([m.size, alarm.wiped], [0, 1], "none left: the object's rows are deleted");
+});
+
 // ---------- the servers ----------
 let staging, prod, noKey, quick, counting;   // `counting`: the server of the counts test alone — a room another test made would be counted in its own time (the Rooms batch their counters), and a delta of one would read two
 before(async () => {
   [staging, prod, noKey, quick, counting] = await Promise.all([
-    startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } }),
+    startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1", METRICS_KEY: STAGING_KEY } }),
     startServer({ env: "production", vars: { METRICS_KEY: "k".repeat(24) } }),
     startServer({ env: "production" }),
     startServer({ vars: { TEST_QUICK_DROP: String(CFG.ONLINE.QUICK_DROP) } }),   // the shipped value (the harness default is 0)
-    startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1" } })]);
+    startServer({ env: "staging", vars: { TEST_EMPTY_TTL: "1", METRICS_KEY: STAGING_KEY } })]);
 }, { timeout: 240_000 });
 after(async () => { await Promise.all([staging, prod, noKey, quick, counting].map(s => s?.stop())); });
 
@@ -82,7 +125,7 @@ test("AC 8: a hello with an unknown protocol gets updateRequired and the socket 
 });
 
 // ---------- AC 6: GET /metrics ----------
-test("AC 6: /metrics on staging is open and counts only: rooms and kids live now, today's rooms created, slow steps, protocol errors, refused joins", async () => {
+test("AC 6: /metrics on staging (with its key) counts only: rooms and kids live now, today's rooms created, slow steps, protocol errors, refused joins", async () => {
   const base = await (await metrics(counting)).json();
   assert.deepEqual(Object.keys(base).sort(), [...KEYS].sort());
   for (const k of KEYS) assert.ok(Number.isInteger(base[k]) && base[k] >= 0, `${k} is a count`);
@@ -113,6 +156,19 @@ test("AC 6: /metrics on staging is open and counts only: rooms and kids live now
   const body = JSON.stringify(m);
   assert.ok(!body.includes(code), "no room code");
   assert.deepEqual(Object.values(m).filter(v => typeof v !== "number"), []);
+});
+
+// SPEC-072 AC 11: staging writes (and shares the account's quota with production): its /metrics is behind its key like production's
+test("staging's /metrics needs its key: no METRICS_OPEN in the staging environment of wrangler.toml, a plain 404 without the key, the counts with it", async () => {
+  const toml = readFileSync(new URL("../../online/wrangler.toml", import.meta.url), "utf8");
+  const stagingVars = toml.slice(toml.indexOf("[env.staging.vars]"), toml.indexOf("[env.staging.observability]"));
+  assert.ok(!stagingVars.includes("METRICS_OPEN"), "the staging environment sets no METRICS_OPEN");
+  const none = await metrics(staging, {});
+  assert.deepEqual([none.status, await none.json()], [404, { error: "notFound" }]);
+  assert.equal((await metrics(staging, { "X-Metrics-Key": "x".repeat(24) })).status, 404, "a wrong key");
+  const ok = await metrics(staging);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(Object.keys(await ok.json()).sort(), [...KEYS].sort());
 });
 
 test("AC 6: slow steps are counted from a late timer on Workers, where the clock only moves between events (a level is played and ended)", async () => {

@@ -158,6 +158,10 @@ export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));
 // messages only the room owner may send (SPEC-013 AC 4)
 export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "setStep", "lock", "remove", "start"]);
 
+// SPEC-072 AC 5: the wire rule of the input bucket — a text that begins with the object's `type` key set to "input" (any spacing) spends the input bucket, before it is parsed; every other text spends the
+// bucket of the other messages. The client writes `type` first (src/client/online/play.js); a message that claims input and is not one is answered badMessage
+export const INPUT_PREFIX = /^\{\s*"type"\s*:\s*"input"/;
+
 const bytes = text => new TextEncoder().encode(text).length;
 
 /**

@@ -209,7 +209,7 @@ test.describe("the server is down, not there yet, or too old", () => {
     await frames(page);
     await tap(page, "online:create");
     await waitView(page, "error");
-    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable);
+    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.resting);   // (SPEC-072: nothing listens there, but the site answered: the server is resting, the phone is fine)
     expect(await hudText(page, "online:error")).toBe(msg);
     expect((await screen(page)).buttons.map(q => q.id)).toEqual(["online:back"]);
     await click(page, "online:back");
@@ -1850,6 +1850,7 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
 async function joinMock(page, onHello, { live = false } = {}) {
   await setUrl(page, MOCK, { live });
   await openGame(page, { query: "?phone=1", quality: "low" });
+  if (!live) expect(await page.evaluate(() => window.__bb.CFG.ONLINE.LIVE_MS), "liftSilenceLimits still lifts the limit (SPEC-072: a mock page that silently kept it would close its own socket)").toBe(1e9);
   const mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), BOT, BOT, BOT], onHello: (ws, m) => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 })); onHello(ws, mock.hellos.length); } });
   await tap(page, "home:online");
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
@@ -2018,6 +2019,20 @@ test.describe("a silent socket is closed and let go of, 667×375", () => {
     expect(mock.hellos.length, "no fourth socket").toBe(3);
   });
 
+  test("one silence close, then a normal close long after it still reconnects: the welcome ended the drop's REJOIN_TIME clock", async ({ page }) => {
+    test.setTimeout(120_000);
+    const mock = await joinMock(page, ws => ws.send(JSON.stringify(roomState("lobby", 1))), { live: true });
+    await lobbyOpen(page);
+    mock.mute = true;
+    expect(await silentFor(page, 13)).toBe("reconnecting");
+    await reopened(page);
+    mock.mute = false;
+    await page.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 61_000; });   // the clock of the silence close is now older than REJOIN_TIME
+    mock.ws.close({ code: 1006, reason: "" });
+    await page.waitForFunction(() => window.__bb.online.status !== "open", null, { timeout: 10000 });
+    expect(await page.evaluate(() => [window.__bb.online.status, window.__bb.online.error])).toEqual(["reconnecting", null]);
+  });
+
   test("a socket that stayed live for LIVE_STABLE limits clears the count: the next silence starts from the first backoff step", async ({ page }) => {
     test.setTimeout(120_000);
     const mock = await joinMock(page, ws => ws.send(JSON.stringify(roomState("lobby", 1))), { live: true });
@@ -2033,6 +2048,78 @@ test.describe("a silent socket is closed and let go of, 667×375", () => {
     expect(await attempts(page), "a live socket forgot the silence").toBe(0);
     expect(await silentFor(page, 13)).toBe("reconnecting");
     expect(await attempts(page), "the first step again").toBe(1);
+  });
+});
+
+// ---------- SPEC-072 AC 14: "online is resting" ----------
+const RESTING = {
+  en: "Online is resting. Please try again later.", es: "El modo online está descansando. Probá de nuevo más tarde.",
+  pt: "O modo online está descansando. Tente de novo mais tarde.", ru: "Онлайн отдыхает. Попробуй ещё раз позже."
+};
+const ROOMS = /127\.0\.0\.1:59999\/rooms/;
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+// Create room against a /rooms that answers with `answer(route)`, then the error screen's words
+const routeRooms = (page, answer) => page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : answer(route)));
+async function createAndRead(page, answer) {
+  await routeRooms(page, answer);
+  await tap(page, "home:online");
+  await frames(page);
+  await tap(page, "online:create");
+  await waitView(page, "error");
+  return hudText(page, "online:error");
+}
+test.describe("SPEC-072: online is resting, 667×375", () => {
+  test.use(PHONE_CTX);
+
+  test("a busy server shows 'online is resting' in every language and solo play still starts", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].onlineErr.resting])));
+    expect(words, "the four texts of the spec").toEqual(RESTING);
+    // 1. POST /rooms answers 503 busy (with the CORS headers: the Worker's own answer)
+    await routeRooms(page, route => route.fulfill({ status: 503, headers: CORS, contentType: "application/json", body: JSON.stringify({ error: "busy" }) }));
+    // 2. a refused socket says busy and closes
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      if (JSON.parse(String(raw)).type === "hello") { ws.send(JSON.stringify({ type: "error", code: "busy" })); ws.close({ code: 1008, reason: "busy" }); }
+    }));
+    for (const lang of LANGS) {
+      await page.evaluate(l => { window.__bb.setLang(l); }, lang);
+      for (const how of ["create", "join"]) {
+        await tap(page, "home:online");
+        await frames(page);
+        if (how === "create") await tap(page, "online:create"); else await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+        await waitView(page, "error");
+        expect(await hudText(page, "online:error"), `${lang} ${how}`).toBe(RESTING[lang]);
+        expect((await screen(page)).buttons.map(b => b.id), `${lang} ${how}: Back to menu is the way on`).toEqual(["online:back"]);
+        await click(page, "online:back");
+        expect(await noSession(page)).toEqual(IDLE);
+      }
+    }
+    await page.evaluate(() => { window.__bb.startGame(1); });
+    expect(await page.evaluate(() => window.__bb.mode), "solo play is untouched").toBe("play");
+  });
+
+  test("any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    for (const [status, want] of [[500, words.resting], [413, words.resting], [429, words.rateLimited]]) {
+      expect(await createAndRead(page, route => route.fulfill({ status, headers: CORS, contentType: "application/json", body: "{}" })), String(status)).toBe(want);
+      await click(page, "online:back");
+      await page.unroute(ROOMS);
+    }
+  });
+
+  test("an unreachable room server with a working site says resting, with no site says check the internet", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    // the rooms request fails with no response at all (Cloudflare's own page has no CORS headers: the page sees exactly this); the site is served
+    expect(await createAndRead(page, route => route.abort("failed")), "the site answers").toBe(words.resting);
+    await click(page, "online:back");
+    // the site's own request fails too: the phone is offline
+    await page.route(/\/version\.txt/, route => route.abort("internetdisconnected"));
+    expect(await createAndRead(page, route => route.abort("failed")), "the site does not answer").toBe(words.unreachable);
   });
 });
 
@@ -2358,7 +2445,7 @@ test.describe("errors and offline", () => {
       await click(page, "online:back");
       expect(await noSession(page), c).toEqual(IDLE);
     }
-    expect(await page.evaluate(() => Object.keys(window.__bb.I18N.en.onlineErr).sort())).toEqual(expect.arrayContaining(["roomFull", "roomLocked", "roomNotFound", "unreachable", "updateRequired", "unavailable", "needFull", "roomClosed", "rateLimited", "other"]));
+    expect(await page.evaluate(() => Object.keys(window.__bb.I18N.en.onlineErr).sort())).toEqual(expect.arrayContaining(["roomFull", "roomLocked", "roomNotFound", "unreachable", "updateRequired", "unavailable", "needFull", "roomClosed", "rateLimited", "resting", "other"]));
   });
 });
 
@@ -2544,7 +2631,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
   if (!process.env.CI) test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
   test.describe.configure({ mode: "serial" });
   let server;
-  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
+  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1", TEST_ROOMS_OPEN: "1000" } }); });   // (TEST_ROOMS_OPEN: every test makes its room from this one address; the cap of rooms in play is tested in tests/online/abuse.test.mjs)   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
   test.afterAll(async () => { if (server) await server.stop(); });
 
   test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {

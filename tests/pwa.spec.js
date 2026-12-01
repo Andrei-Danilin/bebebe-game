@@ -450,6 +450,22 @@ test("the game starts offline after the first visit", async ({ page, context }) 
   expect(errors.filter(e => !e.includes("Failed to load resource"))).toEqual([]);
 });
 
+// SPEC-072 AC 14: a room server that cannot be reached says "online is resting" only while the site itself answers. The probe is `./version.txt?probe=<time>`: the worker answers `./` from its cache when the
+// network is gone, which would tell an offline phone that the server is resting
+test("with the service worker active, a failed room request says resting while the site answers and check the internet when the phone is offline", async ({ page, context }) => {
+  await page.addInitScript(() => { window.__bbOnlineUrl = "ws://127.0.0.1:1"; });   // nothing listens there
+  await openGameHttp(page);
+  await waitForSW(page);
+  const verdict = async () => {
+    await page.evaluate(() => { window.__bb.createOnline(); });
+    await page.waitForFunction(() => window.__bb.online.error !== null, null, { timeout: 20_000 });
+    return page.evaluate(() => window.__bb.online.error);
+  };
+  expect(await verdict(), "online: the server is down, the site answers through the worker").toBe("resting");
+  await context.setOffline(true);
+  expect(await verdict(), "offline: the worker has no cached answer for the probe").toBe("unreachable");
+});
+
 // SPEC-014 review fix: Cloudflare's static assets answer /index.html with a 307 to / — the install's fetch of ./index.html is a REDIRECTED response, which the browser refuses to use for a navigation.
 // The worker hands the shell out as a plain copy: a navigation to index.html works offline (and online it is the browser's to follow, so it is not stuck on a cached shell)
 test("a host that redirects /index.html to /: the first visit installs, and offline both / and /index.html open the game", async ({ page, context }) => {

@@ -26,7 +26,7 @@ export async function logged(server, re, ms = 2000) {
 
 /**
  * Start the Worker. `vars` are extra --var values (TEST_HOOKS=1 is always on: ?_ip= and ?_codes= in the tests; with it the Room also reads
- * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier), TEST_AUTO=1 (the autopilot plays the kids) and TEST_QUICK_DROP (seconds; 0 here by default: a kid who drops right after joining keeps his slot, as most tests expect) and TEST_STATS_FLUSH_MS (200 here), TEST_CATCHUP=1 (the Room never drops game time after a stall nor sheds a burst of queued steps: a loaded test machine)).
+ * TEST_REJOIN_TIME / TEST_EMPTY_TTL / TEST_IDLE_TTL in seconds, TEST_SPEED (a game clock multiplier), TEST_AUTO=1 (the autopilot plays the kids) and TEST_QUICK_DROP (seconds; 0 here by default: a kid who drops right after joining keeps his slot, as most tests expect) and TEST_STATS_FLUSH_MS (200 here) and TEST_COUNTS_SEND_MS (1000 here: the Worker sends its refusal counts to Stats at most this often) and TEST_LOBBY_WRITE_MS (the lobby's write window: 250 here, so a restart a moment after a choice finds it stored; the shipped one is CFG.ONLINE.LOBBY_WRITE_MS), TEST_CATCHUP=1 (the Room never drops game time after a stall nor sheds a burst of queued steps: a loaded test machine)).
  * SPEC-014: `env` (staging | production) starts that wrangler.toml environment (its own vars, e.g. ORIGINS_EXTRA) instead of the dev top level.
  * Returns { http, ws, logs() (everything wrangler printed, across restarts), restart() (kills the process and starts it again on the same port with
  * the same Durable Object state: a deploy or an eviction), stop() }. A start whose port was taken in between ("Address already in use") moves on to fresh ports, up to 3 tries.
@@ -42,7 +42,7 @@ export async function startServer({ vars = {}, env = null, ports = null } = {}) 
     if (first && ports) [port, inspector] = ports;
     else { port = await freePort(); do inspector = await freePort(); while (inspector === port); }
     args = [WRANGLER, "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--persist-to", state, ...(env ? ["--env", env] : [])];
-    for (const [k, v] of Object.entries({ TEST_HOOKS: "1", TEST_QUICK_DROP: "0", TEST_STATS_FLUSH_MS: "200", ...vars })) args.push("--var", `${k}:${v}`);
+    for (const [k, v] of Object.entries({ TEST_HOOKS: "1", TEST_QUICK_DROP: "0", TEST_STATS_FLUSH_MS: "200", TEST_LOBBY_WRITE_MS: "250", TEST_COUNTS_SEND_MS: "1000", ...vars })) args.push("--var", `${k}:${v}`);
     http = `http://127.0.0.1:${port}`;
   };
   let out = "", child = null, exited = true;
@@ -128,6 +128,9 @@ export async function newRoom(server, ip, entitlement = "full", share = undefine
   ownerKeys.set(code, ownerKey);
   return code;
 }
+// a client's `input` message (seq, and the fields that differ from standing still)
+export const INPUT = (seq, patch = {}) => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false, ...patch });
+
 export const takeOwnerKey = code => { const k = ownerKeys.get(code); ownerKeys.delete(code); return k; };
 
 /**
