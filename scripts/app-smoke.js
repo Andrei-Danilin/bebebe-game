@@ -23,11 +23,14 @@ async function startQuietly(page) {
   await page.reload();
   await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
 }
+// the app's start and its WebView as a Playwright page (a debug build allows the debugging); scripts/app-tour.js uses them too
+const startApp = device => device.shell(`am start -n ${APP_ID}/.MainActivity`);
+const attach = async device => (await device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS })).page();
 // the app started again (after an update or a cleared cache): its WebView is a new page, which the later checks read from ctx
 async function relaunch(ctx) {
   await ctx.device.shell(`am force-stop ${APP_ID}`);
-  await ctx.device.shell(`am start -n ${APP_ID}/.MainActivity`);
-  ctx.page = await (await ctx.device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS })).page();
+  await startApp(ctx.device);
+  ctx.page = await attach(ctx.device);
   await startQuietly(ctx.page);
 }
 const SAVED_COINS = 777;   // what `native-save` stores and the checks after an update and a cleared cache look for
@@ -112,10 +115,10 @@ async function runChecks(ctx) {
 }
 
 // a screenshot and the logcat for the failed run (each best effort: the device may be gone)
-async function keepEvidence(device) {
-  fs.mkdirSync(OUT, { recursive: true });
-  await device.screenshot({ path: path.join(OUT, "screen.png") }).catch(e => console.log("no screenshot: " + e.message));
-  await device.shell("logcat -d").then(b => fs.writeFileSync(path.join(OUT, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
+async function keepEvidence(device, out = OUT) {
+  fs.mkdirSync(out, { recursive: true });
+  await device.screenshot({ path: path.join(out, "screen.png") }).catch(e => console.log("no screenshot: " + e.message));
+  await device.shell("logcat -d").then(b => fs.writeFileSync(path.join(out, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
 }
 
 async function main() {
@@ -125,9 +128,8 @@ async function main() {
   let failed = ["launch"];
   try {
     await device.installApk(APK);
-    await device.shell(`am start -n ${APP_ID}/.MainActivity`);
-    const webView = await device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS });
-    failed = await runChecks({ device, page: await webView.page() });
+    await startApp(device);
+    failed = await runChecks({ device, page: await attach(device) });
   } catch (e) {
     console.log(`FAIL launch: the app did not start or its WebView cannot be debugged — ${String(e.message || e).split("\n")[0]}`);
   }
@@ -139,4 +141,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS };
+module.exports = { CHECKS, APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, keepEvidence };
