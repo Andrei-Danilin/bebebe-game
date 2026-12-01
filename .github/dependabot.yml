@@ -17,6 +17,9 @@ updates:
     ignore:
       - dependency-name: "three"
       - dependency-name: "eslint-plugin-sonarjs"
+      # SPEC-054: the Capacitor packages move to a new major together, with the Android project's migration (security/deadlines.json says when it is due): a spec of its own, like three.js. Minors and patches come as usual
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
     groups:
       # SPEC-065: the tools that count (quality/baseline.json): a newer one may find more than the baseline holds, so its PR may go red on the `quality` job alone. It comes apart from the other dev
       # dependencies, so those are never held back by it; RUN_MAINTENANCE.md step 3 says how it is merged. (The first group that matches a package takes it.)
@@ -47,5 +50,19 @@ updates:
       prefix: "deps"
     groups:
       actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  # SPEC-054 AC 14: the Android project's gradle dependencies (android/: the Android Gradle plugin, the AndroidX versions of variables.gradle). WEEKLY, unlike the rest: a Play target-SDK or security fix should not wait a month.
+  # Minor and patch updates come in one PR, a major (an Android Gradle plugin 9, say) alone to read. Capacitor itself is no gradle coordinate here: its Android library is the project dependency
+  # `:capacitor-android` that `npx cap sync` wires up from node_modules, so Dependabot has nothing of it to fight with; its version is the npm packages' (the ignore above holds their majors back).
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    groups:
+      android-dependencies:
         patterns: ["*"]
         update-types: ["minor", "patch"]

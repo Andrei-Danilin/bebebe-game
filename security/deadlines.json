@@ -1,16 +1,16 @@
 {
-  "_about": "SPEC-053 AC 6 / 12: dates the project cannot move, read by `npm run maintenance:check` (scripts/maintenance-check.js). A deadline less than 90 days away, or past, opens or updates the `maintenance` issue. Dates are written down when the requirement is announced (the source in `source`). The `android` table is a placeholder: SPEC-054 (the Capacitor / Android wrapper) fills `ours`, and the Play Console's current numbers go in `required` / `requiredFrom`; until `ours` is set the check only says so.",
+  "_about": "SPEC-053 AC 6 / 12: dates the project cannot move, read by `npm run maintenance:check` (scripts/maintenance-check.js). A deadline less than 90 days away, or past, opens or updates the `maintenance` issue. Dates are written down when the requirement is announced (the source in `source`). The `android` table (SPEC-054): `capacitor.ours` is the installed Capacitor major and `targetSdk.ours` the app's target API level — copies of package.json and android/variables.gradle that tests/core/security-config.test.mjs keeps equal to them; `required` / `requiredFrom` are the Play Console's numbers, `latestMajor` the newest Capacitor major (change them when Google or Capacitor announce); `playBillingLibrary` is filled by SPEC-055.",
   "deadlines": [
     {
       "id": "play-target-sdk-yearly",
-      "what": "Google Play: new apps and updates must target the Android API level Google requires for the year (set `android.targetSdk` below when SPEC-054 knows the number). Capacitor's major that supports it must be in before this date.",
+      "what": "Google Play: new apps and updates must target the Android API level Google requires for the year (`android.targetSdk` below says where the app is). Capacitor's major that supports it must be in before this date.",
       "due": "2027-08-31",
       "source": "SPEC-053 AC 12 (Google Play's yearly target-SDK deadline, normally August 31; confirm in Play Console and move the date if it changes)"
     }
   ],
   "android": {
-    "capacitor": { "ours": null, "latestMajor": null },
-    "targetSdk": { "ours": null, "required": null, "requiredFrom": null },
+    "capacitor": { "ours": "8", "latestMajor": 9 },
+    "targetSdk": { "ours": 36, "required": 36, "requiredFrom": "2026-08-31" },
     "playBillingLibrary": { "ours": null, "required": null, "requiredFrom": null }
   }
 }
