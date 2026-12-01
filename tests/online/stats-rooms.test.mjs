@@ -1,5 +1,5 @@
 // SPEC-014 (review fix): the room table of the Stats object (online/src/stats-rooms.js) — { n, at } per room, a room that has not reported for longer than a room can live is dropped when the
-// numbers are read, an older table of bare numbers still loads. Pure; the Durable Object itself is exercised by tests/online/ops.test.mjs (/metrics).
+// numbers are read, an older table of bare numbers still loads. Pure; the Durable Object itself is exercised by tests/online/ops.test.mjs (/metrics). SPEC-072: the write gate of Stats (pure) and Stats failing under a level (one server).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";

@@ -9,16 +9,19 @@ const MINUTE = 60_000;
 export class Limiter extends DurableObject {
   rooms = new SlidingLimit(CFG.ONLINE.ROOMS_PER_IP_MIN, MINUTE);
   joins = new SlidingLimit(CFG.ONLINE.JOINS_PER_IP_MIN, MINUTE);
+  cap = CFG.ONLINE.ROOMS_OPEN_PER_IP;   // rooms in play per address
   /** @param {DurableObjectState} ctx @param {any} env */
   constructor(ctx, env) {
     super(ctx, env);
-    // TEST_HOOKS only: a test makes more rooms in a minute than CFG allows, to reach the cap of rooms in play (ROOMS_OPEN_PER_IP > ROOMS_PER_IP_MIN)
+    // TEST_HOOKS only: a test makes more rooms in a minute than CFG allows, to reach the cap of rooms in play (ROOMS_OPEN_PER_IP > ROOMS_PER_IP_MIN); a browser test that makes a room in each of
+    // its tests from one address lifts the cap (TEST_ROOMS_OPEN)
     if (env.TEST_HOOKS === "1" && Number(env.TEST_ROOMS_PER_MIN) > 0) this.rooms = new SlidingLimit(Number(env.TEST_ROOMS_PER_MIN), MINUTE);
+    if (env.TEST_HOOKS === "1" && Number(env.TEST_ROOMS_OPEN) > 0) this.cap = Number(env.TEST_ROOMS_OPEN);
   }
   /** a join attempt → true when it is within the limit (and counted) */
   join() { return this.joins.hit(); }
   /** POST /rooms → true when the address may make a room (`first` try of the request: within the minute's limit; fewer than ROOMS_OPEN_PER_IP in play) and the room now holds its place */
-  async openRoom(room, first) { return (!first || this.rooms.hit()) && (await holdLease(this.ctx.storage, room, CFG.ONLINE.ROOMS_OPEN_PER_IP)); }
+  async openRoom(room, first) { return (!first || this.rooms.hit()) && (await holdLease(this.ctx.storage, room, this.cap)); }
   /** the room renews its place (it lives: counted whatever the cap says) */
   renewRoom(room) { return holdLease(this.ctx.storage, room, Infinity); }
   /** the room closed, or could not be made: its place is free */

@@ -14,7 +14,7 @@ test("wrangler.toml declares no TEST_ var and no DEV: the hooks and the dev mode
 });
 
 test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail and _stall are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, ?_throw and TEST_DO_THROW fail no Durable Object, the TEST_ timings are ignored", async () => {
-  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_PLAY_IDLE_TTL: "1", TEST_PLAY_MAX: "1", TEST_DO_THROW: "limiter,room,stats" } });
+  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_PLAY_IDLE_TTL: "1", TEST_PLAY_MAX: "1", TEST_DO_THROW: "limiter,room,stats", TEST_ROOMS_PER_MIN: "1000", TEST_ROOMS_OPEN: "1000" } });
   try {
     // ?_ip is ignored: six rooms from "different" fake addresses are one address and the sixth is over the limit (5 a minute)
     const codes = [], keys = [];

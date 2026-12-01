@@ -2630,7 +2630,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
   if (!process.env.CI) test.skip(!fs.existsSync(WRANGLER), "online/node_modules is not installed (npm ci --prefix online)");
   test.describe.configure({ mode: "serial" });
   let server;
-  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1" } }); });   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
+  test.beforeAll(async () => { test.setTimeout(150_000); const { startServer } = await import("./online/harness.mjs"); server = await startServer({ vars: { TEST_CATCHUP: "1", TEST_ROOMS_OPEN: "1000" } }); });   // (TEST_ROOMS_OPEN: every test makes its room from this one address; the cap of rooms in play is tested in tests/online/abuse.test.mjs)   // (TEST_CATCHUP: software-GL browsers starve the Room for a moment now and then; the Room plays every step it owes, as a real one that is never starved does)
   test.afterAll(async () => { if (server) await server.stop(); });
 
   test("create → lobby with a real code → a friend in another browser joins by typing it, in his own language; the owner's controls are the owner's; Remove; the link", async ({ browser }) => {
