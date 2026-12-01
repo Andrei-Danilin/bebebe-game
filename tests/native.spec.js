@@ -215,3 +215,27 @@ test("AC 11: the app's manifest and every Capacitor plugin's and core's manifest
   for (const m of manifests) expect(disallowed(fs.readFileSync(m, "utf8")), path.relative(ROOT, m)).toEqual([]);
   expect(permissionsOf(fs.readFileSync(manifests[0], "utf8"))).toEqual(["android.permission.INTERNET"]);
 });
+
+// ---------- the debug door of the Full game (SPEC-045's "test" source) is shut in the store app ----------
+test("AC 2: with the purchase enforced, a 'test' Full-game record counts on the web but never in the app (a store app accepts only the store's)", async ({ page }) => {
+  const probe = () => page.evaluate(async () => {
+    const b = window.__bb, save = await import("./src/client/save.js");
+    b.CFG.MONETIZATION.enforce = true;   // a fresh page per test: nothing to restore
+    const set = b.entitlement.set("full", "test");
+    save.setEntitlementField("full", "test", 1);   // a record planted straight into the save, as an old build or an edited file would
+    return { set, value: b.entitlement.value, source: b.entitlement.info.source, canHost: b.entitlement.canHost() };
+  });
+  await openGame(page);
+  expect(await probe(), "the web: the debug door is open").toEqual({ set: true, value: "full", source: "test", canHost: true });
+  await page.close();
+  const app = await page.context().newPage();
+  await fakeBridge(app);
+  await openGame(app);
+  expect(await app.evaluate(async () => {
+    const b = window.__bb, save = await import("./src/client/save.js");
+    b.CFG.MONETIZATION.enforce = true;
+    const set = b.entitlement.set("full", "test");
+    save.setEntitlementField("full", "test", 1);
+    return { set, value: b.entitlement.value, source: b.entitlement.info.source, canHost: b.entitlement.canHost() };
+  }), "the app: refused, and a planted record is no Full game").toEqual({ set: false, value: "free", source: null, canHost: false });
+});

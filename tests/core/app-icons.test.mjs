@@ -40,7 +40,7 @@ test("AC 9: Capacitor's stock icon vectors, splash pictures and sample tests are
   assert.doesNotMatch(gradle, /testImplementation|androidTestImplementation|testInstrumentationRunner/, "no test dependency without a test");
 });
 
-test("AC 9: the native splash — the game's paper colour and the picture, kept until the page hides it", () => {
+test("AC 9: the native splash — the game's paper colour and the picture, kept until the page hides it (or the backstop does)", () => {
   const manifest = JSON.parse(text("manifest.webmanifest"));
   assert.match(text(RES + "values/splash_background.xml"), new RegExp(`<color name="splash_background">${manifest.background_color.toUpperCase()}</color>`), "the paper colour of the web manifest");
   assert.deepEqual(pngSize("drawable-nodpi/splash_icon.png"), [960, 960]);
@@ -48,7 +48,7 @@ test("AC 9: the native splash — the game's paper colour and the picture, kept 
   assert.match(launch, /<item name="windowSplashScreenBackground">@color\/splash_background<\/item>/);
   assert.match(launch, /<item name="windowSplashScreenAnimatedIcon">@drawable\/splash_icon<\/item>/);
   assert.match(launch, /<item name="postSplashScreenTheme">@style\/AppTheme\.NoActionBar<\/item>/);
-  assert.equal(JSON.parse(text("capacitor.config.json")).plugins.SplashScreen.launchAutoHide, false, "the splash stays until the page hides it (main.js, at __bbReady)");
+  assert.equal(JSON.parse(text("capacitor.config.json")).plugins.SplashScreen.launchAutoHide, true, "the page hides it at __bbReady; the native auto-hide (launchShowDuration, tests/core/native-splash.test.mjs) is the backstop");
   assert.equal(JSON.parse(text("package.json")).scripts["app:icons"], "node scripts/app-icons.js");
 });
 

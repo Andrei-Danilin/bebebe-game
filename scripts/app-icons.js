@@ -12,7 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
-const { square, edgeColor, roundMask, masked } = require("./make-icons");
+const { PNG, square, edgeColor, roundMask, masked } = require("./make-icons");
 
 const ROOT = path.resolve(__dirname, "..");
 const RES = path.join(ROOT, "android", "app", "src", "main", "res");
@@ -21,11 +21,11 @@ const LAYER_DP = 108, LEGACY_DP = 48;
 const PICTURE = 0.72;                 // share of the 108 dp layer the picture takes (the visible mask is 72 dp = two thirds)
 const FAR = 90;                       // colour distance from the edge blue above which a pixel is the subject (monochrome)
 const SPLASH_PX = 960, SPLASH_CIRCLE = 2 / 3;
-const PNG = { compressionLevel: 9, palette: true, quality: 90, effort: 10 };
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 };   // a transparent pixel
 const hex = c => "#" + [c.r, c.g, c.b].map(v => v.toString(16).padStart(2, "0")).join("");
 
 const circle = size => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="#fff"/></svg>`);
-const onLayer = (picture, layer) => { const pad = Math.floor((layer - picture) / 2); return { top: pad, bottom: layer - picture - pad, left: pad, right: layer - picture - pad, background: { r: 0, g: 0, b: 0, alpha: 0 } }; };
+const onLayer = (picture, layer) => { const pad = Math.floor((layer - picture) / 2); return { top: pad, bottom: layer - picture - pad, left: pad, right: layer - picture - pad, background: CLEAR }; };
 const foreground = async layer => { const inner = Math.round(layer * PICTURE); return (await square(inner)).ensureAlpha().extend(onLayer(inner, layer)).png(PNG).toBuffer(); };
 
 // the subject of the picture as a one-channel mask, size `inner`: not the blue of the edge, smoothed so that specks fill in and the edge is soft
@@ -47,7 +47,7 @@ async function monochrome(layer) {
 async function splashIcon() {
   const inner = Math.round(SPLASH_PX * SPLASH_CIRCLE), pad = (SPLASH_PX - inner) / 2;
   const disc = await masked(inner, circle(inner));
-  return sharp(disc).extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png(PNG).toBuffer();
+  return sharp(disc).extend({ top: pad, bottom: pad, left: pad, right: pad, background: CLEAR }).png(PNG).toBuffer();
 }
 
 const adaptive = `<?xml version="1.0" encoding="utf-8"?>

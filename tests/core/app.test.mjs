@@ -74,3 +74,43 @@ test("index.html: the literal `<head>` comes before the Content Security Policy 
   assert.ok(csp > head, "the policy meta is inside the head, after <head>");
   assert.doesNotMatch(html.slice(0, head), /<script/i, "no script before <head>");
 });
+
+// ---------- SPEC-054 review fix: the config and the manifest stay hardened ----------
+test("D1: capacitor.config.json — server is exactly { androidScheme, hostname }; no debug or mixed-content switch, no logging (a store build has none of them)", () => {
+  assert.deepEqual(Object.keys(config.server).sort(), ["androidScheme", "hostname"], "no cleartext, no allowNavigation, no url: the app loads only its own bundled files");
+  assert.deepEqual(Object.keys(config).sort(), ["appId", "appName", "plugins", "server", "webDir"], "a new top-level key is a decision (an `android` block carries allowMixedContent and webContentsDebuggingEnabled)");
+  assert.equal(config.android, undefined, "no android.allowMixedContent, no android.webContentsDebuggingEnabled");
+  assert.ok(config.loggingBehavior === undefined || config.loggingBehavior === "none", "no plugin logging");
+  const manifest = read("android/app/src/main/AndroidManifest.xml");
+  for (const bad of ["usesCleartextTraffic", "android:debuggable", "networkSecurityConfig"]) assert.ok(!manifest.includes(bad), `the manifest has no ${bad}`);
+  assert.ok(!fs.existsSync(new URL("android/app/src/main/res/xml/network_security_config.xml", ROOT)));
+});
+
+test("D2: the template leftovers are gone — no FileProvider (its file_paths.xml too), no google-services plugin, no signing config in gradle (CI signs in its own job)", () => {
+  assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("<provider"), "no FileProvider: the app shares no file");
+  assert.ok(!fs.existsSync(new URL("android/app/src/main/res/xml/file_paths.xml", ROOT)));
+  for (const f of ["android/build.gradle", "android/app/build.gradle"]) assert.doesNotMatch(read(f), /google-services|gms|servicesJSON/, `${f}: no Firebase / push plumbing (the kids' category has none)`);
+  assert.doesNotMatch(read("android/app/build.gradle"), /signingConfig|storeFile|storePassword|keyPassword|ANDROID_UPLOAD/, "gradle never sees the upload key");
+});
+
+test("D4: the app's index.html carries the site's policy without the dev server's localhost (it has no _headers); the inline hashes still match", () => {
+  const { buildAppWeb } = require("../../scripts/app-web.js"), csp = require("../../scripts/csp.js");
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "app-web-csp-"));
+  try {
+    buildAppWeb(out);
+    const html = fs.readFileSync(path.join(out, "index.html"), "utf8"), source = csp.metaPolicy(read("index.html")), meta = csp.metaPolicy(html);
+    assert.ok(source.includes("localhost"), "the source index.html (the dev server's meta) has localhost: the test means something");
+    assert.ok(!/localhost|127\.0\.0\.1/.test(meta), "no local source in the app");
+    assert.equal(meta, csp.stripLocal(source), "the same policy, only connect-src loses its local sources");
+    assert.equal(csp.policy(html).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), meta.split("; ").filter(d => !d.startsWith("connect-src")).join("; "), "the hashes are those of the inline scripts and style of the app's page");
+    assert.ok(!meta.includes("frame-ancestors"), "a meta tag cannot carry frame-ancestors");
+    assert.equal((html.match(/http-equiv="Content-Security-Policy"/g) || []).length, 1);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test("AC 1: the version code has two digits for minor and patch — a version past 99 is refused by scripts/app-version.js and by gradle", () => {
+  const ci = require("../../scripts/app-version.js");
+  for (const v of ["1.100.0", "1.2.100", "1.0.1000"]) assert.throws(() => ci.versionCode(v), /below 100/, v);
+  assert.equal(ci.versionCode("1.99.99"), 19999);
+  assert.match(read("android/app/build.gradle"), /if \(semver\.group\(2\)\.toInteger\(\) > 99 \|\| semver\.group\(3\)\.toInteger\(\) > 99\) throw new GradleException/, "gradle's copy of the check");
+});

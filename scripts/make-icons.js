@@ -19,6 +19,7 @@ const MARGIN = 0.05;                  // share of the side cut off on every edge
 const RADIUS = 0.18;                  // corner radius of the "any" icons, share of the side
 const FAVICON = 128;
 const MASKABLE = 0.92;                // share of the side the picture takes in the maskable icon
+const PNG = { compressionLevel: 9, palette: true, quality: 90, effort: 10 };   // every PNG of the icon scripts (scripts/app-icons.js too)
 
 const roundMask = size => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${Math.round(size * RADIUS)}" fill="#fff"/></svg>`);
@@ -44,15 +45,15 @@ async function edgeColor() {
 async function maskable(size) {
   const inner = Math.round(size * MASKABLE), pad = Math.floor((size - inner) / 2);
   return (await square(inner)).extend({ top: pad, bottom: size - inner - pad, left: pad, right: size - inner - pad, background: await edgeColor() })
-    .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+    .png(PNG).toBuffer();
 }
-const opaque = async size => (await square(size)).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+const opaque = async size => (await square(size)).png(PNG).toBuffer();
 // the picture cut by a mask (an SVG buffer: white where it stays), transparent elsewhere
 const masked = async (size, mask) => sharp(await (await square(size)).ensureAlpha().png().toBuffer())
-  .composite([{ input: mask, blend: "dest-in" }]).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+  .composite([{ input: mask, blend: "dest-in" }]).png(PNG).toBuffer();
 const rounded = size => masked(size, roundMask(size));
 
-module.exports = { square, edgeColor, roundMask, masked };   // SPEC-054: scripts/app-icons.js builds on these
+module.exports = { PNG, square, edgeColor, roundMask, masked };   // SPEC-054: scripts/app-icons.js builds on these
 
 async function main() {
   const out = [

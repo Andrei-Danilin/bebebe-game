@@ -12,11 +12,13 @@ import { CFG } from "../core/config.js";
 import { progress } from "../core/economy.js";
 import { canHost as rulesCanHost, effectiveEntitlement, FULL, isOpen, worldOpen } from "../core/progress-rules.js";
 import { entitlementField, setEntitlementField } from "./save.js";
-import { debugSearch } from "./native.js";
+import { debugSearch, isNative } from "./native.js";
 
 const STORED_SOURCES = ["store", "test"];
 let forced = /** @type {"full" | "free" | null} */ (null);   // ?full=0|1 of this page (only while CFG.MONETIZATION.debugParam is on)
-const debugOn = () => !!CFG.MONETIZATION.debugParam;
+// SPEC-054: the debug door (?full, the "test" source) is shut in the app, whatever CFG says: a store app never accepts a test purchase
+const debugOn = () => !!CFG.MONETIZATION.debugParam && !isNative();
+const rules = () => ({ ...CFG.MONETIZATION, debugParam: debugOn() });
 
 // called once by main.js
 export function initEntitlement() {
@@ -34,7 +36,7 @@ export function entitlementInfo() {
   if (forced && debugOn()) return { value: forced, source: "test", at: null };
   if (!CFG.MONETIZATION.enforce) return { value: FULL, source: "beta", at: null };
   const f = entitlementField();
-  if (effectiveEntitlement(f) === FULL && f) return { value: FULL, source: f.source, at: Number.isFinite(f.at) ? f.at : null };
+  if (effectiveEntitlement(f, rules()) === FULL && f) return { value: FULL, source: f.source, at: Number.isFinite(f.at) ? f.at : null };
   return { value: "free", source: null, at: null };   // no field, an unknown value or source, a beta record, a test record outside debug: free
 }
 export const entitlement = () => entitlementInfo().value;
@@ -51,4 +53,4 @@ export const isOpenNow = (w, p = progress) => isOpen(w, p, entitlement());
 // the online seam: what the hello message carries (unverified in the beta: a server host check needs a store proof, never this field alone); creating a room
 // needs the Full game when enforced (the core's canHost; joining never asks). A ?full override decides for this page
 export const helloFields = () => ({ entitlement: entitlement() });
-export const canHost = () => (forced && debugOn() ? forced === FULL : rulesCanHost(entitlement(), CFG.MONETIZATION));
+export const canHost = () => (forced && debugOn() ? forced === FULL : rulesCanHost(entitlement(), rules()));

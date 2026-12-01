@@ -9,6 +9,7 @@ const path = require("path");
 function versionCode(version) {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
   if (!m) throw new Error(`app-version: "${version}" is not major.minor.patch`);
+  if (Number(m[2]) > 99 || Number(m[3]) > 99) throw new Error(`app-version: "${version}": minor and patch must be below 100 (they take two digits each; android/app/build.gradle checks the same)`);
   return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
 }
 const current = () => versionCode(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).version);

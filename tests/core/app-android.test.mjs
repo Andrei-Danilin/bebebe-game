@@ -65,3 +65,21 @@ test("AC 11: scripts/app-permissions.js — the allow-list, what counts as a per
   assert.match(bad.stderr, /android\.permission\.RECORD_AUDIO/);
   assert.equal(spawnSync(process.execPath, [fileURLToPath(new URL("scripts/app-permissions.js", ROOT)), path.join(os.tmpdir(), "no-such-manifest.xml")], { encoding: "utf8" }).status, 1, "no manifest to read is a failure, not a pass");
 });
+
+test("AC 11 / D1: the manifest path is required (no default folder to guess); --release also refuses a debuggable release manifest", () => {
+  const script = fileURLToPath(new URL("scripts/app-permissions.js", ROOT)), dir = fs.mkdtempSync(path.join(os.tmpdir(), "perm-dbg-"));
+  try {
+    const file = path.join(dir, "AndroidManifest.xml");
+    const xml = attr => `<?xml version="1.0"?><manifest xmlns:android="x" package="p"><uses-permission android:name="android.permission.INTERNET"/><application ${attr}/></manifest>`;
+    const exit = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+    assert.equal(exit().status, 1, "no argument: a usage message, not a guess");
+    assert.match(exit().stderr, /usage/);
+    fs.writeFileSync(file, xml('android:debuggable="true"'));
+    assert.equal(exit(file).status, 0, "permissions only, without --release");
+    assert.equal(exit(file, "--release").status, 1, "a debuggable release build");
+    assert.match(exit(file, "--release").stderr, /debuggable/);
+    fs.writeFileSync(file, xml('android:allowBackup="true"'));
+    assert.equal(exit(file, "--release").status, 0);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  assert.doesNotMatch(read("scripts/app-permissions.js"), /findMerged|MERGED_DIR/, "one way to find the merged manifest: the workflow's find");
+});

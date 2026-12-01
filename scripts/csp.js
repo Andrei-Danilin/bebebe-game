@@ -11,7 +11,7 @@
 // WHY LOCAL IS META-ONLY (Andrei, 2026-11-30): the META policy keeps ws://localhost:8787 and http://localhost:8787 (the `local` server of CFG.ONLINE.SERVERS), because the dev server (`npm run serve`) sends no
 // `_headers`, so there the meta tag is the only policy and `?server=local` must work. The HEADER policy (`headerPolicy`, written into `_headers` by the site build) drops every local source and adds
 // `frame-ancestors 'none'`. The browser enforces both at once (a page under two policies must pass both), so the LIVE site, which has both, can never reach localhost; a dev page has only the meta.
-// SPEC-054: the app has no headers, so the app build must strip localhost from the meta policy (it is the only one there).
+// SPEC-054: the app has no headers, so its meta policy is the only one there: scripts/app-web.js writes it into app-web/index.html with the local sources stripped (stripLocal), the dev server's door shut.
 // Node built-ins only (precache runs in the core CI job without npm ci); deploy.js is an ES module, read through a short child process so precache stays synchronous.
 const crypto = require("crypto");
 const path = require("path");
@@ -81,16 +81,19 @@ function policy(html, servers = deployServers()) {
 const isLocalSource = src => { try { const h = new URL(src.replace(/^ws/, "http")).hostname; return h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch { return false; } };
 
 /**
+ * The meta policy without the local sources of connect-src (the inline hashes and every other directive unchanged).
+ * @param {string} meta
+ */
+const stripLocal = meta => meta.split("; ").map(d => {
+  const [name, ...vals] = d.split(" ");
+  return name === "connect-src" ? [name, ...vals.filter(v => !isLocalSource(v))].join(" ") : d;
+}).join("; ");
+
+/**
  * The policy of the `_headers` file, made from the meta policy: the same text without the local sources of connect-src, plus `frame-ancestors 'none'` (the one directive a meta tag cannot carry).
  * @param {string} meta
  */
-function headerPolicy(meta) {
-  const dirs = meta.split("; ").map(d => {
-    const [name, ...vals] = d.split(" ");
-    return name === "connect-src" ? [name, ...vals.filter(v => !isLocalSource(v))].join(" ") : d;
-  });
-  return [...dirs, "frame-ancestors 'none'"].join("; ");
-}
+const headerPolicy = meta => `${stripLocal(meta)}; frame-ancestors 'none'`;
 
 /** the policy of the `/*` block of `_headers` (every path, so /v1-2d/ and the worker too): no plugin, no <base> hijack, no framing. It is combined with the shell's full policy, never in its place */
 const baseHeaderPolicy = () => "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
@@ -110,4 +113,4 @@ function writeMeta(html, servers) {
 /** the policy an index.html carries in its meta tag (null when it has none) */
 const metaPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html); return m ? m[1] : null; };
 
-module.exports = { headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
+module.exports = { stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
