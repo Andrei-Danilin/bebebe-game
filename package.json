@@ -42,6 +42,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
     "@capacitor/cli": "8.6.3",
     "@capacitor/core": "8.6.3",
     "@capacitor/preferences": "8.0.1",

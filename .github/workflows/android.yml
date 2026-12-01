@@ -49,6 +49,9 @@ jobs:
       - name: gradle assembleDebug lint
         working-directory: android
         run: ./gradlew assembleDebug lint
+      # SPEC-054 AC 11: gradle's merged manifest (the app + every library) asks for INTERNET and nothing else; the allow-list is scripts/app-permissions.js
+      - name: Permissions of the merged manifest
+        run: node scripts/app-permissions.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: debug-apk

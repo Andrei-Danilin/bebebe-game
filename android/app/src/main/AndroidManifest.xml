@@ -17,6 +17,7 @@
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
             android:exported="true">
 
             <intent-filter>
@@ -37,7 +38,10 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <!-- SPEC-054 AC 8: three.js needs WebGL2, i.e. OpenGL ES 3.0: Google Play does not offer the app to a phone without it -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <!-- Permissions: INTERNET only (AC 11; the purchase adds com.android.vending.BILLING, SPEC-055) -->
 
     <uses-permission android:name="android.permission.INTERNET" />
 </manifest>

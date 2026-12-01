@@ -169,7 +169,7 @@ test("android.yml: the push trigger is the spec branches and the Android files o
   assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
   assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'push' \}\}/);
   assert.deepEqual(Object.keys(jobs), ["debug"]);
-  const order = ["npm ci", "npm run app:web", "npx cap sync android", "./gradlew assembleDebug lint"];
+  const order = ["npm ci", "npm run app:web", "npx cap sync android", "./gradlew assembleDebug lint", "node scripts/app-permissions.js"];
   const at = order.map(c => jobs.debug.text.indexOf(c));
   assert.ok(at.every((p, i) => p >= 0 && (i === 0 || p > at[i - 1])), `the steps run in order: ${order.join(" → ")}`);
   assert.match(jobs.debug.text, /working-directory: android\n {8}run: \.\/gradlew assembleDebug lint/);
