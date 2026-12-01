@@ -38,7 +38,7 @@ test("step 7: the tour's checks, in order — splash, home, rotate, cutout, a le
 
 test("step 7: what the tour touches — one attach / relaunch / FAIL line with the smoke, rotation settings, a cutout overlay, the win shims, force-stop, the live site's address from one place, Back and Home keys", () => {
   for (const s of ["accelerometer_rotation", "user_rotation", "cmd overlay enable", "cmd overlay disable", "cmd overlay list", "env(safe-area-inset-top", "window.__bb.startGame(1)", "big.hp = 1", "b.update(dt)", "worlds.park.won[1]",
-    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "a.done && !a.loadingShown", "at: \"home\"", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
+    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "async function evidence(", "page.on(\"pageerror\"", "GET /health of the production server", "setQuality(\"high\")", "ctx.onAttach", "a.done && !a.loadingShown", "at: \"home\"", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
   assert.match(tourSource, /= require\("\.\/app-smoke"\);/, "the smoke's helpers, no second copy of the attach and relaunch code");
   assert.match(tourSource, /= require\("\.\/site-url"\);/, "the site's address is read, never written here");
   assert.doesNotMatch(tourSource, /workers\.dev|https?:\/\/(?!localhost)/, "no address of the live site or the servers in the tour");

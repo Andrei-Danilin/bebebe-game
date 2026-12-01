@@ -9,7 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
-const { siteUrl } = require("./site-url");
+const { siteUrl, serverUrl } = require("./site-url");
 const { STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
@@ -21,11 +21,32 @@ const ROTATIONS = { landscape: 1, "other landscape": 3, "portrait lock": 0 };   
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = line => { console.log(line); fs.appendFileSync(LOG, line + "\n"); };
 let shots = 0;
-const shot = async (device, name) => {
-  const file = `${String(++shots).padStart(2, "0")}-${name}.png`;
-  await device.screenshot({ path: path.join(OUT, file) });
-  say(`  screenshot ${file}`);
-};
+const shotFile = name => { const file = `${String(++shots).padStart(2, "0")}-${name}.png`; say(`  screenshot ${file}`); return path.join(OUT, file); };
+const shot = (device, name) => device.screenshot({ path: shotFile(name) });
+// the app page's console, from attach on: errors and warnings go into tour.md at once (at most 100), and the last lines of everything are dumped with the evidence of a failed step
+const consoleTail = [];
+let consoleSaid = 0;
+function listen(page, who) {
+  const note = (type, text) => {
+    consoleTail.push(`${who} ${type}: ${text}`.slice(0, 300));
+    if (consoleTail.length > 40) consoleTail.shift();
+    if (type !== "log" && type !== "info" && type !== "debug" && consoleSaid++ < 100) say(`  [${who} ${type}] ${text}`.slice(0, 300));
+  };
+  page.on("console", m => note(m.type(), m.text()));
+  page.on("pageerror", e => note("pageerror", String(e)));
+}
+// what the app (or the guest) says about the room, the page's last console lines, a screenshot of the device and of the guest; for a step that failed
+async function evidence(ctx, guest, name) {
+  for (const [p, who] of [[ctx.page, "app"], [guest, "guest"]]) {
+    if (!p) continue;
+    const o = await p.evaluate(() => { const b = window.__bb, n = b.online; return { mode: b.mode, status: n.status, error: n.error, notice: n.notice, code: n.code, friends: n.friends, view: n.view, server: n.server, slot: n.slot, attempts: n.attempts, phase: n.state && n.state.phase, trace: n.trace.slice(-8) }; }).catch(e => `unreadable: ${e.message}`);
+    say(`  ${who} at the failure: ${JSON.stringify(o)}`);
+  }
+  say("  the app page's last console lines:");
+  for (const l of consoleTail.slice(-15)) say(`    ${l}`);
+  await shot(ctx.device, `${name}-app`).catch(e => say(`  no screenshot of the app: ${e.message}`));
+  if (guest) await guest.screenshot({ path: shotFile(`${name}-guest`) }).catch(e => say(`  no screenshot of the guest: ${e.message}`));
+}
 const frames = page => page.evaluate(() => new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r))));
 // the screen is really drawn: the loading screen is gone, every picture it asked for is decoded (no plain fallback menu), and two frames have followed
 async function drawn(page) {
@@ -160,17 +181,34 @@ async function leaveRoom(ctx, guest) {
   say(`  after the app left, the guest sees: ${JSON.stringify({ status, error, notice })}`);
   await guest.evaluate(() => { window.__bb.leaveOnline(); });
 }
+// can the app's page reach the production server at all (the network of the emulator, CORS from https://localhost, the page's CSP)? and the device itself (ping)
+async function reach(ctx) {
+  const base = (await serverUrl("prod")).replace(/^wss:/, "https:");
+  const host = new URL(base).host;
+  const got = await ctx.page.evaluate(async url => {
+    try { const r = await fetch(url + "/health"); return r.status + " " + (await r.text()).slice(0, 120); } catch (e) { return "fetch failed: " + e.message; }
+  }, base);
+  say(`  GET /health of the production server from the app page: ${got}`);
+  const ping = String(await ctx.device.shell(`ping -c 1 -W 3 ${host}`).catch(e => e.message)).trim();
+  say(`  ping of ${host} from the device: ${ping.split(/\r?\n/).slice(-2).join(" | ")}`);
+}
 async function onlineRoom(ctx) {
   const { chromium } = require("@playwright/test");
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  let guest = null;
   try {
+    await reach(ctx);
     const context = await browser.newContext({ viewport: { width: 960, height: 640 } });
     await context.addInitScript(quietStart);
-    const guest = await context.newPage();
+    guest = await context.newPage();
     await guest.goto(await siteUrl(), { waitUntil: "load", timeout: READY_MS });
     await guest.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
     await playRoom(ctx, guest);
     await leaveRoom(ctx, guest);
+  } catch (e) {
+    await evidence(ctx, guest, "online-fail");
+    await ctx.page.evaluate(() => { window.__bb.leaveOnline(); window.__bb.toHome(); }).catch(() => {});   // the app leaves whatever state the room was in: the next steps start from home
+    throw e;
   } finally { await browser.close(); }
 }
 
@@ -180,10 +218,22 @@ async function screenSize(device) {
   return m ? [Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])] : [1080, 1920];
 }
 
+// the picture tier: quietStart pins "low" (cheap on a software renderer); a second shot of the same play at "high" and what "auto" would pick here, with the GPU's own name
+async function tierShots(page, take) {
+  const gpu = await page.evaluate(() => { const gl = document.createElement("canvas").getContext("webgl2"), x = gl && gl.getExtension("WEBGL_debug_renderer_info"); return gl && x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : "unknown"; });
+  const auto = await page.evaluate(() => { const b = window.__bb; b.setQuality("auto"); return b.quality; });
+  say(`  GPU ${gpu}; the tier the game would pick by itself here: ${JSON.stringify(auto)}`);
+  await page.evaluate(() => window.__bb.setQuality("high"));
+  await sleep(2000);
+  await drawn(page);
+  await take("level-play-high");
+  await page.evaluate(() => window.__bb.setQuality("low"));
+}
+
 const STEPS = [
   // a cold start: the native splash shows while the game loads; the WebView is attached after the screenshot
   { id: "splash", what: "a screenshot 1.5 s after a cold start: the splash is up (look at splash.png)",
-    run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); ctx.page = await attach(ctx.device); } },
+    run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); ctx.page = await attach(ctx.device); ctx.onAttach(ctx.page); } },
   // the first launch as a kid sees it (the language screen or the comic), then the home screen with the quiet-start flags of the smoke
   { id: "home", fatal: true, what: "the game starts on a fresh install (__bbReady); the first screen and then the home screen are photographed",
     run: async ({ page, shot: take }) => {
@@ -219,6 +269,7 @@ const STEPS = [
       await sleep(2000);
       await drawn(page);
       await take("level-play");
+      await tierShots(page, take);
       await page.evaluate(() => {
         const b = window.__bb, big = b.big, l = b.littles[0], dt = b.CFG.STEP;
         big.hp = 1;
@@ -241,14 +292,22 @@ const STEPS = [
   { id: "online", at: "home", what: "the app hosts a room on the production server, a Chromium guest joins from the live site: two kids in the lobby, both in play for 5 s, the app leaves",
     run: onlineRoom },
   { id: "back", at: "home", what: "the hardware Back on the home screen asks 'Leave the game?' (a screenshot), the next Back closes the question",
-    run: async ({ device, page, shot: take }) => {
-      await device.shell("input keyevent 4");
-      await page.waitForSelector("#leave", { timeout: STEP_MS });
-      await frames(page);
-      await take("back-leave-question");
-      await device.shell("input keyevent 4");
-      await page.waitForSelector("#leave", { state: "detached", timeout: STEP_MS });
-      must((await page.evaluate(() => window.__bb.mode)) === "home", "after the second Back the game is not on the home screen");
+    run: async ctx => {
+      const { device, page } = ctx;
+      try {
+        await device.shell("input keyevent 4");
+        await page.waitForSelector("#leave", { state: "attached", timeout: STEP_MS });   // (the DOM card of tests/native-phone.spec.js: document.getElementById("leave"))
+        await frames(page);
+        await ctx.shot("back-leave-question");
+        await device.shell("input keyevent 4");
+        await page.waitForSelector("#leave", { state: "detached", timeout: STEP_MS });
+        must((await page.evaluate(() => window.__bb.mode)) === "home", "after the second Back the game is not on the home screen");
+      } catch (e) {
+        const o = await page.evaluate(() => ({ mode: window.__bb.mode, online: window.__bb.online.status, cards: [...document.body.children].filter(c => c.id).map(c => c.id) })).catch(x => `unreadable: ${x.message}`);
+        say(`  the app at the failure: ${JSON.stringify(o)}`);
+        await evidence(ctx, null, "back-fail");
+        throw e;
+      }
     } },
   // best effort: Home, then the app drawer, to see the launcher icon; nothing is asserted
   { id: "icon", what: "the launcher icon: Home and the app drawer photographed (look at the pictures; nothing is asserted)",
@@ -270,7 +329,7 @@ async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(LOG, "# Device tour (SPEC-054 step 7)\n\n");   // every line `say` prints is appended at once: the log is whole even when the run dies
-  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, extra: device => ({ shot: name => shot(device, name) }) });
+  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, extra: device => ({ shot: name => shot(device, name), onAttach: page => listen(page, "app") }) });
 }
 
 if (require.main === module) main().catch(e => { say(`FAIL tour: ${e.stack || e}`); process.exit(1); });

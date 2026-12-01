@@ -31,6 +31,7 @@ async function relaunch(ctx) {
   await ctx.device.shell(`am force-stop ${APP_ID}`);
   await startApp(ctx.device);
   ctx.page = await attach(ctx.device);
+  if (ctx.onAttach) ctx.onAttach(ctx.page);   // (the tour listens to the page's console from here on)
   await startQuietly(ctx.page);
 }
 const SAVED_COINS = 777;   // what `native-save` stores and the checks after an update and a cleared cache look for
