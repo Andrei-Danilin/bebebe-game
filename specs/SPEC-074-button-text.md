@@ -1,6 +1,6 @@
 # SPEC-074 — One text size on buttons, padding from the painted paper, texts that fit; a screenshot sheet to check by eye
 
-Status: ready
+Status: in progress
 Blocked: start after SPEC-054 merges (both touch `ui/**`; no shared files expected, but one run at a time)
 Complexity: M
 Branch: SPEC-074-button-text
