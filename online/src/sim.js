@@ -11,10 +11,10 @@ export const slotName = i => "p" + (i + 1);
 // a bot in every other; each kid spends his own gear (kisses, kits, glove charges: fields of his Little One, rules.js invOf — SPEC-013 step 5)
 export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   const slots = lobby.slots.map((s, i) => {
-    const human = !!s && s.awayUntil === null;
-    if (!human) return { slot: slotName(i), kind: "bot", ...(s ? { look: s.look, name: nameOf(s) } : {}) };
+    if (!s) return { slot: slotName(i), kind: "bot" };
+    // SPEC-068 AC 7: a kid who is away at Start is a bot for now but carries his gear (bots never spend it), so he has it when he is back
     const g = s.gear ?? {};
-    return { slot: slotName(i), kind: "player", look: s.look, name: nameOf(s), glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0,
+    return { slot: slotName(i), kind: s.awayUntil === null ? "player" : "bot", look: s.look, name: nameOf(s), glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0,
       kisses: g.kisses ?? 0, kits: g.kits ?? 0, upgrades: g.upgrades ?? {} };
   });
   // SPEC-051: a boss level's coin rain is half on a replay: the host's map says whether he has won this level before (the pinned play's map, else the lobby's)

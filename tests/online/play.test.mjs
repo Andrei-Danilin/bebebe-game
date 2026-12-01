@@ -290,3 +290,21 @@ test("SPEC-062: the owner's map after the server restarts at once (a choice is s
   assert.equal(again.map.park.unlocked, 3);
   back.close();
 });
+
+// SPEC-068 AC 8: whatever throws while a level is settled, the room is a lobby again afterwards (the `_failSettle` hook of a TEST_HOOKS server makes the next settle throw once)
+test("a throw while settling returns the room to the lobby", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who });
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  a.c.send(JSON.stringify({ type: "_failSettle" }));
+  a.c.send(JSON.stringify({ type: "_win", hugs: [0, 0], stars: [0, 0] }));
+  const lobby = await until(a.c, "roomState", m => m.phase === "lobby");
+  assert.equal(lobby.round, 1);
+  await sleep(300);
+  assert.equal(a.c.inbox.some(m => m.type === "result"), false, "no result is sent for that level");
+  a.c.send({ type: "start" });
+  const next = await until(a.c, "roomState", m => m.phase === "play");
+  assert.equal(next.round, 2, "a second level starts");
+  a.c.close();
+});
