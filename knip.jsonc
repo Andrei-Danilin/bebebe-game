@@ -27,7 +27,9 @@
         // the eight sonarjs rules are loaded one by one by file (scripts/quality-rules.js: the plugin's index does not load under TypeScript 7), a path knip does not follow
         "eslint-plugin-sonarjs",
         // jscpd is a command run by scripts/quality.js (node node_modules/jscpd/run-jscpd.js), not an import
-        "jscpd"
+        "jscpd",
+        // the Capacitor CLI is the `cap` command (`npx cap sync android`, SPEC-054: .github/workflows/android.yml, docs/android.md), not an import
+        "@capacitor/cli"
       ]
     },
     "online": {

@@ -26,6 +26,7 @@
     "balance": "node scripts/balance.js",
     "serve": "node scripts/serve.js",
     "site": "node scripts/site.js",
+    "app:web": "node scripts/app-web.js",
     "lint": "node scripts/lint.js",
     "setup": "npm install && npm ci --prefix online && npx playwright install chromium && node scripts/claude-sync.js",
     "precache": "node scripts/precache.js",
@@ -40,6 +41,9 @@
     "maintenance:check": "node scripts/maintenance-check.js"
   },
   "devDependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "eslint": "10.14.0",

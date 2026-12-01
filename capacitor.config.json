@@ -1,0 +1,9 @@
+{
+  "appId": "com.bebebegames.atrapar",
+  "appName": "BeBeBe Atrapar",
+  "webDir": "app-web",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  }
+}
