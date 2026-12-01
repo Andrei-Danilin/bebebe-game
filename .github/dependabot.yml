@@ -13,9 +13,16 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
+    # eslint-plugin-sonarjs: its eight rules are loaded one by one by file (scripts/quality-rules.js), so an upgrade is a spec of its own, like three.js
     ignore:
       - dependency-name: "three"
+      - dependency-name: "eslint-plugin-sonarjs"
     groups:
+      # SPEC-065: the tools that count (quality/baseline.json): a newer one may find more than the baseline holds, so its PR may go red on the `quality` job alone. It comes apart from the other dev
+      # dependencies, so those are never held back by it; RUN_MAINTENANCE.md step 3 says how it is merged. (The first group that matches a package takes it.)
+      quality-tools:
+        patterns: ["knip", "jscpd", "eslint", "@eslint/js"]
+        update-types: ["minor", "patch"]
       dev-dependencies:
         patterns: ["*"]
         update-types: ["minor", "patch"]

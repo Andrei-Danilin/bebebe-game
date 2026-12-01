@@ -110,8 +110,8 @@ test("tests.yml: the plan job is first and decides; test and report wait for it 
   assert.equal(jobs.report.if, "${{ !cancelled() && needs.plan.outputs.full != 'false' }}");
   for (const q of ["lint", "quality", "typecheck", "core", "online", "stall", "security"]) {
     assert.deepEqual(jobs[q].needs, [], `${q} always runs, as today`);
-    // SPEC-053: the security job is not run when tests.yml is called from release.yml (a new advisory must not block a rollback); on its own pushes it always runs
-    assert.equal(jobs[q].if, q === "security" ? "${{ github.workflow == 'Tests' }}" : "", `${q} has no condition beyond that`);
+    // SPEC-053 / SPEC-065: the security and quality jobs are not run when tests.yml is called from release.yml (a new advisory or a metric must not block a rollback; the branch's close run is the gate); on its own pushes they always run
+    assert.equal(jobs[q].if, q === "security" || q === "quality" ? "${{ github.workflow == 'Tests' }}" : "", `${q} has no condition beyond that`);
   }
 });
 
