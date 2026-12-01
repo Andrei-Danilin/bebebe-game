@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, GLOVES, catchUpStep, checkContacts, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, step, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
 
-const game = () => {
-  const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots: [{ slot: "p1", kind: "player" }] });
+const game = (slots = [{ slot: "p1", kind: "player" }]) => {
+  const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots });
   withGame(g, () => {
     Object.assign(g.big, { x: 500, y: 500, dir: 0, stun: 0, hugCd: 0, slip: 0, pushCd: 0, noPush: 0, blush: 0, state: "look" });
     g.safeZone = null;
@@ -177,13 +177,11 @@ test("SPEC-067 AC 2: a hug seen on the kid's screen is a hug, not a push (the re
 
 test("SPEC-067 AC 3: the wide push does not hit a kid the rewound Dad could not reach", () => {
   const wide = rewind => {
-    const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }] });
+    const g = game([{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }]);
     withGame(g, () => {
-      Object.assign(g.big, { x: 500, y: 500, dir: Math.PI, stun: 0, hugCd: 0, slip: 0, pushCd: 0, noPush: 0, blush: 0, state: "look", boss: "school" });   // the widest Dad
-      g.safeZone = null;
-      Object.assign(g.littles[0], { x: 465, y: 500, state: "ok", invuln: 0, hugAnim: 0, dizzy: 0, hugCd: 99 });   // the one he catches (no hug of his own)
+      Object.assign(g.big, { dir: Math.PI, boss: "school" });                                            // the widest Dad
+      g.littles[0].hugCd = 99;                                                                           // the one he catches (no hug of his own)
       Object.assign(g.littles[1], { x: 430, y: 500, state: "ok", invuln: 0, hugAnim: 0, dizzy: 0, hugCd: 99 });   // another in front of him, inside the wide reach
-      g.littles.forEach((q, i) => { if (i > 1) { q.x = 80 + 40 * i; q.y = 80; q.state = "rest"; } });
     });
     g.rewind = rewind;
     once(g);

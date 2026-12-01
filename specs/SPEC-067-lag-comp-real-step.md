@@ -7,6 +7,7 @@ Decided by:
 - **Claude (SPEC-057 pre-release review, 2026-11-30):** rows 1.1, 1.2, 1.3 of `docs/reviews/2026-12-prerelease.md`.
 - **The rule behind the second fix is already decided and written** in `docs/game-design.md` (the reward during the kind walk is "as before"; the kids' rule "nobody rested" is a star). The fix restores that documented rule, so **no new decision of the kids is needed** — **unless step 1 below finds (by replaying the reference runs step by step) that they depend on the old behaviour**: then the kind-walk part is split out and waits for Andrei.
 - **Andrei (2026-11-30):** the order of the follow-up specs (this one is third: SPEC-066, SPEC-071, then this).
+- **Andrei (2026-12-01), the kind-walk part:** "Try it, keep if green" — the kind-walk guard goes in; the never-re-recorded references (`events-baseline.json`, `saves-loaded.json`, "same seed, same game after the split") must stay identical, and if the guard turns them red it is reverted and a BACKLOG row is added instead (no re-recording ever). The replay of step 1 counted steps where a kid is lying / going home / resting / in Dad's house while the win is decided (the hug's end included); the references stayed green.
 - Rules of writing: `docs/process/simple-code.md`.
 
 ## Description
@@ -30,8 +31,8 @@ In an online game a kid who sees a hug land on his screen should get the hug, an
 2. **A hug the kid saw is a hug in the real step.** The kid saw Dad's back (rewound Dad faces away), the present Dad faces him: one `step(g)` gives a hug and no push. → test: same file, "a hug seen on the kid's screen is a hug, not a push".
 3. **The wide push too.** `widePush` skips each other kid whom the rewound Dad could not reach (the same two-Dad evaluation; the wide push's reach is unchanged). → test: same file, "the wide push does not hit a kid the rewound Dad could not reach".
 4. **No change without a rewind** (and no balance change with one beyond AC 1–3). A game with no `g.rewind` (local, bots, balance runs) keeps the reach `+8` of the chase and the same events: `events-baseline.json` and `saves-loaded.json` green, the core determinism tests green, `npm run test:stall` green (Dad stall guard: `big.js` changed). → test: the existing `tests/modules.spec.js` "same seed, same game after the split", `tests/core/*.test.mjs`, `npm run test:stall`.
-5. **The kind walk stops the lying timer and the home walk.** A kid lying with 0.4 s left when the last hug lands: result `nobodyOut` stays true, `stats.rests` is 0 and no rest coins are lost; the same on level 20 during `RAIN.WAIT`. → test: `tests/core/rescue.test.mjs` "a kid lying at the last hug does not rest during the kind walk".
-6. **Dad's house does not throw a kid out during the walk** (`updateDanger` paused while `G.big.kind`). → test: same file, "nobody is thrown out of Dad's house during the kind walk".
+5. **The decided win stops the lying timer and the home walk** (from the last hug on: the hug's end, the kind walk, the rain's wait; the guard is `winDecided()`, `pendingWin > 0`). A kid lying with 0.4 s left when the last hug lands: result `nobodyOut` stays true, `stats.rests` is 0 and no rest coins are lost; the same on level 20 during `RAIN.WAIT`. → test: `tests/core/rescue.test.mjs` "a kid lying at the last hug does not rest during the kind walk".
+6. **Dad's house does not throw a kid out during the walk** (`updateDanger` paused while the win is decided). → test: same file, "nobody is thrown out of Dad's house during the kind walk".
 7. **The tests that call `checkContacts` stay** (they test the rule itself) and the new ones go through `step`, so the real order cannot hide a gap again. A short comment at `updateBig`'s push names SPEC-067.
 
 ## Implementation steps

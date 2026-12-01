@@ -106,18 +106,31 @@ function walking() {
   return { g, l0, l1 };
 }
 
-test("SPEC-067 AC 5: a kid lying at the last hug does not rest during the kind walk (no 'nobody rested' star lost)", () => {
-  const { g, l0, l1 } = walking();
-  Object.assign(l0, { state: "down", downTimer: 0.4, rescue: 0, botWait: 1e9 });
-  Object.assign(l1, { state: "home", x: l1.x, y: l1.y, restSpot: { x: l1.x + 300, y: l1.y }, path: [] });   // and a kid on his way home
-  const home = { x: l1.x, y: l1.y };
-  run(g, 1);
-  assert.equal(g.phase, "kindWalk", "the walk is still on");
-  assert.equal(l0.state, "down", "still lying: his timer stopped");
-  near(l0.downTimer, 0.4);
-  assert.equal(g.stats.rests, 0, "nobody rested: the star stays");
-  assert.deepEqual([l1.state, l1.x, l1.y], ["home", home.x, home.y], "the walk home waits too");
-});
+// the last hug lands for real (Dad at 1 heart, a kid behind him); friend l1 lies with 0.4 s left, friend l2 limps home
+function lastHug(n) {
+  const g = createGame({ world: "park", n, seed: 11, fx: false });
+  const [l0, l1, l2, ...rest] = g.littles;
+  for (const o of rest) Object.assign(o, { state: "rest", restTimer: 1e9, restSpot: { x: o.x, y: o.y } });
+  Object.assign(g.big, { x: 1500, y: 900, dir: 0, state: "look", timer: 1e9, stun: 0, slip: 0, noPush: 0, pushCd: 0, hugCd: 0, hp: 1 });
+  Object.assign(l0, { x: 1465, y: 900, state: "ok", hugCd: 0, invuln: 0 });                                 // behind Dad: the next step hugs
+  Object.assign(l1, { state: "down", downTimer: 0.4, rescue: 0, botWait: 1e9, x: 300, y: 300 });
+  Object.assign(l2, { state: "home", x: 600, y: 300, restSpot: { x: 900, y: 300 }, path: [] });
+  return { g, l1, l2, home: { x: l2.x, y: l2.y } };
+}
+const lastHugCases = [["the hug's end and the kind walk", 2, "kindWalk", 1.5], ["the coin rain's wait (level 20)", 20, "kindWalk", CFG.RAIN.WAIT - 0.5]];
+for (const [name, n, phase, sec] of lastHugCases) {
+  test(`SPEC-067 AC 5: a kid lying at the last hug does not rest during ${name} (no 'nobody rested' star lost)`, () => {
+    const { g, l1, l2, home } = lastHug(n);
+    run(g, 0.3);
+    assert.equal(g.phase, "hugEnd", "the last hug landed: the win is decided");
+    run(g, sec - 0.3);
+    assert.equal(g.phase, phase);
+    assert.equal(l1.state, "down", "still lying: his timer stopped from the hug on");
+    near(l1.downTimer, 0.4);
+    assert.equal(g.stats.rests, 0, "nobody rested: the star stays");
+    assert.deepEqual([l2.state, l2.x, l2.y], ["home", home.x, home.y], "the walk home waits too");
+  });
+}
 
 test("SPEC-067 AC 6: nobody is thrown out of Dad's house during the kind walk", () => {
   const throwOutAfter = kind => {
