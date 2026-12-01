@@ -3,12 +3,13 @@
 // production refuses localhost, staging allows it), and the deploy smoke (scripts/online-smoke.js) against the real Worker. No Cloudflare account.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { CFG } from "../../src/core/config.js";
+import { OLD_SITE_ORIGIN } from "../../src/core/deploy.js";
 import { originAllowed, originsFor } from "../../online/src/limits.js";
 import { PROTOCOL } from "../../online/src/protocol.js";
 import { CORE_BUILD } from "../../src/core/build.js";
@@ -82,7 +83,9 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   assert.equal(toml.env.staging.vars.ORIGINS_EXTRA, "http://localhost:*");
   assert.equal(toml.env.production.vars.ORIGINS_EXTRA, "");
   const base = CFG.ONLINE.ORIGINS;
-  for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
+  // SPEC-073 AC 1: the Pages origin, the old site (old installed apps that have not updated yet still play online), the new site, the two Capacitor origins — in this order
+  assert.deepEqual(base, [PAGES_ORIGIN, OLD_SITE_ORIGIN, SITE_ORIGIN, "capacitor://localhost", "https://localhost"]);
+  for (const o of [SITE_ORIGIN, OLD_SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
   assert.ok(!base.some(o => o.startsWith("http://localhost")), "the shared list has no http://localhost: only dev and staging add it");
   const prod = originsFor(toml.env.production.vars), staging = originsFor(toml.env.staging.vars), dev = originsFor(toml.vars);
   assert.equal(originAllowed("http://localhost:5173", prod), false, "production refuses localhost");
@@ -90,7 +93,7 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   assert.equal(originAllowed("http://localhost:8123", prod), false, "SPEC-054 AC 10: the app's origin is https://localhost; the dev server's plain http one stays refused");
   for (const list of [staging, dev]) for (const o of ["http://localhost:5173", "http://localhost:8123", "http://localhost"]) assert.equal(originAllowed(o, list), true, o);
   for (const list of [prod, staging, dev]) {
-    for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
+    for (const o of [SITE_ORIGIN, OLD_SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
     for (const o of ["https://evil.example", `${SITE_ORIGIN}.evil.example`, SITE_ORIGIN.replace("https:", "http:")]) assert.equal(originAllowed(o, list), false, o);
   }
   assert.deepEqual(originsFor({}), [...base], "a missing ORIGINS_EXTRA adds nothing");
@@ -247,8 +250,17 @@ test("SPEC-059 AC 5: the smoke makes its room with the client's own URLs: a serv
   } finally { await new Promise(r => fake.close(r)); }
 });
 
+test("SPEC-073 AC 1: SHARE_BASE is the game's own domain; the old site address is a named constant, and the production Worker still answers an old installed app from it", async () => {
+  assert.equal(CFG.ONLINE.SHARE_BASE, "https://atrapar.bebebegames.com/");
+  assert.match(OLD_SITE_ORIGIN, /^https:\/\/play\.[a-z0-9-]+\.workers\.dev$/, "the old site Worker `play` on workers.dev (the host itself is written once, in deploy.js)");
+  assert.equal(await require("../../scripts/site-url.js").oldSiteUrl(), `${OLD_SITE_ORIGIN}/`, "the release train's farewell check reads the old address from deploy.js (site-url.js --old)");
+  const r = await fetch(production.http + "/rooms?_ip=10.0.0.73", { method: "POST", headers: { Origin: OLD_SITE_ORIGIN, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: COMPAT.version }) });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("access-control-allow-origin"), OLD_SITE_ORIGIN);
+});
+
 test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live site's exact origin with the allow-origin header (the browser's CORS check), and a preflight too", async () => {
-  const origin = "https://play.bebebe-atrapar.workers.dev";
+  const origin = "https://atrapar.bebebegames.com";   // SPEC-073: the live site's own domain
   assert.equal(origin, SITE_ORIGIN, "the live site (CFG.ONLINE.SHARE_BASE) is that origin");
   const r = await fetch(production.http + "/rooms?_ip=10.0.0.59", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: COMPAT.version }) });
   assert.equal(r.status, 200);
@@ -259,4 +271,21 @@ test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live sit
   assert.equal(pre.headers.get("access-control-allow-origin"), origin);
   assert.match(pre.headers.get("access-control-allow-methods"), /POST/);
   assert.match(pre.headers.get("access-control-allow-headers") || "", /content-type/i);
+});
+
+// SPEC-073 AC 7: the old address of the site (play.<account>.workers.dev) has ONE home, OLD_SITE_ORIGIN of src/core/deploy.js; src/, scripts/ and tests/ read it from there. A line that only
+// mentions it in a comment (history) is fine.
+test("SPEC-073 AC 7: the old site address is written only in deploy.js (and in comments)", () => {
+  const host = new URL(OLD_SITE_ORIGIN).host, found = [];
+  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.name === "node_modules" ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const dir of ["src", "scripts", "tests"]) {
+    for (const f of walk(path.join(ROOT, dir)).filter(x => /\.(m?js|cjs|html|json|webmanifest)$/.test(x))) {
+      if (path.relative(ROOT, f).split(path.sep).join("/") === "src/core/deploy.js") continue;
+      readFileSync(f, "utf8").split(/\r?\n/).forEach((line, i) => {
+        const at = line.indexOf(host);
+        if (at >= 0 && !/(^|[^:])\/\/|^\s*(\*|#)/.test(line.slice(0, at))) found.push(`${path.relative(ROOT, f)}:${i + 1}`);
+      });
+    }
+  }
+  assert.deepEqual(found, [], `${host} is OLD_SITE_ORIGIN of src/core/deploy.js: import it, or say it in a comment`);
 });
