@@ -27,10 +27,10 @@ const CACHE_PREFIX = "bebebe-";          // all Pages projects of the account sh
 const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cached copy wins over a slow network
 // SPEC-011: written by npm run precache (scripts/precache.js) — do not edit by hand
 // precache:start
-const SW_BUILD = 15;
-const SW_STRATEGY = "be8d096ea1";
-const SW_VERSION = "bebebe-1.0.1-dev-b15";
-const SRC_HASH = "bd8bdb40ca";
+const SW_BUILD = 16;
+const SW_STRATEGY = "87fdeeeda3";
+const SW_VERSION = "bebebe-1.0.1-dev-b16";
+const SRC_HASH = "5d61387e19";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -42,7 +42,7 @@ const PRECACHE_SRC = [
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ec47c8da6d",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
   "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=b9fc00f0bb", "./src/client/fx.js?v=1cffc1c5d5",
-  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=b8948ffee8",
+  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=1629449fb9",
   "./src/client/main.js?v=739f9e0edb", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=2d352fb404", "./src/client/online/net.js?v=d8200679c0",
@@ -58,11 +58,11 @@ const PRECACHE_SRC = [
   "./src/client/three/camera.js?v=cd37d1af9d", "./src/client/three/characters.js?v=29e17e4710",
   "./src/client/three/housekit.js?v=c97a1bd9fd", "./src/client/three/houses-worlds.js?v=43e7dca263",
   "./src/client/three/houses.js?v=5d21b8a0b2", "./src/client/three/look3d.js?v=137477ce46",
-  "./src/client/three/map3d.js?v=2a90b55a5b", "./src/client/three/mapstate.js?v=df23bf049c",
+  "./src/client/three/map3d.js?v=8960f8dde0", "./src/client/three/mapstate.js?v=df23bf049c",
   "./src/client/three/materials.js?v=b97d638913", "./src/client/three/pools.js?v=18abe8ca73",
   "./src/client/three/previews.js?v=a400ceb721", "./src/client/three/rain3d.js?v=3f703d5bd8",
-  "./src/client/three/setup.js?v=3cb458f3c6", "./src/client/three/sync.js?v=474bb25f18",
-  "./src/client/three/themes.js?v=4b130c3f66", "./src/client/three/tier.js?v=0819009bb3",
+  "./src/client/three/setup.js?v=763f52dd88", "./src/client/three/sync.js?v=474bb25f18",
+  "./src/client/three/themes.js?v=4b130c3f66", "./src/client/three/tier.js?v=59dc9400b5",
   "./src/client/three/tricks3d.js?v=de4707be70", "./src/client/three/worlditems3d.js?v=835df12333",
   "./src/client/tutorial-data.js?v=af543736b2", "./src/client/tutorial.js?v=2d569b27c3",
   "./src/client/ui/artdraw.js?v=33befe7bde", "./src/client/ui/buttons.js?v=3bf35c2ef0",
@@ -285,13 +285,13 @@ function remember(event, cacheName, request, response) {
   }
   return response;
 }
-// The shell rule: a network-fetched index.html goes only into the complete src cache of its own SRC_HASH
+// The shell rule: a network-fetched index.html goes only into the complete src cache of its own SRC_HASH, under its address without the query (SPEC-070: a room code is never a cache key)
 function rememberShell(event, request, response) {
   if (response.ok && response.type === "basic") {
     const copy = response.clone();
     const saved = (async () => {
       const hash = srcHashOf(await copy.clone().text()), name = hash && srcCacheName(hash);
-      if (name && await isComplete(name)) await (await caches.open(name)).put(request, copy);
+      if (name && await isComplete(name)) await (await caches.open(name)).put(request.url.split(/[?#]/)[0], copy);
     })().catch(() => {});
     try { event.waitUntil(saved); } catch (e) { /* saving goes on anyway */ }
   }
@@ -378,17 +378,33 @@ function wholeTrack(event, key) {
   }
   return flight;
 }
+// the first hit in `names` (this version's caches first), or in every other cache of ours of those kinds when `kinds` is given (the previous generation); never a cache that is not ours
+async function ourMatch(request, match, names, kinds = []) {
+  const list = [...names, ...(kinds.length ? (await caches.keys()).filter(n => kinds.includes(kindOf(n)) && !names.includes(n)).reverse() : [])];   // newest first
+  for (const name of list) {
+    if (!(await caches.has(name))) continue;
+    const hit = await (await caches.open(name)).match(request, match);
+    if (hit) return hit;
+  }
+}
 async function audioFetch(event, req) {
   const key = req.url, range = req.headers.get("range");
-  let hit = await (await caches.open(CACHE_AUDIO)).match(key, MATCH);
-  if (!hit && await caches.has(CACHE_TRACKS)) hit = await (await caches.open(CACHE_TRACKS)).match(key, MATCH);
-  if (hit) return range ? sliceOf(hit, range) : hit;
-  const res = (await wholeTrack(event, key)).clone();          // the whole file, whatever the page asked for
-  return range && res.status === 200 ? sliceOf(res, range) : res;
+  const serve = hit => (range ? sliceOf(hit, range) : hit);
+  const own = await ourMatch(key, MATCH, [CACHE_AUDIO, CACHE_TRACKS]);
+  if (own) return serve(own);
+  try {
+    const res = (await wholeTrack(event, key)).clone();        // the whole file, whatever the page asked for
+    return range && res.status === 200 ? sliceOf(res, range) : res;
+  } catch (e) {                                                // SPEC-070: offline after a deploy — a sound or track the previous build cached is better than none
+    const old = await ourMatch(key, MATCH, [CACHE_AUDIO, CACHE_TRACKS], ["audio", "tracks"]);
+    if (old) return serve(old);
+    throw e;
+  }
 }
 
-async function cacheFirst(event, request, cacheName, match = { ignoreVary: true }) {
-  const hit = await caches.match(request, match);
+// SPEC-070: this version's own cache answers first (a redrawn sprite or icon of a new deploy wins over the previous build's copy), then the other caches of ours (the previous generation: a rollback, a page still open)
+async function cacheFirst(event, request, cacheName, own = cacheName) {
+  const hit = await ourMatch(request, { ignoreVary: true }, own ? [own] : [], ["src", "assets", "three"]);
   if (hit) return hit;
   const res = await fetch(request);
   return cacheName ? remember(event, cacheName, request, res) : res;
@@ -409,7 +425,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(networkFirst(event, req, fallback, save, () => cachedShell(req, fallback)));
   } else if (local && url.pathname.includes("/src/") && url.searchParams.has("v")) {
     // a versioned module: the exact URL (its hash) from any of our caches, else the network — never written at runtime
-    event.respondWith(cacheFirst(event, req, null, { ignoreVary: true }));
+    event.respondWith(cacheFirst(event, req, null));
   } else if (local && url.pathname.includes("/src/")) {
     // an unversioned module URL (no ?v=; the shell never asks for one): the network only — never a cached copy of some other
     // version (no ignoreSearch fallback across caches), so a page cannot mix module versions
@@ -423,7 +439,7 @@ self.addEventListener("fetch", event => {
   } else if (local && url.pathname.includes("/assets/")) {
     event.respondWith(cacheFirst(event, req, CACHE_ASSETS));
   } else if (local && url.pathname.includes("/icons/")) {
-    event.respondWith(cacheFirst(event, req, null));
+    event.respondWith(cacheFirst(event, req, null, CACHE_SRC));
   } else {
     // everything else (the manifest, an unversioned file): network, our caches as the fallback; nothing written
     event.respondWith(networkFirst(event, req, null, null, () => caches.match(req, MATCH)));

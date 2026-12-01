@@ -213,15 +213,16 @@ test("old caches are removed on a new build (SW_BUILD)", async ({ page }) => {
   const update = () => page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await withQuietServer(page, ov, async () => {
     expect(await keys()).toEqual([CACHE_ASSETS, CACHE_AUDIO, CACHE_SRC, CACHE_THREE].sort());
+    await page.evaluate(n => caches.open(n), CACHE_TRACKS);          // a track was played (SPEC-070 AC 2: the tracks cache is kept like the others)
     // an old-style name, the old jsDelivr three.js cache (SPEC-025: removed) + another app
     await page.evaluate(() => Promise.all([caches.open("bebebe-v0"), caches.open("bebebe-three-0.187.0"), caches.open("other-pages-app")]));
     ov.fn = p => (p === "/sw.js" ? build(9001) : null);
     await update();
     const v2 = ["bebebe-b9001-assets-" + ASSETS_HASH, "bebebe-b9001-audio-" + AUDIO_HASH, "bebebe-b9001-src-" + SRC_HASH];
-    await expect.poll(keys, { timeout: 60_000 }).toEqual([...v2, CACHE_ASSETS, CACHE_AUDIO, CACHE_SRC, CACHE_THREE, "other-pages-app"].sort());
+    await expect.poll(keys, { timeout: 60_000 }).toEqual([...v2, CACHE_ASSETS, CACHE_AUDIO, CACHE_SRC, CACHE_THREE, CACHE_TRACKS, "other-pages-app"].sort());
     ov.fn = p => (p === "/sw.js" ? build(9002) : null);
     await update();
-    await expect.poll(keys, { timeout: 60_000 }).toEqual(["bebebe-b9002-assets-" + ASSETS_HASH, "bebebe-b9002-audio-" + AUDIO_HASH, "bebebe-b9002-src-" + SRC_HASH, ...v2, CACHE_THREE, "other-pages-app"].sort());
+    await expect.poll(keys, { timeout: 60_000 }).toEqual(["bebebe-b9002-assets-" + ASSETS_HASH, "bebebe-b9002-audio-" + AUDIO_HASH, "bebebe-b9002-src-" + SRC_HASH, ...v2, CACHE_THREE, CACHE_TRACKS, "other-pages-app"].sort());   // the first build's assets, audio and src are gone; the tracks cache is the last one of its kind
   });
 });
 
@@ -369,6 +370,9 @@ test("an offline launch after a half-installed update starts the old version", a
 
 // SPEC-011 review: a sprite-only deploy (same SRC_HASH, new ASSETS_HASH) keeps the complete code cache of the active version and
 // downloads no module; and an install whose shell check fails (a half-deployed site) writes and deletes nothing
+// SPEC-070: what the page gets for a URL (the worker answers it) — a sprite and an icon the test's server serves with its own bytes after a deploy
+const SPRITE = "/" + swList("PRECACHE_ASSETS")[0].slice(2), ICON = "/icons/icon-192.png";
+const bytesOf = (page, url) => page.evaluate(async u => (await fetch("." + u)).text(), url);
 test("a sprite-only update keeps the code cache and downloads no module", async ({ page }) => {
   test.slow();                       // installs another service worker
   const ov = { fn: () => null }, asked = [];
@@ -388,11 +392,12 @@ test("a sprite-only update keeps the code cache and downloads no module", async 
     expect(await keys(), "no cache written or deleted").toEqual(names);
     expect(await srcState()).toEqual(before);
     // 2. the right shell → the new worker installs: a new sprite cache, the same complete code cache, no module downloaded
-    ov.fn = p => { if (p.startsWith("/src/")) asked.push(p); return p === "/sw.js" ? next : null; };
+    ov.fn = p => { if (p.startsWith("/src/")) asked.push(p); return p === "/sw.js" ? next : p === SPRITE ? "REDRAWN-SPRITE" : null; };
     await update();
     await expect.poll(keys, { timeout: 60_000 }).toEqual([...names, `bebebe-b${SW_BUILD}-assets-testart0001`].sort());
     expect(await srcState()).toEqual(before);
     expect(asked, "modules downloaded by a sprite-only update").toEqual([]);
+    await expect.poll(() => bytesOf(page, SPRITE), { timeout: 30_000, message: "SPEC-070 AC 5: the page gets the redrawn sprite, not the old one" }).toBe("REDRAWN-SPRITE");
   });
 });
 
@@ -591,6 +596,17 @@ test("no waiting worker: no note", async ({ page }) => {
 // that was loaded after the deploy already runs them
 const takeover = page => page.evaluate(() => { window.__took = false; navigator.serviceWorker.addEventListener("controllerchange", () => { window.__took = true; }); });
 const updateSw = page => page.evaluate(async () => { try { await (await navigator.serviceWorker.getRegistration()).update(); } catch (e) { /* ok */ } });
+test("after an icon change the page gets the new icon bytes", async ({ page }) => {
+  test.slow();                       // installs another service worker
+  const ov = { fn: () => null };
+  await withQuietServer(page, ov, async () => {
+    expect(await bytesOf(page, ICON), "the icon of this build").not.toBe("REDRAWN-ICON");
+    ov.fn = p => (p === "/sw.js" ? SW_SRC.replace(/const SW_BUILD\s*=\s*\d+/, "const SW_BUILD = 9100") : p === ICON ? "REDRAWN-ICON" : null);   // a redrawn icon is the next SW_BUILD (a new src cache)
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await expect.poll(() => bytesOf(page, ICON), { timeout: 60_000 }).toBe("REDRAWN-ICON");
+  });
+});
+
 const newModulesSw = () => SW_SRC.replace(`const SRC_HASH = "${SRC_HASH}";`, "const SRC_HASH = \"testnew999\";").replace(/"\.\/src\/client\/art-names\.js\?v=[0-9a-f]+"/, "\"./src/client/art-names.js?v=testnew001\"");
 test("a new worker with other modules taking over a running page shows the note", async ({ page }) => {
   test.slow();

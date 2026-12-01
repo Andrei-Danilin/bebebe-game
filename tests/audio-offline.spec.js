@@ -157,3 +157,54 @@ test("requests that come together for a track not cached yet share one download"
   expect(asked.length, "one request reached the network").toBe(1);
   await expect.poll(() => pathsIn(page, CACHE_TRACKS), { timeout: 15_000 }).toEqual(["/assets/audio/world_school.mp3"]);
 });
+
+// SPEC-070 AC 3: a deploy that changes the tracks (a new TRACKS_HASH; the build counter moves with it in real life) must not strand a track played before it
+const TRACK = "assets/audio/world_field.mp3";
+async function withDeploy(page, fn) {
+  const override = { fn: () => null };
+  const server = makeServer({ override: p => override.fn(p) });
+  await new Promise(r => server.listen(0, r));
+  try {
+    await page.addInitScript(() => { window.__bbQuality = "high"; });
+    await page.goto(`http://localhost:${server.address().port}/`);
+    await page.waitForFunction(() => window.__bbReady === true, null, { timeout: 30_000 });
+    await waitForSW(page);
+    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
+    await page.evaluate(() => { window.__bb.sim(true); });                 // idle: the new worker takes over at once
+    await fn(override);
+  } finally { server.close(); }
+}
+// the next deploy: new sounds and tracks (both hashes) → a new audio cache name tells that it is installed and active
+const deploy = async (page, override, extra = () => null) => {
+  const next = SW_SRC.replace(`const AUDIO_HASH = "${AUDIO_HASH}";`, 'const AUDIO_HASH = "testaudio003";').replace(`const TRACKS_HASH = "${TRACKS_HASH}";`, 'const TRACKS_HASH = "testtracks003";');
+  override.fn = p => (p === "/sw.js" ? next : extra(p));
+  await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).some(n => n.includes("testaudio003"))), { timeout: 60_000 }).toBe(true);
+  await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !r.installing && !r.waiting && r.active.state === "activated"; }), { timeout: 30_000 }).toBe(true);
+};
+const fetched = (page, url) => page.evaluate(async u => { const r = await fetch(u); return { status: r.status, size: (await r.arrayBuffer()).byteLength }; }, url);
+
+test("a track played before a deploy still plays offline after it", async ({ page, context }) => {
+  test.slow();
+  await withDeploy(page, async override => {
+    const first = await fetched(page, TRACK);                                 // played once: fetched whole and stored in this build's tracks cache
+    expect(first.status).toBe(200);
+    await expect.poll(() => pathsIn(page, CACHE_TRACKS), { timeout: 15_000 }).toContain("/" + TRACK);
+    await deploy(page, override);
+    await context.setOffline(true);
+    expect(await fetched(page, TRACK), "served from the previous build's tracks cache").toEqual(first);
+    expect(await fetched(page, "assets/audio/world_city.mp3").catch(() => "failed"), "a track never played still fails offline").toBe("failed");
+    await context.setOffline(false);
+  });
+});
+
+test("online, a retuned track is fetched, not served from the old cache", async ({ page }) => {
+  test.slow();
+  await withDeploy(page, async override => {
+    await fetched(page, TRACK);
+    await expect.poll(() => pathsIn(page, CACHE_TRACKS), { timeout: 15_000 }).toContain("/" + TRACK);
+    await deploy(page, override, p => (p === "/" + TRACK ? "RETUNED-TRACK" : null));
+    const text = await page.evaluate(async u => (await fetch(u)).text(), TRACK);
+    expect(text, "the network's bytes: the old cache is the offline fallback only").toBe("RETUNED-TRACK");
+  });
+});
