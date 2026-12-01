@@ -277,7 +277,7 @@ test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live sit
 // mentions it in a comment (history) is fine.
 test("SPEC-073 AC 7: the old site address is written only in deploy.js (and in comments)", () => {
   const host = new URL(OLD_SITE_ORIGIN).host, found = [];
-  const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => (e.name === "node_modules" ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const walk = d => readdirSync(d, { withFileTypes: true, recursive: true }).filter(e => e.isFile() && !e.parentPath.includes("node_modules")).map(e => path.join(e.parentPath, e.name));
   for (const dir of ["src", "scripts", "tests"]) {
     for (const f of walk(path.join(ROOT, dir)).filter(x => /\.(m?js|cjs|html|json|webmanifest)$/.test(x))) {
       if (path.relative(ROOT, f).split(path.sep).join("/") === "src/core/deploy.js") continue;
