@@ -2,7 +2,7 @@
 
 A top-down arcade game designed by kids: the **Little Ones** team against the **Big One**.
 
-**Play:** https://play.bebebe-atrapar.workers.dev/ (the game works offline after the first visit; add it to your home screen on a phone).
+**Play:** https://atrapar.bebebegames.com/ (the game works offline after the first visit; add it to your home screen on a phone).
 The old address `andrei-danilin.github.io/bebebe-game` only shows a "The game has moved!" page that carries your progress over (see "The game moved").
 
 All rights reserved, see `LICENSE`.
@@ -98,7 +98,7 @@ menu offers Continue, Map and Home.
 
 ## Install on iPhone
 
-1. Open https://play.bebebe-atrapar.workers.dev/ in **Safari**.
+1. Open https://atrapar.bebebegames.com/ in **Safari**.
 2. Tap **Share** ⬆️ → **Add to Home Screen** → **Add**.
 3. Start **BeBeBe** from the home screen: full screen, no browser bar. Turn the phone sideways.
 
@@ -504,7 +504,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
 - **Release** (`.github/workflows/release.yml`, SPEC-014): every push to `master` runs the same sharded tests (skipped when the merge is exactly the tree that the spec branch's full run already tested green: `tested=true`, SPEC-058) and, in parallel, builds the
   site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `v1-2d/`, `_headers`);
   when both are green it deploys the online server if production does not run this commit's server code (staging, smoke, production, smoke),
-  then the site Worker `play` on Cloudflare (two deploy attempts, a check that the live site serves the commit, a Playwright smoke on the live URL).
+  then the site Worker `atrapar` on Cloudflare at `atrapar.bebebegames.com` (two deploy attempts, a check that the live site serves the commit, a Playwright smoke on the live URL), and last the old Worker `play` with the farewell page that carries the saves of the old address over to the new one.
   A rollback redeploys a known-good tag: `gh workflow run release.yml --ref master -f ref=vX.Y.Z` (`docs/release.md`; `-f server=auto|skip|force` for the server).
   A red deploy with green tests is recovered with `gh run rerun <id> --failed` only when that run's `build` job was green and its commit is still the HEAD of `origin/master` (it reruns only the failed deploy jobs, on the artifact `build` uploaded once); otherwise a fresh `gh workflow run release.yml --ref master`.
 - **Balance** (`.github/workflows/balance.yml`): `gh workflow run balance.yml -f ref=<branch>` → `gh run list --workflow balance.yml --limit 5` (the run titled `Balance <branch>`,

@@ -45,7 +45,7 @@ Everything the store needs besides the app itself:
 ## Acceptance criteria
 ### Privacy
 1. **Privacy policy pages:**
-   - `privacy.html` on the site (served by SPEC-014's site Worker at `/privacy`), in en/es/pt/ru, plain and short, from the facts above (Appendix A + server privacy + SPEC-055), with the developer name, contact email and the date;
+   - `privacy.html` on the site (served by SPEC-014's site Worker at `/privacy`; the URL is `https://atrapar.bebebegames.com/privacy`, SPEC-073), in en/es/pt/ru, plain and short, from the facts above (Appendix A + server privacy + SPEC-055), with the developer name, contact email and the date;
    - the same text in the grown-ups page's Privacy section (SPEC-025 AC 6d, `privacyTitle` / `privacyText`). The link from the app opens behind the parents' gate.
 1a. **The privacy text tells the truth, and the game has it** (Andrei, 2026-11-30, from the SPEC-057 review rows 2.12 and 6.18: the app has no privacy text, and `docs/server-privacy.md` says "we do not ask for your name" while the game has a name field).
    - **Fix the wording first, at the source.** `docs/server-privacy.md` and the new texts say what really happens:
