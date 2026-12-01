@@ -1,6 +1,6 @@
 # SPEC-069 — A quality step-down in play recompiles no shader and leaves no stale material; a failed build or a failed renderer swap breaks nothing
 
-Status: ready
+Status: done (merged by "Merge SPEC-067, SPEC-069, SPEC-070", see git log)
 Complexity: S
 Branch: SPEC-069-tier-switch-no-recompile
 Decided by:

@@ -178,13 +178,19 @@ function paintGround(place) {
   groundTex.needsUpdate = true;
 }
 
+// SPEC-069 AC 5: the key is set only after the whole map was built, and the geometry scope always ends; a builder that threw leaves no key, so the next rebuild makes the whole level
 export function buildMap3D() {
+  beginGeoScope();                       // SPEC-040 AC 2: one geometry per shape and size while the map is built
+  try { buildMapBody(); builtKey = mapKey(); }
+  catch (e) { forgetMap(); throw e; }
+  finally { endGeoScope(); }
+  if (!compileLater) warmFadeVariants();
+}
+function buildMapBody() {
   const place = (G.levelInfo && G.levelInfo.world) || G.world, th = THEMES[place];   // место — мир построенного уровня
   if (mapGroup) { scene.remove(mapGroup); disposeTree(mapGroup); }
   setMapGroup(new THREE.Group()); scene.add(mapGroup);
   fadeTrees.length = 0; fadeBushes.length = 0; waves.length = 0; snow = null; bigHomeMats.length = 0; houseRoofs.length = 0; setHouseInfo(null);
-  builtKey = mapKey();
-  beginGeoScope();                       // SPEC-040 AC 2: one geometry per shape and size while the map is built
   wobbleSeed(0);                         // SPEC-021: одна и та же карта — те же неровные контуры
   scene.background.set(th.bg); scene.fog.color.set(th.bg);
   paintGround(place);
@@ -306,8 +312,6 @@ export function buildMap3D() {
   // SPEC-040 AC 2 / 5: what stands still is drawn instanced; trees and bushes are drawn opaque from the instances until a fade starts (batch.js)
   const trickAnim = buildTrick3D();                      // SPEC-042: puddles, sprinkler heads (static, batched) and the sprays (animated: left alone)
   batchMap(mapGroup, { skip: new Set([...houseRoofs.map(r => r.g), ...waves, ...trickAnim]), fades: [...fadeTrees, ...fadeBushes] });
-  endGeoScope();
-  if (!compileLater) warmFadeVariants();
 }
 // SPEC-040 AC 4: the warm-up behind the level card compiles the shader variants on its own (compileFadeVariants, without blocking a frame)
 let compileLater = false;

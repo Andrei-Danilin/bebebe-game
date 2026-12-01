@@ -2,7 +2,7 @@
 // from where it stopped; the rescue progress itself melts at RESCUE_DRAIN as before (the kids' rule). Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, createGame, step } from "../../src/core/index.js";
+import { CFG, createGame, startKindWalk, step, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP;
 const run = (g, sec) => { for (let i = 0; i < Math.round(sec / DT); i++) step(g, DT); };
@@ -94,4 +94,56 @@ test("practice games keep no timer at all (unchanged)", () => {
   Object.assign(l, { state: "down", downTimer: CFG.DOWN_TIME });
   run(g, 3);
   assert.equal(l.downTimer, CFG.DOWN_TIME);
+});
+
+// SPEC-067 AC 5 / 6: Dad's kind walk home (after the last hug) stops the clock for everything that happens to a kid: the lying timer, the way home, Dad's house
+function walking() {
+  const g = createGame({ world: "park", n: 2, seed: 11, fx: false });
+  const [l0, l1, ...rest] = g.littles;
+  Object.assign(g.big, { x: 1500, y: 900, state: "look", timer: 1e9, stun: 0, slip: 0, noPush: 0, pushCd: 0 });
+  for (const o of rest) Object.assign(o, { state: "rest", restTimer: 1e9, restSpot: { x: o.x, y: o.y } });
+  withGame(g, () => { startKindWalk(); g.pendingWin = 10; });          // a long walk: the level does not end inside the test
+  return { g, l0, l1 };
+}
+
+// the last hug lands for real (Dad at 1 heart, a kid behind him); friend l1 lies with 0.4 s left, friend l2 limps home
+function lastHug(n) {
+  const g = createGame({ world: "park", n, seed: 11, fx: false });
+  const [l0, l1, l2, ...rest] = g.littles;
+  for (const o of rest) Object.assign(o, { state: "rest", restTimer: 1e9, restSpot: { x: o.x, y: o.y } });
+  Object.assign(g.big, { x: 1500, y: 900, dir: 0, state: "look", timer: 1e9, stun: 0, slip: 0, noPush: 0, pushCd: 0, hugCd: 0, hp: 1 });
+  Object.assign(l0, { x: 1465, y: 900, state: "ok", hugCd: 0, invuln: 0 });                                 // behind Dad: the next step hugs
+  Object.assign(l1, { state: "down", downTimer: 0.4, rescue: 0, botWait: 1e9, x: 300, y: 300 });
+  Object.assign(l2, { state: "home", x: 600, y: 300, restSpot: { x: 900, y: 300 }, path: [] });
+  return { g, l1, l2, home: { x: l2.x, y: l2.y } };
+}
+const lastHugCases = [["the hug's end and the kind walk", 2, "kindWalk", 1.5], ["the coin rain's wait (level 20)", 20, "kindWalk", CFG.RAIN.WAIT - 0.5]];
+for (const [name, n, phase, sec] of lastHugCases) {
+  test(`SPEC-067 AC 5: a kid lying at the last hug does not rest during ${name} (no 'nobody rested' star lost)`, () => {
+    const { g, l1, l2, home } = lastHug(n);
+    run(g, 0.3);
+    assert.equal(g.phase, "hugEnd", "the last hug landed: the win is decided");
+    run(g, sec - 0.3);
+    assert.equal(g.phase, phase);
+    assert.equal(l1.state, "down", "still lying: his timer stopped from the hug on");
+    near(l1.downTimer, 0.4);
+    assert.equal(g.stats.rests, 0, "nobody rested: the star stays");
+    assert.deepEqual([l2.state, l2.x, l2.y], ["home", home.x, home.y], "the walk home waits too");
+  });
+}
+
+test("SPEC-067 AC 6: nobody is thrown out of Dad's house during the kind walk", () => {
+  const throwOutAfter = kind => {
+    const { g, l0 } = walking();
+    if (!kind) withGame(g, () => { Object.assign(g.big, { kind: false }); g.phase = "play"; g.pendingWin = 0; });   // the same game, Dad not walking
+    const z = g.dangerZone;
+    Object.assign(l0, { state: "ok", x: z.x + z.w / 2, y: z.y + z.h / 2, dangerT: CFG.DANGER_TIME - 0.2, hugAnim: 0, invuln: 99 });
+    const at = { x: l0.x, y: l0.y };
+    run(g, 1);
+    return [l0.x !== at.x || l0.y !== at.y, g.phase];
+  };
+  assert.equal(throwOutAfter(false)[0], true, "(control) a game in play throws him out after DANGER_TIME");
+  const [moved, phase] = throwOutAfter(true);
+  assert.equal(phase, "kindWalk");
+  assert.equal(moved, false, "during the walk he stays where he is");
 });

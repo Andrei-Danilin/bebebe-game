@@ -20,6 +20,9 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 ### Fixed
 
 - A damaged or odd save can no longer stop the game from starting, and a rollback keeps newer data (SPEC-066).
+- Online: a hug you saw land is no longer turned into a push, and a kid who ran away is not pushed by a chasing Dad; in every game, from the last hug on (the hug's end, Dad's kind walk home, the coin rain's wait) the lying timer, the walk home, the rest timer and Dad's house stand still (a friend lying down at the last hug no longer loses the "nobody rested" star) (SPEC-067).
+- On the weakest phones, lowering the picture quality in the middle of a level no longer freezes the game or leaves a world half drawn, and a level that fails to build or a picture-quality switch that fails no longer leaves a broken screen (SPEC-069).
+- Redrawn pictures and icons now show in the installed app after an update, music you played stays playable offline after an update, and room invitation codes are no longer kept on the device (SPEC-070; installed apps download the pictures and sounds once more after this update).
 - Two open game windows no longer overwrite each other's progress (SPEC-071).
 
 ## [1.0.0] - 2026-11-30

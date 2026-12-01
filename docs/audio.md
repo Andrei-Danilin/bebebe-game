@@ -139,6 +139,7 @@ all outside play. Loops are not counted in the 8 voices.
   `AUDIO_HASH` is the hash of the whole manifest text: a changed sound makes installed apps fetch the audio again, a code deploy does not.
 - `bebebe-b<SW_BUILD>-tracks-<TRACKS_HASH>`: the other tracks (a world's music, `boss`, `theme_song`), made on first use. A track that is not cached is fetched **whole**, stored whole (a 200; a 206 is
   never stored) and the page's `Range` request is answered with a correct 206 slice cut from the whole file. Offline and never played: the fetch fails and the game stays on `theme`.
+  SPEC-070: the lookup order is this build's audio and tracks caches, then the network (a retuned track is fetched, not served from an old cache), and only when the network fails the previous build's caches — a track played before a deploy still plays offline after it.
 - Both are kept like the sprites' (the last two). The online origin is still never cached.
 
 ## For the tests
