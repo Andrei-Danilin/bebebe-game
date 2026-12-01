@@ -73,7 +73,7 @@ test("the game runs from the built site and asks only for files that are in it",
   expect(errors).toEqual([]);
 });
 
-// ---------- SPEC-014 AC 10: the site Worker `play` — _headers, the assets-only config, relative paths, a sub-path ----------
+// ---------- SPEC-014 AC 10: the site Worker `atrapar` — _headers, the assets-only config, relative paths, a sub-path ----------
 // a small TOML reader for the root wrangler.site.toml (tables and key = value; the fuller one is in tests/online/deploy.test.mjs)
 const parseToml = text => {
   const root = {}; let cur = root;
