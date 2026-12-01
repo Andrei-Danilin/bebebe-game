@@ -62,15 +62,17 @@ export function phoneShopBar(f) {
   const midW = t => Math.max(mid.min, btnNeed(t, midSz) * LOOK.PHONE_SHOP.RESET_FIT);
   const avail = X1 - X0 - okW - pw - (mid ? 6 : 5) * g, tabsNat = tabW.reduce((a, b) => a + b, 0);
   const midT = mid ? mid.texts.find(t => tabsNat + midW(t) <= avail) ?? mid.texts.at(-1) : null;
-  const mw = mid ? Math.min(midW(midT), avail - SHOP_TABS.length * B) : 0, room = avail - mw, k = Math.min(1, room / tabsNat);
+  const mw = mid ? Math.min(midW(midT), avail - SHOP_TABS.length * B) : 0, room = avail - mw;
   // SPEC-026: четыре вкладки не влезают и самым мелким текстом (узкий телефон, длинные слова) — у выбранной надпись, у остальных
   // только значок (картинка вкладки или эмодзи), по B
-  const atMin = tabT.reduce((a, t) => a + Math.max(B, btnNeed(t, min)), 0), compact = atMin > room;
+  // a tab is never narrower than its label at the floor (btnlayout's padding); the room above that is shared toward the preferred widths
+  const needMin = tabT.map(t => Math.max(B, btnNeed(t, min))), atMin = needMin.reduce((a, v) => a + v, 0), compact = atMin > room;
+  const want = tabW.reduce((a, v, i) => a + Math.max(0, v - needMin[i]), 0), share = want > 0 ? Math.min(1, Math.max(0, room - atMin) / want) : 0;
   const sel = SHOP_TABS.indexOf(ui.shopTab);
   let x = X0;
   SHOP_TABS.forEach((key, i) => {
     const color = ui.shopTab === key ? M.tabOn : M.tabOff, act = () => setShopTab(key);
-    const w = !compact ? Math.max(B, tabW[i] * k) : i === sel ? Math.max(B, Math.min(tabW[i], room - (SHOP_TABS.length - 1) * B)) : B;
+    const w = !compact ? needMin[i] + Math.max(0, tabW[i] - needMin[i]) * share : i === sel ? Math.max(B, Math.min(tabW[i], room - (SHOP_TABS.length - 1) * B)) : B;
     if (compact && i !== sel) iconOnlyButton(x, Y0, w, B, SHOP_TAB_ART[key], SHOP_TAB_ICONS[key].trim(), color, act, tabSz, min, "tab:" + key);
     else fitButton(x, Y0, w, B, tabT[i], color, act, tabSz, min).id = "tab:" + key;
     x += w + g;

@@ -21,6 +21,19 @@ Columns: id · category · where (file and lines) · what is wrong · proposal �
 
 Not an item (checked): the shared `paintStop` is done (`ui/stop.js:60-123`).
 
+### A1. Done by SPEC-064 (the `ui/**` items about buttons, cards, measuring, pictures; found while moving the screens)
+
+| Id | Category | What was there | What replaced it | Status |
+|---|---|---|---|---|
+| S-U7 | duplicate | two imports from `../flow.js` in `ui/hud.js` | one import | done |
+| S-U10 | duplicate | label measuring and padding written per screen: `online.js` `need()`, `spread()` and the squeeze-all-by-k step; `pButton` (`menu.js`); `fitButton`'s fixed `w - 14`; `ctx.font` + `scaledW` + a magic number in `story.js` (4 buttons), `character/tabs.js`, `character/items.js` (a width loop), `wardrobe.js` (`lookBuy`), `win.js` (hand-placed rows of 1–3 buttons) | `ui/btnlayout.js` (`btnNeed`, `layoutRow`, `fitButton`, `rowButtons`) and `LOOK.BTN`; a grep test keeps it so | done |
+| S-U11 | duplicate | five copies of "paper panel, or a rounded rectangle when the picture is missing" (`menu.js` ×2, `map.js`, `tip.js`, `win.js`) and four private card insets (`MENU_LOOK.frame.padX/padY`, `map.cardPad`, `p` in `phoneFrameGeom`) | `drawCard` (`paper.js`) + `cardBox` (`layout.js`) + `LOOK.CARD` | done |
+| S-U12 | two ways of one thing | `ui/buttons.js` held the buttons and also `rowsAt` (note rows, not a button); direct `addButton` calls in 6 screens beside `fitButton` | `rowsAt` is in `text.js`, `ui/buttons.js` is gone, screens call `fitButton` | done |
+| S-U13 | two ways of one thing | the flat figure and the 3D hero of an online slot were drawn into different boxes (the 3D one over the whole picture area, hat cut by the edge) | `heroBox`: one box, one aspect, centred | done |
+| S-U14 | performance | the layout audit exposed that every `fitButton` measured its label (memoised by `textW`) — no change needed | — | checked, nothing to do |
+
+Left for later (not low risk, or they add lines): **S-U4** (per-frame allocations in the draw paths: each fix is a small change with no visible effect, so it needs the perf overlay to be worth it — BACKLOG group "Client performance (ui)", with A2); **S-U8**, **S-U9** (see above, only if they grow). Still measuring text for something that is not a button, on purpose (the grep test of `tests/btnlayout.spec.js` lists them): the update pill and the language code (`home.js`), the note pills of the map (`map.js`), the timer plate (`phone.js`), the story's text (`story.js`), the coin plate (`character/tabs.js`), name tags (`draw.js`). Two small things seen and left: `home.js` `homePill` has its own width rule (an update note, not a button), and `character/items.js` still has the phone and desktop shop cards as two drawing functions with the same four pieces (about 40 lines of overlap: a candidate for the BACKLOG group "ui").
+
 ## A2. Performance in `ui/**` (adds lines; **not under SPEC-064 AC 10**)
 
 These five remove per-frame work (text layout, segmentation, canvases, map layout, style writes) by adding a memo or a cache, so each **adds** lines and breaks AC 10's "same or fewer lines". They are BACKLOG group **"Client performance (ui)"**: one spec of size S, chosen by Andrei, started only if the perf overlay or a weak-phone check shows the cost. SPEC-064 may take one of them only if the spec's own net line count stays at or below zero.
