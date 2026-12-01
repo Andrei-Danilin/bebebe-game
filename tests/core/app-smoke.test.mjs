@@ -73,3 +73,18 @@ test("robustness: a wait that hangs becomes an error of its step; an attach that
   assert.equal(closed, 2);
   await assert.rejects(smoke.attachReady({ device: deviceOf(9), say: () => {} }, async () => {}), e => e.step === "attach" && /no WebView yet \(3 tries\)/.test(e.message));
 });
+
+test("both scripts: no string code goes to the page (the app's CSP has no unsafe-eval: Playwright evaluates a string in the page), and no adb shell call is unbounded", () => {
+  for (const [name, text] of [["app-smoke.js", source], ["app-tour.js", tourSource]]) {
+    const code = text.split("\n").filter(l => !/^\s*\/\//.test(l)).join("\n");
+    assert.doesNotMatch(code, /\.(evaluate|evaluateHandle|waitForFunction|addInitScript|evaluateOnNewDocument)\(\s*[`"']/, `${name}: a function goes to the page, never a string`);
+    assert.doesNotMatch(code, /\.(evaluate|waitForFunction)\(\s*`?\$\{/, `${name}: no function turned into a string`);
+    assert.equal(code.match(/\.shell\(/g)?.length ?? 0, name === "app-smoke.js" ? 1 : 0, `${name}: adb shell only through sh() (bounded), whose one use is in app-smoke.js`);
+  }
+  assert.ok(!source.includes("trim-caches"), "pm trim-caches can take minutes on an emulator: the cache is cleared by run-as rm");
+});
+
+test("step 7: the tour's screen is a phone's on the default profile (wm size, density), ANR dialogs hidden and closed before a screenshot, all put back at the end", () => {
+  for (const s of ["wm size ${SCREEN.size}", "wm density ${SCREEN.density}", "wm size reset", "wm density reset", "hide_error_dialogs 1", "hide_error_dialogs 0", "CLOSE_SYSTEM_DIALOGS", "setup: ctx => setScreen(ctx.device)", "teardown: resetScreen"]) assert.ok(tourSource.includes(s), s);
+  assert.match(tourSource, /const SCREEN = \{ size: "1600x720", density: 280 \};/);
+});
