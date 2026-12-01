@@ -1,7 +1,7 @@
 // SPEC-046 AC 1-3 / 13: splitOnlineReward (the AC 13 table and its invariants) and levelCoins taken from the right computeReward parts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, computeReward, freshProgress, levelCoinsOf, splitOnlineReward } from "../../src/core/index.js";
+import { CFG, WORLDS, computeReward, freshProgress, levelCoinsOf, levelsPerWorld, splitOnlineReward } from "../../src/core/index.js";
 
 const split = (levelCoins, friends, share) => splitOnlineReward({ levelCoins, friends, share });
 
@@ -62,4 +62,15 @@ test("levelCoinsOf: firstWin + newStars (+ the rests cut), never the hugs or the
   assert.equal(levelCoinsOf(tired.reward), tired.reward.parts.filter(x => ["firstWin", "newStars", "rests"].includes(x.reason)).reduce((s, x) => s + x.amount, 0));
   assert.equal(levelCoinsOf(computeReward(freshProgress(), { ...result(), win: false }).reward), 0);
   assert.equal(levelCoinsOf(null), 0);
+});
+
+// SPEC-072 (carry-over of the SPEC-068 review): the client cuts a result line over RESULT_LINE_MAX, so no honest level may reach it — the biggest line the rules can make (a first win with every star new,
+// at every level of every world, the owner keeping all of it, four friends adding the largest bonus) stays under it
+test("the largest online result line is under RESULT_LINE_MAX", () => {
+  let biggest = 0;
+  for (const world of WORLDS) for (let n = 1; n <= levelsPerWorld(); n++) {
+    const { reward } = computeReward(freshProgress(), { win: true, world, n, nobodyOut: true, fast: true, stats: { starCoins: 0, playerHugs: 0, rests: 0 } });
+    biggest = Math.max(biggest, splitOnlineReward({ levelCoins: levelCoinsOf(reward), friends: 4, share: 0 }).owner);
+  }
+  assert.ok(biggest > 0 && biggest < CFG.ONLINE.RESULT_LINE_MAX, `${biggest} against ${CFG.ONLINE.RESULT_LINE_MAX}`);
 });

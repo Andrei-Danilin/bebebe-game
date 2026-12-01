@@ -1850,6 +1850,7 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
 async function joinMock(page, onHello, { live = false } = {}) {
   await setUrl(page, MOCK, { live });
   await openGame(page, { query: "?phone=1", quality: "low" });
+  if (!live) expect(await page.evaluate(() => window.__bb.CFG.ONLINE.LIVE_MS), "liftSilenceLimits still lifts the limit (SPEC-072: a mock page that silently kept it would close its own socket)").toBe(1e9);
   const mock = await mockServer(page, { slots: [human(0, 0), human(1, 1), BOT, BOT, BOT], onHello: (ws, m) => { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 })); onHello(ws, mock.hellos.length); } });
   await tap(page, "home:online");
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
@@ -2016,6 +2017,20 @@ test.describe("a silent socket is closed and let go of, 667×375", () => {
     expect(await page.evaluate(() => window.__bb.online.error)).toBe("unreachable");
     await page.waitForTimeout(3000);
     expect(mock.hellos.length, "no fourth socket").toBe(3);
+  });
+
+  test("one silence close, then a normal close long after it still reconnects: the welcome ended the drop's REJOIN_TIME clock", async ({ page }) => {
+    test.setTimeout(120_000);
+    const mock = await joinMock(page, ws => ws.send(JSON.stringify(roomState("lobby", 1))), { live: true });
+    await lobbyOpen(page);
+    mock.mute = true;
+    expect(await silentFor(page, 13)).toBe("reconnecting");
+    await reopened(page);
+    mock.mute = false;
+    await page.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 61_000; });   // the clock of the silence close is now older than REJOIN_TIME
+    mock.ws.close({ code: 1006, reason: "" });
+    await page.waitForFunction(() => window.__bb.online.status !== "open", null, { timeout: 10000 });
+    expect(await page.evaluate(() => [window.__bb.online.status, window.__bb.online.error])).toEqual(["reconnecting", null]);
   });
 
   test("a socket that stayed live for LIVE_STABLE limits clears the count: the next silence starts from the first backoff step", async ({ page }) => {

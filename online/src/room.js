@@ -56,7 +56,7 @@ export class Room extends DurableObject {
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
     this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
-    this.failSettle = false;            // TEST_HOOKS only (`_failSettle`): the next settle() throws once
+    this.failSettle = null;             // TEST_HOOKS only (`_failSettle`): the next settle() ("results") or afterWin() ("map") throws once
     this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
     this.trail = new DadTrail();        // SPEC-062: where Dad was at each of the last REWIND_KEEP_MS ms (the hug and push checks look at Dad as a kid saw him)
@@ -343,7 +343,7 @@ export class Room extends DurableObject {
     if (!rate) this.rates.set(ws, rate = new MessageRate(this.t.rate));
     if (!rate.hit()) { log("msg_rate_close"); this.closing.add(ws); ws.close(1008, "rate"); return; }
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
-    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_failSettle"')) { this.failSettle = true; return; }   // TEST_HOOKS only: the next settle() throws once (SPEC-068 AC 8)
+    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_failSettle"')) { this.failSettle = message.includes('"map"') ? "map" : "results"; return; }   // TEST_HOOKS only: the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068 AC 8)
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }   // TEST_HOOKS only
@@ -531,7 +531,7 @@ export class Room extends DurableObject {
     } catch { failed(); }
     finally {
       this.leavePlay(L);
-      if (settled) { try { this.afterWin(L, settled); } catch { settled = null; failed(); } }
+      if (settled) { try { this.afterWin(L, settled); } catch { failed(); } }   // a map that cannot be moved on is no reason to take the results from the kids
       this.touch();
       await this.changed();                                           // the counter, the kept results and the map are written before anybody is told
     }
@@ -547,7 +547,7 @@ export class Room extends DurableObject {
       if (s.awayUntil === null && ws) sendTo.push([ws, out.results[i]]);
       else if (s.awayUntil === null || s.awayUntil > now) held.push({ hash: s.tokenHash, msg: out.results[i] });   // (a slot with no live socket is an away slot)
     });
-    if (this.failSettle) { this.failSettle = false; throw new Error("test"); }   // (set only by the TEST_HOOKS message `_failSettle`)
+    if (this.failSettle === "results") { this.failSettle = null; throw new Error("test"); }   // (set only by the TEST_HOOKS message `_failSettle`)
     L.held.push(...held);   // only once everything above went through: a throw stores nothing for this level
     return { ...out, sendTo };
   }
@@ -556,6 +556,7 @@ export class Room extends DurableObject {
   // the lobby after a win: the owner's world change is on the room's map at once (when the map is still his), and the level just opened is the chosen one, so every screen back on
   // the map shows it highlighted (AC 5, AC 10)
   afterWin(L, out) {
+    if (this.failSettle === "map") { this.failSettle = null; throw new Error("test"); }   // (TEST_HOOKS: `_failSettle` with "map")
     const o = out.owner;
     if (!o || !o.gain || L.mapFor !== o.hash || !L.map) return;
     L.map = mapAfterGain(L.map, o.gain, o.entitlement);

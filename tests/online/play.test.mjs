@@ -315,3 +315,23 @@ test("a throw while settling returns the room to the lobby, sends nothing and ke
   assert.equal(next.round, 2, "a second level starts");
   a.c.close(); back.c.close();
 });
+
+// SPEC-072 (carry-over of SPEC-068 review): a map that cannot be moved on after a win (afterWin throws) is not a results failure: the kid who stayed and the kid who was away both get the result
+test("a throw while the map is moved on after a win still gives the result to the kid who stayed and to the kid who was away", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who });
+  const b = await join(server, code, { ip: who, guest: true });
+  const token = b.welcome.token;
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  b.c.close();
+  await sleep(300);
+  a.c.send(JSON.stringify({ type: "_failSettle", where: "map" }));
+  a.c.send(JSON.stringify({ type: "_win", hugs: [0, 0], stars: [0, 0] }));
+  await until(a.c, "roomState", m => m.phase === "lobby");
+  assert.equal((await a.c.recv("result")).type, "result", "the kid who stayed gets his result");
+  const back = await join(server, code, { ip: who, hello: { token } });
+  assert.equal((await back.c.recv("result")).late, true, "the kid who was away gets his result when he is back");
+  assert.match(server.logs(), /"ev":"settle_failed"/, "the failure is logged");
+  a.c.close(); back.c.close();
+});

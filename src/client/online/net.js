@@ -173,7 +173,7 @@ function tellRoomState(prev, m) {
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; if (!silences) { net.attempts = 0; droppedAt = 0; } afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
