@@ -35,7 +35,7 @@ export const I18N = {
     pause: "Paused", play: "Play", resume: "Continue", story: "Story", map: "Map", home: "Home",   // SPEC-017: экраны меню
     glLost: "Tap to continue", updateReady: "A new version is ready — tap to update", oops: "Oops! Something went wrong", restartLevel: "Restart level",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: the save notes, the parents' gate and the grown-ups page (the reset's armed texts sure / sureShort are retired)
-    saveRecovered: "We fixed your save from a backup", freshStart: "We couldn't read your save, so we started a new game", noSave: "This device isn't keeping progress",
+    saveRecovered: "We fixed your save from a backup", freshStart: "We couldn't read your save, so we started a new game", noSave: "This device isn't keeping progress", savedElsewhere: "The game was changed in another window. Showing the newest save.",
     parentsGate: (a, b) => `For grown-ups: what is ${a} times ${b}?`, numberWords: ["three", "four", "five", "six", "seven", "eight", "nine"], gateWrong: "Not quite. Here is another one",
     musicOn: "Music: on", musicOff: "Music: off", soundsOn: "Sounds: on", soundsOff: "Sounds: off",   // SPEC-047 AC 9: the switches on the grown-ups page
     quality: "Picture quality", qualityAuto: "Auto", qualityHigh: "High", qualityMedium: "Medium", qualityLow: "Low",
@@ -164,7 +164,7 @@ export const I18N = {
     pause: "Pausa", play: "Jugar", resume: "Seguir", story: "Historia", map: "Mapa", home: "Inicio",
     glLost: "Tocá para seguir", updateReady: "Hay una versión nueva — tocá para actualizar", oops: "¡Uy! Algo salió mal", restartLevel: "Reiniciar nivel",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: las notas del guardado, la pregunta para adultos y la página para adultos
-    saveRecovered: "Arreglamos tu partida con una copia", freshStart: "No pudimos leer tu partida, así que empezamos una nueva", noSave: "Este dispositivo no está guardando el progreso",
+    saveRecovered: "Arreglamos tu partida con una copia", freshStart: "No pudimos leer tu partida, así que empezamos una nueva", noSave: "Este dispositivo no está guardando el progreso", savedElsewhere: "El juego se cambió en otra ventana. Mostramos la partida más nueva.",
     parentsGate: (a, b) => `Para adultos: ¿cuánto es ${a} por ${b}?`, numberWords: ["tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"], gateWrong: "No es así. Probá con esta otra",
     musicOn: "Música: sí", musicOff: "Música: no", soundsOn: "Sonidos: sí", soundsOff: "Sonidos: no",
     quality: "Calidad de imagen", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Media", qualityLow: "Baja",
@@ -282,7 +282,7 @@ export const I18N = {
     pause: "Pausa", play: "Jogar", resume: "Continuar", story: "História", map: "Mapa", home: "Início",
     glLost: "Toque para continuar", updateReady: "Tem uma versão nova — toque para atualizar", oops: "Ops! Algo deu errado", restartLevel: "Recomeçar a fase",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: os avisos do progresso salvo, a pergunta para adultos e a página para adultos
-    saveRecovered: "Recuperamos seu progresso de uma cópia", freshStart: "Não conseguimos ler seu progresso, então começamos um jogo novo", noSave: "Este aparelho não está salvando o progresso",
+    saveRecovered: "Recuperamos seu progresso de uma cópia", freshStart: "Não conseguimos ler seu progresso, então começamos um jogo novo", noSave: "Este aparelho não está salvando o progresso", savedElsewhere: "O jogo foi alterado em outra janela. Mostrando o salvamento mais novo.",
     parentsGate: (a, b) => `Para adultos: quanto é ${a} vezes ${b}?`, numberWords: ["três", "quatro", "cinco", "seis", "sete", "oito", "nove"], gateWrong: "Não é bem isso. Tente esta aqui",
     musicOn: "Música: ligada", musicOff: "Música: desligada", soundsOn: "Sons: ligados", soundsOff: "Sons: desligados",
     quality: "Qualidade da imagem", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Média", qualityLow: "Baixa",
@@ -399,7 +399,7 @@ export const I18N = {
     pause: "Пауза", play: "Играть", resume: "Продолжить", story: "История", map: "Карта", home: "Главная",
     glLost: "Нажми, чтобы продолжить", updateReady: "Готова новая версия — нажми, чтобы обновить", oops: "Ой! Что-то пошло не так", restartLevel: "Начать уровень заново",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: заметки о сохранении, вопрос для взрослых и страница для взрослых
-    saveRecovered: "Мы восстановили сохранение из копии", freshStart: "Не получилось прочитать сохранение, поэтому начали новую игру", noSave: "Это устройство не сохраняет прогресс",
+    saveRecovered: "Мы восстановили сохранение из копии", freshStart: "Не получилось прочитать сохранение, поэтому начали новую игру", noSave: "Это устройство не сохраняет прогресс", savedElsewhere: "Игра изменилась в другом окне. Показываем самое новое сохранение.",
     parentsGate: (a, b) => `Для взрослых: сколько будет ${a} умножить на ${b}?`, numberWords: ["три", "четыре", "пять", "шесть", "семь", "восемь", "девять"], gateWrong: "Не совсем. Вот другой пример",
     musicOn: "Музыка: вкл", musicOff: "Музыка: выкл", soundsOn: "Звуки: вкл", soundsOff: "Звуки: выкл",
     quality: "Качество картинки", qualityAuto: "Авто", qualityHigh: "Высокое", qualityMedium: "Среднее", qualityLow: "Низкое",

@@ -39,7 +39,8 @@ test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split 
     const back = await join(server, codes[1], { hello: { token } });
     assert.equal(back.welcome.slot, 0, "REJOIN_TIME is the shipped 60 s");
     for (let i = 0; i < CFG.ONLINE.MAX_MSG_RATE * 2; i++) back.c.send({ type: "ping", t: i });   // TEST_MSG_RATE is ignored: the shipped rate still closes the socket
-    assert.deepEqual(await back.c.closed, { code: 1008, reason: "rate" });
+    const closed = await Promise.race([back.c.closed, sleep(5000).then(() => "the socket was not closed in 5 s")]);
+    assert.deepEqual(closed, { code: 1008, reason: "rate" });
   } finally { await server.stop(); }
 });
 

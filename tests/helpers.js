@@ -235,6 +235,12 @@ async function putOldSave(page, keys) {
 }
 // SPEC-025 phase 2: the stored save (bebebe-save, parsed) after the pending writes
 const storedSave = page => page.evaluate(() => { window.__bb.save.flush(); return JSON.parse(localStorage.getItem("bebebe-save")); });
+// SPEC-071: every localStorage.setItem whose key matches the regexp source `match` is recorded in window.__writes (the written texts, in order) from now on; read them with `page.evaluate(() => window.__writes)`
+const spyWrites = (page, match) => page.evaluate(m => {
+  window.__writes = [];
+  const set = Storage.prototype.setItem, re = new RegExp(m);
+  Storage.prototype.setItem = function (k, v) { if (re.test(k)) window.__writes.push(v); return set.call(this, k, v); };
+}, match);
 
 // SPEC-066: a parents' code (BB1.<base64url of the JSON>.<checksum>) of a JSON text or an object, with a VALID checksum (the checksum is FNV: anyone can make it) — for #move= and readCode
 const fnv = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
@@ -316,4 +322,4 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
 }
 // SPEC-066: a JSON text of n nested arrays (a value as deep as the hostile saves make it)
 const deep = n => "[".repeat(n) + "]".repeat(n);
-module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

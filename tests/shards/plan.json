@@ -2,24 +2,25 @@
  "shards": 10,
  "entries": [
   [
-   ["fixedstep.spec.js"],
+   ["env.spec.js"],
+   ["gameplay.spec.js"],
+   ["input-safety.spec.js"],
    ["modules.spec.js"],
-   ["move.spec.js"],
    ["perf.spec.js"],
-   ["quality.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["env.spec.js"],
-   ["errors.spec.js"],
-   ["gameplay.spec.js"],
+   ["audio-offline.spec.js"],
+   ["grownups.spec.js"],
+   ["invariants.spec.js"],
+   ["move.spec.js"],
    ["phone.spec.js"],
-   ["switches.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
+   ["audio.spec.js"],
    ["bosses.spec.js"],
-   ["grownups.spec.js"],
-   ["input-safety.spec.js"],
+   ["fixedstep.spec.js"],
    ["names.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -73,13 +74,12 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
    ["saves.spec.js"],
-   ["wardrobe.spec.js"]
+   ["worlditems.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["assets.spec.js"],
    ["balance.spec.js"],
-   ["noflash.spec.js"],
+   ["errors.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -139,10 +139,11 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["worlditems.spec.js"]
+   ["switches.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
-   ["audio.spec.js"],
+   ["assets.spec.js"],
    ["csp.spec.js"],
    ["music.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -182,41 +183,40 @@
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
-   ["storyfit.spec.js"],
-   ["tooling.spec.js"]
-  ],
-  [
-   ["audio-offline.spec.js"],
-   ["input-surfaces.spec.js"],
-   ["pwa.spec.js"],
    ["rain.spec.js"],
-   ["story.spec.js"]
-  ],
-  [
-   ["entitlement.spec.js"],
-   ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
-   ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
-   ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
-   ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["levels.spec.js"],
-   ["smoke.spec.js"]
-  ],
-  [
-   ["i18n.spec.js"],
-   ["music-resilience.spec.js"],
-   ["offline.spec.js"],
-   ["tip.spec.js"],
-   ["tricks.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
    ["lifecycle.spec.js"],
+   ["music-resilience.spec.js"],
+   ["pwa.spec.js"],
+   ["site.spec.js"],
+   ["story.spec.js"]
+  ],
+  [
+   ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
+   ["i18n.spec.js"],
+   ["input-surfaces.spec.js"],
    ["look3d.spec.js"],
+   ["tricks.spec.js"]
+  ],
+  [
+   ["back.spec.js"],
+   ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
+   ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
+   ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
+   ["smoke.spec.js"],
+   ["sw-hardening.spec.js"],
+   ["tip.spec.js"]
+  ],
+  [
+   ["levels.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
    ["menus.spec.js","home is minimal: the logo, language and sound, Play · Story · Character"],
@@ -233,13 +233,13 @@
    ["menus.spec.js","the shop holds the wardrobe"],
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
-   ["site.spec.js"],
+   ["offline.spec.js"],
+   ["online-feel.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["back.spec.js"],
    ["economy.spec.js"],
-   ["invariants.spec.js"],
+   ["entitlement.spec.js"],
    ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
    ["menus.spec.js","every price button of Items and Upgrades fits in every language, also with wider fonts (desktop)"],
    ["menus.spec.js","every price shows the coin picture (phone 667×375)"],
@@ -259,8 +259,8 @@
    ["menus.spec.js","the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the place's colour)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (667×375)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (desktop)"],
-   ["online-feel.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["noflash.spec.js"],
+   ["quality.spec.js"]
   ]
  ]
 }

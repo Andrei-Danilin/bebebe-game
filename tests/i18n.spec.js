@@ -621,3 +621,14 @@ for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 
     });
   });
 }
+
+// SPEC-071 AC 8: the note a window shows when it took the other window's newer save
+test("SPEC-071: the note 'savedElsewhere' is in every language, in the words of the spec", { tag: "@fast" }, async ({ page }) => {
+  await openGame(page, { sim: true });
+  expect(await page.evaluate(() => Object.fromEntries(window.__bb.LANGS.map(l => [l, window.__bb.I18N[l].savedElsewhere])))).toEqual({
+    en: "The game was changed in another window. Showing the newest save.",
+    es: "El juego se cambió en otra ventana. Mostramos la partida más nueva.",
+    pt: "O jogo foi alterado em outra janela. Mostrando o salvamento mais novo.",
+    ru: "Игра изменилась в другом окне. Показываем самое новое сохранение."
+  });
+});

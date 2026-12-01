@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 16;
 const SW_STRATEGY = "87fdeeeda3";
 const SW_VERSION = "bebebe-1.0.1-dev-b16";
-const SRC_HASH = "4baea2b149";
+const SRC_HASH = "7386162f21";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -41,19 +41,19 @@ const PRECACHE_SRC = [
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ec47c8da6d",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
-  "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=b9fc00f0bb", "./src/client/fx.js?v=1cffc1c5d5",
-  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=3c926453bb", "./src/client/look.js?v=1629449fb9",
-  "./src/client/main.js?v=739f9e0edb", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
+  "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=bcabaa4315", "./src/client/fx.js?v=1cffc1c5d5",
+  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=fddbff0bcf", "./src/client/look.js?v=1629449fb9",
+  "./src/client/main.js?v=e69b8bf9a0", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=2d352fb404", "./src/client/online/net.js?v=d8200679c0",
   "./src/client/online/netstats.js?v=6c44a021cb", "./src/client/online/play.js?v=7e2b1d8668",
   "./src/client/online/predict.js?v=0be009ccbe", "./src/client/online/predicted.js?v=c61700ef39",
-  "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=5308a56ce4", "./src/client/ports.js?v=98729059b6",
+  "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=5308a56ce4", "./src/client/ports.js?v=a7f44d9f47",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
-  "./src/client/save.js?v=29ad0898aa", "./src/client/screen-art.js?v=ff9c663e71",
+  "./src/client/save.js?v=64ec102a98", "./src/client/screen-art.js?v=ff9c663e71",
   "./src/client/screen.js?v=576f0ce0af", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
-  "./src/client/state.js?v=20ac204787", "./src/client/storage.js?v=686b11f06c",
+  "./src/client/state.js?v=20ac204787", "./src/client/storage.js?v=01a021f67a",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
   "./src/client/three/camera.js?v=cd37d1af9d", "./src/client/three/characters.js?v=29e17e4710",
   "./src/client/three/housekit.js?v=c97a1bd9fd", "./src/client/three/houses-worlds.js?v=43e7dca263",
@@ -82,7 +82,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/story.js?v=f5644b4621", "./src/client/ui/text.js?v=e7fd3ee911",
   "./src/client/ui/tip.js?v=99f9efd06a", "./src/client/ui/win.js?v=34027b8b92", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=8b0b0d900b",
-  "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=d20226802b",
+  "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=327b88d0e7",
   "./src/core/compat.js?v=26214e3b98", "./src/core/config.js?v=168543e381", "./src/core/deploy.js?v=68e1aa3029",
   "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=e3d6023dec", "./src/core/events.js?v=ad8c019d6e",
   "./src/core/game.js?v=037cc715e9", "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca",
@@ -100,7 +100,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/query.js?v=f5070ac764", "./src/core/tricks/sprinklers.js?v=d0d67dc091",
   "./src/core/tricks/truck.js?v=6da8d905c4", "./src/core/tricks/waves.js?v=2bc3aa5809",
   "./src/core/util.js?v=0542262dcc", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=011be2182f",
-  "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=01167a7381", "./src/i18n.js?v=e8e6acac99",
+  "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=01167a7381", "./src/i18n.js?v=89c7a94c3b",
   "./src/story.js?v=12dba020cc"
 ];
 const THREE_VERSION = "r187";
