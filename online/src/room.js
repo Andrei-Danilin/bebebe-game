@@ -9,14 +9,16 @@
 //            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
 //            (SPEC-046 AC 6: the owner, or a friend) is kept in lobby.held, by his token hash, and sent when he rejoins with his token; his slot freed → dropped.
 //   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, EMPTY_ROOM_TTL after the last kid left, IDLE_ROOM_TTL after the last action
-//            (lobby only); the Room then frees the slot or closes (storage deleted, the code is free again).
+//            (lobby only), the end of a level nobody plays (SPEC-072: PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start) and the next renewal of
+//            the room's lease at its creator's Limiter (LEASE_RENEW_S); the Room then frees the slot, ends the level or closes (storage deleted, the lease released, the code is free again).
+//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler: it is logged once (room_degraded) and the Room
+//            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change are refused, with `busy`.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
-import { MessageRate, sha256Hex } from "./limits.js";
+import { DO_ERRORS, TokenBucket, hookThrows, sha256Hex } from "./limits.js";
 import { log } from "./log.js";
 import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
 import { OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
-import { refusedSocket } from "./refuse.js";
 import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, gearBack, humanGone, humanJoined, feedInput, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
@@ -38,7 +40,8 @@ const att = ws => ws.deserializeAttachment() ?? { slot: null };
 function timing(env) {
   const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (v, dflt) => (t && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : dflt);
   return { rejoin: num(env.TEST_REJOIN_TIME, o.REJOIN_TIME), empty: num(env.TEST_EMPTY_TTL, o.EMPTY_ROOM_TTL), idle: num(env.TEST_IDLE_TTL, o.IDLE_ROOM_TTL),
-    speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), rate: num(env.TEST_MSG_RATE, o.MAX_MSG_RATE), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
+    renew: o.LEASE_RENEW_S, playIdle: num(env.TEST_PLAY_IDLE_TTL, o.PLAY_IDLE_TTL), playMax: num(env.TEST_PLAY_MAX, o.PLAY_MAX), statsFails: t && hookThrows(env.TEST_DO_THROW, "stats"),
+    speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
     adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062 AC 7: the adaptive input queue (a test server may switch it off to measure what it does)
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
     // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
@@ -51,7 +54,10 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.t = timing(env);
     this.lobby = null;                  // null = no such room (never created, or closed)
-    this.rates = new WeakMap();         // socket → MessageRate (memory only; a hibernated Room starts a fresh second)
+    this.buckets = new WeakMap();       // socket → { input, other }: its token buckets (memory only; a hibernated Room starts them full)
+    this.ignored = 0;                   // the messages the buckets dropped (logged with the level and with a flood's close)
+    this.degraded = false;              // a write or an alarm was refused and not yet accepted again (room_degraded is logged once)
+    this.storageFail = false;           // TEST_HOOKS only (`_storageFail`): every write and alarm of this Room is refused
     this.closing = new WeakSet();       // sockets this Room has closed: further messages from them are ignored
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
     this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
@@ -59,6 +65,7 @@ export class Room extends DurableObject {
     this.failSettle = null;             // TEST_HOOKS only (`_failSettle`): the next settle() ("results") or afterWin() ("map") throws once
     this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
+    this.playStart = 0; this.lastInputAt = 0; this.inputKeys = [];   // SPEC-072: when the level began, when any kid last changed his input, and each kid's last input (a change of it is activity)
     this.trail = new DadTrail();        // SPEC-062: where Dad was at each of the last REWIND_KEEP_MS ms (the hug and push checks look at Dad as a kid saw him)
     this.rtts = [];                     // SPEC-062: per slot, the running estimate of the kid's round trip in ms (from the `rtt` of his pings)
     this.queues = [];                   // per slot: the kid's inputs waiting to be played, one per game step (sim.js InputQueue); its `consumed` is the ackSeq of his snapshots
@@ -74,7 +81,17 @@ export class Room extends DurableObject {
   }
 
   // ---------- storage, alarms ----------
-  save() { return this.ctx.storage.put("lobby", this.lobby); }
+  // → true when the lobby is stored; a refusal is logged once and answers false, never throws (the callers that must know look at the answer)
+  async save() {
+    try {
+      if (this.storageFail) throw new Error("test");
+      if (this.t.hooks) log("write_room");   // TEST_HOOKS: the tests count a Room's writes and alarms
+      await this.ctx.storage.put("lobby", this.lobby);
+      this.degraded = false;
+      return true;
+    } catch { return this.degrade(); }
+  }
+  degrade() { if (!this.degraded) { this.degraded = true; log("room_degraded"); } return false; }
   connected() { return this.lobby.slots.filter(s => s && s.awayUntil === null).length; }
   // a restart or an eviction: the slots follow the sockets that are really there (a kid whose socket is gone waits for his token), and a level that was
   // in progress is over — everybody is in the lobby again (AC 6)
@@ -105,7 +122,25 @@ export class Room extends DurableObject {
     for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot === null && !this.closing.has(ws) && a.at) at = Math.min(at, a.at + T.hello * 1000); }   // a socket that never says hello
     if (this.connected() === 0 && L.emptySince) at = Math.min(at, L.emptySince + T.empty * 1000);
     if (L.phase !== "play") at = Math.min(at, L.lastAction + T.idle * 1000);
-    return at === Infinity ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at);
+    if (this.game) at = Math.min(at, this.playDeadline());   // SPEC-072: the backstop of the 16 ms loop
+    at = Math.min(at, this.leaseDue(L));
+    try {
+      if (this.storageFail) throw new Error("test");
+      if (at === Infinity) return await this.ctx.storage.deleteAlarm();
+      if (T.hooks) log("alarm_room");
+      return await this.ctx.storage.setAlarm(at);
+    } catch { this.degrade(); }
+  }
+  // SPEC-072 AC 1 / 2: a level ends when no kid has changed his input for PLAY_IDLE_TTL, and at the latest PLAY_MAX after it began → "idle" | "cap" | null
+  playDeadline() { return Math.min(this.playStart + this.t.playMax * 1000, this.lastInputAt + this.t.playIdle * 1000); }
+  playOver(now) { return now - this.playStart >= this.t.playMax * 1000 ? "cap" : now - this.lastInputAt >= this.t.playIdle * 1000 ? "idle" : null; }
+  // SPEC-072 AC 6: the lease this room holds at its creator's Limiter is renewed every LEASE_RENEW_S (a room made before leases existed has none)
+  leaseDue(L) { return L.creator ? L.renewedAt + this.t.renew * 1000 : Infinity; }
+  limiter(L) { return this.env.LIMITER.get(this.env.LIMITER.idFromName(L.creator)); }
+  async renewLease(L) {
+    L.renewedAt = Date.now();
+    this.tell(this.limiter(L).renewRoom(this.ctx.id.toString()));
+    await this.save();
   }
   // the owner's map: what the CURRENT owner sent (L.mapFor = his token hash) — when the crown passes, the previous owner's map says nothing about the new one
   ownerMap() {
@@ -123,22 +158,27 @@ export class Room extends DurableObject {
   }
   // a lobby change: persist, re-plan the alarm, tell everybody. `soon`: a choice that costs nothing to lose for a moment (look, name, gear, map, level, lock) — everybody is told at once,
   // the storage write waits up to LOBBY_WRITE_MS (a kid tapping through names is one write, not twenty)
-  async changed({ soon = false } = {}) {
+  async changed({ soon = false, undo = null } = {}) {
     this.fixLevel();
     if (soon) {
       this.broadcast();
-      if (this.writeTimer === null) this.writeTimer = setTimeout(() => { this.writeTimer = null; if (this.lobby) this.save().catch(() => log("save_failed")); }, CFG.ONLINE.LOBBY_WRITE_MS);
+      if (this.writeTimer === null) this.writeTimer = setTimeout(() => { this.writeTimer = null; if (this.lobby) this.save(); }, CFG.ONLINE.LOBBY_WRITE_MS);
       this.reportPlayers();
-      return;
+      return true;
     }
     clearTimeout(this.writeTimer); this.writeTimer = null;
-    await this.save(); await this.schedule(); this.broadcast();
+    if (!(await this.save()) && undo) { undo(); return false; }   // the platform refused the write: the caller's change is taken back and nobody is told
+    await this.schedule(); this.broadcast();
     this.reportPlayers();
+    return true;
   }
   touch() { this.lobby.lastAction = Date.now(); }
 
   // ---------- counts for GET /metrics (SPEC-014 AC 6): numbers only, sent to the Stats object; a failure never touches a game ----------
-  stats() { return this.env.STATS.get(this.env.STATS.idFromName("global")); }
+  stats() {
+    const failing = () => Promise.reject(new Error(DO_ERRORS.cap));   // TEST_HOOKS: `TEST_DO_THROW=stats`
+    return this.t.statsFails ? { count: failing, report: failing, closed: failing } : this.env.STATS.get(this.env.STATS.idFromName("global"));
+  }
   tell(promise) { this.ctx.waitUntil(Promise.resolve(promise).catch(() => { /* metrics are best effort */ })); }
   // counters (roomsCreated, slowSteps, protocolErrors, rejectedJoins) wait a few seconds and go in one call
   count(kind, n = 1) {
@@ -174,16 +214,23 @@ export class Room extends DurableObject {
     }
     if (this.connected() === 0 && L.emptySince && now >= L.emptySince + this.t.empty * 1000) return this.closeRoom("empty");
     if (L.phase !== "play" && now >= L.lastAction + this.t.idle * 1000) return this.closeRoom("idle");
+    if (now >= this.leaseDue(L)) await this.renewLease(L);
+    if (this.game && this.playOver(now)) return this.endIdle();
     if (freed) await this.changed(); else await this.schedule();
   }
+  // a level nobody plays (or one that reached PLAY_MAX) ends without results: the kids are back in the lobby (SPEC-072 AC 1 / 2)
+  endIdle() {
+    log("play_timeout", { cap: this.playOver(Date.now()) === "cap" ? 1 : 0 });
+    return this.endPlay(false);
+  }
   async closeRoom(why) {
+    if (this.lobby.creator) this.tell(this.limiter(this.lobby).closeRoom(this.ctx.id.toString()));   // the place the room held at its creator's Limiter is free again
     this.stopLoop();
     clearTimeout(this.writeTimer); this.writeTimer = null;
     this.game = null;
     for (const ws of this.ctx.getWebSockets()) { send(ws, errorMsg("roomClosed")); this.closing.add(ws); try { ws.close(1000, "closed"); } catch { /* already closed */ } }
     this.lobby = null;
-    await this.ctx.storage.deleteAlarm();
-    await this.ctx.storage.deleteAll();
+    try { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); } catch { this.degrade(); }   // refused: the object keeps its rows until the platform lets it delete them
     this.flushCounts();
     if (this.env.STATS) { this.reported = -1; this.tell(this.stats().closed(this.ctx.id.toString())); }
     log("room_closed", { idle: why === "idle" ? 1 : 0 });
@@ -192,13 +239,13 @@ export class Room extends DurableObject {
   // ---------- creating, joining ----------
   // POST /rooms asks for this code: the creator's one-time ownerKey, or null when the room is already live. Only the hello that presents the key
   // becomes the owner (SPEC-013 step 2: a stranger who guesses the code first cannot take the room)
-  async create(code, share = CFG.ONLINE.SHARE_DEFAULT) {
+  async create(code, share = CFG.ONLINE.SHARE_DEFAULT, creator = null) {
     if (this.lobby) return null;
     const ownerKey = randomString(), now = Date.now();
     this.lobby = { code, owner: null, slots: Array(CFG.ONLINE.MAX_LITTLES).fill(null), world: "park", n: 1, locked: false, phase: "lobby", map: null, seq: 0,
       lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [],
-      share, resultSeq: 0, held: [], round: 0, step: "choosing" };
-    await this.save();
+      share, resultSeq: 0, held: [], round: 0, step: "choosing", creator, renewedAt: now };   // creator: the salted address hash of the Limiter that holds this room's lease (nothing else of him)
+    if (!(await this.save())) { this.lobby = null; throw new Error("storage"); }   // a room that cannot be stored is not made: the Worker answers busy
     await this.schedule();
     log("room_created");
     this.count("roomsCreated");
@@ -209,7 +256,7 @@ export class Room extends DurableObject {
   // GET /ws?room=CODE after the Worker's checks: accept the socket (hibernating); an unknown code gets its error at once on a plain socket
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
-    if (!this.lobby) { this.count("rejectedJoins"); return refusedSocket("roomNotFound"); }
+    if (!this.lobby) return new Response(null, { status: 404 });   // no such room: the Worker says so on a plain socket and counts it (this object writes and sets nothing)
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ slot: null, at: Date.now() });
@@ -339,11 +386,16 @@ export class Room extends DurableObject {
   // ---------- messages ----------
   async webSocketMessage(ws, message) {
     if (this.closing.has(ws)) return;
-    let rate = this.rates.get(ws);
-    if (!rate) this.rates.set(ws, rate = new MessageRate(this.t.rate));
-    if (!rate.hit()) { log("msg_rate_close"); this.closing.add(ws); ws.close(1008, "rate"); return; }
+    let bucket = this.buckets.get(ws);
+    if (!bucket) this.buckets.set(ws, bucket = { input: new TokenBucket(CFG.ONLINE.INPUT_RATE, CFG.ONLINE.INPUT_BURST), other: new TokenBucket(CFG.ONLINE.MSG_RATE, CFG.ONLINE.MSG_BURST) });
+    const claimsInput = typeof message === "string" && message.startsWith('{"type":"input"');   // (decided before parsing: a message over its bucket is never parsed)
+    const verdict = (claimsInput ? bucket.input : bucket.other).take();
+    if (verdict === "flood") { log("msg_rate_close", { ignored: this.ignored }); this.closing.add(ws); ws.close(1008, "rate"); return; }
+    if (verdict === "ignore") { this.ignored++; return; }
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
     if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_failSettle"')) { this.failSettle = message.includes('"map"') ? "map" : "results"; return; }   // TEST_HOOKS only: the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068 AC 8)
+    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_storageFail"')) { this.storageFail = !message.includes('"off"'); return; }   // TEST_HOOKS only: every write and alarm of this Room is refused (SPEC-072 AC 13)
+    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_stall"')) { this.stopLoop(); return; }   // TEST_HOOKS only: the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
     if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }   // TEST_HOOKS only
@@ -356,6 +408,7 @@ export class Room extends DurableObject {
       return;
     }
     const msg = parsed.msg, me = att(ws);
+    if (claimsInput && msg.type !== "input") return send(ws, errorMsg("badMessage"));   // (a message that spent the input bucket must be one)
     if (msg.type === "ping") {
       if (msg.rtt !== undefined && me.slot !== null) this.noteRtt(me.slot, msg.rtt);
       return send(ws, { type: "pong", ...(msg.t === undefined ? {} : { t: msg.t }) });
@@ -371,7 +424,7 @@ export class Room extends DurableObject {
     const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked, L.step]);
     switch (msg.type) {
       case "input":
-        if (this.game) this.queues[me.slot]?.push(msg);   // played back one per game step (feedInputs); a stale seq is dropped by the queue
+        if (this.game) { this.noteInput(me.slot, msg); this.queues[me.slot]?.push(msg); }   // played back one per game step (feedInputs); a stale seq is dropped by the queue
         return;
       case "netdebug": ws.serializeAttachment({ ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
       case "setLook": mine.look = msg.look; break;
@@ -396,14 +449,16 @@ export class Room extends DurableObject {
         L.world = msg.world; L.n = msg.n;
         break;
       // SPEC-046 AC 4: the share of the level's coins for the friends — the lobby only (the level's result is computed with it); everybody is told
-      case "setShare":
+      case "setShare": {
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
         if (msg.pct === L.share) return;
+        const old = L.share;
         L.share = msg.pct;
         this.touch();
-        await this.changed();
+        if (!(await this.changed({ undo: () => { L.share = old; } }))) return send(ws, errorMsg("busy"));   // the write was refused: the old share stays (SPEC-072 AC 13)
         this.shout({ type: "shareChanged", by: me.slot, pct: msg.pct });
         return;
+      }
       // SPEC-063 AC 7: the step the owner's screen is on (choosing a level / waiting for friends) — the friends' screen says it; the Room only keeps and tells it (Start works from either)
       case "setStep":
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
@@ -453,7 +508,7 @@ export class Room extends DurableObject {
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto, map: this.ownerMap() }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
-    this.tick = 0; this.acc = 0; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
+    this.tick = 0; this.acc = 0; this.playStart = this.lastInputAt = Date.now(); this.inputKeys = []; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     L.phase = "play";
     L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
@@ -468,6 +523,13 @@ export class Room extends DurableObject {
     this.loop = setInterval(() => { try { this.onTimer(); } catch { log("sim_error"); this.endPlay(false).catch(() => {}); } }, TIMER_MS);
   }
   stopLoop() { if (this.loop !== null) { clearInterval(this.loop); this.loop = null; } }
+  // SPEC-072 AC 1: a kid's input is activity when it differs from his last one in the stick or a press (`seq` grows with every message and says nothing)
+  noteInput(slot, m) {
+    const key = `${m.mx},${m.my},${m.kiss},${m.kit},${m.tiptoe}`;
+    if (key === this.inputKeys[slot]) return;
+    this.inputKeys[slot] = key;
+    this.lastInputAt = Date.now();
+  }
   // a slot's queue starts again (a kid joined, left or was removed): what it counted of starved steps stays in the level's total (SPEC-062)
   freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; }
   // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading)
@@ -477,6 +539,7 @@ export class Room extends DurableObject {
   onTimer() {
     if (!this.game) return this.stopLoop();
     const now = Date.now();
+    if (this.playOver(now)) { this.endIdle().catch(() => log("sim_error")); return; }
     const dt = (now - this.last) / 1000;
     if (dt * 1000 > TIMER_MS + CFG.ONLINE.SLOW_STEP_MS) this.metrics.late++;   // a late timer is what a slow step looks like on Workers, where the clock only moves between events (performance.now() inside a step reads 0)
     if (dt > MAX_ELAPSED && !this.t.catchup) this.metrics.dropped += Math.round((dt - MAX_ELAPSED) / CFG.STEP);
@@ -516,7 +579,7 @@ export class Room extends DurableObject {
     if (!game) return;
     this.stopLoop();
     this.game = null; this.sigFor = null; this.sigValue = "";   // the level's signature goes with it (levelSig caches per game: an ended game must not be held)
-    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped, starved_steps: this.queues.reduce((s, q) => s + q.starvedTotal, 0) + this.metrics.starved });
+    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped, starved_steps: this.queues.reduce((s, q) => s + q.starvedTotal, 0) + this.metrics.starved, ignored_msgs: this.ignored });
     this.count("slowSteps", this.metrics.slow + this.metrics.late);
     if (!L) return;
     let settled = null;

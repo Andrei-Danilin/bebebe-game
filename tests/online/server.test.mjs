@@ -3,6 +3,7 @@
 // (tests/online/harness.mjs starts it on a free port and kills it in `after`). Each test uses its own fake client IP (?_ip=, a test-only hook).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { connect as netConnect } from "node:net";
 import { CFG } from "../../src/core/config.js";
 import { CORE_BUILD } from "../../src/core/build.js";
 import { COMPAT } from "../../src/core/compat.js";
@@ -214,16 +215,18 @@ test("the wire answers of protocol validation (AC 4)", async () => {
   assert.equal((await c.closed).code, 1008);
 });
 
-test("more than MAX_MSG_RATE messages in a second close the socket", async () => {
+// SPEC-072 AC 5: the buckets. Messages other than inputs: MSG_RATE a second, a burst of MSG_BURST; over it they are ignored; the socket is closed only when the overdraft reaches FLOOD_FACTOR bursts
+const FLOOD_AT = CFG.ONLINE.MSG_BURST * (1 + CFG.ONLINE.FLOOD_FACTOR);
+test("a flood of messages closes the socket: the burst is answered, the overdraft is ignored, FLOOD_FACTOR bursts end it", async () => {
   const code = await newRoom(server, ip(10));
   const c = connect(server, code, { ip: ip(10) });
   await c.opened;
-  for (let i = 0; i < CFG.ONLINE.MAX_MSG_RATE * 2; i++) c.send({ type: "ping", t: i });
+  for (let i = 0; i < FLOOD_AT * 2; i++) c.send({ type: "ping", t: i });
   const closed = await c.closed;
   assert.equal(closed.code, 1008);
   assert.equal(closed.reason, "rate");
   const pongs = c.inbox.filter(m => m.type === "pong").length;
-  assert.ok(pongs <= CFG.ONLINE.MAX_MSG_RATE, `${pongs} pongs: nothing past the limit is answered`);
+  assert.ok(pongs >= CFG.ONLINE.MSG_BURST && pongs <= CFG.ONLINE.MSG_BURST + 2, `${pongs} pongs: the burst is answered, nothing past it`);
   // a calm client is never closed: 20 pings spread over time
   const calm = connect(server, code, { ip: ip(10) });
   await calm.opened;
@@ -285,6 +288,128 @@ test("limits: at most JOINS_PER_IP_MIN join attempts per minute per client, then
   const fine = connect(server, "ZZZZZ", { ip: ip(15) });
   await fine.opened;
   assert.equal((await fine.recv("error")).code, "roomNotFound", "another client is not affected");
+});
+
+// ---------- SPEC-072 AC 5: the token buckets (inputs and everything else), on the real Worker ----------
+const input = seq => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false });
+const open = async n => { const who = ip(n), a = await join(server, await newRoom(server, who), { ip: who }); return a.c; };
+const alive = async c => { c.send({ type: "ping", t: 1 }); return (await c.recv("pong", 3000)).type === "pong"; };
+
+test("a stalled link's burst of inputs is not closed: three seconds of them at once, then the live ones", async () => {
+  const c = await open(100);
+  for (let seq = 1; seq <= 90; seq++) c.send(input(seq));   // 3 s at 30 a second, delivered together
+  for (let seq = 91; seq <= 150; seq++) { c.send(input(seq)); await sleep(33); }
+  assert.equal(await alive(c), true, "still open and answering");
+  assert.equal(c.ws.readyState, 1);
+  c.close();
+});
+
+test("a steady 30 inputs a second never closes", async () => {
+  const c = await open(101);
+  for (let seq = 1; seq <= 120; seq++) { c.send(input(seq)); await sleep(1000 / 30); }
+  assert.equal(await alive(c), true);
+  c.close();
+});
+
+test("twenty taps in a second beyond the burst are ignored and the socket stays", async () => {
+  const c = await open(102);
+  for (let i = 0; i < CFG.ONLINE.MSG_BURST + 20; i++) c.send({ type: "ping", t: i });
+  await sleep(500);
+  const pongs = c.inbox.filter(m => m.type === "pong").length;
+  assert.ok(pongs >= CFG.ONLINE.MSG_BURST - 3 && pongs < CFG.ONLINE.MSG_BURST + 8, `${pongs} answers: the burst, not the twenty beyond it`);
+  c.inbox.length = 0;
+  await sleep(2200);   // (the bucket refills)
+  assert.equal(await alive(c), true, "the socket stayed");
+  c.close();
+});
+
+test("setLook at 59 a second is ignored past the burst and closed at three times it", async () => {
+  const c = await open(103);
+  const look = { hair: 1, hat: 1, jacket: 1, pants: 1 };
+  const t0 = Date.now();
+  let sent = 0;
+  while (Date.now() - t0 < 6000 && c.ws.readyState === 1) { c.send({ type: "setLook", look }); sent++; await sleep(1000 / 59); }
+  const closed = await Promise.race([c.closed, sleep(2000).then(() => null)]);
+  assert.deepEqual(closed, { code: 1008, reason: "rate" });
+  assert.ok(sent > CFG.ONLINE.MSG_BURST, `${sent} sent: more than the burst went by before the close`);
+  assert.ok(Date.now() - t0 < 4500, "closed within seconds");
+});
+
+// ---------- SPEC-072 AC 8 / 10 / 12: what the Worker refuses by itself, and a Durable Object that fails ----------
+const ALL = "_throw=limiter,room,stats";
+test("refusals the Worker can make by itself make no Durable Object call: a wrong Origin, a malformed code, an oversized POST each get their own answer, never busy", async () => {
+  for (const msg of ["cap", "daily"]) {
+    const q = `${ALL}&_msg=${msg}`;
+    const evil = await fetch(`${server.http}/rooms?${q}&_ip=${ip(110)}`, { method: "POST", headers: { Origin: "https://evil.example", "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(evil.status, 403, `${msg}: a wrong Origin`);
+    const c = connect(server, `AB&${q}`, { ip: ip(110) });
+    await c.opened;
+    assert.deepEqual(await c.recv("error"), { type: "error", code: "roomNotFound" }, `${msg}: a malformed code`);
+    const big = await fetch(`${server.http}/rooms?${q}&_ip=${ip(110)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pad: "x".repeat(400) }) });
+    assert.equal(big.status, 413, `${msg}: an oversized body`);
+  }
+});
+
+// a raw HTTP request: the answer's first line
+function rawRequest(port, lines, body = "") {
+  return new Promise((resolve, reject) => {
+    const s = netConnect(Number(port), "127.0.0.1"), t = setTimeout(() => { s.destroy(); reject(new Error("no answer in 4 s: the Worker waited for the body")); }, 4000);
+    let out = "";
+    s.on("data", d => { out += d; if (out.includes("\r\n")) { clearTimeout(t); s.destroy(); resolve(out); } });
+    s.on("error", reject);
+    s.write(lines.join("\r\n") + "\r\n\r\n" + body);
+  });
+}
+// (`wrangler dev`'s own proxy waits for the whole request body before it hands the request to the Worker, so a body that is declared and never sent cannot be run here; on Cloudflare the Worker answers
+// as soon as it has the headers. What the test can show: a declared length is refused whatever follows, a request with no length at all is refused, and an honest small body is read as before)
+test("an oversized or lengthless POST /rooms is refused 413: a declared 100000 bytes, a chunked body with no length; an honest small body is read as before", async () => {
+  const port = new URL(server.http).port, head = ["POST /rooms HTTP/1.1", "Host: localhost", "Content-Type: application/json"];
+  assert.match(await rawRequest(port, [...head, "Content-Length: 100000"], "x".repeat(100000)), /^HTTP\/1\.1 413/, "a declared 100000 bytes");
+  assert.match(await rawRequest(port, [...head, "Transfer-Encoding: chunked"], "2\r\n{}\r\n0\r\n\r\n"), /^HTTP\/1\.1 413/, "no length at all (chunked)");
+  assert.match(await rawRequest(port, [...head, "Content-Length: 2"], "{}"), /^HTTP\/1\.1 (200|426)/, "a small honest body is read as before");
+});
+
+test("a Durable Object that throws gives 503 busy with CORS (the Limiter, the Room, Stats), a refused socket says busy, and a failed creation keeps no place", async () => {
+  const server = await startServer({ vars: { TEST_ROOMS_PER_MIN: "1000" } });   // (more rooms a minute than CFG allows: the cap of rooms in play must be what counts)
+  try { await failingObjects(server); } finally { await server.stop(); }
+});
+async function failingObjects(server) {
+  const origin = { Origin: SITE_ORIGIN, "Content-Type": "application/json" }, body = JSON.stringify({ compat: COMPAT.version });
+  for (const msg of ["cap", "daily"]) {
+    for (const kind of ["limiter", "room"]) {
+      for (let i = 0; i < CFG.ONLINE.ROOMS_OPEN_PER_IP + 2; i++) {   // (more failures than the cap of rooms in play: none of them may keep a place)
+        const r = await fetch(`${server.http}/rooms?_throw=${kind}&_msg=${msg}&_ip=${ip(111)}`, { method: "POST", headers: origin, body });
+        if (i === 0) {
+          assert.equal(r.status, 503, `${kind} / ${msg}`);
+          assert.equal(r.headers.get("access-control-allow-origin"), SITE_ORIGIN, "with the CORS headers");
+          assert.deepEqual(await r.json(), { error: "busy" });
+        } else assert.notEqual(r.status, 429, "a creation that failed does not count as a room in play");
+      }
+      const code = await newRoom(server, ip(113 + (msg === "daily" ? 4 : 0) + (kind === "room" ? 1 : 0)));
+      const c = connect(server, `${code}&_throw=${kind}&_msg=${msg}`, { ip: ip(112) });
+      await c.opened;
+      assert.deepEqual(await c.recv("error"), { type: "error", code: "busy" }, `a socket: ${kind} / ${msg}`);
+    }
+    const m = await fetch(`${server.http}/metrics?_throw=stats&_msg=${msg}`, { headers: { Origin: SITE_ORIGIN } });
+    assert.equal(m.status, 503, `stats / ${msg}`);
+    assert.equal(m.headers.get("access-control-allow-origin"), SITE_ORIGIN);
+  }
+  const fine = await fetch(`${server.http}/rooms?_ip=${ip(111)}`, { method: "POST", headers: origin, body });
+  assert.equal(fine.status, 200, "and the same address makes a room when nothing fails");
+  assert.match(server.logs(), /"ev":"do_error"/);
+}
+
+// SPEC-072 AC 9: a join to a code with no lobby is one Room call and one storage read: no storage row, no alarm
+test("twenty guesses of missing codes write nothing: no Room writes a row or sets an alarm", async () => {
+  const writes = () => server.logs().match(/"ev":"(write_room|alarm_room)"/g)?.length ?? 0, before = writes(), who = ip(120);
+  for (let i = 0; i < 19; i++) {
+    const c = connect(server, ["ZZZZZ", "YYYYY", "XXXXX", "WWWWW"][i % 4], { ip: who });
+    await c.opened;
+    assert.equal((await c.recv("error")).code, "roomNotFound");
+    c.close();
+  }
+  await sleep(300);
+  assert.equal(writes(), before, "nothing was written");
 });
 
 test("log spy: no IP, token or code in anything the server printed (AC 8)", async () => {

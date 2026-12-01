@@ -119,8 +119,8 @@ test("review fix: the three environments carry the same migrations, and the comm
   assert.notDeepEqual(dropped.slice(0, committed.length), committed);
 });
 
-test("AC 6: GET /metrics is open in dev and staging (METRICS_OPEN 1), closed in production (0: only the METRICS_KEY secret opens it); no secret in the file", () => {
-  assert.deepEqual([toml.vars.METRICS_OPEN, toml.env.staging.vars.METRICS_OPEN, toml.env.production.vars.METRICS_OPEN], ["1", "1", "0"]);
+test("AC 6: GET /metrics is open in dev only (METRICS_OPEN 1; SPEC-072: staging has none), closed in staging and production (only the METRICS_KEY secret opens it); no secret in the file", () => {
+  assert.deepEqual([toml.vars.METRICS_OPEN, toml.env.staging.vars.METRICS_OPEN, toml.env.production.vars.METRICS_OPEN], ["1", undefined, "0"]);
   for (const v of [toml.vars, toml.env.staging.vars, toml.env.production.vars]) assert.equal(v.METRICS_KEY, undefined, "METRICS_KEY is a secret (wrangler secret put), never a var");
 });
 

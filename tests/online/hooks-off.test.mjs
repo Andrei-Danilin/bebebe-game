@@ -13,13 +13,13 @@ test("wrangler.toml declares no TEST_ var and no DEV: the hooks and the dev mode
   assert.match(readFileSync(path.join(ONLINE, "package.json"), "utf8"), /"dev": "wrangler dev --local --port 8787 --var DEV:1"/);
 });
 
-test("without TEST_HOOKS: _win, _calm, _star, _rewind and _failSettle are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, the TEST_ timings and TEST_MSG_RATE are ignored", async () => {
-  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_MSG_RATE: "100000" } });
+test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail and _stall are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, ?_throw and TEST_DO_THROW fail no Durable Object, the TEST_ timings are ignored", async () => {
+  const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_PLAY_IDLE_TTL: "1", TEST_PLAY_MAX: "1", TEST_DO_THROW: "limiter,room,stats" } });
   try {
     // ?_ip is ignored: six rooms from "different" fake addresses are one address and the sixth is over the limit (5 a minute)
     const codes = [], keys = [];
     for (let i = 0; i < 6; i++) {
-      const r = await post(server, "/rooms", { ip: `10.20.0.${i}`, body: { entitlement: "full" }, query: i === 0 ? "_codes=AAAAA" : "" });
+      const r = await post(server, "/rooms", { ip: `10.20.0.${i}`, body: { entitlement: "full" }, query: i === 0 ? "_codes=AAAAA" : "_throw=limiter,room,stats" });   // (?_throw would make every Durable Object call fail on a test server)
       if (i < 5) { assert.equal(r.status, 200, `room ${i}`); const b = await r.json(); codes.push(b.code); keys.push(b.ownerKey); }
       else assert.equal(r.status, 429, "the sixth: the fake addresses did not split the limiter");
     }
@@ -28,7 +28,7 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind and _failSettle are unknow
     const a = await join(server, codes[1], { hello: { ownerKey: keys[1] } });
     a.c.send({ type: "start" });
     await a.c.recv("roomState");
-    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_failSettle"}', '{"type":"_rewind"}']) {
+    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_failSettle"}', '{"type":"_rewind"}', '{"type":"_storageFail"}', '{"type":"_stall"}']) {
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }
@@ -38,7 +38,7 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind and _failSettle are unknow
     await sleep(2500);
     const back = await join(server, codes[1], { hello: { token } });
     assert.equal(back.welcome.slot, 0, "REJOIN_TIME is the shipped 60 s");
-    for (let i = 0; i < CFG.ONLINE.MAX_MSG_RATE * 2; i++) back.c.send({ type: "ping", t: i });   // TEST_MSG_RATE is ignored: the shipped rate still closes the socket
+    for (let i = 0; i < (1 + CFG.ONLINE.FLOOD_FACTOR) * CFG.ONLINE.MSG_BURST * 2; i++) back.c.send({ type: "ping", t: i });   // the shipped bucket still closes a flood
     const closed = await Promise.race([back.c.closed, sleep(5000).then(() => "the socket was not closed in 5 s")]);
     assert.deepEqual(closed, { code: 1008, reason: "rate" });
   } finally { await server.stop(); }

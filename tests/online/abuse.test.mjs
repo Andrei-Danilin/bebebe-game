@@ -1,7 +1,8 @@
 // SPEC-057 AC 3 (abuse): what a griefer or a script can do to a room, against the real Worker under `wrangler dev --local`. Each test states the expected result and prints the number it measured
 // (the numbers go to reports/prerelease-checks-2026-12.md). A test whose name says "KNOWN LIMIT" asserts today's behaviour of something that is by design or accepted until a later spec; if the
-// behaviour is ever fixed, the test must be turned into the opposite.
-//   1  room-code guessing: the code space, the per-IP join limit (it counts every attempt), the keying of the limiter
+// behaviour is ever fixed, the test must be turned into the opposite. (SPEC-072 turned the two that it fixes: IPv6 by /64 and the level that never ends.)
+//   1  room-code guessing: the code space, the per-IP join limit (it counts every attempt at a well-formed code), the keying of the limiter (an IPv6 address by its /64)
+//   1b rooms in play per address (SPEC-072)
 //   2  slot holding: hello-then-drop (measured: how long a slot is held), the silent connected holder
 //   3  owner-only messages from a guest, remove / lock / ban, a removed kid coming back
 //   4  token replay after REJOIN_TIME, across rooms, the owner key
@@ -11,18 +12,19 @@ import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
 import { OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, randomCode, validCode } from "../../online/src/limits.js";
-import { HELLO, connect, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
+import { HELLO, connect, join, newRoom, post, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
-let main, dropper, enforced, idler;
+let main, dropper, enforced, idler, leaser;
 before(async () => {
-  [main, dropper, enforced, idler] = await Promise.all([
+  [main, dropper, enforced, idler, leaser] = await Promise.all([
     startServer(),
     startServer({ vars: { TEST_REJOIN_TIME: "6", TEST_QUICK_DROP: String(CFG.ONLINE.QUICK_DROP), TEST_HELLO_TIMEOUT: "2" } }),   // the shipped QUICK_DROP and a REJOIN_TIME of 6 s to measure the hold (one server for every drop test); a socket with no hello goes after 2 s
     startServer({ vars: { TEST_ENFORCE: "1" } }),                                                 // the Full game rules on (the shipped value is off in the beta)
-    startServer({ vars: { TEST_IDLE_TTL: "3", TEST_EMPTY_TTL: "3" } })                            // a lobby with no action closes after 3 s (shipped: 900 s); an empty room after 3 s (shipped: 120 s)
+    startServer({ vars: { TEST_IDLE_TTL: "3", TEST_EMPTY_TTL: "3", TEST_PLAY_IDLE_TTL: "3" } }),  // a lobby with no action closes after 3 s (shipped: 900 s); an empty room after 3 s (shipped: 120 s); a level nobody plays after 3 s (shipped: 120 s)
+    startServer({ vars: { TEST_ROOMS_PER_MIN: "1000", TEST_EMPTY_TTL: "5" } })                    // more rooms a minute than CFG allows: the cap of rooms in play is what counts; an empty room closes after 5 s
   ]);
 }, { timeout: 180_000 });
-after(async () => { await Promise.all([main, dropper, enforced, idler].map(s => s?.stop())); });
+after(async () => { await Promise.all([main, dropper, enforced, idler, leaser].map(s => s?.stop())); });
 
 let ipN = 0;
 const ip = () => `10.58.${(ipN >> 8) & 255}.${ipN++ & 255}`;
@@ -45,7 +47,7 @@ const errorOf = async (srv, code, hello = {}, ms = 4000) => {   // a join that i
 const waitState = (c, ok, ms = 8000) => until(c, "roomState", ok, ms);
 
 // ---------- 1. room-code guessing ----------
-test("room codes: 31^5 codes, uniformly drawn; the join limit counts every attempt (existing code or not, well-formed or not): 20 a minute, then rateLimited", async () => {
+test("room codes: 31^5 codes, uniformly drawn; the join limit counts every attempt at a well-formed code (existing or not): 20 a minute, then rateLimited; a malformed code is refused before the counter", async () => {
   const space = CFG.ONLINE.CODE_ALPHABET.length ** CFG.ONLINE.CODE_LEN;
   assert.equal(space, 28_629_151);
   // uniformity of randomCode: a chi-square over the first character and over the 31 values (loose: 99.9 % bound for 30 degrees of freedom is 59.7)
@@ -63,7 +65,7 @@ test("room codes: 31^5 codes, uniformly drawn; the join limit counts every attem
   // the real server: every /ws attempt counts, the room does not have to exist, the code does not have to be well-formed
   const who = ip();
   const results = await Promise.all(Array.from({ length: 25 }, async (_, i) => {
-    const code = i % 3 === 0 ? "ZZZZZ" : i % 3 === 1 ? "AB" : randomCode();   // missing / malformed / random
+    const code = i % 2 === 0 ? "ZZZZZ" : randomCode();   // missing / random
     const c = connect(main, code, { ip: who });
     await c.opened;
     const e = await c.recv("error");
@@ -72,6 +74,10 @@ test("room codes: 31^5 codes, uniformly drawn; the join limit counts every attem
   }));
   const refused = results.filter(c => c === "rateLimited").length;
   assert.deepEqual([results.filter(c => c === "roomNotFound").length, refused], [20, 5], `20 attempts answered roomNotFound, the 5 after that rateLimited (${results.join(",")})`);
+  // a malformed code never reached the counter (SPEC-072 AC 8: the Worker refuses it by itself, before the Limiter): it is "no such room" even for an address over its limit
+  const malformed = connect(main, "AB", { ip: who });
+  await malformed.opened;
+  assert.equal((await malformed.recv("error")).code, "roomNotFound", "a malformed code is no business of the limiter");
   // a REAL room of the same attacker is not reachable any more in that minute (the rate limit is before the room lookup)
   const real = await room(main), mine = connect(main, real, { ip: who });
   await mine.opened;
@@ -84,7 +90,8 @@ test("room codes: 31^5 codes, uniformly drawn; the join limit counts every attem
     `a specific room: ${(space / 2 / CFG.ONLINE.JOINS_PER_IP_MIN / 60 / 24 / 365).toFixed(2)} years of one IP`);
 });
 
-test("KNOWN LIMIT: the join limiter is keyed by the whole address, not by a network: addresses of one IPv6 /64 each get their own 20 a minute", async () => {
+// SPEC-072 AC 7 (it replaces the KNOWN LIMIT test of the review: an attacker with a /64 has as many addresses as he likes)
+test("three addresses of one /64 share one budget: 20 guesses a minute between them, not 60", async () => {
   const prefix = "2001:db8:1:2";
   let allowedTotal = 0;
   for (const tail of ["1", "2", "3"]) {
@@ -96,8 +103,30 @@ test("KNOWN LIMIT: the join limiter is keyed by the whole address, not by a netw
       c.close();
     }
   }
-  assert.equal(allowedTotal, 60, "three addresses of one /64: 60 guesses a minute, not 20 (an attacker with a /64 has 2^64 addresses)");
-  console.log(`limiter keying: 3 addresses of one /64 made ${allowedTotal} guesses in one minute (the limiter has one counter per address, the daily salted hash of the whole IP)`);
+  assert.equal(allowedTotal, CFG.ONLINE.JOINS_PER_IP_MIN, "one /64: one budget");
+  const other = connect(main, "ZZZZZ", { ip: "2001:db8:1:3::1" });   // (the next /64 is another network)
+  await other.opened;
+  assert.equal((await other.recv("error")).code, "roomNotFound", "another /64 has its own");
+  console.log(`limiter keying: 3 addresses of one /64 made ${allowedTotal} guesses in one minute (one counter per IPv6 /64, per IPv4 address)`);
+});
+
+// ---------- 1b. rooms in play per address (SPEC-072 AC 6) ----------
+const make = async (srv, who, query = "") => post(srv, "/rooms", { ip: who, body: { entitlement: "full" }, query });
+test("the seventh room of one address is refused, a closed room frees its place", async () => {
+  const who = ip();
+  for (let i = 0; i < CFG.ONLINE.ROOMS_OPEN_PER_IP; i++) assert.equal((await make(leaser, who)).status, 200, `room ${i + 1}`);
+  const over = await make(leaser, who);
+  assert.deepEqual([over.status, await over.json()], [429, { error: "rateLimited" }], "the seventh");
+  assert.equal((await make(leaser, ip())).status, 200, "another address is not affected");
+  await sleep(6500);   // (the six rooms are empty: they close after TEST_EMPTY_TTL 5 s and free their places)
+  assert.equal((await make(leaser, who)).status, 200, "the places are free again");
+});
+
+test("a room that failed to create frees its place", async () => {
+  const who = ip();
+  assert.equal((await make(leaser, who, "_codes=QQQQQ")).status, 200);
+  for (let i = 0; i < CFG.ONLINE.ROOMS_OPEN_PER_IP + 2; i++) assert.equal((await make(leaser, who, "_codes=QQQQQ")).status, 503, `a live code in every try, attempt ${i + 1}`);   // each one tried five times
+  assert.equal((await make(leaser, who)).status, 200, "none of the failures kept a place: the address still makes rooms");
 });
 
 test("a join from a script with no Origin header is served (a native client); one from a stranger's page is refused; both after the same rate limit", async () => {
@@ -334,24 +363,26 @@ test("KNOWN LIMIT (until SPEC-055): the entitlement in hello and in POST /rooms 
 });
 
 // ---------- 6. a room that is never allowed to end ----------
-test("KNOWN LIMIT (review H1, reproduced; SPEC-072 fixes it and replaces this test): the idle close is for the lobby only — a room whose level is running is never closed while a socket stays open, and the step loop keeps running; a lobby that is idle is closed", async () => {
+// ---------- 6. a level that nobody plays (SPEC-072 AC 3: it replaces the KNOWN LIMIT test of review H1) ----------
+test("a level of silent sockets does not live for ever: it ends after PLAY_IDLE_TTL (3 s on this server) and the room is a lobby again; an idle lobby is closed", async () => {
   // control: an idle lobby is closed after IDLE_ROOM_TTL (3 s on this server)
   const lobby = await room(idler);
   const quiet = await J(idler, lobby);
   const closed = await quiet.c.recv("error", 9000);
   assert.equal(closed.code, "roomClosed", "an idle lobby is closed by the TTL");
-  // a level that nobody wins: the owner starts it and stands still
+  // a level that nobody plays: the owner starts it and says nothing more
   const code = await room(idler);
   const a = await J(idler, code);
   a.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 3, won: 3, stars: "21" } } });
   a.c.send({ type: "start" });
-  const first = await until(a.c, "snapshot", () => true);
+  await until(a.c, "roomState", m => m.phase === "play");
   const t0 = Date.now();
-  await sleep(6000);                                                  // twice the idle TTL (3 s here): enough to show that the lobby rule does not reach a level
-  const last = await until(a.c, "snapshot", m => m.tick > first.tick + 200);
-  const state = a.c.inbox.filter(m => m.type === "roomState").at(-1);
-  assert.ok(!state || state.phase === "play", "still playing");
-  assert.ok(a.c.ws.readyState === 1, "the room never closed");
-  console.log(`endless level: after ${((Date.now() - t0) / 1000).toFixed(0)} s (2x the idle TTL) the room is still in play, tick ${first.tick} → ${last.tick}; the step loop (60 steps/s) and the snapshots (${CFG.ONLINE.SNAP_HZ}/s) run for as long as one socket is open: shipped IDLE_ROOM_TTL ${CFG.ONLINE.IDLE_ROOM_TTL} s applies to the lobby only (room.js alarm: L.phase !== "play")`);
+  const back = await until(a.c, "roomState", m => m.phase === "lobby", 9000);
+  const took = (Date.now() - t0) / 1000;
+  assert.ok(took >= 2.5 && took < 6, `ended after ${took.toFixed(1)} s (PLAY_IDLE_TTL 3 s)`);
+  assert.equal(back.phase, "lobby");
+  assert.equal(a.c.inbox.some(m => m.type === "result"), false, "an idle level has no results");
+  assert.equal(a.c.ws.readyState, 1, "the kid is still in the room");
+  console.log(`idle level: a level with one silent kid ended after ${took.toFixed(1)} s (PLAY_IDLE_TTL 3 s here, ${CFG.ONLINE.PLAY_IDLE_TTL} s shipped) and the room went back to the lobby`);
   a.c.close();
 });

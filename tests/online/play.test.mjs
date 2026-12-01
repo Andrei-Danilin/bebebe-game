@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
 import { HELLO, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
-let server;
-before(async () => { server = await startServer(); }, { timeout: 120_000 });
-after(async () => { await server?.stop(); });
+let server, idle;
+before(async () => { [server, idle] = await Promise.all([startServer(), startServer({ vars: { TEST_PLAY_IDLE_TTL: "3", TEST_PLAY_MAX: "9" } })]); }, { timeout: 120_000 });
+after(async () => { await Promise.all([server?.stop(), idle?.stop()]); });
 
 let n = 100;
 const ip = () => `10.2.${n >> 8}.${n++ & 255}`;
@@ -334,4 +334,104 @@ test("a throw while the map is moved on after a win still gives the result to th
   assert.equal((await back.c.recv("result")).late, true, "the kid who was away gets his result when he is back");
   assert.match(server.logs(), /"ev":"settle_failed"/, "the failure is logged");
   a.c.close(); back.c.close();
+});
+
+// ---------- SPEC-072 AC 1-4: a level that nobody plays ends ----------
+// `idle`: PLAY_IDLE_TTL 3 s and PLAY_MAX 9 s (shipped: 120 s and 1 800 s)
+const SAME = seq => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false });
+const startLevel = async (srv, count = 2) => {
+  const who = ip(), code = await newRoom(srv, who), kids = [];
+  for (let i = 0; i < count; i++) kids.push(await join(srv, code, { ip: who, guest: i > 0 }));
+  kids[0].c.send({ type: "start" });
+  await until(kids[0].c, "roomState", m => m.phase === "play");
+  return kids;
+};
+// every `ms` the kid sends an input: `pick(i)` is the stick (the same value is no activity, only `seq` grows); → { stop() }
+const sending = (c, ms, pick) => {
+  let seq = 0;
+  const t = setInterval(() => { seq++; const mx = pick(seq); c.send({ ...SAME(seq), mx }); }, ms);
+  return { stop: () => clearInterval(t) };
+};
+const resultsOf = kids => kids.flatMap(k => k.c.inbox.filter(m => m.type === "result"));
+
+test("a level with idle humans ends after PLAY_IDLE_TTL: their identical inputs with a growing seq are no activity; no results, the kids are in the lobby", async () => {
+  const kids = await startLevel(idle), t0 = Date.now();
+  const timers = kids.map(k => sending(k.c, 100, () => 0));
+  const lobby = await until(kids[0].c, "roomState", m => m.phase === "lobby", 9000);
+  timers.forEach(t => t.stop());
+  const took = (Date.now() - t0) / 1000;
+  assert.ok(took >= 2.5 && took < 6, `ended after ${took.toFixed(1)} s (PLAY_IDLE_TTL 3 s)`);
+  assert.equal(lobby.round, 1);
+  assert.deepEqual(resultsOf(kids), [], "an idle level has no results");
+  assert.match(idle.logs(), /"ev":"play_timeout","cap":0/);
+  kids.forEach(k => k.c.close());
+});
+
+test("a level ends at PLAY_MAX: humans who keep changing their input are cut off at the cap, no results", async () => {
+  const kids = await startLevel(idle, 1), t0 = Date.now();
+  const timer = sending(kids[0].c, 400, i => (i % 2 ? 1 : -1));   // a change at every message: busy all the time
+  const lobby = await until(kids[0].c, "roomState", m => m.phase === "lobby", 14_000);
+  timer.stop();
+  const took = (Date.now() - t0) / 1000;
+  assert.ok(took >= 8.5 && took < 12, `ended after ${took.toFixed(1)} s (PLAY_MAX 9 s)`);
+  assert.equal(lobby.round, 1);
+  assert.deepEqual(resultsOf(kids), []);
+  assert.match(idle.logs(), /"ev":"play_timeout","cap":1/);
+  kids[0].c.close();
+});
+
+test("one slow human keeps the level: a step once in two seconds is activity within PLAY_IDLE_TTL; when he stops, it ends", async () => {
+  const kids = await startLevel(idle, 1), t0 = Date.now();
+  const timer = sending(kids[0].c, 100, i => (Math.floor(i / 20) % 2 ? 1 : -1));   // the stick changes once in 2 s
+  await sleep(7000);
+  assert.equal(kids[0].c.inbox.some(m => m.type === "roomState" && m.phase === "lobby"), false, "still playing after 7 s: more than twice PLAY_IDLE_TTL");
+  timer.stop();
+  const lobby = await until(kids[0].c, "roomState", m => m.phase === "lobby", 9000);
+  assert.equal(lobby.phase, "lobby");
+  assert.ok(Date.now() - t0 < 12_500);
+  kids[0].c.close();
+});
+
+test("a stalled loop is ended by the alarm: the step loop stops (no snapshots), the level still ends after PLAY_IDLE_TTL", async () => {
+  const kids = await startLevel(idle, 1), c = kids[0].c;
+  c.send(JSON.stringify({ type: "_stall" }));
+  await sleep(300);
+  drain(c, "snapshot");
+  await sleep(500);
+  assert.deepEqual(drain(c, "snapshot"), [], "no step runs any more");
+  const lobby = await until(c, "roomState", m => m.phase === "lobby", 9000);
+  assert.equal(lobby.phase, "lobby", "only the alarm was left to end it");
+  c.close();
+});
+
+// ---------- SPEC-072 AC 13: the Room never throws in the middle of a level because storage or an alarm said no ----------
+test("a level goes on and ends when storage and setAlarm throw: the results are sent from memory", async () => {
+  const kids = await startLevel(server, 2), [a, b] = kids.map(k => k.c);
+  a.send(JSON.stringify({ type: "_storageFail" }));
+  await sleep(300);
+  drain(a, "snapshot");
+  await sleep(500);
+  assert.ok(drain(a, "snapshot").length > 5, "the level goes on");
+  a.send(JSON.stringify({ type: "_win", hugs: [0, 0], stars: [0, 0] }));
+  const ra = await a.recv("result"), rb = await b.recv("result");
+  assert.deepEqual([ra.slot, rb.slot], [0, 1], "both kids get their results");
+  const lobby = await until(a, "roomState", m => m.phase === "lobby");
+  assert.equal(lobby.phase, "lobby");
+  assert.equal(server.logs().match(/"ev":"room_degraded"/g)?.length >= 1, true, "logged once as a number");
+  kids.forEach(k => k.c.close());
+});
+
+test("a lobby change answers busy when storage throws, and keeps the old state", async () => {
+  const who = ip(), code = await newRoom(server, who), a = await join(server, code, { ip: who });
+  assert.equal(a.state.share, CFG.ONLINE.SHARE_DEFAULT);
+  a.c.send(JSON.stringify({ type: "_storageFail" }));
+  await sleep(200);
+  a.c.send({ type: "setShare", pct: 20 });
+  assert.deepEqual(await a.c.recv("error"), { type: "error", code: "busy" });
+  assert.equal(a.c.inbox.some(m => m.type === "shareChanged"), false, "nobody was told of a change that did not happen");
+  a.c.send(JSON.stringify({ type: "_storageFail", off: true }));
+  await sleep(200);
+  a.c.send({ type: "setShare", pct: 30 });
+  assert.equal((await a.c.recv("shareChanged")).pct, 30, "the old share was kept, and the write works again");
+  a.c.close();
 });
