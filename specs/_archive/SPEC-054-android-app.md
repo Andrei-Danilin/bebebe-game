@@ -1,6 +1,6 @@
 # SPEC-054 — The Android app: Capacitor wrapper, native saves, Back button, icons, signed builds
 
-Status: in progress (application id confirmed 2026-12-01; the upload key and its four secrets are still Andrei's, needed only by the signed AAB job)
+Status: done (merged by "Merge SPEC-054", see git log)
 Complexity: L
 Branch: SPEC-054-android-app
 Decided by:
