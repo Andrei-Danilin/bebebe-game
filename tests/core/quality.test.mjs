@@ -9,11 +9,12 @@ test("the three tiers: high is today's picture, medium and low cut what D-4 allo
   assert.deepEqual(TIERS, ["high", "medium", "low"]);
   const { high, medium, low } = LOOK.QUALITY;
   // high: the numbers the game had before the tiers (desktop pixel ratio ≤ 2, touch ≤ 1.5, MSAA, a 2048 PCF shadow map, the grain, all the decor)
-  assert.deepEqual(high, { dprCap: { desktop: 2, touch: 1.5 }, msaa: true, shadow: 2048, shadowType: "pcf", grain: true, decor: 1 });
+  assert.deepEqual(high, { dprCap: { desktop: 2, touch: 1.5 }, msaa: true, shadow: 2048, grain: true, decor: 1 });
   // medium: DPR cap 1.5, shadow map 1024, decor 75 %
   assert.equal(medium.dprCap, 1.5); assert.equal(medium.shadow, 1024); assert.equal(medium.decor, 0.75); assert.equal(medium.msaa, true);
-  // low: DPR cap 1, no MSAA, no paper grain, a basic 1024 shadow map, half the decor
-  assert.equal(low.dprCap, 1); assert.equal(low.msaa, false); assert.equal(low.grain, false); assert.equal(low.shadow, 1024); assert.equal(low.shadowType, "basic"); assert.equal(low.decor, 0.5);
+  // low: DPR cap 1, no MSAA, no paper grain, a 512 shadow map (SPEC-069), half the decor
+  assert.equal(low.dprCap, 1); assert.equal(low.msaa, false); assert.equal(low.grain, false); assert.equal(low.shadow, 512); assert.equal(low.decor, 0.5);
+  for (const t of [high, medium, low]) assert.equal("shadowType" in t, false, "SPEC-069: one shadow type for every tier — a tier cannot change it");
   for (const t of [high, medium, low]) for (const k of ["outline", "hatch"]) assert.equal(k in t, false, "nothing in a tier switches the outlines or the hatching off");
   // each tier costs no more than the one above
   assert.ok(medium.shadow <= high.shadow && low.shadow <= medium.shadow && low.decor <= medium.decor && medium.decor <= high.decor);

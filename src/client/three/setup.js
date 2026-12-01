@@ -43,7 +43,7 @@ function makeRenderer(canvas, antialias) {
   try { r = new THREE.WebGLRenderer({ canvas, antialias }); }
   catch (e) { throw Object.assign(new Error("the WebGL renderer cannot be created: " + (e && e.message)), { noWebGL: true }); }   // SPEC-025 AC 7b
   r.shadowMap.enabled = true;
-  r.shadowMap.type = tierNumbers().shadowType === "basic" ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+  r.shadowMap.type = THREE.PCFShadowMap;                   // SPEC-069: one type for every tier (a type change would build every shader again)
   r.outputColorSpace = THREE.SRGBColorSpace;
   msaa = antialias;
   return r;
@@ -60,20 +60,20 @@ export function initThree() {
 export function recreateRenderer(antialias, onCanvas = null) {
   const old = renderer, oldCanvas = old.domElement, cv = document.createElement("canvas");
   cv.id = oldCanvas.id; cv.className = oldCanvas.className; cv.style.cssText = oldCanvas.style.cssText;
+  const next = makeRenderer(cv, antialias);                // SPEC-069 AC 6: made first — if it throws, the old canvas and renderer stay in place
   oldCanvas.replaceWith(cv);
   glCanvas = cv;
-  renderer = makeRenderer(cv, antialias);
+  renderer = next;
   if (onCanvas) onCanvas(cv);
   old.dispose();
   old.forceContextLoss();               // the old context is released at once, not when the garbage collector gets to it
   return cv;
 }
-// the shadow map of the tier: its size (a new target is made on the next frame) and kind (PCF: soft; basic: hard-edged and cheaper)
-export function setShadowQuality(size, basic) {
-  const type = basic ? THREE.BasicShadowMap : THREE.PCFShadowMap, changed = renderer.shadowMap.type !== type;
-  renderer.shadowMap.type = type;
-  if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  return changed;                        // true: every material that receives a shadow needs its shader again
+// the shadow map of the tier: its size (a new target is made on the next frame; no shader depends on it)
+export function setShadowQuality(size) {
+  if (sun.shadow.mapSize.x === size) return;
+  sun.shadow.mapSize.set(size, size);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
 }
 // In the start order of the one-file game (after fit(): main.js calls it, so this module imports no client module except
 // the data leaf look.js — no evaluation-order risk).
