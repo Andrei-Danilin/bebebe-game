@@ -24,7 +24,7 @@ import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
 import { botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
-import { answerLang, setLastWorld, setSoundSetting } from "./save.js";
+import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
 import { cancelPending, playSound, winCountSounds } from "./sound.js";
 import { inWardrobe, mode, screenChanged, setModeValue, ui } from "./state.js";
@@ -88,6 +88,7 @@ function applyWorldGain(w) {
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
 // line (each saved, as before); → the reward the win screen shows, or null (a practice game pays nothing)
 function payLevel(result) {
+  adoptStale(true);                                         // SPEC-071: a newer save of another window is taken first; the result is paid on it
   G.rewardDue = false;
   if (G.tutorialGame) return null;                          // SPEC-029: тренировка не платит и ничего не открывает
   const c = computeReward(progress, result, entitlement());

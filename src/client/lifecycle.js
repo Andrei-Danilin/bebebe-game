@@ -13,7 +13,7 @@ import { mode, ui } from "./state.js";
 import { clearSticks, closeNameInput, nameInput } from "./devices.js";
 import { saveProgress } from "./progress.js";
 import { rotateWall } from "./screen.js";
-import { flushSaves } from "./save.js";
+import { checkStored, flushSaves, SAVE_KEYS } from "./save.js";
 import { suspendAudio } from "./sound.js";
 import { rebuild3D } from "./three/characters.js";
 import { gradTex } from "./three/materials.js";
@@ -76,8 +76,11 @@ function onContextRestored() {
 
 // called once by main.js, in the start order of the one-file game
 export function initLifecycle() {
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") onHide(); else armGlWait(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") onHide(); else { armGlWait(); checkStored(); } });
   window.addEventListener("pagehide", onHide);
+  // SPEC-071: another window wrote or erased the save (a storage event comes from the other windows only; key null = storage cleared), or this page came back from the back/forward cache
+  window.addEventListener("storage", e => { if (e.key === null || e.key === SAVE_KEYS.save) checkStored(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) checkStored(); });
   window.addEventListener("blur", pauseIfPlaying);
   watchGl(document.getElementById("gl"));
 }

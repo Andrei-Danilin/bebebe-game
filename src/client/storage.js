@@ -13,7 +13,9 @@ export const localBackend = {
   get(key) { try { return ok(localStorage.getItem(key)); } catch (e) { return ok(undefined); } },
   set(key, value) { try { localStorage.setItem(key, value); return ok(true); } catch (e) { return ok(false); } },
   remove(key) { try { localStorage.removeItem(key); return ok(true); } catch (e) { return ok(false); } },
-  keys() { try { return ok(Object.keys(localStorage).filter(k => k.startsWith("bebebe-"))); } catch (e) { return ok([]); } }
+  keys() { try { return ok(Object.keys(localStorage).filter(k => k.startsWith("bebebe-"))); } catch (e) { return ok([]); } },
+  // SPEC-071: the stored text now, not a Promise (null: absent, undefined: unreadable) — a write is done inside its call, so its compare must be too; a wrapped backend answers undefined and is never compared
+  peek(key) { try { return localStorage.getItem(key); } catch (e) { return undefined; } }
 };
 // a backend from elsewhere (the tests' window.__bbSaveBackend: an async in-memory store) — every method wrapped, so a throw or a
 // rejection is a failed read (undefined) or write (false) like the default backend's; not sync unless it says so
@@ -24,6 +26,7 @@ export function wrapBackend(b) {
     get: safe(k => Promise.resolve(b.get(k)).then(v => (typeof v === "string" ? v : v === null || v === undefined ? null : undefined)), undefined),
     set: safe((k, v) => Promise.resolve(b.set(k, v)).then(r => r !== false), false),
     remove: safe(k => Promise.resolve(b.remove(k)).then(r => r !== false), false),
-    keys: safe(() => (typeof b.keys === "function" ? b.keys() : []), [])
+    keys: safe(() => (typeof b.keys === "function" ? b.keys() : []), []),
+    peek: () => undefined
   };
 }
