@@ -476,6 +476,7 @@ test("the farewell page drops a device's own records and never sends a save over
 test.describe("the farewell worker", () => {
   test.use({ serviceWorkers: "allow" });
   test("an old game's service worker is replaced: its caches are deleted and it unregisters; the open page shows the farewell", async ({ browser }) => {
+    test.slow();                       // two servers, two workers and the old game's full install: its waits add up to more than the default limit
     const listen = (srv, port = 0) => new Promise((resolve, reject) => { srv.once("error", reject); srv.listen(port, () => resolve(srv.address().port)); });
     const old = makeServer({ root: dirs[0] });
     const port = await listen(old);
@@ -485,11 +486,11 @@ test.describe("the farewell worker", () => {
       await bootFlags(page);
       await page.goto(`http://localhost:${port}/index.html`);
       await ready(page);
-      // the old game registered its worker and its install is COMPLETE (the shell + modules cache holds ./__installed__, as tests/pwa.spec.js reads it), and its page is idle (below): a late fetch of the old page,
-      // answered by the old worker, would write a cache after the farewell worker's cleanup (a red on the slow CI shard)
+      // the old game's worker is installed, activated and controls the page (no install still running beside the farewell worker's cleanup: a red on the slow CI shard,
+      // run 46760759377), its shell + modules cache holds ./__installed__ (as tests/pwa.spec.js reads it), and its page is idle (below)
       await page.waitForFunction(async () => {
         const r = await navigator.serviceWorker.getRegistration();
-        if (!(r && r.active)) return false;
+        if (!(r && r.active && !r.installing && !r.waiting && r.active.state === "activated" && navigator.serviceWorker.controller)) return false;
         for (const k of await caches.keys()) if (k.includes("-src-") && await (await caches.open(k)).match("./__installed__")) return true;
         return false;
       }, null, { timeout: 60_000 });
@@ -497,7 +498,7 @@ test.describe("the farewell worker", () => {
       await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
       const entries = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
       let last = -1;
-      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
+      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000, 1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
       await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
       const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);
