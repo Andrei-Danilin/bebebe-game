@@ -36,6 +36,10 @@ test("AC 7: immersive — MainActivity hides the system bars, a swipe shows them
   assert.match(v28, /name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar"/);
   assert.match(v28, /name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch"/);
   assert.doesNotMatch(read("android/app/src/main/res/values/styles.xml"), /windowLayoutInDisplayCutoutMode/, "not in values/: minSdk 24 is below API 28");
+  // the strip Capacitor pads beside the page (the notch side, the bars) shows the window: the game's paper colour, not white
+  const base = /<style name="Base\.AppTheme\.NoActionBar"[^>]*>([\s\S]*?)<\/style>/.exec(read("android/app/src/main/res/values/styles.xml"))?.[1] ?? "";
+  assert.match(base, /<item name="android:windowBackground">@color\/splash_background<\/item>/, "the post-splash theme's window is paper-coloured");
+  assert.match(read("android/app/src/main/res/values/splash_background.xml"), /<color name="splash_background">#FAF4E2<\/color>/);
 });
 
 test("AC 8: OpenGL ES 3.0 is required (the Play Store hides the app from older phones) and minSdkVersion stays Capacitor's 24", () => {

@@ -14,6 +14,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- the game's paper colour behind the page: Capacitor pads the WebView by the notch and the bars (insetsHandling native), and the window shows in that strip -->
+        <item name="android:windowBackground">@color/splash_background</item>
     </style>
     <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar"/>
 
