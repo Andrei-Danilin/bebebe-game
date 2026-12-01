@@ -1,12 +1,13 @@
 // SPEC-014 AC 7: the load test of the online server — N rooms × M fake kids (scripts/fake-clients.js's Client) against a deployed server (staging) or a local `wrangler dev`.
 //   npm run load -- --url wss://bebebe-online-staging.bebebe-atrapar.workers.dev --rooms 50 --players 5 --minutes 5 [--workers 5] [--out reports/load-staging.json] [--pace-ms N] [--spread-ips]
 // Phases: (1) every room is made and filled, one after the other, paced under the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN: from one machine a real server lets
-// 4 rooms of 5 kids in per minute; --spread-ips gives each room its own fake address on a test server instead); (2) all owners start their level at once; (3) the level is played for
+// 4 rooms of 5 kids in per minute, and since SPEC-072 at most CFG.ONLINE.ROOMS_OPEN_PER_IP (6) rooms in play at once: a real server takes no more than that from one address, so a bigger run needs a test server with
+// --spread-ips, which gives each room its own fake address instead); (2) all owners start their level at once; (3) the level is played for
 // --minutes (--seconds for short runs); (4) the summary. Only the play window is measured:
 //   - the Room's step rate: the game ticks it played between a kid's first and last snapshot, per second (60 when it keeps up: CFG.STEP) — what a slow Room step does to the game;
 //   - the gap between two snapshots at each kid (nominal 1000 / SNAP_HZ = 50 ms). It also holds the network: a connection that delivers in bursts shows p50 ≈ 0 and a large p95;
 //   - snapshots missed (jumps in the tick numbering), join failures, ping p50 / p95 / p99, connections lost;
-//   - when the server has an open GET /metrics (staging): the slow steps (late timer calls), protocol errors and refused joins it counted, and the rooms and kids live at the peak.
+//   - when GET /metrics answers (an open server, or staging with its key in the METRICS_KEY environment variable): the slow steps (late timer calls), protocol errors and refused joins it counted, and the rooms and kids live at the peak.
 // A Worker cannot read its own step time (the clock only moves between events), so those are the measures there are. The generator is one Node process: past a few hundred sockets it
 // becomes the bottleneck, which the summary says (generator.clientLimited, from its own event-loop delay); --workers N splits the rooms over N processes (each with its own sockets, all
 // starting their level at the same moment, the pace shared so the per-IP limits still hold).
@@ -31,9 +32,11 @@ async function addresses(url) {
   const base = serverUrls(url).base;
   return { base, http: base.replace(/^ws/, "http") };
 }
+// SPEC-072: staging's /metrics needs its key. It comes from the METRICS_KEY environment variable (never an argument, never printed); without it the counts of the server are left out of the summary
 async function fetchMetrics(http) {
   try {
-    const r = await fetch(`${http}/metrics`, { signal: AbortSignal.timeout(8000) });
+    const key = process.env.METRICS_KEY;
+    const r = await fetch(`${http}/metrics`, { headers: key ? { "X-Metrics-Key": key } : {}, signal: AbortSignal.timeout(8000) });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }

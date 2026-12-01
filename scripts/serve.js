@@ -55,6 +55,8 @@ function makeServer({ override = null, root = ROOT, prefix = "", redirects = nul
       return;
     }
     fs.stat(file, (err, st) => {
+      // SPEC-072: version.txt exists only in the built site (npm run site -- --stamp); the client's site probe asks for it, so a checkout answers "dev" like the real site answers (a 404 is a console error to the tests)
+      if ((err || !st.isFile()) && rel === "/version.txt") { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" }); res.end(req.method === "HEAD" ? undefined : "dev\n"); return; }
       if (err || !st.isFile()) { res.writeHead(404, { "Content-Type": "text/plain" }); res.end("not found"); return; }
       // SPEC-047: byte ranges, as every real host answers them — an audio element seeks and streams with them
       const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");

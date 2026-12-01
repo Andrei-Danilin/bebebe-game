@@ -24,9 +24,9 @@ test("POST /rooms: only the Full game can create a room; no body, a free creator
     assert.equal(r.status, 403, JSON.stringify(body)?.slice(0, 30));
     assert.deepEqual(await r.json(), { error: "needFull" });
   }
-  for (const body of ["not json", "x".repeat(300)]) {   // garbage says no compat version either (SPEC-060: an old client — updateRequired comes before the Full game check) and makes no room
+  for (const [body, status] of [["not json", 426], ["x".repeat(300), 413]]) {   // garbage says no compat version either (SPEC-060: an old client — updateRequired comes before the Full game check); a body over 256 bytes is refused unread (SPEC-072 AC 10); neither makes a room
     const r = await post(server, "/rooms", { ip: who, body });
-    assert.equal(r.status, 426, body.slice(0, 30));
+    assert.equal(r.status, status, body.slice(0, 30));
   }
   const r = await post(server, "/rooms", { ip: who, body: { entitlement: "full" } });
   assert.equal(r.status, 200);

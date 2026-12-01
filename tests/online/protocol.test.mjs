@@ -1,9 +1,11 @@
 // SPEC-013 AC 4 / 2 / 8 (the pure parts, no server): protocol validation, room codes, the Origin check and the counters.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { INPUT } from "./harness.mjs";
 import { CFG, WORLDS, levelsPerWorld } from "../../src/core/config.js";
-import { CLIENT_TYPES, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
-import { MessageRate, SlidingLimit, dayKey, ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
+import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
+import { SlidingLimit, TokenBucket, dayKey, ipKey, ipNetwork, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
 
@@ -16,7 +18,7 @@ test("CFG.ONLINE holds the spec's numbers", () => {
   const o = CFG.ONLINE;
   assert.equal(o.CODE_LEN, 5);
   assert.equal(o.CODE_ALPHABET, "ABCDEFGHJKMNPQRSTUVWXYZ23456789");
-  assert.deepEqual([o.MAX_LITTLES, o.SNAP_HZ, o.INTERP_MS, o.MAX_MSG, o.MAX_MSG_RATE], [5, 30, 70, 2048, 60]);
+  assert.deepEqual([o.MAX_LITTLES, o.SNAP_HZ, o.INTERP_MS, o.MAX_MSG], [5, 30, 70, 2048]);
   assert.deepEqual([o.REJOIN_TIME, o.EMPTY_ROOM_TTL, o.IDLE_ROOM_TTL, o.ROOMS_PER_IP_MIN, o.JOINS_PER_IP_MIN], [60, 120, 900, 5, 20]);
   assert.ok(o.ORIGINS.includes("capacitor://localhost") && o.ORIGINS.includes("https://localhost") && o.ORIGINS.includes(SITE_ORIGIN));
   assert.ok(!o.ORIGINS.some(x => x.startsWith("http://localhost")), "SPEC-014: localhost is per environment (ORIGINS_EXTRA of wrangler.toml), not in the shared list");
@@ -160,16 +162,84 @@ test("Origin: the game's sites, the Capacitor origins; localhost on any port onl
   assert.equal(originAllowed("http://127.0.0.1:8787", dev), false, "only localhost, as the spec says");
 });
 
-test("SlidingLimit and MessageRate count in memory", () => {
+test("SlidingLimit counts in memory", () => {
   const l = new SlidingLimit(3, 60_000);
   assert.deepEqual([0, 10, 20, 30].map(t => l.hit(t)), [true, true, true, false]);
   assert.equal(l.hit(59_999), false);
   assert.equal(l.hit(60_001), true, "the first hit left the window");
-  const r = new MessageRate(60);
-  let allowed = 0;
-  for (let i = 0; i < 100; i++) if (r.hit(5000 + i)) allowed++;
-  assert.equal(allowed, 60, "60 in one second, the rest refused");
-  assert.equal(r.hit(6001), true, "a new second starts fresh");
+});
+
+// SPEC-072 AC 5: the token bucket (the Room has one per socket for inputs and one for everything else)
+test("TokenBucket: the burst passes, the rest is ignored, a flood (overdraft of FLOOD_FACTOR bursts) is closed, and it refills at the rate", () => {
+  const o = CFG.ONLINE, run = (b, n, at = 1000, gap = 0) => Array.from({ length: n }, (_, i) => b.take(at + i * gap));
+  const b = new TokenBucket(o.MSG_RATE, o.MSG_BURST);
+  const first = run(b, o.MSG_BURST + 1);
+  assert.deepEqual([first.filter(r => r === "ok").length, first.at(-1)], [o.MSG_BURST, "ignore"], "the burst passes, the next is ignored");
+  const flood = run(new TokenBucket(o.MSG_RATE, o.MSG_BURST), 300);
+  assert.equal(flood.indexOf("flood"), o.MSG_BURST + o.FLOOD_FACTOR * o.MSG_BURST - 1, "closed when the overdraft reaches FLOOD_FACTOR × the burst");
+  const steady = new TokenBucket(o.INPUT_RATE, o.INPUT_BURST);
+  assert.ok(run(steady, 30 * 60, 1000, 1000 / 30).every(r => r === "ok"), "30 inputs a second for a minute never run out");
+  const stall = new TokenBucket(o.INPUT_RATE, o.INPUT_BURST);
+  run(stall, 30 * 5, 1000, 1000 / 30);
+  assert.ok(run(stall, 3 * 30 + 30, 10_000).every(r => r !== "flood"), "a 3-second stall's buffered inputs, then the live ones, are never a flood");
+  const drained = new TokenBucket(10, 20);
+  run(drained, 20, 0);
+  assert.equal(drained.take(0), "ignore");
+  assert.equal(drained.take(2000), "ok", "two seconds refill twenty tokens");
+});
+
+// SPEC-072 review: the ignored tail of a stall is a debt that drains at the rate, never a negative balance: after a 5-second stall's burst the live inputs are "ok" again within a second
+test("TokenBucket: after a stall's burst the steady 30 inputs a second are ok again within a second", () => {
+  const o = CFG.ONLINE, b = new TokenBucket(o.INPUT_RATE, o.INPUT_BURST), at = 1000;
+  const burst = Array.from({ length: 5 * 30 }, () => b.take(at));   // five seconds of inputs delivered at once
+  assert.equal(burst.filter(r => r === "ignore").length, 5 * 30 - o.INPUT_BURST, "the burst passes, the rest is ignored");
+  assert.ok(!burst.includes("flood"), "and is not a flood");
+  const live = Array.from({ length: 30 }, (_, i) => b.take(at + (i + 1) * (1000 / 30)));
+  assert.equal(live.filter(r => r !== "ok").length, 0, "the next second of live inputs is all ok: no debt is carried as a negative balance");
+  assert.ok(b.tokens >= 0 && b.debt < 5 * 30 - o.INPUT_BURST, `tokens ${b.tokens.toFixed(1)}, debt ${b.debt}`);
+  const later = Array.from({ length: 10 * 30 }, (_, i) => b.take(at + 1000 + i * (1000 / 30)));
+  assert.equal(later.filter(r => r !== "ok").length, 0, "and the debt left over is forgiven within ten more seconds of live inputs");
+  assert.equal(b.debt, 0);
+});
+
+// SPEC-072 fix check: the debt drains slower than the bucket refills, so a script that stays above the rate (not only above twice the rate) is closed in bounded time; an honest steady rate never is
+test("TokenBucket: a steady sender at 1.5 x the rate is closed within 30 s, one at the rate never is (600 s)", () => {
+  const o = CFG.ONLINE, sim = (rate, burst, mult, seconds) => {
+    const b = new TokenBucket(rate, burst), gap = 1000 / (rate * mult);
+    for (let t = 0; t <= seconds * 1000; t += gap) { if (b.take(1000 + t) === "flood") return t / 1000; }
+    return null;
+  };
+  for (const [name, rate, burst] of [["other", o.MSG_RATE, o.MSG_BURST], ["input", o.INPUT_RATE, o.INPUT_BURST]]) {
+    const at = sim(rate, burst, 1.5, 600);
+    assert.ok(at !== null && at <= 30, `${name} at 1.5x closed after ${at} s`);
+    const slow = sim(rate, burst, 1.2, 600);
+    assert.ok(slow !== null && slow <= 150, `${name} at 1.2x closed after ${slow} s`);
+    assert.equal(sim(rate, burst, 1.0, 600), null, `${name} at 1.0x never closes`);
+    assert.equal(sim(rate, burst, 0.75, 600), null, `${name} at 0.75x never closes`);
+  }
+});
+
+// SPEC-072 review: the wire rule of the input bucket — the text of the client's input, in the key order it writes it, spends the input bucket; spacing does not matter; a message that is not an input does not
+test("INPUT_PREFIX: the client's input text matches (and any spacing of it), nothing else does", () => {
+  const src = readFileSync(new URL("../../src/client/online/play.js", import.meta.url), "utf8");
+  assert.match(src, /send\(\{ type: "input", seq:/, "play.js writes `type` first");
+  const text = JSON.stringify(INPUT(1));
+  assert.ok(INPUT_PREFIX.test(text), text);
+  for (const spaced of ['{ "type": "input", "seq": 1 }', '{"type" :"input"}', '{\n  "type": "input"\n}']) assert.ok(INPUT_PREFIX.test(spaced), spaced);
+  for (const other of ['{"type":"ping"}', '{"seq":1,"type":"input"}', '{"type":"inputs"}', "input", '[{"type":"input"}]']) assert.equal(INPUT_PREFIX.test(other), false, other);
+});
+
+// SPEC-072 AC 7: an IPv6 address is one network of its /64, IPv4 stays whole
+test("ipNetwork: IPv6 by its /64 (compressed or not), IPv4 whole, an IPv4-mapped address as its IPv4", async () => {
+  assert.equal(ipNetwork("203.0.113.9"), "203.0.113.9");
+  const net = "2001:0db8:0001:0002";
+  for (const ip of ["2001:db8:1:2::1", "2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:DB8:1:2::", "2001:db8:1:2:0:0:0:5"]) assert.equal(ipNetwork(ip), net, ip);
+  assert.notEqual(ipNetwork("2001:db8:1:3::1"), net, "another /64");
+  assert.equal(ipNetwork("::ffff:203.0.113.9"), "203.0.113.9");
+  assert.equal(ipNetwork("::1"), "0000:0000:0000:0000");
+  assert.equal(ipNetwork("unknown"), "unknown");
+  const t = Date.UTC(2026, 10, 28, 12);
+  assert.equal(await ipKey("2001:db8:1:2::1", "salt", t), await ipKey("2001:db8:1:2::ffff", "salt", t), "one key for the /64");
 });
 
 test("the IP key is a salted hash that rotates daily and never holds the address", async () => {

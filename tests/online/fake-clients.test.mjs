@@ -25,7 +25,7 @@ test("1 room × 2 clients for 4 seconds: both play, snapshots at about SNAP_HZ w
   assert.ok(r.snapshotsPerSecondPerClient > CFG.ONLINE.SNAP_HZ * 0.6 && r.snapshotsPerSecondPerClient < CFG.ONLINE.SNAP_HZ * 1.4, `${r.snapshotsPerSecondPerClient} snapshots per second`);
   assert.ok(r.snapshotBytes.max > 200 && r.snapshotBytes.max < CFG.ONLINE.MAX_MSG, `snapshots up to ${r.snapshotBytes.max} B`);
   assert.ok(r.rttMs.count >= 4 && r.rttMs.p50 !== null && r.rttMs.p95 >= r.rttMs.p50, `ping ${JSON.stringify(r.rttMs)}`);
-  assert.ok(r.sentPerSecondPerClient > 20 && r.sentPerSecondPerClient < CFG.ONLINE.MAX_MSG_RATE, `${r.sentPerSecondPerClient} messages sent per second per client (under the limit of ${CFG.ONLINE.MAX_MSG_RATE})`);
+  assert.ok(r.sentPerSecondPerClient > 20 && r.sentPerSecondPerClient < CFG.ONLINE.INPUT_RATE + CFG.ONLINE.MSG_RATE, `${r.sentPerSecondPerClient} messages sent per second per client (under the buckets' rates)`);
   assert.ok(r.receivedPerSecondPerClient > 15);
   assert.match(server.logs(), /"ev":"level_start"/);
 });

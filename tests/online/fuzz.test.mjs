@@ -11,12 +11,12 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { CFG } from "../../src/core/config.js";
 import { CLIENT_TYPES, OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
-import { HELLO, logged, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
+import { HELLO, INPUT, logged, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
 
 const ITER = Math.max(1, Number(process.env.FUZZ_ITER ?? 25));
 const SEED = Number(process.env.FUZZ_SEED ?? 20261201);
 const SESSIONS = 6;               // parallel fuzz sockets, each in its own room and from its own fake IP
-const PACE = 18;                  // iterations per second per socket (a message + a ping marker each: 36 of the 60 messages a second the Room allows)
+const PACE = 4;                   // iterations per second per socket (a message + a ping marker each: 8 of the MSG_RATE = 10 messages a second the Room refills; SPEC-072: over the bucket a ping is ignored, and the run would see a Room that never answers)
 const MAX = CFG.ONLINE.MAX_MSG;
 
 let server, rssBefore = null;
@@ -106,7 +106,7 @@ const TEMPLATE = {
   lock: () => ({ type: "lock", on: false }),
   remove: () => ({ type: "remove", slot: 3 }),
   start: () => ({ type: "start" }),
-  input: () => ({ type: "input", seq: 5, mx: 0.5, my: -0.5, kiss: false, kit: false, tiptoe: false }),
+  input: () => INPUT(5, { mx: 0.5, my: -0.5 }),
   netdebug: () => ({ type: "netdebug", on: true }),
   leave: () => ({ type: "leave" }),
   mismatch: () => ({ type: "mismatch" }),
@@ -322,16 +322,16 @@ test("fuzz: every message type, mutated / truncated / oversized / wrong-type / n
 test("floods: within the rate limit nothing is closed; over it the socket is closed with 1008 'rate' and the Room goes on", async () => {
   const ip = freshIp(), code = await newRoom(server, ip), key = takeOwnerKey(code);
   const a = await hello(server, code, ip, { ownerKey: key });
-  // 3 s at 50 messages per second (a steady flood below MAX_MSG_RATE = 60): never closed
-  for (let s = 0; s < 3; s++) { for (let i = 0; i < 50; i++) jsonSend(a.c, { type: "ping", t: s * 50 + i }); await sleep(1000); }
-  assert.equal(a.c.closed, null, "50 messages a second is within the limit");
-  assert.ok(a.c.got.filter(m => m.type === "pong").length >= 140, "and they were answered");
-  // a burst of 300 in one go: the 61st within the second closes it
+  // 3 s at MSG_RATE messages a second (the bucket's refill rate): never closed, all answered
+  for (let s = 0; s < 3; s++) { for (let i = 0; i < CFG.ONLINE.MSG_RATE; i++) { jsonSend(a.c, { type: "ping", t: s * 10 + i }); await sleep(1000 / CFG.ONLINE.MSG_RATE); } }
+  assert.equal(a.c.closed, null, "MSG_RATE messages a second is within the limit");
+  assert.ok(a.c.got.filter(m => m.type === "pong").length >= 3 * CFG.ONLINE.MSG_RATE - 3, "and they were answered");
+  // a burst of 300 in one go: answered up to the burst, ignored past it, closed once the overdraft passes FLOOD_FACTOR bursts
   const b = await hello(server, code, ip);
   for (let i = 0; i < 300; i++) jsonSend(b.c, { type: "ping", t: i });
   assert.ok(await b.c.until(c => c.closed, 5000), "the burst closes the socket");
   assert.deepEqual(b.c.closed, { code: 1008, reason: "rate" });
-  assert.ok(b.c.got.filter(m => m.type === "pong").length <= CFG.ONLINE.MAX_MSG_RATE, `no more than MAX_MSG_RATE answers (${b.c.got.filter(m => m.type === "pong").length})`);
+  assert.ok(b.c.got.filter(m => m.type === "pong").length <= CFG.ONLINE.MSG_BURST, `no more than MSG_BURST answers (${b.c.got.filter(m => m.type === "pong").length})`);
   // a flood of binary frames and of oversized texts: the first oversized text closes (1009); binary frames are answered badMessage until the rate closes it
   const d = await hello(server, code, ip);
   for (let i = 0; i < 100; i++) d.c.send(new Uint8Array(64).buffer);
@@ -395,24 +395,26 @@ test("sockets that never say hello are closed after HELLO_TIMEOUT; a hello flood
   a.c.ws.close();
 });
 
-test("an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on five sockets; the workerd working set is recorded (growth beyond a loose bound fails)", async () => {
+test("an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the workerd working set is recorded (growth beyond a loose bound fails)", async () => {
   const before = rssMB(server);
-  const ip = freshIp(), code = await newRoom(server, ip), key = takeOwnerKey(code);
-  const owner = await hello(server, code, ip, { ownerKey: key });
-  const kids = [owner, ...await Promise.all([1, 2, 3, 4].map(() => hello(server, code, ip)))];
+  const kids = [];   // SPEC-072: MSG_RATE messages a second a socket: three rooms of five sockets carry the same load as the five sockets of 30 a second did
+  for (let r = 0; r < 3; r++) {
+    const ip = freshIp(), code = await newRoom(server, ip), key = takeOwnerKey(code);
+    kids.push(await hello(server, code, ip, { ownerKey: key }), ...await Promise.all([1, 2, 3, 4].map(() => hello(server, code, ip))));
+  }
   const junk = JSON.stringify({ type: "setName", adj: 1, animal: 1, pad: "q".repeat(1900) });
   const seconds = Number(process.env.FUZZ_MEM_SECONDS ?? 5);
   let sentBytes = 0;
   const marks = [];
   for (let s = 0; s < seconds; s++) {
-    for (const k of kids) for (let i = 0; i < 30; i++) { try { k.c.send(i % 2 ? junk : JSON.stringify({ type: "setLook", look: { hair: s % 2, hat: i % 3, jacket: 1, pants: 1 } })); sentBytes += junk.length; } catch { /* closed */ } }
+    for (const k of kids) for (let i = 0; i < CFG.ONLINE.MSG_RATE; i++) { try { k.c.send(i % 2 ? junk : JSON.stringify({ type: "setLook", look: { hair: s % 2, hat: i % 3, jacket: 1, pants: 1 } })); sentBytes += junk.length; } catch { /* closed */ } }
     await sleep(1000);
     for (const k of kids) { k.c.got.length = 0; k.c.snaps = 0; }
     if (s % 5 === 4) marks.push(rssMB(server));
   }
   const after = rssMB(server);
   console.log(`memory: workerd working set before the fuzz ${rssBefore} MB, before this test ${before} MB, ${marks.join(" / ")} MB during, after ${after} MB; ${(sentBytes / 1048576).toFixed(1)} MB sent in ${seconds} s`);
-  assert.ok(kids.every(k => !k.c.closed), "30 messages a second is within the rate limit: nobody was closed");
+  assert.ok(kids.every(k => !k.c.closed), "MSG_RATE messages a second is within the rate limit: nobody was closed");
   if (before !== null && after !== null) assert.ok(after - before < 150, `the working set did not run away (${before} → ${after} MB)`);
   for (const k of kids) k.c.ws.close();
   await sleep(500);
@@ -424,5 +426,5 @@ test("after everything (the fuzz, the floods, the big frames, the memory run): a
   const m = await (await fetch(`${server.http}/metrics`)).json();
   console.log(`end: /metrics ${JSON.stringify(m)}; workerd ${rssBefore} MB at the start → ${rssMB(server)} MB now`);
   const r = await post(server, "/rooms", { ip: freshIp(), body: "x".repeat(300) });
-  assert.equal(r.status, 426, "POST /rooms with a body over 256 characters counts as a client with no compat (an old client): updateRequired");
+  assert.equal(r.status, 413, "POST /rooms with a body over 256 characters is refused unread (SPEC-072 AC 10)");
 });

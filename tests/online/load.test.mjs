@@ -8,9 +8,8 @@ import { startServer } from "./harness.mjs";
 
 const { loadTest, parseArgs, addresses, paceFor } = createRequire(import.meta.url)("../../scripts/load.js");
 let server;
-// TEST_MSG_RATE: this file measures the server's throughput, not its message limit (server.test.mjs and fuzz.test.mjs do). A kid sends ~33 messages a second against a limit of 60 in a fixed one-second
-// window, so a stall of the test machine (a Room that catches up, a starved runner) that delivers a second of them at once is the likely reason all four sockets of the tiny run were closed on CI (run 46522612529; the failure message now carries the close code)
-before(async () => { server = await startServer({ vars: { TEST_CATCHUP: "1", TEST_MSG_RATE: String(CFG.ONLINE.MAX_MSG_RATE * 10) } }); }, { timeout: 120_000 });
+// (this file measures the server's throughput, not its message limit: a kid sends ~33 messages a second, against the buckets' 40 inputs a second with a burst of 120 — SPEC-072, which a stalled test machine's burst of them fits)
+before(async () => { server = await startServer({ vars: { TEST_CATCHUP: "1" } }); }, { timeout: 120_000 });
 after(async () => { await server?.stop(); });
 
 test("the options: --url --rooms --players --minutes / --seconds --out --pace-ms --spread-ips; a wrong one is refused", async () => {
@@ -53,7 +52,7 @@ test("a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, 
   assert.ok(s.snapshots.gapMs.p50 <= s.snapshots.gapMs.p95 && s.snapshots.gapMs.p95 <= s.snapshots.gapMs.max);
   assert.ok(s.snapshots.missed >= 0 && s.snapshots.missedPercent >= 0 && s.snapshots.missedPercent < 50);
   assert.ok(s.pingMs.count >= 4 && s.pingMs.p95 >= s.pingMs.p50, JSON.stringify(s.pingMs));
-  assert.ok(s.traffic.sentPerSecondPerKid > 20 && s.traffic.sentPerSecondPerKid < CFG.ONLINE.MAX_MSG_RATE, `${s.traffic.sentPerSecondPerKid} messages a second per kid`);
+  assert.ok(s.traffic.sentPerSecondPerKid > 20 && s.traffic.sentPerSecondPerKid < CFG.ONLINE.INPUT_RATE + CFG.ONLINE.MSG_RATE, `${s.traffic.sentPerSecondPerKid} messages a second per kid`);
   assert.equal(s.billedRequestsEstimate, Math.round(s.traffic.incomingMessages / 20) + 4, "20 incoming messages = 1 request, plus the connections");
   assert.equal(s.connectionsLostDuringPlay, 0);
   // the server saw what we did (a test server's /metrics is open)

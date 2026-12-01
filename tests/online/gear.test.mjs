@@ -3,7 +3,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { calmWorld, gearBack, humanJoined, makeGame, stepGame, applyControls } from "../../online/src/sim.js";
-import { join, newRoom, sleep, startServer, until } from "./harness.mjs";
+import { INPUT, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 let server;
 before(async () => { server = await startServer(); }, { timeout: 120_000 });
@@ -48,7 +48,7 @@ test("on the Room: two levels, kisses spent in the first — the second starts w
   await until(a.c, "snapshot", m => m.littles[0].ks === 2);
   a.c.send(JSON.stringify({ type: "_calm" }));
   await sleep(100);
-  a.c.send({ type: "input", seq: 2, mx: 0, my: 0, kiss: true, kit: false, tiptoe: false });
+  a.c.send(INPUT(2, { kiss: true }));
   await until(a.c, "snapshot", m => m.littles[0].ks === 1);
   // a friend comes in during the level: no gear until his first setGear
   const b = await join(server, code, { ip });

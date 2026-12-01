@@ -112,8 +112,27 @@ export function fail(code) {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   if (code === "serverOlder") watchHealth();
 }
+// SPEC-072 AC 14: "online is resting" — the room server says busy (a Durable Object over its quota or its spending cap), answers something we have no word for, or cannot be reached while the site itself answers.
+// The two ways a page learns it: the server's own `busy` (a 503 with the CORS headers, a refused socket, the Room's `error busy`) and, when the platform answers for it with no CORS headers (the Worker's daily
+// quota) or not at all, a failed request with a site that is up (siteAnswers)
 // serverOlder (SPEC-060): the Room speaks an older version of the shared game than this client (the site was deployed before its server, or an app is newer than the server): nothing to update on this device
 const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed", "serverOlder"]);
+
+// SPEC-072 AC 14: the room server could not be reached: the phone or the server? The site is asked once (a request of its own origin; any HTTP answer, a 404 too, says the site is there). The URL is
+// `version.txt?probe=<time>`, never `./`: the service worker answers `./` from its cache when the network is gone, which would make an offline phone say "resting"; this one it passes to the network,
+// where it fails with the phone's own connection (SPEC-054: inside the native app the page is served from the device, so the probe proves nothing there and SPEC-054 decides another check)
+async function siteAnswers() {
+  try { await fetchQuick(`./version.txt?probe=${Date.now()}`, { cache: "no-store" }); return true; } catch (e) { return false; }
+}
+// a request that gives up after CFG.ONLINE.HEALTH_TIMEOUT s → the response; it throws when the request fails or times out
+async function fetchQuick(url, opts = {}, fetchImpl = fetch) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CFG.ONLINE.HEALTH_TIMEOUT * 1000);
+  try { return await fetchImpl(url, ctl ? { ...opts, signal: ctl.signal } : opts); } finally { clearTimeout(timer); }
+}
+async function unreachable() {
+  const mine = gen, up = await siteAnswers();
+  if (mine === gen && intent === "open" && !net.error) fail(up ? "resting" : "unreachable");   // (left the screen, or something else ended the session, meanwhile: nothing to say)
+}
 
 // ---------- the version check (SPEC-060 AC 7, 8) ----------
 /**
@@ -125,14 +144,13 @@ const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", 
 export async function checkCompat(base, fetchImpl = fetch) {
   const url = serverUrls(base).health;
   if (!url) return null;
-  const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CFG.ONLINE.HEALTH_TIMEOUT * 1000);
   try {
-    const res = await fetchImpl(url, ctl ? { signal: ctl.signal } : {});
+    const res = await fetchQuick(url, {}, fetchImpl);
     const body = res.ok ? await res.json() : null;
     if (!body || body.ok !== true) return null;
     const theirs = Number.isInteger(body.compat) ? body.compat : 0;
     return theirs === COMPAT.version ? "ok" : theirs > COMPAT.version ? "updateRequired" : "serverOlder";
-  } catch (e) { return null; } finally { clearTimeout(timer); }
+  } catch (e) { return null; }
 }
 /**
  * Called when the Online screen opens or a room link is followed: ask /health first, so the update message comes at once instead of after the kid picked a level. A mismatch ends the session
@@ -173,7 +191,7 @@ function tellRoomState(prev, m) {
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; if (!silences) { net.attempts = 0; droppedAt = 0; } afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
@@ -183,6 +201,7 @@ function onMessage(m) {
     case "updateRequired": fail("updateRequired"); break;
     case "error":
       if (m.code === "rateLimited" && token) { net.attempts++; net.notice = m.code; }   // busy while we reconnect: one more backoff step, not the end of the session
+      else if (m.code === "busy") fail("resting");
       else if (FATAL.has(m.code)) fail(m.code);
       else { net.notice = m.code; if (hooks.notice) hooks.notice(m.code); }
       break;
@@ -246,7 +265,8 @@ export function watchSilence(dt, inLevel) {
 // the socket closed without our asking: never connected → the server is unreachable (or told us why just before: net.error); had a session → reconnect with the token
 function closed() {
   if (intent !== "open" || net.error || net.removed) return;
-  if (!token || !welcomed && net.status === "connecting" || silences >= CFG.ONLINE.LIVE_TRIES) { fail("unreachable"); return; }
+  if (!token || !welcomed && net.status === "connecting") { unreachable(); return; }   // never connected: the phone, or the server?
+  if (silences >= CFG.ONLINE.LIVE_TRIES) { fail("unreachable"); return; }
   if (!droppedAt) droppedAt = Date.now();
   if (Date.now() - droppedAt > CFG.ONLINE.REJOIN_TIME * 1000) { fail("unreachable"); return; }   // the Room has given our slot away by now
   net.status = "reconnecting";
@@ -285,12 +305,13 @@ export async function createRoom() {
   if (!srv.url) { fail("unavailable"); return; }
   let res;
   try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField(), compat: COMPAT.version }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
-  catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
+  catch (e) { if (mine === gen && net.status === "connecting") await unreachable(); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game
   if (res.status === 429) { fail("rateLimited"); return; }
   if (res.status === 426 || res.status === 409) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "serverOlder" ? "serverOlder" : "updateRequired"); return; }   // SPEC-060: this game is older / the server is older than this game
-  const body = res.ok ? await res.json().catch(() => null) : null;
+  if (!res.ok) { fail("resting"); return; }   // anything else that is no success (503 busy, 413, 500, a proxy's page) is the server resting
+  const body = await res.json().catch(() => null);
   if (!body || typeof body.code !== "string") { fail("other"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;
   ownerKey = typeof body.ownerKey === "string" ? body.ownerKey : null;
