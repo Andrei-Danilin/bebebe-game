@@ -1,5 +1,4 @@
 {
-  "version": 1,
   "rules": {
     "complexity": {
       "online/src/protocol.js": {
@@ -340,7 +339,6 @@
         "test(\"rewards add up, coins never go negative, inventory stays whole\")": 15
       },
       "tests/layout-audit.spec.js": {
-        "auditAll > check": 32,
         "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 17
       },
       "tests/levels.spec.js": {
@@ -742,9 +740,6 @@
       },
       "tests/invariants.spec.js": {
         "test(\"rewards add up, coins never go negative, inventory stays whole\") > page.evaluate > run": 6
-      },
-      "tests/layout-audit.spec.js": {
-        "onlineRun": 6
       },
       "tests/storyfit.spec.js": {
         "storyFitCases > check": 7
@@ -1317,7 +1312,6 @@
         "test(\"rewards add up, coins never go negative, inventory stays whole\")": 18
       },
       "tests/layout-audit.spec.js": {
-        "auditAll > check": 50,
         "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 18,
         "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\") > page.evaluate #2": 32
       },
@@ -1892,8 +1886,9 @@
   ],
   "duplication": {
     "online/src": 0,
-    "scripts": 0.24,
-    "src": 0.7,
-    "tests": 4.63
-  }
+    "scripts": 0.21,
+    "src": 0.69,
+    "tests": 4.57
+  },
+  "version": 1
 }

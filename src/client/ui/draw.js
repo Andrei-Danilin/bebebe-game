@@ -18,7 +18,7 @@ import { toScreen, toScreenTo } from "../three/camera.js";
 import { bossScale, modelOf } from "../three/characters.js";
 import { BIG_SCALE, LITTLE_SCALE } from "../three/setup.js";
 import { moodOf } from "../three/sync.js";
-import { drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
+import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
 import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText, scaledW } from "./text.js";
@@ -343,11 +343,13 @@ function plainButton(x, y, w, h, color) {
   ctx.fillStyle = "rgba(255,255,255,.25)"; rr(x + 8, y + 6, w - 16, h * 0.35, 10); ctx.fill();
 }
 export function addButton(x, y, w, h, text, color, act, size = 24) {
-  const paper = paperUI() && PAPER_BTN[color];                            // SPEC-020: бумажная кнопка, если есть картинка
-  if (!(paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner))) plainButton(x, y, w, h, color);
+  const paper = paperUI() && PAPER_BTN[color], corner = Math.min(w, h) * LOOK.PAPER.btnCorner;   // SPEC-020: бумажная кнопка, если есть картинка
+  let vis = null;   // SPEC-074 AC 7: the paper you see (the tests measure the label's padding from it); null for a plain button
+  if (paper && drawArt9(paper, x, y, w, h, corner)) vis = art9Visible(paper, x, y, w, h, corner);
+  else plainButton(x, y, w, h, color);
   label(text, x + w / 2, y + h / 2 + 1, size, "#fff");
   if (PHONE) noteText("main", size);
-  const b = { x, y, w, h, act, text, textW: textW(text), size };
+  const b = { x, y, w, h, act, text, textW: textW(text), size, vis };
   ui.buttons.push(b);
   return b;
 }

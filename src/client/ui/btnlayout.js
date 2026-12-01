@@ -81,7 +81,7 @@ function fitLines(p, y, it, size, o) {
   const fs = p.lines.map(r => fitLabel(r, size, p.w, o.min)), sz = Math.min(...fs.map(f => f.sz)), lh = sz * 1.15, b = addButton(p.x, y, p.w, o.h, "", it.color, it.act, sz);
   fs.forEach((f, i) => label(f.text, p.x + p.w / 2, y + o.h / 2 + (i - (fs.length - 1) / 2) * lh + 1, sz, "#fff"));
   if (PHONE) noteText("main", sz);
-  b.text = p.text; b.textW = Math.max(...fs.map(f => f.w)); b.size = sz; b.cut = fs.some((f, i) => f.text !== p.lines[i]);
+  b.text = p.text; b.textW = Math.max(...fs.map(f => f.w)); b.size = sz; b.cut = fs.some((f, i) => f.text !== p.lines[i]); b.lines = fs.length;
   return b;
 }
 export const iconOf = text => /^(\p{Extended_Pictographic}\S*) /u.exec(text ?? "")?.[1];   // the emoji in front of a label is its icon
@@ -132,9 +132,10 @@ export function iconGroup(r, { icon, ic, icMin = ic, text, size, min, ink }) {
 export function iconTab(x, y, w, h, a, size, min = btnMin()) {
   const paper = PAPER_BTN[a.color], pic = artPick(a.icon);   // SPEC-027: the new picture or the old one (ART_FALLBACK)
   if (!paperUI() || !paper || !pic || !art(paper)) { fitButton(x, y, w, h, a.full, a.color, a.act, size, min).id = a.id; return; }
-  drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner);
+  const corner = Math.min(w, h) * LOOK.PAPER.btnCorner;
+  drawArt9(paper, x, y, w, h, corner);
   const { f, tw } = iconGroup({ x, y, w, h }, { icon: pic, ic: tabPic(h), text: a.text, size, min });
-  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size: f.sz, cut: f.text !== a.text });
+  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size: f.sz, cut: f.text !== a.text, vis: art9Visible(paper, x, y, w, h, corner) });
 }
 // SPEC-030 AC 8 / SPEC-032 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred on the whole
 // button: fitted to the whole width, then, if it runs onto the icon, moved right by exactly that much; smaller only when the move is not enough either. Without pictures a plain button.
@@ -151,6 +152,6 @@ export function homeButton(x, y, w, h, a, size, min = btnMin()) {
   drawArtFit(pic, ix + ic / 2, y + h / 2, ic);
   label(f.text, cx, y + h / 2 + 1, f.sz, "#fff", "center");
   if (PHONE) noteText("main", f.sz);
-  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + f.w), { size: f.sz, cut: f.text !== a.text });
+  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + f.w), { size: f.sz, cut: f.text !== a.text, vis });
   return { id: a.id, x, y, w, h, gap, vis, icon: { x: ix, y: y + h / 2 - ic / 2, w: ic, h: ic }, label: { x: cx - f.w / 2, w: f.w, cx, size: f.sz, shifted: cx > x + w / 2 } };
 }
