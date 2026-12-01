@@ -62,6 +62,10 @@ class RoomAsync {
     if (message.length > 5) return;
     // ok: bebebe-ws-message-must-be-parsed-by-protocol
     const claimsInput = typeof message === "string" && INPUT_PREFIX.test(message);
+    // ok: bebebe-ws-message-must-be-parsed-by-protocol
+    if (!this.admit(ws, claimsInput)) return;
+    // ok: bebebe-ws-message-must-be-parsed-by-protocol
+    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_') && this.testHook(ws, message)) return;
     // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
     const otherRegex = OTHER_PREFIX.test(message);
     // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
@@ -99,6 +103,8 @@ class RoomHooksBypass {
     if (this.t.hooks && this.game) { return; } else if (this.other) {
       JSON.parse(message);
     }
+    // ruleid: bebebe-test-hook-branch-has-no-else
+    if (this.t.hooks && this.game) return; else JSON.parse(message);
     // ok: bebebe-test-hook-branch-has-no-else
     if (this.other && this.game) { return; } else { this.noted = 1; }
     // a guard that is always true

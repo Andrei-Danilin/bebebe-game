@@ -38,8 +38,9 @@ rules:
   # is a SINK. The `if (this.t.hooks && …) { … return; }` lines of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that exact shape
   # (the guard first in the condition, the block ending in return); `if (!this.t.hooks)`, `|| …` and the like are not exempt. A semgrep pattern for an if also matches an if with an else, so a hook branch with an
   # else is caught by its own rule below (bebebe-test-hook-branch-has-no-else).
-  # One more exemption (SPEC-072): `INPUT_PREFIX.test(message)` — a regex test of the string only picks the flood bucket (an input message has its own, larger one) BEFORE the message is parsed; it
-  # reads no field of it and the message is parsed by parseClientMessage right after. It is that one regex, by name: another regex or string method on the raw text is still a finding.
+  # Two more exemptions (SPEC-072): `INPUT_PREFIX.test(message)` — a regex test of the string only picks the flood bucket (an input message has its own, larger one) BEFORE the message is parsed; it
+  # reads no field of it, its answer, like `typeof message === "string"`, is a boolean (sanitizers: the bucket flag that follows is not the message) and the message is parsed by parseClientMessage right after. It is that one regex, by name:
+  # another regex or string method on the raw text is still a finding. And the one-line hook branch `if (this.t.hooks && … ) return;` (the TEST_HOOKS dispatch of room.js), the same guard-first shape as the block form.
   - id: bebebe-ws-message-must-be-parsed-by-protocol
     languages: [javascript]
     severity: ERROR
@@ -60,6 +61,8 @@ rules:
                   async webSocketMessage($WS, $MSG) { ... }
     pattern-sanitizers:
       - pattern: parseClientMessage(...)
+      - pattern: INPUT_PREFIX.test(...)
+      - pattern: typeof $X === "string"
     pattern-sinks:
       - patterns:
           - pattern-either:
@@ -70,6 +73,8 @@ rules:
           - pattern-not-inside: INPUT_PREFIX.test($X)
           - pattern-not-inside: |
               if (this.t.hooks && $C) { ... return; }
+          - pattern-not-inside: |
+              if (this.t.hooks && $C) return;
 
   # The exemption of the rule above cannot tell a hook branch from its else (a pattern for an if matches both), so a branch guarded by this.t.hooks may not have an else at all.
   - id: bebebe-test-hook-branch-has-no-else
@@ -86,6 +91,8 @@ rules:
           if (this.t.hooks && $C) { ... } else { ... }
       - pattern: |
           if (this.t.hooks && $C) { ... } else if ($D) { ... }
+      - pattern: |
+          if (this.t.hooks && $C) return; else $T;
 
   - id: bebebe-no-pii-in-console
     languages: [javascript]
