@@ -25,6 +25,7 @@
     "audio": "node scripts/audio.js",
     "docs:numbers": "node scripts/docs-numbers.js",
     "balance": "node scripts/balance.js",
+    "shots": "node scripts/shots.js",
     "serve": "node scripts/serve.js",
     "site": "node scripts/site.js",
     "app:web": "node scripts/app-web.js",

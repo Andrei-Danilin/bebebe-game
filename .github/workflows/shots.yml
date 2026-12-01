@@ -1,0 +1,71 @@
+# SPEC-074 AC 11: the screenshot sheet on GitHub (npm run shots: every screen of the layout audit's list in four languages at 844×390 ×3, 667×375 ×2 and 1280×720 ×1), drawn with CI's font (PW_FONT=ci), by hand.
+# Start: gh workflow run shots.yml -f ref=<branch>
+#        gh run list --workflow shots.yml --limit 5 --json databaseId,displayTitle,createdAt
+#          → the run titled "Shots <branch>" (run-name below) with createdAt after the dispatch
+#        gh run watch <id> --exit-status               → gh run download <id> -n shots -D reports/shots-ci   (open reports/shots-ci/<date>/index.html)
+# The pictures are JPEG (--format jpg) so the artifact stays small; `npm run shots` on a machine writes PNG. A push that changes this file on a spec branch also runs it (same as balance.yml).
+name: Shots
+run-name: Shots ${{ inputs.ref || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit to draw the screens of"
+        required: true
+        default: master
+  push:
+    branches: ["SPEC-*"]
+    paths: [".github/workflows/shots.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browsers
+        id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # CI 45957040604: the runner's packages.microsoft.com apt source answered 403 and failed `apt-get update`; the browser's libraries
+      # come from Ubuntu's own archive, so every other source list is removed first (same step as tests.yml)
+      - name: Drop the runner's third-party apt sources (only Ubuntu's are needed)
+        run: |
+          shopt -s nullglob
+          for f in /etc/apt/sources.list.d/*; do
+            case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
+          done
+          true
+      - name: Install Chromium and its system libraries
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Install the system libraries (browsers from the cache)
+        if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - name: Draw the screens
+        run: npm run shots -- --format jpg
+        env:
+          PW_FONT: ci
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: shots
+          path: reports/shots/
+          if-no-files-found: ignore
+          retention-days: 14
