@@ -597,3 +597,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-073 review) One shared `walkFiles(dir, re)` helper for the 5 hand-written file walkers of the tests.
 - (SPEC-073 review, LOW) The farewell-tap test of `tests/move.spec.js` is titled "the save moves too" but checks only the room: check the save too or rename it.
 - (SPEC-073, with the Android store release) App Links for the Android app need `assetlinks.json` on `atrapar.bebebegames.com` (`/.well-known/`, a new file of the site build).
+- (SPEC-073 close, LOW) The farewell `sw.js` deletes the old game's `bebebe-*` caches once, at `activate`. An old page still open at that moment can re-create some of them with late fetches, answered by the replaced worker, before `client.navigate` lands (seen on CI: run 46760759377). The stray caches are only space: nothing reads them. Smallest fix: the farewell page deletes `bebebe-*` caches on load as well.
