@@ -30,7 +30,12 @@ test("AC 7: immersive — MainActivity hides the system bars, a swipe shows them
   assert.equal(JSON.parse(read("capacitor.config.json")).plugins?.SystemBars?.insetsHandling, "native");
   assert.match(read("index.html"), /viewport-fit=cover/);
   assert.match(read("index.html"), /body \{[^}]*padding: env\(safe-area-inset-top, 0px\) env\(safe-area-inset-right, 0px\) env\(safe-area-inset-bottom, 0px\) env\(safe-area-inset-left, 0px\)/);
-  assert.equal(read("android/app/src/main/res/values/styles.xml").match(/android:windowLayoutInDisplayCutoutMode">shortEdges</g)?.length, 2, "the game's paper fills the notch side too: in the launch theme (the window is made under it) and in NoActionBar");
+  // shortEdges is API 28: in values-v28 (lint NewApi fails it in values/, minSdk is 24), on both themes, which extend the Base.* styles of values/
+  const v28 = read("android/app/src/main/res/values-v28/styles.xml");
+  assert.equal(v28.match(/android:windowLayoutInDisplayCutoutMode">shortEdges</g)?.length, 2, "the game's paper fills the notch side too: in the launch theme (the window is made under it) and in NoActionBar");
+  assert.match(v28, /name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar"/);
+  assert.match(v28, /name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch"/);
+  assert.doesNotMatch(read("android/app/src/main/res/values/styles.xml"), /windowLayoutInDisplayCutoutMode/, "not in values/: minSdk 24 is below API 28");
 });
 
 test("AC 8: OpenGL ES 3.0 is required (the Play Store hides the app from older phones) and minSdkVersion stays Capacitor's 24", () => {
