@@ -56,6 +56,7 @@ export class Room extends DurableObject {
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
     this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
+    this.failSettle = false;            // TEST_HOOKS only (`_failSettle`): the next settle() throws once
     this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
     this.trail = new DadTrail();        // SPEC-062: where Dad was at each of the last REWIND_KEEP_MS ms (the hug and push checks look at Dad as a kid saw him)
@@ -519,17 +520,18 @@ export class Room extends DurableObject {
     this.count("slowSteps", this.metrics.slow + this.metrics.late);
     if (!L) return;
     let settled = null;
-    // SPEC-068 AC 8: whatever fails while the level is settled (gear, last snapshot, results), the room still goes back to the lobby; that level sends no results
+    const failed = () => log("settle_failed", { won: won ? 1 : 0 });
+    // SPEC-068 AC 8: whatever fails while the level is settled (gear, last snapshot, results, the map), the room still goes back to the lobby; that level sends no results
     try {
       gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
       if (won) {
         this.sendSnapshots(game);
         settled = this.settle(game, L);   // results made and the kept ones stored in the lobby (no sending yet)
       }
-    } catch { settled = null; log("settle_failed", { won: won ? 1 : 0 }); }
+    } catch { failed(); }
     finally {
       this.leavePlay(L);
-      if (settled) this.afterWin(L, settled);
+      if (settled) { try { this.afterWin(L, settled); } catch { settled = null; failed(); } }
       this.touch();
       await this.changed();                                           // the counter, the kept results and the map are written before anybody is told
     }
@@ -537,15 +539,16 @@ export class Room extends DurableObject {
   }
   // SPEC-046 AC 5 / 6: a result per kid in the room — made here, stored for the kids who cannot get it now (lobby.held: away within REJOIN_TIME, or no live socket), sent by deliver()
   settle(game, L) {
-    if (this.failSettle) { this.failSettle = false; throw new Error("test"); }   // (set only by the TEST_HOOKS message `_failSettle`)
-    const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map(), now = Date.now(), sendTo = [];
+    const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map(), now = Date.now(), sendTo = [], held = [];
     for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot !== null) live.set(a.slot, ws); }
     L.slots.forEach((s, i) => {
       if (!s) return;
       const ws = live.get(i);
       if (s.awayUntil === null && ws) sendTo.push([ws, out.results[i]]);
-      else if (s.awayUntil === null || s.awayUntil > now) L.held.push({ hash: s.tokenHash, msg: out.results[i] });   // (a slot with no live socket is an away slot)
+      else if (s.awayUntil === null || s.awayUntil > now) held.push({ hash: s.tokenHash, msg: out.results[i] });   // (a slot with no live socket is an away slot)
     });
+    if (this.failSettle) { this.failSettle = false; throw new Error("test"); }   // (set only by the TEST_HOOKS message `_failSettle`)
+    L.held.push(...held);   // only once everything above went through: a throw stores nothing for this level
     return { ...out, sendTo };
   }
   // the results of the kids who are connected, after the lobby has been written

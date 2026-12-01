@@ -292,19 +292,26 @@ test("SPEC-062: the owner's map after the server restarts at once (a choice is s
 });
 
 // SPEC-068 AC 8: whatever throws while a level is settled, the room is a lobby again afterwards (the `_failSettle` hook of a TEST_HOOKS server makes the next settle throw once)
-test("a throw while settling returns the room to the lobby", async () => {
+test("a throw while settling returns the room to the lobby, sends nothing and keeps no result for a kid who is away", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who });
+  const b = await join(server, code, { ip: who, guest: true });
+  const token = b.welcome.token;
   a.c.send({ type: "start" });
   await until(a.c, "roomState", m => m.phase === "play");
+  b.c.close();
+  await sleep(300);                                                   // (b is away now: a win would keep his result for his return)
   a.c.send(JSON.stringify({ type: "_failSettle" }));
   a.c.send(JSON.stringify({ type: "_win", hugs: [0, 0], stars: [0, 0] }));
   const lobby = await until(a.c, "roomState", m => m.phase === "lobby");
   assert.equal(lobby.round, 1);
   await sleep(300);
   assert.equal(a.c.inbox.some(m => m.type === "result"), false, "no result is sent for that level");
+  const back = await join(server, code, { ip: who, hello: { token } });
+  await sleep(300);
+  assert.equal(back.c.inbox.some(m => m.type === "result"), false, "none is kept for the kid who was away");
   a.c.send({ type: "start" });
   const next = await until(a.c, "roomState", m => m.phase === "play");
   assert.equal(next.round, 2, "a second level starts");
-  a.c.close();
+  a.c.close(); back.c.close();
 });
