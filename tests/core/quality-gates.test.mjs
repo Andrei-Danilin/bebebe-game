@@ -1,0 +1,312 @@
+// SPEC-065 AC 4 / 5: the ratchet of `npm run quality` (scripts/quality.js), in plain Node with fake baselines and fake tool output — no ESLint, knip or jscpd
+// runs here (the core job has no `npm ci`). The comparison, --update, --init, --changed and the reports are pure functions; `main` takes the tools as `runners`.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const q = require("../../scripts/quality.js");
+const rules = require("../../scripts/quality-rules.js");
+
+const base = () => ({
+  version: 1,
+  rules: {
+    complexity: { "src/core/big.js": { updateBig: 18, helper: 13 } },
+    "no-nested-ternary": { "src/client/ui/hud.js": { drawHud: 2 } }
+  },
+  knip: [{ category: "exports", file: "src/core/util.js", name: "rngOff", reason: "a test uses it through page.evaluate" }],
+  duplication: { src: 1.0, "online/src": 0, scripts: 0.25, tests: 4.5 }
+});
+const same = () => ({
+  rules: JSON.parse(JSON.stringify(base().rules)),
+  knip: [{ category: "exports", file: "src/core/util.js", name: "rngOff" }],
+  dup: { src: 1.0, "online/src": 0, scripts: 0.25, tests: 4.5 }
+});
+const kinds = r => r.problems.map(p => `${p.kind}:${p.rule}:${p.name}`);
+
+test("the unchanged state passes", () => {
+  const r = q.compare(base(), same());
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.problems, []);
+});
+
+test("a function that is not in the baseline and breaks a limit fails, and says what to do", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/new.js"] = { fresh: 14 };
+  const r = q.compare(base(), cur);
+  assert.equal(r.ok, false);
+  assert.deepEqual(kinds(r), ["new:complexity:fresh"]);
+  assert.match(r.problems[0].message, /src\/core\/new\.js › fresh is 14 \(limit 12\) and not in the baseline\. New code meets the limit: split the function/);
+});
+
+test("a rule that no function broke before, now broken, is a new violation too", () => {
+  const cur = same();
+  cur.rules["sonarjs/cognitive-complexity"] = { "src/core/x.js": { go: 16 } };
+  assert.deepEqual(kinds(q.compare(base(), cur)), ["new:sonarjs/cognitive-complexity:go"]);
+});
+
+test("a baseline function that gets worse fails, a function at the same value passes", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/big.js"].updateBig = 19;
+  const r = q.compare(base(), cur);
+  assert.deepEqual(kinds(r), ["worse:complexity:updateBig"]);
+  assert.match(r.problems[0].message, /got worse, 18 → 19 .* Bring it back to 18 or lower/);
+  cur.rules.complexity["src/core/big.js"].updateBig = 18;
+  assert.equal(q.compare(base(), cur).ok, true);
+});
+
+test("a counting rule (nested ternaries) is worse when the function has more of them", () => {
+  const cur = same();
+  cur.rules["no-nested-ternary"]["src/client/ui/hud.js"].drawHud = 3;
+  assert.deepEqual(kinds(q.compare(base(), cur)), ["worse:no-nested-ternary:drawHud"]);
+});
+
+test("better than the baseline and not lowered fails, with the command that lowers it", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/big.js"].updateBig = 12;
+  const r = q.compare(base(), cur);
+  assert.equal(r.ok, false);
+  assert.deepEqual(kinds(r), ["stale:complexity:updateBig"]);
+  assert.match(r.problems[0].message, /better, 18 → 12\. Lower the baseline: npm run quality -- --update, then commit quality\/baseline\.json/);
+});
+
+test("a function that is gone, or no longer over the limit, is also 'better than recorded'", () => {
+  const cur = same();
+  delete cur.rules.complexity["src/core/big.js"].helper;
+  delete cur.rules["no-nested-ternary"];
+  const r = q.compare(base(), cur);
+  assert.deepEqual(kinds(r).sort(), ["stale:complexity:helper", "stale:no-nested-ternary:drawHud"]);
+  assert.match(r.problems[0].message, /no longer over the limit or gone/);
+});
+
+test("a function moved to another file is a new violation, with a hint to move its baseline entry", () => {
+  const cur = same();
+  delete cur.rules.complexity["src/core/big.js"].updateBig;
+  cur.rules.complexity["src/core/big2.js"] = { updateBig: 18 };
+  const r = q.compare(base(), cur);
+  const added = r.problems.find(p => p.kind === "new");
+  assert.match(added.message, /baseline has a function of this name in src\/core\/big\.js: if you moved it, move its entry/);
+});
+
+test("a new knip finding fails; an accepted one passes; an accepted one that is fixed must leave the baseline", () => {
+  const cur = same();
+  cur.knip.push({ category: "exports", file: "src/client/fx.js", name: "clientFx" });
+  const r = q.compare(base(), cur);
+  assert.deepEqual(kinds(r), ["new:knip:exports clientFx"]);
+  assert.match(r.problems[0].message, /unused and new\. Remove it .* add it to knip\.jsonc with the reason/);
+  const fixed = same();
+  fixed.knip = [];
+  const s = q.compare(base(), fixed);
+  assert.deepEqual(kinds(s), ["stale:knip:exports rngOff"]);
+  assert.match(s.problems[0].message, /npm run quality -- --update/);
+});
+
+test("duplication: up by more than 0.1 fails, up by 0.1 or less passes, down by more than 0.1 must be lowered", () => {
+  const cur = same();
+  cur.dup.src = 1.1;
+  assert.equal(q.compare(base(), cur).ok, true, "+0.1 is allowed");
+  cur.dup.src = 1.11;
+  const up = q.compare(base(), cur);
+  assert.deepEqual(kinds(up), ["worse:duplication:src"]);
+  assert.match(up.problems[0].message, /src is 1\.11% of its lines, the baseline says 1% \(allowed \+0\.1\)/);
+  cur.dup.src = 0.8;
+  const down = q.compare(base(), cur);
+  assert.deepEqual(kinds(down), ["stale:duplication:src"]);
+  assert.match(down.problems[0].message, /npm run quality -- --update/);
+  cur.dup.src = 0.95;
+  assert.equal(q.compare(base(), cur).ok, true, "a drop of 0.1 or less is noise");
+});
+
+test("--update only lowers: smaller values, removed entries; it never adds and never raises", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/big.js"].updateBig = 15;       // better → lowered
+  delete cur.rules.complexity["src/core/big.js"].helper;        // gone → removed
+  cur.rules.complexity["src/core/new.js"] = { fresh: 14 };      // new → NOT added
+  cur.rules["no-nested-ternary"]["src/client/ui/hud.js"].drawHud = 5;   // worse → NOT raised
+  cur.knip = [{ category: "exports", file: "src/client/fx.js", name: "clientFx" }];   // the accepted one is gone → removed; the new one is not added
+  cur.dup = { ...cur.dup, src: 0.7, scripts: 0.3 };             // lower → lowered; higher (within the 0.1 allowed) → not raised
+  const r = q.update(base(), cur);
+  assert.deepEqual(r.baseline.rules.complexity, { "src/core/big.js": { updateBig: 15 } });
+  assert.equal(r.baseline.rules["no-nested-ternary"]["src/client/ui/hud.js"].drawHud, 2);
+  assert.deepEqual(r.baseline.knip, []);
+  assert.equal(r.baseline.duplication.src, 0.7);
+  assert.equal(r.baseline.duplication.scripts, 0.25);
+  assert.equal(r.lowered, 2, "updateBig and src; the removals are counted apart");
+  assert.equal(r.removed, 2, "helper and the accepted knip finding");
+  // the new violation and the worse one still fail after the update
+  assert.deepEqual(kinds(q.compare(r.baseline, cur)).sort(), ["new:complexity:fresh", "new:knip:exports clientFx", "worse:no-nested-ternary:drawHud"]);
+});
+
+test("--update drops a rule and a file once nothing is left in them", () => {
+  const cur = same();
+  cur.rules = {};
+  const r = q.update(base(), cur);
+  assert.deepEqual(r.baseline.rules, {});
+});
+
+test("--update does not touch the input", () => {
+  const b = base(), copy = JSON.stringify(b);
+  const cur = same();
+  cur.rules.complexity["src/core/big.js"].updateBig = 1;
+  q.update(b, cur);
+  assert.equal(JSON.stringify(b), copy);
+});
+
+test("--init writes everything it sees, sorted, each knip finding with a reason", () => {
+  const cur = same();
+  cur.rules.complexity["a.js"] = { z: 13, a: 14 };
+  const b = q.init(cur, f => `why ${f.name}`);
+  assert.deepEqual(Object.keys(b.rules.complexity), ["a.js", "src/core/big.js"]);
+  assert.deepEqual(Object.keys(b.rules.complexity["a.js"]), ["a", "z"]);
+  assert.deepEqual(b.knip, [{ category: "exports", file: "src/core/util.js", name: "rngOff", reason: "why rngOff" }]);
+  assert.deepEqual(b.duplication, { "online/src": 0, scripts: 0.25, src: 1, tests: 4.5 });
+  assert.equal(q.compare(b, cur).ok, true, "the state it was made from passes");
+});
+
+test("--changed: only the changed files count", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/new.js"] = { fresh: 14 };
+  cur.rules.complexity["src/core/other.js"] = { stranger: 20 };
+  cur.knip.push({ category: "exports", file: "src/client/fx.js", name: "clientFx" });
+  const files = new Set(["src/core/new.js"]);
+  assert.deepEqual(kinds(q.compare(base(), cur, { files })), ["new:complexity:fresh"]);
+  assert.equal(q.compare(base(), cur, { files: new Set(["README.md"]) }).ok, true, "a change in no code file has nothing to report");
+  cur.dup.src = 2;
+  assert.deepEqual(kinds(q.compare(base(), cur, { files })), ["new:complexity:fresh", "worse:duplication:src"], "the folder of a changed file counts for duplication");
+});
+
+test("--changed lists the old hot spots of the changed files and their copied lines, short", () => {
+  const cur = same();
+  const lines = q.touchedLines(base(), cur, new Set(["src/core/big.js", "src/core/util.js"]), { "src/core/util.js": 12, "src/client/x.js": 40 });
+  assert.deepEqual(lines, ["  old   complexity src/core/big.js › updateBig 18", "  old   complexity src/core/big.js › helper 13", "  copy  src/core/util.js: 12 duplicated lines"]);
+});
+
+test("the report is short: at most 30 problem lines, then a count", () => {
+  const many = Array.from({ length: 50 }, (_, i) => ({ kind: "new", message: `m${i}` }));
+  const lines = q.problemLines(many);
+  assert.equal(lines.length, 31);
+  assert.match(lines[30], /and 20 more/);
+});
+
+test("the CI summary is a table with what, rule, where and the numbers", () => {
+  const cur = same();
+  cur.rules.complexity["src/core/big.js"].updateBig = 19;
+  const md = q.summaryMarkdown(q.compare(base(), cur).problems);
+  assert.match(md, /### quality: 1 problem\n/);
+  assert.match(md, /\| worse \| complexity \| src\/core\/big\.js › updateBig \| 18 \| 19 \|/);
+  assert.match(md, /npm run quality -- --update/);
+});
+
+test("duplication per folder: lines of clones counted once, as a percent of the folder's lines", () => {
+  const clones = [
+    { a: { file: "src/a.js", start: 1, end: 10 }, b: { file: "src/b.js", start: 1, end: 10 } },
+    { a: { file: "src/a.js", start: 5, end: 14 }, b: { file: "tests/t.js", start: 20, end: 29 } }   // overlaps the first in src/a.js: lines 1..14 = 14, not 20
+  ];
+  const lines = { "src/a.js": 100, "src/b.js": 100, "tests/t.js": 100, "scripts/s.js": 100 };
+  const d = q.duplication(clones, lines, ["src", "scripts", "tests"]);
+  assert.deepEqual(d.files, { "src/a.js": 14, "src/b.js": 10, "tests/t.js": 10 });
+  assert.deepEqual(d.folders, { src: 12, scripts: 0, tests: 10 });
+});
+
+test("rules: the numbers are read from ESLint's messages, a counting rule counts one per message", () => {
+  assert.equal(rules.messageValue("complexity", "Function 'f' has a complexity of 14. Maximum allowed is 12."), 14);
+  assert.equal(rules.messageValue("max-depth", "Blocks are nested too deeply (5). Maximum allowed is 4."), 5);
+  assert.equal(rules.messageValue("max-lines-per-function", "Function 'f' has too many lines (75). Maximum allowed is 60."), 75);
+  assert.equal(rules.messageValue("max-params", "Function 'f' has too many parameters (6). Maximum allowed is 5."), 6);
+  assert.equal(rules.messageValue("max-nested-callbacks", "Too many nested callbacks (4). Maximum allowed is 3."), 4);
+  assert.equal(rules.messageValue("sonarjs/cognitive-complexity", "Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed."), 19);
+  assert.equal(rules.messageValue("no-nested-ternary", "Do not nest ternary expressions."), 1);
+  assert.equal(rules.messageValue("complexity", "something else"), null);
+  assert.equal(rules.messageValue("no-undef", "x is not defined"), null);
+});
+
+test("rules: the limits are the spec's, and the tests are exempt from two rules", () => {
+  assert.deepEqual(rules.LIMITS, { COMPLEXITY: 12, DEPTH: 4, LINES: 60, PARAMS: 5, CALLBACKS: 3, COGNITIVE: 15 });
+  assert.equal(rules.RULE_IDS.length, 9 + 8, "nine ESLint core rules and the eight sonarjs rules of AC 1");
+  const src = rules.rulesFor(false), tests = rules.rulesFor(true);
+  assert.deepEqual(Object.keys(src).sort(), [...rules.RULE_IDS].sort());
+  assert.deepEqual(Object.keys(src).filter(r => !(r in tests)).sort(), ["max-lines-per-function", "max-nested-callbacks"]);
+  assert.deepEqual(src["max-lines-per-function"], ["error", { max: 60, skipBlankLines: true, skipComments: true }]);
+});
+
+test("grouping ESLint findings: a numbered rule keeps the worst value of a function, a counting rule adds up", () => {
+  const g = q.groupRules([
+    { rule: "max-depth", file: "a.js", fn: "f", value: 5 }, { rule: "max-depth", file: "a.js", fn: "f", value: 6 },
+    { rule: "no-nested-ternary", file: "a.js", fn: "f", value: 1 }, { rule: "no-nested-ternary", file: "a.js", fn: "f", value: 1 }
+  ]);
+  assert.deepEqual(g, { "max-depth": { "a.js": { f: 6 } }, "no-nested-ternary": { "a.js": { f: 2 } } });
+});
+
+test("measure: the fake tools' output becomes the findings the comparison reads", async () => {
+  const runners = {
+    eslint: async () => [{ rule: "complexity", file: "src/core/big.js", fn: "updateBig", value: 18 }, { rule: "complexity", file: "src/core/big.js", fn: "helper", value: 13 }, { rule: "no-nested-ternary", file: "src/client/ui/hud.js", fn: "drawHud", value: 1 }, { rule: "no-nested-ternary", file: "src/client/ui/hud.js", fn: "drawHud", value: 1 }],
+    knip: async () => [{ category: "exports", file: "src/core/util.js", name: "rngOff" }],
+    jscpd: async () => ({ clones: [], lines: { "src/a.js": 100, "online/src/b.js": 100, "scripts/c.js": 100, "tests/d.js": 100 } })
+  };
+  const cur = await q.measure(runners);
+  assert.deepEqual(cur.rules.complexity, { "src/core/big.js": { updateBig: 18, helper: 13 } });
+  assert.deepEqual(cur.dup, { src: 0, "online/src": 0, scripts: 0, tests: 0 });
+  const b = base();
+  b.duplication = cur.dup;
+  assert.equal(q.compare(b, cur).ok, true);
+});
+
+test("the baseline of the repo is valid JSON of the shape the script reads (when it exists)", () => {
+  const file = path.join(import.meta.dirname, "..", "..", "quality", "baseline.json");
+  if (!fs.existsSync(file)) return;   // the first baseline is made after SPEC-064 (SPEC-065 AC 5)
+  const b = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(b.version, 1);
+  for (const rule of Object.keys(b.rules)) assert.ok(rules.RULE_IDS.includes(rule), `${rule} is a ratchet rule`);
+  for (const f of b.knip) assert.ok(f.category && f.file && f.name && f.reason, `a knip finding needs a reason: ${JSON.stringify(f)}`);
+  for (const folder of q.FOLDERS) assert.equal(typeof b.duplication[folder], "number", `${folder} has a duplication number`);
+});
+
+// the command itself, with fake tools and a baseline file in a temp folder
+const fake = (over = {}) => ({
+  eslint: async () => over.eslint || [{ rule: "complexity", file: "src/core/big.js", fn: "updateBig", value: 18 }],
+  knip: async () => over.knip || [],
+  jscpd: async () => ({ clones: [], lines: { "src/a.js": 100, "online/src/b.js": 100, "scripts/c.js": 100, "tests/d.js": 100 } })
+});
+const tmpBaseline = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "quality-test-")), "baseline.json");
+const run = async (args, runners, file) => {
+  const out = [];
+  const code = await q.main(args, runners, l => out.push(l), file);
+  return { code, out: out.join("\n") };
+};
+
+test("main: no baseline → exit 1 and the command that makes one; --init writes it, and refuses to overwrite without --force", async () => {
+  const file = tmpBaseline();
+  try {
+    assert.match((await run([], fake(), file)).out, /there is no quality\/baseline\.json.*--init/);
+    assert.equal((await run([], fake(), file)).code, 1);
+    assert.equal((await run(["--init"], fake(), file)).code, 0);
+    assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).rules.complexity["src/core/big.js"].updateBig, 18);
+    const again = await run(["--init"], fake(), file);
+    assert.equal(again.code, 1);
+    assert.match(again.out, /--init --force/);
+    assert.equal((await run(["--init", "--force"], fake(), file)).code, 0);
+    assert.equal((await run([], fake(), file)).code, 0, "the state it was made from passes");
+  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+});
+
+test("main: a worse function exits 1 and prints a short message; --update does not accept it, a better one it lowers", async () => {
+  const file = tmpBaseline();
+  try {
+    await run(["--init"], fake(), file);
+    const worse = fake({ eslint: [{ rule: "complexity", file: "src/core/big.js", fn: "updateBig", value: 19 }] });
+    const r = await run([], worse, file);
+    assert.equal(r.code, 1);
+    assert.match(r.out, /quality: 1 problem\n {2}WORSE {1}complexity: src\/core\/big\.js › updateBig got worse, 18 → 19/);
+    const u = await run(["--update"], worse, file);
+    assert.equal(u.code, 1, "--update never raises a value");
+    assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).rules.complexity["src/core/big.js"].updateBig, 18);
+    const better = fake({ eslint: [{ rule: "complexity", file: "src/core/big.js", fn: "updateBig", value: 13 }] });
+    assert.equal((await run([], better, file)).code, 1, "better and not lowered fails");
+    assert.equal((await run(["--update"], better, file)).code, 0);
+    assert.equal(JSON.parse(fs.readFileSync(file, "utf8")).rules.complexity["src/core/big.js"].updateBig, 13);
+    assert.equal((await run([], better, file)).code, 0);
+  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+});

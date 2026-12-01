@@ -1,7 +1,7 @@
 # Third-party licences
 
 Code by other people that ships with BeBeBe Atrapar (the site `npm run site` builds, the installed app). Everything else in the
-game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not shipped and are not listed here.
+game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not shipped and are not listed here, except the three of the quality gates below.
 
 | Component | Version | Files | Licence | Source |
 |---|---|---|---|---|
@@ -22,6 +22,17 @@ game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not 
   vendored `REVISION` equals the minor version of `three` in `package.json` and `node_modules`, and the vendored module exports
   exactly what the npm build exports. A new three.js version is a spec of its own: new vendored files, this table, and
   `npm run precache` (the service worker's three.js cache is named by the version).
+
+## Dev tools of the quality gates (SPEC-065) — not shipped
+
+Not part of the site and not in the installed app: dev dependencies that `npm run quality` and the `quality` CI job run (`npm ci` installs them; nothing from them is loaded by the game or copied into `_site/`).
+They are listed because the repository's licence notice should name every third-party tool whose rules or output decide what may be merged.
+
+| Tool | Version | Used for | Licence |
+|---|---|---|---|
+| eslint-plugin-sonarjs | 4.2.3 | eight rules (cognitive complexity, identical functions, collapsible ifs, …) of `eslint.config.js` | LGPL-3.0-only — used as an unmodified dev tool, never linked into or shipped with the game |
+| knip | 6.49.0 | unused files, exports and dependencies (`knip.jsonc`) | ISC |
+| jscpd | 5.4.3 | copied code per folder (a prebuilt native binary from npm, one package per platform) | MIT |
 
 ## Audio (`assets/audio/`, made from `audio/src/`)
 

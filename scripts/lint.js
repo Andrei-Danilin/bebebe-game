@@ -9,6 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 const { ESLint } = require("eslint");
+const { RULE_IDS } = require("./quality-rules.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const ESLINT_TARGETS = ["src", "scripts", "tests", "online/src", "eslint.config.js", "playwright.config.js"];
@@ -33,7 +34,8 @@ async function prettier(write) {
 
 async function main() {
   if (process.argv.includes("--format")) { await prettier(true); console.log("format: written"); return; }
-  const eslint = new ESLint({ cwd: ROOT });
+  // SPEC-065: the complexity rules of eslint.config.js are the ratchet's (npm run quality), not lint's: today's hot spots would fail lint, so they are not run here
+  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => !RULE_IDS.includes(ruleId) });
   const results = await eslint.lintFiles(ESLINT_TARGETS);
   const text = (await eslint.loadFormatter("stylish")).format(results);
   const errors = results.reduce((s, r) => s + r.errorCount, 0), warnings = results.reduce((s, r) => s + r.warningCount, 0);

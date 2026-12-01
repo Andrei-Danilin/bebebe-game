@@ -2,18 +2,18 @@
  "shards": 10,
  "entries": [
   [
+   ["assets.spec.js"],
+   ["csp.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
    ["invariants.spec.js"],
-   ["names.spec.js"],
    ["perf.spec.js"],
-   ["wardrobe.spec.js"],
    ["worlds.spec.js"]
   ],
   [
    ["audio.spec.js"],
    ["balance.spec.js"],
-   ["env.spec.js"],
+   ["modules.spec.js"],
    ["phone.spec.js"],
    ["saves.spec.js"],
    ["worlditems.spec.js"]
@@ -66,10 +66,10 @@
    ["smoke.spec.js"]
   ],
   [
-   ["assets.spec.js"],
-   ["modules.spec.js"],
+   ["env.spec.js"],
    ["music-resilience.spec.js"],
    ["music.spec.js"],
+   ["names.spec.js"],
    ["noflash.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -119,8 +119,7 @@
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in en: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in es: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in pt: the owner's two steps (640)"],
-   ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"],
-   ["tooling.spec.js"]
+   ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"]
   ],
   [
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -207,7 +206,6 @@
   ],
   [
    ["bosses.spec.js"],
-   ["csp.spec.js"],
    ["economy.spec.js"],
    ["fixedstep.spec.js"],
    ["lifecycle.spec.js"],
@@ -235,7 +233,9 @@
    ["online.spec.js","SPEC-060: online compatibility on the screens","AC 9: in an installed app (?app=1: the test door of the Capacitor check) the update message says 'Update the game in Google Play' and has no Update now button"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the app's update message screen fits at 667×375 in four languages"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the new texts exist in four languages and say something of their own"],
-   ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"]
+   ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"],
+   ["tooling.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["errors.spec.js"],

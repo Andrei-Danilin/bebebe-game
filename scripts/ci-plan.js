@@ -1,4 +1,4 @@
-// SPEC-058 AC 1: the `plan` job of tests.yml — does this run test everything (full) or only the quick set (quick: lint, typecheck, core, online, stall and security; the 10 Playwright shards and the
+// SPEC-058 AC 1: the `plan` job of tests.yml — does this run test everything (full) or only the quick set (quick: lint, quality, typecheck, core, online, stall and security; the 10 Playwright shards and the
 // merged report are skipped)? Most pushes of a spec branch are quick; the whole suite runs once per spec, on the close push, and on everything that is not a push of a spec branch.
 //   node scripts/ci-plan.js --event <github.event_name> [--called true|false] [--branch <name>] [--cwd <repo>]
 //     → prints `full=true|false` and `reason=…` (the workflow appends them to $GITHUB_OUTPUT); the reasoning goes to stderr.

@@ -1,6 +1,6 @@
 # SPEC-023: the whole Playwright suite in parallel shards (SPEC-039: 10, packed by the measured time of each test — scripts/shards.js,
 # tests/shards/plan.json — so the slowest shard is about as long as the fastest; SPEC-011: plus one lint job; SPEC-012: plus one
-# Node core job; SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job; SPEC-053: plus one security job (gitleaks + npm audit) —
+# Node core job; SPEC-065: plus one quality job (complexity, copies, dead code against a ratchet); SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job; SPEC-053: plus one security job (gitleaks + npm audit) —
 # every job must be green).
 # - on every push of a spec branch (SPEC-*): the quick set, or the whole suite on the close push and with `[full ci]` (SPEC-058, below); the orchestrator merges only when the close run is green AND full;
 # - on pull requests into master (SPEC-025 AC 11: Dependabot's PRs; CLAUDE.md "Dependabot");
@@ -83,6 +83,25 @@ jobs:
       # SPEC-058 review: the checks a quick run would otherwise miss until the close push (stale module hashes, a test missing from the shard plan, a stale numbers section; Node only).
       # The `core` job has no npm ci and the shard check needs Playwright, so they run here. --if-present: a rollback ref from before SPEC-058 has no such script
       - run: npm run checks --if-present
+
+  # SPEC-065 AC 7: the quality gates (npm run quality = scripts/quality.js: ESLint's complexity rules, knip, jscpd against quality/baseline.json — a function over a limit that is
+  # new or worse, a new unused export or file, copied code up by more than 0.1 of a folder fails; a baseline entry that got better and was not lowered fails too). Part of the
+  # quick set, so every run has it and the close run gates the merge. Needs npm ci (the three tools are dev dependencies). On failure the job summary has a short table
+  # of what broke and what to do (scripts/quality.js writes it). --if-present: a rollback ref from before SPEC-065 has no quality script
+  quality:
+    name: quality (complexity, copies, dead code)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run quality --if-present
 
   # SPEC-025 AC 9 / 10: type checks (npm run typecheck = scripts/typecheck.js: tsc --noEmit --checkJs over src/, the core
   # strict-ish) once per run, beside the shards; a type error fails the run (and, called from release.yml, blocks the deploy)

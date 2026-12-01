@@ -333,3 +333,82 @@ test("SPEC-039 AC 2: the install of the system libraries is limited to 4 minutes
   expect(y, "a shard runs its own test list").toMatch(/node scripts\/shards\.js list \$\{\{ matrix\.shard \}\} > shard-list\.txt/);
   expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);
 });
+
+// SPEC-065: the automatic quality gates. The comparison itself is tested in tests/core/quality-gates.test.mjs (fake tool output); here the wiring and the real tools.
+test("SPEC-065 AC 1: the complexity rules are in eslint.config.js (the tests without two of them); npm run lint leaves them to the ratchet; sonarjs is pinned", { tag: "@fast" }, () => {
+  const config = require(path.join(ROOT, "eslint.config.js"));
+  const rules = require(path.join(ROOT, "scripts", "quality-rules.js"));
+  const src = config.find(c => (c.files || []).includes("src/**/*.js") && c.rules && c.rules.complexity);
+  const tests = config.find(c => (c.files || []).includes("tests/**/*.js") && c.rules && c.rules.complexity);
+  expect(src && tests, "a block for src/ + online/src/ and one for tests/").toBeTruthy();
+  expect(src.files).toContain("online/src/**/*.js");
+  expect(src.rules).toMatchObject({ complexity: ["error", 12], "max-depth": ["error", 4], "max-params": ["error", 5], "max-nested-callbacks": ["error", 3], "sonarjs/cognitive-complexity": ["error", 15] });
+  expect(src.rules["max-lines-per-function"]).toEqual(["error", { max: 60, skipBlankLines: true, skipComments: true }]);
+  for (const r of ["no-nested-ternary", "no-else-return", "no-lonely-if", "no-useless-return", "sonarjs/no-identical-functions", "sonarjs/no-collapsible-if", "sonarjs/no-redundant-jump", "sonarjs/prefer-single-boolean-return", "sonarjs/no-small-switch", "sonarjs/no-all-duplicated-branches", "sonarjs/no-identical-conditions"]) expect(src.rules[r], r).toBe("error");
+  expect(Object.keys(src.rules).filter(r => r.startsWith("sonarjs/")).length, "only the eight sonarjs rules of the spec").toBe(8);
+  expect(Object.keys(src.rules).filter(r => !(r in tests.rules)).sort(), "the tests may have long bodies and nested callbacks").toEqual(["max-lines-per-function", "max-nested-callbacks"]);
+  // the eight rules load from the plugin's own files (its index does not load under TypeScript 7), one per spec name
+  expect(Object.keys(src.plugins.sonarjs.rules).sort()).toEqual(Object.keys(rules.SONAR_FILES).sort());
+  // lint does not run them (today's hot spots would fail it): the ratchet does
+  expect(read("scripts/lint.js")).toMatch(/ruleFilter: \(\{ ruleId \}\) => !RULE_IDS\.includes\(ruleId\)/);
+  for (const dep of ["eslint-plugin-sonarjs", "knip", "jscpd"]) expect(PKG.devDependencies[dep], `${dep}: a pinned dev dependency, not a range`).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(PKG.dependencies, "still no runtime dependency").toBeUndefined();
+  const licences = read("THIRD_PARTY_LICENSES.md");
+  for (const dep of ["eslint-plugin-sonarjs", "knip", "jscpd"]) expect(licences, `${dep} is listed as a dev tool, not shipped`).toContain(dep);
+});
+
+test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a number the ratchet reads, and the function is found by name", { tag: "@fast" }, async () => {
+  const { ESLint } = require("eslint");
+  const rules = require(path.join(ROOT, "scripts", "quality-rules.js"));
+  const { functionNames } = require(path.join(ROOT, "scripts", "quality-names.js"));
+  const code = [
+    "function probe(a, b, c, d, e, f) {",
+    "  let x = 0;",
+    "  if (a) { if (b) { if (c) { if (d) { if (e) { f(); } } } } }",
+    "  if (a && b || c && d || e && f) { x = a ? b : c ? d : e; }",
+    ...Array.from({ length: 60 }, () => "  x = x + 1;"),
+    "  [1].map(() => [1].map(() => [1].map(() => [1].map(() => 1))));",
+    "  return x;",
+    "}"
+  ].join("\n");
+  const eslint = new ESLint({ cwd: ROOT, overrideConfigFile: path.join(ROOT, "scripts", "eslint.quality.config.js") });
+  const [result] = await eslint.lintText(code, { filePath: path.join(ROOT, "src", "core", "zz-probe.js") });
+  const names = functionNames(code);
+  const seen = {};
+  for (const m of result.messages) {
+    expect(m.fatal, m.message).toBeFalsy();
+    const value = rules.messageValue(m.ruleId, m.message);
+    expect(value, `${m.ruleId}: the number is read from "${m.message}"`).not.toBeNull();
+    expect(names.at(m.line, m.column), `${m.ruleId} at ${m.line}:${m.column}`).toBe(m.ruleId === "max-nested-callbacks" ? "probe > [1].map > [1].map > [1].map > [1].map" : "probe");
+    seen[m.ruleId] = value;
+  }
+  for (const [rule, { limit }] of Object.entries(rules.NUMBERED)) expect(seen[rule], `${rule} fired and is over its limit ${limit}`).toBeGreaterThan(limit);
+  expect(seen["no-nested-ternary"], "a counting rule counts one per message").toBe(1);
+  // the same code in a test file: the two rules the tests are exempt from are silent
+  const [inTests] = await eslint.lintText(code, { filePath: path.join(ROOT, "tests", "zz-probe.spec.js") });
+  expect(inTests.messages.map(m => m.ruleId)).not.toContain("max-lines-per-function");
+  expect(inTests.messages.map(m => m.ruleId)).not.toContain("max-nested-callbacks");
+});
+
+test("SPEC-065 AC 2 / 3 / 4 / 6 / 7: knip and jscpd are configured, `npm run quality` is in prepush and in a CI job of the quick set, the baseline is complete", { tag: "@fast" }, () => {
+  const quality = require(path.join(ROOT, "scripts", "quality.js"));
+  const knip = read("knip.jsonc");
+  for (const line of ["src/client/main.js", "online", "src/worker.js", "ignoreDependencies"]) expect(knip, line).toContain(line);
+  // every entry of the ignore lists is explained: a comment line directly above it (AC 2: "explained line by line")
+  const lines = knip.split("\n");
+  lines.forEach((l, i) => {
+    if (/^\s+"(espree|eslint-plugin-sonarjs|jscpd)",?\s*$/.test(l) || /^\s+"ignoreUnresolved"/.test(l)) expect(lines[i - 1], `explained: ${l.trim()}`).toMatch(/^\s*\/\//);
+  });
+  expect(quality.JSCPD).toMatchObject({ minTokens: 40, minLines: 5 });
+  expect(quality.JSCPD.ignore.join(" ")).toMatch(/vendor[\s\S]*src\/core\/build\.js|src\/core\/build\.js[\s\S]*vendor/);
+  expect(quality.JSCPD.ignore.join(" ")).toContain("fixtures");
+  expect(quality.FOLDERS).toEqual(["src", "online/src", "scripts", "tests"]);
+  expect(PKG.scripts.quality).toBe("node scripts/quality.js");
+  expect(PKG.scripts.prepush, "prepush runs the gates").toMatch(/npm run quality\b/);
+  const ci = read(".github/workflows/tests.yml");
+  expect(ci, "the quality job: npm ci, then the gates").toMatch(/\n {2}quality:\n[\s\S]*?- run: npm ci\n[\s\S]*?- run: npm run quality --if-present\n\n/);
+  const baseline = JSON.parse(read("quality/baseline.json"));
+  expect(baseline.version).toBe(1);
+  expect(Object.keys(baseline.duplication).sort()).toEqual([...quality.FOLDERS].sort());
+  for (const f of baseline.knip) expect(f.reason, `an accepted knip finding has a reason: ${f.file} ${f.name}`).toBeTruthy();
+});
