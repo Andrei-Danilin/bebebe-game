@@ -1,6 +1,6 @@
 # SPEC-064 — One way to lay out buttons and cards; the hero picture centred; a simplification review of the client
 
-Status: ready
+Status: done (merged by "Merge SPEC-064", see git log)
 Complexity: L
 Branch: SPEC-064-one-layout
 Decided by:

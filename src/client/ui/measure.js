@@ -17,8 +17,7 @@ let memoLang = "", memoFit = -1, memoScale = 1;
 export function syncTextMemo() {
   if (lang !== memoLang || fitCount !== memoFit || LOOK.TEXT_TEST_SCALE !== memoScale || widths.size + fits.size >= LOOK.TEXT_MEMO_MAX) { widths.clear(); fits.clear(); memoLang = lang; memoFit = fitCount; memoScale = LOOK.TEXT_TEST_SCALE; }
 }
-export function clearTextMemo() { widths.clear(); fits.clear(); }
-export const textMemoSize = () => widths.size + fits.size;
+function clearTextMemo() { widths.clear(); fits.clear(); }
 /** @param {any} text */
 export function textW(text) {
   syncTextMemo();

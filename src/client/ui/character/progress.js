@@ -4,7 +4,7 @@ import { BONUS_WORLDS, CFG, levelsPerWorld, MAIN_WORLDS, UPGRADES, upgTop, WORLD
 import { progress } from "../../../core/economy.js";
 import { BIG_SKINS, SLOTS } from "../../../core/wardrobe.js";
 import { L } from "../../../i18n.js";
-import { ITEM_ART, UPG_ART, worldArt } from "../../art.js";
+import { UPG_ART, worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
 import { LOOK } from "../../look.js";
 import { nameFor } from "../../names.js";
@@ -12,15 +12,13 @@ import { LOOK_SLOTS, ownsItem, P_COLORS } from "../../outfits.js";
 import { ctx, OUT, PHONE } from "../../screen.js";
 import { upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { SHOP_PICTURES, shopPicture } from "./items.js";
 import { upgPicture } from "./upgrades.js";
-import { rowsAt } from "../buttons.js";
-import { drawStarArt, fillStroke, regButton, rr } from "../draw.js";
-import { drawArtFit, fillT } from "../artdraw.js";
+import { drawStarArt, fillStroke, itemPicture, regButton, rr, SHOP_PICTURES } from "../draw.js";
+import { artOr, drawArtFit, fillT } from "../artdraw.js";
 import { mainStars, worldsFinished } from "../home.js";
 import { lockedText, tapWorldTab } from "../../flow.js";
 import { worldPicture, worldStarsOf } from "../menu.js";
-import { fitLine, noteRows, noteText, plainText } from "../text.js";
+import { fitLine, noteRows, noteText, plainText, rowsAt } from "../text.js";
 import { minPx, progressGeom } from "../layout.js";
 
 // ---------- SPEC-026: персонаж — страница «Прогресс» (только смотреть; раскладка — Claude): вид и имя игрока 1, звёзды и пройденные
@@ -47,7 +45,6 @@ export function progressPage() {
     ui.hudRects.push(r);
     return r;
   };
-  const emoji = e => (x, y, s) => { ctx.font = `${s * 0.85}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; fillT(e, x, y); };
   // ---- слева: окошко 3D-вида игрока 1 (как в гардеробе), под ним имя (SPEC-033: сброс прогресса переехал на страницу для взрослых) ----
   rr(left.x - c(4), pv.y - c(4), left.w + c(8), pv.h + c(P.nameH) + c(12), c(14)); fillStroke(M.panel, 3);
   ctx.clearRect(pv.x, pv.y, pv.w, pv.h);                       // окошко: здесь видно 3D-превью
@@ -95,12 +92,12 @@ export function progressPage() {
       line("progress:levels:" + w, `🏁 ${wins}/${levelsPerWorld()}`, x + colW, rowY, rowH, colW - c(4));
       if (done) {
         const ss = stampW * 0.9, sx = mid.x + mid.w - stampW / 2;
-        if (!drawArtFit("stamp_done", sx, cy, ss * 1.1)) emoji("✔️")(sx, cy, ss);
+        artOr("stamp_done", sx, cy, ss * 1.1, "✔️", M.ink, 0.85 / 1.1);
         ui.hudRects.push({ id: "progress:done:" + w, x: sx - ss / 2, y: cy - ss / 2, w: ss, h: ss });
       }
     } else {
       const ps = rowH * 0.8, px = x + ps / 2;
-      if (!drawArtFit(gift ? "ui_gift" : "padlock", px, cy, ps)) emoji(gift ? "🎁" : "🔒")(px, cy, ps);
+      artOr(gift ? "ui_gift" : "padlock", px, cy, ps, gift ? "🎁" : "🔒", M.ink, 0.85);
       ui.hudRects.push({ id: (gift ? "progress:gift:" : "progress:lock:") + w, x: px - ps / 2, y: cy - ps / 2, w: ps, h: ps });
       if (gift) regButton(mid.x, rowY, mid.w, rowH, "🎁", () => tapWorldTab(w), "progress:world:" + w, ps);   // SPEC-045: the row opens the "Full game" card
     }
@@ -123,7 +120,7 @@ export function progressPage() {
   const kinds = Object.keys(SHOP_PICTURES), bagW = right.w / 2;
   kinds.forEach((k, i) => {
     const x = right.x + (i % 2) * bagW, yy = ry + Math.floor(i / 2) * cellH;
-    line("progress:bag:" + k, "×" + progress.inv[k], x, yy, cellH, bagW - c(6), { pic: (cx, cy, s) => (ITEM_ART[k] && drawArtFit(ITEM_ART[k], cx, cy, s * 1.15)) || shopPicture(k, cx, cy, s * 0.8) });
+    line("progress:bag:" + k, "×" + progress.inv[k], x, yy, cellH, bagW - c(6), { pic: (cx, cy, s) => itemPicture(k, cx, cy, s * 0.92) });
   });
   ry += Math.ceil(kinds.length / 2) * cellH + c(4);
   title("progress:upgrades", L().upgradesTab);

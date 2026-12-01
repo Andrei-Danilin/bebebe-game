@@ -13,12 +13,12 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
 import { applyUpdate, updateReady } from "../update.js";
-import { fitButton, homeButton } from "./buttons.js";
+import { fitButton, homeButton, iconGroup } from "./btnlayout.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { drawArt, drawArtCover, drawArtFit } from "./artdraw.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
-import { fitLine, labelFit, noteText, pLabel, plainText, scaledW } from "./text.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { fitLine, labelFit, lineRect, noteText, pLabel, plainText, scaledW } from "./text.js";
+import { cpx, hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
 
 // ---------- SPEC-017/026: главный экран — название, язык и звук в углу, три кнопки столбиком: Играть · История · Персонаж ----------
@@ -36,7 +36,7 @@ export function homePill(id, text, h, size, min, pic, extra = {}) {
 // рисует плашку (текст сжимается не мельче min, потом «…»); в hudRects — { id, text, textW, …extra }
 export function drawPill(p, x, y, maxW) {
   const M = LOOK.MENU_LOOK, w = Math.min(p.w, maxW), dim = p.extra.open === false;
-  rr(x, y, w, p.h, p.h * 0.4); fillStroke(p.bg || (dim ? M.locked : M.pill), (PHONE ? cpx(1) : 1) * M.pillLine, M.ink);
+  rr(x, y, w, p.h, p.h * 0.4); fillStroke(p.bg || (dim ? M.locked : M.pill), (c(1)) * M.pillLine, M.ink);
   if (p.pic) p.pic(x + p.pad + p.ps * 0.65, y + p.h / 2, p.ps);
   const f = fitLine(p.text, p.size, p.min, w - p.picW - 2 * p.pad);
   plainText(f.text, x + p.pad + p.picW, y + p.h / 2 + 1, f.sz, p.ink || (dim ? M.lockedInk : M.ink));
@@ -61,7 +61,7 @@ export const homeActions = () => {
 // маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
 // SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка
 function homeIcons(x1, y, langW, w, h, size) {
-  const M = LOOK.MENU_LOOK, gap = PHONE ? cpx(LOOK.PHONE_BTN_GAP) : M.home.gap, snd = ui.sfx ? "ui_sound_on" : "ui_sound_off";
+  const M = LOOK.MENU_LOOK, gap = PHONE ? cpx(LOOK.BTN.gap) : M.home.gap, snd = ui.sfx ? "ui_sound_on" : "ui_sound_off";
   if (drawArtFit(snd, x1 - w / 2, y + h / 2, Math.min(w, h) * 1.05)) regButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", toggleSound, "home:sound", Math.min(w, h));
   else fitButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", M.icon, toggleSound, size, size).id = "home:sound";
   // the music switch (SPEC-049: ui_music_on, and ui_music_off — the note crossed out in its own picture; no picture yet: the emoji, crossed out with a red stroke when off)
@@ -80,14 +80,12 @@ function homeIcons(x1, y, langW, w, h, size) {
       ctx.beginPath(); ctx.moveTo(mx + w * K.x0, y + h * K.y0); ctx.lineTo(mx + w * K.x1, y + h * K.y1); ctx.stroke(); ctx.restore();
     }
   }
-  const lx = mx - gap - langW, code = lang.toUpperCase(), sp = PHONE ? cpx(4) : 4;
+  const lx = mx - gap - langW, code = lang.toUpperCase(), min = PHONE ? minPx("main") : size;
   if (art("ui_globe")) {
-    const ic = Math.min(h, langW * 0.6), f = fitLine(code, size, PHONE ? minPx("main") : size, langW - ic - sp);
-    drawArtFit("ui_globe", lx + ic / 2, y + h / 2, ic * 1.05);
-    plainText(f.text, lx + ic + sp, y + h / 2 + 1, f.sz, M.ink);
-    if (PHONE) noteText("main", f.sz);
-    regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", ic + sp + f.w).size = f.sz;
-  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, PHONE ? minPx("main") : size).id = "home:lang";
+    // the globe (it gives way first, down to 0.6 of the height) and the code, centred in the button with btnlayout's padding at both ends
+    const { f, tw } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic: h, icMin: h * 0.6, text: code, size, min, ink: M.ink });
+    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size: f.sz, cut: f.text !== code });
+  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, min).id = "home:lang";
 }
 // SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;
 // нажатие — applyUpdate() (update.js): рабочий воркер берёт управление и страница перезагружается
@@ -101,7 +99,7 @@ function drawUpdateNote(y, h) {
 // одна раскладка для компьютера и телефона (SPEC-026): фон — страница menu_bg «cover» (лишнее срезается поровну), значки в углу,
 // по центру столбиком логотип и три кнопки (не шире col экрана); тесно по высоте — сначала ниже логотип, потом кнопки (не ниже 44 CSS px)
 export function drawHome() {
-  const M = LOOK.MENU_LOOK, H = PHONE ? M.phoneHome : M.home, D = M.home, c = PHONE ? cpx : (n => n), img = art("menu_bg");
+  const M = LOOK.MENU_LOOK, H = PHONE ? M.phoneHome : M.home, D = M.home, img = art("menu_bg");
   let bg = null;
   if (drawArtCover("menu_bg", 0, 0, UW, UH)) { const k = Math.min(img.naturalWidth / UW, img.naturalHeight / UH), w = UW * k / img.naturalWidth; bg = { x: (1 - w) / 2, w }; }
   // без картинки фона — бумажная карточка, как раньше (значки — в её углу)
@@ -128,10 +126,9 @@ export function drawHome() {
     ui.hudRects.push({ id: "home:title", x: UW / 2 - lw / 2, y, w: lw, h: lh, text: "BeBeBe Atrapar" });
   } else {
     const sz = PHONE ? pLabel("BeBeBe Atrapar", UW / 2, y + lh / 2, "title", H.titleSize, M.title, "center", titleW)
-      : labelFit("BeBeBe Atrapar", UW / 2, y + lh / 2, D.titleSize, titleW, M.title, "center", 24);
+      : labelFit("BeBeBe Atrapar", UW / 2, y + lh / 2, D.titleSize, titleW, M.title, "center", 24).sz;
     ctx.font = hudFont(sz);
-    const tw = Math.min(titleW, textW("BeBeBe Atrapar"));
-    ui.hudRects.push({ id: "home:title", x: UW / 2 - tw / 2, y: y + lh / 2 - sz * 0.6, w: tw, h: sz * 1.2, text: "BeBeBe Atrapar" });
+    lineRect("home:title", { text: "BeBeBe Atrapar", sz, w: Math.min(titleW, textW("BeBeBe Atrapar")) }, UW / 2, y + lh / 2);
   }
   y += lh + c(H.logoGap);
   const x = UW / 2 - colW / 2, min = PHONE ? minPx("main") : 16;
@@ -140,7 +137,6 @@ export function drawHome() {
     const h = i ? subH : playH, size = c(i ? H.subSize : H.playSize);
     const q = homeButton(x, y, colW, h, a, size, min);
     if (q) btns.push(q);
-    else fitButton(x, y, colW, h, a.emoji + a.text, a.color, a.act, size, min).id = a.id;
     y += h + gap;
   });
   if (noteH) drawUpdateNote(edge - noteH, noteH);

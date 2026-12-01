@@ -13,8 +13,8 @@ import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
 import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js";
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
-import { fitButton } from "./buttons.js";
-import { addButton, drawFx, drawMarkers, drawMood } from "./draw.js";
+import { fitButton } from "./btnlayout.js";
+import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
@@ -28,6 +28,9 @@ import { fitText, label, pWrap } from "./text.js";
 import { cpx } from "./layout.js";
 import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
+// a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
+const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
+
 function drawOverlayPhone() {
   const c = cpx;
   if (mode === "home") drawHome();
@@ -37,7 +40,7 @@ function drawOverlayPhone() {
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
-    if (mode === "levelCard") { ui.buttons = []; ui.hudRects = []; drawLevelCard(); }   // под карточкой карта не нажимается
+    if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     const f = phoneFrame(), { X0, X1, Y0, Y1, B } = f;
     phoneShopBar(f);   // SPEC-017: вкладки (SPEC-026: «Прогресс» · «Вещи» · «Гардероб» · «Улучшения»), монетки, друзья, «Готово»
@@ -46,7 +49,7 @@ function drawOverlayPhone() {
     else if (ui.shopTab === "wardrobe") wardrobePhone(f);
     else itemsPhone(f);
   } else if (mode === "pause") pausePhone();
-  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7: the card over a friend's win screen
+  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
 }
 
 function drawOverlay() {
@@ -60,10 +63,10 @@ function drawOverlay() {
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
-    if (mode === "levelCard") { ui.buttons = []; ui.hudRects = []; drawLevelCard(); }   // под карточкой карта не нажимается
+    if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     menuFrame();
-    shopTabs(UW / 2 - 420, 41, 46, 20, 12, 10, true, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
+    shopTabs(UW / 2 - 420, 41, 46, 20, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
     coinPlate(UW / 2 + 250, 46, 150, 38);
     if (ui.shopTab === "progress") progressPage();
     else if (ui.shopTab === "upgrades") upgradeCardsDesktop();
@@ -73,13 +76,13 @@ function drawOverlay() {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
       if (!fr) fitText(L().tapToRename, UW / 2 - 265, W.rowY + W.rowH / 2, 14, 290, "center", LOOK.MENU_LOOK.note, 700);
-      addButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
-      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, 20, 13);
+      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, 20);
     } else {
-      addButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
     }
   } else if (mode === "pause") pauseDesktop();
-  else if (mode === "win") { winDesktop(); if (ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7
+  else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
   else if (mode === "lose") loseDesktop();
 }
 
@@ -87,7 +90,7 @@ export function drawUI(t) {
   ui.draws++;
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
   // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
-  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;
+  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;
   if (!paperUI()) paperCache.length = 0;                           // SPEC-020: и листы бумажных панелей — вне бумажных экранов
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
   ctx.clearRect(0, 0, UW, UH);

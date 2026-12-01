@@ -66,19 +66,37 @@ function textArt(text, x, y, stroke) {
   ctx.textAlign = align;
 }
 export const fillT = (text, x, y) => textArt(text, x, y, false), strokeT = (text, x, y) => textArt(text, x, y, true);
+const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+/** An emoji (or several) centred at (x, y) — SPEC-052: its picture of EMOJI_ART (the world icons, the padlock, the gift) when it is loaded, the emoji as text in `ink` if not. */
+export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) {
+  const pic = EMOJI_ART[text.replace("\uFE0F", "")];
+  if (pic && drawArtFit(pic, x, y, size * LOOK.ONLINE_UI.emojiArt)) return;
+  ctx.font = `${size}px system-ui, ${EMOJI_FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; fillT(text, x, y);   // fillT: each emoji of a text with several ("👟👻🛡") is its picture too
+}
+/** The picture `name` in a square of `size`, else the emoji at the same place (k: its size as a part of `size`) */
+export function artOr(name, x, y, size, emoji, ink, k = 1) {
+  if (!drawArtFit(name, x, y, size)) emojiAt(emoji, x, y, size * k, ink);
+}
+/**
+ * The part of the picture (fx, fy, fw, fh: fractions of it) that fills a w × h box without distortion, the excess cut evenly: drawImage's source rectangle.
+ * @param {{ naturalWidth: number, naturalHeight: number }} img @returns {[number, number, number, number]}
+ */
+export function coverSrc(img, w, h, fx = 0, fy = 0, fw = 1, fh = 1) {
+  const sw = img.naturalWidth * fw, sh = img.naturalHeight * fh, k = Math.min(sw / w, sh / h);
+  return [img.naturalWidth * fx + (sw - w * k) / 2, img.naturalHeight * fy + (sh - h * k) / 2, w * k, h * k];
+}
 // заполнить прямоугольник с обрезкой лишнего (cover); fx, fy, fw, fh — из какой части картинки брать (доли)
 export function drawArtCover(name, x, y, w, h, fx = 0, fy = 0, fw = 1, fh = 1) {
   const img = art(name);
   if (!img) return false;
-  const sw = img.naturalWidth * fw, sh = img.naturalHeight * fh, k = Math.min(sw / w, sh / h);
   const ga = fadeIn(name);
-  ctx.drawImage(img, img.naturalWidth * fx + (sw - w * k) / 2, img.naturalHeight * fy + (sh - h * k) / 2, w * k, h * k, x, y, w, h); noteArt(name);
+  ctx.drawImage(img, ...coverSrc(img, w, h, fx, fy, fw, fh), x, y, w, h); noteArt(name);
   fadeOut(ga);
   return true;
 }
 // бумажная кнопка «девятью кусками»: углы картинки (доля cut) — в размер c без искажения, края и середина тянутся
 // SPEC-032 AC 6: доля картинки в углах «девятки» (видимый край кнопки считается по ней: поле картинки l → l × c / ART9_CUT на экране)
-export const ART9_CUT = 0.3;
+const ART9_CUT = 0.3;
 // SPEC-032 AC 6: видимая часть кнопки drawArt9(name, x, y, w, h, c) на экране (без прозрачного поля картинки)
 export function art9Visible(name, x, y, w, h, c) {
   const q = artInset(name), k = Math.min(c, w / 2, h / 2) / ART9_CUT;

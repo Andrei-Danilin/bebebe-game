@@ -1,13 +1,12 @@
 // SPEC-011: the in-game HUD on a computer (drawHUD), the shared HUD texts, the rescue-kit and heard hints, the kiss and kit
 // buttons, the level banner (drawBanner, placePhoneBanner). Client module (moved out of index.html in Phase C).
 
-import { pauseGame } from "../flow.js";
 import { CFG, TAU } from "../../core/config.js";
 import { clamp } from "../../core/util.js";
 import { canAct, inSafe } from "../../core/world.js";
 import { L } from "../../i18n.js";
-import { art, artInset, HEART_ART, ITEM_ART } from "../art.js";
-import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pressKiss, pressKit } from "../flow.js";
+import { art, artInset, HEART_ART } from "../art.js";
+import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../flow.js";
 import { chipName } from "../devices.js";
 import { LOOK } from "../look.js";
 import { nameOf, typedName } from "../names.js";
@@ -17,10 +16,10 @@ import { mode, ui } from "../state.js";
 import { camHero, toScreen } from "../three/camera.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
-import { fitButton } from "./buttons.js";
-import { circle, drawKiss, drawKit, drawMitten, drawSticks, fillStroke, hpHeart, iconButton, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
-import { drawArtFit, fillT } from "./artdraw.js";
-import { fitText, fmtTime, fz, label, labelFit, lastFit, noteRows, noteText } from "./text.js";
+import { btnNeed, fitButton } from "./btnlayout.js";
+import { circle, drawKiss, drawKit, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
+import { drawArtFit, emojiAt, fillT } from "./artdraw.js";
+import { fitText, fmtTime, fz, label, labelFit, noteRows, noteText } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, phoneTopBar } from "./layout.js";
 import { G } from "../../core/active.js";
 import { gloveOf, invOf } from "../../core/rules.js";
@@ -56,12 +55,12 @@ export function drawHUD(t) {
   const many = G.big.maxHp > 8, lots = G.big.maxHp > 12, hStep = lots ? 15 : many ? 17 : 21, hSize = lots ? 13 : many ? 15 : 18;   // много облачек — плотнее, чтобы влезла подпись
   // SPEC-048 AC 7: the plate is 8 px (the left padding, 18 − 10) wider than the last cloud's visible edge, and never reaches the timer's plate (6 px gap)
   const bigName = angerLabel(), lastOff = (G.big.maxHp - 1) * hStep, half = cloudHalf(hSize, hStep), HP = LOOK.HUD_PLATE, padX = HP.padDesk, timerX = UW / 2 - 95;
-  ctx.font = `900 15px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;
+  ctx.font = hudFont(15);
   const nameW = Math.max(HP.minName, Math.min(textW(bigName), timerX - HP.gapNext - padX - half - lastOff - 18 - 18));
   const hx = 18 + nameW + 18, hpW = hx + lastOff + half + padX - 10;
   rr(10, 8, hpW, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
-  labelFit(bigName, 18, 25, 15, nameW, "#9b2c3a", "left");
-  ui.hudRects.push({ id: "hearts", x: 10, y: 8, w: hpW, h: 34, label: lastFit.text, labelX: 18, labelW: lastFit.w, lastX: hx + lastOff, cloud: Math.max(hSize, hStep) * LOOK.PAPER.heart });   // SPEC-022: + подпись злости; SPEC-048: where the last cloud is (the test measures its edge)
+  const bf = labelFit(bigName, 18, 25, 15, nameW, "#9b2c3a", "left");
+  ui.hudRects.push({ id: "hearts", x: 10, y: 8, w: hpW, h: 34, label: bf.text, labelX: 18, labelW: bf.w, lastX: hx + lastOff, cloud: Math.max(hSize, hStep) * LOOK.PAPER.heart });   // SPEC-022: + подпись злости; SPEC-048: where the last cloud is (the test measures its edge)
   for (let i = 0; i < G.big.maxHp; i++) hpHeart(hx + i * hStep, 25 - hSize / 2 - 1, hSize, heartFill(i, G.big.hp), hStep);
 
   const chipW = LOOK.HUD_PLATE.chipW, { x: x0, w: totalW } = deskTeamRect();
@@ -81,7 +80,7 @@ export function drawHUD(t) {
   if (kinds.length || showKiss || showKit) {               // сколько сильных обнимашек, поцелуев и спасалок осталось
     const n = kinds.length + (showKiss ? 1 : 0) + (showKit ? 1 : 0);
     rr(10, 48, 20 + n * 70, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
-    kinds.forEach((k, i) => { drawArtFit(ITEM_ART[k], 30 + i * 70, 65, 32) || drawMitten(30 + i * 70, 65, 26, k); label("×" + gloveLeft(hero, k), 58 + i * 70, 65, 16, OUT); });
+    kinds.forEach((k, i) => { itemPicture(k, 30 + i * 70, 65, 26, true); label("×" + gloveLeft(hero, k), 58 + i * 70, 65, 16, OUT); });
     if (showKiss) { const i = kinds.length; drawArtFit("item_kiss", 30 + i * 70, 65, 34) || drawKiss(30 + i * 70, 67, 26); label("×" + inv.kisses, 58 + i * 70, 65, 16, OUT); }
     if (showKit) { const i = kinds.length + (showKiss ? 1 : 0); drawArtFit("icon_bandaid", 30 + i * 70, 65, 32) || drawKit(30 + i * 70, 65, 30); label("×" + inv.kits, 58 + i * 70, 65, 16, OUT); }
   }
@@ -96,10 +95,10 @@ export function drawHUD(t) {
   drawBellHud(UW / 2 - 95, 48, 110, 34, 14, t, 14, 9);                       // SPEC-042: the school bell under the timer
   drawRainPlate(UW / 2 - 95, 48, 110, 34, 14, 14, 9);                        // SPEC-051: in the coin rain the bell's place shows the rain count
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
-  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16);
+  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16).id = "hud:pause";
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — маленькая «Пропустить» справа от кнопок (обучение целиком; то же есть в паузе)
-  if (G.tutorialGame && mode === "play") fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, CFG.TUTORIAL_LOOK.skipW, 34, "⏭ " + L().sceneSkip, LOOK.MENU_LOOK.back, tutorialSkip, 16, 11).id = "tutorial:skip";
+  if (G.tutorialGame && mode === "play") { const skip = "⏭ " + L().sceneSkip; fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, btnNeed(skip, 16), 34, skip, LOOK.MENU_LOOK.back, tutorialSkip, 16).id = "tutorial:skip"; }
 
   drawSticks();
   if (isTouch && G.stats.time < 5) {
@@ -194,7 +193,7 @@ export function hintPlate(id, text, x, bottom, w, size, min, pad) {
 }
 
 // Круглая кнопка 💋 игрока pi: внизу справа (один игрок) или на своей стороне (двое); касание здесь — не джойстик
-export function kissBtnRect(pi) {
+function kissBtnRect(pi) {
   if (PHONE) { const d = cpx(LOOK.PHONE_KISS_BTN), m = cpx(12); return { x: UW - m - d, y: UH - m - d, w: d, h: d }; }   // телефон: один игрок
   const d = LOOK.KISS_BTN, m = 14, left = G.players === 2 && pi === 0;
   return { x: left ? m : UW - m - d, y: UH - m - d, w: d, h: d };
@@ -243,7 +242,7 @@ export function tiptoeBtnRect(pi) {
   const T = LOOK.TIPTOE_BTN, k = kissBtnRect(pi), d = PHONE ? cpx(T.phone) : T.desk, gap = k.w * T.gap, right = !PHONE && G.players === 2 && pi === 0;
   return { x: right ? k.x + k.w + gap : k.x - gap - d, y: k.y + k.h - d, w: d, h: d };
 }
-export function toggleTiptoe(pi) { ui.tiptoe[pi] = !ui.tiptoe[pi]; }
+function toggleTiptoe(pi) { ui.tiptoe[pi] = !ui.tiptoe[pi]; }
 export function tiptoeButton(pi, t) {
   const T = LOOK.TIPTOE_BTN, rc = tiptoeBtnRect(pi), r = rc.w / 2, cx = rc.x + r, cy = rc.y + r, on = !!ui.tiptoe[pi];
   ctx.save(); ctx.globalAlpha = on ? 1 : 0.9;
@@ -254,10 +253,7 @@ export function tiptoeButton(pi, t) {
   }
   if (!drawArtFit("phone_stick_base", cx, cy, rc.w * LOOK.PAPER.hudIcon)) { circle(cx, cy, r); fillStroke(on ? "#fef9c3" : "#f8fafc", 4, G.players === 2 ? P_COLORS[pi] : OUT); }
   else if (G.players === 2) { circle(cx, cy, r); ctx.lineWidth = 4; ctx.strokeStyle = P_COLORS[pi]; ctx.stroke(); }
-  if (!drawArtFit("ui_tiptoe", cx, cy, rc.w * T.icon)) {
-    ctx.font = `${rc.w * T.icon * T.emoji}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("👣", cx, cy);                          // нет картинки — эмодзи (запасной вид)
-  }
+  if (!drawArtFit("ui_tiptoe", cx, cy, rc.w * T.icon)) emojiAt("👣", cx, cy, rc.w * T.icon * T.emoji);   // нет картинки — эмодзи (запасной вид)
   if (on) { circle(cx, cy, r - rc.w * T.glowW / 2); ctx.lineWidth = rc.w * T.glowW; ctx.strokeStyle = T.glow; ctx.stroke(); }
   ctx.restore();
   ui.buttons.push({ ...rc, act: () => toggleTiptoe(pi), id: "tiptoe:" + pi, text: "👣", on });
@@ -275,11 +271,11 @@ export function heroScreenRect(l) {
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 // место надписи уровня на телефоне (SPEC-006 AC 13): в той половине экрана, где нет героя — сверху под верхней полосой
-// или снизу над подсказкой; по центру самого широкого свободного места, в стороне (PHONE_BTN_GAP) от мини-карты,
+// или снизу над подсказкой; по центру самого широкого свободного места, в стороне (LOOK.BTN.gap) от мини-карты,
 // табличек HUD, кнопок и героя. Ищем от края к середине экрана; на каждой высоте сначала полный текст, потом короткий;
 // нигде не влезли — ещё раз с самым коротким (SPEC-016, без имени мира). Нигде не влезло — null: надпись не показываем.
 function placePhoneBanner() {
-  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), h = cpx(P.h), step = cpx(P.scan), mid = UH / 2;
+  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.BTN.gap), h = cpx(P.h), step = cpx(P.scan), mid = UH / 2;
   const hero = camHero(), hr = hero && heroScreenRect(hero);
   const blocks = [minimapRect(), ...ui.buttons, ...ui.hudRects];
   if (hr) blocks.push(hr);

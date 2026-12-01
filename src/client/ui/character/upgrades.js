@@ -10,11 +10,11 @@ import { LOOK } from "../../look.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { fitButton, rowsAt } from "../buttons.js";
+import { btnMin, fitButton } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
-import { drawArtFit, fillT } from "../artdraw.js";
-import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows } from "../text.js";
-import { cpx, hudFont, minPx } from "../layout.js";
+import { drawArtFit, emojiAt, fillT } from "../artdraw.js";
+import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
+import { cpx, hudFont, minPx, px } from "../layout.js";
 
 // ---------- SPEC-009: вкладки и улучшения в магазине ----------
 const UPG_ICONS = { fastFeet: "👟", longItems: "⏳", quickHelp: "🤝" };
@@ -27,8 +27,7 @@ const upgradeCards = () => Object.keys(UPGRADES).map(k => {
 });
 export function upgPicture(k, x, y, s) {
   if (paperUI() && drawArtFit(UPG_ART[k], x, y, s * 1.2)) return;
-  ctx.font = `${s}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
-  fillT(UPG_ICONS[k], x, y);
+  emojiAt(UPG_ICONS[k], x, y, s);
 }
 // уровень кружками ●●○ по центру cx (hudRects «upg-dots:<k>», текст — те же кружки)
 function upgDots(cd, cx, cy, r) {
@@ -40,7 +39,7 @@ function upgDots(cd, cx, cy, r) {
 function upgButton(cd, x, y, w, h, size, min) {
   if (cd.lv >= cd.top) { upgRibbon(cd, x, y, w, h, size, min); return null; }
   const ok = progress.coins >= cd.price;
-  const txt = priceLabel(cd.price, w - (PHONE ? cpx(14) : 14), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
+  const txt = priceLabel(cd.price, w - (px(14)), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
   const b = fitButton(x, y, w, h, txt, ok ? "#22c55e" : "#cbd5e1", () => buyUpgrade(cd.k), size, min);
   b.id = "upg:" + cd.k;
   return b;
@@ -133,7 +132,7 @@ export function upgradeCardsDesktop() {
     rowsAt("upg-name:" + cd.k, noteRows(cd.name, D.nameSz, 12, tw, 1), cx, y0 + D.nameY, OUT, 900);
     upgDots(cd, cx, y0 + D.dotsY, D.dotR);
     rowsAt("upg-effect:" + cd.k, noteRows(cd.effect, D.effSz, 11, tw, D.effLines), cx, y0 + D.effY, "#475569");
-    upgButton(cd, cx - bw / 2, y0 + D.btnY, bw, D.btnH, 19, 12);
+    upgButton(cd, cx - bw / 2, y0 + D.btnY, bw, D.btnH, 19, btnMin());
     if (cd.lv < cd.top && progress.coins < cd.price) rowsAt("upg-no:" + cd.k, noteRows(L().notEnough, 13, 10, tw, 1), cx, y0 + D.noY, "#ef4444", 700);
   });
   rowsAt("upg-note", noteRows(L().upgNote, D.noteSz, 11, 850, 2), UW / 2, D.noteY, "#475569", 800);

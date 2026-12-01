@@ -85,7 +85,11 @@ export const LOOK = {
     desk: { top: 92, h: 372, pic: 86, picY: 74, nameY: 138, nameSz: 22, dotsY: 186, dotR: 9, effY: 206, effSz: 19, effLines: 2, btnY: 284, btnH: 54, noY: 346, noteY: 488, noteSz: 17 } },
   PHONE_BTN_MIN: 44,         // CSS px — кнопка на телефоне не меньше
   PHONE_HEART_MIN: 9,        // CSS px — шаг облачек злости на телефоне не меньше (SPEC-022: сначала теснятся облачка, подпись — целиком)
-  PHONE_BTN_GAP: 8,          // CSS px — между соседними кнопками
+  // SPEC-064 (Андрей, 2026-11-30): одна раскладка кнопок и карточек (ui/btnlayout.js, карточка — ui/paper.js). BTN: padX — поле у надписи с каждой стороны, gap — между соседними кнопками,
+  // minDesk — самый мелкий кегль надписи на компьютере (на телефоне — PHONE_TEXT.main), minIcon — самая узкая кнопка только со значком на компьютере (на телефоне — PHONE_BTN_MIN); телефон: padX и gap в CSS px, компьютер — в UI px. CARD: border — линия бумаги, pad — поле внутри неё
+  // (phonePad — на телефоне, CSS px; бумага минус линия минус pad — внутренняя коробка карточки, только в ней строки и кнопки).
+  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44 },
+  CARD: { border: 3, pad: 12, phonePad: 9 },
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
   // SPEC-031 (Андрей: на маленьком экране текст истории мельче; числа — Claude): текст глав «Истории», подписи заставок, слова папы
   // в облачках и заголовок главы на телефоне — кегль × масштаб экрана min(ширина / ref[0], высота / ref[1]) (CSS px; 844×390 —
@@ -109,7 +113,7 @@ export const LOOK = {
     diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-050 AC 7: the card "{name} started the next level!" on the win screen of a friend (ui/online.js drawNextStarted): width (computer / phone, CSS px on a phone), margin to the screen edge, padding, gap,
     // corner radius, the text and the countdown (computer / phone), the buttons' height (computer / phone: not under the 44 CSS px button size)
-    nextCard: { w: 520, phoneW: 520, margin: 16, pad: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
+    nextCard: { w: 520, phoneW: 520, margin: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
     // SPEC-046: the host's map in the lobby (ui/online-map.js): level cells per row, the size of a world chip / a level cell (a phone one is never under the 44 CSS px button size), the share row
     cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460,
     // SPEC-063 AC 8a: a kid's slot = a picture area on top and a name band below it (two lines at the slot's text size, never over the figure): pad (inside the card), gap (between the picture and the
@@ -123,10 +127,10 @@ export const LOOK = {
       titleW: 0.38, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
     // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against; SPEC-050: the boss face (place x / y of its centre, size) and the "done" stamp (size; same y, mirrored x) in the corners of a cell
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
-  // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture): turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
+  // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture); SPEC-064: aspect (w / h) of the box the picture and the flat figure are drawn in (heroBox, centred), camera distance / look-at height frame the whole hero inside it: turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
   // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this — and how many pictures one frame may make (all five slots of a room: the flat figure is
   // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure and is tried again after retryMs ms)
-  HERO_PIC: { turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 3.15, lookY: 0.53, samples: 4, maxH: 256, perFrame: 5, retryMs: 3000 },
+  HERO_PIC: { aspect: 0.52, turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 4.3, lookY: 0.82, samples: 4, maxH: 256, perFrame: 5, retryMs: 3000 },
   BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 AC 10 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне (остальное — PHONE_TEXT)
   // SPEC-033: экран победы (заголовок и строка под ним не слипаются)
@@ -325,12 +329,12 @@ export const LOOK = {
     locked: "#e5e7eb", lockedInk: "#64748b", lockedVeil: "rgba(226,232,240,.7)", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
-    frame: { w: 880, y: 26, h: 590, r: 30, padX: 15, padY: 14, g: 10, B: 50, tabsW: 655 },
+    frame: { w: 880, y: 26, h: 590, r: 30, B: 50, tabsW: 655 },
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
-      playH: 84, playSize: 34, subH: 62, subSize: 26, iconW: 56, langW: 92, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconSize: 18, iconPad: 16,
-      btnIconGap: 0.3, btnIcon: 0.8, btnLabelGap: 0.1, btnPad: 14 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
-    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, playSize: 26, subH: 52, subSize: 20, langW: 76 },
-    wardrobe: { preview: 110, colBottom: 548, rowY: 558, rowH: 46 },
+      playH: 84, playSize: 34, subH: 62, subSize: 26, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconSize: 18, iconPad: 16,
+      btnIconGap: 0.3, btnIcon: 0.8, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
+    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, playSize: 26, subH: 52, subSize: 20, langW: 88 },
+    wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
     // высоты: имя, строка итога (звёзды, миры), строка мира, заголовок, клетка вещи / улучшения; кегли: текст, заголовок; самый мелкий
@@ -340,7 +344,7 @@ export const LOOK = {
     map: { cols: 5, stop: 62, phoneStop: 46, boss: 1.22, starRow: 0.3, tabH: 52, backW: 140, coinsW: 150, phoneCoins: 88, titleH: 38, phoneTitleH: 30,
       bounce: 4, bounceSpeed: 5, swipe: 50, toastTime: 2.5, toastRows: 2, toastLine: 1.1, toastPadY: 0.3, dotW: 4, dash: 2, dashGap: 9, path: "rgba(255,255,255,.9)", pageR: 18, ringPad: 5, ringW: 4, badgeMin: 11,
       open: "#ffffff", next: "#fde047", closed: "#cbd5e1", ring: "#ff6fa8", badge: "#ef4444", badgeInk: "#ffffff", done: "#15803d", doneBg: "#dcfce7", toastBg: "#334155", toastInk: "#ffffff", openedBg: "#fde047", openedInk: "#831843", openedTime: 3.5,
-      doodles: 9, doodleAlpha: 0.55, doodleSize: 44, doodleGrow: 22, cardW: 700, phoneCardW: 640, cardPad: 14, cardR: 22, cardStar: 10, cardBtn: 56,
+      doodles: 9, doodleAlpha: 0.55, doodleSize: 44, doodleGrow: 22, cardW: 700, phoneCardW: 640, cardR: 22, cardStar: 10, cardB: 44, cardBtn: 56,
       doodle: { trunk: "#8b5a2b", ball: "#ffffff", window: "#bae6fd", flag: "#ef4444", palm: "#a0703f", leaf: "#16a34a", snow: "#ffffff", road: "#6b7280" },
       // SPEC-050 AC 1: the two houses of each world's map picture (18_map_bg_*) that no stop or stars may cover — the kids' house at the bottom left, Dad's at the top right — as
       // [x0, y0, x1, y1] fractions of the PICTURE (bg = its size in px; the page shows it covered, so a page fraction would move with the screen shape: the code maps them through the same crop), measured
@@ -374,11 +378,11 @@ export const LOOK = {
     // (самый мелкий кегль и всё равно тесно — до iconMin ×), шаг строк правила на телефоне (в кеглях; компьютер — 1.2),
     // отступ значка от текста × кегль, шаг строк правил (px компьютера), кегль управления × кегль правил, отступ управления от правил,
     // ширина значка в кнопках «Картинки» / «Тренировка» × высота кнопки (запас ширины под значок); бумажная рамка листа A (поле, радиус
-    // углов, отступ скотча — px компьютера × cpx), «Для взрослых» — не шире grownW ширины, кнопки — не уже btnMinW × высоты, поля
-    // надписи btnPad (px × cpx); запасное эмодзи правила — emoji × кегль
+    // углов, отступ скотча — px компьютера × cpx), кнопки — не уже btnMinW × высоты (поля
+    // надписи — LOOK.BTN); запасное эмодзи правила — emoji × кегль
     story: { pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
       rules: { share: 0.55, phoneShare: 0.64, phoneShareMax: 0.8, icon: 1.6, iconMin: 1.3, iconGap: 0.35, rowGap: 4, phoneRowGap: 1.5, phoneLh: 1.1, ctl: 0.85, ctlGap: 6, btnIcon: 1.4,
-        frame: 5, frameR: 6, tapeIn: 6, grownW: 0.3, btnMinW: 2.2, btnPad: 30, emoji: 1.3 } } },
+        frame: 5, frameR: 6, tapeIn: 6, btnMinW: 2.2, emoji: 1.3 } } },
   BANNER_TIME: 2,            // сек — надпись «Уровень N: тип» в начале уровня появляется и исчезает
   BANNER_FADE: 0.4,          // сек — появление и исчезание
   BANNER_REPEAT: 1,          // сек — перезапуск раньше этого после прошлой надписи её не показывает

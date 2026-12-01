@@ -93,6 +93,7 @@ export const ui = {
   mmShown: false,
   edgeArrows: [],
   hudRects: [],
+  cards: [],   // SPEC-064: the paper cards drawn this frame ({ x, y, w, h, r }) — the layout audit checks the buttons against them
   // SPEC-036: что нарисовано для упавших в этом кадре (для тестов): { kind: "ring" | "chip", id, helped, color } — цвет круга таймера / кружка команды
   downDrawn: [],
   // карта этого кадра (для тестов): { world, sel, done, tabs, stops }; карточка уровня: { world, n, title, type }

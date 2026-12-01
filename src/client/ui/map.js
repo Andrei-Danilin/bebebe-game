@@ -9,24 +9,24 @@ import { worldComplete } from "../../core/progress-rules.js";
 import { mulberry32 } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art, artFade, mapBgArt, worldArt } from "../art.js";
-import { paperPanel } from "./paper.js";
 import { cardLevel, chooseStop, goBack, mapSelN, nextStop, openStory, openTip, playCard, tapWorldTab } from "../flow.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { worldOpenNow } from "../entitlement.js";
-import { ctx, OUT, PHONE, UH, UW, VIEW } from "../screen.js";
+import { ctx, OUT, PHONE, VIEW } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { coinPlate } from "./character/wardrobe.js";
-import { fitButton, iconOnlyButton, rowsAt } from "./buttons.js";
-import { addButton, drawStarArt, fillStroke, regButton, rr } from "./draw.js";
-import { drawArtFit, noteArt } from "./artdraw.js";
+import { fitButton, iconOnlyButton, layoutRow } from "./btnlayout.js";
+import { drawStarArt, fillStroke, regButton, rr } from "./draw.js";
+import { coverSrc, drawArtFit, noteArt } from "./artdraw.js";
+import { rrOn } from "./canvas.js";
 import { drawPill, homePill } from "./home.js";
 import { paintStop, stopArea, stopReach } from "./stop.js";
 import { drawLevelPreview } from "./level-preview.js";
-import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
+import { dialogCard, dialogGeom, menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
-import { fitLine, fz, label, noteRows, noteText, plainText, scaledW } from "./text.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { fitLine, fz, lineAt, noteRows, noteText, plainText, rowsAt, scaledW, wordRows } from "./text.js";
+import { cpx, hudFont, minPx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 
 // ---------- SPEC-017: карта уровней — вкладки шести миров, страница мира с 20 остановками на дорожке змейкой ----------
@@ -55,14 +55,14 @@ function keepRects(MG, w) {
 // основного мира; SPEC-022: у бонусных миров босса нет) крупнее. SPEC-050 AC 1: ряд, которого касается домик картинки (keepRects + зазор
 // A.keepGap), сжимается в самый длинный свободный отрезок — остановки (и звёзды под ними) не заходят на домики; ряд без домика стоит как раньше
 function stopRects(MG) {
-  const A = LOOK.MENU_LOOK.map, n = levelsPerWorld(), cols = A.cols, rows = Math.ceil(n / cols), k = PHONE ? cpx(1) : 1;
-  const ay = MG.page.y + MG.titleH + MG.g, px = MG.page.w / cols, py = (MG.page.y + MG.page.h - ay) / rows, starH = MG.stop * A.starRow;
+  const A = LOOK.MENU_LOOK.map, n = levelsPerWorld(), cols = A.cols, rows = Math.ceil(n / cols), k = px(1);
+  const ay = MG.page.y + MG.titleH + MG.g, cellW = MG.page.w / cols, py = (MG.page.y + MG.page.h - ay) / rows, starH = MG.stop * A.starRow;
   const gap = A.keepGap * k, houses = Object.values(keepRects(MG, G.world) || {}).map(r => ({ x: r.x - gap, y: r.y - gap, w: r.w + 2 * gap, h: r.h + 2 * gap }));
   const size = i => MG.stop * (bossFor(G.world, i + 1) ? A.boss : 1), out = [];
   for (let r = 0; r < rows; r++) {
     const ids = Array.from({ length: Math.min(cols, n - r * cols) }, (_, j) => r * cols + j);
     const reach = ids.map(i => stopReach(size(i), k)), hs = Math.max(...reach.map(q => q.hw)), up = Math.max(...reach.map(q => q.up)), down = Math.max(...reach.map(q => q.down));
-    const cy0 = ay + py * (r + 0.5) - starH / 2, whole = [MG.page.x + px / 2, MG.page.x + MG.page.w - px / 2];
+    const cy0 = ay + py * (r + 0.5) - starH / 2, whole = [MG.page.x + cellW / 2, MG.page.x + MG.page.w - cellW / 2];
     // where the row can stand at height y: the centres a stop may have = the page, less each house the row touches there; the longest free stretch (a row stays on the page with all it draws)
     const stand = y0 => {
       const cy = Math.min(MG.page.y + MG.page.h - down, Math.max(MG.page.y + up, y0)), top = cy - up, bottom = cy + down;
@@ -120,11 +120,10 @@ function mapDoodle(g, w, th, x, y, s, i) {
 // SPEC-050: houses — домики картинки в координатах страницы: поворот дорожки не заходит на домик
 function paintMapPage(g, w, pw, ph, pts, unit, houses = []) {
   const A = LOOK.MENU_LOOK.map, th = THEMES[w], r = A.pageR * unit;
-  g.save(); g.beginPath(); g.moveTo(r, 0); g.arcTo(pw, 0, pw, ph, r); g.arcTo(pw, ph, 0, ph, r); g.arcTo(0, ph, 0, 0, r); g.arcTo(0, 0, pw, 0, r); g.closePath(); g.clip();
+  g.save(); rrOn(g, 0, 0, pw, ph, r); g.clip();
   const bg = art(mapBgArt(w));
   if (bg) {                                                                // SPEC-020: нарисованная карта мира (cover), дорожка — синей ручкой
-    const kk = Math.min(bg.naturalWidth / pw, bg.naturalHeight / ph);
-    g.drawImage(bg, (bg.naturalWidth - pw * kk) / 2, (bg.naturalHeight - ph * kk) / 2, pw * kk, ph * kk, 0, 0, pw, ph);
+    g.drawImage(bg, ...coverSrc(bg, pw, ph), 0, 0, pw, ph);
   } else { g.fillStyle = th.g1; g.fillRect(0, 0, pw, ph); }
   if (bg) { /* рисунки фона уже на картинке */ } else if (w === "field") {                                                     // поле: полосы газона и разметка
     g.fillStyle = th.g2; for (let k = 0; k < 8; k += 2) g.fillRect(k * pw / 8, 0, pw / 8, ph);
@@ -163,19 +162,19 @@ function drawMapPage(w, MG, rects) {
     const cv = document.createElement("canvas");
     cv.width = Math.max(1, Math.ceil(P.w * VIEW)); cv.height = Math.max(1, Math.ceil(P.h * VIEW));
     const g = cv.getContext("2d"); g.scale(VIEW, VIEW);
-    paintMapPage(g, w, P.w, P.h, rects.map(q => ({ x: q.cx - P.x, y: q.cy - P.y })), PHONE ? cpx(1) : 1, Object.values(keepRects(MG, w) || {}).map(q => ({ x: q.x - P.x, y: q.y - P.y, w: q.w, h: q.h })));
+    paintMapPage(g, w, P.w, P.h, rects.map(q => ({ x: q.cx - P.x, y: q.cy - P.y })), px(1), Object.values(keepRects(MG, w) || {}).map(q => ({ x: q.x - P.x, y: q.y - P.y, w: q.w, h: q.h })));
     ui.mapBgCache = { key, cv };
   }
   ctx.drawImage(ui.mapBgCache.cv, P.x, P.y, P.w, P.h);
   if (art(bgName)) noteArt(bgName);
   const fk = artFade(bgName);   // SPEC-048 AC 3: the page picture came late — the plain page fades into it (a veil of the page colour that thins out)
   if (fk < 1) { ctx.globalAlpha = 1 - fk; ctx.fillStyle = THEMES[w].g1; ctx.fillRect(P.x, P.y, P.w, P.h); ctx.globalAlpha = 1; }
-  rr(P.x, P.y, P.w, P.h, (PHONE ? cpx(1) : 1) * LOOK.MENU_LOOK.map.pageR); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
+  rr(P.x, P.y, P.w, P.h, (px(1)) * LOOK.MENU_LOOK.map.pageR); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke();
 }
 // одна остановка (SPEC-050: рисует paintStop из ui/stop.js — та же, что в лобби онлайна): кружок с номером (закрытая — серая с 🔒), звёзды под ней, следующая
 // подпрыгивает, выбранная — в кольце; босс — крупнее, с плашкой «Босс» поверх кружка, пройденная — со штампом. Кнопка — неподвижный квадрат (прыгает только рисунок)
 function drawStop(q, info, t, won) {
-  const A = LOOK.MENU_LOOK.map, k = PHONE ? cpx(1) : 1;
+  const A = LOOK.MENU_LOOK.map, k = px(1);
   info.won = won;
   paintStop(q, info, { shape: "circle", k, lift: info.next ? Math.abs(Math.sin(t * A.bounceSpeed)) * cpx(A.bounce) : 0 });
   ui.buttons.push({ x: q.x, y: q.y, w: q.w, h: q.h, act: () => chooseStop(q.n), id: "stop:" + q.n, text: String(q.n) });
@@ -200,14 +199,11 @@ function toastRows(text, size, maxW) {
     if (!best || w < best.w) best = { r, w };
   }
   if (best.w <= maxW) return best.r;
-  const rows = [];                                                         // и в две не влезло — по словам, сколько нужно
-  let cur = "";
-  for (const wd of words) { const t2 = cur ? cur + " " + wd : wd; if (scaledW(t2) > maxW && cur) { rows.push(cur); cur = wd; } else cur = t2; }
-  return rows.concat(cur);
+  return wordRows(text, maxW, scaledW);                                    // и в две не влезло — по словам, сколько нужно
 }
 // SPEC-030: look — та же плашка другого вида (id, цвета, по центру страницы): «<мир> открыт!» после победы, открывшей мир
 function drawToast(text, MG, rects, th, ty, size, min, look = {}) {
-  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, k = PHONE ? cpx(1) : 1, P = MG.page, pad = 8 * k, maxW = P.w - 2 * pad;
+  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, k = px(1), P = MG.page, pad = 8 * k, maxW = P.w - 2 * pad;
   const id = look.id || "toast", bg = look.bg || A.toastBg, ink = look.ink || A.toastInk, pill = homePill(id, text, th, size, min);
   const one = fitLine(text, size, min, maxW - 2 * pill.pad);
   if (one.text === text) { mapPill(id, text, look.center ? P.x + (P.w - Math.min(pill.w, maxW)) / 2 : P.x + pad, ty, th, maxW, bg, ink, size, min); return; }
@@ -224,11 +220,11 @@ function drawToast(text, MG, rects, th, ty, size, min, look = {}) {
   ui.hudRects.push({ id, x, y, w, h: f.h, text: f.r.join(" "), textW: textW + 2 * padX, rows: f.r });
 }
 export function drawMap(t) {
-  const M = LOOK.MENU_LOOK, A = M.map, MG = mapGeom(), k = PHONE ? cpx(1) : 1, w = G.world, wp = worldProgress();
+  const M = LOOK.MENU_LOOK, A = M.map, MG = mapGeom(), k = px(1), w = G.world, wp = worldProgress();
   menuFrame();
   const minMain = PHONE ? minPx("main") : 13;
   // верхний ряд: ◀ Главная, шесть вкладок, монетки
-  fitButton(MG.X0, MG.Y0, MG.backW, MG.tabH, MG.backText, M.back, goBack, PHONE ? cpx(18) : 20, minMain).id = "back:home";
+  fitButton(MG.X0, MG.Y0, MG.backW, MG.tabH, MG.backText, M.back, goBack, PHONE ? cpx(18) : 20).id = "back:home";
   coinPlate(MG.X1 - MG.coinsW, MG.Y0 + 4 * k, MG.coinsW, MG.tabH - 8 * k);
   const tx0 = MG.X0 + MG.backW + MG.g, tw = (MG.X1 - MG.coinsW - MG.g - tx0 - (WORLDS.length - 1) * MG.g) / WORLDS.length, tabs = [];
   WORLDS.forEach((wd, i) => {
@@ -240,7 +236,7 @@ export function drawMap(t) {
       ctx.globalAlpha = 1;
       if (locked) drawArtFit(gift ? "ui_gift" : "padlock", x + tw / 2 + ic * 0.3, MG.Y0 + MG.tabH * 0.66, ic * 0.5);
       regButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], () => tapWorldTab(wd), "maptab:" + wd, ic);
-    } else addButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), PHONE ? fz(24, "main") : 30).id = "maptab:" + wd;
+    } else fitButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), PHONE ? fz(24, "main") : 30).id = "maptab:" + wd;
     if (sel) { rr(x - 3 * k, MG.Y0 - 3 * k, tw + 6 * k, MG.tabH + 6 * k, 20 * k); ctx.lineWidth = A.ringW * k; ctx.strokeStyle = A.ring; ctx.stroke(); }
     tabs.push({ world: wd, locked, reason: o.reason, selected: sel, x, y: MG.Y0, w: tw, h: MG.tabH });
   });
@@ -256,7 +252,7 @@ export function drawMap(t) {
   const stops = rects.map(q => {
     const info = { n: q.n, stars: wp.stars[q.n] || 0, locked: q.n > wp.unlocked, next: q.n === next, boss: q.boss, sel: q.n === sel, badge: null };
     drawStop(q, info, t, !!wp.won[q.n]);
-    return { ...info, x: q.x, y: q.y, w: q.w, h: q.h, area: stopArea(q, PHONE ? cpx(1) : 1) };
+    return { ...info, x: q.x, y: q.y, w: q.w, h: q.h, area: stopArea(q, px(1)) };
   });
   if (ui.toast) drawToast(ui.toast.text, MG, rects, th, ty, size, minMain);   // поверх остановок: двухстрочная заходит на верх страницы
   else if (ui.worldBanner) drawToast("🎉 " + L().worldOpened(ui.worldBanner.world), MG, rects, th, ty, size, minMain, { id: "world-opened", bg: A.openedBg, ink: A.openedInk, center: true });   // SPEC-030
@@ -266,48 +262,30 @@ export function drawMap(t) {
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
 export function drawLevelCard() {
   if (ui.tip) { drawTipCard(); return; }   // SPEC-042: the "New here!" card stands in its place
-  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, k = PHONE ? cpx(1) : 1, B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : 44, g = PHONE ? cpx(LOOK.PHONE_BTN_GAP) : 10;
-  const n = cardLevel, minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12, pad = A.cardPad * k;
-  const cw = Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), BH = PHONE ? B + 6 * k : A.cardBtn, sr = A.cardStar * k;
+  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minMain, minHint } = d, n = cardLevel, sr = A.cardStar * k;
   const title = `${L().worlds[G.world]} · ${L().level} ${n}`, type = L().types[levelType(G.world, n)];
   // SPEC-022: строка босса — только у мира с боссом (у бонусных миров босса нет — обычная строка типа)
   const boss = n >= levelsPerWorld() && !!L().bossLine[G.world], locked = n > worldProgress().unlocked;
   const line = boss ? L().bossLine[G.world] : L().typeLines[levelType(G.world, n)], stars = worldProgress().stars[n] || 0;
   // SPEC-041: слева картинка — вид сверху на карту этого уровня (level-preview.js), справа тип, строка и звёзды; под ними кнопки
   const pw = cw * (PHONE ? PV.phoneFrac : PV.deskFrac), ph = pw * H / W, tw = cw - 3 * pad - pw;
-  const f1 = fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - 3 * pad - B), f2 = fitLine(type, PHONE ? cpx(17) : 20, minMain, tw);
+  const f2 = fitLine(type, PHONE ? cpx(17) : 20, minMain, tw);
   const lb = noteRows(line, PHONE ? cpx(16) : 18, minHint, tw, PV.lines), lineH = lb.rows.length * lb.sz * 1.2;
   const textH = f2.sz * 1.2 + g + lineH + g + 2 * sr, bodyH = Math.max(ph + 2 * PV.frame, textH);
-  const ch = pad + B + g + bodyH + g + BH + pad, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2);
-  ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
-  if (!paperPanel(x, y, cw, ch, A.cardR * k)) { rr(x, y, cw, ch, A.cardR * k); fillStroke(M.card, M.cardLine); }   // SPEC-020: бумага тетради
-  ui.cardRect = { x, y, w: cw, h: ch };
-  fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, goBack, PHONE ? cpx(18) : 20, minMain).id = "card:close";
-  label(f1.text, x + pad, y + pad + B / 2, f1.sz, M.title, "left");
-  if (PHONE) noteText("main", f1.sz);
-  ui.hudRects.push({ id: "card:title", x: x + pad, y: y + pad + B / 2 - f1.sz * 0.6, w: f1.w, h: f1.sz * 1.2, text: f1.text });
-  const body = y + pad + B + g, tx = x + 2 * pad + pw + tw / 2;
+  const ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["card:close", "card:title"], goBack), tx = x + 2 * pad + pw + tw / 2;
   const pr = drawLevelPreview(G.world, n, x + pad, body + (bodyH - ph) / 2, pw, { boss, locked });
   ui.hudRects.push({ id: "card:preview", x: pr.x - PV.frame, y: pr.y - PV.frame, w: pr.w + 2 * PV.frame, h: pr.h + 2 * PV.frame });
   let yy = body + (bodyH - textH) / 2 + f2.sz * 0.6;
-  plainText(f2.text, tx, yy, f2.sz, M.type, "center");
-  if (PHONE) noteText("main", f2.sz);
-  ui.hudRects.push({ id: "card:type", x: tx - f2.w / 2, y: yy - f2.sz * 0.6, w: f2.w, h: f2.sz * 1.2, text: f2.text });
+  lineAt("card:type", f2, tx, yy, M.type, { plain: true });
   yy += f2.sz * 0.6 + g;
-  ctx.font = `800 ${lb.sz}px system-ui, "Segoe UI", sans-serif`;
-  yy += rowsAt("card:line", lb, tx, yy, M.lockedInk) + g;
-  ui.hudRects[ui.hudRects.length - 1].text = line;
+  yy += rowsAt("card:line", lb, tx, yy, M.lockedInk, 800, line) + g;
   if (PHONE) noteText("hint", lb.sz);
   for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(tx + (i - 1) * sr * 2.6, yy + sr, sr, i < stars);
-  const by = y + ch - pad - BH;
-  iconOnlyButton(x + pad, by, BH, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), PHONE ? cpx(20) : 24, minMain, "card:story");   // SPEC-027: значок 28_menu_icons
-  fitButton(x + pad + BH + g, by, BH, BH, "?", M.alt, openTip, PHONE ? cpx(22) : 26, minMain).id = "card:tip";   // SPEC-042 AC 11: what is new in this world
-  const px = x + pad + 2 * (BH + g), pw2 = cw - 2 * pad - 2 * (BH + g);
-  if (PHONE) fitButton(px, by, pw2, BH, "▶ " + L().play, M.play, () => playCard(1), cpx(22), minMain).id = "card:play";
-  else {
-    const bw = (pw2 - g) / 2;
-    fitButton(px, by, bw, BH, L().onePlayer, M.play, () => playCard(1), 24, 14).id = "card:1";
-    fitButton(px + bw + g, by, bw, BH, L().twoPlayers, M.alt, () => playCard(2), 24, 14).id = "card:2";
-  }
+  // the bottom row: 📖 (the world's chapter) · ? (what is new in this world, SPEC-042 AC 11) · Play (a computer: 1 or 2 players), the Play buttons share what the first two leave
+  const by = y + ch - pad - BH, sz = PHONE ? cpx(22) : 24, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
+  const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { size: sz, oneRow: true }).rows[0];
+  iconOnlyButton(story.x, by, story.w, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), sz, undefined, "card:story");   // SPEC-027: значок 28_menu_icons
+  fitButton(tip.x, by, tip.w, BH, "?", M.alt, openTip, sz).id = "card:tip";
+  plays.forEach(([id, text, color, players], i) => { fitButton(play[i].x, by, play[i].w, BH, text, color, () => playCard(players), sz).id = id; });
   ui.cardInfo = { world: G.world, n, title, type, line, stars, preview: { boss, locked } };
 }

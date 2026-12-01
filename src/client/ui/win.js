@@ -5,18 +5,18 @@ import { CFG, levelsPerWorld } from "../../core/config.js";
 import { bossFor } from "../../core/mood.js";
 import { L } from "../../i18n.js";
 import { art } from "../art.js";
-import { paperPanel, paperUI } from "./paper.js";
+import { drawCard, paperUI } from "./paper.js";
 import { lastReward, nextLevel, resumeGame, retryLevel, shopAfterLose, shopAfterWin, toHome, toMap } from "../flow.js";
 import { LOOK } from "../look.js";
 import { nameFor } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
-import { fitButton } from "./buttons.js";
-import { addButton, coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
-import { pButton, phoneFrame } from "./menu.js";
-import { clipRows, fitLine, fitText, fmtHearts, fmtTime, label, labelFit, lastFit, noteText, pDraw, pLabel, pRows, pWrap, titleRows } from "./text.js";
-import { cpx } from "./layout.js";
+import { btnMin, rowButtons } from "./btnlayout.js";
+import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
+import { phoneFrame } from "./menu.js";
+import { clipRows, fitLine, fitText, fmtHearts, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, pWrap, titleRows } from "./text.js";
+import { cpx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW as measuredW } from "./measure.js";
 
@@ -35,7 +35,7 @@ function drawBonusNote(cx, cy, maxW, h, css) {
   const notes = [];
   if (lastReward.bonusUnlocked) notes.push(["bonus-note", "🎁 " + L().bonusUnlocked]);
   if (ui.onlineResult && ui.onlineNote) notes.push(["online-note", "🔓 " + ui.onlineNote]);
-  const two = notes.length === 2, gap = PHONE ? cpx(3) : 3, padX = PHONE ? cpx(24) : 28, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
+  const two = notes.length === 2, gap = px(3), padX = PHONE ? cpx(24) : 28, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
   notes.forEach(([id, text], i) => {
     const nh = two ? h * LOOK.WIN_NOTES_TWO : h, nmax = maxW, ncx = cx;
     const ncy = !two ? cy : PHONE ? cy + h / 2 - nh / 2 - (1 - i) * (nh + gap) : cy - h / 2 + nh / 2 + i * (nh + gap);
@@ -96,25 +96,28 @@ function endActions(m) {
   }
   return [[L().again, M.shop, retryLevel], ["🎒 " + L().character, M.shop, shopAfterLose], map];
 }
+// what the win screen shows when there is no reward yet; its three ✔ / ✘ lines; the coins of a lost level [for hugs, from stars]
+const NO_REWARD = { stars: 1, coins: 0, nobodyOut: false, fast: false, target: 0, parts: [] };
+const winChecks = rw => [[true, L().victory], [rw.nobodyOut, L().nobodyOut], [rw.fast, L().fast(fmtTime(rw.target))]];
+const loseCoins = () => { const sc = lastReward ? lastReward.starCoins || 0 : 0; return [lastReward ? lastReward.coins - sc : 0, sc]; };
 // пауза (SPEC-017): Продолжить · Карта · Главная
 // SPEC-029: в тренировке — Продолжить · Ещё раз · Пропустить (обучение)
 const pauseActions = () => (G.tutorialGame ? [[L().resume, LOOK.MENU_LOOK.ok, resumeGame], ["🔁 " + L().again, LOOK.MENU_LOOK.back, restartTutorialGame], ["⏭ " + L().sceneSkip, LOOK.MENU_LOOK.back, tutorialSkip]]
   : [[L().resume, LOOK.MENU_LOOK.ok, resumeGame], ["🗺 " + L().map, LOOK.MENU_LOOK.back, toMap], ["🏠 " + L().home, LOOK.MENU_LOOK.back, toHome]]);
 // SPEC-017: пауза на телефоне — Продолжить · Карта · Главная (в тренировке — Продолжить · Ещё раз · Пропустить)
 export function pausePhone() {
-  const c = cpx;
-  const bw = c(170), bh = c(60), g = c(16), acts = pauseActions();
-  phoneFrame(paperUI() && !!art("menu_bg"));                            // SPEC-020: бумажный лист (без картинок — как раньше, без листа)
+  const c = cpx, f = phoneFrame(paperUI() && !!art("menu_bg"));         // SPEC-020: бумажный лист (без картинок — как раньше, без листа)
   pLabel(L().pause, UW / 2, UH / 2 - c(56), "title", 44, "#fff");
-  let bx = UW / 2 - (acts.length * bw + (acts.length - 1) * g) / 2;
-  for (const [txt, col, act] of acts) { pButton(bx, UH / 2, bw, bh, txt, col, act, 22); bx += bw + g; }
+  endRow(f.X0, f.X1 - f.X0, UH / 2, c(60), pauseActions().map(a => [...a, c(170)]), c(22));
 }
+// the buttons of an end card in one row inside the card's content box [x, x + w]: [label, colour, action, preferred width] each (btnlayout decides the rest); `up`: y is the bottom row's top
+const endRow = (x, w, y, h, acts, size, up = false) => rowButtons({ x, y, w }, acts.map(([text, color, act, pref]) => ({ text, color, act, pref })), { size: Math.max(size, btnMin()), h, up });
 // SPEC-009/017: победа и проигрыш на телефоне
 export function endPhone() {
   const c = cpx;
   // слева — заголовок и звёзды, справа — итоги и монетки, внизу — кнопки
   const onPaper = paperUI() && !!art("menu_bg"), { X0, X1, Y0, Y1, g } = phoneFrame(onPaper), lx = X0 + (X1 - X0) * 0.27, rx = X0 + (X1 - X0) * 0.72, colW = (X1 - X0) * 0.44;
-  const rw = lastReward || { stars: 1, coins: 0, nobodyOut: false, fast: false, target: 0 }, bh = c(56);
+  const rw = lastReward || NO_REWARD, bh = c(56);
   let acts;
   if (mode === "win") {
     // слева: заголовок, строка под ним, звёзды и за что они; справа — строки награды и итог (SPEC-009)
@@ -131,7 +134,7 @@ export function endPhone() {
     pDraw(sub, lx, sy, endInk("text", "#fff"));
     ui.hudRects.push({ id: "win:sub", x: lx - sub.w / 2, y: sy, w: sub.w, h: sub.h, text: sub.rows.join(" "), size: sub.sz });
     for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - c(56) + k * c(56), Y0 + c(LOOK.WIN_STARS.y), c(LOOK.WIN_STARS.r), k < rw.stars);
-    [[true, L().victory], [rw.nobodyOut, L().nobodyOut], [rw.fast, L().fast(fmtTime(rw.target))]].forEach(([okk, txt], i) => {
+    winChecks(rw).forEach(([okk, txt], i) => {
       pLabel((okk ? "✔ " : "✘ ") + txt, lx, Y0 + c(178) + i * c(26), "main", 15, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"), "center", colW);
     });
     drawRewardLines(rw, rx - colW / 2, Y0 + c(14), colW, c(28), c(17), cpx(LOOK.PHONE_TEXT.main), c(26), cpx(LOOK.PHONE_TEXT.title));
@@ -145,67 +148,56 @@ export function endPhone() {
     noteText("title", tb.sz);
     ui.hudRects.push({ id: "lose:title", x: lx - tb.w / 2, y: ty0, w: tb.w, h: tb.h, text: tb.rows.join(" "), size: tb.sz });
     pWrap(L().loseSub(fmtHearts(G.big.maxHp - G.big.hp), G.big.maxHp), lx, ty0 + tb.h + c(8), "main", 17, colW, 3, endInk("text", "#fff"), 900);
-    const sc = lastReward ? lastReward.starCoins || 0 : 0, hugCoins = lastReward ? lastReward.coins - sc : 0;
+    const [hugCoins, sc] = loseCoins();
     if (hugCoins > 0) { coinIcon(rx - c(70), Y0 + c(60), c(12)); pLabel(L().forHugs(hugCoins), rx - c(50), Y0 + c(60), "main", 18, endInk("gold", "#fde047"), "left", colW - c(30)); }
     if (sc > 0) pLabel("✨ " + L().starCoins(sc), rx, Y0 + c(90), "main", 16, endInk("gold", "#fde047"), "center", colW);
     acts = endActions("lose").map((a, i) => [...a, c([180, 150, 150][i])]);
   }
-  const total = acts.reduce((s, a) => s + a[3], 0) + g * 1.5 * (acts.length - 1);
-  let bx = UW / 2 - total / 2;
-  for (const [txt, col, act, w] of acts) { pButton(bx, Y1 - bh, w, bh, txt, col, act, 22); bx += w + g * 1.5; }
+  endRow(X0, X1 - X0, Y1 - bh, bh, acts, c(22), true);
 }
 
 // SPEC-020: на бумаге надписи итогов — чернилами (LOOK.PAPER.ink[key]), без картинок — светлые, как раньше (dark)
 const endInk = (key, dark) => (paperUI() && art("menu_bg") ? LOOK.PAPER.ink[key] : dark);
-// SPEC-020: бумажный лист под экраном паузы / победы / проигрыша на компьютере: box = [ширина, верх, высота] (UI px)
-function endPaper(box) {
-  if (paperUI()) paperPanel(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30);
-}
+// SPEC-020: бумажный лист под экраном паузы / победы / проигрыша на компьютере: box = [ширина, верх, высота] (UI px) → the card's content box
+const endPaper = box => drawCard(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30, true);
 // пауза, победа и проигрыш на компьютере
 export function pauseDesktop() {
-  endPaper(LOOK.PAPER.pauseBox);
+  const f = endPaper(LOOK.PAPER.pauseBox);
   label(L().pause, UW / 2, UH / 2 - 70, 56, "#fff");
-  pauseActions().forEach(([txt, col, act], i) => fitButton(UW / 2 - 320 + i * 220, UH / 2, 200, 66, txt, col, act, 24, 14));
+  endRow(f.x, f.w, UH / 2, 66, pauseActions().map(a => [...a, 200]), 24);
 }
 export function winDesktop() {
-  endPaper(LOOK.PAPER.winBox);
+  const f = endPaper(LOOK.PAPER.winBox);
   // SPEC-033 AC 12: строка под заголовком рисуется первой, заголовок не выше, чем оставляет зазор LOOK.WIN_GAP × её кегль
-  labelFit(winText(), UW / 2, 146, 22, LOOK.PAPER.winBox[0] - 60, endInk("text", "#fff"), "center", 14);
-  const sub = { id: "win:sub", x: UW / 2 - lastFit.w / 2, y: 146 - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, text: lastFit.text, size: lastFit.sz };
+  const sub = lineRect("win:sub", labelFit(winText(), UW / 2, 146, 22, LOOK.PAPER.winBox[0] - 60, endInk("text", "#fff"), "center", 14), UW / 2, 146);
   // SPEC-022: «Папа снова добрый!» — одна строка, мельчает до 30; не влезла и такой (длинный босс, широкий шрифт) — две строки над зазором
   const title = winTitle(), maxW = LOOK.PAPER.winBox[0] - 60;
   const T = LOOK.WIN_TITLE_DESK, tr = titleRows(title, T.size, T.min, maxW, 2);
   if (tr.rows.length === 1) {                      // one row: as big as the gap allows, down to T.min / the box width
-    labelFit(title, UW / 2, 92, Math.min(60, (sub.y - LOOK.WIN_GAP * sub.size - 92) / 0.6), maxW, "#ffcf33", "center", T.size);
-    ui.hudRects.push({ id: "win:title", x: UW / 2 - lastFit.w / 2, y: 92 - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, text: lastFit.text });
+    lineRect("win:title", labelFit(title, UW / 2, 92, Math.min(60, (sub.y - LOOK.WIN_GAP * sub.size - 92) / 0.6), maxW, "#ffcf33", "center", T.size), UW / 2, 92);
   } else {                                         // too long for one row even at T.size: two rows above the gap
     const lh = tr.sz * 1.2, top = sub.y - LOOK.WIN_GAP * sub.size - tr.rows.length * lh;
     tr.rows.forEach((r, i) => label(r, UW / 2, top + lh * (i + 0.5), tr.sz, "#ffcf33"));
     ui.hudRects.push({ id: "win:title", x: UW / 2 - tr.w / 2, y: top, w: tr.w, h: tr.rows.length * lh, text: title });
   }
-  ui.hudRects.push(sub);
-  const rw = lastReward || { stars: 1, coins: 0, nobodyOut: false, fast: false, target: 0, parts: [] };
+  const rw = lastReward || NO_REWARD;
   // слева — звёзды и за что они, справа — строки награды и итог (SPEC-009)
   const lx = UW / 2 - 190;
   for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - 80 + k * 80, 214, 32, k < rw.stars);
-  [[true, L().victory], [rw.nobodyOut, L().nobodyOut], [rw.fast, L().fast(fmtTime(rw.target))]].forEach(([okk, txt], i) => {
+  winChecks(rw).forEach(([okk, txt], i) => {
     labelFit((okk ? "✔ " : "✘ ") + txt, lx, 274 + i * 30, 18, 340, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"));
   });
   drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
   drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
   const acts = endActions("win");
-  const geo = acts.length === 1 ? [[UW / 2 - 170, 440, 340, 66, 24]] : acts.length === 3 ? [[UW / 2 - 360, 440, 260, 66, 24], [UW / 2 - 85, 440, 200, 66, 22], [UW / 2 + 130, 440, 200, 66, 22]]
-    : [[UW / 2 - 240, 440, 260, 66, 24], [UW / 2 + 40, 440, 200, 66, 22]];
-  acts.forEach(([txt, col, act], i) => { const [x, y, w, h, sz] = geo[i]; addButton(x, y, w, h, txt, col, act, sz); });
+  endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]), 24);
 }
 export function loseDesktop() {
-  endPaper(LOOK.PAPER.loseBox);
-  labelFit(loseTitle(), UW / 2, UH / 2 - 100, LOOK.LOSE_TITLE_DESK.size, LOOK.PAPER.loseBox[0] - LOOK.LOSE_TITLE_DESK.pad, "#fca5a5", "center", LOOK.LOSE_TITLE_DESK.min);   // SPEC-035: the title shrinks to the paper's width
-  ui.hudRects.push({ id: "lose:title", x: UW / 2 - lastFit.w / 2, y: UH / 2 - 100 - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, text: lastFit.text, size: lastFit.sz });
+  const f = endPaper(LOOK.PAPER.loseBox);
+  lineRect("lose:title", labelFit(loseTitle(), UW / 2, UH / 2 - 100, LOOK.LOSE_TITLE_DESK.size, LOOK.PAPER.loseBox[0] - LOOK.LOSE_TITLE_DESK.pad, "#fca5a5", "center", LOOK.LOSE_TITLE_DESK.min), UW / 2, UH / 2 - 100);   // SPEC-035: the title shrinks to the paper's width
   label(L().loseSub(fmtHearts(G.big.maxHp - G.big.hp), G.big.maxHp), UW / 2, UH / 2 - 35, 24, endInk("text", "#fff"));
-  const sc = lastReward ? lastReward.starCoins || 0 : 0, hugCoins = lastReward ? lastReward.coins - sc : 0;
+  const [hugCoins, sc] = loseCoins();
   if (hugCoins > 0) { coinIcon(UW / 2 - 70, UH / 2 - 2, 13); label(L().forHugs(hugCoins), UW / 2 - 50, UH / 2 - 2, 20, endInk("gold", "#fde047"), "left"); }
   if (sc > 0) label("✨ " + L().starCoins(sc), UW / 2, UH / 2 + (hugCoins > 0 ? 22 : 0), 16, endInk("gold", "#fde047"));
-  const geo = [[UW / 2 - 360, UH / 2 + 40, 240, 66], [UW / 2 - 100, UH / 2 + 40, 200, 66], [UW / 2 + 120, UH / 2 + 40, 240, 66]];
-  endActions("lose").forEach(([txt, col, act], i) => { const [x, y, w, h] = geo[i]; addButton(x, y, w, h, txt, col, act, 22); });
+  endRow(f.x, f.w, UH / 2 + 40, 66, endActions("lose").map((a, i) => [...a, i === 1 ? 200 : 240]), 22);
 }
