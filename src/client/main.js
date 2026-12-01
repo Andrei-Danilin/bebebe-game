@@ -147,7 +147,7 @@ function tick(now) {
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();
-  onlineTick();                             // SPEC-013: the Room says play → the view game of its level; the level over → back (online/play.js)
+  onlineTick(dt);                           // SPEC-013: the Room says play → the view game of its level; the level over → back (online/play.js)
   syncStock();                              // SPEC-012: the local stock follows the saves (shop, tests)
   if (!inWardrobe() && endTryOn()) redress();   // SPEC-009/017: ушли из вкладки «Гардероб» (друзья — её часть) — примерка кончилась
   pauseForWall();                           // SPEC-038 AC 2: the phone turned upright — the sticks go, a level pauses (turned back: the pause menu, no auto-resume)

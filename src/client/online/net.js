@@ -14,7 +14,7 @@ import { makeDelayLine } from "./delay.js";
 import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
 
-const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts (the last one repeats until REJOIN_TIME has run out)
+const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts, each lengthened by up to CFG.ONLINE.RECONNECT_JITTER (the last one repeats until REJOIN_TIME has run out)
 const PING_EVERY = 4;                          // s between pings of the badge
 
 /**
@@ -29,7 +29,7 @@ export const net = {
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
-  awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
+  awaitLobby: 0   // a result came: the round it ended (rounds count from 1, 0 = none) — until the Room leaves "play" of that round (it says "lobby" right after the result), its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
 // SPEC-046 AC 11: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
@@ -45,6 +45,9 @@ export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null)
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
 let welcomed = false;   // this connection got its welcome (the hello was accepted)
+let quiet = 0;          // SPEC-068 AC 6: s since the last message of the Room (watchSilence adds the frame times)
+let silences = 0;       // SPEC-068: sockets in a row that watchSilence closed; the count (and the backoff step it keeps) is let go once a socket has lived LIVE_STABLE silence limits (`steady`, s)
+let steady = 0;
 let healthTimer = 0;    // SPEC-060 AC 8: the retry of GET /health while the screen says "the server is updating"
 let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
@@ -170,7 +173,7 @@ function tellRoomState(prev, m) {
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; if (!silences) { net.attempts = 0; droppedAt = 0; } afterWelcome(); break;
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
@@ -213,21 +216,41 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
+    quiet = 0; steady = 0;
     send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
-  sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
+  sock.onmessage = e => { quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
   sock.onerror = () => { /* onclose follows */ };
-  sock.onclose = () => { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); };
+  sock.onclose = () => lose(sock);
+}
+// the socket is gone (it closed, or it went silent): reconnect with the token
+function lose(sock) { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); }
+// SPEC-068 AC 6: a phone that changes network keeps a socket that never closes: in a level the Room's snapshots are the heartbeat, in the lobby its pongs (a ping every PING_EVERY s).
+// Called every frame with its time (a hidden tab adds none, so coming back is not silence); the limit passed, the socket is closed from here and goes the normal way of a drop.
+// A Room that welcomes and then says nothing must not be knocked at for ever: a silence close keeps the backoff growing (welcome does not reset it), LIVE_TRIES of them in a row end the session
+// ("unreachable"), and only a socket that has lived LIVE_STABLE limits clears the count
+export function watchSilence(dt, inLevel) {
+  if (!ws || ws.readyState !== 1) return;
+  quiet += dt;
+  const limit = inLevel ? CFG.ONLINE.LIVE_MS : CFG.ONLINE.LIVE_PINGS * PING_EVERY * 1000;
+  if (quiet * 1000 > limit) {
+    const sock = ws;
+    silences++;
+    try { sock.close(); } catch (e) { /* closed */ }
+    lose(sock);
+  } else if (silences && welcomed && (steady += dt) * 1000 >= CFG.ONLINE.LIVE_STABLE * limit) {
+    silences = 0; net.attempts = 0; droppedAt = 0;
+  }
 }
 // the socket closed without our asking: never connected → the server is unreachable (or told us why just before: net.error); had a session → reconnect with the token
 function closed() {
   if (intent !== "open" || net.error || net.removed) return;
-  if (!token || !welcomed && net.status === "connecting") { fail("unreachable"); return; }
+  if (!token || !welcomed && net.status === "connecting" || silences >= CFG.ONLINE.LIVE_TRIES) { fail("unreachable"); return; }
   if (!droppedAt) droppedAt = Date.now();
   if (Date.now() - droppedAt > CFG.ONLINE.REJOIN_TIME * 1000) { fail("unreachable"); return; }   // the Room has given our slot away by now
   net.status = "reconnecting";
-  const wait = BACKOFF[Math.min(net.attempts, BACKOFF.length - 1)];
+  const wait = BACKOFF[Math.min(net.attempts, BACKOFF.length - 1)] * (1 + vrand() * CFG.ONLINE.RECONNECT_JITTER);   // (jitter: many clients cut at once do not knock at once)
   net.attempts++;
   retryTimer = setTimeout(() => { if (intent === "open" && token) { net.status = "reconnecting"; open(net.code); } }, wait * 1000);
 }
@@ -237,11 +260,11 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false, resync: false });
+  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
   gen++;
   try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
-  token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false;
+  token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false; silences = 0; steady = 0;
 }
 // a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once
 export function rejectLocal(code) { fresh(); net.status = "connecting"; fail(code); }

@@ -66,3 +66,29 @@ test("on the Room: two levels, kisses spent in the first — the second starts w
   assert.deepEqual([again.littles[0].ks, again.littles[1].ks, again.littles[1].kt], [1, 3, 1], "the second level starts with what is left");
   a.c.close(); b.c.close();
 });
+
+// SPEC-068 AC 7: a phone that drops for a moment just as the owner presses Start — the kid's Little One is a bot's in that game, but it carries his stock (makeGame), so when he is back he has it,
+// and what is left of it goes back to his slot at the end, not zeros
+test("away at Start, back at once: stock present and kept after the level", async () => {
+  const ip = "10.9.0.2", code = await newRoom(server, ip);
+  const a = await join(server, code, { ip });
+  a.c.send({ type: "setGear", glove: "none", gloveCharges: 0, kisses: 2, kits: 0 });
+  const b = await join(server, code, { ip });
+  b.c.send({ type: "setGear", glove: "mittens", gloveCharges: 3, kisses: 3, kits: 1 });
+  await sleep(300);   // (the Room has the gear: the lobby is written)
+  b.c.close();
+  await until(a.c, "roomState", m => m.slots[1].connected === false);
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  const back = await join(server, code, { ip, hello: { token: b.welcome.token } });
+  assert.equal(back.welcome.slot, 1, "the same kid, the same slot");
+  const s = await until(back.c, "snapshot", m => m.littles[1].k === 1);
+  assert.deepEqual([s.littles[1].ks, s.littles[1].kt], [3, 1], "his kisses and kit are there");
+  a.c.send(JSON.stringify({ type: "_win", hugs: [0, 0], stars: [0, 0] }));
+  await a.c.recv("result");
+  await until(a.c, "roomState", m => m.phase === "lobby");
+  a.c.send({ type: "start" });
+  const again = await until(a.c, "snapshot", m => m.tick < 10);
+  assert.deepEqual([again.littles[0].ks, again.littles[1].ks, again.littles[1].kt], [2, 3, 1], "the next level starts with what is left, not with zeros");
+  a.c.close(); back.c.close();
+});

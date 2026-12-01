@@ -13,7 +13,7 @@ test("wrangler.toml declares no TEST_ var and no DEV: the hooks and the dev mode
   assert.match(readFileSync(path.join(ONLINE, "package.json"), "utf8"), /"dev": "wrangler dev --local --port 8787 --var DEV:1"/);
 });
 
-test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, the TEST_ timings and TEST_MSG_RATE are ignored", async () => {
+test("without TEST_HOOKS: _win, _calm, _star, _rewind and _failSettle are unknown types, ?_ip does not split the limiter, ?_codes picks nothing, the TEST_ timings and TEST_MSG_RATE are ignored", async () => {
   const server = await startServer({ vars: { TEST_HOOKS: "0", IP_SALT: "a-real-secret", TEST_REJOIN_TIME: "1", TEST_SPEED: "50", TEST_MSG_RATE: "100000" } });
   try {
     // ?_ip is ignored: six rooms from "different" fake addresses are one address and the sixth is over the limit (5 a minute)
@@ -28,7 +28,7 @@ test("without TEST_HOOKS: _win and _calm are unknown types, ?_ip does not split 
     const a = await join(server, codes[1], { hello: { ownerKey: keys[1] } });
     a.c.send({ type: "start" });
     await a.c.recv("roomState");
-    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}']) {
+    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_failSettle"}', '{"type":"_rewind"}']) {
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }
