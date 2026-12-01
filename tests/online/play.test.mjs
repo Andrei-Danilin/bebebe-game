@@ -3,7 +3,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { HELLO, INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
+import { HELLO, INPUT, connect, drain, join, logged, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 let server, idle;
 before(async () => { [server, idle] = await Promise.all([startServer(), startServer({ vars: { TEST_PLAY_IDLE_TTL: "3", TEST_PLAY_MAX: "9" } })]); }, { timeout: 120_000 });
@@ -214,8 +214,8 @@ test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth,
   assert.ok(snaps.every(s => s.q[0] >= 0 && s.q[0] <= 30));
   a.c.send({ type: "_win", hugs: [1, 0], stars: [0, 0] });
   await a.c.recv("result");
-  await sleep(200);
-  const m = /"ev":"level_end"[^\n]*"starved_steps":(\d+)/.exec(server.logs().split("\n").filter(l => l.includes('"level_end"')).at(-1) ?? "");
+  const out = await logged(server, /"ev":"level_end"[^\n]*"starved_steps":\d+/);
+  const m = /"ev":"level_end"[^\n]*"starved_steps":(\d+)/.exec(out.split("\n").filter(l => l.includes('"level_end"')).at(-1) ?? "");
   assert.ok(m && Number(m[1]) >= starved, `the level_end line counts the starved steps (${m && m[1]})`);
   a.c.close(); b.c.close();
 });
@@ -332,7 +332,7 @@ test("a throw while the map is moved on after a win still gives the result to th
   assert.equal((await a.c.recv("result")).type, "result", "the kid who stayed gets his result");
   const back = await join(server, code, { ip: who, hello: { token } });
   assert.equal((await back.c.recv("result")).late, true, "the kid who was away gets his result when he is back");
-  assert.match(server.logs(), /"ev":"settle_failed"/, "the failure is logged");
+  assert.match(await logged(server, /"ev":"settle_failed"/), /"ev":"settle_failed"/, "the failure is logged");
   a.c.close(); back.c.close();
 });
 
@@ -362,7 +362,7 @@ test("a level with idle humans ends after PLAY_IDLE_TTL: their identical inputs 
   assert.ok(took >= 2.5 && took < 6, `ended after ${took.toFixed(1)} s (PLAY_IDLE_TTL 3 s)`);
   assert.equal(lobby.round, 1);
   assert.deepEqual(resultsOf(kids), [], "an idle level has no results");
-  assert.match(idle.logs(), /"ev":"play_timeout","cap":0/);
+  assert.match(await logged(idle, /"ev":"play_timeout","cap":0/), /"ev":"play_timeout","cap":0/);
   kids.forEach(k => k.c.close());
 });
 
@@ -375,7 +375,7 @@ test("a level ends at PLAY_MAX: humans who keep changing their input are cut off
   assert.ok(took >= 8.5 && took < 12, `ended after ${took.toFixed(1)} s (PLAY_MAX 9 s)`);
   assert.equal(lobby.round, 1);
   assert.deepEqual(resultsOf(kids), []);
-  assert.match(idle.logs(), /"ev":"play_timeout","cap":1/);
+  assert.match(await logged(idle, /"ev":"play_timeout","cap":1/), /"ev":"play_timeout","cap":1/);
   kids[0].c.close();
 });
 
@@ -416,7 +416,7 @@ test("a level goes on and ends when storage and setAlarm throw: the results are 
   assert.deepEqual([ra.slot, rb.slot], [0, 1], "both kids get their results");
   const lobby = await until(a, "roomState", m => m.phase === "lobby");
   assert.equal(lobby.phase, "lobby");
-  assert.equal(server.logs().match(/"ev":"room_degraded"/g)?.length >= 1, true, "logged once as a number");
+  assert.match(await logged(server, /"ev":"room_degraded"/), /"ev":"room_degraded"/, "the refusal is logged (once per Room, as a number)");
   kids.forEach(k => k.c.close());
 });
 

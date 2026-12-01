@@ -196,7 +196,27 @@ test("TokenBucket: after a stall's burst the steady 30 inputs a second are ok ag
   assert.ok(!burst.includes("flood"), "and is not a flood");
   const live = Array.from({ length: 30 }, (_, i) => b.take(at + (i + 1) * (1000 / 30)));
   assert.equal(live.filter(r => r !== "ok").length, 0, "the next second of live inputs is all ok: no debt is carried as a negative balance");
-  assert.ok(b.tokens >= 0 && b.debt === 0, `tokens ${b.tokens.toFixed(1)}, debt ${b.debt}`);
+  assert.ok(b.tokens >= 0 && b.debt < 5 * 30 - o.INPUT_BURST, `tokens ${b.tokens.toFixed(1)}, debt ${b.debt}`);
+  const later = Array.from({ length: 10 * 30 }, (_, i) => b.take(at + 1000 + i * (1000 / 30)));
+  assert.equal(later.filter(r => r !== "ok").length, 0, "and the debt left over is forgiven within ten more seconds of live inputs");
+  assert.equal(b.debt, 0);
+});
+
+// SPEC-072 fix check: the debt drains slower than the bucket refills, so a script that stays above the rate (not only above twice the rate) is closed in bounded time; an honest steady rate never is
+test("TokenBucket: a steady sender at 1.5 x the rate is closed within 30 s, one at the rate never is (600 s)", () => {
+  const o = CFG.ONLINE, sim = (rate, burst, mult, seconds) => {
+    const b = new TokenBucket(rate, burst), gap = 1000 / (rate * mult);
+    for (let t = 0; t <= seconds * 1000; t += gap) { if (b.take(1000 + t) === "flood") return t / 1000; }
+    return null;
+  };
+  for (const [name, rate, burst] of [["other", o.MSG_RATE, o.MSG_BURST], ["input", o.INPUT_RATE, o.INPUT_BURST]]) {
+    const at = sim(rate, burst, 1.5, 600);
+    assert.ok(at !== null && at <= 30, `${name} at 1.5x closed after ${at} s`);
+    const slow = sim(rate, burst, 1.2, 600);
+    assert.ok(slow !== null && slow <= 150, `${name} at 1.2x closed after ${slow} s`);
+    assert.equal(sim(rate, burst, 1.0, 600), null, `${name} at 1.0x never closes`);
+    assert.equal(sim(rate, burst, 0.75, 600), null, `${name} at 0.75x never closes`);
+  }
 });
 
 // SPEC-072 review: the wire rule of the input bucket — the text of the client's input, in the key order it writes it, spends the input bucket; spacing does not matter; a message that is not an input does not

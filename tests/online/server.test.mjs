@@ -398,7 +398,7 @@ async function failingObjects(server) {
   }
   const fine = await fetch(`${server.http}/rooms?_ip=${ip(111)}`, { method: "POST", headers: origin, body });
   assert.equal(fine.status, 200, "and the same address makes a room when nothing fails");
-  assert.match(server.logs(), /"ev":"do_error"/);
+  assert.match(await logged(server, /"ev":"do_error"/), /"ev":"do_error"/);
 }
 
 // SPEC-072 review: a Room that gets no alarm after its lobby was stored would live for ever with no way to end: it is not made
@@ -432,6 +432,7 @@ test("40 lobby changes in 8 seconds make at most three Room writes (the write ga
     const first = writes() - before;
     assert.ok(first <= 1, `${first} writes in the 8 seconds of changes (the join wrote a moment before: the window is still open, the alarm writes at its end)`);
     await sleep(CFG.ONLINE.LOBBY_WRITE_MS - 8000 + 1500);   // (the window ends: the alarm writes the last choices)
+    for (const end = Date.now() + 3000; writes() - before < 1 && Date.now() < end; ) await sleep(50);   // (wrangler's output arrives a little late)
     const all = writes() - before;
     assert.ok(all >= 1 && all <= 3, `${all} writes in all (the alarm wrote the last choices)`);
     assert.ok(a.c.inbox.filter(m => m.type === "roomState").length >= 30, "and every change was told to the room at once");

@@ -17,7 +17,7 @@ import { Stats } from "./stats.js";
 export { Limiter, Room, Stats };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
-const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more is refused unread, and never more than MAX_BODY + 1 bytes are read (SPEC-072 AC 10)
+const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more is refused unread, and reading stops at the first chunk past MAX_BODY bytes (SPEC-072 AC 10)
 const DEV_SALT = "bebebe-dev-salt";   // deployed environments have the real one as the IP_SALT secret (SPEC-014: put by hand per environment, `wrangler secret put IP_SALT --env <name>`); the hash is only a daily-rotating bucket name
 // outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
 const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
@@ -72,7 +72,7 @@ const noteRejected = (env, ctx) => noteCount(env, ctx, "rejectedJoins");
 
 // the POST body ({ "entitlement": "free" | "full", "share": 0…100, "compat": 1…9999 }): the creator's entitlement (anything else, or no body, is undefined), his saved share of the level's coins for
 // friends (SPEC-046 AC 4: validated as setShare is; a missing or wrong one is the default) and the version of the shared online game he runs (SPEC-060: missing or malformed = 0, an old client).
-// SPEC-072 AC 10: at most MAX_BODY + 1 bytes are read; → null when there are more
+// SPEC-072 AC 10: reading stops at the first chunk past MAX_BODY bytes; → null when there are more
 async function readBody(request) {
   const reader = request.body?.getReader(), chunks = [];
   let n = 0;
@@ -109,7 +109,7 @@ async function createRoom(env, url, key, share = CFG.ONLINE.SHARE_DEFAULT) {
 
 // POST /rooms after the Origin and the salt: the body, the version, the Full game, then the Durable Objects
 async function postRooms(request, url, env, ctx, headers) {
-  const length = request.headers.get("Content-Length");   // (a request with no length is read, up to MAX_BODY + 1 bytes: a proxy may drop the header)
+  const length = request.headers.get("Content-Length");   // (a request with no length is read, until the first chunk past MAX_BODY bytes: a proxy may drop the header)
   if (length !== null && !(/^\d{1,3}$/.test(length) && Number(length) <= MAX_BODY)) return json({ error: "tooBig" }, 413, headers);   // nothing is read of a body that says it is big
   const body = await readBody(request);
   if (body === null) return json({ error: "tooBig" }, 413, headers);

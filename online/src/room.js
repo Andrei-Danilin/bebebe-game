@@ -12,7 +12,7 @@
 //            (lobby only), the end of a level nobody plays (SPEC-072: PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start), the next renewal of
 //            the room's lease at its creator's Limiter (LEASE_RENEW_S; the time is kept in memory, so a restarted Room renews at once) and the lobby write the gate has held back; the Room then frees the slot,
 //            ends the level, writes or closes (storage deleted, the lease released, the code is free again).
-//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler (store()): it is logged once (room_degraded) and the Room
+//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler (store(); alarm() is the one exception: it throws when its re-plan is refused, so the platform runs the alarm again): it is logged once (room_degraded) and the Room
 //            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change that was written at once are refused, with `busy`.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
@@ -84,7 +84,7 @@ export class Room extends DurableObject {
   }
 
   // ---------- storage, alarms ----------
-  // every write and alarm of this Room goes through here (SPEC-072 AC 13): one the platform refuses is logged once (room_degraded) and never throws out of a handler → true when it went through. A test server
+  // every write and alarm of this Room goes through here (SPEC-072 AC 13): one the platform refuses is logged once (room_degraded) and never throws out of a handler (except alarm(), which throws so the platform retries a refused re-plan) → true when it went through. A test server
   // counts them (`ev`: write_room | alarm_room) and can refuse them (`TEST_STORAGE_FAIL`, `_storageFail`)
   async store(ev, op) {
     try {

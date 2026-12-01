@@ -48,16 +48,16 @@ export class SlidingLimit {
   }
 }
 // SPEC-072 AC 5: a token bucket per kind of message of one socket — `rate` messages a second refill it, `burst` is how many it holds. take() → "ok" (a token was there), "ignore" (the bucket
-// is empty: the message is dropped and counted as a debt, which drains at `rate` too, so a stall's ignored tail is forgiven as fast as it came) or "flood" (the debt has reached `factor` × the burst:
-// the socket is closed). A stalled link's buffered inputs fit the burst; a script does not.
+// is empty: the message is dropped and counted as a debt, which drains at rate / factor² a second, much slower than the bucket refills, so that a sender above ~(1 + 1/factor²) × the rate keeps
+// gaining debt and is closed) or "flood" (the debt has reached `factor` × the burst: the socket is closed). A stalled link's buffered inputs fit the burst and its short debt is forgiven in seconds; a script does not.
 export class TokenBucket {
   /** @param {number} rate @param {number} burst @param {number} [factor] */
-  constructor(rate, burst, factor = CFG.ONLINE.FLOOD_FACTOR) { this.rate = rate; this.burst = burst; this.limit = factor * burst; this.tokens = burst; this.debt = 0; this.at = null; }
+  constructor(rate, burst, factor = CFG.ONLINE.FLOOD_FACTOR) { this.rate = rate; this.burst = burst; this.limit = factor * burst; this.tokens = burst; this.debt = 0; this.drain = 1 / (factor * factor); this.at = null; }
   take(now = Date.now()) {
     if (this.at !== null) {
       const refill = (now - this.at) / 1000 * this.rate;
       this.tokens = Math.min(this.burst, this.tokens + refill);
-      this.debt = Math.max(0, this.debt - refill);
+      this.debt = Math.max(0, this.debt - refill * this.drain);
     }
     this.at = now;
     if (this.tokens >= 1) { this.tokens -= 1; return "ok"; }
