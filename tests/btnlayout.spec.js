@@ -64,6 +64,17 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
     for (const p of squeezed.r.rows.flat()) { expect(p.x).toBeGreaterThanOrEqual(-0.01); expect(p.x + p.w).toBeLessThanOrEqual(40.01); }
   });
 
+  test("an icon-only button never shrinks below the touch size (the real measure: a bare glyph is narrower than that)", async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const b = window.__bb, floor = b.phone ? b.CFG.PHONE_BTN_MIN / b.uiSize.scale : b.CFG.BTN.minIcon, gap = b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1);
+      const items = [{ text: "🎒 Character", icon: "🎒" }, { text: "🗺 Map", icon: "🗺" }, { text: "? Help", icon: "?" }];
+      const roomy = b.layoutRow(0, 3 * floor + 2 * gap + 1, items, { size: 24, min: 12, oneRow: true });
+      return { floor, widths: roomy.rows.flat().map(p => p.w), iconOnly: roomy.rows.flat().map(p => p.iconOnly) };
+    });
+    expect(r.iconOnly).toEqual([true, true, true]);
+    for (const w of r.widths) expect(w, "a finger fits").toBeGreaterThanOrEqual(r.floor - 0.01);
+  });
+
   test("an item with no text is a spacer (no padding, only its min / pref / rest); a toggle's other label (alt) sets the width; an icon-only button forgets both alt and two", async ({ page }) => {
     const spacer = await lay(page, 0, 500, [{ text: "Leave", pref: 100 }, { rest: true }, { text: "Start", pref: 100 }], { size: 20 });
     expect(spacer.r.rows[0].map(p => p.w), "the spacer takes what is left").toEqual([100, 500 - 200 - 2 * spacer.gap, 100]);

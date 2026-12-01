@@ -52,6 +52,7 @@ function auditAll([langs, current]) {
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
+    ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
     ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
     ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])
   ];
@@ -88,13 +89,15 @@ function auditAll([langs, current]) {
     list.forEach((p, i) => list.slice(i + 1).forEach(q => { if (ov(p, q)) fail(p.id + " + " + q.id, "overlap"); }));
   }
   if (current) { b.drawNow(); b.drawNow(); check(current.name, b.lang, current); return out; }
+  b.CFG.TEXT_TEST_SCALE = 1.15;   // the margin every fit test keeps: a text that only just fits with these fonts is a red on CI's and the iPhone's wider ones (CLAUDE.md, test gotchas)
   for (const lang of langs) {
     b.setLang(lang);
     for (const [name, go, opt = {}] of SCREENS) {
-      try { b.setOnlineNext(false); go(); b.drawNow(); b.drawNow(); b.drawNow(); } catch (e) { out.fails.push(`${name} | ${lang} | - | could not be drawn: ${e.message}`); continue; }
+      try { if (b.tutorial) b.tutorialSkip(); b.setOnlineNext(false); go(); b.drawNow(); b.drawNow(); b.drawNow(); } catch (e) { out.fails.push(`${name} | ${lang} | - | could not be drawn: ${e.message}`); continue; }
       check(name, lang, opt);
     }
   }
+  b.CFG.TEXT_TEST_SCALE = 1;
   b.setOnlineNext(false); b.setProgress(null); b.setLang("en"); b.resetMenus(); b.mode = "home";
   return out;
 }

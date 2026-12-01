@@ -284,8 +284,8 @@ export function drawLevelCard() {
   // the bottom row: 📖 (the world's chapter) · ? (what is new in this world, SPEC-042 AC 11) · Play (a computer: 1 or 2 players), the Play buttons share what the first two leave
   const by = y + ch - pad - BH, sz = PHONE ? cpx(22) : 24, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
   const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { size: sz, oneRow: true }).rows[0];
-  iconOnlyButton(story.x, by, BH, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), sz, undefined, "card:story");   // SPEC-027: значок 28_menu_icons
-  fitButton(tip.x, by, BH, BH, "?", M.alt, openTip, sz).id = "card:tip";
+  iconOnlyButton(story.x, by, story.w, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), sz, undefined, "card:story");   // SPEC-027: значок 28_menu_icons
+  fitButton(tip.x, by, tip.w, BH, "?", M.alt, openTip, sz).id = "card:tip";
   plays.forEach(([id, text, color, players], i) => { fitButton(play[i].x, by, play[i].w, BH, text, color, () => playCard(players), sz).id = id; });
   ui.cardInfo = { world: G.world, n, title, type, line, stars, preview: { boss, locked } };
 }

@@ -13,15 +13,15 @@
   [
    ["audio.spec.js"],
    ["csp.spec.js"],
+   ["fixedstep.spec.js"],
    ["modules.spec.js"],
    ["phone.spec.js"],
    ["saves.spec.js"],
-   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["art.spec.js"],
    ["back.spec.js"],
+   ["music.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -67,11 +67,9 @@
    ["storyfit.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
-   ["input-surfaces.spec.js"],
+   ["art.spec.js"],
+   ["levels.spec.js"],
    ["music-resilience.spec.js"],
-   ["music.spec.js"],
-   ["noflash.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Leave is on the card: it leaves the room and goes home"],
@@ -120,20 +118,23 @@
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in en: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in es: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in pt: the owner's two steps (640)"],
-   ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"]
-  ],
-  [
-   ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["levels.spec.js"],
-   ["rain.spec.js"],
-   ["story.spec.js"],
+   ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"],
    ["worlditems.spec.js"]
   ],
   [
    ["bosses.spec.js"],
+   ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
+   ["noflash.spec.js"],
+   ["rain.spec.js"],
+   ["site.spec.js"],
+   ["story.spec.js"],
+   ["wardrobe.spec.js"]
+  ],
+  [
+   ["invariants.spec.js"],
    ["move.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
@@ -185,8 +186,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
    ["pwa.spec.js"],
    ["sw-hardening.spec.js"],
-   ["switches.spec.js"],
-   ["wardrobe.spec.js"]
+   ["switches.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
@@ -241,7 +241,7 @@
   [
    ["audio-offline.spec.js"],
    ["gameplay.spec.js"],
-   ["invariants.spec.js"],
+   ["input-surfaces.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
    ["menus.spec.js","every price button of Items and Upgrades fits in every language, also with wider fonts (desktop)"],
@@ -277,7 +277,7 @@
    ["menus.spec.js","the shop holds the wardrobe"],
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
-   ["site.spec.js"]
+   ["tooling.spec.js"]
   ]
  ]
 }

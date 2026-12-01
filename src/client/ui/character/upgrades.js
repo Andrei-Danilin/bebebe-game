@@ -10,7 +10,7 @@ import { LOOK } from "../../look.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { fitButton } from "../btnlayout.js";
+import { btnMin, fitButton } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
 import { drawArtFit, emojiAt, fillT } from "../artdraw.js";
 import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
@@ -132,7 +132,7 @@ export function upgradeCardsDesktop() {
     rowsAt("upg-name:" + cd.k, noteRows(cd.name, D.nameSz, 12, tw, 1), cx, y0 + D.nameY, OUT, 900);
     upgDots(cd, cx, y0 + D.dotsY, D.dotR);
     rowsAt("upg-effect:" + cd.k, noteRows(cd.effect, D.effSz, 11, tw, D.effLines), cx, y0 + D.effY, "#475569");
-    upgButton(cd, cx - bw / 2, y0 + D.btnY, bw, D.btnH, 19, 12);
+    upgButton(cd, cx - bw / 2, y0 + D.btnY, bw, D.btnH, 19, btnMin());
     if (cd.lv < cd.top && progress.coins < cd.price) rowsAt("upg-no:" + cd.k, noteRows(L().notEnough, 13, 10, tw, 1), cx, y0 + D.noY, "#ef4444", 700);
   });
   rowsAt("upg-note", noteRows(L().upgNote, D.noteSz, 11, 850, 2), UW / 2, D.noteY, "#475569", 800);

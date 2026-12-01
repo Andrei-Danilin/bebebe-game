@@ -5,7 +5,7 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { art9Visible, drawArt9, drawArtFit } from "./artdraw.js";
 import { addButton, regButton } from "./draw.js";
-import { btnGap, hudFont, minPx, px } from "./layout.js";
+import { btnGap, cpx, hudFont, minPx, px } from "./layout.js";
 import { paperUI } from "./paper.js";
 import { fitLine, label, noteText, plainText, scaledW } from "./text.js";
 
@@ -13,6 +13,8 @@ import { fitLine, label, noteText, plainText, scaledW } from "./text.js";
 export const btnPad = () => px(LOOK.BTN.padX);
 /** the smallest label size of a button, UI px */
 export const btnMin = () => (PHONE ? minPx("main") : LOOK.BTN.minDesk);
+/** the narrowest a button with only an icon gets, UI px: the touch size on a phone */
+const iconMin = () => (PHONE ? cpx(LOOK.PHONE_BTN_MIN) : LOOK.BTN.minIcon);
 const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (✕ ⏭ ?) has no padding: a small square button never shrinks it
 /** the width a button needs for `text` at `size`: the label (measured with LOOK.TEXT_TEST_SCALE) and the padding at both ends */
 export function btnNeed(text, size) {
@@ -62,7 +64,7 @@ export function layoutRow(x, w, items, o) {
     const a = items.slice(0, cut), b = items.slice(cut), wa = fit(a, sz), wb = fit(b, sz);
     if (wa && wb) return { size: sz, rows: [row(a, wa), row(b, wb)] };
   }
-  const shown = items.map(it => (it.icon ? { ...it, text: it.icon, alt: undefined, two: false } : it)), ws = fit(shown, min);
+  const shown = items.map(it => (it.icon ? { ...it, text: it.icon, alt: undefined, two: false, min: Math.max(it.min ?? 0, iconMin()) } : it)), ws = fit(shown, min);
   if (ws) return { size: min, rows: [row(shown, ws, false, true)] };
   const need = shown.map(it => needOf(it, sizeAt(it, min), measure)), scale = (w - gap * (items.length - 1)) / sum(need);
   return { size: min, rows: [row(shown, need.map(v => v * scale), false, true)] };
@@ -109,15 +111,18 @@ export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, size, min, i
   const b = fitButton(x, y, w, h, emoji, color, act, size, min); b.id = id;
   return b;
 }
+const picGap = () => px(4);   // the space between a picture and its label
+const tabPic = h => h * 0.82;   // the picture of a tab of height h
+/** the room a tab's picture takes beside its label: the `extra` of its layoutRow item (iconTab draws the same) */
+export const tabExtra = h => tabPic(h) + picGap();
 /**
  * An icon picture (size ic; with icMin it gives way first, down to icMin, when the label needs the room) with the label on its right, the pair centred in the box r with btnPad at both ends; ink: a plain dark label
  * (else the white outlined one of a coloured button) → { f: the fitted label, tw: the pair's width }
  * @param {{ x: number, y: number, w: number, h: number }} r @param {{ icon: string, ic: number, icMin?: number, text: string, size: number, min: number, ink?: string }} o
  */
 export function iconGroup(r, { icon, ic, icMin = ic, text, size, min, ink }) {
-  const sp = px(4), room = r.w - 2 * btnPad() - sp;
-  ctx.font = hudFont(size);
-  const d = Math.max(icMin, Math.min(ic, room - scaledW(text))), f = fitLine(text, size, min, room - d), tw = d + sp + f.w, x0 = r.x + (r.w - tw) / 2;
+  const sp = picGap(), room = r.w - 2 * btnPad() - sp;
+  const f = fitLine(text, size, min, room - icMin), d = Math.max(icMin, Math.min(ic, room - f.w)), tw = d + sp + f.w, x0 = r.x + (r.w - tw) / 2;
   drawArtFit(icon, x0 + d / 2, r.y + r.h / 2, d);
   (ink ? plainText : label)(f.text, x0 + d + sp, r.y + r.h / 2 + 1, f.sz, ink ?? "#fff", "left");
   if (PHONE) noteText("main", f.sz);
@@ -128,13 +133,13 @@ export function iconTab(x, y, w, h, a, size, min = btnMin()) {
   const paper = PAPER_BTN[a.color], pic = artPick(a.icon);   // SPEC-027: the new picture or the old one (ART_FALLBACK)
   if (!paperUI() || !paper || !pic || !art(paper)) { fitButton(x, y, w, h, a.full, a.color, a.act, size, min).id = a.id; return; }
   drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner);
-  const { f, tw } = iconGroup({ x, y, w, h }, { icon: pic, ic: h * 0.82, text: a.text, size, min });
+  const { f, tw } = iconGroup({ x, y, w, h }, { icon: pic, ic: tabPic(h), text: a.text, size, min });
   Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size: f.sz, cut: f.text !== a.text });
 }
 // SPEC-030 AC 8 / SPEC-032 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred on the whole
 // button: fitted to the whole width, then, if it runs onto the icon, moved right by exactly that much; smaller only when the move is not enough either. Without pictures a plain button.
 // Returns the geometry for __bb.homeInfo.buttons: { id, x, y, w, h, gap, icon: { x, y, w, h }, label: { x, w, cx, size, shifted } }, or null for the plain one
-export function homeButton(x, y, w, h, a, size, min) {
+export function homeButton(x, y, w, h, a, size, min = btnMin()) {
   const D = LOOK.MENU_LOOK.home, paper = PAPER_BTN[a.color], pic = artPick(a.icon), pad = btnPad();
   if (!paperUI() || !pic || !paper || !art(paper)) { fitButton(x, y, w, h, a.emoji + a.text, a.color, a.act, size, min).id = a.id; return null; }
   const corner = Math.min(w, h) * LOOK.PAPER.btnCorner, vis = art9Visible(paper, x, y, w, h, corner);

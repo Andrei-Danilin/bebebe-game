@@ -67,11 +67,11 @@ function textArt(text, x, y, stroke) {
 }
 export const fillT = (text, x, y) => textArt(text, x, y, false), strokeT = (text, x, y) => textArt(text, x, y, true);
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-/** An emoji centred at (x, y) — SPEC-052: its picture of EMOJI_ART (the world icons, the padlock, the gift) when it is loaded, the emoji as text in `ink` if not. */
+/** An emoji (or several) centred at (x, y) — SPEC-052: its picture of EMOJI_ART (the world icons, the padlock, the gift) when it is loaded, the emoji as text in `ink` if not. */
 export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) {
   const pic = EMOJI_ART[text.replace("\uFE0F", "")];
   if (pic && drawArtFit(pic, x, y, size * LOOK.ONLINE_UI.emojiArt)) return;
-  ctx.font = `${size}px system-ui, ${EMOJI_FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; ctx.fillText(text, x, y);
+  ctx.font = `${size}px system-ui, ${EMOJI_FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; fillT(text, x, y);   // fillT: each emoji of a text with several ("👟👻🛡") is its picture too
 }
 /** The picture `name` in a square of `size`, else the emoji at the same place (k: its size as a part of `size`) */
 export function artOr(name, x, y, size, emoji, ink, k = 1) {

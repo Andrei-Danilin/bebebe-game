@@ -8,7 +8,7 @@ import { backToWardrobe, closeShop, openFriends, setShopTab, SHOP_TABS } from ".
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnNeed, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow } from "../btnlayout.js";
+import { btnNeed, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, tabExtra } from "../btnlayout.js";
 import { coinIcon, fillStroke, rr } from "../draw.js";
 import { pText, scaledW } from "../text.js";
 import { cpx, hudFont, minPx } from "../layout.js";
@@ -17,10 +17,10 @@ import { cpx, hudFont, minPx } from "../layout.js";
 const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, size, maxW) {
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => ({ text: shopTabText(k, true), min: h })), { size, oneRow: true });
+  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => ({ text: L()[k + "Tab"], extra: tabExtra(h), min: h })), { size, oneRow: true });
   SHOP_TABS.forEach((k, i) => {
     const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
-    iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: p.text, color, act: () => setShopTab(k), id: "tab:" + k }, lay.size);
+    iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, lay.size);
   });
 }
 // SPEC-017, телефон: верхняя полоса магазина — вкладки, монетки, средняя кнопка («Друзья» в гардеробе, «◀ Гардероб» на странице друзей; SPEC-026: сброс прогресса — на странице «Прогресс») и «Готово»: один ряд
@@ -35,7 +35,7 @@ export function phoneShopBar(f) {
   /** @type {any[]} */
   const items = [
     ...SHOP_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
-    { min: pw },
+    { min: pw, rest: true },
     ...(mid ? [{ ...mid, icon: iconOf(mid.text), bump: c(15) - tabSz, pref: btnNeed(mid.text, c(15)) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
     { text: L().ok, color: M.ok, act: closeShop, bump: c(18) - tabSz }
   ].map(it => (it.text ? { min: B, pref: btnNeed(it.text, tabSz), ...it } : it));
