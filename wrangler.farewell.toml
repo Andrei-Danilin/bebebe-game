@@ -1,0 +1,12 @@
+# SPEC-073 AC 3: the old site Worker `play` — https://play.bebebe-atrapar.workers.dev/ (OLD_SITE_ORIGIN of src/core/deploy.js) — now serves ONLY the farewell build: the "The game has moved!"
+# page that carries a device's saves to the new address by #move= (scripts/farewell.js, src/client/move.js). The Worker keeps its name, so the address stays. A blind HTTP redirect would open an
+# empty game: saves live in the origin's localStorage.
+# Assets only: no `main`, no routes. The directory is what `npm run site -- --farewell --out _farewell` writes; release.yml builds it in the `build` job and its job `deploy-farewell` deploys it
+# only after the new site is live and smoked (`wrangler deploy -c wrangler.farewell.toml`), so the old address never sends a kid to a site that is not live yet. No account id and no token in this file.
+# To be removed (with the Worker `play` and OLD_SITE_ORIGIN) after FAREWELL_DAYS from that release (specs/BACKLOG.md).
+name = "play"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[assets]
+directory = "./_farewell"

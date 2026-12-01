@@ -9,6 +9,7 @@ const { openGame, step, frames } = require("./helpers");
 const { startServer } = require("../scripts/serve");
 const { buildSite, SITE, PAGES_ONLY } = require("../scripts/site");
 const { headerPolicy } = require("../scripts/csp");
+const { siteUrl } = require("../scripts/site-url");
 
 let out, site, entries;
 test.beforeAll(async () => {
@@ -88,7 +89,7 @@ const parseToml = text => {
 const TEXT_FILES = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg", ".txt", ".md"];
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, () => {
+test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, async () => {
   const headers = fs.readFileSync(path.join(out, "_headers"), "utf8");
   // SPEC-053 AC 8: the shell document also carries the Content Security Policy (its meta policy without the local sources, plus frame-ancestors: tests/csp.spec.js); a /* block covers every path; the others only Cache-Control
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"))[1];
@@ -111,8 +112,12 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
     expect(fs.existsSync(path.join(out2, "index.html")), "a refused build changes nothing").toBe(true);
   } finally { fs.rmSync(out2, { recursive: true, force: true }); }
   const cfg = parseToml(fs.readFileSync(path.join(__dirname, "..", "wrangler.site.toml"), "utf8"));
-  expect(cfg.name, "the site Worker is `play`").toBe("play");
-  expect(cfg.workers_dev).toBe(true);
+  // SPEC-073 AC 2: the site Worker `atrapar` lives only on the custom domain of SHARE_BASE (no workers.dev address of its own)
+  expect(cfg.name, "the site Worker is `atrapar`").toBe("atrapar");
+  expect(cfg.workers_dev).toBe(false);
+  const route = /^\[\{ pattern = "([^"]+)", custom_domain = true \}\]$/.exec(String(cfg.routes));
+  expect(route, "one route, a custom domain").not.toBeNull();
+  expect(route[1], "the host of the route is the host of SHARE_BASE").toBe(new URL(await siteUrl()).host);
   expect(cfg.main, "no Worker script: every request is a free static one").toBeUndefined();
   expect(cfg.assets).toEqual({ directory: "./_site" });
   expect(cfg.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -120,6 +125,19 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
   const files = walk(out);
   expect(files.length, "files in the site").toBeLessThan(20_000);
   expect(Math.max(...files.map(f => fs.statSync(f).size)), "the biggest file").toBeLessThan(25 * 1024 * 1024);
+});
+
+// SPEC-073 AC 3: the old Worker `play` (workers.dev) serves only the farewell build, which is deployed after the new site is live (release.yml `deploy-farewell`)
+test("SPEC-073: the old Worker play serves the farewell build", { tag: "@fast" }, () => {
+  const cfg = parseToml(fs.readFileSync(path.join(__dirname, "..", "wrangler.farewell.toml"), "utf8"));
+  expect(cfg.name, "the old Worker keeps its name, so its workers.dev address stays").toBe("play");
+  expect(cfg.workers_dev).toBe(true);
+  expect(cfg.main, "no Worker script: a free static-asset request").toBeUndefined();
+  expect(cfg.routes, "no custom domain: the old address is the workers.dev one").toBeUndefined();
+  expect(cfg.assets).toEqual({ directory: "./_farewell" });
+  expect(cfg.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(fs.readFileSync(path.join(__dirname, "..", "wrangler.farewell.toml"), "utf8"), "no token or account id written in").not.toMatch(/\b[0-9a-f]{32}\b|cfut_|cfat_|api[_-]?token\s*=|account_id/i);
+  expect(fs.readFileSync(path.join(__dirname, "..", ".gitignore"), "utf8"), "the built farewell folder is not committed").toMatch(/^_farewell\/$/m);
 });
 
 test("AC 10: the site works at the root and at a sub-path — no absolute /bebebe-game/ (or any root-absolute) path in the site files", { tag: "@fast" }, () => {
