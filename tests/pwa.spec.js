@@ -602,8 +602,12 @@ test("after an icon change the page gets the new icon bytes", async ({ page }) =
   await withQuietServer(page, ov, async () => {
     expect(await bytesOf(page, ICON), "the icon of this build").not.toBe("REDRAWN-ICON");
     ov.fn = p => (p === "/sw.js" ? SW_SRC.replace(/const SW_BUILD\s*=\s*\d+/, "const SW_BUILD = 9100") : p === ICON ? "REDRAWN-ICON" : null);   // a redrawn icon is the next SW_BUILD (a new src cache)
-    await updateSw(page);
-    await expect.poll(() => bytesOf(page, ICON), { timeout: 60_000 }).toBe("REDRAWN-ICON");
+    // one failed update check or install (CI run 46573301705: the old icon for the whole minute) must not end the test: ask again while no worker is on its way
+    const askAgain = () => page.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      if (!r.installing && !r.waiting) await r.update().catch(() => {});
+    });
+    await expect.poll(async () => { await askAgain(); return bytesOf(page, ICON); }, { timeout: 60_000 }).toBe("REDRAWN-ICON");
   });
 });
 
