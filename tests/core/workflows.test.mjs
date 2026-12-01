@@ -167,7 +167,7 @@ const stepOf = (job, title) => { const m = new RegExp(`^ {6}- name: ${title}\\n(
 const WRAPPER_VALIDATION = /uses: gradle\/actions\/wrapper-validation@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/;
 const pathsOf = (y, from, to) => [...y.slice(y.indexOf(from), y.indexOf(to)).matchAll(/- "(.+)"/g)].map(m => m[1]);
 
-test("android.yml triggers: spec branches (the Android files and the game's files), version tags, a pull request that changes android/, a hand start; read-only permissions; four jobs", () => {
+test("android.yml triggers: spec branches (the Android files and the game's files), version tags, a pull request that changes android/, a hand start; read-only permissions; five jobs", () => {
   const { y, jobs } = android();
   assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}tags: \["v\*"\][^\n]*\n {4}paths:\n(?: {6}- ".+"\n)+ {2}pull_request:\n {4}paths:\n {6}- "android\/\*\*"\n {2}workflow_dispatch:\n/, "spec branches (never master), version tags, Dependabot's gradle pull requests, a hand start");
   assert.deepEqual(pathsOf(y, "paths:", "pull_request:"), ["android/**", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-*.js", "scripts/site.js", "src/**", "index.html", ".github/workflows/android.yml"], "AC 12: a debug APK when the game (src/, index.html, the site's file list) changes too");
@@ -175,7 +175,7 @@ test("android.yml triggers: spec branches (the Android files and the game's file
   assert.match(y, /\npermissions:\n {2}contents: read\n/, "the workflow default is contents: read");
   assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
   assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'workflow_dispatch' \}\}/);
-  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "release", "sign"]);
+  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "tour", "release", "sign"]);
   // a pull request builds the debug APK and nothing else: no secret, no release, no emulator
   for (const j of ["smoke", "release", "sign"]) assert.ok(/github\.event_name != 'pull_request'|github\.ref_type == 'tag'/.test(jobs[j].if), `${j} does not run on a pull request`);
   assert.equal(jobs.debug.if, "", "debug runs on every trigger of the workflow");
@@ -218,6 +218,21 @@ test("android.yml smoke (AC 13): the debug APK on an API 34 Google APIs x86_64 e
   assert.match(s, /emulator-options: [^\n]*-gpu swiftshader_indirect/);
   assert.match(s, /script: node scripts\/app-smoke\.js\n/);
   assert.match(s, /if: \$\{\{ failure\(\) \}\}\n {8}with:\n {10}name: smoke-out\n {10}path: smoke-out\n/, "the screenshot and logcat of a failed run");
+});
+
+test("android.yml tour (SPEC-054 step 7): by hand only, after the debug job, the smoke's emulator plus Chromium for the second player, scripts/app-tour.js; tour-out/ is kept 14 days whatever happened; no secret", () => {
+  const { jobs } = android(), t = jobs.tour.text;
+  assert.deepEqual(jobs.tour.needs, ["debug"]);
+  assert.equal(jobs.tour.if, "${{ github.event_name == 'workflow_dispatch' }}", "never on a push, a tag or a pull request");
+  assert.match(t, /name: debug-apk\n {10}path: android\/app\/build\/outputs\/apk\/debug/, "the APK of the debug job");
+  assert.match(t, /run: npx playwright install --with-deps chromium/, "the guest's browser");
+  assert.ok(t.indexOf("Enable KVM") > 0 && t.indexOf("Enable KVM") < t.indexOf("android-emulator-runner"), "KVM before the emulator");
+  assert.match(t, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
+  assert.match(t, /emulator-options: [^\n]*-gpu swiftshader_indirect/);
+  assert.match(t, /script: node scripts\/app-tour\.js\n/);
+  assert.match(t, /if: \$\{\{ always\(\) \}\}\n {8}with:\n {10}name: tour-out\n {10}path: tour-out\n {10}if-no-files-found: ignore\n {10}retention-days: 14/);
+  assert.ok(!/secrets\./.test(t), "the tour needs no secret");
+  assert.ok(!jobs.sign.needs.includes("tour") && !jobs.release.needs.includes("tour"), "a hand-only job never gates the release");
 });
 
 test("android.yml release (AC 12): UNSIGNED, no secret, no cache, no daemon; the wrapper is checked; a signable version is plain X.Y.Z; version code, permissions and debuggable are read from the merged manifest", () => {
