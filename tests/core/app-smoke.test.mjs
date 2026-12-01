@@ -22,3 +22,22 @@ test("AC 13: what the checks touch — the native bridge, __bbReady, the Prefere
   assert.equal(source.split("\n").filter(l => /require\("@playwright\/test"\)/.test(l) && !/^\s/.test(l)).length, 0, "no top-level require of Playwright: the core job has no node_modules");
   assert.match(source, /expectedVersionCode\(\)/, "the version check uses scripts/app-version.js");
 });
+
+// SPEC-054 step 7: the device tour (scripts/app-tour.js, job `tour` of android.yml, by hand) is not run here either; its checks are pinned
+const tourSource = fs.readFileSync(new URL("../../scripts/app-tour.js", import.meta.url), "utf8");
+const tour = require("../../scripts/app-tour.js");
+
+test("step 7: the tour's checks, in order — splash, home, rotate, cutout, a level and its win, the app stopped after it, an online room, Back, the launcher icon", () => {
+  assert.deepEqual(tour.CHECKS.map(c => c.id), ["splash", "home", "rotate", "cutout", "level", "kill", "online", "back", "icon"]);
+  for (const c of tour.CHECKS) assert.ok(c.what && typeof c.run === "function", `${c.id}: says what it checks and runs`);
+  assert.deepEqual(tour.CHECKS.filter(c => c.fatal).map(c => c.id), ["home"], "only a game that never starts ends the tour");
+});
+
+test("step 7: what the tour touches — one attach / relaunch / FAIL line with the smoke, rotation settings, a cutout overlay, the win shims, force-stop, the live site's address from one place, Back and Home keys", () => {
+  for (const s of ["accelerometer_rotation", "user_rotation", "cmd overlay enable", "cmd overlay disable", "cmd overlay list", "env(safe-area-inset-top", "window.__bb.startGame(1)", "big.hp = 1", "b.update(dt)", "worlds.park.won[1]",
+    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
+  assert.match(tourSource, /= require\("\.\/app-smoke"\);/, "the smoke's helpers, no second copy of the attach and relaunch code");
+  assert.match(tourSource, /= require\("\.\/site-url"\);/, "the site's address is read, never written here");
+  assert.doesNotMatch(tourSource, /workers\.dev|https?:\/\/(?!localhost)/, "no address of the live site or the servers in the tour");
+  assert.equal(tourSource.split("\n").filter(l => /require\("@playwright\/test"\)/.test(l) && !/^\s/.test(l)).length, 0, "no top-level require of Playwright: the core job has no node_modules");
+});
