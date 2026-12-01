@@ -10,7 +10,7 @@ import { LOOK } from "../look.js";
 import { peekPreviewData } from "../preview-data.js";
 import { ctx, VIEW } from "../screen.js";
 import { THEMES } from "../three/themes.js";
-import { drawArtFit, fillT } from "./artdraw.js";
+import { artOr, drawArtFit, emojiAt } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
 import { paintMapBase } from "./minimap.js";
 
@@ -51,7 +51,7 @@ export function drawLevelPreview(world, lv, x, y, w, opts = {}) {
       if (drawArtFit(list[i], cx, cy, d)) return;
       if (!artFailed(list[i])) return;                      // still loading: nothing yet
     }
-    { ctx.font = `${d}px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; fillT(emoji, cx, cy); }
+    emojiAt(emoji, cx, cy, d);
   };
   house(data.safeZone, [houseArt(world, "kids"), "house_kids"], "🏠", P.house);
   house(data.dangerZone, [houseArt(world, "dad"), "house_messy"], "🏚", P.house);
@@ -59,7 +59,7 @@ export function drawLevelPreview(world, lv, x, y, w, opts = {}) {
   if (opts.locked) {
     ctx.fillStyle = P.dim; ctx.fillRect(x, y, w, h);
     const d = Math.min(w, h) * P.lock;
-    if (!drawArtFit("padlock", x + w / 2, y + h / 2, d)) { ctx.font = `${d}px system-ui, "Segoe UI Emoji", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; fillT("🔒", x + w / 2, y + h / 2); }
+    artOr("padlock", x + w / 2, y + h / 2, d, "🔒");
   }
   ctx.restore();
   return { x, y, w, h };

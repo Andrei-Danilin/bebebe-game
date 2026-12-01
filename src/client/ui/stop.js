@@ -5,25 +5,16 @@
 // ring on the chosen one. The button of a stop is the caller's. Client module.
 import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
-import { EMOJI_ART } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
-import { drawArtFit, fillT } from "./artdraw.js";
+import { artOr, drawArtFit, emojiAt, fillT } from "./artdraw.js";
 import { circle, drawStar, drawStarArt, fillStroke, rr } from "./draw.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
 
-const EMOJI = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-/** An emoji centred at (x, y) in the lobby's ink — SPEC-052: its picture of EMOJI_ART (the world icons, the padlock, the gift) when it is loaded, the emoji as text if not. */
-export function emojiAt(text, x, y, size, ink = LOOK.ONLINE_UI.map.ink) {
-  const pic = EMOJI_ART[text.replace("\uFE0F", "")];
-  if (pic && drawArtFit(pic, x, y, size * LOOK.ONLINE_UI.emojiArt)) return;
-  ctx.font = `${size}px system-ui, ${EMOJI}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink; ctx.fillText(text, x, y);
-}
-
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
-export const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
+const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
 const STAMP_AT = 0.72;   // the stamp's centre: this part of the radius up and to the right of the stop's centre
 /**
  * How far everything a menu stop draws reaches from its centre (UI px): `hw` sideways, `up` and `down` — the largest of the picture, the "done" stamp, the selection ring and
@@ -96,7 +87,7 @@ function paintCircle(q, info, look) {
   if (PHONE) noteText("main", numSz);
   if (info.locked) {
     if (drawn && !boss) { /* the padlock is on the picture */ }
-    else if (!drawArtFit("padlock", cx - R * 0.7, cy + R * 0.55, R * 0.62)) emojiAt("🔒", cx + R * 0.7, cy + R * 0.62, R * 0.6, M.ink);
+    else artOr("padlock", cx - R * 0.7, cy + R * 0.55, R * 0.62, "🔒", M.ink);
   } else {
     const sr = starRadius(q.w, k), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
     for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
@@ -108,7 +99,7 @@ function paintCircle(q, info, look) {
 // the lobby's cell: a rounded square with the number, the stars inside it (a locked one shows a padlock instead), the ring on the chosen one, the "next to play" colour on the level the host has just
 // opened; the boss face in the top-left corner of the boss cell (its line red), the "done" stamp in the top-right corner of a won one
 function paintCell(q, info, K) {
-  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, s = q.w, c = n => (PHONE ? cpx(n) : n), min = PHONE ? minPx("main") : LOOK.ONLINE_UI.minMainDesk, boss = !!q.boss;
+  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, s = q.w, min = PHONE ? minPx("main") : LOOK.ONLINE_UI.minMainDesk, boss = !!q.boss;
   rr(q.x, q.y, s, s, s * K.r); fillStroke(info.locked ? A.closed : info.next ? A.next : A.open, c(K.line), boss ? A.badge : M.ink);
   const sz = fitText(String(q.n), q.x + s / 2, q.y + s * K.numY, Math.max(s * K.num, min), s - c(K.numPad), "center", info.locked ? M.lockedInk : M.ink, 900, min);
   if (info.locked) emojiAt("🔒", q.x + s / 2, q.y + s * K.lowY, s * K.lock, K.ink);

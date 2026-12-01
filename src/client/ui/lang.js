@@ -10,11 +10,11 @@ import { setLang } from "../progress.js";
 import { answerLang } from "../save.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
-import { fitButton } from "./buttons.js";
+import { fitButton } from "./btnlayout.js";
 import { rr } from "./draw.js";
 import { drawArtCover } from "./artdraw.js";
 import { menuFrame, phoneFrame } from "./menu.js";
-import { cpx, minPx } from "./layout.js";
+import { minPx, px as c } from "./layout.js";
 
 // the language screen opens with English highlighted (Andrei: default English, no detection)
 export function openLangScreen() { ui.langSel = Math.max(0, LANGS.indexOf("en")); setMode("lang"); }
@@ -30,7 +30,7 @@ export function chooseLang(l = LANGS[ui.langSel]) {
 }
 // two rows of two big paper buttons in the middle of the notebook page (no title: the four names are enough)
 export function drawLangScreen() {
-  const L2 = LOOK.LANG_SCREEN, c = PHONE ? cpx : (n => n);
+  const L2 = LOOK.LANG_SCREEN;
   if (!drawArtCover("menu_bg", 0, 0, UW, UH) || !art("menu_bg")) { if (PHONE) phoneFrame(true); else menuFrame(LOOK.MENU_LOOK.home, true); }
   const w = Math.min(UW * L2.w, c(L2.maxW)), h = c(L2.h), g = c(L2.gap), x0 = UW / 2 - w - g / 2, y0 = UH / 2 - h - g / 2;
   const M = LOOK.MENU_LOOK, size = c(L2.size), min = PHONE ? minPx("main") : L2.size * L2.min;

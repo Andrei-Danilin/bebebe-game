@@ -7,7 +7,8 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth, liftSilenceLimits } = require("./helpers");
+const { openGame, frames, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap } = require("./online-mock");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
 const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
@@ -15,22 +16,10 @@ const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "
 const PHONE_CTX = { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true };
 const PHONE_640 = { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true };   // SPEC-049: the smallest phone the game is checked on
 const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "wrangler.js");
-const MOCK = "ws://127.0.0.1:59999";
 const ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/;
 
-// a mock page: the mock server answers GET /health too (SPEC-060) and the client's silence limits are lifted (SPEC-068; `live: true` keeps them: a test about silence)
-const setUrl = async (page, url, { live = false } = {}) => {
-  await page.addInitScript(u => { window.__bbOnlineUrl = u; }, url);
-  if (url !== MOCK) return;
-  await mockHealth(page);
-  if (!live) await liftSilenceLimits(page);
-};
-const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const online = page => page.evaluate(() => window.__bb.online);
-// a screen change is drawn only once its pictures are in (the old canvas stays up meanwhile, up to ART_WAIT): a test reads the rects of the screen it means, never the old one
-const drawnOnline = page => page.waitForFunction(() => window.__bb.mode === "online" && window.__bb.online.drawnView === window.__bb.online.view, null, { timeout: 30000 });
 const screen = async page => { await frames(page); await drawnOnline(page); return page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows })); };
-const buttonDrawn = (page, id) => page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 });
 // (a rect appears when the frame that draws it has run: wait for it, not for the state that makes it appear)
 const hudText = async (page, id) => {
   await page.waitForFunction(i => window.__bb.hudRects.some(r => r.id === i), id, { timeout: 30000 }).catch(async e => {
@@ -53,7 +42,6 @@ async function click(page, id) {
   await page.mouse.click(at.x, at.y);
   await frames(page);
 }
-const tap = async (page, id) => { await buttonDrawn(page, id); return page.evaluate(k => window.__bb.tapButton(k), id); };
 // the lobby's Leave button asks "Leave the room?" first (SPEC-063): tap it and answer Yes
 const leaveYes = async page => { await tap(page, "online:leave"); await page.waitForSelector("#leaveRoom"); await page.locator("#leaveRoom button").first().click(); };
 // the client's side of a room, for a message that says what happened when a wait times out: where it is, what it sent by type, what the closed socket refused, the last messages in and out
@@ -92,35 +80,8 @@ async function startFromLobby(page) {
   expect.soft(retaps, "the first Start was lost (see the annotation: the client's state)").toBe(0);
 }
 
-// ---------- a mock Room: answers POST /rooms and the socket like the Worker, and records every frame the page sends ----------
-// `mute` (a property of what it returns): the Room stops answering pings; `ws` is the newest socket, `hellos` every hello it got
-async function mockServer(page, { slots, owner = 0, slot = 0, code = "K7QX2", world = "park", n = 1, locked = false, share = 50, map = null, step = "choosing", onHello = null } = {}) {
-  const sent = [], sockets = [], cur = { slots, owner, world, n, locked, share, map, step };
-  const state = () => ({ type: "roomState", code, owner: cur.owner, world: cur.world, n: cur.n, phase: "lobby", locked: cur.locked, share: cur.share, step: cur.step, ...(cur.round === undefined ? {} : { round: cur.round }), map: cur.map, slots: cur.slots });
-  // SPEC-063: the Room changes something (a kid joins, the owner picks a level or moves to step 2): everybody gets the new roomState
-  const set = patch => { Object.assign(cur, patch); for (const ws of sockets) ws.send(JSON.stringify(state())); };
-  await page.route(/127\.0\.0\.1:59999\/rooms/, route => {
-    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
-    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    sent.push({ http: route.request().postDataJSON() });
-    return route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify({ code, ownerKey: "k".repeat(32) }) });
-  });
-  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
-    sockets.push(ws);
-    ws.onMessage(raw => {
-      const m = JSON.parse(String(raw));
-      sent.push(m);
-      if (m.type === "hello") { if (onHello) onHello(ws, m); else { ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot })); ws.send(JSON.stringify(state())); } }
-      else if (m.type === "ping" && !room.mute) ws.send(JSON.stringify({ type: "pong", t: m.t }));
-    });
-  });
-  const room = { sent, sockets, state, set, mute: false, get ws() { return sockets[sockets.length - 1]; }, get hellos() { return sent.filter(m => m.type === "hello"); } };
-  return room;
-}
 // the audio clock has passed the last sound by AUDIO.RETRIGGER: the next sound of the same name is a new one, not the same one twice
 const settled = page => page.waitForFunction(() => { const c = window.__bb.audioContext(), l = window.__bb.audio.log, last = l[l.length - 1]; return !last || c.currentTime > last.at + window.__bb.CFG.AUDIO.RETRIGGER + 0.01; });
-const human = (adj, animal, look = { hair: 1, hat: 2, jacket: 3, pants: 4 }, extra = {}) => ({ kind: "human", name: { adj, animal }, look, connected: true, ...extra });
-const BOT = { kind: "bot" };
 // the Room's word about the lobby or the level of the room K7QX2 with this device (slot 0, the owner) and one friend in it
 const roomState = (phase, round, n = 1) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, round, locked: false, share: 50, map: null, slots: [human(0, 0), human(1, 1), BOT, BOT, BOT] });
 

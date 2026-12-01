@@ -7,7 +7,7 @@ import { audible, bigListens, bigMark, SLIP_MARKS } from "../../core/hearing.js"
 import { winDecided } from "../../core/rules.js";
 import { inBush } from "../../core/vision.js";
 import { L } from "../../i18n.js";
-import { art, FX_ART, HEART_ART, PAPER_BTN, POP_ART } from "../art.js";
+import { art, FX_ART, HEART_ART, ITEM_ART, PAPER_BTN, POP_ART } from "../art.js";
 import { activeSticks, stickR } from "../devices.js";
 import { KID_HEAD_R, LOOK } from "../look.js";
 import { nameFor, nameOf } from "../names.js";
@@ -18,11 +18,11 @@ import { toScreen, toScreenTo } from "../three/camera.js";
 import { bossScale, modelOf } from "../three/characters.js";
 import { BIG_SCALE, LITTLE_SCALE } from "../three/setup.js";
 import { moodOf } from "../three/sync.js";
-import { drawArt, drawArt9, drawArtFit, fillT } from "./artdraw.js";
+import { drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
 import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText, scaledW } from "./text.js";
-import { cpx, deskTeamRect, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
+import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
 
@@ -105,6 +105,18 @@ export function drawKiss(x, y, s) {
   heartPath(14, -20, 13); fillStroke("#ff8fb8", 2.5);                    // летящее сердечко
   ctx.restore();
 }
+// the pictures of the shop's cards drawn by code: s as drawMitten's; a new shop card adds its own here (SPEC-008 AC 10 test)
+export const SHOP_PICTURES = {
+  mittens: (x, y, s) => drawMitten(x, y, s, "mittens"),
+  mega: (x, y, s) => drawMitten(x, y, s, "mega"),
+  kisses: (x, y, s) => drawKiss(x, y + s * 0.05, s * 1.18),
+  rescues: (x, y, s) => drawKit(x, y, s * 1.15)
+};
+// the item k: its sprite in 1.25 × s (on the paper screens; `always`: in the game's HUD too), else drawn by code in s (SPEC-020)
+export function itemPicture(k, x, y, s, always = false) {
+  if ((always || paperUI()) && ITEM_ART[k] && drawArtFit(ITEM_ART[k], x, y, s * 1.25)) return;
+  if (SHOP_PICTURES[k]) SHOP_PICTURES[k](x, y, s);
+}
 // Спасалка 🩹: пластырь наискосок с подушечкой и сердечком (картинка в магазине, на кнопке и в HUD)
 export function drawKit(x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s / 40, s / 40);
@@ -125,7 +137,7 @@ export function drawKit(x, y, s) {
 export const nameTagH = () => (LOOK.KID_LOOK.headY + (KID_HEAD_R + LOOK.KID_LOOK.tagTop) * LOOK.KID_LOOK.head) * LITTLE_SCALE * CELL;
 // SPEC-063 AC 8a: a name over a head is at most LOOK.NAME_TAG.maxW wide (a phone: CSS px); a longer one — two online words — goes on two lines (the first word above the rest) and shrinks only when a word
 // is still too wide, down to the floor of its kind (cat: "main" for a player's own tag, "hint" for the others'; a computer: NAME_TAG.minDesk). Never cut, never over the box.
-export const tagMaxW = () => (PHONE ? cpx(LOOK.NAME_TAG.maxW) : LOOK.NAME_TAG.maxW);
+const tagMaxW = () => (px(LOOK.NAME_TAG.maxW));
 // `prefix` (the 🏠 of a kid at home) is put in front of the first row: the NAME alone is fitted, in a box narrower by the prefix
 export function tagFit(name, size, cat, prefix = "") {
   ctx.font = hudFont(size);
@@ -146,13 +158,13 @@ export let tapLines = [];
 function drawTapLines() {
   tapLines = [];
   if (mode !== "play" || !bigListens()) return;   // SPEC-012: in pause and on other screens he hears nothing (the client steps no game)
-  const T = LOOK.TIPTOE_LOOK, len = PHONE ? cpx(T.tap) : T.tap;
+  const T = LOOK.TIPTOE_LOOK, len = px(T.tap);
   for (const l of G.littles) {
     if (!audible(l)) continue;
     tapLines.push(l.id);
     if (Math.abs(Math.sin(l.walk)) < T.tapShow) continue;   // мигают в такт шагам
     const f = toScreen(l.x, l.y, 0);
-    const lw = PHONE ? cpx(3) : 3;
+    const lw = px(3);
     ctx.save(); ctx.lineCap = "round";
     for (const [color, w] of /** @type {[string, number][]} */ ([["rgba(30,41,59,.6)", lw + 2.5], ["#fff", lw]])) {   // белые косые чёрточки с тёмным краем — слева и справа от ног
       ctx.strokeStyle = color; ctx.lineWidth = w;
@@ -233,7 +245,7 @@ export function drawMarkers(t) {
         const n = Math.ceil(CFG.DANGER_TIME - l.dangerT), ph = (CFG.DANGER_TIME - l.dangerT) % 1;
         label(String(n), hd.x, hd.y - (isPlayer ? 46 : 36) - (ic ? 24 : 0), 34 + ph * 12, n <= 1 ? "#ff3b30" : "#fb923c");
       }
-      if (ic) { ctx.font = "15px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; fillT(ic, hd.x, hd.y - (isPlayer ? 30 : 20)); }
+      if (ic) emojiAt(ic, hd.x, hd.y - (isPlayer ? 30 : 20), 15);
     } else {
       const c = toScreen(l.x, l.y, 10);
       const H = LOOK.HELPED_LOOK, helped = !!l.helped;           // SPEC-036: помощник рядом — таймер стоит: зелёный круг, свечение
@@ -296,8 +308,8 @@ export function drawFx() {
     const k = w.t / CFG.WAVE_TIME, rr0 = w.r * (0.35 + 0.65 * k);
     ctx.beginPath();
     for (let i = 0; i <= 32; i++) { toScreenTo(fxA, w.x + Math.cos(i / 32 * TAU) * rr0, w.y + Math.sin(i / 32 * TAU) * rr0, 2); if (i) ctx.lineTo(fxA.x, fxA.y); else ctx.moveTo(fxA.x, fxA.y); }
-    ctx.globalAlpha = 1 - k; ctx.lineWidth = PHONE ? cpx(6) : 6; ctx.strokeStyle = "#fde047"; ctx.stroke();
-    ctx.lineWidth = PHONE ? cpx(2) : 2; ctx.strokeStyle = OUT; ctx.stroke();
+    ctx.globalAlpha = 1 - k; ctx.lineWidth = px(6); ctx.strokeStyle = "#fde047"; ctx.stroke();
+    ctx.lineWidth = px(2); ctx.strokeStyle = OUT; ctx.stroke();
     ctx.globalAlpha = 1;
   }
   let cell = 0;
@@ -325,7 +337,7 @@ export function drawFx() {
 }
 
 // the button drawn by code (a colour with no paper sticker: the violet of Share and of the home Online button; and every button when the pictures are not there)
-export function plainButton(x, y, w, h, color) {
+function plainButton(x, y, w, h, color) {
   ctx.fillStyle = "rgba(0,0,0,.3)"; rr(x + 3, y + 5, w, h, 18); ctx.fill();
   rr(x, y, w, h, 18); fillStroke(color, 4);
   ctx.fillStyle = "rgba(255,255,255,.25)"; rr(x + 8, y + 6, w - 16, h * 0.35, 10); ctx.fill();
@@ -335,7 +347,7 @@ export function addButton(x, y, w, h, text, color, act, size = 24) {
   if (!(paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner))) plainButton(x, y, w, h, color);
   label(text, x + w / 2, y + h / 2 + 1, size, "#fff");
   if (PHONE) noteText("main", size);
-  const b = { x, y, w, h, act, text, textW: textW(text) };
+  const b = { x, y, w, h, act, text, textW: textW(text), size };
   ui.buttons.push(b);
   return b;
 }

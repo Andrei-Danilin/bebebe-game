@@ -13,8 +13,11 @@ import { textW } from "./measure.js";
 // ---------- CSS px → UI px и шрифт интерфейса ----------
 // CSS px → UI px: на телефоне кнопки и шрифты задаются в CSS px (под палец), рисуем в UI px
 export const cpx = n => n * UW / CSS_W;
+export const px = n => (PHONE ? cpx(n) : n);   // a size in CSS px on a phone, in UI px on a desktop
+export const btnGap = () => px(LOOK.BTN.gap);   // the gap between two buttons (SPEC-064: the one)
 export const minPx = cat => cpx(LOOK.PHONE_TEXT[cat]);   // самый мелкий текст этого вида в UI px
 export const hudFont = sz => `900 ${sz}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;
+export const textFont = (weight, sz) => `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;   // the font of plain text (a paragraph, a note)
 
 // ---------- Телефон: мини-карта, верхняя полоса, кружки команды ----------
 export const showMinimap = () => PHONE && (mode === "play" || mode === "pause");
@@ -41,7 +44,7 @@ function chipDiameter() {
 }
 export function teamRect() {
   const mm = minimapRect(), cd = chipDiameter(), cw = cd + cpx(3), w = G.littles.length * cw + cpx(10), h = cd + cpx(8);
-  return { x: mm.x + mm.w - w, y: mm.y + mm.h + cpx(LOOK.PHONE_BTN_GAP), w, h, cd, cw };
+  return { x: mm.x + mm.w - w, y: mm.y + mm.h + btnGap(), w, h, cd, cw };
 }
 
 // SPEC-048 AC 8: the team's chips plate of the desktop HUD (top right): the chips are CHIP_W wide, 7 px of plate on each side
@@ -61,16 +64,20 @@ export function phoneOccluders(pad = 0, sides = 0) {
 }
 
 // ---------- Рамки экранов меню и колонки Персонажа ----------
+// SPEC-064 AC 6: a card's content box — the paper minus its line minus LOOK.CARD.pad (a phone: phonePad, CSS px). The ONE place that says how far from the edge of a card its rows and buttons start:
+// the frames below, the level and tip cards and the end cards take their insets from here; drawCard (paper.js) draws the paper and returns this box
+export const cardInset = () => (PHONE ? cpx(LOOK.CARD.border + LOOK.CARD.phonePad) : LOOK.CARD.border + LOOK.CARD.pad);
+export const cardBox = (x, y, w, h) => { const i = cardInset(); return { x: x + i, y: y + i, w: w - 2 * i, h: h - 2 * i }; };
 // SPEC-039: the geometry of a menu screen's frame, without drawing it (menuFrame / phoneFrame of menu.js draw the card on top of it)
 export function phoneFrameGeom() {
-  const m = cpx(8), p = cpx(12);
-  return { X0: m + p, X1: UW - m - p, Y0: m + p, Y1: UH - m - p, g: cpx(LOOK.PHONE_BTN_GAP), B: cpx(LOOK.PHONE_BTN_MIN) };
+  const m = cpx(8), c = cardBox(m, m, UW - 2 * m, UH - 2 * m);
+  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: btnGap(), B: cpx(LOOK.PHONE_BTN_MIN) };
 }
 /** @param {any} [box] */
 export function menuFrameGeom(box = LOOK.MENU_LOOK.frame) {
   if (PHONE) return phoneFrameGeom();
-  const M = LOOK.MENU_LOOK, F = M.frame, x = UW / 2 - box.w / 2;
-  return { X0: x + F.padX, X1: x + box.w - F.padX, Y0: box.y + F.padY, Y1: box.y + box.h - F.padY, g: F.g, B: F.B, x, y: box.y, w: box.w, h: box.h };
+  const F = LOOK.MENU_LOOK.frame, x = UW / 2 - box.w / 2, c = cardBox(x, box.y, box.w, box.h);
+  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: btnGap(), B: F.B, x, y: box.y, w: box.w, h: box.h };
 }
 // наряды: колонка игрока 1 (шире: 4 строки нарядов) и колонка Большого; окошки 3D-превью
 // SPEC-017: под верхней полосой магазина (вкладки), без заголовков колонок — имя на подписи под превью
@@ -85,7 +92,7 @@ export function phoneSkinCols() {
 // раскладка: три колонки под вкладками (компьютер — до ряда «Готово»): слева вид и имя игрока 1, посередине
 // звёзды и миры, справа рюкзак, улучшения, гардероб; preview — окошко 3D-вида (его же берёт skinPanels для рендера)
 export function progressGeom() {
-  const L0 = LOOK.MENU_LOOK.progress, P = PHONE ? L0.phone : L0, c = PHONE ? cpx : (n => n);
+  const L0 = LOOK.MENU_LOOK.progress, P = PHONE ? L0.phone : L0, c = px;
   let x0, x1, y0, y1, B;
   if (PHONE) { const f = phoneFrameGeom(); x0 = f.X0; x1 = f.X1; y0 = f.Y0 + f.B + f.g; y1 = f.Y1; B = f.B; }
   else { const f = menuFrameGeom(); x0 = f.X0; x1 = f.X1; y0 = L0.top; y1 = L0.bottom; B = f.B; }

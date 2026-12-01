@@ -19,7 +19,7 @@
 | Need | Use |
 |---|---|
 | a button's width, a row of buttons, a label in a button | `ui/btnlayout.js` (SPEC-064) |
-| a card's inner box | the card content box of `ui/paper.js` (SPEC-064) |
+| a card's inner box | `drawCard` (`ui/paper.js`) returns it; `cardBox` / `cardInset()` of `ui/layout.js` (SPEC-064) |
 | text that must fit (titles, paragraphs, names) | `ui/text.js` |
 | a picture with a fallback, no flash | `art()` / `artLazy` / `artReady` (`art.js`, SPEC-040/048) |
 | storage | `save.js` only (never `localStorage` directly) |

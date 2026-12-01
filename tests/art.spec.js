@@ -682,7 +682,18 @@ test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, re
     expect(resident, `${n} resident`).toContain(`"${n}"`);
     expect(fs.existsSync(path.join(ROOT, "assets", `${n}.webp`)), `assets/${n}.webp`).toBe(true);
   }
-  const used = ["art.js", "ui/buttons.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
+  const used = ["art.js", "ui/btnlayout.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
   expect(used, "btn_purple is mapped to M.friends").toMatch(/\[M\.friends\]: "btn_purple"/);
   expect(used, "btn_blue is not used yet").not.toContain("btn_blue");
+});
+
+// SPEC-064 fix check: the power-ups over a head ("👟👻🛡" in one text) are each their picture, not the system emoji
+test("a hero with three power-ups shows the three pictures over his head @fast", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+  await page.evaluate(() => { const b = window.__bb; b.startGame(1); b.mode = "play"; });
+  await page.waitForFunction(() => ["item_boots", "item_cape", "icon_shield"].every(n => window.__bb.art(n)));
+  const use = await drawn(page, () => { const b = window.__bb; Object.assign(b.littles[0].fx, { boots: 100, cloak: 100, shield: 100 }); });
+  expect(missing(use, ["item_boots", "item_cape", "icon_shield"])).toEqual([]);
+  expect(errors).toEqual([]);
 });

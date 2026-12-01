@@ -11,12 +11,11 @@ import { ui } from "../state.js";
 import { freeHeroTarget, heroKey, renderHeroPicture } from "../three/previews.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
-import { cpx, minPx } from "./layout.js";
+import { minPx, px as c } from "./layout.js";
 import { nameFit, noteText } from "./text.js";
 
 const O = () => LOOK.ONLINE_UI, S = () => LOOK.ONLINE_UI.slot, M = () => LOOK.MENU_LOOK;
-const c = n => (PHONE ? cpx(n) : n);
-export const slotNameSize = () => c(PHONE ? O().phoneText : O().text - 2);
+const slotNameSize = () => c(PHONE ? O().phoneText : O().text - 2);
 export const slotNameMin = () => (PHONE ? minPx("hint") : O().minHintDesk);
 const lineH = () => slotNameSize() * S().lineK;
 
@@ -34,7 +33,12 @@ export function slotGeom(x, y, w, h, owner = false) {
 export const slotName = (text, geo) => nameFit(text, geo.band.w, slotNameSize(), slotNameMin());
 
 // ---------- the flat figure: the kid's colours as a small picture (before his hero's picture is in; a bot: grey) ----------
-const FLAT_H = 1.15, FLAT_W = 0.6, FLAT_TOP = 0.1;   // the figure drawn at scale s is about FLAT_W·s wide and FLAT_H·s tall (its hair and hat reach FLAT_TOP·s above `top`)
+const FLAT_H = 1.15, FLAT_TOP = 0.1;   // the figure drawn at scale s is FLAT_H·s tall (its hair and hat reach FLAT_TOP·s above `top`); heroBox gives it its width
+/** SPEC-064 AC 1: the box a kid's figure is drawn in — LOOK.HERO_PIC.aspect (the flat figure's own), as big as the picture area allows, centred in it. The flat figure and the 3D picture both cover exactly this box, so one replaces the other with no jump. */
+function heroBox(pic) {
+  const h = Math.min(pic.h, pic.w / LOOK.HERO_PIC.aspect), w = h * LOOK.HERO_PIC.aspect;
+  return { x: pic.x + (pic.w - w) / 2, y: pic.y + (pic.h - h) / 2, w, h };
+}
 function drawKid(cx, top, s, look) {
   const hair = look && HAIRS[look.hair], jacket = look && JACKETS[look.jacket], pants = look && PANTS[look.pants], hat = look && HATS[look.hat];
   const headR = s * 0.22, hy = top + headR * 1.05, by = hy + headR * 0.95;
@@ -59,11 +63,10 @@ function drawKid(cx, top, s, look) {
   ctx.beginPath(); ctx.arc(cx - headR * 0.38, hy + headR * 0.1, headR * 0.1, 0, Math.PI * 2); ctx.arc(cx + headR * 0.38, hy + headR * 0.1, headR * 0.1, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
-/** the flat figure fitted into a picture area (centred; a bot or a kid whose look has not come: grey). @returns {{ x: number, y: number, w: number, h: number }} the box it covers */
-export function flatFigure(pic, look) {
-  const s = Math.min(pic.h / FLAT_H, pic.w / FLAT_W), cx = pic.x + pic.w / 2, top = pic.y + (pic.h - FLAT_H * s) / 2 + FLAT_TOP * s;
-  drawKid(cx, top, s, look);
-  return { x: cx - FLAT_W * s / 2, y: top - FLAT_TOP * s, w: FLAT_W * s, h: FLAT_H * s };
+/** the flat figure drawn into `box` (a bot or a kid whose look has not come: grey) */
+function flatFigure(box, look) {
+  const s = box.h / FLAT_H;
+  drawKid(box.x + box.w / 2, box.y + FLAT_TOP * s, s, look);
 }
 
 /** a friend's face: head, hair and hat of his look, as a small round picture (the faces beside Start on step 1) */
@@ -86,9 +89,9 @@ let budget = 0, totalRenders = 0;
 /** the pictures a frame may make: LOOK.HERO_PIC.perFrame (all five slots, so the lobby's first frame already shows the heroes: no flat → 3D swap; a look that comes later costs one picture) */
 export const beginSlotFrame = () => { budget = 0; };
 // the picture of the hero of `look` for slot i in a picture area (the pixels: its size × the screen's pixel ratio, at most LOOK.HERO_PIC.maxH tall); null while it is not ready
-function heroPicture(i, look, pic) {
-  const k = canvas.width / UW, cap = Math.min(1, LOOK.HERO_PIC.maxH / Math.max(1, pic.h * k));
-  const w = Math.max(1, Math.round(pic.w * k * cap)), h = Math.max(1, Math.round(pic.h * k * cap)), key = heroKey(look);
+function heroPicture(i, look, box) {
+  const k = canvas.width / UW, cap = Math.min(1, LOOK.HERO_PIC.maxH / Math.max(1, box.h * k));
+  const w = Math.max(1, Math.round(box.w * k * cap)), h = Math.max(1, Math.round(box.h * k * cap)), key = heroKey(look);
   const e = pics.get(i);
   if (e && e.key === key && e.w === w && e.h === h && (e.canvas || performance.now() - e.at < LOOK.HERO_PIC.retryMs)) return e.canvas;   // (a picture that failed is tried again after retryMs)
   if (budget >= LOOK.HERO_PIC.perFrame) return e ? e.canvas : null;                                                       // over the budget: the old picture stands one more frame
@@ -124,12 +127,11 @@ function drawTags(list, x, y, sz) {
 export function drawSlot(s, geo) {
   const { card, pic, band } = geo, you = s.you, human = s.kind === "human";
   rr(card.x, card.y, card.w, card.h, c(O().cardR)); fillStroke(s.kind === "bot" ? O().cardBot : s.owner ? O().cardOwner : O().card, c(O().cardLine), you ? O().cardYou : M().ink);
-  // the figure: the kid's own hero once his picture is in, else the flat one in his colours (a bot, or a look that has not come: grey)
-  let box;
-  const img = human && s.look ? heroPicture(s.i, s.look, pic) : null;
+  // the figure, in ONE box (heroBox): the kid's own hero once his picture is in, else the flat one in his colours (a bot, or a look that has not come: grey)
+  const box = heroBox(pic), img = human && s.look ? heroPicture(s.i, s.look, box) : null;
   if (!human) dropPic(s.i);
-  if (img) { ctx.drawImage(img, pic.x, pic.y, pic.w, pic.h); box = { x: pic.x, y: pic.y, w: pic.w, h: pic.h }; }
-  else box = flatFigure(pic, human ? s.look : null);
+  if (img) ctx.drawImage(img, box.x, box.y, box.w, box.h);
+  else flatFigure(box, human ? s.look : null);
   // the tags — 👑 owner, 🤖 bot, 📶 reconnecting — on the picture, as big as the area allows
   const tags = (s.owner ? "👑" : "") + (human ? "" : "🤖") + (s.away ? "📶" : "");
   if (tags) drawTags([...tags.matchAll(/./gu)].map(m => m[0]), pic.x + c(2), pic.y + c(1), Math.max(c(S().markMin), Math.min(c(PHONE ? 15 : 18), Math.min(pic.w, pic.h) * S().markPic)));
