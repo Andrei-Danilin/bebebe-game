@@ -38,6 +38,8 @@ rules:
   # is a SINK. The `if (this.t.hooks && …) { … return; }` lines of room.js are the TEST_HOOKS-only messages (TEST_HOOKS is never set in wrangler.toml; they run in the test server only): exempt by that exact shape
   # (the guard first in the condition, the block ending in return); `if (!this.t.hooks)`, `|| …` and the like are not exempt. A semgrep pattern for an if also matches an if with an else, so a hook branch with an
   # else is caught by its own rule below (bebebe-test-hook-branch-has-no-else).
+  # One more exemption (SPEC-072): `INPUT_PREFIX.test(message)` — a regex test of the string only picks the flood bucket (an input message has its own, larger one) BEFORE the message is parsed; it
+  # reads no field of it and the message is parsed by parseClientMessage right after. It is that one regex, by name: another regex or string method on the raw text is still a finding.
   - id: bebebe-ws-message-must-be-parsed-by-protocol
     languages: [javascript]
     severity: ERROR
@@ -65,6 +67,7 @@ rules:
               - pattern: $X.$M(...)
           - focus-metavariable: $X
           - pattern-not-inside: parseClientMessage($X)
+          - pattern-not-inside: INPUT_PREFIX.test($X)
           - pattern-not-inside: |
               if (this.t.hooks && $C) { ... return; }
 

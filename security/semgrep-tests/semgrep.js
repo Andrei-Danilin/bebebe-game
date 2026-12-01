@@ -60,6 +60,10 @@ class RoomAsync {
     if (parsed.msg.type === "ping") return send(ws, { type: "pong" });
     // ok: bebebe-ws-message-must-be-parsed-by-protocol
     if (message.length > 5) return;
+    // ok: bebebe-ws-message-must-be-parsed-by-protocol
+    const claimsInput = typeof message === "string" && INPUT_PREFIX.test(message);
+    // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
+    const otherRegex = OTHER_PREFIX.test(message);
     // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
     const beside = JSON.parse(message);
     // ruleid: bebebe-ws-message-must-be-parsed-by-protocol
