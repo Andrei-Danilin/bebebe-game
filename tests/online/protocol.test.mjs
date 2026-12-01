@@ -1,8 +1,10 @@
 // SPEC-013 AC 4 / 2 / 8 (the pure parts, no server): protocol validation, room codes, the Origin check and the counters.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { INPUT } from "./harness.mjs";
 import { CFG, WORLDS, levelsPerWorld } from "../../src/core/config.js";
-import { CLIENT_TYPES, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
+import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, TokenBucket, dayKey, ipKey, ipNetwork, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
@@ -184,6 +186,27 @@ test("TokenBucket: the burst passes, the rest is ignored, a flood (overdraft of 
   run(drained, 20, 0);
   assert.equal(drained.take(0), "ignore");
   assert.equal(drained.take(2000), "ok", "two seconds refill twenty tokens");
+});
+
+// SPEC-072 review: the ignored tail of a stall is a debt that drains at the rate, never a negative balance: after a 5-second stall's burst the live inputs are "ok" again within a second
+test("TokenBucket: after a stall's burst the steady 30 inputs a second are ok again within a second", () => {
+  const o = CFG.ONLINE, b = new TokenBucket(o.INPUT_RATE, o.INPUT_BURST), at = 1000;
+  const burst = Array.from({ length: 5 * 30 }, () => b.take(at));   // five seconds of inputs delivered at once
+  assert.equal(burst.filter(r => r === "ignore").length, 5 * 30 - o.INPUT_BURST, "the burst passes, the rest is ignored");
+  assert.ok(!burst.includes("flood"), "and is not a flood");
+  const live = Array.from({ length: 30 }, (_, i) => b.take(at + (i + 1) * (1000 / 30)));
+  assert.equal(live.filter(r => r !== "ok").length, 0, "the next second of live inputs is all ok: no debt is carried as a negative balance");
+  assert.ok(b.tokens >= 0 && b.debt === 0, `tokens ${b.tokens.toFixed(1)}, debt ${b.debt}`);
+});
+
+// SPEC-072 review: the wire rule of the input bucket — the text of the client's input, in the key order it writes it, spends the input bucket; spacing does not matter; a message that is not an input does not
+test("INPUT_PREFIX: the client's input text matches (and any spacing of it), nothing else does", () => {
+  const src = readFileSync(new URL("../../src/client/online/play.js", import.meta.url), "utf8");
+  assert.match(src, /send\(\{ type: "input", seq:/, "play.js writes `type` first");
+  const text = JSON.stringify(INPUT(1));
+  assert.ok(INPUT_PREFIX.test(text), text);
+  for (const spaced of ['{ "type": "input", "seq": 1 }', '{"type" :"input"}', '{\n  "type": "input"\n}']) assert.ok(INPUT_PREFIX.test(spaced), spaced);
+  for (const other of ['{"type":"ping"}', '{"seq":1,"type":"input"}', '{"type":"inputs"}', "input", '[{"type":"input"}]']) assert.equal(INPUT_PREFIX.test(other), false, other);
 });
 
 // SPEC-072 AC 7: an IPv6 address is one network of its /64, IPv4 stays whole

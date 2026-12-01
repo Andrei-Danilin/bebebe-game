@@ -1,6 +1,6 @@
 // SPEC-013 AC 1-6: the Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
 // is played, and sleeps otherwise (WebSocket Hibernation API: `ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose`; no timer in the lobby).
-//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held, step (SPEC-063: "choosing" | "waiting", the step of the owner's screen) }, written to storage on every change (AC 6) and
+//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held, step (SPEC-063: "choosing" | "waiting", the step of the owner's screen), creator (SPEC-072: the salted address hash of the Limiter that holds the room's lease) }, written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the write gate (LOBBY_WRITE_MS, SPEC-072), and
 //            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
 //            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
 //   tokens   the session token a kid gets in `welcome` lives in his socket's attachment and in his client; the Room stores only its SHA-256 (tokenHash),
@@ -9,16 +9,17 @@
 //            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
 //            (SPEC-046 AC 6: the owner, or a friend) is kept in lobby.held, by his token hash, and sent when he rejoins with his token; his slot freed → dropped.
 //   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, EMPTY_ROOM_TTL after the last kid left, IDLE_ROOM_TTL after the last action
-//            (lobby only), the end of a level nobody plays (SPEC-072: PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start) and the next renewal of
-//            the room's lease at its creator's Limiter (LEASE_RENEW_S); the Room then frees the slot, ends the level or closes (storage deleted, the lease released, the code is free again).
-//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler: it is logged once (room_degraded) and the Room
-//            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change are refused, with `busy`.
+//            (lobby only), the end of a level nobody plays (SPEC-072: PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start), the next renewal of
+//            the room's lease at its creator's Limiter (LEASE_RENEW_S; the time is kept in memory, so a restarted Room renews at once) and the lobby write the gate has held back; the Room then frees the slot,
+//            ends the level, writes or closes (storage deleted, the lease released, the code is free again).
+//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler (store()): it is logged once (room_degraded) and the Room
+//            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change that was written at once are refused, with `busy`.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
-import { DO_ERRORS, TokenBucket, hookThrows, sha256Hex } from "./limits.js";
+import { DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } from "./limits.js";
 import { log } from "./log.js";
 import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
-import { OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
+import { INPUT_PREFIX, OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
 import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, gearBack, humanGone, humanJoined, feedInput, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
@@ -28,6 +29,7 @@ const SNAP_EVERY = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));  
 const STATS_FLUSH_MS = 5000;         // counters for Stats (GET /metrics) are sent in batches this far apart (a test server may shorten it: TEST_STATS_FLUSH_MS)
 const REPORT_REFRESH_MS = 5 * 60_000;  // a room that has not reported for this long reports again at its next change (Stats prunes rooms silent for IDLE_ROOM_TTL + EMPTY_ROOM_TTL)
 const ALARM_SLACK_MS = 50;           // an alarm may run a hair before the time it was set for
+const WIPE_RETRY_MS = 60_000;        // a closed room whose rows the platform would not delete asks again this far on (SPEC-072)
 
 // a random string of crypto bytes in URL-safe base64 (24 bytes = 32 characters): tokens, owner keys
 function randomString() {
@@ -38,10 +40,10 @@ const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch { /* the
 const att = ws => ws.deserializeAttachment() ?? { slot: null };
 // the times (seconds), from CFG; a test server (TEST_HOOKS=1, never set in wrangler.toml) may shorten them and speed the game up
 function timing(env) {
-  const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (v, dflt) => (t && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : dflt);
-  return { rejoin: num(env.TEST_REJOIN_TIME, o.REJOIN_TIME), empty: num(env.TEST_EMPTY_TTL, o.EMPTY_ROOM_TTL), idle: num(env.TEST_IDLE_TTL, o.IDLE_ROOM_TTL),
-    renew: o.LEASE_RENEW_S, playIdle: num(env.TEST_PLAY_IDLE_TTL, o.PLAY_IDLE_TTL), playMax: num(env.TEST_PLAY_MAX, o.PLAY_MAX), statsFails: t && hookThrows(env.TEST_DO_THROW, "stats"),
-    speed: num(env.TEST_SPEED, 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num(env.TEST_HELLO_TIMEOUT, o.HELLO_TIMEOUT), quick: num(env.TEST_QUICK_DROP, o.QUICK_DROP), flush: t ? num(env.TEST_STATS_FLUSH_MS, STATS_FLUSH_MS) : STATS_FLUSH_MS,
+  const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (name, dflt) => testNum(env, name, dflt);
+  return { rejoin: num("TEST_REJOIN_TIME", o.REJOIN_TIME), empty: num("TEST_EMPTY_TTL", o.EMPTY_ROOM_TTL), idle: num("TEST_IDLE_TTL", o.IDLE_ROOM_TTL),
+    renew: o.LEASE_RENEW_S, playIdle: num("TEST_PLAY_IDLE_TTL", o.PLAY_IDLE_TTL), playMax: num("TEST_PLAY_MAX", o.PLAY_MAX), lobbyWrite: num("TEST_LOBBY_WRITE_MS", o.LOBBY_WRITE_MS), statsFails: t && hookThrows(env.TEST_DO_THROW, "stats"),
+    speed: num("TEST_SPEED", 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num("TEST_HELLO_TIMEOUT", o.HELLO_TIMEOUT), quick: num("TEST_QUICK_DROP", o.QUICK_DROP), flush: num("TEST_STATS_FLUSH_MS", STATS_FLUSH_MS),
     adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062 AC 7: the adaptive input queue (a test server may switch it off to measure what it does)
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
     // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
@@ -57,10 +59,11 @@ export class Room extends DurableObject {
     this.buckets = new WeakMap();       // socket → { input, other }: its token buckets (memory only; a hibernated Room starts them full)
     this.ignored = 0;                   // the messages the buckets dropped (logged with the level and with a flood's close)
     this.degraded = false;              // a write or an alarm was refused and not yet accepted again (room_degraded is logged once)
-    this.storageFail = false;           // TEST_HOOKS only (`_storageFail`): every write and alarm of this Room is refused
+    this.failing = new Set(this.t.hooks ? String(env.TEST_STORAGE_FAIL ?? "").split(",") : []);   // TEST_HOOKS only: the kinds of store (write_room, alarm_room) the platform "refuses" — from the start (TEST_STORAGE_FAIL) or from `_storageFail` on
     this.closing = new WeakSet();       // sockets this Room has closed: further messages from them are ignored
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
-    this.writeTimer = null;             // the debounced lobby write (LOBBY_WRITE_MS): choices a kid makes in the lobby are broadcast at once and stored a moment later
+    this.gate = new WriteGate(this.t.lobbyWrite);   // the lobby's write gate (LOBBY_WRITE_MS): a kid's choices are broadcast at once and stored at most once a window (the alarm writes the last ones)
+    this.renewedAt = 0;                 // when this Room last renewed its lease at the Limiter (memory only: a restarted Room renews at once)
     this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
     this.failSettle = null;             // TEST_HOOKS only (`_failSettle`): the next settle() ("results") or afterWin() ("map") throws once
     this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
@@ -81,17 +84,25 @@ export class Room extends DurableObject {
   }
 
   // ---------- storage, alarms ----------
-  // → true when the lobby is stored; a refusal is logged once and answers false, never throws (the callers that must know look at the answer)
-  async save() {
+  // every write and alarm of this Room goes through here (SPEC-072 AC 13): one the platform refuses is logged once (room_degraded) and never throws out of a handler → true when it went through. A test server
+  // counts them (`ev`: write_room | alarm_room) and can refuse them (`TEST_STORAGE_FAIL`, `_storageFail`)
+  async store(ev, op) {
     try {
-      if (this.storageFail) throw new Error("test");
-      if (this.t.hooks) log("write_room");   // TEST_HOOKS: the tests count a Room's writes and alarms
-      await this.ctx.storage.put("lobby", this.lobby);
+      if (this.failing.has(ev)) throw new Error("test");
+      if (this.t.hooks) log(ev);
+      await op();
       this.degraded = false;
       return true;
     } catch { return this.degrade(); }
   }
   degrade() { if (!this.degraded) { this.degraded = true; log("room_degraded"); } return false; }
+  // → true when the lobby is stored. A save is what the gate counts, tried or not: its window starts again (a refused write is not retried by the alarm in a tight loop)
+  save() { this.gate.wrote(Date.now()); return this.store("write_room", () => this.ctx.storage.put("lobby", this.lobby)); }
+  // the rows go, then the alarm; a refused delete keeps an alarm that asks again (alarm() with no lobby comes here)
+  async wipe() {
+    if (await this.store("write_room", () => this.ctx.storage.deleteAll())) return this.store("alarm_room", () => this.ctx.storage.deleteAlarm());
+    return this.store("alarm_room", () => this.ctx.storage.setAlarm(Date.now() + WIPE_RETRY_MS));
+  }
   connected() { return this.lobby.slots.filter(s => s && s.awayUntil === null).length; }
   // a restart or an eviction: the slots follow the sockets that are really there (a kid whose socket is gone waits for his token), and a level that was
   // in progress is over — everybody is in the lobby again (AC 6)
@@ -114,33 +125,31 @@ export class Room extends DurableObject {
     await this.schedule();
     this.reportPlayers();
   }
-  async schedule() {
-    const L = this.lobby, T = this.t;
-    if (!L) return this.ctx.storage.deleteAlarm();
-    let at = Infinity;
-    for (const s of L.slots) if (s && s.awayUntil !== null) at = Math.min(at, s.awayUntil);
-    for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot === null && !this.closing.has(ws) && a.at) at = Math.min(at, a.at + T.hello * 1000); }   // a socket that never says hello
-    if (this.connected() === 0 && L.emptySince) at = Math.min(at, L.emptySince + T.empty * 1000);
-    if (L.phase !== "play") at = Math.min(at, L.lastAction + T.idle * 1000);
-    if (this.game) at = Math.min(at, this.playDeadline());   // SPEC-072: the backstop of the 16 ms loop
-    at = Math.min(at, this.leaseDue(L));
-    try {
-      if (this.storageFail) throw new Error("test");
-      if (at === Infinity) return await this.ctx.storage.deleteAlarm();
-      if (T.hooks) log("alarm_room");
-      return await this.ctx.storage.setAlarm(at);
-    } catch { this.degrade(); }
+  // the time of the earliest thing the Room has to do (Infinity: nothing)
+  alarmAt(L) {
+    const T = this.t, times = [this.leaseDue(L)];
+    for (const s of L.slots) if (s && s.awayUntil !== null) times.push(s.awayUntil);
+    for (const ws of this.ctx.getWebSockets()) { const a = att(ws); if (a.slot === null && !this.closing.has(ws) && a.at) times.push(a.at + T.hello * 1000); }   // a socket that never says hello
+    if (this.connected() === 0 && L.emptySince) times.push(L.emptySince + T.empty * 1000);
+    if (L.phase !== "play") times.push(L.lastAction + T.idle * 1000);
+    if (this.game) times.push(this.playDeadline());   // SPEC-072: the backstop of the 16 ms loop
+    if (this.gate.dirty) times.push(this.gate.at);    // SPEC-072: the lobby write the gate held back
+    return Math.min(...times);
   }
-  // SPEC-072 AC 1 / 2: a level ends when no kid has changed his input for PLAY_IDLE_TTL, and at the latest PLAY_MAX after it began → "idle" | "cap" | null
+  // → true when the alarm is set (or none is needed)
+  schedule() {
+    const at = this.lobby ? this.alarmAt(this.lobby) : Infinity;
+    return this.store("alarm_room", () => (at === Infinity ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at)));
+  }
+  // SPEC-072 AC 1 / 2: a level ends when no kid has changed his input for PLAY_IDLE_TTL, and at the latest PLAY_MAX after it began
   playDeadline() { return Math.min(this.playStart + this.t.playMax * 1000, this.lastInputAt + this.t.playIdle * 1000); }
-  playOver(now) { return now - this.playStart >= this.t.playMax * 1000 ? "cap" : now - this.lastInputAt >= this.t.playIdle * 1000 ? "idle" : null; }
+  playOver(now) { return now >= this.playDeadline(); }
   // SPEC-072 AC 6: the lease this room holds at its creator's Limiter is renewed every LEASE_RENEW_S (a room made before leases existed has none)
-  leaseDue(L) { return L.creator ? L.renewedAt + this.t.renew * 1000 : Infinity; }
+  leaseDue(L) { return L.creator ? this.renewedAt + this.t.renew * 1000 : Infinity; }
   limiter(L) { return this.env.LIMITER.get(this.env.LIMITER.idFromName(L.creator)); }
-  async renewLease(L) {
-    L.renewedAt = Date.now();
+  renewLease(L) {
+    this.renewedAt = Date.now();
     this.tell(this.limiter(L).renewRoom(this.ctx.id.toString()));
-    await this.save();
   }
   // the owner's map: what the CURRENT owner sent (L.mapFor = his token hash) — when the crown passes, the previous owner's map says nothing about the new one
   ownerMap() {
@@ -156,19 +165,15 @@ export class Room extends DurableObject {
     L.world = "park"; L.n = 1;
     return true;
   }
-  // a lobby change: persist, re-plan the alarm, tell everybody. `soon`: a choice that costs nothing to lose for a moment (look, name, gear, map, level, lock) — everybody is told at once,
-  // the storage write waits up to LOBBY_WRITE_MS (a kid tapping through names is one write, not twenty)
-  async changed({ soon = false, undo = null } = {}) {
+  // a lobby change: persist, re-plan the alarm, tell everybody. `gated`: a choice that costs nothing to lose for a moment (look, name, gear, map, level, lock, step, share): everybody is told at once and
+  // the write goes through the gate — at most one a window, the alarm writes the last ones (SPEC-072: a script that changes a choice ten times a second makes two rows in a window, not a hundred).
+  // → false only when a write made at once was refused and `undo` took the change back
+  async changed({ gated = false, undo = null } = {}) {
     this.fixLevel();
-    if (soon) {
-      this.broadcast();
-      if (this.writeTimer === null) this.writeTimer = setTimeout(() => { this.writeTimer = null; if (this.lobby) this.save(); }, CFG.ONLINE.LOBBY_WRITE_MS);
-      this.reportPlayers();
-      return true;
-    }
-    clearTimeout(this.writeTimer); this.writeTimer = null;
-    if (!(await this.save()) && undo) { undo(); return false; }   // the platform refused the write: the caller's change is taken back and nobody is told
-    await this.schedule(); this.broadcast();
+    const act = gated ? this.gate.mark(Date.now()) : "write";
+    if (act === "write" && !(await this.save()) && undo) { undo(); return false; }
+    if (act === "arm" || !gated) await this.schedule();
+    this.broadcast();
     this.reportPlayers();
     return true;
   }
@@ -204,33 +209,37 @@ export class Room extends DurableObject {
 
   async alarm() {
     const L = this.lobby;
-    if (!L) return;
+    if (!L) return this.wipe();
     const now = Date.now() + ALARM_SLACK_MS;
     let freed = false;
     L.slots.forEach((s, i) => { if (s && s.awayUntil !== null && s.awayUntil <= now) { this.freeSlot(i); freed = true; } });
+    this.refuseSilentSockets(now);
+    if (this.connected() === 0 && L.emptySince && now >= L.emptySince + this.t.empty * 1000) return this.closeRoom("empty");
+    if (L.phase !== "play" && now >= L.lastAction + this.t.idle * 1000) return this.closeRoom("idle");
+    if (now >= this.leaseDue(L)) this.renewLease(L);
+    if (this.game && this.playOver(now)) return this.endIdle();
+    if (freed) await this.changed();
+    else if (this.gate.dirty && now >= this.gate.at) await this.save();
+    if (!(await this.schedule())) throw new Error("alarm");   // not set: the platform runs this alarm again
+  }
+  refuseSilentSockets(now) {
     for (const ws of this.ctx.getWebSockets()) {
       const a = att(ws);
       if (a.slot === null && !this.closing.has(ws) && !this.helloing.has(ws) && a.at && now >= a.at + this.t.hello * 1000) { log("hello_timeout"); this.refuse(ws, "badMessage", 1008); }
     }
-    if (this.connected() === 0 && L.emptySince && now >= L.emptySince + this.t.empty * 1000) return this.closeRoom("empty");
-    if (L.phase !== "play" && now >= L.lastAction + this.t.idle * 1000) return this.closeRoom("idle");
-    if (now >= this.leaseDue(L)) await this.renewLease(L);
-    if (this.game && this.playOver(now)) return this.endIdle();
-    if (freed) await this.changed(); else await this.schedule();
   }
   // a level nobody plays (or one that reached PLAY_MAX) ends without results: the kids are back in the lobby (SPEC-072 AC 1 / 2)
   endIdle() {
-    log("play_timeout", { cap: this.playOver(Date.now()) === "cap" ? 1 : 0 });
+    log("play_timeout", { cap: Date.now() - this.playStart >= this.t.playMax * 1000 ? 1 : 0 });
     return this.endPlay(false);
   }
   async closeRoom(why) {
     if (this.lobby.creator) this.tell(this.limiter(this.lobby).closeRoom(this.ctx.id.toString()));   // the place the room held at its creator's Limiter is free again
     this.stopLoop();
-    clearTimeout(this.writeTimer); this.writeTimer = null;
     this.game = null;
     for (const ws of this.ctx.getWebSockets()) { send(ws, errorMsg("roomClosed")); this.closing.add(ws); try { ws.close(1000, "closed"); } catch { /* already closed */ } }
     this.lobby = null;
-    try { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); } catch { this.degrade(); }   // refused: the object keeps its rows until the platform lets it delete them
+    await this.wipe();
     this.flushCounts();
     if (this.env.STATS) { this.reported = -1; this.tell(this.stats().closed(this.ctx.id.toString())); }
     log("room_closed", { idle: why === "idle" ? 1 : 0 });
@@ -244,9 +253,9 @@ export class Room extends DurableObject {
     const ownerKey = randomString(), now = Date.now();
     this.lobby = { code, owner: null, slots: Array(CFG.ONLINE.MAX_LITTLES).fill(null), world: "park", n: 1, locked: false, phase: "lobby", map: null, seq: 0,
       lastAction: now, emptySince: now, ownerKeyHash: await sha256Hex(ownerKey), banned: [],
-      share, resultSeq: 0, held: [], round: 0, step: "choosing", creator, renewedAt: now };   // creator: the salted address hash of the Limiter that holds this room's lease (nothing else of him)
-    if (!(await this.save())) { this.lobby = null; throw new Error("storage"); }   // a room that cannot be stored is not made: the Worker answers busy
-    await this.schedule();
+      share, resultSeq: 0, held: [], round: 0, step: "choosing", creator };   // creator: the salted address hash of the Limiter that holds this room's lease (nothing else of him)
+    this.renewedAt = now;               // (the Worker has just taken the lease)
+    if (!(await this.save()) || !(await this.schedule())) { this.lobby = null; await this.wipe(); throw new Error("storage"); }   // a room that cannot be stored, or has no alarm to end it, is not made: the Worker answers busy
     log("room_created");
     this.count("roomsCreated");
     this.reportPlayers();
@@ -384,21 +393,36 @@ export class Room extends DurableObject {
   }
 
   // ---------- messages ----------
+  // SPEC-072 AC 5: the socket's token bucket for this kind of message → true when the message may be handled; an ignored one is counted, a flood closes the socket
+  admit(ws, claimsInput) {
+    let b = this.buckets.get(ws);
+    if (!b) this.buckets.set(ws, b = { input: new TokenBucket(CFG.ONLINE.INPUT_RATE, CFG.ONLINE.INPUT_BURST), other: new TokenBucket(CFG.ONLINE.MSG_RATE, CFG.ONLINE.MSG_BURST) });
+    const verdict = (claimsInput ? b.input : b.other).take();
+    if (verdict === "flood") { log("msg_rate_close", { ignored: this.ignored }); this.closing.add(ws); ws.close(1008, "rate"); }
+    else if (verdict === "ignore") this.ignored++;
+    return verdict === "ok";
+  }
+  // TEST_HOOKS only: the `{"type":"_…"}` messages a test sends to steer the Room → true when the message was one (a hook that needs a level is no hook when none runs)
+  testHook(ws, message) {
+    const type = /^\{"type":"(_\w+)"/.exec(message)?.[1], g = this.game, me = att(ws), slot = me.slot ?? -1;
+    if (type === "_failSettle") this.failSettle = message.includes('"map"') ? "map" : "results";   // the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068 AC 8)
+    else if (type === "_storageFail") this.failing = new Set(message.includes('"off"') ? [] : ["write_room", "alarm_room"]);   // every write and alarm of this Room is refused (SPEC-072 AC 13)
+    else if (!g) return false;
+    else if (type === "_stall") this.stopLoop();                                                  // the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
+    else if (type === "_calm") calmWorld(g, slot);
+    else if (type === "_win") { try { forceWin(g, JSON.parse(message)); } catch { /* a bad hook message */ } }
+    else if (type === "_star") { let ok = false; try { ok = dropStar(g, slot, JSON.parse(message)); } catch { /* a bad hook message */ } if (!ok) send(ws, errorMsg("badStar")); }
+    else if (type === "_rewind") {                                                                // what the lag compensation would use for this kid now
+      const l = me.slot === null ? null : g.littles[me.slot];
+      send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } });
+    } else return false;
+    return true;
+  }
   async webSocketMessage(ws, message) {
     if (this.closing.has(ws)) return;
-    let bucket = this.buckets.get(ws);
-    if (!bucket) this.buckets.set(ws, bucket = { input: new TokenBucket(CFG.ONLINE.INPUT_RATE, CFG.ONLINE.INPUT_BURST), other: new TokenBucket(CFG.ONLINE.MSG_RATE, CFG.ONLINE.MSG_BURST) });
-    const claimsInput = typeof message === "string" && message.startsWith('{"type":"input"');   // (decided before parsing: a message over its bucket is never parsed)
-    const verdict = (claimsInput ? bucket.input : bucket.other).take();
-    if (verdict === "flood") { log("msg_rate_close", { ignored: this.ignored }); this.closing.add(ws); ws.close(1008, "rate"); return; }
-    if (verdict === "ignore") { this.ignored++; return; }
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_win"')) { try { forceWin(this.game, JSON.parse(message)); } catch { /* a bad hook message */ } return; }   // TEST_HOOKS only
-    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_failSettle"')) { this.failSettle = message.includes('"map"') ? "map" : "results"; return; }   // TEST_HOOKS only: the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068 AC 8)
-    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_storageFail"')) { this.storageFail = !message.includes('"off"'); return; }   // TEST_HOOKS only: every write and alarm of this Room is refused (SPEC-072 AC 13)
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_stall"')) { this.stopLoop(); return; }   // TEST_HOOKS only: the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_calm"')) { calmWorld(this.game, att(ws).slot ?? -1); return; }   // TEST_HOOKS only
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_rewind"')) { const me = att(ws), l = me.slot === null ? null : this.game.littles[me.slot]; send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && this.game.rewind ? this.game.rewind(l) : null, present: { x: this.game.big.x, y: this.game.big.y, dir: this.game.big.dir } }); return; }   // TEST_HOOKS only: what the lag compensation would use for this kid now
-    if (this.t.hooks && this.game && typeof message === "string" && message.startsWith('{"type":"_star"')) { try { if (!dropStar(this.game, att(ws).slot ?? -1, JSON.parse(message))) send(ws, errorMsg("badStar")); } catch { send(ws, errorMsg("badStar")); } return; }   // TEST_HOOKS only
+    const claimsInput = typeof message === "string" && INPUT_PREFIX.test(message);   // (decided before parsing: a message over its bucket is never parsed)
+    if (!this.admit(ws, claimsInput)) return;
+    if (this.t.hooks && typeof message === "string" && message.startsWith('{"type":"_') && this.testHook(ws, message)) return;
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
       this.count("protocolErrors");
@@ -455,7 +479,7 @@ export class Room extends DurableObject {
         const old = L.share;
         L.share = msg.pct;
         this.touch();
-        if (!(await this.changed({ undo: () => { L.share = old; } }))) return send(ws, errorMsg("busy"));   // the write was refused: the old share stays (SPEC-072 AC 13)
+        if (!(await this.changed({ gated: true, undo: () => { L.share = old; } }))) return send(ws, errorMsg("busy"));   // a write made at once was refused: the old share stays (SPEC-072 AC 13)
         this.shout({ type: "shareChanged", by: me.slot, pct: msg.pct });
         return;
       }
@@ -471,7 +495,7 @@ export class Room extends DurableObject {
     if (JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked, L.step]) === before) return;   // nothing changed
     this.touch();
     if (this.game && (msg.type === "setLook" || msg.type === "setName")) humanJoined(this.game, me.slot, mine);   // the game carries the look and name
-    await this.changed({ soon: true });
+    await this.changed({ gated: true });
   }
 
   // the HOST's entitlement (the owner's hello): the Full game's rules apply to the room through him, a joiner's never counts (AC 7); everything is open unless enforced
@@ -508,7 +532,7 @@ export class Room extends DurableObject {
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto, map: this.ownerMap() }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
-    this.tick = 0; this.acc = 0; this.playStart = this.lastInputAt = Date.now(); this.inputKeys = []; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
+    this.tick = 0; this.acc = 0; this.playStart = this.lastInputAt = Date.now(); this.inputKeys = []; this.ignored = 0; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     L.phase = "play";
     L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
@@ -573,7 +597,8 @@ export class Room extends DurableObject {
       send(ws, { type, tick, ackSeq: q?.consumed ?? 0, ...(a.nd && q ? { q: [q.depth(), q.takeStarved()] } : {}), ...rest });
     }
   }
-  // the level is over (won) or nobody is left: a last snapshot, a result for each kid who is here, the timer off, the lobby again
+  // the level is over (won) or nobody is left: the timer off and the lobby again; a win also sends a last snapshot and makes the results (kept in the lobby for the kids who are away; afterWin moves the owner's
+  // map on) and sends them once the lobby is written
   async endPlay(won) {
     const game = this.game, L = this.lobby;
     if (!game) return;

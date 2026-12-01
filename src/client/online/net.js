@@ -122,8 +122,12 @@ const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", 
 // `version.txt?probe=<time>`, never `./`: the service worker answers `./` from its cache when the network is gone, which would make an offline phone say "resting"; this one it passes to the network,
 // where it fails with the phone's own connection (SPEC-054: inside the native app the page is served from the device, so the probe proves nothing there and SPEC-054 decides another check)
 async function siteAnswers() {
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), CFG.ONLINE.HEALTH_TIMEOUT * 1000);
-  try { await fetch(`./version.txt?probe=${Date.now()}`, { cache: "no-store", signal: ctl.signal }); return true; } catch (e) { return false; } finally { clearTimeout(timer); }
+  try { await fetchQuick(`./version.txt?probe=${Date.now()}`, { cache: "no-store" }); return true; } catch (e) { return false; }
+}
+// a request that gives up after CFG.ONLINE.HEALTH_TIMEOUT s → the response; it throws when the request fails or times out
+async function fetchQuick(url, opts = {}, fetchImpl = fetch) {
+  const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CFG.ONLINE.HEALTH_TIMEOUT * 1000);
+  try { return await fetchImpl(url, ctl ? { ...opts, signal: ctl.signal } : opts); } finally { clearTimeout(timer); }
 }
 async function unreachable() {
   const mine = gen, up = await siteAnswers();
@@ -140,14 +144,13 @@ async function unreachable() {
 export async function checkCompat(base, fetchImpl = fetch) {
   const url = serverUrls(base).health;
   if (!url) return null;
-  const ctl = typeof AbortController === "function" ? new AbortController() : null, timer = setTimeout(() => { if (ctl) ctl.abort(); }, CFG.ONLINE.HEALTH_TIMEOUT * 1000);
   try {
-    const res = await fetchImpl(url, ctl ? { signal: ctl.signal } : {});
+    const res = await fetchQuick(url, {}, fetchImpl);
     const body = res.ok ? await res.json() : null;
     if (!body || body.ok !== true) return null;
     const theirs = Number.isInteger(body.compat) ? body.compat : 0;
     return theirs === COMPAT.version ? "ok" : theirs > COMPAT.version ? "updateRequired" : "serverOlder";
-  } catch (e) { return null; } finally { clearTimeout(timer); }
+  } catch (e) { return null; }
 }
 /**
  * Called when the Online screen opens or a room link is followed: ask /health first, so the update message comes at once instead of after the kid picked a level. A mismatch ends the session

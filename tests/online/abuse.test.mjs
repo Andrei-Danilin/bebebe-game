@@ -122,11 +122,20 @@ test("the seventh room of one address is refused, a closed room frees its place"
   assert.equal((await make(leaser, who)).status, 200, "the places are free again");
 });
 
-test("a room that failed to create frees its place", async () => {
+test("a room that failed to create frees its place: each failed try takes a new place (a code live under another address) and gives it back", async () => {
+  const codes = ["QQQQ2", "QQQQ3", "QQQQ4", "QQQQ5", "QQQQ6"], list = `_codes=${codes.join(",")}`;
+  for (const code of codes) assert.equal((await make(leaser, ip(), `_codes=${code}`)).status, 200, `${code} is live under its own address`);
   const who = ip();
-  assert.equal((await make(leaser, who, "_codes=QQQQQ")).status, 200);
-  for (let i = 0; i < CFG.ONLINE.ROOMS_OPEN_PER_IP + 2; i++) assert.equal((await make(leaser, who, "_codes=QQQQQ")).status, 503, `a live code in every try, attempt ${i + 1}`);   // each one tried five times
+  for (let i = 0; i < 4; i++) assert.equal((await make(leaser, who, list)).status, 503, `a live code in every try, attempt ${i + 1}`);   // five places taken and given back each time: four attempts would be twenty
   assert.equal((await make(leaser, who)).status, 200, "none of the failures kept a place: the address still makes rooms");
+});
+
+test("a code that is live under the same address keeps that room's place: a failed create does not release a lease it did not take", async () => {
+  const who = ip();
+  assert.equal((await make(leaser, who, "_codes=QQQQ7")).status, 200);
+  for (let i = 0; i < 3; i++) assert.equal((await make(leaser, who, "_codes=QQQQ7")).status, 503, `a live code in every try, attempt ${i + 1}`);
+  for (let i = 1; i < CFG.ONLINE.ROOMS_OPEN_PER_IP; i++) assert.equal((await make(leaser, who)).status, 200, `room ${i + 1}`);
+  assert.equal((await make(leaser, who)).status, 429, "the first room still holds its place: the address has its six");
 });
 
 test("a join from a script with no Origin header is served (a native client); one from a stranger's page is refused; both after the same rate limit", async () => {

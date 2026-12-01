@@ -43,13 +43,14 @@ test("a hundred counts make at most two writes, and a quiet table is never writt
   for (let i = 0; i < 100; i++) { mark(NOW + i * 10); fire(NOW + i * 10); }
   fire(NOW + CFG.ONLINE.STATS_WRITE_MS + 1000);
   assert.deepEqual([writes, alarms], [2, 1], "the first count writes at once, the other ninety-nine wait for one alarm");
-  fire(NOW + 60_000);
+  const later = NOW + 2 * CFG.ONLINE.STATS_WRITE_MS + 2000;
+  fire(later);
   assert.equal(writes, 2, "nothing is dirty: nothing is written");
-  mark(NOW + 60_000);
+  mark(later);
   assert.equal(writes, 3, "a count after a quiet minute writes at once again");
 });
 
-// SPEC-072 AC 13: Stats failing (the Free day used up, a spending cap) is no business of a level: a Room's reports and counts are best effort. TEST_DO_THROW=stats makes every call to the Stats object fail
+// SPEC-072 AC 13: Stats failing (the Free day used up, a spending cap) is no business of a level: a Room's reports and counts are best effort. TEST_DO_THROW=stats makes every call of a Room to the Stats object fail (the Worker's own calls fail by `?_throw=stats` on a request)
 test("a failing Stats never touches a level: rooms are made, a level is played to its result, and /metrics says busy", async () => {
   const server = await startServer({ vars: { TEST_DO_THROW: "stats" } });
   try {
@@ -61,7 +62,7 @@ test("a failing Stats never touches a level: rooms are made, a level is played t
     assert.equal((await a.c.recv("result")).win, true);
     assert.equal((await b.c.recv("result")).win, true);
     assert.equal((await until(a.c, "roomState", m => m.phase === "lobby")).phase, "lobby");
-    assert.equal((await fetch(`${server.http}/metrics`)).status, 503, "the Worker answers busy for the object that fails");
+    assert.equal((await fetch(`${server.http}/metrics?_throw=stats`)).status, 503, "the Worker answers busy for the object that fails");
     a.c.close(); b.c.close();
   } finally { await server.stop(); }
 });

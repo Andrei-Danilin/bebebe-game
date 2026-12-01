@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { CFG } from "../../src/core/config.js";
 import { CLIENT_TYPES, OWNER_TYPES, parseClientMessage } from "../../online/src/protocol.js";
-import { HELLO, logged, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
+import { HELLO, INPUT, logged, newRoom, post, sleep, startServer, takeOwnerKey } from "./harness.mjs";
 
 const ITER = Math.max(1, Number(process.env.FUZZ_ITER ?? 25));
 const SEED = Number(process.env.FUZZ_SEED ?? 20261201);
@@ -106,7 +106,7 @@ const TEMPLATE = {
   lock: () => ({ type: "lock", on: false }),
   remove: () => ({ type: "remove", slot: 3 }),
   start: () => ({ type: "start" }),
-  input: () => ({ type: "input", seq: 5, mx: 0.5, my: -0.5, kiss: false, kit: false, tiptoe: false }),
+  input: () => INPUT(5, { mx: 0.5, my: -0.5 }),
   netdebug: () => ({ type: "netdebug", on: true }),
   leave: () => ({ type: "leave" }),
   mismatch: () => ({ type: "mismatch" }),

@@ -6,7 +6,7 @@
 import { CFG } from "../../src/core/config.js";
 import { canHost } from "../../src/core/progress-rules.js";
 import { Limiter } from "./limiter.js";
-import { DO_ERRORS, hookThrows, ipKey, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "./limits.js";
+import { DO_ERRORS, hookThrows, ipKey, normaliseCode, originAllowed, originsFor, randomCode, testNum, validCode } from "./limits.js";
 import { log } from "./log.js";
 import { CORE_BUILD } from "../../src/core/build.js";
 import { ENTITLEMENTS, PROTOCOL, compatOf, compatVerdict, serverCompat, shareOf } from "./protocol.js";
@@ -17,7 +17,7 @@ import { Stats } from "./stats.js";
 export { Limiter, Room, Stats };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
-const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more, or no length, is refused unread (SPEC-072 AC 10)
+const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more is refused unread, and never more than MAX_BODY + 1 bytes are read (SPEC-072 AC 10)
 const DEV_SALT = "bebebe-dev-salt";   // deployed environments have the real one as the IP_SALT secret (SPEC-014: put by hand per environment, `wrangler secret put IP_SALT --env <name>`); the hash is only a daily-rotating bucket name
 // outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
 const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
@@ -36,10 +36,14 @@ function clientIp(request, url, env) {
 }
 const addressKey = (request, url, env) => ipKey(clientIp(request, url, env), env.IP_SALT ?? DEV_SALT);
 const limiterOf = (env, key) => env.LIMITER.get(env.LIMITER.idFromName(key));
-// SPEC-072 AC 12: every call to a Durable Object goes through here; a test server (TEST_HOOKS=1) can make one kind fail the way the platform does — `?_throw=limiter,room,stats` (or the TEST_DO_THROW var) with `&_msg=cap|daily`
-function doCall(env, url, kind, call) {
-  if (env.TEST_HOOKS === "1" && hookThrows(url.searchParams.get("_throw") ?? env.TEST_DO_THROW, kind)) return Promise.reject(new Error(DO_ERRORS[url.searchParams.get("_msg") ?? ""] ?? DO_ERRORS.cap));
-  return call();
+// SPEC-072 AC 12: every call to a Durable Object goes through here and fails as a DoError (what the platform said is not kept: the log has the name of the failure only); a test server (TEST_HOOKS=1) can make one
+// kind fail the way the platform does — `?_throw=limiter,room,stats` with `&_msg=cap|daily`
+class DoError extends Error {}
+async function doCall(env, url, kind, call) {
+  try {
+    if (env.TEST_HOOKS === "1" && hookThrows(url.searchParams.get("_throw"), kind)) throw new Error(DO_ERRORS[url.searchParams.get("_msg") ?? ""] ?? DO_ERRORS.cap);
+    return await call();
+  } catch { throw new DoError(kind); }
 }
 
 // SPEC-014 AC 6: GET /metrics — counts only ({ roomsLive, playersLive, roomsCreatedToday, slowSteps, protocolErrors, rejectedJoins }, from the Stats object). Open where the environment says so
@@ -51,14 +55,14 @@ function metricsAllowed(request, env) {
   return typeof env.METRICS_KEY === "string" && env.METRICS_KEY.length >= 16 && typeof key === "string" && key.length === env.METRICS_KEY.length
     && [...key].reduce((diff, ch, i) => diff | (ch.charCodeAt(0) ^ env.METRICS_KEY.charCodeAt(i)), 0) === 0;   // (a comparison that takes the same time whatever the first wrong character)
 }
-// what this Worker turns away (rate-limited joins, a code that cannot exist, a client of another compat version) is counted in this isolate and sent about once a second: best effort, one Stats
-// call per second at most
+// what this Worker turns away (rate-limited joins, a code that cannot exist, a client of another compat version) is counted in this isolate and sent at most every COUNTS_SEND_MS: best effort — what an
+// isolate still holds when it is recycled is lost, and a refusal storm costs one Stats call a minute per isolate, not one a second
 const pendingCounts = /** @type {Record<string, number>} */ ({});
 let countsSent = 0;
 function noteCount(env, ctx, kind) {
   pendingCounts[kind] = (pendingCounts[kind] ?? 0) + 1;
   const now = Date.now();
-  if (!env.STATS || now - countsSent < 1000) return;
+  if (!env.STATS || now - countsSent < testNum(env, "TEST_COUNTS_SEND_MS", CFG.ONLINE.COUNTS_SEND_MS)) return;
   countsSent = now;
   const add = { ...pendingCounts };
   for (const k of Object.keys(pendingCounts)) delete pendingCounts[k];
@@ -86,16 +90,18 @@ async function readBody(request) {
 }
 
 // SPEC-072 AC 6: a room is made only while its address has fewer than ROOMS_OPEN_PER_IP in play: the Limiter of the address holds a lease for it (the Room renews it and frees it), and a room that
-// could not be made frees the place again. → { code, ownerKey }, "limited" (the address has its rooms) or null after ROOM_TRIES live codes
+// could not be made frees the place again (only a place this attempt took: a code that is live under another room of the address must not release that room's lease). → { code, ownerKey }, "limited" (the
+// address has its rooms) or null after ROOM_TRIES live codes
 async function createRoom(env, url, key, share = CFG.ONLINE.SHARE_DEFAULT) {
   const forced = env.TEST_HOOKS === "1" ? (url.searchParams.get("_codes") ?? "").split(",").filter(Boolean) : [];   // tests: the codes to try, in order
   for (let i = 0; i < ROOM_TRIES; i++) {
     const code = forced.length ? forced[Math.min(i, forced.length - 1)] : randomCode();
     const id = env.ROOM.idFromName(code), place = id.toString();
-    if (!(await doCall(env, url, "limiter", () => limiterOf(env, key).openRoom(place, i === 0)))) return "limited";
+    const held = await doCall(env, url, "limiter", () => limiterOf(env, key).openRoom(place, i === 0));   // false | "new" | "renewed"
+    if (!held) return "limited";
     let ownerKey = null;
     try { ownerKey = await doCall(env, url, "room", () => env.ROOM.get(id).create(code, share, key)); }
-    finally { if (!ownerKey) await limiterOf(env, key).closeRoom(place).catch(() => { /* the lease runs out by itself */ }); }
+    finally { if (!ownerKey && held === "new") await limiterOf(env, key).closeRoom(place).catch(() => { /* the lease runs out by itself */ }); }
     if (ownerKey) return { code, ownerKey };
   }
   return null;
@@ -103,8 +109,8 @@ async function createRoom(env, url, key, share = CFG.ONLINE.SHARE_DEFAULT) {
 
 // POST /rooms after the Origin and the salt: the body, the version, the Full game, then the Durable Objects
 async function postRooms(request, url, env, ctx, headers) {
-  const length = request.headers.get("Content-Length");
-  if (!/^\d{1,4}$/.test(length ?? "") || Number(length) > MAX_BODY) return json({ error: "tooBig" }, 413, headers);   // nothing is read of a body that says it is big, or says nothing
+  const length = request.headers.get("Content-Length");   // (a request with no length is read, up to MAX_BODY + 1 bytes: a proxy may drop the header)
+  if (length !== null && !(/^\d{1,3}$/.test(length) && Number(length) <= MAX_BODY)) return json({ error: "tooBig" }, 413, headers);   // nothing is read of a body that says it is big
   const body = await readBody(request);
   if (body === null) return json({ error: "tooBig" }, 413, headers);
   // AC 7: hosting needs the Full game when CFG.MONETIZATION.enforce (off in the beta). POST /rooms has no hello, so the body says { entitlement }; the creator's
@@ -142,6 +148,8 @@ async function metrics(request, url, env, ctx, headers) {
   return json(await doCall(env, url, "stats", () => statsOf(env).snapshot()), 200, { ...headers, "Cache-Control": "no-store" });
 }
 
+const ROUTES = new Map([["GET /metrics", metrics], ["POST /rooms", postRooms], ["GET /ws", upgrade]]);
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), origin = request.headers.get("Origin");
@@ -152,10 +160,13 @@ export default {
 
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, protocol: PROTOCOL, core: CORE_BUILD, compat: serverCompat(env), sha: typeof env.SERVER_SHA === "string" && env.SERVER_SHA ? env.SERVER_SHA : null }, 200, headers);   // SPEC-014: what this server runs — the release train decides from it (scripts/release-scope.js)
 
-    const viaDo = url.pathname === "/metrics" && request.method === "GET" ? metrics : url.pathname === "/rooms" && request.method === "POST" ? postRooms : url.pathname === "/ws" && request.method === "GET" ? upgrade : null;
-    if (!viaDo) return json({ error: "notFound" }, 404, headers);
-    if (viaDo !== metrics && !env.IP_SALT && !isDev(env)) { log("ip_salt_missing"); return json({ error: "misconfigured" }, 500, headers); }
-    try { return await viaDo(request, url, env, ctx, headers); }
-    catch { log("do_error"); return viaDo === upgrade ? refusedSocket("busy") : json({ error: "busy" }, 503, headers); }   // SPEC-072 AC 12: a Durable Object that fails is `busy`, never the platform's own page
+    const route = ROUTES.get(`${request.method} ${url.pathname}`);
+    if (!route) return json({ error: "notFound" }, 404, headers);
+    if (route !== metrics && !env.IP_SALT && !isDev(env)) { log("ip_salt_missing"); return json({ error: "misconfigured" }, 500, headers); }
+    try { return await route(request, url, env, ctx, headers); }
+    catch (e) {   // SPEC-072 AC 12: a Durable Object that fails is `busy`, never the platform's own page; anything else of ours is logged by its kind and is `busy` too
+      log(e instanceof DoError ? "do_error" : "worker_error");
+      return route === upgrade ? refusedSocket("busy") : json({ error: "busy" }, 503, headers);
+    }
   }
 };

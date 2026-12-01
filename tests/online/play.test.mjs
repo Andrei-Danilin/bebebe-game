@@ -3,7 +3,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { HELLO, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
+import { HELLO, INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 let server, idle;
 before(async () => { [server, idle] = await Promise.all([startServer(), startServer({ vars: { TEST_PLAY_IDLE_TTL: "3", TEST_PLAY_MAX: "9" } })]); }, { timeout: 120_000 });
@@ -48,7 +48,7 @@ test("start (owner): the room plays, snapshots come at about SNAP_HZ with growin
 test("input moves my kid and ackSeq follows; a stale seq is ignored; the vector is clamped", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who });
-  a.c.send({ type: "input", seq: 1, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false });   // not playing yet: ignored
+  a.c.send(INPUT(1, { mx: 1 }));   // not playing yet: ignored
   a.c.send({ type: "start" });
   await until(a.c, "roomState", m => m.phase === "play");
   const first = await a.c.recv("snapshot");
@@ -56,11 +56,11 @@ test("input moves my kid and ackSeq follows; a stale seq is ignored; the vector 
   drain(a.c, "snapshot");
   const x0 = first.littles[0].x;
   for (let seq = 1; seq <= 30; seq++) {
-    a.c.send({ type: "input", seq, mx: 30, my: 40, kiss: false, kit: false, tiptoe: false });   // a wild vector: clamped to length 1 (0.6, 0.8)
+    a.c.send(INPUT(seq, { mx: 30, my: 40 }));   // a wild vector: clamped to length 1 (0.6, 0.8)
     await sleep(33);
   }
-  for (let seq = 31; seq <= 30 + CFG.ONLINE.QUEUE_MAX; seq++) { a.c.send({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false }); await sleep(33); }   // SPEC-062: the kid stands (a real client goes on sending): the steps he walked leave the queue's cushion
-  a.c.send({ type: "input", seq: 5, mx: -1, my: 0, kiss: false, kit: false, tiptoe: false });   // an old seq: ignored
+  for (let seq = 31; seq <= 30 + CFG.ONLINE.QUEUE_MAX; seq++) { a.c.send(INPUT(seq)); await sleep(33); }   // SPEC-062: the kid stands (a real client goes on sending): the steps he walked leave the queue's cushion
+  a.c.send(INPUT(5, { mx: -1 }));   // an old seq: ignored
   await sleep(300);
   const snaps = drain(a.c, "snapshot");
   const acks = snaps.map(s => s.ackSeq);
@@ -204,7 +204,7 @@ test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth,
   await until(a.c, "roomState", m => m.phase === "play");
   drain(a.c, "snapshot"); drain(b.c, "snapshot");
   // a few inputs, then silence: the Room has nothing to play for him and counts it
-  for (let seq = 2; seq <= 10; seq += 2) { a.c.send({ type: "input", seq, mx: 1, my: 0, kiss: false, kit: false, tiptoe: false }); await sleep(30); }
+  for (let seq = 2; seq <= 10; seq += 2) { a.c.send(INPUT(seq, { mx: 1 })); await sleep(30); }
   await sleep(600);
   const snaps = drain(a.c, "snapshot"), others = drain(b.c, "snapshot");
   assert.ok(snaps.length > 5 && snaps.every(s => Array.isArray(s.q) && s.q.length === 2 && s.q.every(Number.isInteger)), "his snapshots carry q");
@@ -338,7 +338,6 @@ test("a throw while the map is moved on after a win still gives the result to th
 
 // ---------- SPEC-072 AC 1-4: a level that nobody plays ends ----------
 // `idle`: PLAY_IDLE_TTL 3 s and PLAY_MAX 9 s (shipped: 120 s and 1 800 s)
-const SAME = seq => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false });
 const startLevel = async (srv, count = 2) => {
   const who = ip(), code = await newRoom(srv, who), kids = [];
   for (let i = 0; i < count; i++) kids.push(await join(srv, code, { ip: who, guest: i > 0 }));
@@ -349,7 +348,7 @@ const startLevel = async (srv, count = 2) => {
 // every `ms` the kid sends an input: `pick(i)` is the stick (the same value is no activity, only `seq` grows); → { stop() }
 const sending = (c, ms, pick) => {
   let seq = 0;
-  const t = setInterval(() => { seq++; const mx = pick(seq); c.send({ ...SAME(seq), mx }); }, ms);
+  const t = setInterval(() => { seq++; const mx = pick(seq); c.send(INPUT(seq, { mx })); }, ms);
   return { stop: () => clearInterval(t) };
 };
 const resultsOf = kids => kids.flatMap(k => k.c.inbox.filter(m => m.type === "result"));
@@ -425,12 +424,12 @@ test("a lobby change answers busy when storage throws, and keeps the old state",
   const who = ip(), code = await newRoom(server, who), a = await join(server, code, { ip: who });
   assert.equal(a.state.share, CFG.ONLINE.SHARE_DEFAULT);
   a.c.send(JSON.stringify({ type: "_storageFail" }));
-  await sleep(200);
+  await sleep(400);   // (past the write gate's window of this test server, 250 ms: the change is written at once, and refused)
   a.c.send({ type: "setShare", pct: 20 });
   assert.deepEqual(await a.c.recv("error"), { type: "error", code: "busy" });
   assert.equal(a.c.inbox.some(m => m.type === "shareChanged"), false, "nobody was told of a change that did not happen");
   a.c.send(JSON.stringify({ type: "_storageFail", off: true }));
-  await sleep(200);
+  await sleep(400);
   a.c.send({ type: "setShare", pct: 30 });
   assert.equal((await a.c.recv("shareChanged")).pct, 30, "the old share was kept, and the write works again");
   a.c.close();

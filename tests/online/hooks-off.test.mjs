@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { CFG } from "../../src/core/config.js";
+import { testNum } from "../../online/src/limits.js";
 import path from "node:path";
 import { ONLINE, connect, join, post, sleep, startServer } from "./harness.mjs";
 
@@ -32,6 +33,12 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }
+    // TEST_PLAY_IDLE_TTL 1 and TEST_PLAY_MAX 1 are ignored: the level of two kids with no input at all is still running after 1.8 s (the shipped idle end is 120 s)
+    const kid = await join(server, codes[1], { guest: true });
+    await sleep(1800);
+    assert.equal(a.c.inbox.some(m => m.type === "roomState" && m.phase === "lobby"), false, "the level was not ended by TEST_PLAY_IDLE_TTL / TEST_PLAY_MAX");
+    assert.ok(a.c.inbox.some(m => m.type === "snapshot"), "and it is running");
+    kid.c.close();
     // TEST_REJOIN_TIME 1 and TEST_SPEED 50 are ignored: a dropped kid still holds his slot after 2 s, and the level does not run at 50 times
     const token = a.welcome.token;
     a.c.close();
@@ -42,6 +49,15 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail
     const closed = await Promise.race([back.c.closed, sleep(5000).then(() => "the socket was not closed in 5 s")]);
     assert.deepEqual(closed, { code: 1008, reason: "rate" });
   } finally { await server.stop(); }
+});
+
+// every numeric TEST_ var is read through one gate (testNum): the tests of the Room's timings and of the Limiter's caps (TEST_ROOMS_OPEN, TEST_ROOMS_PER_MIN) rest on it, the cap's 7th room needs a minute of waiting
+test("testNum reads a TEST_ number only when TEST_HOOKS is 1 and the value is a number", () => {
+  assert.equal(testNum({ TEST_HOOKS: "1", TEST_X: "5" }, "TEST_X", 1), 5);
+  assert.equal(testNum({ TEST_HOOKS: "0", TEST_X: "5" }, "TEST_X", 1), 1, "hooks off");
+  assert.equal(testNum({ TEST_X: "5" }, "TEST_X", 1), 1, "no TEST_HOOKS");
+  assert.equal(testNum({ TEST_HOOKS: "1", TEST_X: "five" }, "TEST_X", 1), 1, "not a number");
+  assert.equal(testNum({ TEST_HOOKS: "1" }, "TEST_X", 1), 1, "not set");
 });
 
 test("a missing IP_SALT outside dev answers 500 on /rooms and /ws (a log line, no limiter by a public salt); /health still answers", async () => {

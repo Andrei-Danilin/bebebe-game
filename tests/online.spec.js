@@ -2059,8 +2059,9 @@ const RESTING = {
 const ROOMS = /127\.0\.0\.1:59999\/rooms/;
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
 // Create room against a /rooms that answers with `answer(route)`, then the error screen's words
+const routeRooms = (page, answer) => page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : answer(route)));
 async function createAndRead(page, answer) {
-  await page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : answer(route)));
+  await routeRooms(page, answer);
   await tap(page, "home:online");
   await frames(page);
   await tap(page, "online:create");
@@ -2076,7 +2077,7 @@ test.describe("SPEC-072: online is resting, 667×375", () => {
     const words = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].onlineErr.resting])));
     expect(words, "the four texts of the spec").toEqual(RESTING);
     // 1. POST /rooms answers 503 busy (with the CORS headers: the Worker's own answer)
-    await page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 503, headers: CORS, contentType: "application/json", body: JSON.stringify({ error: "busy" }) })));
+    await routeRooms(page, route => route.fulfill({ status: 503, headers: CORS, contentType: "application/json", body: JSON.stringify({ error: "busy" }) }));
     // 2. a refused socket says busy and closes
     await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
       if (JSON.parse(String(raw)).type === "hello") { ws.send(JSON.stringify({ type: "error", code: "busy" })); ws.close({ code: 1008, reason: "busy" }); }

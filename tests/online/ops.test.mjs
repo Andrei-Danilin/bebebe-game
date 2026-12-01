@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { CFG, } from "../../src/core/config.js";
 import { I18N } from "../../src/i18n.js";
 import { acceptedProtocol, parseClientMessage } from "../../online/src/protocol.js";
-import { dropLease, holdLease } from "../../online/src/limits.js";
+import { armLeases, dropLease, holdLease, leaseAlarm } from "../../online/src/limits.js";
 import { HELLO, connect, drain, issuedTokens, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
 const DAY = 86_400_000, day = s => Date.parse(s + "T00:00:00Z");
@@ -63,22 +63,38 @@ const CAP = CFG.ONLINE.ROOMS_OPEN_PER_IP, LEASE_MS = CFG.ONLINE.LEASE_S * 1000;
 
 test("a rebuilt lease book still enforces the cap: the count is in the storage, not in memory (an evicted Limiter forgets nothing)", async () => {
   const m = new Map(), t0 = 5_000_000;
-  for (let i = 0; i < CAP; i++) assert.equal(await holdLease(mapStorage(m), `room${i}`, CAP, t0), true, `room ${i}`);
+  for (let i = 0; i < CAP; i++) assert.equal(await holdLease(mapStorage(m), `room${i}`, CAP, t0), "new", `room ${i}`);
   assert.equal(await holdLease(mapStorage(m), "one-too-many", CAP, t0 + 1000), false, "built again on the same storage: the next room is still refused");
-  assert.equal(await holdLease(mapStorage(m), "room0", CAP, t0 + 2000), true, "a room that holds a place renews it");
+  assert.equal(await holdLease(mapStorage(m), "room0", CAP, t0 + 2000), "renewed", "a room that holds a place renews it (it takes no new one)");
   await dropLease(mapStorage(m), "room3", t0 + 3000);
-  assert.equal(await holdLease(mapStorage(m), "one-too-many", CAP, t0 + 4000), true, "a released place is free at once");
+  assert.equal(await holdLease(mapStorage(m), "one-too-many", CAP, t0 + 4000), "new", "a released place is free at once");
 });
 
 test("a lease that is not renewed expires; one that is renewed does not; a renewal passes the cap; an empty book leaves no row", async () => {
   const m = new Map(), s = mapStorage(m), t0 = 9_000_000;
   for (let i = 0; i < CAP; i++) await holdLease(s, `room${i}`, CAP, t0);
   assert.equal(await holdLease(s, "late", CAP, t0 + LEASE_MS - 1), false, "just before the lease runs out: still held");
-  assert.equal(await holdLease(s, "late", CAP, t0 + LEASE_MS), true, "LEASE_S later every lease that was not renewed is gone");
+  assert.equal(await holdLease(s, "late", CAP, t0 + LEASE_MS), "new", "LEASE_S later every lease that was not renewed is gone");
   await holdLease(s, "room9", Infinity, t0 + LEASE_MS + 10);   // (a renewal of a room whose lease had run out: counted again, whatever the cap says)
   for (let i = 0; i < CAP; i++) await dropLease(s, `room${i}`, t0 + LEASE_MS + 20);
   await dropLease(s, "late", t0 + LEASE_MS + 20); await dropLease(s, "room9", t0 + LEASE_MS + 20);
   assert.equal(m.size, 0, "nothing is kept for an address with no room in play");
+});
+
+// SPEC-072 review: the Limiter's alarm falls just after the last lease runs out, forgets the leases that ran out and, with none left, deletes the object's rows (a storage with an alarm, over a Map)
+test("the Limiter's alarm: set for the last lease, prunes what ran out, wipes the object when none is left", async () => {
+  const m = new Map(), alarm = { at: null, wiped: 0 }, t0 = 1_000_000;
+  const s = { ...mapStorage(m), setAlarm: async at => { alarm.at = at; }, deleteAlarm: async () => { alarm.at = null; }, deleteAll: async () => { m.clear(); alarm.wiped++; } };
+  await armLeases(s, t0);
+  assert.equal(alarm.at, null, "no lease: no alarm");
+  await holdLease(s, "a", CAP, t0); await holdLease(s, "b", CAP, t0 + 5000);
+  await armLeases(s, t0 + 5000);
+  assert.ok(alarm.at >= t0 + 5000 + LEASE_MS && alarm.at < t0 + 5000 + LEASE_MS + 1000, "the alarm falls when the last lease runs out");
+  await leaseAlarm(s, t0 + LEASE_MS + 100);
+  assert.deepEqual(Object.keys(m.get("leases")), ["b"], "a was pruned, b is still held");
+  assert.ok(alarm.at > t0 + LEASE_MS, "and the alarm is set again for b");
+  await leaseAlarm(s, alarm.at);
+  assert.deepEqual([m.size, alarm.wiped], [0, 1], "none left: the object's rows are deleted");
 });
 
 // ---------- the servers ----------

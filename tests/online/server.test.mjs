@@ -7,7 +7,7 @@ import { connect as netConnect } from "node:net";
 import { CFG } from "../../src/core/config.js";
 import { CORE_BUILD } from "../../src/core/build.js";
 import { COMPAT } from "../../src/core/compat.js";
-import { HELLO, connect, issuedTokens as tokens, join, newRoom, post, sleep, startServer } from "./harness.mjs";
+import { HELLO, INPUT, connect, issuedTokens as tokens, join, logged, newRoom, post, sleep, startServer } from "./harness.mjs";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
 
@@ -291,14 +291,13 @@ test("limits: at most JOINS_PER_IP_MIN join attempts per minute per client, then
 });
 
 // ---------- SPEC-072 AC 5: the token buckets (inputs and everything else), on the real Worker ----------
-const input = seq => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false });
 const open = async n => { const who = ip(n), a = await join(server, await newRoom(server, who), { ip: who }); return a.c; };
 const alive = async c => { c.send({ type: "ping", t: 1 }); return (await c.recv("pong", 3000)).type === "pong"; };
 
 test("a stalled link's burst of inputs is not closed: three seconds of them at once, then the live ones", async () => {
   const c = await open(100);
-  for (let seq = 1; seq <= 90; seq++) c.send(input(seq));   // 3 s at 30 a second, delivered together
-  for (let seq = 91; seq <= 150; seq++) { c.send(input(seq)); await sleep(33); }
+  for (let seq = 1; seq <= 90; seq++) c.send(INPUT(seq));   // 3 s at 30 a second, delivered together
+  for (let seq = 91; seq <= 150; seq++) { c.send(INPUT(seq)); await sleep(33); }
   assert.equal(await alive(c), true, "still open and answering");
   assert.equal(c.ws.readyState, 1);
   c.close();
@@ -306,7 +305,7 @@ test("a stalled link's burst of inputs is not closed: three seconds of them at o
 
 test("a steady 30 inputs a second never closes", async () => {
   const c = await open(101);
-  for (let seq = 1; seq <= 120; seq++) { c.send(input(seq)); await sleep(1000 / 30); }
+  for (let seq = 1; seq <= 120; seq++) { c.send(INPUT(seq)); await sleep(1000 / 30); }
   assert.equal(await alive(c), true);
   c.close();
 });
@@ -323,12 +322,12 @@ test("twenty taps in a second beyond the burst are ignored and the socket stays"
   c.close();
 });
 
-test("setLook at 59 a second is ignored past the burst and closed at three times it", async () => {
+test("setLook at 60 a second is ignored past the burst and closed at three times it", async () => {
   const c = await open(103);
   const look = { hair: 1, hat: 1, jacket: 1, pants: 1 };
   const t0 = Date.now();
   let sent = 0;
-  while (Date.now() - t0 < 6000 && c.ws.readyState === 1) { c.send({ type: "setLook", look }); sent++; await sleep(1000 / 59); }
+  while (Date.now() - t0 < 6000 && c.ws.readyState === 1) { for (let k = 0; k < 3; k++) { c.send({ type: "setLook", look }); sent++; } await sleep(50); }   // (3 every 50 ms: the timer's own granularity cannot change the rate)
   const closed = await Promise.race([c.closed, sleep(2000).then(() => null)]);
   assert.deepEqual(closed, { code: 1008, reason: "rate" });
   assert.ok(sent > CFG.ONLINE.MSG_BURST, `${sent} sent: more than the burst went by before the close`);
@@ -361,11 +360,14 @@ function rawRequest(port, lines, body = "") {
   });
 }
 // (`wrangler dev`'s own proxy waits for the whole request body before it hands the request to the Worker, so a body that is declared and never sent cannot be run here; on Cloudflare the Worker answers
-// as soon as it has the headers. What the test can show: a declared length is refused whatever follows, a request with no length at all is refused, and an honest small body is read as before)
-test("an oversized or lengthless POST /rooms is refused 413: a declared 100000 bytes, a chunked body with no length; an honest small body is read as before", async () => {
+// as soon as it has the headers. What the test can show: a declared length over the limit is refused whatever follows; a request with NO length (chunked: a proxy may drop the header over h2/h3) is
+// read, up to 257 bytes, and served when it is small and refused when it is not; an honest small body is read as before)
+test("POST /rooms: a declared length over 256 is refused 413 unread; a request with no Content-Length is read (small: served, over 256 bytes: 413); an honest small body is read as before", async () => {
   const port = new URL(server.http).port, head = ["POST /rooms HTTP/1.1", "Host: localhost", "Content-Type: application/json"];
+  const chunk = text => `${text.length.toString(16)}\r\n${text}\r\n0\r\n\r\n`;
   assert.match(await rawRequest(port, [...head, "Content-Length: 100000"], "x".repeat(100000)), /^HTTP\/1\.1 413/, "a declared 100000 bytes");
-  assert.match(await rawRequest(port, [...head, "Transfer-Encoding: chunked"], "2\r\n{}\r\n0\r\n\r\n"), /^HTTP\/1\.1 413/, "no length at all (chunked)");
+  assert.match(await rawRequest(port, [...head, "Transfer-Encoding: chunked"], chunk(JSON.stringify({ compat: COMPAT.version }))), /^HTTP\/1\.1 200/, "no length at all (chunked), a small body: served");
+  assert.match(await rawRequest(port, [...head, "Transfer-Encoding: chunked"], chunk(JSON.stringify({ pad: "x".repeat(400) }))), /^HTTP\/1\.1 413/, "no length at all (chunked), 400 bytes: refused after 257 bytes");
   assert.match(await rawRequest(port, [...head, "Content-Length: 2"], "{}"), /^HTTP\/1\.1 (200|426)/, "a small honest body is read as before");
 });
 
@@ -399,17 +401,58 @@ async function failingObjects(server) {
   assert.match(server.logs(), /"ev":"do_error"/);
 }
 
-// SPEC-072 AC 9: a join to a code with no lobby is one Room call and one storage read: no storage row, no alarm
-test("twenty guesses of missing codes write nothing: no Room writes a row or sets an alarm", async () => {
-  const writes = () => server.logs().match(/"ev":"(write_room|alarm_room)"/g)?.length ?? 0, before = writes(), who = ip(120);
-  for (let i = 0; i < 19; i++) {
-    const c = connect(server, ["ZZZZZ", "YYYYY", "XXXXX", "WWWWW"][i % 4], { ip: who });
+// SPEC-072 review: a Room that gets no alarm after its lobby was stored would live for ever with no way to end: it is not made
+test("a room that cannot get its alarm is not made: 503 busy, no place kept, no lobby left", async () => {
+  const server = await startServer({ vars: { TEST_ROOMS_PER_MIN: "1000", TEST_STORAGE_FAIL: "alarm_room" } });
+  try {
+    for (let i = 0; i < CFG.ONLINE.ROOMS_OPEN_PER_IP + 2; i++) {
+      const r = await post(server, "/rooms", { ip: ip(130), query: "_codes=ZZZZ2", body: { entitlement: "full" } });
+      assert.deepEqual([r.status, await r.json()], [503, { error: "busy" }], `attempt ${i + 1}: busy, not rateLimited (no place was kept)`);
+    }
+    const c = connect(server, "ZZZZ2", { ip: ip(131) });
     await c.opened;
-    assert.equal((await c.recv("error")).code, "roomNotFound");
-    c.close();
-  }
-  await sleep(300);
-  assert.equal(writes(), before, "nothing was written");
+    assert.deepEqual(await c.recv("error"), { type: "error", code: "roomNotFound" }, "the lobby was deleted");
+    assert.match(await logged(server, /"ev":"room_degraded"/), /"ev":"room_degraded"/);
+  } finally { await server.stop(); }
+});
+
+// SPEC-072 review: a script that changes a lobby choice four times a second would write four rows a second; the write gate makes it one a window (LOBBY_WRITE_MS), the alarm writes the last
+test("40 lobby changes in 8 seconds make at most three Room writes (the write gate)", async () => {
+  const server = await startServer({ vars: { TEST_LOBBY_WRITE_MS: String(CFG.ONLINE.LOBBY_WRITE_MS) } });
+  try {
+    const who = ip(140), a = await join(server, await newRoom(server, who), { ip: who });
+    await sleep(300);
+    const writes = () => server.logs().match(/"ev":"write_room"/g)?.length ?? 0, before = writes();
+    const look = { hair: 1, hat: 1, jacket: 1, pants: 1 };
+    for (let i = 0; i < 40; i++) {
+      a.c.send([{ type: "setStep", step: i % 2 ? "choosing" : "waiting" }, { type: "lock", on: i % 2 === 0 }, { type: "setLook", look: { ...look, hair: 1 + (i % 2) } }][i % 3]);
+      await sleep(200);
+    }
+    await sleep(300);
+    const first = writes() - before;
+    assert.ok(first <= 1, `${first} writes in the 8 seconds of changes (the join wrote a moment before: the window is still open, the alarm writes at its end)`);
+    await sleep(CFG.ONLINE.LOBBY_WRITE_MS - 8000 + 1500);   // (the window ends: the alarm writes the last choices)
+    const all = writes() - before;
+    assert.ok(all >= 1 && all <= 3, `${all} writes in all (the alarm wrote the last choices)`);
+    assert.ok(a.c.inbox.filter(m => m.type === "roomState").length >= 30, "and every change was told to the room at once");
+    a.c.close();
+  } finally { await server.stop(); }
+});
+
+// SPEC-072 AC 9: a join to a code with no lobby is one Room call and one storage read: no storage row, no alarm
+test("nineteen guesses of missing codes write nothing: no Room writes a row or sets an alarm", async () => {
+  const quiet = await startServer();   // (a server of its own: another test's Room may be writing meanwhile)
+  try {
+    const writes = () => quiet.logs().match(/"ev":"(write_room|alarm_room)"/g)?.length ?? 0, before = writes(), who = ip(120);
+    for (let i = 0; i < 19; i++) {
+      const c = connect(quiet, ["ZZZZZ", "YYYYY", "XXXXX", "WWWWW"][i % 4], { ip: who });
+      await c.opened;
+      assert.equal((await c.recv("error")).code, "roomNotFound");
+      c.close();
+    }
+    await sleep(300);
+    assert.equal(writes(), before, "nothing was written");
+  } finally { await quiet.stop(); }
 });
 
 test("log spy: no IP, token or code in anything the server printed (AC 8)", async () => {
