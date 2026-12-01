@@ -7,5 +7,5 @@
   - Spec branches get no pull requests, so AC 12's "debug APK on every PR" becomes: a debug APK on a `SPEC-*` push that changes the Android files, and on dispatch.
   - This machine has no JDK and no Android SDK, so gradle runs on CI only.
 - Steps: 2 Capacitor project + app:web + pinned origin + no SW · 3 native saves · 4 Back, landscape, device floor, permissions · 5 icons, splash · 6 CI, Dependabot, deadlines · 7 Andrei's phone test, docs, reviews, close.
-- Done: step 1 (6019752); step 2 (43af8a4, 8e787c3, 162ca41): Android run 46660449112 and Tests run 46660449251 green; step 3 (50fa544, 759aa12). Bridge check: addDocumentStartJavaScript on WebView 96+, an inline script after the literal <head> otherwise, which sits before the CSP meta, so it is allowed (pinned by a test).
-- Next: step 4 (Back, landscape, immersive, device floor, permissions).
+- Done: step 1 (6019752; the 4 secrets were set by Andrei 2026-12-01 14:44Z); step 2 (43af8a4, 8e787c3, 162ca41); step 3 (50fa544, 759aa12); step 4 (1d55370, fa1a5ba, lint fix e8573ef); step 5 (042eb4c, 4d6bb62); step 6 (fa70935, 6382c21). Bridge: addDocumentStartJavaScript on WebView 96+, an inline script after the literal <head> (before the CSP meta) otherwise, pinned by a test.
+- Next: android.yml dispatch on the branch (release + smoke), then step 7 (Andrei phone test), reviews, close.
