@@ -581,3 +581,10 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-054) The emulator smoke runs on API 34 only, which takes the `addDocumentStartJavaScript` path. The inline-bridge fallback (WebView 94-95) is pinned by a test of `index.html`'s order, but no device runs it.
 - (SPEC-054 close) `online/package.json` overrides `ws` to 8.23.1 (GHSA-37g9-w4hg-h9qr, high): wrangler's miniflare pins ws 8.21.0, even in wrangler 4.170.0. It is dev and tests only. Remove the override once miniflare moves past ws 8.22.2; the monthly pass checks this.
 - (SPEC-054, device tour) The by-hand `tour` job of `android.yml` (`scripts/app-tour.js`) stood in for Andrei's phone test on 2026-12-01: all 9 checks passed, online included (run 46733229004). It took 7 dispatches to get the emulator steady: bounded waits, re-attach after a reload, no `pm trim-caches`, a phone screen set by `wm size` instead of the heavy pixel_6 profile, and ANR dialogs hidden. A real-phone test (a level, an online room, Back, the notch) is still due before the Play release (SPEC-056).
+- (SPEC-054 close fix check, LOW)
+  - The dpkg lock wait (`DPkg::Lock::Timeout "180"` in `tests.yml` / `release.yml`) plus install-deps can run past the apt step's 4-min limit, which starts the retry. Lower it to 120 s.
+  - It may not cover `/var/lib/apt/lists/lock`.
+  - `balance.yml` and `android.yml` lack the lock line.
+  - The pin in `tests/tooling.spec.js` does not check that the line comes before the install steps.
+  - `online/package.json` pins the `ws` override exactly (`8.23.1`, not `^8.23.1`).
+  - `tests/pwa.spec.js` "sprite-only update": the control poll does not check that the active worker is the new one. The sprite poll still catches it.
