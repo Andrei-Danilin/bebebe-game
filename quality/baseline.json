@@ -133,29 +133,29 @@
         "drawArt9": 19,
         "textArt": 17
       },
+      "src/client/ui/btnlayout.js": {
+        "layoutRow": 14
+      },
       "src/client/ui/character/items.js": {
         "itemsPhone": 13
       },
       "src/client/ui/character/progress.js": {
-        "progressPage": 20,
-        "progressPage > WORLDS.map": 13
+        "progressPage": 20
       },
       "src/client/ui/draw.js": {
-        "drawFx": 16,
+        "drawFx": 14,
         "drawMarkers": 57,
         "drawMood": 19
       },
       "src/client/ui/home.js": {
-        "drawHome": 32,
-        "homeIcons": 14
+        "drawHome": 31
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
         "drawHUD": 39
       },
       "src/client/ui/map.js": {
-        "drawLevelCard": 25,
-        "drawToast": 14,
+        "drawToast": 13,
         "mapDoodle": 14,
         "paintMapPage": 23
       },
@@ -170,11 +170,11 @@
       },
       "src/client/ui/online.js": {
         "drawChoose": 14,
-        "drawWait": 28,
+        "drawWait": 22,
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 35
+        "drawHUDPhone": 34
       },
       "src/client/ui/screens.js": {
         "drawOverlay": 24,
@@ -183,23 +183,13 @@
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
-        "paintCircle": 35
+        "paintCircle": 34
       },
       "src/client/ui/story.js": {
         "drawIntroCard": 25,
-        "drawRulesPage": 28,
-        "drawScene": 41,
-        "drawStory": 52
-      },
-      "src/client/ui/text.js": {
-        "noteRows": 15,
-        "wrapText": 14
-      },
-      "src/client/ui/tip.js": {
-        "drawTipCard": 15
-      },
-      "src/client/ui/win.js": {
-        "endPhone": 13
+        "drawRulesPage": 25,
+        "drawScene": 35,
+        "drawStory": 46
       },
       "src/core/autopilot.js": {
         "autoDecide": 30,
@@ -349,6 +339,10 @@
       "tests/invariants.spec.js": {
         "test(\"rewards add up, coins never go negative, inventory stays whole\")": 15
       },
+      "tests/layout-audit.spec.js": {
+        "auditAll > check": 32,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 17
+      },
       "tests/levels.spec.js": {
         "playLevel": 31,
         "test(\"all 120 levels are fair\")": 20,
@@ -497,6 +491,9 @@
       "tests/helpers.js": {
         "startBoss > page.evaluate": 5
       },
+      "tests/layout-audit.spec.js": {
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\") > page.evaluate #2": 5
+      },
       "tests/levels.spec.js": {
         "cellsOf": 5,
         "test(\"maze has 2-wide corridors and few dead ends\")": 5,
@@ -546,7 +543,7 @@
         "Room.webSocketMessage": 75
       },
       "src/client/debug.js": {
-        "installDebug": 159
+        "installDebug": 160
       },
       "src/client/input.js": {
         "initInput": 83,
@@ -575,17 +572,16 @@
         "itemsPhone": 86
       },
       "src/client/ui/character/progress.js": {
-        "progressPage": 99
+        "progressPage": 98
       },
       "src/client/ui/draw.js": {
         "drawMarkers": 86
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 81
+        "drawHUDPhone": 82
       },
       "src/client/ui/story.js": {
-        "drawRulesPage": 81,
-        "drawScene": 67
+        "drawRulesPage": 61
       },
       "src/core/big.js": {
         "updateBig": 89
@@ -621,24 +617,22 @@
       },
       "src/client/ui/artdraw.js": {
         "art9Visible": 6,
+        "artOr": 7,
+        "coverSrc": 7,
         "drawArt9": 7,
         "drawArtCover": 9
       },
-      "src/client/ui/buttons.js": {
+      "src/client/ui/btnlayout.js": {
         "fitButton": 9,
         "homeButton": 7,
         "iconOnlyButton": 11,
-        "rowsAt": 6
+        "iconTab": 7
       },
       "src/client/ui/canvas.js": {
         "rrOn": 6
       },
       "src/client/ui/character/progress.js": {
         "progressPage > line": 7
-      },
-      "src/client/ui/character/tabs.js": {
-        "iconTab": 12,
-        "shopTabs": 8
       },
       "src/client/ui/character/upgrades.js": {
         "upgButton": 7,
@@ -673,9 +667,6 @@
         "mapPill": 10,
         "paintMapPage": 7
       },
-      "src/client/ui/menu.js": {
-        "pButton": 8
-      },
       "src/client/ui/minimap.js": {
         "drawMinimap > dot": 6
       },
@@ -684,10 +675,12 @@
         "worldChip": 6
       },
       "src/client/ui/online.js": {
-        "drawWait > rowsBtn": 7,
         "mk": 9,
         "pill": 6,
         "rect": 7
+      },
+      "src/client/ui/paper.js": {
+        "drawCard": 6
       },
       "src/client/ui/rain.js": {
         "drawRainPlate": 8,
@@ -702,17 +695,20 @@
         "fitText": 10,
         "label": 6,
         "labelFit": 9,
+        "lineAt": 6,
         "noteRows": 6,
         "pLabel": 8,
         "pRows": 6,
         "pText": 9,
         "pWrap": 10,
         "plainText": 6,
+        "rowsAt": 7,
         "sideFit": 8,
         "wrapText": 8
       },
       "src/client/ui/win.js": {
-        "drawRewardLines": 9
+        "drawRewardLines": 9,
+        "endRow": 7
       },
       "src/core/grid.js": {
         "findPath": 6
@@ -746,6 +742,9 @@
       },
       "tests/invariants.spec.js": {
         "test(\"rewards add up, coins never go negative, inventory stays whole\") > page.evaluate > run": 6
+      },
+      "tests/layout-audit.spec.js": {
+        "onlineRun": 6
       },
       "tests/storyfit.spec.js": {
         "storyFitCases > check": 7
@@ -850,8 +849,7 @@
         "textArt": 3
       },
       "src/client/ui/character/tabs.js": {
-        "phoneShopBar": 1,
-        "phoneShopBar > SHOP_TABS.forEach": 1
+        "phoneShopBar": 1
       },
       "src/client/ui/character/wardrobe.js": {
         "lookBuy": 1
@@ -894,11 +892,11 @@
         "drawIntroCard": 1,
         "drawScene": 3,
         "drawStory": 2,
-        "drawStory > STORY.forEach": 1
+        "drawStory > pageDots": 1
       },
       "src/client/ui/win.js": {
         "drawBonusNote > notes.forEach": 1,
-        "winDesktop": 1
+        "winDesktop > acts.map": 1
       },
       "src/core/game.js": {
         "buildGame": 1
@@ -940,6 +938,9 @@
       },
       "tests/audio/manifest.test.mjs": {
         "test(\"budgets (AC 12): sfx / loop 60 KB, jingle 120 KB, music 1.8 MB, all of assets/audio 13 MB, precached 3.5 MB\")": 1
+      },
+      "tests/btnlayout.spec.js": {
+        "test(\"SPEC-064 AC 5: buttons are made through btnlayout.js only — no private label measuring or row spreading in ui/**\") > walk > fs.readdirSync().flatMap": 1
       },
       "tests/core/step.test.mjs": {
         "files > fs.readdirSync().flatMap": 1
@@ -1123,33 +1124,33 @@
         "drawArt9": 48,
         "textArt": 17
       },
+      "src/client/ui/btnlayout.js": {
+        "layoutRow": 17
+      },
       "src/client/ui/character/items.js": {
         "itemsPhone": 25
       },
       "src/client/ui/character/progress.js": {
         "progressPage": 26,
-        "progressPage > WORLDS.map": 23
+        "progressPage > WORLDS.map": 17
       },
       "src/client/ui/draw.js": {
-        "drawFx": 29,
+        "drawFx": 25,
         "drawMarkers": 130,
         "drawMood": 20,
-        "drawSticks": 18,
-        "drawTapLines": 18
+        "drawSticks": 18
       },
       "src/client/ui/home.js": {
-        "drawHome": 42,
-        "homeIcons": 22
+        "drawHome": 41,
+        "homeIcons": 16
       },
       "src/client/ui/hud.js": {
         "drawHUD": 50,
         "placePhoneBanner": 19
       },
       "src/client/ui/map.js": {
-        "drawLevelCard": 24,
         "drawMap > WORLDS.forEach": 19,
-        "paintMapPage": 41,
-        "stopRects": 16
+        "paintMapPage": 41
       },
       "src/client/ui/minimap.js": {
         "drawEdgeArrows": 40,
@@ -1161,7 +1162,7 @@
         "drawSlot": 21
       },
       "src/client/ui/online.js": {
-        "drawWait": 50,
+        "drawWait": 41,
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {
@@ -1178,16 +1179,9 @@
       },
       "src/client/ui/story.js": {
         "drawIntroCard": 28,
-        "drawRulesPage": 27,
-        "drawScene": 54,
-        "drawStory": 56
-      },
-      "src/client/ui/text.js": {
-        "noteRows": 16,
-        "wrapText": 26
-      },
-      "src/client/ui/win.js": {
-        "endPhone": 17
+        "drawRulesPage": 23,
+        "drawScene": 41,
+        "drawStory": 48
       },
       "src/core/autopilot.js": {
         "autoDecide": 19,
@@ -1322,6 +1316,11 @@
       "tests/invariants.spec.js": {
         "test(\"rewards add up, coins never go negative, inventory stays whole\")": 18
       },
+      "tests/layout-audit.spec.js": {
+        "auditAll > check": 50,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 18,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\") > page.evaluate #2": 32
+      },
       "tests/levels.spec.js": {
         "cellsOf": 16,
         "playLevel": 36,
@@ -1438,7 +1437,7 @@
       "category": "exports",
       "file": "online/src/protocol.js",
       "name": "MAP_REASONS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1450,7 +1449,7 @@
       "category": "exports",
       "file": "online/src/protocol.js",
       "name": "PLATFORMS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1462,43 +1461,37 @@
       "category": "exports",
       "file": "online/src/sim.js",
       "name": "INPUT_MAX_QUEUE",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
     },
     {
       "category": "exports",
       "file": "online/src/sim.js",
       "name": "INPUT_MAX_STEPS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
     },
     {
       "category": "exports",
       "file": "online/src/stats.js",
       "name": "COUNTERS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/art.js",
       "name": "TRICK_ICON",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/art.js",
       "name": "WORLD_ITEM_ART",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/art.js",
-      "name": "artLateCount",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/art.js",
       "name": "itemIcon",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1510,25 +1503,25 @@
       "category": "exports",
       "file": "src/client/audio/music.js",
       "name": "wantedTrack",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/back.js",
       "name": "askLeave",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/back.js",
       "name": "leaveCancel",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/back.js",
       "name": "leaveOpen",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1538,15 +1531,9 @@
     },
     {
       "category": "exports",
-      "file": "src/client/entitlement.js",
-      "name": "ENTITLEMENT_SOURCES",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
       "file": "src/client/flow.js",
       "name": "clearView",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1558,7 +1545,7 @@
       "category": "exports",
       "file": "src/client/flow.js",
       "name": "noteOpenedWorld",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1570,19 +1557,19 @@
       "category": "exports",
       "file": "src/client/move.js",
       "name": "hasOwnProgress",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/move.js",
       "name": "moveOpen",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/move.js",
       "name": "readFragment",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "tests/move.spec.js reads it inside page.evaluate with a dynamic import(\"./src/client/move.js\"): knip cannot follow it. Keep."
     },
     {
       "category": "exports",
@@ -1594,31 +1581,31 @@
       "category": "exports",
       "file": "src/client/online/predicted.js",
       "name": "hugTouch",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/resume.js",
       "name": "resumeOpen",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/save.js",
       "name": "COPY_NAMES",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/save.js",
       "name": "persistState",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/screen.js",
       "name": "STANDALONE",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1642,7 +1629,7 @@
       "category": "exports",
       "file": "src/client/three/housekit.js",
       "name": "doorAt",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1654,7 +1641,7 @@
       "category": "exports",
       "file": "src/client/three/materials.js",
       "name": "paperOn",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1666,13 +1653,13 @@
       "category": "exports",
       "file": "src/client/three/sync.js",
       "name": "CONE_N",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/three/tricks3d.js",
       "name": "prints3d",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1690,25 +1677,25 @@
       "category": "exports",
       "file": "src/client/three/tricks3d.js",
       "name": "waveMeshes",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/tutorial-data.js",
       "name": "HOWTO_ART",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/client/tutorial-data.js",
       "name": "READY_ART",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
-      "file": "src/client/ui/artdraw.js",
-      "name": "ART9_CUT",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "file": "src/client/ui/draw.js",
+      "name": "drawMitten",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1718,63 +1705,9 @@
     },
     {
       "category": "exports",
-      "file": "src/client/ui/draw.js",
-      "name": "plainButton",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/draw.js",
-      "name": "tagMaxW",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/hud.js",
-      "name": "kissBtnRect",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/hud.js",
-      "name": "toggleTiptoe",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/measure.js",
-      "name": "clearTextMemo",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/measure.js",
-      "name": "textMemoSize",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
       "file": "src/client/ui/minimap.js",
       "name": "mmKey",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/online-slots.js",
-      "name": "flatFigure",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/online-slots.js",
-      "name": "slotNameSize",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/online.js",
-      "name": "nativeApp",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1784,45 +1717,9 @@
     },
     {
       "category": "exports",
-      "file": "src/client/ui/online.js",
-      "name": "updateNow",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/online.js",
-      "name": "waitGeom",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/rain.js",
-      "name": "rainOn",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/rain.js",
-      "name": "rainPlateText",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/rain.js",
-      "name": "rainSeconds",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/ui/stop.js",
-      "name": "starRadius",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
       "file": "src/core/compat.js",
       "name": "levelShape",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1846,13 +1743,13 @@
       "category": "exports",
       "file": "src/core/game.js",
       "name": "fillSlots",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/grid.js",
       "name": "nearDown",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "declared and never used anywhere: delete it."
     },
     {
       "category": "exports",
@@ -1864,55 +1761,55 @@
       "category": "exports",
       "file": "src/core/progress-rules.js",
       "name": "hasFlatProgress",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/rain.js",
       "name": "rainLeft",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "declared and never used anywhere: delete it."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeBig",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeItem",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeKiss",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeLittle",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeRain",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeShot",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/snapshot.js",
       "name": "encodeStar",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1924,43 +1821,43 @@
       "category": "exports",
       "file": "src/core/soundloops.js",
       "name": "LOOP_NAMES",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/tricks/footprints.js",
       "name": "printLeft",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "declared and never used anywhere: delete it."
     },
     {
       "category": "exports",
       "file": "src/core/tricks/kit.js",
       "name": "occupiedCells",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/core/util.js",
       "name": "rngOff",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "a live binding the gameplay-rng guard reads inside util.js; the `export` is not needed (tests/modules.spec.js names it in a text record only)."
     },
     {
       "category": "exports",
       "file": "src/core/worlditems.js",
       "name": "LAUNCH_KINDS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "src/story.js",
       "name": "TRICK_SEEN_IDS",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
       "file": "tests/ci-font.js",
       "name": "FAMILY",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1990,13 +1887,13 @@
       "category": "exports",
       "file": "tests/stall/detector.mjs",
       "name": "longExempt",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     }
   ],
   "duplication": {
     "online/src": 0,
     "scripts": 0.24,
-    "src": 0.81,
-    "tests": 4.74
+    "src": 0.7,
+    "tests": 4.63
   }
 }
