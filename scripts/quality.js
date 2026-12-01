@@ -209,23 +209,29 @@ function update(baseline, current) {
   return { baseline: { ...baseline, rules: r.rules, knip: k.knip, duplication: d.duplication }, lowered: r.lowered + d.lowered, removed: r.removed + k.removed };
 }
 
-/** a new baseline from the present state (the first one, or a deliberate re-baseline); every accepted knip finding gets the default reason, to be written by hand */
-function init(current) {
-  const knip = [...current.knip].sort(byKnipKey).map(f => ({ category: f.category, file: f.file, name: f.name, reason: DEFAULT_REASON }));
+/**
+ * a new baseline from the present state (the first one, or a deliberate re-baseline). A knip finding that the `previous` list (the old baseline's `knip`) already accepted keeps its
+ * reason, so a re-baseline never wipes what was written by hand; any other gets the default reason, to be written by hand.
+ */
+function init(current, previous = []) {
+  const reasons = new Map(previous.map(f => [knipKey(f), f.reason]));
+  const knip = [...current.knip].sort(byKnipKey).map(f => ({ category: f.category, file: f.file, name: f.name, reason: reasons.get(knipKey(f)) || DEFAULT_REASON }));
   return { version: 1, rules: sortRules(current.rules), knip, duplication: sortObject({ ...current.dup }) };
 }
 
 // ---------------------------------------------------------------- pure: the baseline may not grow (against origin/master's)
 
 // The ratchet only means something while the baseline file goes down: a branch could "accept" its own new hot spot by writing it into quality/baseline.json (or `--init --force`).
-// So the branch's file is compared with master's, and every entry that was added or raised is listed and fails — unless a removed entry of the same rule and function name
-// (the base of `name #2`) had at least that value: the function moved or was renamed, its entry followed it. A first baseline (master has none) is not compared.
+// So the branch's file is compared with master's (the merge-base's), and every entry that was added or raised is listed and fails — unless a removed entry of the same rule had at least
+// that value and explains it: in the same file (the function was renamed, its entry followed it) or, in another file, with the same function name (the base of `name #2`: it moved).
+// Each removed entry explains one added entry. A first baseline (master has none) is not compared.
 function guardRules(master, branch) {
   const gone = flatten(master).filter(r => valueAt(branch, r.rule, r.file, r.fn) === undefined), out = [];
+  const explains = r => g => g.rule === r.rule && g.value >= r.value && (g.file === r.file || baseOf(g.fn) === baseOf(r.fn));
   for (const r of flatten(branch)) {
     const was = valueAt(master, r.rule, r.file, r.fn);
     if (was !== undefined && r.value <= was) continue;
-    const i = gone.findIndex(g => g.rule === r.rule && baseOf(g.fn) === baseOf(r.fn) && g.value >= r.value);
+    const i = gone.findIndex(explains(r));
     if (i >= 0) { gone.splice(i, 1); continue; }
     out.push({ kind: was === undefined ? "added" : "raised", tool: "baseline", rule: r.rule, file: r.file, name: r.fn, was, now: r.value });
   }
@@ -234,18 +240,25 @@ function guardRules(master, branch) {
 
 function guardKnip(master, branch) {
   const had = new Set(master.map(knipKey)), has = new Set(branch.map(knipKey));
-  const gone = master.filter(f => !has.has(knipKey(f)));
-  return branch.filter(f => !had.has(knipKey(f)) && !gone.some(g => g.category === f.category && g.name === f.name))
-    .map(f => ({ kind: "added", tool: "baseline", rule: "knip", file: f.file, name: `${f.category} ${f.name}` }));
+  const gone = master.filter(f => !has.has(knipKey(f))), out = [];
+  for (const f of branch.filter(x => !had.has(knipKey(x)))) {
+    const i = gone.findIndex(g => g.category === f.category && g.name === f.name);
+    if (i >= 0) gone.splice(i, 1);
+    else out.push({ kind: "added", tool: "baseline", rule: "knip", file: f.file, name: `${f.category} ${f.name}` });
+  }
+  return out;
 }
 
 const guardDup = (master, branch) => Object.entries(branch).filter(([folder, n]) => n > (master[folder] ?? -1))
   .map(([folder, n]) => ({ kind: master[folder] === undefined ? "added" : "raised", tool: "baseline", rule: "duplication", file: folder, name: folder, was: master[folder], now: n }));
 
-/** the entries `branch` added or raised against `master` and nothing explains → problems (both are baselines) */
+/** the entries `branch` added or raised against `master` and nothing explains → problems (both are baselines); `what` is the short line, `message` says what to do */
 function guard(master, branch) {
   const found = [...guardRules(master.rules, branch.rules), ...guardKnip(master.knip, branch.knip), ...guardDup(master.duplication, branch.duplication)];
-  return found.map(p => ({ ...p, message: `baseline ${p.kind}: ${p.rule} ${p.file}${p.tool === "baseline" && p.rule !== "duplication" ? ` › ${p.name}` : ""}${p.now === undefined ? "" : ` ${p.was ?? "-"} → ${p.now}`} is more than origin/master's quality/baseline.json holds. The baseline only goes down: fix the code, or move the entry of the function you moved or renamed. A deliberate re-baseline: ${REBASELINE} in a commit message of the branch.` }));
+  return found.map(p => {
+    const what = `${p.rule} ${p.file}${p.rule === "duplication" ? "" : ` › ${p.name}`}${p.now === undefined ? "" : ` ${p.was ?? "-"} → ${p.now}`}`;
+    return { ...p, what, message: `baseline ${p.kind}: ${what} is more than the merge-base's quality/baseline.json holds. The baseline only goes down: fix the code, or rename or move the entry of the function you renamed or moved. A deliberate re-baseline: ${REBASELINE} in a commit that changes nothing but quality/baseline.json and the package files.` };
+  });
 }
 
 // ---------------------------------------------------------------- pure: reports
@@ -283,13 +296,13 @@ function touchedLines(baseline, current, files, dupFiles = {}, max = MAX_LINES) 
 
 // ---------------------------------------------------------------- the baseline file
 
-/** the baseline's text → the baseline with every part present; a version this script does not read, or a folder with no duplication number, is an error (checked once, here) */
-function parseBaseline(text) {
+/** the baseline's text → the baseline with every part present; a version this script does not read, or (`strict`) a folder with no duplication number, is an error (checked once, here); master's baseline is read leniently */
+function parseBaseline(text, strict = true) {
   const json = JSON.parse(text);
   if (json.version !== 1) throw new Error(`quality/baseline.json has version ${json.version}; this script reads version 1`);
   const baseline = { rules: {}, knip: [], duplication: {}, ...json };
   const missing = FOLDERS.filter(f => typeof baseline.duplication[f] !== "number");
-  if (missing.length) throw new Error(`quality/baseline.json has no duplication number for ${missing.join(", ")}: \`node scripts/quality.js --init --force\` writes it again`);
+  if (strict && missing.length) throw new Error(`quality/baseline.json has no duplication number for ${missing.join(", ")}: \`node scripts/quality.js --init --force\` writes it again`);
   return baseline;
 }
 const loadBaseline = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, "utf8")) : null);
@@ -297,22 +310,22 @@ const saveBaseline = (file, b) => { fs.mkdirSync(path.dirname(file), { recursive
 
 // ---------------------------------------------------------------- the tools (not pure; each returns the normalized findings)
 
-const git = args => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+const git = (args, cwd = ROOT) => spawnSync("git", args, { cwd, encoding: "utf8" });
 const normPath = p => String(p).replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
 const rel = p => path.relative(ROOT, normPath(p)).replace(/\\/g, "/");
 const skipped = f => SKIP_FILES.includes(f) || f.split("/").some(d => SKIP_DIRS.includes(d));
 
 /** the JavaScript files of the tracked folders, as jscpd sees them (a file that is not in git, a local scratch, is not counted) */
-const trackedJs = () => git(["ls-files", "--", ...FOLDERS]).stdout.split("\n").filter(f => /\.(m?js|cjs)$/.test(f) && !skipped(f));
+const trackedJs = () => git(["ls-files", "-z", "--", ...FOLDERS]).stdout.split("\0").filter(f => /\.(m?js|cjs)$/.test(f) && !skipped(f));
 
 /**
- * One ESLint result → [{ rule, file, fn, value }] for the ratchet's rules. A message hidden by an `eslint-disable` comment counts too: a comment is no way
- * to leave the baseline. `readSource()` gives the file's text (read only when there is something to name).
+ * One ESLint result → [{ rule, file, fn, value }] for the ratchet's rules. `readSource()` gives the file's text (read only when there is something to name).
+ * (runEslint turns inline config off, so no comment hides or retunes a rule: nothing here depends on one.)
  */
-function findingsOf({ messages, suppressedMessages = [] }, file, readSource) {
+function findingsOf({ messages }, file, readSource) {
   const fatal = messages.find(m => m.fatal);
   if (fatal) throw new Error(`${file}:${fatal.line}: cannot parse: ${fatal.message}`);
-  const own = [...messages, ...suppressedMessages].filter(m => RULE_IDS.includes(m.ruleId));
+  const own = messages.filter(m => RULE_IDS.includes(m.ruleId));
   if (!own.length) return [];
   const names = require("./quality-names.js").functionNames(readSource());
   return own.map(m => {
@@ -322,10 +335,10 @@ function findingsOf({ messages, suppressedMessages = [] }, file, readSource) {
   });
 }
 
-/** ESLint with the ratchet's rules (eslint.config.js has them; only they run, as scripts/lint.js runs everything else) → [{ rule, file, fn, value }] */
+/** ESLint with the ratchet's rules (eslint.config.js has them; only they run, as scripts/lint.js runs everything else; no inline config: a comment cannot switch a rule off or change its limit) → [{ rule, file, fn, value }] */
 async function runEslint() {
   const { ESLint } = require("eslint");
-  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => RULE_IDS.includes(ruleId) });
+  const eslint = new ESLint({ cwd: ROOT, allowInlineConfig: false, ruleFilter: ({ ruleId }) => RULE_IDS.includes(ruleId) });
   const results = await eslint.lintFiles(["src", "online/src", "tests"]);
   return results.flatMap(r => findingsOf(r, rel(r.filePath), () => fs.readFileSync(r.filePath, "utf8")));
 }
@@ -380,11 +393,25 @@ function changedFiles() {
   return new Set([git(["diff", "--name-only", base]), git(["ls-files", "--others", "--exclude-standard"])].flatMap(r => r.stdout.split("\n")).map(f => f.trim().replace(/\\/g, "/")).filter(Boolean));
 }
 
-/** origin/master's baseline and whether a commit of the branch allows it to grow; null when there is nothing to compare with (no origin/master here, or master has no baseline yet: the first one) */
-function masterBaseline(ref = "origin/master") {
-  const shown = git(["show", `${ref}:quality/baseline.json`]);
-  if (shown.status !== 0) return null;
-  return { baseline: parseBaseline(shown.stdout), allowed: git(["log", `${ref}..HEAD`, "--format=%B"]).stdout.includes(REBASELINE) };
+// the commits of the branch that may allow the baseline to grow: they say `[rebaseline]` and change nothing but the baseline and the package files (a merge commit changes "nothing": not accepted)
+const REBASELINE_FILES = ["quality/baseline.json", "package.json", "package-lock.json"];
+function allowedRebaseline(base, cwd) {
+  const hashes = git(["log", "--format=%H", "--fixed-strings", "--grep", REBASELINE, `${base}..HEAD`], cwd).stdout.split("\n").filter(Boolean);
+  return hashes.some(h => {
+    const files = git(["diff-tree", "--no-commit-id", "--name-only", "-r", h], cwd).stdout.split("\n").filter(Boolean);
+    return files.length > 0 && files.every(f => REBASELINE_FILES.includes(f));
+  });
+}
+
+/**
+ * The baseline the branch started from (at its merge-base with origin/master, so a parallel spec that lowered master's baseline never reddens this branch) and whether a commit
+ * allows it to grow → { baseline, allowed }; { none: why } when there is nothing to compare with (no origin/master here: a CI checkout without history); null when master has no baseline yet (the first one).
+ */
+function masterBaseline(ref = "origin/master", cwd = ROOT) {
+  const merged = git(["merge-base", "HEAD", ref], cwd);
+  if (merged.status !== 0) return { none: `no ${ref} (git fetch origin; in CI: fetch-depth 0)` };
+  const base = merged.stdout.trim(), shown = git(["show", `${base}:quality/baseline.json`], cwd);
+  return shown.status === 0 ? { baseline: parseBaseline(shown.stdout, false), allowed: allowedRebaseline(base, cwd) } : null;
 }
 
 // ---------------------------------------------------------------- measure: run the tools (in parallel) → findings
@@ -402,6 +429,9 @@ const countFunctions = rules => flatten(rules).length;
 const dupText = dup => Object.entries(dup).map(([folder, pct]) => `${folder} ${pct}%`).join(", ");
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+/** the accepted knip findings of the baseline there is (any shape: a broken or missing file has none) */
+const knipOf = file => { try { return JSON.parse(fs.readFileSync(file, "utf8")).knip ?? []; } catch { return []; } };
+
 /** CI: the markdown goes into the job summary (a courtesy: a failed write changes nothing) */
 function summarize(markdown) {
   if (!process.env.GITHUB_STEP_SUMMARY) return;
@@ -413,7 +443,7 @@ async function runInit({ runners, force, file, log }) {
     log(`quality: quality/baseline.json exists. \`--init --force\` writes it again from the present state (a first baseline, or a deliberate re-baseline after a big refactor: put ${REBASELINE} in a commit message).`);
     return 1;
   }
-  const current = await measure(runners), fresh = init(current);
+  const current = await measure(runners), fresh = init(current, knipOf(file));
   saveBaseline(file, fresh);
   log(`quality: baseline written: ${countFunctions(current.rules)} functions over a limit, ${fresh.knip.length} knip findings, duplication ${dupText(fresh.duplication)}`);
   return 0;
@@ -441,11 +471,30 @@ const okLine = ({ files, current, seconds }) => (files
   ? `quality --changed: no new violation, nothing worse (${seconds()})`
   : `quality: ok. ${countFunctions(current.rules)} old hot spots, ${current.knip.length} accepted knip findings, duplication ${dupText(current.dup)} (${seconds()})`);
 
+/** the guard's verdict → { problems, accepted }: what fails, and what a `[rebaseline]` commit accepted (listed in the log and in the CI summary, so a person sees it) */
+function guardOutcome({ against, baseline, log }) {
+  if (!against) return { problems: [], accepted: [] };
+  if (against.none) {
+    log(`quality: baseline guard skipped: ${against.none}`);
+    const stop = { kind: "skipped", tool: "baseline", rule: "guard", file: "quality/baseline.json", name: "guard", message: `the baseline guard cannot run: ${against.none}` };
+    return { problems: process.env.CI ? [stop] : [], accepted: [] };
+  }
+  const grown = guard(against.baseline, baseline);
+  return against.allowed ? { problems: [], accepted: grown } : { problems: grown, accepted: [] };
+}
+
+function reportAccepted(accepted, log) {
+  log(`quality: the baseline grew on purpose (${REBASELINE}): ${plural(accepted.length, "entry")}`);
+  const shown = accepted.slice(0, MAX_LINES), more = accepted.length > MAX_LINES ? `\n- … and ${accepted.length - MAX_LINES} more` : "";
+  for (const p of shown) log(`  accepted ${p.what}`);
+  summarize(`### quality: accepted by ${REBASELINE}\n\n${shown.map(p => `- ${p.what}`).join("\n")}${more}\n`);
+}
+
 function runCheck({ current, baseline, files, log, seconds, master }) {
-  const against = master(), grown = against ? guard(against.baseline, baseline) : [];
-  const problems = [...compare(baseline, current, { files }).problems, ...(against?.allowed ? [] : grown)];
+  const { problems: grown, accepted } = guardOutcome({ against: master(), baseline, log });
+  const problems = [...compare(baseline, current, { files }).problems, ...grown];
   if (files) for (const l of [`quality --changed: ${plural(files.size, "changed file")} against master`, ...touchedLines(baseline, current, files, current.dupFiles)]) log(l);
-  if (against?.allowed && grown.length) log(`quality: the baseline grew on purpose (${REBASELINE}): ${plural(grown.length, "entry")}`);
+  if (accepted.length) reportAccepted(accepted, log);
   if (!problems.length) { log(okLine({ files, current, seconds })); return 0; }
   log(`quality: ${plural(problems.length, "problem")}${files ? " in the changed files" : ""}`);
   for (const l of problemLines(problems)) log(l);
@@ -469,7 +518,7 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   return runCheck({ current, baseline, files: has("--changed") ? changedFiles() : null, log, seconds, master });
 }
 
-module.exports = { FOLDERS, JSCPD, flatten, groupRules, duplication, compare, update, init, guard, parseBaseline, problemLines, summaryMarkdown, touchedLines, topHotSpots, knipFindings, findingsOf, measure, main };
+module.exports = { FOLDERS, JSCPD, masterBaseline, flatten, groupRules, duplication, compare, update, init, guard, parseBaseline, problemLines, summaryMarkdown, touchedLines, topHotSpots, knipFindings, findingsOf, measure, main };
 
 if (require.main === module) {
   main().then(code => { process.exitCode = code; }, e => {

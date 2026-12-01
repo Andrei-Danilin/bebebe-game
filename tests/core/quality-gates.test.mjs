@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
 
 const require = createRequire(import.meta.url);
 const q = require("../../scripts/quality.js");
@@ -201,6 +202,15 @@ test("--init writes everything it sees, sorted, each knip finding with the defau
   assert.equal(q.compare(b, cur).ok, true, "the state it was made from passes");
 });
 
+test("--init keeps the reason of a knip finding that is still there, and only that one", () => {
+  const cur = same();
+  cur.knip.push({ category: "exports", file: "src/client/fx.js", name: "clientFx" });
+  const b = q.init(cur, base().knip);
+  assert.deepEqual(b.knip.map(f => f.reason), ["a test uses it through page.evaluate", "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"].sort((a, c) => (a < c ? 1 : -1)));
+  assert.equal(b.knip.find(f => f.name === "rngOff").reason, "a test uses it through page.evaluate");
+  assert.match(b.knip.find(f => f.name === "clientFx").reason, /accepted at the first baseline/);
+});
+
 test("--changed: only the changed files count", () => {
   const cur = same();
   cur.rules.complexity["src/core/new.js"] = { fresh: 14 };
@@ -359,10 +369,31 @@ test("guard: an added or raised entry fails, a lowered or removed one does not",
   branch.duplication.src = 1.2;
   const found = q.guard(master, branch);
   assert.deepEqual(kindsOf(found), ["added:complexity:fresh", "added:knip:exports clientFx", "added:sonarjs/cognitive-complexity:go", "raised:complexity:updateBig", "raised:duplication:src"]);
-  assert.match(found[0].message, /is more than origin\/master's quality\/baseline\.json holds\. The baseline only goes down.* \[rebaseline\]/);
+  assert.match(found[0].message, /is more than the merge-base's quality\/baseline\.json holds\. The baseline only goes down.* \[rebaseline\]/);
 });
 
-test("guard: a moved or renamed function is not an addition when its old entry is gone with a value at least as high; each removal explains one entry", () => {
+test("guard: a RENAMED function (same file, any name) is not an addition when its old entry is gone with a value at least as high; each removal explains one entry", () => {
+  const master = base(), branch = base();
+  delete branch.rules.complexity["src/core/big.js"].updateBig;
+  branch.rules.complexity["src/core/big.js"].updateBigger = 18;
+  assert.deepEqual(q.guard(master, branch), [], "renamed in its file: the entry followed it");
+  branch.rules.complexity["src/core/big.js"].updateBigger = 19;
+  assert.deepEqual(kindsOf(q.guard(master, branch)), ["added:complexity:updateBigger"], "worse than what was removed");
+  branch.rules.complexity["src/core/big.js"].updateBigger = 18;
+  branch.rules.complexity["src/core/big.js"].another = 18;
+  assert.deepEqual(kindsOf(q.guard(master, branch)), ["added:complexity:another"], "one removal explains one entry");
+  const other = base();
+  delete other.rules.complexity["src/core/big.js"].updateBig;
+  other.rules.complexity["src/core/big2.js"] = { somethingElse: 18 };
+  assert.deepEqual(kindsOf(q.guard(master, other)), ["added:complexity:somethingElse"], "in another file only the same name explains it");
+  const knip = base();
+  knip.knip.push({ category: "exports", file: "src/core/a.js", name: "twin", reason: "r" }, { category: "exports", file: "src/core/b.js", name: "twin", reason: "r" });
+  const knipMaster = base();
+  knipMaster.knip.push({ category: "exports", file: "src/core/old.js", name: "twin", reason: "r" });
+  assert.deepEqual(kindsOf(q.guard(knipMaster, knip)), ["added:knip:exports twin"], "one removed knip finding explains one new one");
+});
+
+test("guard: a moved function is not an addition when its old entry is gone with a value at least as high", () => {
   const master = base(), branch = base();
   delete branch.rules.complexity["src/core/big.js"].updateBig;
   branch.rules.complexity["src/core/big2.js"] = { updateBig: 18 };
@@ -385,12 +416,67 @@ test("main: the guard fails a baseline that grew, lists it in the report, and a 
     const grown = { baseline: q.parseBaseline(JSON.stringify(master)), allowed: false };
     const r = await run([], fake(), file, () => grown);
     assert.equal(r.code, 1);
-    assert.match(r.out, /quality: 1 problem\n {2}RAISED baseline raised: complexity src\/core\/big\.js › updateBig 17 → 18 is more than origin\/master's/);
+    assert.match(r.out, /quality: 1 problem\n {2}RAISED baseline raised: complexity src\/core\/big\.js › updateBig 17 → 18 is more than the merge-base's/);
     const allowed = await run([], fake(), file, () => ({ ...grown, allowed: true }));
     assert.equal(allowed.code, 0);
-    assert.match(allowed.out, /the baseline grew on purpose \(\[rebaseline\]\): 1 entry/);
+    assert.match(allowed.out, /the baseline grew on purpose \(\[rebaseline\]\): 1 entry\n {2}accepted complexity src\/core\/big\.js › updateBig 17 → 18/, "every accepted entry is listed");
     assert.equal((await run([], fake(), file, () => ({ baseline: q.parseBaseline(fs.readFileSync(file, "utf8")), allowed: false }))).code, 0, "the same baseline: nothing grew");
   } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
+});
+
+test("main: no origin/master is said; in CI it is a failure, on a computer a note; the accepted entries go into the CI summary", async () => {
+  const file = tmpBaseline(), summary = path.join(path.dirname(file), "summary.md");
+  const env = { CI: process.env.CI, GITHUB_STEP_SUMMARY: process.env.GITHUB_STEP_SUMMARY };
+  try {
+    await run(["--init"], fake(), file);
+    delete process.env.CI;
+    const local = await run([], fake(), file, () => ({ none: "no origin/master" }));
+    assert.equal(local.code, 0);
+    assert.match(local.out, /baseline guard skipped: no origin\/master/);
+    process.env.CI = "true";
+    const ci = await run([], fake(), file, () => ({ none: "no origin/master" }));
+    assert.equal(ci.code, 1);
+    assert.match(ci.out, /the baseline guard cannot run: no origin\/master/);
+    process.env.GITHUB_STEP_SUMMARY = summary;
+    const master = read(file);
+    master.rules.complexity["src/core/big.js"].updateBig = 17;
+    const accepted = await run([], fake(), file, () => ({ baseline: q.parseBaseline(JSON.stringify(master)), allowed: true }));
+    assert.equal(accepted.code, 0);
+    assert.match(fs.readFileSync(summary, "utf8"), /### quality: accepted by \[rebaseline\]\n\n- complexity src\/core\/big\.js › updateBig 17 → 18/);
+  } finally {
+    for (const [k, v] of Object.entries(env)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  }
+});
+
+// the real git: the baseline of the merge-base, and who may say [rebaseline] (a commit that changes nothing but the baseline and the package files)
+test("masterBaseline: reads the baseline at the merge-base, accepts [rebaseline] only from a commit that touches nothing else", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-git-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd: dir, encoding: "utf8" });
+  const commit = (msg, files) => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); } git("add", "-A"); git("commit", "-q", "-m", msg); };
+  const baseline = n => JSON.stringify({ version: 1, rules: {}, knip: [], duplication: { src: n } });   // a folder missing: master's file is read leniently
+  try {
+    git("init", "-q", "-b", "master");
+    assert.deepEqual(q.masterBaseline("origin/master", dir).none && "none", "none", "no origin/master: nothing to compare with");
+    commit("start", { "a.txt": "1" });
+    git("update-ref", "refs/remotes/origin/master", "HEAD");
+    assert.equal(q.masterBaseline("origin/master", dir), null, "master has no baseline yet: the first one is not compared");
+    commit("master baseline", { "quality/baseline.json": baseline(1) });
+    git("update-ref", "refs/remotes/origin/master", "HEAD");
+    git("checkout", "-q", "-b", "SPEC-1-x");
+    commit("SPEC-1: work", { "src/x.js": "x" });
+    const m = q.masterBaseline("origin/master", dir);
+    assert.deepEqual([m.baseline.duplication, m.allowed], [{ src: 1 }, false]);
+    git("checkout", "-q", "master");
+    commit("parallel spec lowers the baseline", { "quality/baseline.json": baseline(0.5) });
+    git("update-ref", "refs/remotes/origin/master", "HEAD");
+    git("checkout", "-q", "SPEC-1-x");
+    assert.equal(q.masterBaseline("origin/master", dir).baseline.duplication.src, 1, "the merge-base's baseline, not master's tip");
+    commit("SPEC-1: x [rebaseline]", { "src/y.js": "y", "quality/baseline.json": baseline(2) });
+    assert.equal(q.masterBaseline("origin/master", dir).allowed, false, "a commit that also changes code does not allow it");
+    commit("SPEC-1: baseline [rebaseline]", { "quality/baseline.json": baseline(3), "package-lock.json": "{}" });
+    assert.equal(q.masterBaseline("origin/master", dir).allowed, true, "baseline and package files only");
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("main: no baseline → exit 1 and the command that makes one; --init writes it, and refuses to overwrite without --force", async () => {

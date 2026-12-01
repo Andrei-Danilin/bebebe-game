@@ -106,6 +106,8 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      # the names tests need espree (npm ci), so the core job skips them: they run here, beside the real tools
+      - run: node --test "tests/core/quality-*.test.mjs"
       - run: npm run quality --if-present
 
   # SPEC-025 AC 9 / 10: type checks (npm run typecheck = scripts/typecheck.js: tsc --noEmit --checkJs over src/, the core

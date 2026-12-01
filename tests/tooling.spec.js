@@ -358,7 +358,7 @@ test("SPEC-065 AC 1: the complexity rules are in eslint.config.js (the tests wit
   expect(dep).toMatch(/quality-tools:\n\s+patterns: \["knip", "jscpd", "eslint", "@eslint\/js"\]/);
 });
 
-test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a number the ratchet reads, the function is found by name, and a disable comment hides nothing", { tag: "@fast" }, async () => {
+test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a number the ratchet reads, the function is found by name, and no comment hides or retunes a rule", { tag: "@fast" }, async () => {
   const { ESLint } = require("eslint");
   const rules = require(path.join(ROOT, "scripts", "quality-rules.js"));
   const { findingsOf } = require(path.join(ROOT, "scripts", "quality.js"));
@@ -372,7 +372,7 @@ test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a numb
     "  return x;",
     "}"
   ].join("\n");
-  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => rules.RULE_IDS.includes(ruleId) });   // as scripts/quality.js runs it
+  const eslint = new ESLint({ cwd: ROOT, allowInlineConfig: false, ruleFilter: ({ ruleId }) => rules.RULE_IDS.includes(ruleId) });   // as scripts/quality.js runs it
   const found = async (text, file) => { const [r] = await eslint.lintText(text, { filePath: path.join(ROOT, file) }); return findingsOf(r, file, () => text); };
   const seen = Object.fromEntries((await found(code, "src/core/zz-probe.js")).map(f => [f.rule, f]));
   for (const [rule, { limit, re }] of Object.entries(rules.RULES)) if (re) expect(seen[rule]?.value, `${rule} fired and is over its limit ${limit}`).toBeGreaterThan(limit);
@@ -382,9 +382,11 @@ test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a numb
   const inTests = (await found(code, "tests/zz-probe.spec.js")).map(f => f.rule);
   expect(inTests).not.toContain("max-lines-per-function");
   expect(inTests).not.toContain("max-nested-callbacks");
-  // a comment that switches a rule off hides the message from lint, not from the ratchet
-  const hidden = `/* eslint-disable complexity */\n${code}`;
-  expect((await found(hidden, "src/core/zz-probe.js")).map(f => f.rule), "the suppressed message is counted").toContain("complexity");
+  // a comment that switches a rule off, or retunes its limit, changes nothing for the ratchet
+  for (const comment of ["/* eslint-disable complexity */", "/* eslint-disable */", "/* eslint max-params: [\"warn\", 99], max-depth: \"off\" */", "// eslint-disable-next-line max-params"]) {
+    const hidden = (await found(`${comment}\n${code}`, "src/core/zz-probe.js")).map(f => f.rule);
+    expect(hidden, comment).toEqual(expect.arrayContaining(["complexity", "max-depth", "max-params"]));
+  }
 });
 
 test("SPEC-065 AC 2 / 3 / 4 / 6 / 7: knip and jscpd are configured, `npm run quality` is in prepush and in a CI job of the quick set that does not gate a rollback, the baseline is complete", { tag: "@fast" }, () => {
@@ -403,7 +405,7 @@ test("SPEC-065 AC 2 / 3 / 4 / 6 / 7: knip and jscpd are configured, `npm run qua
   expect(PKG.scripts.quality).toBe("node scripts/quality.js");
   expect(PKG.scripts.prepush, "prepush runs the gates").toMatch(/npm run quality\b/);
   const ci = read(".github/workflows/tests.yml");
-  expect(ci, "the quality job: only on the workflow's own runs (a rollback never waits for metrics), the whole history for the guard, npm ci, then the gates").toMatch(
-    /\n {2}quality:\n {4}name: [^\n]*\n {4}if: \$\{\{ github\.workflow == 'Tests' \}\}\n[\s\S]*?fetch-depth: 0\n[\s\S]*?- run: npm ci\n[\s\S]*?- run: npm run quality --if-present\n\n/);
+  expect(ci, "the quality job: only on the workflow's own runs (a rollback never waits for metrics), the whole history for the guard, npm ci, the names tests, then the gates").toMatch(
+    /\n {2}quality:\n {4}name: [^\n]*\n {4}if: \$\{\{ github\.workflow == 'Tests' \}\}\n[\s\S]*?fetch-depth: 0\n[\s\S]*?- run: npm ci\n[\s\S]*?- run: node --test "tests\/core\/quality-\*\.test\.mjs"\n[\s\S]*?- run: npm run quality --if-present\n\n/);
   expect(quality.parseBaseline(read("quality/baseline.json")).knip.length, "the first baseline holds the accepted knip findings").toBeGreaterThan(0);
 });

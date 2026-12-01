@@ -93,15 +93,13 @@ test("CommonJS code with a top-level return parses; a real syntax error is the m
 
 // B: a comment that switches a rule off hides the message from ESLint's output, not from the ratchet
 const message = (ruleId, message, line = 2, column = 1) => ({ ruleId, message, line, column });
-test("findingsOf: a message hidden by an eslint-disable comment still counts; another rule and an unused directive do not; a parse error stops the run", opts, () => {
-  const source = "// eslint-disable-next-line complexity\nfunction big() { return 1; }\n";
+test("findingsOf: only the ratchet's rules count (not another rule, not an unused-directive message); a parse error stops the run", opts, () => {
+  const source = "// a comment\nfunction big() { return 1; }\n";
   const result = {
-    messages: [message(null, "Unused eslint-disable directive (no problems were reported from 'x')."), message("no-undef", "x is not defined")],
-    suppressedMessages: [message("complexity", "Function 'big' has a complexity of 14. Maximum allowed is 12.", 2, 1)]
+    messages: [message(null, "Unused eslint-disable directive (no problems were reported from 'x')."), message("no-undef", "x is not defined"), message("complexity", "Function 'big' has a complexity of 14. Maximum allowed is 12.", 2, 1)]
   };
   assert.deepEqual(findingsOf(result, "src/a.js", () => source), [{ rule: "complexity", file: "src/a.js", fn: "big", value: 14 }]);
-  assert.deepEqual(findingsOf({ messages: [], suppressedMessages: [] }, "src/a.js", () => assert.fail("nothing to name: the file is not read")), []);
-  assert.deepEqual(findingsOf({ messages: [message("no-nested-ternary", "Do not nest ternary expressions.", 2, 1)] }, "src/a.js", () => source), [{ rule: "no-nested-ternary", file: "src/a.js", fn: "big", value: 1 }], "no suppressedMessages field at all");
+  assert.deepEqual(findingsOf({ messages: [] }, "src/a.js", () => assert.fail("nothing to name: the file is not read")), []);
   assert.throws(() => findingsOf({ messages: [{ fatal: true, ruleId: null, message: "Parsing error", line: 1 }] }, "src/a.js", () => assert.fail("a file that does not parse is not read")), /src\/a\.js:1: cannot parse/);
   assert.throws(() => findingsOf({ messages: [message("complexity", "an unknown shape")] }, "src/a.js", () => source), /cannot read the measured value of complexity/);
 });
