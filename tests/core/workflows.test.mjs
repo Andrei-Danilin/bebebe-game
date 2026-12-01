@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 
+const read2 = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");   // a file of the repository
 const read = f => fs.readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 // the jobs of a workflow: { id: { text, needs: [...], if, name } } (a job starts at "  id:" under "jobs:", keys at 4 spaces)
@@ -159,21 +160,75 @@ test("scripts/shards.js: an unknown command exits non-zero with a message and ne
   assert.equal(fs.readFileSync(planPath, "utf8"), before, "the plan is untouched");
 });
 
-// SPEC-054 AC 12 / 13 (step 2): android.yml — the debug APK checked by gradle. Later steps add the tag trigger, the signed AAB and the emulator smoke; they extend this test too.
-test("android.yml: the push trigger is the spec branches and the Android files only, read-only permissions, one debug job that builds the web folder, syncs, runs gradle and keeps the APK 14 days", () => {
-  const y = read("android.yml"), jobs = jobsOf(y);
-  assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}paths:\n(?: {6}- ".+"\n)+ {2}workflow_dispatch:\n/, "spec branches (never master) and a hand start");
+// SPEC-054 AC 12 / 13: android.yml — debug (the APK checked by gradle), smoke (the emulator), release (the signed AAB).
+const android = () => { const y = read("android.yml"); return { y, jobs: jobsOf(y) }; };
+// a step of a job by its name: the text from "      - name: <title>" to the next step
+const stepOf = (job, title) => { const m = new RegExp(`^ {6}- name: ${title}\\n(?: {8}.*\\n)*`, "m").exec(job.text); return m ? m[0] : ""; };
+
+test("android.yml: triggers — spec branches (Android files only), version tags and a hand start; read-only permissions; three jobs", () => {
+  const { y, jobs } = android();
+  assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}tags: \["v\*"\][^\n]*\n {4}paths:\n(?: {6}- ".+"\n)+ {2}workflow_dispatch:\n/, "spec branches (never master), version tags, a hand start");
   const paths = [...y.slice(y.indexOf("paths:"), y.indexOf("workflow_dispatch:")).matchAll(/- "(.+)"/g)].map(m => m[1]);
   assert.deepEqual(paths, ["android/**", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-*.js", ".github/workflows/android.yml"]);
   assert.match(y, /\npermissions:\n {2}contents: read\n/, "the workflow default is contents: read");
   assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
   assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'push' \}\}/);
-  assert.deepEqual(Object.keys(jobs), ["debug"]);
+  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "release"]);
+});
+
+test("android.yml debug: builds the web folder, syncs, runs gradle assembleDebug + lint and the permission check, keeps the APK 14 days", () => {
+  const { jobs } = android();
   const order = ["npm ci", "npm run app:web", "npx cap sync android", "./gradlew assembleDebug lint", "node scripts/app-permissions.js"];
   const at = order.map(c => jobs.debug.text.indexOf(c));
   assert.ok(at.every((p, i) => p >= 0 && (i === 0 || p > at[i - 1])), `the steps run in order: ${order.join(" → ")}`);
   assert.match(jobs.debug.text, /working-directory: android\n {8}run: \.\/gradlew assembleDebug lint/);
   assert.match(jobs.debug.text, /java-version: "21"/);
   assert.match(jobs.debug.text, /name: debug-apk\n {10}path: android\/app\/build\/outputs\/apk\/debug\/app-debug\.apk\n {10}if-no-files-found: error\n {10}retention-days: 14/);
-  assert.ok(!/secrets\./.test(y), "step 2 uses no secret (the signing job of step 6 is the only one that does)");
+  assert.equal(jobs.debug.if, "", "debug runs on every trigger of the workflow");
+});
+
+test("android.yml smoke (AC 13): the debug APK on an API 34 Google APIs x86_64 emulator with software GL and KVM, driven by scripts/app-smoke.js; a failure uploads smoke-out/", () => {
+  const { jobs } = android(), s = jobs.smoke.text;
+  assert.deepEqual(jobs.smoke.needs, ["debug"]);
+  assert.match(s, /name: debug-apk\n {10}path: android\/app\/build\/outputs\/apk\/debug/, "the APK of the debug job");
+  assert.ok(s.indexOf("Enable KVM") > 0 && s.indexOf("Enable KVM") < s.indexOf("android-emulator-runner"), "KVM before the emulator");
+  assert.match(s, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
+  assert.match(s, /emulator-options: [^\n]*-gpu swiftshader_indirect/);
+  assert.match(s, /script: node scripts\/app-smoke\.js\n/);
+  assert.match(s, /if: \$\{\{ failure\(\) \}\}\n {8}with:\n {10}name: smoke-out\n {10}path: smoke-out\n/, "the screenshot and logcat of a failed run");
+  assert.equal(jobs.smoke.if, "", "on tags, by hand and on the Android-path pushes, like debug");
+});
+
+test("android.yml release (AC 12): only on a tag or by hand; the four secrets reach ONE step; the keystore is in RUNNER_TEMP and removed at the end; signature, version code and permissions are checked; the AAB is kept 90 days", () => {
+  const { y, jobs } = android(), r = jobs.release;
+  assert.equal(r.if, "${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}", "never on a plain branch push");
+  assert.deepEqual(Object.keys(jobs).filter(j => /secrets\./.test(jobs[j].text)), ["release"], "no other job reads a secret");
+  const sign = stepOf(r, "Build the signed release AAB");
+  assert.ok(sign, "the signing step exists");
+  assert.deepEqual([...y.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort(), ["ANDROID_UPLOAD_KEYSTORE", "ANDROID_UPLOAD_KEY_ALIAS", "ANDROID_UPLOAD_KEY_PASSWORD", "ANDROID_UPLOAD_STORE_PASSWORD"], "no other secret, each once");
+  assert.equal([...sign.matchAll(/secrets\./g)].length, 4, "all four are in the signing step");
+  assert.match(sign, /\n {8}env:\n(?: {10}ANDROID_UPLOAD_\w+: \$\{\{ secrets\.ANDROID_UPLOAD_\w+ \}\}\n){4} {8}run: \|/, "step-level env, then the script");
+  assert.ok(!/echo|set -x|--debug|--info/.test(sign), "nothing echoes or traces the secrets");
+  assert.match(sign, /base64 -d > "\$RUNNER_TEMP\/upload\.jks"/, "the keystore goes to RUNNER_TEMP, never into the workspace");
+  assert.match(sign, /export ANDROID_UPLOAD_STORE_FILE="\$RUNNER_TEMP\/upload\.jks"\n\s+\.\/gradlew bundleRelease/);
+  assert.ok(!/GITHUB_WORKSPACE|github\.workspace/.test(y), "nothing is written by workspace path");
+  const rm = stepOf(r, "The keystore is removed");
+  assert.match(rm, /if: always\(\)\n {8}run: rm -f "\$RUNNER_TEMP\/upload\.jks"/);
+  assert.ok(r.text.indexOf(rm) > r.text.indexOf(sign), "after the build");
+  const check = stepOf(r, "The bundle is signed, has package.json's version code and asks for INTERNET only");
+  assert.match(check, /jarsigner -verify -verbose:summary android\/app\/build\/outputs\/bundle\/release\/app-release\.aab/);
+  assert.match(check, /grep -q "jar verified"/, "jarsigner exits 0 for an unsigned bundle too: its text is what fails");
+  assert.match(check, /node scripts\/app-version\.js "\$manifest"/);
+  assert.match(check, /node scripts\/app-permissions\.js "\$manifest"/);
+  assert.match(r.text, /name: release-aab\n {10}path: android\/app\/build\/outputs\/bundle\/release\/app-release\.aab\n {10}if-no-files-found: error\n {10}retention-days: 90/);
+  assert.match(stepOf(r, "A version tag names package.json's version"), /if: \$\{\{ github\.ref_type == 'tag' \}\}\n {8}run: test "\$GITHUB_REF_NAME" = "v\$\(node -p "require\('\.\/package\.json'\)\.version"\)"/);
+});
+
+test("android: build.gradle signs the release build from the environment only (when the store file is set); no key file or password is in the repository", () => {
+  const g = read2("android/app/build.gradle");
+  assert.match(g, /signingConfigs \{\n\s+release \{\n\s+if \(System\.getenv\("ANDROID_UPLOAD_STORE_FILE"\)\) \{\n\s+storeFile file\(System\.getenv\("ANDROID_UPLOAD_STORE_FILE"\)\)\n\s+storePassword System\.getenv\("ANDROID_UPLOAD_STORE_PASSWORD"\)\n\s+keyAlias System\.getenv\("ANDROID_UPLOAD_KEY_ALIAS"\)\n\s+keyPassword System\.getenv\("ANDROID_UPLOAD_KEY_PASSWORD"\)/);
+  assert.match(g, /release \{\n\s+if \(System\.getenv\("ANDROID_UPLOAD_STORE_FILE"\)\) signingConfig signingConfigs\.release/, "applied only when the store file is set: debug and local builds are unaffected");
+  assert.doesNotMatch(g, /storePassword ["'][^"']/, "no literal password");
+  const ignore = read2(".gitignore");
+  for (const p of ["*.jks", "*.keystore"]) assert.ok(ignore.split("\n").includes(p), `${p} is gitignored`);
 });

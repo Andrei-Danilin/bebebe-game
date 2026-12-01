@@ -14,3 +14,7 @@ online/node_modules/
 online/.wrangler/
 # SPEC-054: the folder the Android app's webDir is built into by `npm run app:web` (scripts/app-web.js)
 app-web/
+
+# SPEC-054 AC 12 / hard rule 9: an upload key is never committed (CI decodes it into RUNNER_TEMP)
+*.jks
+*.keystore

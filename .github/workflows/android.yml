@@ -1,6 +1,9 @@
-# SPEC-054 AC 12 / 13: the Android app on CI. Step 2: a debug APK checked by gradle (`assembleDebug` + `lint`) on every push of a spec branch that changes the Android files, and by hand.
-# Spec branches get no pull requests, so "a debug APK on every PR" is this push trigger (the artifact is for Andrei's phone). Later steps of the spec add to this file: the signed AAB on a
-# version tag (the ANDROID_UPLOAD_* secrets), the emulator smoke test and the tag trigger.
+# SPEC-054 AC 12 / 13: the Android app on CI.
+# - debug: a debug APK checked by gradle (`assembleDebug` + `lint`) on every push of a spec branch that changes the Android files, on a version tag and by hand. Spec branches get no pull requests, so "a debug APK
+#   on every PR" is this push trigger (the artifact is for Andrei's phone).
+# - smoke: that APK installed on an emulator and driven by scripts/app-smoke.js (the bridge works under our CSP, the game starts and plays, the native save, Back, the version).
+# - release: the signed AAB for Google Play, on a version tag (`v*`) and by hand only — never on a plain branch push. The upload key comes from the ANDROID_UPLOAD_* repository secrets, which reach
+#   ONE step; the keystore lives in RUNNER_TEMP (never in the workspace) and is deleted at the end. Google holds the app signing key (Play App Signing, SPEC-056).
 # The runner's image has the Android SDK and its licences (ANDROID_HOME); gradle downloads a platform or build tools it lacks. Java 21 is what Capacitor 8's project is compiled with.
 # Node is the same pinned major as the other workflows (tests/tooling.spec.js checks it) and every action is pinned by commit SHA.
 name: Android
@@ -8,6 +11,7 @@ name: Android
 on:
   push:
     branches: ["SPEC-*"]
+    tags: ["v*"] # a tag push ignores `paths`
     paths:
       - "android/**"
       - "capacitor.config.json"
@@ -58,3 +62,95 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+  # AC 13: the debug APK on an emulator (API 34, Google APIs, software GL), driven through Playwright's Android WebView support. A failure leaves a screenshot and the logcat in smoke-out/.
+  smoke:
+    name: emulator smoke (API 34)
+    needs: debug
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-apk
+          path: android/app/build/outputs/apk/debug
+      # the emulator needs KVM (the action's README)
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node scripts/app-smoke.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: smoke-out
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # AC 12: the signed release bundle. The four secrets are the upload key (base64 keystore, its password, the key alias and the key password); gradle reads them from the environment of the one signing
+  # step (android/app/build.gradle signingConfigs.release). jarsigner and the merged manifest then prove that the bundle is signed and has package.json's version code.
+  release:
+    name: signed release AAB (bundleRelease)
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: A version tag names package.json's version
+        if: ${{ github.ref_type == 'tag' }}
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci
+      - name: Build the app's web folder and copy it into the Android project
+        run: |
+          npm run app:web
+          npx cap sync android
+      - name: Build the signed release AAB
+        working-directory: android
+        env:
+          ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_UPLOAD_KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export ANDROID_UPLOAD_STORE_FILE="$RUNNER_TEMP/upload.jks"
+          ./gradlew bundleRelease
+      - name: The keystore is removed
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
+      - name: The bundle is signed, has package.json's version code and asks for INTERNET only
+        run: |
+          jarsigner -verify -verbose:summary android/app/build/outputs/bundle/release/app-release.aab | tee "$RUNNER_TEMP/jarsigner.txt"
+          grep -q "jar verified" "$RUNNER_TEMP/jarsigner.txt"
+          manifest=$(find android/app/build/intermediates/merged_manifests/release -name AndroidManifest.xml | head -n 1)
+          node scripts/app-version.js "$manifest"
+          node scripts/app-permissions.js "$manifest"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90

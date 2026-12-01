@@ -34,6 +34,10 @@ test("AC 1: versionCode is major × 10000 + minor × 100 + patch of package.json
   assert.equal(versionCode("1.0.1-dev"), 10001);
   assert.equal(versionCode("1.2.3"), 10203);
   assert.equal(versionCode("2.10.7"), 21007);
+  // scripts/app-version.js (the release job and the emulator smoke check the built app against it) is the same formula
+  const ci = require("../../scripts/app-version.js");
+  for (const v of ["1.0.1-dev", "1.2.3", "2.10.7", "0.0.1", "12.34.56-rc.1"]) assert.equal(ci.versionCode(v), versionCode(v), v);
+  assert.throws(() => ci.versionCode("one.two"), /not major.minor.patch/);
   assert.equal(versionCode(JSON.parse(read("package.json")).version) > 0, true);
 });
 

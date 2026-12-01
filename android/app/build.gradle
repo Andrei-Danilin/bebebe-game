@@ -21,8 +21,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // SPEC-054 AC 12: the release bundle is signed with the UPLOAD key (Google holds the app signing key, Play App Signing). CI sets the four variables for its one signing step
+    // (.github/workflows/android.yml); without ANDROID_UPLOAD_STORE_FILE (a local build, the debug job) there is no signing config and the release build stays unsigned. No key is ever in this repository.
+    signingConfigs {
+        release {
+            if (System.getenv("ANDROID_UPLOAD_STORE_FILE")) {
+                storeFile file(System.getenv("ANDROID_UPLOAD_STORE_FILE"))
+                storePassword System.getenv("ANDROID_UPLOAD_STORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_UPLOAD_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_UPLOAD_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("ANDROID_UPLOAD_STORE_FILE")) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
