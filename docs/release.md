@@ -91,6 +91,10 @@ A rollback across a `COMPAT.version` bump leaves site tabs that already run the 
 - The installed app follows the deployed site: `index.html` is network-first, so the next online launch runs the
   redeployed version (`tests/pwa.spec.js` "a broken shell is replaced on the next online launch").
 
+## The Android release (SPEC-054)
+
+A `v*` tag (step 5 above) also starts `.github/workflows/android.yml`: it builds an unsigned release AAB, runs the emulator smoke, and the `sign` job signs the bundle with the upload key of the GitHub environment `play-upload` (only for a commit that is on `master`). The signed `release-aab` artifact is kept 90 days. The version must be a plain `X.Y.Z` equal to the tag; `versionCode` comes from it (`docs/android.md` "Versions"). Uploading the AAB to Google Play, the listing and the staged rollout are SPEC-056. Keys, secrets and the device checks: `docs/android.md`.
+
 ## The release train, the server and the rollback (SPEC-014)
 
 **What a push to `master` does** (`.github/workflows/release.yml`): resolve the commit once, test it (**unless `tested=true`**, SPEC-058: the merge is exactly the tree that the spec branch's full close run tested green — see "CI minutes" below), build the site, then — only when production does not already run this commit's server code — deploy the

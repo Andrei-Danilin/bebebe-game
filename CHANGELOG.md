@@ -19,6 +19,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- The Android app: the game in a real app that opens offline, fills the phone in landscape, answers the Back button, keeps the saved game across updates and in the family's Google backup, with its own icon and splash, and signed builds in CI (SPEC-054).
 - Automatic security checks: every push looks for leaked secrets and known vulnerabilities in the libraries, and every Monday a deeper scan (libraries, code patterns, the whole history, versions that are falling behind) opens a GitHub issue for anything it finds; a monthly update pass and a quarterly review of the whole code are written down (SPEC-053).
 - The game page now carries a content security policy: it can load only its own files and talk only to its own online servers (SPEC-053).
 

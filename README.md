@@ -111,6 +111,10 @@ menu offers Continue, Map and Home.
 
 Open the link in **Chrome** → menu ⋮ → **Install app** (or **Add to Home screen**).
 
+### The Android app
+
+The same game as a real Android app (SPEC-054; Google Play comes with a later spec): it opens offline from the first start, plays full screen in landscape, the Back button asks "Leave the game?" on the home screen, and the saved game is kept across updates and carried to a new phone by the family's Google backup (the developer never receives it). Debug builds for testing are the `debug-apk` artifact of the **Android** workflow on GitHub (Actions → Android → the latest run). Build it yourself, signing and versions: [`docs/android.md`](docs/android.md).
+
 ## Playing on a phone
 
 On a phone (held sideways) the game switches to **phone mode**; iPads and computers keep the normal view. A tablet or a tall browser window held upright plays **letterboxed** (the game picture centred between paper margins); only a phone asks you to turn it sideways, and a level is paused while it is upright.

@@ -67,7 +67,7 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-18 | HIGH | "Reset progress" = two quick taps, no grown-up check, no undo — done (SPEC-025, SPEC-033: the reset is on the grown-ups page) | S2, R3 | 025 + decision |
 | RR-19 | HIGH | An unreadable save is replaced without a trace, sometimes at startup | S1 | 025 |
 | RR-20 | HIGH | The planned backup is one write deep | S3 | 025 |
-| RR-21 | HIGH | Saves are synchronous `localStorage` at import; the wrapper needs an async native store | S5 | 025 + later |
+| RR-21 | HIGH | Saves are synchronous `localStorage` at import; the wrapper needs an async native store — done (SPEC-025: the async seam; SPEC-054: Capacitor Preferences as the app's store, Auto Backup, the one-time move from the WebView) | S5 | 025 + later |
 | RR-22 | MEDIUM | Save loading depends on the top-level code order the split will change | S10 | 011 |
 | RR-23 | MEDIUM | Failed writes are swallowed; nothing tests broken storage | S6, M14 | 025 |
 | RR-24 | MEDIUM | A win in its last ~4 s is lost if the app is hidden or killed | S7, R5 | 025 |
@@ -79,14 +79,14 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-30 | HIGH | `src/**` network-first per file can mix module versions | P3, M3, M14 | 011 |
 | RR-31 | HIGH | Site file list in three places; CI never tests `_site` or the deployed site | P2, M14 | 011 |
 | RR-32 | HIGH | Capacitor vs TWA still open; TWA breaks "offline" and "nothing leaves" | P7, K8 | later + decision |
-| RR-33 | HIGH | Storage origin in the wrapper; PWA saves do not move to the store app | P6, S12 | later + 025 note |
-| RR-34 | HIGH | Fullscreen button is dead in a native wrapper and on iPhone — done for the web (SPEC-038: hidden without the Fullscreen API; the native-wrapper half comes with the wrapper) | P5 | later + BACKLOG |
-| RR-35 | MEDIUM | Service worker inside the native wrapper | P8 | later |
-| RR-36 | MEDIUM | Minimum OS / WebView / GLES not declared | P9, F10 | later + decision |
-| RR-37 | MEDIUM | Safe areas and system bars on Android edge-to-edge | P10 | later |
-| RR-38 | MEDIUM | Orientation locked only by the web manifest; tablets in portrait — done (SPEC-038: tablets and tall windows play letterboxed; native orientation keys come with the wrapper) | P11 | later + BACKLOG |
+| RR-33 | HIGH | Storage origin in the wrapper; PWA saves do not move to the store app — done (SPEC-054: `androidScheme` and `hostname` pinned, a test fails on a change; the parents' code is the bridge from the PWA) | P6, S12 | later + 025 note |
+| RR-34 | HIGH | Fullscreen button is dead in a native wrapper and on iPhone — done (SPEC-038: hidden without the Fullscreen API; SPEC-054: never shown in the app) | P5 | later + BACKLOG |
+| RR-35 | MEDIUM | Service worker inside the native wrapper — done (SPEC-054: none registered in the app, an old one is unregistered) | P8 | later |
+| RR-36 | MEDIUM | Minimum OS / WebView / GLES not declared — done (SPEC-054: `minSdk` 24, GLES 3.0 `uses-feature`, the WebView floor Chrome 94 checked at start) | P9, F10 | later + decision |
+| RR-37 | MEDIUM | Safe areas and system bars on Android edge-to-edge — done (SPEC-054: landscape both ways, immersive, cutout mode, native insets) | P10 | later |
+| RR-38 | MEDIUM | Orientation locked only by the web manifest; tablets in portrait — done (SPEC-038: tablets and tall windows play letterboxed; SPEC-054: native landscape-only orientation) | P11 | later + BACKLOG |
 | RR-39 | LOW | Sprite precache best-effort; the offline test does not check art — done (SPEC-038) | P14 | BACKLOG |
-| RR-40 | LOW | Store icons, splash and manifest fields are web-only | P15 | later + BACKLOG |
+| RR-40 | LOW | Store icons, splash and manifest fields are web-only — done (SPEC-054: adaptive + monochrome icons and a native splash by `npm run app:icons`; `id` and `lang` in the manifest) | P15 | later + BACKLOG |
 | RR-41 | HIGH | WebGL context loss not handled | F3, P12, R6 | 025 |
 | RR-42 | HIGH | Draw calls: two meshes per part, no sharing, hulls cast shadows — done (SPEC-040: shared geometries, instanced and joined static parts, hulls never cast shadows; the busiest levels draw 145–172 calls on the phone and 203–234 on a tablet, was 690–1160 and 1510–3061) | F1 | later |
 | RR-43 | HIGH | No quality tiers; tablets get the heaviest path — done (SPEC-040: `LOOK.QUALITY` tiers, a start probe, a step down after 5 s of slow frames, a picture-quality setting on the grown-ups page) | F2 | later + decision |
@@ -101,14 +101,14 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-52 | BLOCKER | No privacy policy or parents' page in the app | K2 | 025 (slot) + later + decision |
 | RR-53 | HIGH | Planned parental gate is not an adult task; no Portuguese | K3 | 025 |
 | RR-54 | HIGH | Rules text: Dad "pushes you and breaks your leg", "limp home" — done (SPEC-033) | K4 | decision + later |
-| RR-55 | MEDIUM | SPEC-013 "Share" / `?room=` links would leave the app without a gate — done (SPEC-013: Share is behind the parents' gate, `?room=` opens the join only after the first-run screens; the app deep link and ignoring `?server=` in release builds come with the packaging) | K5 | BACKLOG |
+| RR-55 | MEDIUM | SPEC-013 "Share" / `?room=` links would leave the app without a gate — done (SPEC-013: Share is behind the parents' gate, `?room=` opens the join only after the first-run screens; SPEC-054: debug flags, `?server=` included, are ignored in the app; the app deep link is later) | K5 | BACKLOG |
 | RR-56 | MEDIUM | SPEC-013 sends a persistent `deviceId` — done (SPEC-013: no `deviceId`; a random per-session token in memory only, the Room keeps only its SHA-256) | K6 | BACKLOG |
 | RR-57 | MEDIUM | Online server data handling not written as a kids' policy needs — done (SPEC-014: `docs/server-privacy.md` — what is kept, where, how long, Cloudflare as processor, text for the policy; production logs off, staging without invocation logs, event names and numbers only, checked by a log-scanning test; the Capacitor origins are in `ORIGINS`) | K7 | BACKLOG |
 | RR-58 | LOW | Error log and handlers must stay local and name-free | K10 | 025 |
 | RR-59 | LOW | `navigator.storage.persist()` prompts in Firefox | K11 | 025 |
 | RR-60 | LOW | Shop wording looks like a purchase screen — done (SPEC-033) | K9 | decision + later |
 | RR-61 | LOW | Kostya's name in the credits and the public repo | K12 | decision + BACKLOG |
-| RR-62 | LOW | `v1-2d/`, `__bb`, debug flags must not ship in the store build | K13 | later |
+| RR-62 | LOW | `v1-2d/`, `__bb`, debug flags must not ship in the store build — done (SPEC-054: `app:web` allow-list without `v1-2d/`, tests and sources; debug flags and the test doors shut in the app) | K13 | later |
 | RR-63 | LOW | Strangers can join a room through a forwarded link — done (SPEC-013: the owner can Lock the room and Remove a player) | K14 | BACKLOG |
 | RR-64 | BLOCKER | Any exception in the frame loop freezes the game for good | R1 | 025 |
 | RR-65 | HIGH | Failed start: endless loading screen, "needs internet" for every cause, no Retry, no WebGL2 check | P4, R2, F10 | 025 |
@@ -116,14 +116,14 @@ Also blocking a submission: no privacy page or parents' area in the app (RR-52),
 | RR-67 | MEDIUM | Benign promise rejections would trigger false Oops cards | R9 | 025 |
 | RR-68 | MEDIUM | Two taps in one frame run two actions (skip into a locked level, buy without confirm) | R7 | 025 |
 | RR-69 | MEDIUM | Gamepads tracked by list position: a disconnect swaps players, phantom presses | R8, M14 | 025 (may move later) |
-| RR-70 | MEDIUM | Android Back leaves the app mid-level — done (SPEC-033: "Leave the game?"; the store wrapper's native Back is later) | R10, P12 | 025 (seam) + later + decision |
+| RR-70 | MEDIUM | Android Back leaves the app mid-level — done (SPEC-033: "Leave the game?"; SPEC-054: the app's Back button runs the same step) | R10, P12 | 025 (seam) + later + decision |
 | RR-71 | MEDIUM | Flaky `bosses.spec.js:143` (assert :163): the cause is unseeded test starts | R11 | 011 (AC 8d, Phase A) |
 | RR-72 | LOW | Rotation/resize edge cases (live buttons under the rotate overlay, resize storms) — done (SPEC-038) | R12 | BACKLOG |
 | RR-73 | LOW | Two fingers on one stick half stop the hero — done (SPEC-038) | R14 | BACKLOG |
 | RR-74 | HIGH | Pages deploy fails ~1 in 3 runs with green tests; master not live | R4, M1 | 011 |
 | RR-75 | HIGH | The 9,400-line split runs with no undefined-name check | M2 | 011 |
 | RR-76 | HIGH | "All tests over http" under-specified: balance/perf scripts, SW in every test, file:// SW test | M4 | 011 |
-| RR-77 | HIGH | No store release pipeline: signing keys, tag → build, staged rollout, store rollback | M6, M15 | later + decision |
+| RR-77 | HIGH | No store release pipeline: signing keys, tag → build, staged rollout, store rollback — signing and tag → build done (SPEC-054: `android.yml`, the upload key in the `play-upload` environment); staged rollout and store rollback come with SPEC-056 | M6, M15 | later + decision |
 | RR-78 | MEDIUM | Dependency updates: three.js in three places, Dependabot PRs get no CI, `lts/*` | M7 | 025 |
 | RR-79 | MEDIUM | Text-fit tests depend on the CI machine's fonts — CI font mode done (SPEC-033; the bundled font is later) | M8 | decision + BACKLOG |
 | RR-80 | MEDIUM | SPEC-012 Node tests: Playwright would load them; planned to gate only master | M10 | 012 |
