@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC-054 AC 9: the plain paper colour. The launch splash itself is the core-splashscreen theme of styles.xml (colour + drawable-nodpi/splash_icon.png); this is the drawable the
+     @capacitor/splash-screen plugin looks for by name ("splash") only if the Android 12 splash API fails and it falls back to its old way. -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/splash_background"/>

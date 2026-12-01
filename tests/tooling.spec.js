@@ -107,7 +107,10 @@ test("AC 11 / 11b: Dependabot (npm + actions, monthly, grouped, never three) and
   expect(rs.enforcement).toBe("active");
   expect(rs.conditions.ref_name.include).toEqual(["refs/heads/master"]);
   expect(rs.rules.map(r => r.type).sort(), "no force-push, no deletion — and no required checks (the direct merge flow works)").toEqual(["deletion", "non_fast_forward"]);
-  expect((dep.match(/update-types: \["minor", "patch"\]/g) || []).length, "groups take minor + patch; a major comes alone").toBe(4);   // the root npm (the quality tools and the rest), /online npm and the actions
+  expect((dep.match(/update-types: \["minor", "patch"\]/g) || []).length, "groups take minor + patch; a major comes alone").toBe(5);   // the root npm (the quality tools and the rest), /online npm, the actions and (SPEC-054) the Android gradle project
+  // SPEC-054 AC 14: the Android project's gradle dependencies weekly, minors and patches grouped; Capacitor's majors only by a spec (the npm ignore), like three.js
+  expect(dep).toMatch(/package-ecosystem: "gradle"\n\s+directory: "\/android"\n\s+schedule:\n\s+interval: "weekly"[\s\S]*?groups:\n\s+android-dependencies:\n\s+patterns: \["\*"\]\n\s+update-types: \["minor", "patch"\]/);
+  expect(dep, "Capacitor's majors come with a migration spec").toMatch(/dependency-name: "@capacitor\/\*"\n\s+update-types: \["version-update:semver-major"\]/);
   const tags = JSON.parse(read(".github/rulesets/tags.json"));
   expect([tags.target, tags.enforcement, tags.conditions.ref_name.include]).toEqual(["tag", "active", ["refs/tags/v*"]]);
   expect(tags.rules.map(r => r.type).sort(), "release tags: no deletion, no move").toEqual(["deletion", "non_fast_forward", "update"]);
@@ -329,6 +332,8 @@ test("SPEC-039 AC 2: the install of the system libraries is limited to 4 minutes
   expect(drop, "the sources step comes before the install steps").toBeGreaterThan(0);
   expect(drop).toBeLessThan(y.indexOf("(apt, 4 min limit)"));
   expect(y.slice(drop, y.indexOf("(apt, 4 min limit)"))).toMatch(/\/etc\/apt\/sources\.list\.d\/\*[\s\S]*ubuntu\*\) ;; \*\) sudo rm -f/);
+  // CI 46742156200: the runner's own apt-get held the dpkg lock: apt waits for it (tests.yml and release.yml's live smoke)
+  for (const f of ["tests.yml", "release.yml"]) expect(read(".github/workflows/" + f), f + " waits for the dpkg lock").toMatch(/DPkg::Lock::Timeout "180";' \| sudo tee \/etc\/apt\/apt\.conf\.d\/99-wait-for-lock/);
   expect(y, "the browsers still come from a cache").toMatch(/path: ~\/\.cache\/ms-playwright/);
   expect(y, "a shard runs its own test list").toMatch(/node scripts\/shards\.js list \$\{\{ matrix\.shard \}\} > shard-list\.txt/);
   expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);

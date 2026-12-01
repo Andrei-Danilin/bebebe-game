@@ -397,7 +397,13 @@ test("a sprite-only update keeps the code cache and downloads no module", async 
     await expect.poll(keys, { timeout: 60_000 }).toEqual([...names, `bebebe-b${SW_BUILD}-assets-testart0001`].sort());
     expect(await srcState()).toEqual(before);
     expect(asked, "modules downloaded by a sprite-only update").toEqual([]);
-    await expect.poll(() => bytesOf(page, SPRITE), { timeout: 30_000, message: "SPEC-070 AC 5: the page gets the redrawn sprite, not the old one" }).toBe("REDRAWN-SPRITE");
+    // the new worker ends its install with skipWaiting and its activate ends with clients.claim: the page is served by the old worker until that has happened (slow on a CI shard).
+    // expect.poll is not scaled by test.slow(): wait until nothing is installing or waiting, the active worker is activated and it controls this page, then read the sprite
+    await expect.poll(() => page.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      return !r.installing && !r.waiting && !!r.active && r.active.state === "activated" && navigator.serviceWorker.controller === r.active;
+    }), { timeout: 60_000, message: "the new worker is active and controls the page" }).toBe(true);
+    await expect.poll(() => bytesOf(page, SPRITE), { timeout: 60_000, message: "SPEC-070 AC 5: the page gets the redrawn sprite, not the old one" }).toBe("REDRAWN-SPRITE");
   });
 });
 

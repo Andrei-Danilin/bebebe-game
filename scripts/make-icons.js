@@ -6,6 +6,7 @@
 // - icon-512-maskable.png: opaque, the picture shrunk to MASKABLE of the side on its own blue (median of the edge), so a round
 //   mask keeps the dad's face and the kid.
 // - icon.svg: the favicon (index.html links it, sw.js precaches it) — the 128 px rounded icon embedded as a PNG.
+// SPEC-054: scripts/app-icons.js (npm run app:icons) takes the cropped square, the edge colour and the masks from here for the Android launcher icons and the splash.
 // Then run npm run precache: a changed icon gives sw.js the next SW_BUILD (SW_VERSION is derived, SPEC-025 AC 12; hard rule 8).
 const path = require("path");
 const fs = require("fs");
@@ -18,6 +19,7 @@ const MARGIN = 0.05;                  // share of the side cut off on every edge
 const RADIUS = 0.18;                  // corner radius of the "any" icons, share of the side
 const FAVICON = 128;
 const MASKABLE = 0.92;                // share of the side the picture takes in the maskable icon
+const PNG = { compressionLevel: 9, palette: true, quality: 90, effort: 10 };   // every PNG of the icon scripts (scripts/app-icons.js too)
 
 const roundMask = size => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${Math.round(size * RADIUS)}" fill="#fff"/></svg>`);
@@ -43,13 +45,17 @@ async function edgeColor() {
 async function maskable(size) {
   const inner = Math.round(size * MASKABLE), pad = Math.floor((size - inner) / 2);
   return (await square(inner)).extend({ top: pad, bottom: size - inner - pad, left: pad, right: size - inner - pad, background: await edgeColor() })
-    .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+    .png(PNG).toBuffer();
 }
-const opaque = async size => (await square(size)).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
-const rounded = async size => sharp(await (await square(size)).ensureAlpha().png().toBuffer())
-  .composite([{ input: roundMask(size), blend: "dest-in" }]).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+const opaque = async size => (await square(size)).png(PNG).toBuffer();
+// the picture cut by a mask (an SVG buffer: white where it stays), transparent elsewhere
+const masked = async (size, mask) => sharp(await (await square(size)).ensureAlpha().png().toBuffer())
+  .composite([{ input: mask, blend: "dest-in" }]).png(PNG).toBuffer();
+const rounded = size => masked(size, roundMask(size));
 
-(async () => {
+module.exports = { PNG, square, edgeColor, roundMask, masked };   // SPEC-054: scripts/app-icons.js builds on these
+
+async function main() {
   const out = [
     ["icon-192.png", await rounded(192)],
     ["icon-512.png", await rounded(512)],
@@ -63,4 +69,6 @@ const rounded = async size => sharp(await (await square(size)).ensureAlpha().png
     fs.writeFileSync(path.join(DIR, file), buf);
     console.log("icons/" + file, (buf.length / 1024).toFixed(1) + " KB");
   }
-})().catch(e => { console.error(e); process.exit(1); });
+}
+
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });

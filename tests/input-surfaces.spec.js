@@ -28,8 +28,8 @@ const readParams = () => {
   const scan = file => {
     const text = fs.readFileSync(file, "utf8");
     // any read of a query parameter: `.get("x")` / `.has("x")` on a `new URLSearchParams(…)`, on `<url>.searchParams`, or on a variable that holds one of them
-    const holders = [...text.matchAll(/(?:const|let|var)\s+([\w$]+)\s*=\s*(?:new URLSearchParams\([^)]*\)|[\w$.]*searchParams\b)/g)].map(m => m[1]);
-    const receiver = ["URLSearchParams\\([^)]*\\)", "[\\w$.]*searchParams", ...holders.map(h => "\\b" + h.replace(/\$/g, "\\$"))].join("|");
+    const holders = [...text.matchAll(/(?:const|let|var)\s+([\w$]+)\s*=\s*(?:new URLSearchParams\((?:[^()]|\(\))*\)|[\w$.]*searchParams\b)/g)].map(m => m[1]);   // SPEC-054: the argument may hold one empty call, `debugSearch()` of native.js
+    const receiver = ["URLSearchParams\\((?:[^()]|\\(\\))*\\)","[\\w$.]*searchParams", ...holders.map(h => "\\b" + h.replace(/\$/g, "\\$"))].join("|");
     for (const m of text.matchAll(new RegExp(`(?:${receiver})\\.(?:get|has)\\("([a-z]+)"\\)`, "g"))) found.add(m[1]);
     for (const m of text.matchAll(/\bms\("([a-z]+)"/g)) found.add(m[1]);   // configureNet's lag / jitter
   };

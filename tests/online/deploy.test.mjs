@@ -87,6 +87,7 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   const prod = originsFor(toml.env.production.vars), staging = originsFor(toml.env.staging.vars), dev = originsFor(toml.vars);
   assert.equal(originAllowed("http://localhost:5173", prod), false, "production refuses localhost");
   assert.equal(originAllowed("http://localhost", prod), false);
+  assert.equal(originAllowed("http://localhost:8123", prod), false, "SPEC-054 AC 10: the app's origin is https://localhost; the dev server's plain http one stays refused");
   for (const list of [staging, dev]) for (const o of ["http://localhost:5173", "http://localhost:8123", "http://localhost"]) assert.equal(originAllowed(o, list), true, o);
   for (const list of [prod, staging, dev]) {
     for (const o of [SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.equal(originAllowed(o, list), true, o);
@@ -156,6 +157,11 @@ test("AC 1: the production Worker refuses a page on localhost and answers the si
   }
   const ws = new WebSocket(`${production.ws}/ws?room=ABCDE`, { headers: { Origin: local } });
   await assert.rejects(new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("refused")); }), /refused/);
+  for (const app of ["https://localhost", "capacitor://localhost"]) {   // SPEC-054 AC 10: the Android app (Capacitor's https://localhost) and the iOS one reach production
+    const r = await fetch(production.http + "/health", { headers: { Origin: app } });
+    assert.equal(r.status, 200, `production from the app origin ${app}`);
+    assert.equal(r.headers.get("access-control-allow-origin"), app);
+  }
   const good = await fetch(production.http + "/health", { headers: { Origin: site } });
   assert.equal(good.status, 200);
   assert.equal(good.headers.get("access-control-allow-origin"), site);

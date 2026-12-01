@@ -5,6 +5,7 @@ import { H, W } from "../core/config.js";
 import { LOOK } from "./look.js";
 import { dprCap } from "./quality.js";
 import { renderer } from "./three/setup.js";
+import { debugSearch, isNative } from "./native.js";
 
 // =====================================================================
 //  ЭКРАН: снизу 3D-холст (Three.js), сверху прозрачный 2D-слой для меню и подписей
@@ -21,17 +22,17 @@ export const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints >
 export function isStandalone() {
   try {
     return navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches
-      || new URLSearchParams(location.search).get("standalone") === "1";
+      || new URLSearchParams(debugSearch()).get("standalone") === "1";
   } catch (e) { return false; }
 }
 export const STANDALONE = isStandalone();                 // режим отображения не меняется за сессию
 // SPEC-038 AC 4 (RR-34): кнопка «во весь экран» — только где она что-то делает: есть Fullscreen API (обычный или webkit; на iPhone
 // Safari его нет) и это не установленное приложение. Решается при рисовании: HUD (hud.js, phone.js) и сдвиг кнопок рядом
-export const fullscreenShown = () => !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+export const fullscreenShown = () => !STANDALONE && !isNative() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 // Телефон (SPEC-005): сенсорный экран с короткой стороной ≤ PHONE_MAX_SHORT_SIDE; ?phone=1 / ?phone=0 — принудительно.
 function isPhone() {
   try {
-    const q = new URLSearchParams(location.search).get("phone");
+    const q = new URLSearchParams(debugSearch()).get("phone");
     if (q === "1") return true;
     if (q === "0") return false;
     return isTouch && Math.min(screen.width, screen.height) <= LOOK.PHONE_MAX_SHORT_SIDE;
@@ -103,7 +104,7 @@ export function setSimMode(v) { simMode = v; }          // SPEC-039: sim() (debu
 
 // called once by main.js, in the start order of the one-file game
 export function initScreen() {
-  try { simMode = new URLSearchParams(location.search).get("sim") === "1"; } catch (e) { /* без адреса — обычная игра */ }
+  try { simMode = new URLSearchParams(debugSearch()).get("sim") === "1"; } catch (e) { /* без адреса — обычная игра */ }
   if (PHONE) document.body.classList.add("phone");
   window.addEventListener("resize", fitSoon);
   window.addEventListener("orientationchange", fitSoon);   // iOS обновляет safe-area чуть позже — кадр спустя

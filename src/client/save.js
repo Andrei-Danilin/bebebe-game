@@ -32,7 +32,9 @@ import { MODES } from "./quality.js";
 import { ports } from "./ports.js";
 import { inMenus, ui } from "./state.js";
 import { adoptWorn, cloneSkins, fitOutfitsToOwned, loadOutfits, outfitsFromIds, outfitsToIds, setSkinKeep, setSkinSel, skinKeep } from "./outfits.js";
-import { localBackend, wrapBackend } from "./storage.js";
+import { LOOK } from "./look.js";
+import { nativePlugin } from "./native.js";
+import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } from "./storage.js";
 
 // SPEC-025 AC 9: the save schema (JSDoc for `npm run typecheck`; the checks themselves: validSave, loadProgress). Fields are only
 // ever added; unknown fields are kept (AC 3), so the object is open.
@@ -272,7 +274,8 @@ function writeMain(payload) {
   if (lastText !== null && text !== lastText) write(SAVE_KEYS.backup, wrapCopy(lastText));
   lastText = text;                                                       // at once: a second write of this task compares with this text, not with the one before
   write(SAVE_KEYS.save, text).then(ok => { if (!ok && lastText === text) { lastText = prev; seenRev = prevRev; } });   // review fix: only a stored text is the next backup, and its rev the counter
-  if (backend.peek(SAVE_KEYS.marker)) remove(SAVE_KEYS.marker);          // AC 5: this write has honoured the erase marker
+  // AC 5: this write has honoured the erase marker. Web only (peek is localStorage's): the app has one window and its marker only lifts the rev counter (a start reads it, the next write is above it), so it stays
+  if (backend.peek(SAVE_KEYS.marker)) remove(SAVE_KEYS.marker);
 }
 
 // ---------- the write queue (AC 3b) ----------
@@ -404,6 +407,24 @@ function rotateSession(sessionText, text) {
 }
 // AC 3b: the game boots with `await loadSave()` before the first level is built (it replaced SPEC-011's initSaves): the stored save,
 // recovered or migrated, applied to the game; the menu opens on the last world and its newest level
+// SPEC-054 AC 5 (RR-21): in the app the save lives in Capacitor's Preferences (Auto Backup carries it to a new phone) and the WebView's localStorage save moves there once (storage.js moveSave).
+// Called by main.js before loadSave. No plugin (the web, an app without it): localStorage stays the backend, as on the web. A plugin that does not answer a read in LOOK.SAVE_NATIVE_TIMEOUT s gets one more
+// try with twice the wait; then the game plays from memory (silentBackend: loadSave's probe fails → saveOff and the noSave note) — localStorage is never the store of an app whose plugin exists, or a stale
+// copy of it would be played and written over the real save the plugin still holds.
+// The rank of a save in the move: a valid save by its rev (an older save has none: 0), anything else below every valid one
+const saveRank = t => (validSave(parse(t)) ? revOf(t) : -1);
+const NATIVE_MOVED = "native-save-moved";   // the marker in the native backend; no bebebe-* name, so "Erase all data" keeps it and an erased save is never brought back from the old localStorage copy
+export async function useNativeStorage() {
+  const plugin = nativePlugin("Preferences");
+  if (!plugin) return;
+  let native = nativeBackend(plugin, LOOK.SAVE_NATIVE_TIMEOUT * 1000);
+  if ((await native.get(SAVE_KEYS.probe)) === undefined) {
+    native = nativeBackend(plugin, LOOK.SAVE_NATIVE_TIMEOUT * 2000);
+    if ((await native.get(SAVE_KEYS.probe)) === undefined) { backend = silentBackend; return; }
+  }
+  backend = native;
+  await moveSave({ to: native, from: localBackend, key: SAVE_KEYS.save, mark: NATIVE_MOVED, rank: saveRank });
+}
 export async function loadSave() {
   if (window.__bbSaveBackend) backend = wrapBackend(window.__bbSaveBackend);   // the tests' async in-memory store (AC 3b)
   loading = true;
@@ -578,12 +599,16 @@ export function setLastWorld(w) { progress.lastWorld = w; held.lastWorld = null;
 export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() }; }
 // AC 6b: "Erase all data on this device" — every bebebe-* key, the old keys included (the one exception); nothing is written after
 // SPEC-071 AC 5: the one key it keeps is the marker { rev } — "erased on purpose", so another open window follows instead of writing its save back
+// every key of a store that "Erase all data" removes: the stored bebebe-* keys and every name the game ever wrote
+const eraseKeys = async b => new Set([...(await b.keys()), ...Object.values(SAVE_KEYS), ...OLD_KEYS, "bebebe-place", "bebebe-skins"]);
 export async function eraseAll() {
   erased = true; pending.clear();
   await lastWrite;                         // review fix: the writes already started finish first (call order), then everything goes
   const marker = JSON.stringify({ rev: Math.max(seenRev, revOf(await backend.get(SAVE_KEYS.save))) + 1 });
-  const keys = new Set([...(await backend.keys()), ...Object.values(SAVE_KEYS), ...OLD_KEYS, "bebebe-place", "bebebe-skins"]);
+  const keys = await eraseKeys(backend);
   keys.delete(SAVE_KEYS.marker);
+  // SPEC-054: in the app the WebView's localStorage is the old store (the move empties it, a start with no plugin answer may have left a copy): it goes too, whole, the erase marker with it (web-only: the app has one window)
+  if (backend !== localBackend) await Promise.all([...(await eraseKeys(localBackend))].map(k => localBackend.remove(k)));
   if (await backend.set(SAVE_KEYS.marker, marker)) { await Promise.all([...keys].map(k => backend.remove(k))); return; }
   // no room for one more key: the others go first, then the marker, and the save last — a window that sees the save gone finds the marker
   keys.delete(SAVE_KEYS.save);

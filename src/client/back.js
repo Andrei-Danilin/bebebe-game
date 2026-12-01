@@ -22,7 +22,8 @@ import { cardCancel, cardOpen, hideCard, showCard } from "./errors.js";
 import { goBack } from "./flow.js";
 import { LOOK } from "./look.js";
 import { isStandalone, simMode } from "./screen.js";
-import { mode, ui } from "./state.js";
+import { exitApp, isNative, nativePlugin } from "./native.js";
+import { ui } from "./state.js";
 
 // __bb.back: how many times "Yes" was chosen; noLeave — the tests count the leaves without navigating
 export const backInfo = { leaves: 0, noLeave: false };
@@ -63,7 +64,7 @@ export function askLeave() {
 // No (or Escape / pad B / another Back on the open dialog): the dialog closes (and the guard is put back if it is missing)
 export function stay() {
   hideCard("leave");
-  if (!onGuard) pushGuard();
+  if (!onGuard && !isNative()) pushGuard();   // the app has no history guard (its Back is an event)
 }
 // Escape and pad B on the open dialog; false when it is not open
 export function leaveCancel() {
@@ -77,6 +78,7 @@ function leave() {
   hideCard("leave");
   backInfo.leaves++;
   if (backInfo.noLeave) return;
+  if (exitApp()) return;                   // SPEC-054 AC 6: the app closes through Capacitor's App plugin
   if (nothingBehind()) { closeWindow(); return; }
   try {
     if (onGuard) leaving = true;           // the guard is on top — one Back takes it, the next one leaves
@@ -110,20 +112,22 @@ function onPop() {
   endWait();                                     // a Back while the window was to close: handled as usual, no step-off after it
   if (step.going) { step.going = false; step.off = true; armOnActivation(); return; }   // our own step off the guard: no dialog, no guard
   if (leaving) { leaving = false; try { history.back(); } catch (e) { /* ignore */ } return; }
-  if (cardOpen()) {                              // a card is open: its way out (the Leave dialog's No, a ✕, "No, keep it" — errors.js cardCancel) closes it; the Oops card has none and stays
-    cardCancel();
-    if (!onGuard) pushGuard();                   // (the Leave dialog's stay() has put the guard back itself)
-    return;
-  }
-  if (mode === "home") { askLeave(); pushGuard(); return; }   // the guard is back at once: a second Back is a No
-  goBack();
-  pushGuard();
+  backStep();
+  if (!onGuard) pushGuard();                     // (the Leave dialog's stay() has put the guard back itself)
+}
+// one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — errors.js cardCancel) closes it, the Oops card has none and stays;
+// no card: it is Escape (flow.js goBack — on the home screen that asks "Leave the game?" through ui.homeBack)
+function backStep() {
+  if (cardOpen()) cardCancel();
+  else goBack();
 }
 
 // called once by main.js
 export function initBack() {
   if (simMode) return;
   ui.homeBack = () => { if (!leaveCancel()) askLeave(); };   // flow.js goBack on the home screen (Escape, pad B): ask — or, with the dialog open, No
+  // SPEC-054 AC 6 (RR-70): in the app Back is Capacitor's backButton event (a registered listener replaces the WebView's own history Back): no history guard, no popstate
+  if (isNative()) { nativePlugin("App")?.addListener("backButton", backStep); return; }
   window.addEventListener("popstate", onPop);
   window.addEventListener("pagehide", () => { closing = true; });
   window.addEventListener("pageshow", () => { closing = false; });   // back from the cache: the page did not go away after all

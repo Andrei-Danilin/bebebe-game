@@ -18,6 +18,7 @@ import { previewCount } from "./three/previews.js";
 import { renderer } from "./three/setup.js";
 import { mmBase } from "./ui/minimap.js";
 import { slotPictureCount } from "./ui/online-slots.js";
+import { debugSearch } from "./native.js";
 
 const frames = { real: new Float64Array(LOOK.PERF_LOOK.frames), game: new Float64Array(LOOK.PERF_LOOK.frames), n: 0, i: 0 };
 
@@ -60,7 +61,7 @@ export function perfReport() {
 // called once by main.js
 export function initPerf() {
   let on = false;
-  try { on = new URLSearchParams(location.search).get("perf") === "1"; } catch (e) { /* no location */ }
+  try { on = new URLSearchParams(debugSearch()).get("perf") === "1"; } catch (e) { /* no location */ }
   if (!on) return;
   const box = document.createElement("div"), pre = document.createElement("pre"), copy = document.createElement("button");
   box.id = "perf";

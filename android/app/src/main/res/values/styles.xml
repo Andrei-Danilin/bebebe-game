@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+    </style>
+
+    <!-- SPEC-054 AC 7: the two themes the activity uses are made of a Base.* style (everything) and the style the app names, which values-v28/styles.xml extends with the notch setting (API 28) -->
+    <style name="Base.AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+        <!-- the game's paper colour behind the page: Capacitor pads the WebView by the notch and the bars (insetsHandling native), and the window shows in that strip -->
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
+    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar"/>
+
+    <style name="Base.AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <!-- SPEC-054 AC 9: the game's paper colour with the picture; on Android 12+ the system draws it, older ones get the same from core-splashscreen. It stays until the page hides it (capacitor.config.json: launchAutoHide false) -->
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch"/>
+</resources>

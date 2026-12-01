@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC-054 AC 5: Android Auto Backup of the saved game on Android 11 and older (android:fullBackupContent): only the Preferences file of @capacitor/preferences.
+     The game's save and its copies live in it (src/client/save.js through storage.js); the WebView's own data is not saved. tests/native.spec.js pins the file name against the plugin's source. -->
+<full-backup-content>
+    <include domain="sharedpref" path="CapacitorStorage.xml"/>
+</full-backup-content>

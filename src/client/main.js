@@ -27,7 +27,7 @@ import { LOOK } from "./look.js";
 import { initPerf, noteFrame } from "./perf.js";
 import { setPorts } from "./ports.js";
 import { progressReplaced } from "./reset.js";
-import { adoptStale, langPending, loadSave, queueSave, readErrorLog } from "./save.js";
+import { adoptStale, langPending, loadSave, queueSave, readErrorLog, useNativeStorage } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
 import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
@@ -52,6 +52,7 @@ import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
+import { hideSplash, isNative } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
@@ -60,7 +61,7 @@ async function boot() {
   initErrors();
   // SPEC-045: ?full=0|1 (debug)
   initEntitlement();
-  if (!hasWebGL2()) { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2
+  if (!hasWebGL2() || window.__bbBoot?.failed === "noWebGL") { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2; SPEC-054 AC 8: the start script of index.html has already refused a WebView below Chrome 94 (D-10): no game under its card
   // SPEC-008 / SPEC-011 AC 8d: тесты включают строгую игровую случайность и задают зерно запуска (init-скрипт до игры)
   setStrictRng(window.__bbStrictRng === true);
   useGame(newGame());                         // SPEC-012: the local game (resetWorld builds it; the saves pick its world and level first)
@@ -71,6 +72,7 @@ async function boot() {
   // SPEC-011 AC 3b: сторона клиента в порту hooks (Phase C: src/client/main.js) — до загрузки сохранений и до первой игры
   setHooks({ rebuild: rebuild3D });
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
+  await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin keeps localStorage)
   await loadSave();
   // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen
   initMove();
@@ -111,6 +113,7 @@ async function boot() {
   // SPEC-049: a first-launch tutorial that was left before its end is offered once more: a small card on the home screen, after the language screen
   resumeDue = !tutorialDue && resumeSaved() && window.__bbNoTutorial !== true;
   window.__bbReady = true;
+  hideSplash();                               // SPEC-054 AC 9
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
@@ -172,9 +175,12 @@ function tick(now) {
 }
 
 // Офлайн-кэш (sw.js): только по http(s). С диска (file://) и на странице claude.ai — ничего не делаем и молчим.
+// SPEC-054 AC 4: в приложении (Capacitor) воркера нет — офлайн даёт сама сборка; старый воркер снимается
 function registerServiceWorker() {
   try {
-    if ((location.protocol === "http:" || location.protocol === "https:") && navigator.serviceWorker) {
+    if (isNative()) {
+      navigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => r.unregister())).catch(() => { /* нечего снимать */ });
+    } else if ((location.protocol === "http:" || location.protocol === "https:") && navigator.serviceWorker) {
       navigator.serviceWorker.register("sw.js").then(initUpdates).catch(() => { /* регистрацию запретили — игра работает и так */ });   // SPEC-038 AC 5: initUpdates — плашка «новая версия»
     }
   } catch (e) { /* нет доступа к serviceWorker */ }

@@ -107,6 +107,14 @@ async function openGame(page, { lang = "en", clearStorage = true, query = "", si
   return errors;
 }
 
+// SPEC-054: the Android app's bridge on a page. Capacitor's WebView puts `Capacitor` on the window before the page's scripts run (src/client/native.js is the one reader:
+// isNativePlatform() and Plugins); a test fakes it with init scripts. Each plugin is a page-side function (or [function, arg]) that adds its fake to window.Capacitor.Plugins.
+function bridge() { window.Capacitor = window.Capacitor || { isNativePlatform: () => true, Plugins: {} }; }
+async function fakeBridge(page, ...plugins) {
+  await page.addInitScript(bridge);
+  for (const p of plugins) await page.addInitScript(...[].concat(p));
+}
+
 // SPEC-008: the game in sim mode — the balance tests and scripts/balance.js open it the same way (SPEC-023: = sim: true)
 const openSim = (page, opts = {}) => openGame(page, { ...opts, sim: true });
 
@@ -339,4 +347,4 @@ async function stubPads(page) {
   });
 }
 
-module.exports = { stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

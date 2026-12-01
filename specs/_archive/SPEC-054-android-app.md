@@ -1,6 +1,6 @@
 # SPEC-054 — The Android app: Capacitor wrapper, native saves, Back button, icons, signed builds
 
-Status: ready (needs from Andrei: the application id and the upload key, step 1)
+Status: done (merged by "Merge SPEC-054", see git log)
 Complexity: L
 Branch: SPEC-054-android-app
 Decided by:
@@ -31,7 +31,7 @@ The web build stays as it is. This spec makes the app and a signed build in CI. 
 ## Acceptance criteria
 ### The project
 1. **Capacitor 8 Android project** in `android/` with `@capacitor/core`, `@capacitor/android` and `@capacitor/cli`:
-   - the application id comes from Andrei (step 1; suggestion `com.bebebe.atrapar`) — **never changed after the first upload**;
+   - the application id is **`com.bebebegames.atrapar`** (Andrei, 2026-12-01; step 1) — **never changed after the first upload**;
    - the app name is "BeBeBe Atrapar";
    - versions come from `package.json`: `versionName` = the semver, `versionCode` = a number derived from it (major × 10000 + minor × 100 + patch), one source (BACKLOG, SPEC-025 review).
 2. **What goes in** (RR-62):

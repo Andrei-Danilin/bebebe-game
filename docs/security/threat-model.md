@@ -71,6 +71,8 @@ an older test that already covers it.
 | E8 | **Room identity** — the session token, the owner key | the kid who got them | random 24 bytes, stored only as SHA-256 (`room.js:245`, `docs/server-privacy.md`); the owner key is shown once to the creator and cleared when he joins; a token is bound to one room; after `REJOIN_TIME` (60 s) the slot and token are forgotten; `remove` bans the token's hash (≤ 200) | R5 (a removed kid comes back without a token), the token is a bearer secret (a second socket with it replaces the first: tested) |
 | E9 | **Limiter** (per-IP counters, memory only) | the Worker | named by `SHA-256(IP_SALT \| UTC day \| IP)`; the address is never stored or logged | R1 |
 
+**Origins and the app (SPEC-054).** `https://localhost` is the origin of every Capacitor app on every phone, and of any local https server: the Worker's `Origin` check is a CSRF guard (a stranger's web page is refused), **not access control** (E2, E3). The family's Google backup holds the app's save (with the kids' typed names), in their own Google account. `capacitor://localhost` is iOS-only and unused today.
+
 ### 4.2 The client
 
 | ID | Entry point | Who reaches it | Defence | Risk that stays |
@@ -88,7 +90,7 @@ an older test that already covers it.
 | Entry point | Where it will be | What to add |
 |---|---|---|
 | `/verify` (receipt check, SPEC-055) | the Worker | replay, forged token, rate, the key in a secret, the entitlement in `hello` becoming a signed proof; **R6 ends here** |
-| The Android wrapper (SPEC-054) | Capacitor WebView | origins (`capacitor://localhost`, `https://localhost` are already allowed by `CFG.ONLINE.ORIGINS`), no `_headers` (meta CSP only), deep links with `?room=`, the update path of SPEC-061, `file:`-like origins for `#move=` |
+| The Android wrapper (SPEC-054; built, the rest is for the SPEC-056 gate) | Capacitor WebView | origins (see the note under 4.1), no `_headers` (meta CSP only), deep links with `?room=`, the update path of SPEC-061, `file:`-like origins for `#move=` |
 | Dependabot / release pipeline | GitHub | SPEC-053; the Play signing key is a new asset (A6) |
 
 ## 5. Risk register (with the decision of the SPEC-057 triage)

@@ -151,10 +151,17 @@ test("security/audit-ignore.json is the documented shape (the dates are judged b
   for (const e of d.ignore) assert.deepEqual(Object.keys(e).sort(), ["expires", "id", "reason"]);
 });
 
-test("security/deadlines.json: dated deadlines and the placeholder android table SPEC-054 fills", () => {
+test("security/deadlines.json: dated deadlines; the android table (SPEC-054) copies the Capacitor major of package.json and the target SDK of android/variables.gradle", () => {
   const d = JSON.parse(read("security/deadlines.json"));
   for (const x of d.deadlines) assert.match(x.due, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(Object.keys(d.android).sort(), ["capacitor", "playBillingLibrary", "targetSdk"]);
+  const pkg = JSON.parse(read("package.json")).devDependencies;
+  assert.equal(d.android.capacitor.ours, pkg["@capacitor/core"].split(".")[0], "capacitor.ours: the installed major (a Capacitor upgrade changes both)");
+  for (const p of ["@capacitor/android", "@capacitor/cli", "@capacitor/app", "@capacitor/preferences", "@capacitor/splash-screen"]) assert.ok(/^\d+\.\d+\.\d+$/.test(pkg[p]), `${p} is pinned exactly`);
+  assert.ok(d.android.capacitor.latestMajor >= Number(d.android.capacitor.ours), "the newest major is known (ours, or a later one: the check says Capacitor is behind it)");
+  const gradle = read("android/variables.gradle");
+  assert.equal(d.android.targetSdk.ours, Number(/targetSdkVersion = (\d+)/.exec(gradle)[1]), "targetSdk.ours: the app's target API level");
+  assert.match(d.android.targetSdk.requiredFrom, /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("security/semgrep-requirements.txt: Semgrep pinned with a hash for every package, from the reviewed .in file", () => {

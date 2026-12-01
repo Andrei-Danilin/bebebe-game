@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SPEC-054 AC 7: draw into the notch side in landscape (the page keeps its content out of it with env(safe-area-inset-*)); shortEdges is API 28, so it lives here (lint: NewApi).
+         The launch theme has it too: the window is made under it (BridgeActivity switches to NoActionBar only afterwards). -->
+    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+    <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch">
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

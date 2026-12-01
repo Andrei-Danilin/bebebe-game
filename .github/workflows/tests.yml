@@ -275,6 +275,8 @@ jobs:
           for f in /etc/apt/sources.list.d/*; do
             case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
           done
+          # CI 46742156200, 46709264327: the runner's own apt-get held the dpkg lock at start-up and install-deps failed (code 100) at once: apt waits for the lock instead
+          echo 'DPkg::Lock::Timeout "180";' | sudo tee /etc/apt/apt.conf.d/99-wait-for-lock > /dev/null
           true
       - name: Install the system libraries for Chromium (apt, 4 min limit)
         id: deps

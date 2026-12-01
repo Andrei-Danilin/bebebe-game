@@ -1,0 +1,18 @@
+{
+  "appId": "com.bebebegames.atrapar",
+  "appName": "BeBeBe Atrapar",
+  "webDir": "app-web",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native"
+    },
+    "SplashScreen": {
+      "launchAutoHide": true,
+      "launchShowDuration": 20000
+    }
+  }
+}
