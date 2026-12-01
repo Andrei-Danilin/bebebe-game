@@ -485,8 +485,19 @@ test.describe("the farewell worker", () => {
       await bootFlags(page);
       await page.goto(`http://localhost:${port}/index.html`);
       await ready(page);
-      // the old game registered its worker and filled its caches
-      await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active) && (await caches.keys()).length > 0; }, null, { timeout: 60_000 });
+      // the old game registered its worker and its install is COMPLETE (the shell + modules cache holds ./__installed__, as tests/pwa.spec.js reads it), and its page is idle (below): a late fetch of the old page,
+      // answered by the old worker, would write a cache after the farewell worker's cleanup (a red on the slow CI shard)
+      await page.waitForFunction(async () => {
+        const r = await navigator.serviceWorker.getRegistration();
+        if (!(r && r.active)) return false;
+        for (const k of await caches.keys()) if (k.includes("-src-") && await (await caches.open(k)).match("./__installed__")) return true;
+        return false;
+      }, null, { timeout: 60_000 });
+      // idle: the sprites are in, and the caches stop growing (not networkidle: the running game's page is never network-quiet for 500 ms on a slow machine)
+      await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
+      const entries = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
+      let last = -1;
+      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
       await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
       const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);
@@ -500,7 +511,8 @@ test.describe("the farewell worker", () => {
       await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update().catch(() => {}); return !!(await navigator.serviceWorker.getRegistration()); }).catch(() => "navigating"),
         { timeout: 60_000, message: "the old game's worker was replaced and unregistered" }).toBe(false);
       await expect(page.locator("#title"), "the open page shows the farewell").toHaveText(inputs.texts.en.siteMoved, { timeout: 30_000 });
-      expect(await page.evaluate(async () => await caches.keys()), "the old game's caches (bebebe-…) are gone; another cache of the origin is not touched").toEqual(["other-app-cache"]);
+      // the cleanup runs in the worker, apart from the page's reload: polled
+      await expect.poll(() => page.evaluate(async () => await caches.keys()), { timeout: 30_000, message: "the old game's caches (bebebe-…) are gone; another cache of the origin is not touched" }).toEqual(["other-app-cache"]);
       expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())), "and nothing is registered").toBe(false);
     } finally {
       await ctx.close();
