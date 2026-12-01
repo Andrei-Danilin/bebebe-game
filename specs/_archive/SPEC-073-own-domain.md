@@ -1,6 +1,6 @@
 # SPEC-073 — The game moves to its own domain: atrapar.bebebegames.com
 
-Status: in progress
+Status: done (merged by "Merge SPEC-073", see git log)
 Blocked: until Andrei's Cloudflare step (below, "Andrei, before the run") is done; steps 1–4 can run before it, step 5 (the first deploy) cannot
 Complexity: M
 Branch: SPEC-073-own-domain
