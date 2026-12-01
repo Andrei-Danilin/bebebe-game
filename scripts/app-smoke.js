@@ -145,4 +145,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, execute };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, execute };

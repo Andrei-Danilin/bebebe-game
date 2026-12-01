@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl } = require("./site-url");
-const { APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, execute } = require("./app-smoke");
+const { STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
