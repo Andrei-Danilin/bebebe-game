@@ -122,38 +122,33 @@ test("AC 2: the heart on the door of the kids' house shows in the picture of eve
 // frozen in the same state, roofs solid, everyone away. A house's own draw calls (colour + shadow) are the
 // scene's calls minus those of a scene without that house (LOOK.HOUSE_STYLE "none"); the world's house must cost at most 1.3 × today's (style "classic"), the
 // kids' house and Dad's each on its own.
-test("AC 3: each house of a world draws at most 30% more calls than today's house (desktop view, the busiest levels)", async ({ page }) => {
-  test.setTimeout(900_000);                               // 30 level builds; about 5 minutes on a software renderer
-  const errors = await openGame(page);
-  const BUSIEST = { park: 3, field: 3, city: 3, school: 2, beach: 2, winter: 2 };
-  const calls = async (w, kids, dad) => {
-    // another level first: the same level is not rebuilt, and the style is read when the map is built
-    await page.evaluate(([w, k, d, lv]) => { const b = window.__bb; Object.assign(b.CFG.HOUSE_STYLE, { kids: k, dad: d }); b.mode = "map"; b.world = w; b.level = lv === 1 ? 2 : 1; b.seedRandom(5); b.startGame(1); }, [w, kids, dad, BUSIEST[w]]);
-    await play(page, w, BUSIEST[w]);
-    await clearHouses(page);
-    await freeze(page);
-    await solidRoofs(page);
-    await rendersSettled(page);
-    return page.evaluate(() => window.__bb.perf().draw.calls);
-  };
-  const out = {}, over = [];
-  try {
-    for (const w of WORLDS) {
-      const none = await calls(w, "none", "none"), r = { none };
-      for (const [who, mk] of [["kids", s => [s, "none"]], ["dad", s => ["none", s]]]) {
-        const classic = (await calls(w, ...mk("classic"))) - none, world = (await calls(w, ...mk("world"))) - none;
-        r[who] = { world, today: classic };
-        if (world > 1.3 * classic) over.push(`${w} ${who}: ${world} calls, today's house ${classic}`);
-      }
-      out[w] = r;                                         // (the whole scene's limit is tests/perf.spec.js's)
+// CI: one test per world (30 level builds in one test took 244 s on CI and could not be spread over the shards; 5 builds each now): the same check, per world
+const BUSIEST = { park: 3, field: 3, city: 3, school: 2, beach: 2, winter: 2 };
+for (const w of WORLDS) {
+  test(`AC 3: each house of ${w} draws at most 30% more calls than today's house (desktop view, the busiest level)`, async ({ page }) => {
+    test.setTimeout(300_000);                               // 5 level builds on a software renderer
+    const errors = await openGame(page);
+    const calls = async (kids, dad) => {
+      // another level first: the same level is not rebuilt, and the style is read when the map is built
+      await page.evaluate(([w, k, d, lv]) => { const b = window.__bb; Object.assign(b.CFG.HOUSE_STYLE, { kids: k, dad: d }); b.mode = "map"; b.world = w; b.level = lv === 1 ? 2 : 1; b.seedRandom(5); b.startGame(1); }, [w, kids, dad, BUSIEST[w]]);
+      await play(page, w, BUSIEST[w]);
+      await clearHouses(page);
+      await freeze(page);
+      await solidRoofs(page);
+      await rendersSettled(page);
+      return page.evaluate(() => window.__bb.perf().draw.calls);
+    };
+    const none = await calls("none", "none"), r = { none }, over = [];
+    for (const [who, mk] of [["kids", s => [s, "none"]], ["dad", s => ["none", s]]]) {
+      const classic = (await calls(...mk("classic"))) - none, world = (await calls(...mk("world"))) - none;
+      r[who] = { world, today: classic };
+      if (world > 1.3 * classic) over.push(`${w} ${who}: ${world} calls, today's house ${classic}`);
     }
-  } finally {
-    await page.evaluate(() => { Object.assign(window.__bb.CFG.HOUSE_STYLE, { kids: "world", dad: "world" }); });
-  }
-  console.log("[houses] draw calls " + JSON.stringify(out));
-  expect(over).toEqual([]);
-  expect(errors).toEqual([]);
-});
+    console.log(`[houses] draw calls ${w} ` + JSON.stringify(r));     // (the whole scene's limit is tests/perf.spec.js's)
+    expect(over).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
 
 // ---------- the crown of the treehouse and the dome of the igloo stay within the roof's frame ----------
 // A roof fades only for someone inside its frame (or the player next to it): so nothing of it may hang over the ground outside — a kid or the Big One at a door
