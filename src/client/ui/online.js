@@ -410,7 +410,7 @@ function drawWait(f) {
       { id: "online:lock", text: locked ? unlock : lock, alt: locked ? lock : unlock, two: true, pref: c(PHONE ? 90 : 200), color: !live ? O().disabled : locked ? M().ok : M().shop, act: ringOff(lobby.toggleLock) },
       { id: "online:changeLevel", text: "✏ " + L().changeLevel, two: true, pref: c(PHONE ? 90 : 180), color: live ? M().icon : O().disabled, act: ringOff(() => lobby.setStep("choosing")) },
       { rest: true },
-      { id: "online:start", text: startText, pref: c(PHONE ? 100 : 200), up: c(PHONE ? 0 : 3), main: true, color: live ? M().play : O().disabled, act: ringOff(pressStart) }
+      { id: "online:start", text: startText, pref: c(PHONE ? 100 : 200), bump: c(PHONE ? 0 : 3), main: true, color: live ? M().play : O().disabled, act: ringOff(pressStart) }
     ], { size: bsz, h: B, oneRow: true });
   } else {
     mk("online:leave", f.X0, y, leaveWidth(bsz), B, leaveText, M().back, askLeaveRoom, { size: bsz });
@@ -435,7 +435,7 @@ function drawChoose(f) {
   const y = f.Y1 - B, leaveText = "◀ " + L().leaveRoom, friends = lobby.friends(), mainText = friends.length ? "▶ " + L().startLevel : L().inviteFriends + " →";
   const [, main] = rowButtons({ x: f.X0, y, w: f.X1 - f.X0 }, [
     { id: "online:leave", text: leaveText, pref: c(PHONE ? 100 : 160), color: M().back, act: ringOff(askLeaveRoom) }, { rest: true },
-    { id: friends.length ? "online:start" : "online:invite", text: mainText, pref: c(PHONE ? 180 : 260), up: c(3), main: true, color: lobby.live() ? M().play : O().disabled, act: ringOff(friends.length ? lobby.start : () => lobby.setStep("waiting")) }
+    { id: friends.length ? "online:start" : "online:invite", text: mainText, pref: c(PHONE ? 180 : 260), bump: c(3), main: true, color: lobby.live() ? M().play : O().disabled, act: ringOff(friends.length ? lobby.start : () => lobby.setStep("waiting")) }
   ], { size: bsz, h: B, oneRow: true });
   if (friends.length) drawFaces(friends, main.x - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
   banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });

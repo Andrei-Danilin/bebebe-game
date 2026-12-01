@@ -124,7 +124,7 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
   const bsz = PHONE ? cpx(18) : 20, gt = L().forGrownUps;
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, up: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, oneRow: true }).rows[0];
+  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, bump: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, oneRow: true }).rows[0];
   fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17).id = "story:grownups";
   acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, bsz));
   // управление: на компьютере — под правилами (слева), на телефоне — под картинкой (справа: слева правилам нужна вся высота)

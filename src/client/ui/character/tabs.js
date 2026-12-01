@@ -36,12 +36,12 @@ export function phoneShopBar(f) {
   const items = [
     ...SHOP_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
     { min: pw },
-    ...(mid ? [{ ...mid, icon: iconOf(mid.text), up: c(15) - tabSz, pref: btnNeed(mid.text, c(15)) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
-    { text: L().ok, color: M.ok, act: closeShop, up: c(18) - tabSz }
+    ...(mid ? [{ ...mid, icon: iconOf(mid.text), bump: c(15) - tabSz, pref: btnNeed(mid.text, c(15)) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
+    { text: L().ok, color: M.ok, act: closeShop, bump: c(18) - tabSz }
   ].map(it => (it.text ? { min: B, pref: btnNeed(it.text, tabSz), ...it } : it));
   const lay = layoutRow(X0, X1 - X0, items, { size: tabSz, oneRow: true });
   lay.rows[0].forEach((p, i) => {
-    const it = items[i], size = Math.max(minPx("main"), lay.size + (it.up ?? 0));
+    const it = items[i], size = Math.max(minPx("main"), lay.size + (it.bump ?? 0));
     if (!it.text) {
       rr(p.x, Y0 + c(4), p.w, B - c(8), c(12)); fillStroke(M.panel, 3);
       ui.hudRects.push({ id: "coins", x: p.x, y: Y0 + c(4), w: p.w, h: B - c(8) });

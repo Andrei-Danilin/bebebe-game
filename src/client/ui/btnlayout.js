@@ -45,16 +45,15 @@ function placeRow(widths, x, w, gap) {
   return widths.map(v => { const r = { x: cx, w: v }; cx += v + gap; return r; });
 }
 /**
- * One row of buttons in [x, x + w]. An item is `{ text, pref?, min?, rest?, icon?, two?, alt?, up? }` (pref: the width it would like; min: the least; rest: takes what is left; icon: the emoji in front of the text, kept when it
- * goes icon-only; two: its label may take two lines; alt: the other label it shows at times; up: its label is that much bigger; extra: room beside the label for a picture; no text: a spacer). When the row does not fit, in this order: 1) every label smaller together,
- * down to `o.min`, a `two` button on two lines; 2) two rows (not with `oneRow`); 3) buttons with an icon go icon-only; 4) the widths squeezed (labels cut). `o.measure(text, size)` replaces btnNeed (tests).
+ * One row of buttons in [x, x + w]; an item is `{ text, pref?, min?, rest?, icon?, two?, alt?, bump?, extra? }` (the width it would like / the least / takes what is left; the icon kept when icon-only; its label may take two lines;
+ * the other label it shows at times; its label that much bigger; room beside it for a picture; no text: a spacer). Too wide: 1) labels shrink together to `o.min`; 2) two rows (not with `oneRow`); 3) icon-only; 4) squeezed, cut.
  * @param {number} x @param {number} w @param {any[]} items @param {{ size: number, min?: number, oneRow?: boolean, measure?: (text: string, size: number) => number }} o
  * @returns {{ size: number, rows: { x: number, w: number, text: string, iconOnly: boolean, lines: string[] | null }[][] }}
  */
 export function layoutRow(x, w, items, o) {
   const gap = btnGap(), min = o.min ?? btnMin(), measure = o.measure ?? btnNeed, sizes = [o.size];
   while (sizes.at(-1) > min) sizes.push(Math.max(min, sizes.at(-1) - 0.5));   // as asked, then smaller by halves down to the floor
-  const sizeAt = (it, sz) => Math.max(min, sz + (it.up ?? 0));   // (`up` never takes a label below the floor)
+  const sizeAt = (it, sz) => Math.max(min, sz + (it.bump ?? 0));   // (`bump` never takes a label below the floor)
   const fit = (list, sz, two) => widthsAt(list, it => sizeAt(it, sz), w - gap * (list.length - 1), measure, two);
   const row = (list, widths, two, iconOnly) => placeRow(widths, x, w, gap).map((p, i) => ({ ...p, text: list[i].text, iconOnly: !!iconOnly && !!list[i].icon, lines: two && list[i].two ? lines2(list[i].text) : null }));
   const twos = items.some(it => it.two) ? [false, true] : [false];
@@ -75,12 +74,12 @@ export function fitButton(x, y, w, h, text, color, act, size, min = btnMin()) {
   b.textW = f.w; b.size = f.sz; b.cut = f.text !== text;
   return b;
 }
-// a label on two lines (from layoutRow): each fitted to the button, written one over the other at the smaller size; the button's text for the tests stays the whole label
-function fitLines(x, y, w, h, text, lines, color, act, size, min) {
-  const fs = lines.map(r => fitLabel(r, size, w, min)), sz = Math.min(...fs.map(f => f.sz)), lh = sz * 1.15, b = addButton(x, y, w, h, "", color, act, sz);
-  fs.forEach((f, i) => label(f.text, x + w / 2, y + h / 2 + (i - (fs.length - 1) / 2) * lh + 1, sz, "#fff"));
+// a label on two lines (p: its place from layoutRow): each fitted to the button, written one over the other at the smaller size; the button's text for the tests stays the whole label
+function fitLines(p, y, it, size, o) {
+  const fs = p.lines.map(r => fitLabel(r, size, p.w, o.min)), sz = Math.min(...fs.map(f => f.sz)), lh = sz * 1.15, b = addButton(p.x, y, p.w, o.h, "", it.color, it.act, sz);
+  fs.forEach((f, i) => label(f.text, p.x + p.w / 2, y + o.h / 2 + (i - (fs.length - 1) / 2) * lh + 1, sz, "#fff"));
   if (PHONE) noteText("main", sz);
-  b.text = text; b.textW = Math.max(...fs.map(f => f.w)); b.size = sz; b.cut = fs.some((f, i) => f.text !== lines[i]);
+  b.text = p.text; b.textW = Math.max(...fs.map(f => f.w)); b.size = sz; b.cut = fs.some((f, i) => f.text !== p.lines[i]);
   return b;
 }
 export const iconOf = text => /^(\p{Extended_Pictographic}\S*) /u.exec(text ?? "")?.[1];   // the emoji in front of a label is its icon
@@ -93,9 +92,9 @@ export function rowButtons(box, items, o) {
   items = items.map(it => ({ ...it, icon: it.icon ?? iconOf(it.text) }));
   const lay = layoutRow(box.x, box.w, items, o), gap = btnGap(), out = [];
   lay.rows.forEach((row, r) => row.forEach((p, i) => {
-    const it = items[r ? lay.rows[0].length + i : i], y = box.y + (o.up ? r - (lay.rows.length - 1) : r) * (o.h + gap), size = Math.max(o.min ?? btnMin(), lay.size + (it.up ?? 0));
+    const it = items[r ? lay.rows[0].length + i : i], y = box.y + (o.up ? r - (lay.rows.length - 1) : r) * (o.h + gap), size = Math.max(o.min ?? btnMin(), lay.size + (it.bump ?? 0));
     if (!it.text) return;
-    const b = p.lines ? fitLines(p.x, y, p.w, o.h, p.text, p.lines, it.color, it.act, size, o.min) : fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, size, o.min);
+    const b = p.lines ? fitLines(p, y, it, size, o) : fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, size, o.min);
     out.push(Object.assign(b, { id: it.id, main: it.main }));
   }));
   return out;
