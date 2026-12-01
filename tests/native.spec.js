@@ -1,11 +1,10 @@
 // SPEC-054 AC 2 / 4: the game inside the Android app (Capacitor's WebView). There the bridge puts `Capacitor` on the window before the page's scripts run;
 // these tests fake it with an init script (src/client/native.js is the one place that reads it).
 const { test, expect } = require("./pw");
-const { openGame, openGameHttp, reloadGame } = require("./helpers");
+const { openGame, openGameHttp, reloadGame, fakeBridge } = require("./helpers");
 
 test.use({ serviceWorkers: "allow" });
 
-const fakeNative = page => page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android" }; });
 // every worker the page asked for (the spy sits before the game's scripts)
 const spyRegister = page => page.addInitScript(() => {
   const register = ServiceWorkerContainer.prototype.register;
@@ -22,7 +21,7 @@ test("AC 2: the debug flags (?sim, ?phone, ?standalone, ?server, ?full) work on 
 });
 
 test("AC 2: the same flags are ignored when native (Capacitor.isNativePlatform())", async ({ page }) => {
-  await fakeNative(page);
+  await fakeBridge(page);
   await openGame(page, { query: FLAGS });
   // a desktop page on http://localhost (the dev server): no sim, not a phone, not standalone, the local server, no ?full override
   expect(await flags(page)).toEqual({ sim: false, phone: false, standalone: false, server: "local", full: "beta" });
@@ -36,7 +35,7 @@ test("AC 4: on the web the service worker is registered", async ({ page }) => {
 
 test("AC 4: native never registers it", async ({ page }) => {
   await spyRegister(page);
-  await fakeNative(page);
+  await fakeBridge(page);
   await openGameHttp(page);
   expect(await page.evaluate(() => window.__swRegister)).toEqual([]);
 });
@@ -45,28 +44,28 @@ test("AC 4: native unregisters a worker an earlier version registered", async ({
   await openGameHttp(page, { clearStorage: false });
   await page.evaluate(() => navigator.serviceWorker.ready);
   expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length))).toBe(1);
-  await fakeNative(page);
+  await fakeBridge(page);
   await page.reload();
   await page.waitForFunction(() => window.__bbReady === true);
   await expect.poll(() => page.evaluate(() => navigator.serviceWorker.getRegistrations().then(r => r.length)), { timeout: 10_000 }).toBe(0);
 });
 
 // ---------- AC 5: the native save backend (Capacitor Preferences) ----------
-// A Preferences plugin like Capacitor's ({ key, value } calls, answers after a delay, as the bridge's do). Its store is kept in sessionStorage so it outlives a reload, as the app's SharedPreferences
-// outlive the page; `dead`: it never answers.
+// A Preferences plugin like Capacitor's ({ key, value } calls; a write reaches the store inside the call, the answer comes after a delay, as the bridge's do). Its store is kept in sessionStorage so it outlives
+// a reload, as the app's SharedPreferences outlive the page; `dead`: it never answers.
 function fakePreferences({ dead }) {
   const store = () => JSON.parse(sessionStorage.getItem("prefs") || "{}"), put = o => sessionStorage.setItem("prefs", JSON.stringify(o));
-  const later = v => (dead ? new Promise(() => {}) : new Promise(r => setTimeout(() => r(v), 20)));
-  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "android", Plugins: { Preferences: {
+  const later = v => (dead ? new Promise(() => {}) : new Promise(r => setTimeout(() => r(v), window.__prefsDelay ?? 20)));   // a test slows the answers down: the page is gone before any
+  window.Capacitor.Plugins.Preferences = {
     get: ({ key }) => later({ value: key in store() ? store()[key] : null }),
     set: ({ key, value }) => { const o = store(); o[key] = value; put(o); return later(); },
     remove: ({ key }) => { const o = store(); delete o[key]; put(o); return later(); },
     keys: () => later({ keys: Object.keys(store()) })
-  } } };
+  };
 }
-const withPreferences = (page, opts = {}) => page.addInitScript(fakePreferences, { dead: false, ...opts });
+const withPreferences = (page, opts = {}) => fakeBridge(page, [fakePreferences, { dead: false, ...opts }]);
 const prefs = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("prefs") || "{}"));
-const localKeys = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("bebebe-save")));
+const localKeys = (page, prefix = "bebebe-save") => page.evaluate(p => Object.keys(localStorage).filter(k => k.startsWith(p)), prefix);
 const coins = page => page.evaluate(() => window.__bb.progress.coins);
 // write the save now and wait for the plugin to have it
 async function saveNow(page) {
@@ -86,14 +85,37 @@ test("AC 5: native with Preferences — the game starts, its save goes into the 
   expect(errors).toEqual([]);
 });
 
-// a valid save text (the loader fills in what it lacks) with the given coins and rev
+test("AC 5: writes are handed to the plugin inside the flush — a flush, or a hide, followed at once by a reload keeps the last save (the plugin answers late, in order)", async ({ page }) => {
+  await withPreferences(page);
+  await openGame(page);
+  await page.evaluate(() => { window.__prefsDelay = 5000; });
+  // two saves in one task, then the page is gone before any answer: with the writes chained on the answers only the first would have been sent
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => {
+    window.__bb.progress.coins = 111; window.__bb.save.queue(); window.__bb.save.flush();
+    window.__bb.progress.coins = 222; window.__bb.save.queue(); window.__bb.save.flush();
+    location.reload();
+  })]);
+  await page.waitForFunction(() => window.__bbReady === true);
+  expect(await coins(page), "the last save survived the reload").toBe(222);
+  await page.evaluate(() => { window.__prefsDelay = 5000; });
+  await Promise.all([page.waitForEvent("load"), page.evaluate(() => {
+    window.__bb.progress.coins = 333; window.__bb.save.queue();   // queued, not flushed: the hide (lifecycle.js onHide) flushes
+    window.dispatchEvent(new Event("pagehide"));
+    location.reload();
+  })]);
+  await page.waitForFunction(() => window.__bbReady === true);
+  expect(await coins(page), "a hide hands its write over before the page can go").toBe(333);
+});
+
+// a valid save text (the loader fills in what it lacks) with the given coins and rev, and a copy of it
 const seedLocal = (page, coins, rev) => page.addInitScript(([c, r]) => {
   if (sessionStorage.getItem("seeded")) return;
   sessionStorage.setItem("seeded", "1");
   localStorage.setItem("bebebe-save", JSON.stringify({ version: 1, progress: { coins: c }, ...(r ? { rev: r } : {}) }));
+  localStorage.setItem("bebebe-save-backup", "{}");
 }, [coins, rev]);
 
-test("AC 5: the first native start moves the WebView's localStorage save into Preferences once; the localStorage copy stays; the next start never moves again", async ({ page }) => {
+test("AC 5: the first native start moves the WebView's localStorage save into Preferences once and empties the old store (the save and its copies); the next start never moves again", async ({ page }) => {
   await withPreferences(page);
   await seedLocal(page, 555);
   await openGame(page, { clearStorage: false });
@@ -102,28 +124,57 @@ test("AC 5: the first native start moves the WebView's localStorage save into Pr
   const p = await prefs(page);
   expect(JSON.parse(p["bebebe-save"]).progress.coins).toBe(555);
   expect(p["native-save-moved"], "the marker").toBe("1");
-  // the localStorage text is untouched; a newer one appearing there later is not moved (the marker is set)
+  expect(await localKeys(page), "the old store holds no save and no copy").toEqual([]);
+  // a newer one appearing there later is not moved (the marker is set)
   await page.evaluate(() => localStorage.setItem("bebebe-save", JSON.stringify({ version: 1, progress: { coins: 999 }, rev: 500 })));
   await reloadGame(page);
   expect(await coins(page)).toBe(555);
-  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("bebebe-save"))).progress.coins, "localStorage is never written or removed").toBe(999);
 });
 
-test("AC 5: a Preferences save is never overwritten by an older localStorage one", async ({ page }) => {
+test("AC 5: a Preferences save is never overwritten by an older localStorage one (and the older one is gone)", async ({ page }) => {
   await withPreferences(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem("prefs")) sessionStorage.setItem("prefs", JSON.stringify({ "bebebe-save": JSON.stringify({ version: 1, progress: { coins: 321 }, rev: 9 }) })); });
   await seedLocal(page, 555, 4);
   await openGame(page, { clearStorage: false });
   expect(await coins(page)).toBe(321);
+  expect(await localKeys(page)).toEqual([]);
 });
 
-test("AC 5: a plugin that never answers — the game still starts, on localStorage", async ({ page }) => {
-  test.setTimeout(60_000);
-  await withPreferences(page, { dead: true });
-  const errors = await openGame(page);
+test("AC 5: an app with no Preferences plugin keeps localStorage as its store, like the web", async ({ page }) => {
+  await fakeBridge(page);
+  await openGame(page);
   await page.evaluate(() => { window.__bb.progress.coins = 444; window.__bb.save.queue(); window.__bb.save.flush(); });
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("bebebe-save"))).progress.coins).toBe(444);
+  expect(await page.evaluate(() => window.__bb.save.info.noSave)).toBe(false);
+});
+
+test("AC 5: a plugin that never answers — the game still starts and plays from memory: the stale localStorage save is not played, nothing is written to it, and the 'progress isn't saved' note is due", async ({ page }) => {
+  test.setTimeout(90_000);
+  await withPreferences(page, { dead: true });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("bebebe-save", JSON.stringify({ version: 1, progress: { coins: 5 }, rev: 3 })); } });
+  const errors = await openGame(page, { clearStorage: false });
+  const text = await page.evaluate(() => localStorage.getItem("bebebe-save"));
+  await page.evaluate(() => { window.__bb.progress.coins = 444; window.__bb.save.queue(); window.__bb.save.flush(); });
+  const info = await page.evaluate(() => window.__bb.save.info);
+  expect([info.noSave, info.saveOff, info.notes.includes("noSave") || info.shown.includes("noSave")]).toEqual([true, true, true]);
+  expect(await page.evaluate(() => window.__bb.progress.coins), "the game plays from memory: not the stale 5 coins, and the new coins stay in memory").toBe(444);
+  expect(await page.evaluate(() => localStorage.getItem("bebebe-save")), "the old text is untouched").toBe(text);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("bebebe-"))), "nothing new is written").toEqual(["bebebe-save"]);
   expect(errors).toEqual([]);
+});
+
+// "Erase all data on this device" (grown-ups page): the app's store AND the WebView's old one
+test("AC 5: Erase all data in the app removes every bebebe-* key and every old key from localStorage and from Preferences — the move marker and the erase marker (SPEC-071) excepted", async ({ page }) => {
+  await withPreferences(page);
+  await seedLocal(page, 555);
+  await openGame(page, { clearStorage: false });
+  await page.evaluate(() => { for (const k of ["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang", "bebebe-save"]) localStorage.setItem(k, "{}"); });   // an old tab's keys, and a save that came back
+  await saveNow(page);
+  await page.evaluate(async () => { await (await import("./src/client/save.js")).eraseAll(); });
+  expect(await localKeys(page, "bebebe-"), "nothing of the game is left in localStorage").toEqual([]);
+  expect(Object.keys(await prefs(page)).sort()).toEqual(["bebebe-save-erased", "native-save-moved"]);
+  await reloadGame(page);
+  expect(await coins(page), "a fresh game: the erased save does not come back").not.toBe(555);
 });
 
 // ---------- AC 5: Android Auto Backup carries the Preferences file ----------

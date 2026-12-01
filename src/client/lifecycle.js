@@ -30,7 +30,7 @@ export function pauseForWall() {
   pauseIfPlaying();
 }
 // the app goes to the background: the decided win first (queued as it is paid), then the save queue is written (AC 3b: the
-// localStorage backend is synchronous, so it is stored before the page can be killed), then pause and silence
+// `sync` backends (localStorage; the app's Preferences posts each write to the bridge inside the call) have handed every write over, so it is stored before the page can be killed), then pause and silence
 function onHide() {
   settleDecidedWin();
   flushErrorLog();                          // a repeat count still waiting for its write

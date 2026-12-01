@@ -2,7 +2,7 @@
 // WebView's localStorage save into it. Node only: storage.js imports nothing, the plugin and the stores are fakes.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moveSave, nativeBackend, preferencesBackend } from "../../src/client/storage.js";
+import { moveSave, nativeBackend, silentBackend } from "../../src/client/storage.js";
 
 // a plugin like Capacitor's: every method answers a Promise (after a tick); `dead` never answers
 const fakePlugin = (store = new Map(), { dead = false, failSet = false } = {}) => {
@@ -17,9 +17,9 @@ const fakePlugin = (store = new Map(), { dead = false, failSet = false } = {}) =
 };
 const MS = 30;
 
-test("preferencesBackend: get / set / remove / keys through the plugin's { key, value } calls; only bebebe-* keys are listed", async () => {
+test("nativeBackend: get / set / remove / keys through the plugin's { key, value } calls; only bebebe-* keys are listed", async () => {
   const p = fakePlugin(new Map([["bebebe-save", "A"], ["native-save-moved", "1"], ["other", "x"]]));
-  const b = preferencesBackend(p, MS);
+  const b = nativeBackend(p, MS);
   assert.equal(await b.get("bebebe-save"), "A");
   assert.equal(await b.get("bebebe-nothing"), null, "an absent key is null");
   assert.equal(await b.set("bebebe-save", "B"), true);
@@ -27,26 +27,35 @@ test("preferencesBackend: get / set / remove / keys through the plugin's { key, 
   assert.deepEqual(await b.keys(), ["bebebe-save"], "the move marker and foreign keys are not the save's keys (erase must not remove the marker)");
   assert.equal(await b.remove("bebebe-save"), true);
   assert.equal(p.store.has("bebebe-save"), false);
-  assert.equal(b.sync, false, "writes are chained by the save module");
+  assert.equal(b.sync, true, "each write is posted inside its call: the save module never chains them");
   assert.equal(b.peek("bebebe-save"), undefined, "no sync read: the two-window guard is web-only");
 });
 
+test("a write reaches the plugin inside the call, in call order, before any answer (a flush on hide is handed over before the page can be killed)", () => {
+  const p = fakePlugin(), b = nativeBackend(p, MS), seen = [];
+  for (const [k, v] of [["bebebe-save-backup", "1"], ["bebebe-save", "2"], ["bebebe-save", "3"]]) { b.set(k, v); seen.push([k, p.store.get(k)]); }   // no await between them
+  assert.deepEqual(seen, [["bebebe-save-backup", "1"], ["bebebe-save", "2"], ["bebebe-save", "3"]]);
+  b.remove("bebebe-save-backup");
+  assert.equal(p.store.has("bebebe-save-backup"), false);
+});
+
 test("timeouts: a plugin that never answers is an unreadable key and a failed write; a rejecting or throwing plugin too — the seam never rejects", async () => {
-  const dead = preferencesBackend(fakePlugin(new Map(), { dead: true }), MS);
+  const dead = nativeBackend(fakePlugin(new Map(), { dead: true }), MS);
   const t0 = Date.now();
   assert.equal(await dead.get("bebebe-save"), undefined);
   assert.equal(await dead.set("bebebe-save", "x"), false);
   assert.deepEqual(await dead.keys(), []);
   assert.ok(Date.now() - t0 < 2000, "each call is cut after the timeout");
-  assert.equal(await preferencesBackend(fakePlugin(new Map(), { failSet: true }), MS).set("k", "v"), false);
-  assert.equal(await preferencesBackend({ get() { throw new Error("no bridge"); } }, MS).get("k"), undefined);
+  assert.equal(await nativeBackend(fakePlugin(new Map(), { failSet: true }), MS).set("k", "v"), false);
+  assert.equal(await nativeBackend({ get() { throw new Error("no bridge"); } }, MS).get("k"), undefined);
 });
 
-test("nativeBackend: no plugin (the web, or an app without it) and a dead plugin give null (the game keeps localStorage and starts); a working one gives the backend", async () => {
-  assert.equal(await nativeBackend(undefined, MS, "bebebe-probe"), null);
-  assert.equal(await nativeBackend(fakePlugin(new Map(), { dead: true }), MS, "bebebe-probe"), null);
-  const b = await nativeBackend(fakePlugin(new Map([["bebebe-save", "A"]])), MS, "bebebe-probe");
-  assert.equal(await b.get("bebebe-save"), "A");
+test("silentBackend: every read is unreadable and every write fails, at once (the game plays from memory)", async () => {
+  assert.equal(await silentBackend.get("bebebe-save"), undefined);
+  assert.equal(await silentBackend.set("bebebe-save", "x"), false);
+  assert.equal(await silentBackend.remove("bebebe-save"), false);
+  assert.deepEqual(await silentBackend.keys(), []);
+  assert.equal(silentBackend.sync, true);
 });
 
 // ---------- the one-time move ----------
@@ -61,8 +70,7 @@ const rank = t => {
 const save = rev => JSON.stringify({ version: 1, progress: {}, ...(rev === undefined ? {} : { rev }) });
 const stores = ({ local, native, nativeOpts, localOpts }) => {
   const lp = fakePlugin(new Map(local === undefined ? [] : [[KEY, local]]), localOpts), np = fakePlugin(new Map(native === undefined ? [] : [[KEY, native]]), nativeOpts);
-  const removed = [], from = { ...preferencesBackend(lp, MS), remove: k => { removed.push(k); return lp.remove({ key: k }); } };
-  return { lp, np, removed, from, to: preferencesBackend(np, MS) };
+  return { lp, np, from: nativeBackend(lp, MS), to: nativeBackend(np, MS) };
 };
 const run = s => moveSave({ to: s.to, from: s.from, key: KEY, mark: MARK, rank });
 
@@ -73,13 +81,15 @@ test("move: no localStorage save → nothing moves, the marker is set (the first
   assert.equal(s.np.store.get(MARK), "1");
 });
 
-test("move: a localStorage save and an empty backend → the save moves, the marker is set, the localStorage copy stays (nothing removed)", async () => {
+test("move: a localStorage save and an empty backend → the save moves, the marker is set, and the localStorage copies are gone: every bebebe-save* key, nothing else", async () => {
   const s = stores({ local: save(3) });
+  for (const k of ["bebebe-save-backup", "bebebe-save-session", "bebebe-save-before-reset", "bebebe-save-erased"]) s.lp.store.set(k, "{}");
+  s.lp.store.set("bebebe-errors", "[]");
   await run(s);
   assert.equal(s.np.store.get(KEY), save(3));
   assert.equal(s.np.store.get(MARK), "1");
-  assert.equal(s.lp.store.get(KEY), save(3));
-  assert.deepEqual(s.removed, []);
+  assert.deepEqual([...s.lp.store.keys()], ["bebebe-errors"], "the save and its copies are removed from the old store; the error log is no save");
+  assert.deepEqual([...s.np.store.keys()].sort(), [KEY, MARK], "the copies are not moved: only the save");
 });
 
 test("move: both have a save → the newer rev is kept; the same rev or an older local one never overwrites the backend's; a broken local save never does", async () => {
@@ -88,7 +98,8 @@ test("move: both have a save → the newer rev is kept; the same rev or an older
     await run(s);
     assert.equal(s.np.store.get(KEY), winner, `local ${local.slice(0, 40)} vs backend ${native.slice(0, 40)}`);
     assert.equal(s.np.store.get(MARK), "1");
-    assert.equal(s.lp.store.get(KEY), local, "the localStorage text is never changed");
+    // the old copy goes only when the backend holds a valid save that counts (a broken one on both sides stays: nothing is lost by a start that cannot tell)
+    assert.equal(s.lp.store.get(KEY), rank(winner) < 0 ? local : undefined, `local ${local.slice(0, 40)} vs backend ${native.slice(0, 40)}`);
   }
   const same = stores({ local: save(4), native: save(4) });
   const text = same.np.store.get(KEY);
@@ -110,6 +121,19 @@ test("move: a failed move leaves both stores untouched and no marker (the next s
   assert.equal(noLocal.np.store.size, 0, "an unreadable localStorage is not 'no save': nothing is marked");
 });
 
+test("move: the backend must hold the save when it is read back — a write that was not kept, or a broken save on both sides, leaves the old copy and writes no marker", async () => {
+  const lost = stores({ local: save(3) });
+  const set = lost.np.set;
+  lost.np.set = ({ key, value }) => (key === KEY ? Promise.resolve() : set({ key, value }));   // answers, keeps nothing
+  await run(lost);
+  assert.equal(lost.np.store.has(MARK), false, "no marker: the next start moves again");
+  assert.equal(lost.lp.store.get(KEY), save(3), "the old copy stays");
+  const broken = stores({ local: "{broken", native: "{also broken" });
+  await run(broken);
+  assert.equal(broken.np.store.has(MARK), false);
+  assert.equal(broken.lp.store.get(KEY), "{broken");
+});
+
 test("move: a second start does nothing — even when the localStorage save changed or the backend lost its save in the meantime", async () => {
   const s = stores({ local: save(3) });
   await run(s);
@@ -118,5 +142,4 @@ test("move: a second start does nothing — even when the localStorage save chan
   await run(s);
   assert.equal(s.np.store.has(KEY), false, "an erased save is not brought back from the old localStorage copy");
   assert.equal(s.np.store.get(MARK), "1");
-  assert.deepEqual(s.removed, []);
 });
