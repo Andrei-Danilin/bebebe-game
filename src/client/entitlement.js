@@ -12,6 +12,7 @@ import { CFG } from "../core/config.js";
 import { progress } from "../core/economy.js";
 import { canHost as rulesCanHost, effectiveEntitlement, FULL, isOpen, worldOpen } from "../core/progress-rules.js";
 import { entitlementField, setEntitlementField } from "./save.js";
+import { debugSearch } from "./native.js";
 
 const STORED_SOURCES = ["store", "test"];
 let forced = /** @type {"full" | "free" | null} */ (null);   // ?full=0|1 of this page (only while CFG.MONETIZATION.debugParam is on)
@@ -22,7 +23,7 @@ export function initEntitlement() {
   forced = null;
   try {
     if (!debugOn()) return;
-    const q = new URLSearchParams(location.search).get("full");
+    const q = new URLSearchParams(debugSearch()).get("full");
     if (q === "1") forced = "full"; else if (q === "0") forced = "free";
   } catch (e) { /* no address: no override */ }
 }

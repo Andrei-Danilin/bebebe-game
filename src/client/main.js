@@ -52,6 +52,7 @@ import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
+import { isNative } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
@@ -172,9 +173,12 @@ function tick(now) {
 }
 
 // Офлайн-кэш (sw.js): только по http(s). С диска (file://) и на странице claude.ai — ничего не делаем и молчим.
+// SPEC-054 AC 4: в приложении (Capacitor) воркера нет — офлайн даёт сама сборка; старый воркер снимается
 function registerServiceWorker() {
   try {
-    if ((location.protocol === "http:" || location.protocol === "https:") && navigator.serviceWorker) {
+    if (isNative()) {
+      navigator.serviceWorker?.getRegistrations().then(list => list.forEach(r => r.unregister())).catch(() => { /* нечего снимать */ });
+    } else if ((location.protocol === "http:" || location.protocol === "https:") && navigator.serviceWorker) {
       navigator.serviceWorker.register("sw.js").then(initUpdates).catch(() => { /* регистрацию запретили — игра работает и так */ });   // SPEC-038 AC 5: initUpdates — плашка «новая версия»
     }
   } catch (e) { /* нет доступа к serviceWorker */ }

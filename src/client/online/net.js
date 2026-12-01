@@ -13,6 +13,7 @@ import { vrand } from "../../core/util.js";
 import { makeDelayLine } from "./delay.js";
 import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
 import { skinSel } from "../outfits.js";
+import { debugSearch } from "../native.js";
 
 const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts, each lengthened by up to CFG.ONLINE.RECONNECT_JITTER (the last one repeats until REJOIN_TIME has run out)
 const PING_EVERY = 4;                          // s between pings of the badge
@@ -55,7 +56,7 @@ let gen = 0;            // the session's generation: leaving or starting again m
 export { serverUrls };   // SPEC-059: the one builder of /rooms and /ws?room= from a server base (src/core/deploy.js; a Node test and the release smoke use it too)
 // ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod before SPEC-014
 // fills it) means "not available yet": the screen says so and nothing connects
-export function serverChoice(search = location.search, loc = location) {
+export function serverChoice(search = debugSearch(), loc = location) {
   let name = new URLSearchParams(search).get("server");
   if (!name || !Object.hasOwn(CFG.ONLINE.SERVERS, name)) name = loc.protocol === "http:" && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") ? "local" : "prod";
   // tests (window.__bbOnlineUrl, set by an init script like __bbSeed): the address of the local wrangler they started, in place of CFG.ONLINE.SERVERS.local
@@ -341,7 +342,7 @@ export function shareLink(code = net.code, loc = location, base = CFG.ONLINE.SHA
   return u.toString();
 }
 // called once by ui/online.js's initOnline: ?lag=<ms> (debug)
-export function configureNet(search = location.search) {
+export function configureNet(search = debugSearch()) {
   const q = new URLSearchParams(search), ms = (name, max) => { const v = Number(q.get(name)); return Number.isFinite(v) && v > 0 ? Math.min(max, Math.round(v)) : 0; };
   net.lag = ms("lag", 2000);
   net.jitter = ms("jitter", 1000);          // SPEC-062 AC 3: the lag lab — an extra random 0…jitter ms on every message

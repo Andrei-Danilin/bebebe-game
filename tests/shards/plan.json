@@ -7,17 +7,15 @@
    ["errors.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
-   ["names.spec.js"],
    ["perf.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
    ["audio.spec.js"],
-   ["invariants.spec.js"],
-   ["modules.spec.js"],
+   ["names.spec.js"],
+   ["native.spec.js"],
    ["phone.spec.js"],
    ["saves.spec.js"],
-   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
@@ -120,21 +118,23 @@
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in es: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in pt: the owner's two steps (640)"],
    ["online.spec.js","the lobby on the smallest phone, 640×360","everything fits, in ru: the owner's two steps (640)"],
+   ["wardrobe.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["assets.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
+   ["invariants.spec.js"],
    ["noflash.spec.js"],
    ["rain.spec.js"],
    ["site.spec.js"],
    ["story.spec.js"]
   ],
   [
-   ["env.spec.js"],
+   ["balance.spec.js"],
    ["move.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
@@ -190,6 +190,7 @@
   ],
   [
    ["entitlement.spec.js"],
+   ["fixedstep.spec.js"],
    ["i18n.spec.js"],
    ["look3d.spec.js"],
    ["tip.spec.js"],
@@ -208,9 +209,9 @@
    ["tutorial.spec.js"]
   ],
   [
-   ["balance.spec.js"],
    ["economy.spec.js"],
    ["lifecycle.spec.js"],
+   ["modules.spec.js"],
    ["offline.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored"],
@@ -239,8 +240,8 @@
    ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"]
   ],
   [
-   ["assets.spec.js"],
    ["audio-offline.spec.js"],
+   ["env.spec.js"],
    ["gameplay.spec.js"],
    ["input-surfaces.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],

@@ -24,6 +24,7 @@ import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c } from "./layo
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
 import { fitText, fz, noteRows, noteText, pWrap, rowsAt } from "./text.js";
+import { isNative } from "../native.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
 const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
@@ -242,7 +243,7 @@ const webPage = () => /^https?:$/.test(location.protocol);
 // SPEC-060 AC 9: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: the store updates it, and until SPEC-061 the screen says so. `?app=1` is the test door
 // (like ?standalone=1)
 const nativeApp = () => {
-  try { const C = /** @type {any} */ (window).Capacitor; return !!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform()) || new URLSearchParams(location.search).get("app") === "1"; } catch (e) { return false; }
+  try { return isNative() || new URLSearchParams(location.search).get("app") === "1"; } catch (e) { return false; }
 };
 function updateNow() {
   const reload = () => location.reload();
