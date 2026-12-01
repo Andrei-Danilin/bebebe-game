@@ -5,7 +5,7 @@ import { H, W } from "../core/config.js";
 import { LOOK } from "./look.js";
 import { dprCap } from "./quality.js";
 import { renderer } from "./three/setup.js";
-import { debugSearch } from "./native.js";
+import { debugSearch, isNative } from "./native.js";
 
 // =====================================================================
 //  ЭКРАН: снизу 3D-холст (Three.js), сверху прозрачный 2D-слой для меню и подписей
@@ -28,7 +28,7 @@ export function isStandalone() {
 export const STANDALONE = isStandalone();                 // режим отображения не меняется за сессию
 // SPEC-038 AC 4 (RR-34): кнопка «во весь экран» — только где она что-то делает: есть Fullscreen API (обычный или webkit; на iPhone
 // Safari его нет) и это не установленное приложение. Решается при рисовании: HUD (hud.js, phone.js) и сдвиг кнопок рядом
-export const fullscreenShown = () => !STANDALONE && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+export const fullscreenShown = () => !STANDALONE && !isNative() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 // Телефон (SPEC-005): сенсорный экран с короткой стороной ≤ PHONE_MAX_SHORT_SIDE; ?phone=1 / ?phone=0 — принудительно.
 function isPhone() {
   try {

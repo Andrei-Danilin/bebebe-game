@@ -52,7 +52,7 @@ import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
-import { isNative } from "./native.js";
+import { isNative, webViewTooOld } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
@@ -61,7 +61,7 @@ async function boot() {
   initErrors();
   // SPEC-045: ?full=0|1 (debug)
   initEntitlement();
-  if (!hasWebGL2()) { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2
+  if (!hasWebGL2() || webViewTooOld(LOOK.WEBVIEW_MIN_CHROME)) { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2; SPEC-054 AC 8: the app's WebView must be Chrome 94 or newer (D-10)
   // SPEC-008 / SPEC-011 AC 8d: тесты включают строгую игровую случайность и задают зерно запуска (init-скрипт до игры)
   setStrictRng(window.__bbStrictRng === true);
   useGame(newGame());                         // SPEC-012: the local game (resetWorld builds it; the saves pick its world and level first)

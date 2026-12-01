@@ -147,3 +147,20 @@ test("AC 5: Auto Backup is on and both rule files name exactly the SharedPrefere
   expect(includes(ext), "Android 12+: cloud backup and device transfer").toEqual([...want, ...want]);
   expect(read("res/xml/backup_rules.xml") + ext, "nothing is excluded: the save is all that is listed").not.toContain("<exclude");
 });
+
+// ---------- AC 11: permissions ----------
+// gradle merges the app's manifest with the manifest of every library; this reads the sources of those it will merge (what Capacitor's plugins and core declare). The allow-list is the one of
+// scripts/app-permissions.js, which android.yml also runs on gradle's merged manifest (the real truth: an AndroidX library can add a permission too)
+test("AC 11: the app's manifest and every Capacitor plugin's and core's manifest ask for allowed permissions only (INTERNET)", async () => {
+  const fs = require("fs"), path = require("path"), { ROOT } = require("./helpers"), { disallowed, permissionsOf } = require("../scripts/app-permissions");
+  const cap = path.join(ROOT, "node_modules", "@capacitor");
+  const manifests = [path.join(ROOT, "android/app/src/main/AndroidManifest.xml")];
+  const walk = dir => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) { if (e.name !== "build" && e.name !== "node_modules") walk(p); } else if (e.name === "AndroidManifest.xml" && p.includes(path.join("src", "main"))) manifests.push(p); } };
+  for (const pkg of fs.readdirSync(cap)) {   // a plugin keeps its Android code in <pkg>/android, @capacitor/android is that folder itself
+    const dir = pkg === "android" ? path.join(cap, pkg) : path.join(cap, pkg, "android");
+    if (fs.existsSync(dir)) walk(dir);
+  }
+  expect(manifests.length, "the app, @capacitor/android, @capacitor/app, @capacitor/preferences").toBeGreaterThanOrEqual(4);
+  for (const m of manifests) expect(disallowed(fs.readFileSync(m, "utf8")), path.relative(ROOT, m)).toEqual([]);
+  expect(permissionsOf(fs.readFileSync(manifests[0], "utf8"))).toEqual(["android.permission.INTERNET"]);
+});

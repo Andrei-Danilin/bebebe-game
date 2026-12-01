@@ -9,3 +9,16 @@ export const debugSearch = () => (isNative() ? "" : location.search);
 
 // a native plugin by its id (the bridge puts every plugin of the app on Capacitor.Plugins, no npm import); undefined on the web or when the app has not got it
 export const nativePlugin = name => (isNative() ? /** @type {any} */ (globalThis).Capacitor.Plugins?.[name] : undefined);
+
+// SPEC-054 AC 6: leave the app (Capacitor's App plugin) → false when there is no plugin: the caller leaves the way the web does
+export function exitApp() {
+  const app = nativePlugin("App");
+  if (!app) return false;
+  app.exitApp();
+  return true;
+}
+// SPEC-054 AC 8 (RR-36): the app's WebView is older than Chrome `min` (the Chrome major of its user agent; no Chrome in it = unknown, not too old). Native only: the web keeps its own WebGL2 check
+export function webViewTooOld(min) {
+  const major = /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
+  return isNative() && major !== undefined && Number(major) < min;
+}

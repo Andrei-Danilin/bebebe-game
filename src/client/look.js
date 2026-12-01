@@ -17,6 +17,7 @@ export const LOOK = {
   PAD_TIP: 5,                // SPEC-042: on a level card — what is new in this world (the ? button): RB / R1; with the "New here!" card open it closes it
   PAD_NEXT_WORLD: 5,         // SPEC-017: на карте уровней — следующий мир: правый бампер (RB / R1)
   // режим телефона (SPEC-005): камера ближе и едет за героем, мини-карта, крупные кнопки
+  WEBVIEW_MIN_CHROME: 94,     // SPEC-054 / D-10: старше этой версии Chrome (мажор из user agent) WebView приложения не показывает игру — экран «Это устройство не может показать 3D-игру»
   SAVE_NATIVE_TIMEOUT_MS: 3000, // SPEC-054: мс — столько ждём ответ родного хранилища приложения (Capacitor Preferences) на одно чтение или запись; не ответило — чтение не удалось, запись не удалась (на старте — остаётся localStorage)
   PHONE_MAX_SHORT_SIDE: 500, // CSS px — короткая сторона экрана сенсорного устройства не больше этого = телефон (iPad ≥ 744)
   PHONE_UI_H: 420,           // UI px — высота слоя интерфейса на телефоне (ширина = 420 × соотношение сторон)
