@@ -13,7 +13,7 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
 import { applyUpdate, updateReady } from "../update.js";
-import { fitButton, homeButton } from "./buttons.js";
+import { btnPad, fitButton, homeButton } from "./btnlayout.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { drawArt, drawArtCover, drawArtFit } from "./artdraw.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
@@ -82,11 +82,14 @@ function homeIcons(x1, y, langW, w, h, size) {
   }
   const lx = mx - gap - langW, code = lang.toUpperCase(), sp = PHONE ? cpx(4) : 4;
   if (art("ui_globe")) {
-    const ic = Math.min(h, langW * 0.6), f = fitLine(code, size, PHONE ? minPx("main") : size, langW - ic - sp);
-    drawArtFit("ui_globe", lx + ic / 2, y + h / 2, ic * 1.05);
-    plainText(f.text, lx + ic + sp, y + h / 2 + 1, f.sz, M.ink);
+    // the globe and the code, centred in the button with btnlayout's padding at both ends (the globe gives way first, down to 0.6 of the height)
+    ctx.font = hudFont(size);
+    const pad = btnPad(), ic = Math.max(h * 0.6, Math.min(h, langW - 2 * pad - sp - scaledW(code))), f = fitLine(code, size, PHONE ? minPx("main") : size, langW - 2 * pad - ic - sp), x0 = lx + (langW - (ic + sp + f.w)) / 2;
+    drawArtFit("ui_globe", x0 + ic / 2, y + h / 2, ic * 1.05);
+    plainText(f.text, x0 + ic + sp, y + h / 2 + 1, f.sz, M.ink);
     if (PHONE) noteText("main", f.sz);
-    regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", ic + sp + f.w).size = f.sz;
+    const b = regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", ic + sp + f.w);
+    b.size = f.sz; b.content = { x: x0, w: ic + sp + f.w };
   } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, PHONE ? minPx("main") : size).id = "home:lang";
 }
 // SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;

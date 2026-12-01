@@ -24,6 +24,9 @@ You review one spec's change to BeBeBe Atrapar, a 3D browser game in ES modules 
 - Three.js: geometries/materials created per level are disposed (`disposeTree`, `userData.own`); no per-frame allocation in hot paths (`syncScene`, `updateCone`) beyond small temporaries.
 - Input: works with keyboard, touch (pointer events) and gamepad where the feature is interactive.
 
+**Screens (SPEC-064, `docs/architecture.md` "How a screen is built")**
+- A button is made with `fitButton` / `rowButtons` (`ui/btnlayout.js`), never with its own label measuring, padding or row spreading; a card is made with `drawCard` and its rows sit inside the content box; numbers are `LOOK.BTN` / `LOOK.CARD`. A new screen or sub-state has its line in `tests/layout-audit.spec.js`.
+
 **Texts and style**
 - Every player-visible string in `I18N.en`, `es` (Argentine voseo), `pt` (pt-BR, *você*) and `ru` (`src/i18n.js`); no hard-coded text in drawing code (emoji/icons are fine).
 - `let`/`const` only; no `var`; no new external dependency or CDN; no game code in `index.html`; the core imports nothing from `src/client/` or three.js; another module's `let` changes only through its setter; `npm run precache` was run after a `src/` change (a test fails otherwise).

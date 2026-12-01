@@ -13,12 +13,12 @@ import { ui } from "../state.js";
 import { openPictures, openPractice } from "../tutorial.js";
 import { sheetArt } from "../tutorial-data.js";
 import { openGrownUps } from "./grownups.js";
-import { fitButton, homeButton, rowsAt } from "./buttons.js";
+import { btnNeed, fitButton, homeButton } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
-import { fitLine, label, noteRows, noteText, noteUnfit, plainText, scaledW, sideFit, storyMin, storyPx, titleRows } from "./text.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { fitLine, label, noteRows, noteText, noteUnfit, plainText, rowsAt, scaledW, sideFit, storyMin, storyPx, titleRows } from "./text.js";
+import { cpx, minPx } from "./layout.js";
 
 // SPEC-032 AC 7: значки правил «Как играть» — картинки по порядку RULE_ICONS (❤ 👀 🤝 ⏱ 🏠 🍌 👣); нет картинки — эмодзи
 // картинка главы по своему пути c.image (SPEC-020: тем же загрузчиком artFile); нет пути, грузится или ошибка — null
@@ -64,9 +64,8 @@ export function drawStory() {
   const bw = PHONE ? B : S.backW;
   fitButton(X0, Y0, bw, B, backText, M.back, goBack, PHONE ? cpx(18) : 20, minMain).id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;
-  ctx.font = hudFont(PHONE ? cpx(16) : 19);
-  const tw = Math.max(B, Math.min((X1 - X0) * 0.36, scaledW(rules ? tText : "❓ " + L().howToPlay) + 26 * k));
-  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, PHONE ? cpx(16) : 19, minMain).id = rules ? "story:chapters" : "story:rules";
+  const tsz = PHONE ? cpx(16) : 19, tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz), btnNeed("❓ " + L().howToPlay, tsz))));
+  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, tsz, minMain).id = rules ? "story:chapters" : "story:rules";
   const title = rules ? "❓ " + L().howToPlay : (open ? "" : "🔒 ") + chapterTitle(c);
   const tx0 = X0 + bw + g, tmax = X1 - tw - g - tx0, tf = fitLine(title, PHONE ? Math.max(minMain, storyPx(20)) : 26, minMain, tmax);   // SPEC-031: × масштаб экрана
   label(tf.text, tx0 + tmax / 2, Y0 + B / 2, tf.sz, rules ? M.storyBtn : M.title, "center");
@@ -132,13 +131,11 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
   const M = LOOK.MENU_LOOK, S = M.story, R = S.rules, k = PHONE ? cpx(1) : 1, by = Y1 - B, lines = L().rules(CFG.DOWN_TIME);
   // нижний ряд: справа «Тренировка», левее «Картинки» (бумажные кнопки со значком, как на главном), слева «Для взрослых»
   const bsz = PHONE ? cpx(18) : 20, gt = L().forGrownUps;
-  ctx.font = hudFont(PHONE ? cpx(16) : 17);
-  const gw = Math.min((X1 - X0) * R.grownW, Math.max(B * 2, scaledW(gt) + 26 * k));
+  const gw = Math.min((X1 - X0) * R.grownW, Math.max(B * 2, btnNeed(gt, PHONE ? cpx(16) : 17)));
   fitButton(X0, by, gw, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17, minMain).id = "story:grownups";
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  ctx.font = hudFont(bsz);
-  const room = (X1 - X0 - gw - 3 * g) / 2, bws = acts.map(a => Math.min(room, Math.max(B * R.btnMinW, scaledW(a.text) + B * R.btnIcon + R.btnPad * k)));
+  const room = (X1 - X0 - gw - 3 * g) / 2, bws = acts.map(a => Math.min(room, Math.max(B * R.btnMinW, btnNeed(a.text, bsz) + B * R.btnIcon)));
   let bx = X1;
   for (let i = acts.length - 1; i >= 0; i--) {
     bx -= bws[i];
@@ -340,7 +337,7 @@ export function drawScene() {
   // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
   // налезает на «Пропустить» (промежуток g); остальные страницы — как были
   let nw = bw;
-  if (pg.card) { ctx.font = hudFont(bsz); nw = Math.min(X1 - X0 - bw - g, Math.max(bw, scaledW(nextText) * S.card.btnGrow + (PHONE ? cpx(14) : 14))); }
+  if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, bsz) * S.card.btnGrow));
   fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, bsz, minMain).id = "scene:next";
   if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, bsz, minMain).id = "scene:back";
   else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, bsz, minMain).id = "scene:skip";   // SPEC-029: обучение — на каждой

@@ -14,13 +14,12 @@ import { upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
 import { SHOP_PICTURES, shopPicture } from "./items.js";
 import { upgPicture } from "./upgrades.js";
-import { rowsAt } from "../buttons.js";
 import { drawStarArt, fillStroke, regButton, rr } from "../draw.js";
 import { drawArtFit, fillT } from "../artdraw.js";
 import { mainStars, worldsFinished } from "../home.js";
 import { lockedText, tapWorldTab } from "../../flow.js";
 import { worldPicture, worldStarsOf } from "../menu.js";
-import { fitLine, noteRows, noteText, plainText } from "../text.js";
+import { fitLine, noteRows, noteText, plainText, rowsAt } from "../text.js";
 import { minPx, progressGeom } from "../layout.js";
 
 // ---------- SPEC-026: персонаж — страница «Прогресс» (только смотреть; раскладка — Claude): вид и имя игрока 1, звёзды и пройденные

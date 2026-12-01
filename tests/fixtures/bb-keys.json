@@ -125,6 +125,7 @@
  "langSel": "getter",
  "lastReward": "getter",
  "ledger": "function",
+ "layoutRow": "function",
  "level": "getter+setter",
  "levelCard": "getter",
  "levelInfo": "getter",

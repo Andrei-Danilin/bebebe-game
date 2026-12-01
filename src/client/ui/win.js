@@ -5,16 +5,16 @@ import { CFG, levelsPerWorld } from "../../core/config.js";
 import { bossFor } from "../../core/mood.js";
 import { L } from "../../i18n.js";
 import { art } from "../art.js";
-import { paperPanel, paperUI } from "./paper.js";
+import { drawCard, paperUI } from "./paper.js";
 import { lastReward, nextLevel, resumeGame, retryLevel, shopAfterLose, shopAfterWin, toHome, toMap } from "../flow.js";
 import { LOOK } from "../look.js";
 import { nameFor } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
-import { fitButton } from "./buttons.js";
-import { addButton, coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
-import { pButton, phoneFrame } from "./menu.js";
+import { btnMin, rowButtons } from "./btnlayout.js";
+import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
+import { phoneFrame } from "./menu.js";
 import { clipRows, fitLine, fitText, fmtHearts, fmtTime, label, labelFit, lastFit, noteText, pDraw, pLabel, pRows, pWrap, titleRows } from "./text.js";
 import { cpx } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -102,13 +102,12 @@ const pauseActions = () => (G.tutorialGame ? [[L().resume, LOOK.MENU_LOOK.ok, re
   : [[L().resume, LOOK.MENU_LOOK.ok, resumeGame], ["🗺 " + L().map, LOOK.MENU_LOOK.back, toMap], ["🏠 " + L().home, LOOK.MENU_LOOK.back, toHome]]);
 // SPEC-017: пауза на телефоне — Продолжить · Карта · Главная (в тренировке — Продолжить · Ещё раз · Пропустить)
 export function pausePhone() {
-  const c = cpx;
-  const bw = c(170), bh = c(60), g = c(16), acts = pauseActions();
-  phoneFrame(paperUI() && !!art("menu_bg"));                            // SPEC-020: бумажный лист (без картинок — как раньше, без листа)
+  const c = cpx, f = phoneFrame(paperUI() && !!art("menu_bg"));         // SPEC-020: бумажный лист (без картинок — как раньше, без листа)
   pLabel(L().pause, UW / 2, UH / 2 - c(56), "title", 44, "#fff");
-  let bx = UW / 2 - (acts.length * bw + (acts.length - 1) * g) / 2;
-  for (const [txt, col, act] of acts) { pButton(bx, UH / 2, bw, bh, txt, col, act, 22); bx += bw + g; }
+  endRow(f.X0, f.X1 - f.X0, UH / 2, c(60), pauseActions().map(a => [...a, c(170)]), c(22));
 }
+// the buttons of an end card in one row inside the card's content box [x, x + w]: [label, colour, action, preferred width] each (btnlayout decides the rest); `up`: y is the bottom row's top
+const endRow = (x, w, y, h, acts, size, up = false) => rowButtons({ x, y, w }, acts.map(([text, color, act, pref]) => ({ text, color, act, pref })), { size: Math.max(size, btnMin()), h, up });
 // SPEC-009/017: победа и проигрыш на телефоне
 export function endPhone() {
   const c = cpx;
@@ -150,25 +149,21 @@ export function endPhone() {
     if (sc > 0) pLabel("✨ " + L().starCoins(sc), rx, Y0 + c(90), "main", 16, endInk("gold", "#fde047"), "center", colW);
     acts = endActions("lose").map((a, i) => [...a, c([180, 150, 150][i])]);
   }
-  const total = acts.reduce((s, a) => s + a[3], 0) + g * 1.5 * (acts.length - 1);
-  let bx = UW / 2 - total / 2;
-  for (const [txt, col, act, w] of acts) { pButton(bx, Y1 - bh, w, bh, txt, col, act, 22); bx += w + g * 1.5; }
+  endRow(X0, X1 - X0, Y1 - bh, bh, acts, c(22), true);
 }
 
 // SPEC-020: на бумаге надписи итогов — чернилами (LOOK.PAPER.ink[key]), без картинок — светлые, как раньше (dark)
 const endInk = (key, dark) => (paperUI() && art("menu_bg") ? LOOK.PAPER.ink[key] : dark);
-// SPEC-020: бумажный лист под экраном паузы / победы / проигрыша на компьютере: box = [ширина, верх, высота] (UI px)
-function endPaper(box) {
-  if (paperUI()) paperPanel(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30);
-}
+// SPEC-020: бумажный лист под экраном паузы / победы / проигрыша на компьютере: box = [ширина, верх, высота] (UI px) → the card's content box
+const endPaper = box => drawCard(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30, true);
 // пауза, победа и проигрыш на компьютере
 export function pauseDesktop() {
-  endPaper(LOOK.PAPER.pauseBox);
+  const f = endPaper(LOOK.PAPER.pauseBox);
   label(L().pause, UW / 2, UH / 2 - 70, 56, "#fff");
-  pauseActions().forEach(([txt, col, act], i) => fitButton(UW / 2 - 320 + i * 220, UH / 2, 200, 66, txt, col, act, 24, 14));
+  endRow(f.x, f.w, UH / 2, 66, pauseActions().map(a => [...a, 200]), 24);
 }
 export function winDesktop() {
-  endPaper(LOOK.PAPER.winBox);
+  const f = endPaper(LOOK.PAPER.winBox);
   // SPEC-033 AC 12: строка под заголовком рисуется первой, заголовок не выше, чем оставляет зазор LOOK.WIN_GAP × её кегль
   labelFit(winText(), UW / 2, 146, 22, LOOK.PAPER.winBox[0] - 60, endInk("text", "#fff"), "center", 14);
   const sub = { id: "win:sub", x: UW / 2 - lastFit.w / 2, y: 146 - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, text: lastFit.text, size: lastFit.sz };
@@ -194,18 +189,15 @@ export function winDesktop() {
   drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
   drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
   const acts = endActions("win");
-  const geo = acts.length === 1 ? [[UW / 2 - 170, 440, 340, 66, 24]] : acts.length === 3 ? [[UW / 2 - 360, 440, 260, 66, 24], [UW / 2 - 85, 440, 200, 66, 22], [UW / 2 + 130, 440, 200, 66, 22]]
-    : [[UW / 2 - 240, 440, 260, 66, 24], [UW / 2 + 40, 440, 200, 66, 22]];
-  acts.forEach(([txt, col, act], i) => { const [x, y, w, h, sz] = geo[i]; addButton(x, y, w, h, txt, col, act, sz); });
+  endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]), 24);
 }
 export function loseDesktop() {
-  endPaper(LOOK.PAPER.loseBox);
+  const f = endPaper(LOOK.PAPER.loseBox);
   labelFit(loseTitle(), UW / 2, UH / 2 - 100, LOOK.LOSE_TITLE_DESK.size, LOOK.PAPER.loseBox[0] - LOOK.LOSE_TITLE_DESK.pad, "#fca5a5", "center", LOOK.LOSE_TITLE_DESK.min);   // SPEC-035: the title shrinks to the paper's width
   ui.hudRects.push({ id: "lose:title", x: UW / 2 - lastFit.w / 2, y: UH / 2 - 100 - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, text: lastFit.text, size: lastFit.sz });
   label(L().loseSub(fmtHearts(G.big.maxHp - G.big.hp), G.big.maxHp), UW / 2, UH / 2 - 35, 24, endInk("text", "#fff"));
   const sc = lastReward ? lastReward.starCoins || 0 : 0, hugCoins = lastReward ? lastReward.coins - sc : 0;
   if (hugCoins > 0) { coinIcon(UW / 2 - 70, UH / 2 - 2, 13); label(L().forHugs(hugCoins), UW / 2 - 50, UH / 2 - 2, 20, endInk("gold", "#fde047"), "left"); }
   if (sc > 0) label("✨ " + L().starCoins(sc), UW / 2, UH / 2 + (hugCoins > 0 ? 22 : 0), 16, endInk("gold", "#fde047"));
-  const geo = [[UW / 2 - 360, UH / 2 + 40, 240, 66], [UW / 2 - 100, UH / 2 + 40, 200, 66], [UW / 2 + 120, UH / 2 + 40, 240, 66]];
-  endActions("lose").forEach(([txt, col, act], i) => { const [x, y, w, h] = geo[i]; addButton(x, y, w, h, txt, col, act, 22); });
+  endRow(f.x, f.w, UH / 2 + 40, 66, endActions("lose").map((a, i) => [...a, i === 1 ? 200 : 240]), 22);
 }

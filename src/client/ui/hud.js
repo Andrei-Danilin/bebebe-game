@@ -1,13 +1,12 @@
 // SPEC-011: the in-game HUD on a computer (drawHUD), the shared HUD texts, the rescue-kit and heard hints, the kiss and kit
 // buttons, the level banner (drawBanner, placePhoneBanner). Client module (moved out of index.html in Phase C).
 
-import { pauseGame } from "../flow.js";
 import { CFG, TAU } from "../../core/config.js";
 import { clamp } from "../../core/util.js";
 import { canAct, inSafe } from "../../core/world.js";
 import { L } from "../../i18n.js";
 import { art, artInset, HEART_ART, ITEM_ART } from "../art.js";
-import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pressKiss, pressKit } from "../flow.js";
+import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../flow.js";
 import { chipName } from "../devices.js";
 import { LOOK } from "../look.js";
 import { nameOf, typedName } from "../names.js";
@@ -17,7 +16,7 @@ import { mode, ui } from "../state.js";
 import { camHero, toScreen } from "../three/camera.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
-import { fitButton } from "./buttons.js";
+import { fitButton } from "./btnlayout.js";
 import { circle, drawKiss, drawKit, drawMitten, drawSticks, fillStroke, hpHeart, iconButton, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { fitText, fmtTime, fz, label, labelFit, lastFit, noteRows, noteText } from "./text.js";

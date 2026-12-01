@@ -1,37 +1,24 @@
-// SPEC-011: menu building blocks: pButton, menuFrame, phoneFrame, phoneSkinCols, worldPicture. Client module (moved out of
+// SPEC-011: menu building blocks: menuFrame, phoneFrame, phoneSkinCols, worldPicture. Client module (moved out of
 // index.html in Phase C).
 
 import { progress } from "../../core/economy.js";
-import { paperPanel, paperUI } from "./paper.js";
+import { drawCard } from "./paper.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { THEMES } from "../three/themes.js";
-import { addButton, fillStroke, rr } from "./draw.js";
-import { cpx, hudFont, menuFrameGeom, phoneFrameGeom } from "./layout.js";
-import { textW } from "./measure.js";
-
-// кнопка: надпись сжимается под ширину, но не мельче основного текста
-export function pButton(x, y, w, h, text, color, act, css = 18) {
-  const min = cpx(LOOK.PHONE_TEXT.main);
-  let sz = Math.max(cpx(css), min);
-  ctx.font = hudFont(sz);
-  while (textW(text) > w - cpx(14) && sz > min) { sz = Math.max(min, sz - 0.5); ctx.font = hudFont(sz); }
-  const b = addButton(x, y, w, h, text, color, act, sz);
-  b.size = sz;
-  return b;
-}
+import { rr } from "./draw.js";
+import { cpx, menuFrameGeom, phoneFrameGeom } from "./layout.js";
 // SPEC-017: рамка экрана меню — карточка и её поля из LOOK.MENU_LOOK (телефон — phoneFrame); box — своя карточка (главный экран)
 /** @param {any} [box] @param {boolean} [card] */
 export function menuFrame(box = LOOK.MENU_LOOK.frame, card = true) {
   if (PHONE) return phoneFrame(card);
-  const M = LOOK.MENU_LOOK, x = UW / 2 - box.w / 2;
-  if (card && !(paperUI() && paperPanel(x, box.y, box.w, box.h, box.r))) { rr(x, box.y, box.w, box.h, box.r); fillStroke(M.card, M.cardLine); }   // SPEC-020: бумага
+  if (card) drawCard(UW / 2 - box.w / 2, box.y, box.w, box.h, box.r);   // SPEC-020: бумага
   return menuFrameGeom(box);                                // SPEC-039: the geometry is layout.js's
 }
 // рамка экрана: отступы и светлая карточка на весь экран
 export function phoneFrame(card = true) {
   const m = cpx(8);
-  if (card && !(paperUI() && paperPanel(m, m, UW - 2 * m, UH - 2 * m, cpx(22)))) { rr(m, m, UW - 2 * m, UH - 2 * m, cpx(22)); fillStroke(LOOK.MENU_LOOK.card, 4); }
+  if (card) drawCard(m, m, UW - 2 * m, UH - 2 * m, cpx(22));
   return phoneFrameGeom();
 }
 // ---------- Миры (SPEC-006): звёзды мира, маленькая картинка из цветов THEMES (плашки бонусных миров на главном экране) ----------

@@ -13,8 +13,8 @@ import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
 import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js";
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
-import { fitButton } from "./buttons.js";
-import { addButton, drawFx, drawMarkers, drawMood } from "./draw.js";
+import { fitButton } from "./btnlayout.js";
+import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
@@ -73,10 +73,10 @@ function drawOverlay() {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
       if (!fr) fitText(L().tapToRename, UW / 2 - 265, W.rowY + W.rowH / 2, 14, 290, "center", LOOK.MENU_LOOK.note, 700);
-      addButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
       fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, 20, 13);
     } else {
-      addButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
     }
   } else if (mode === "pause") pauseDesktop();
   else if (mode === "win") { winDesktop(); if (ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7

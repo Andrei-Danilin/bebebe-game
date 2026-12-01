@@ -10,10 +10,10 @@ import { LOOK } from "../../look.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { fitButton, rowsAt } from "../buttons.js";
+import { fitButton } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
 import { drawArtFit, fillT } from "../artdraw.js";
-import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows } from "../text.js";
+import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
 import { cpx, hudFont, minPx } from "../layout.js";
 
 // ---------- SPEC-009: вкладки и улучшения в магазине ----------

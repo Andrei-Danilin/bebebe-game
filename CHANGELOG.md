@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Fixed
 
+- Buttons fit their text and stay inside their cards on every screen; the online heroes are centred (SPEC-064).
 - Online: a lost gamepad, an error card, a missed round or a dropped phone can no longer leave a kid stuck, and a short drop at the start keeps his kisses (SPEC-068).
 
 ### Added

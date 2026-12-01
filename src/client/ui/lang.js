@@ -10,7 +10,7 @@ import { setLang } from "../progress.js";
 import { answerLang } from "../save.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
-import { fitButton } from "./buttons.js";
+import { fitButton } from "./btnlayout.js";
 import { rr } from "./draw.js";
 import { drawArtCover } from "./artdraw.js";
 import { menuFrame, phoneFrame } from "./menu.js";

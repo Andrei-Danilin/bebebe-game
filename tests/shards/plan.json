@@ -2,29 +2,29 @@
  "shards": 10,
  "entries": [
   [
-   ["env.spec.js"],
+   ["balance.spec.js"],
    ["errors.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
-   ["modules.spec.js"],
-   ["perf.spec.js"],
-   ["wardrobe.spec.js"]
+   ["invariants.spec.js"],
+   ["names.spec.js"],
+   ["perf.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["audio.spec.js"],
-   ["fixedstep.spec.js"],
-   ["names.spec.js"],
+   ["csp.spec.js"],
+   ["modules.spec.js"],
    ["phone.spec.js"],
    ["saves.spec.js"],
    ["worlds.spec.js"]
   ],
   [
    ["art.spec.js"],
+   ["btnlayout.spec.js"],
    ["noflash.spec.js"],
    ["rain.spec.js"],
    ["story.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
    ["back.spec.js"],
@@ -79,6 +79,7 @@
    ["storyfit.spec.js"]
   ],
   [
+   ["bosses.spec.js"],
    ["entitlement.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -182,14 +183,15 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
+   ["assets.spec.js"],
    ["i18n.spec.js"],
-   ["input-surfaces.spec.js"],
    ["look3d.spec.js"],
+   ["offline.spec.js"],
    ["tip.spec.js"],
    ["tricks.spec.js"]
   ],
   [
+   ["fixedstep.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -197,13 +199,14 @@
    ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["layout-audit.spec.js"],
-   ["offline.spec.js"],
    ["quality.spec.js"],
-   ["tooling.spec.js"],
+   ["sw-hardening.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
    ["economy.spec.js"],
+   ["env.spec.js"],
+   ["input-surfaces.spec.js"],
    ["lifecycle.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored"],
@@ -229,15 +232,11 @@
    ["online.spec.js","SPEC-060: online compatibility on the screens","AC 9: in an installed app (?app=1: the test door of the Capacitor check) the update message says 'Update the game in Google Play' and has no Update now button"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the app's update message screen fits at 667×375 in four languages"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the new texts exist in four languages and say something of their own"],
-   ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"],
-   ["site.spec.js"]
+   ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"]
   ],
   [
    ["audio-offline.spec.js"],
-   ["balance.spec.js"],
-   ["csp.spec.js"],
    ["gameplay.spec.js"],
-   ["invariants.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
    ["menus.spec.js","every price button of Items and Upgrades fits in every language, also with wider fonts (desktop)"],
@@ -272,7 +271,9 @@
    ["menus.spec.js","the map switches worlds"],
    ["menus.spec.js","the shop holds the wardrobe"],
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
-   ["menus.spec.js","win, lose and pause lead to the map, the shop and home"]
+   ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
+   ["site.spec.js"],
+   ["wardrobe.spec.js"]
   ]
  ]
 }

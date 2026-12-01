@@ -296,3 +296,11 @@ export function fitLine(text, size, min, maxW) {
   while (chs.length > 1 && scaledW(text) > maxW) { chs = chs.slice(0, -1); text = chs.join("").trimEnd() + "…"; }
   return { text, sz, w: scaledW(text) };
 }
+// the rows of a noteRows block from the top edge y, centred on cx (+ their rectangle in hudRects); returns the height
+export function rowsAt(id, b, cx, y, color, weight = 800) {
+  const lh = b.sz * 1.2;
+  ctx.font = `${weight} ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  b.rows.forEach((q, i) => fillT(q, cx, y + lh * (i + 0.5)));
+  ui.hudRects.push({ id, x: cx - b.w / 2, y, w: b.w, h: b.rows.length * lh, text: b.rows.join(" "), rows: b.rows.slice(), size: b.sz });
+  return b.rows.length * lh;
+}

@@ -9,7 +9,7 @@ import { worldComplete } from "../../core/progress-rules.js";
 import { mulberry32 } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art, artFade, mapBgArt, worldArt } from "../art.js";
-import { paperPanel } from "./paper.js";
+import { drawCard } from "./paper.js";
 import { cardLevel, chooseStop, goBack, mapSelN, nextStop, openStory, openTip, playCard, tapWorldTab } from "../flow.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { worldOpenNow } from "../entitlement.js";
@@ -17,16 +17,16 @@ import { ctx, OUT, PHONE, UH, UW, VIEW } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { coinPlate } from "./character/wardrobe.js";
-import { fitButton, iconOnlyButton, rowsAt } from "./buttons.js";
-import { addButton, drawStarArt, fillStroke, regButton, rr } from "./draw.js";
+import { fitButton, iconOnlyButton } from "./btnlayout.js";
+import { drawStarArt, fillStroke, regButton, rr } from "./draw.js";
 import { drawArtFit, noteArt } from "./artdraw.js";
 import { drawPill, homePill } from "./home.js";
 import { paintStop, stopArea, stopReach } from "./stop.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
-import { fitLine, fz, label, noteRows, noteText, plainText, scaledW } from "./text.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { fitLine, fz, label, noteRows, noteText, plainText, rowsAt, scaledW } from "./text.js";
+import { cardInset, cpx, hudFont, minPx } from "./layout.js";
 import { G } from "../../core/active.js";
 
 // ---------- SPEC-017: карта уровней — вкладки шести миров, страница мира с 20 остановками на дорожке змейкой ----------
@@ -240,7 +240,7 @@ export function drawMap(t) {
       ctx.globalAlpha = 1;
       if (locked) drawArtFit(gift ? "ui_gift" : "padlock", x + tw / 2 + ic * 0.3, MG.Y0 + MG.tabH * 0.66, ic * 0.5);
       regButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], () => tapWorldTab(wd), "maptab:" + wd, ic);
-    } else addButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), PHONE ? fz(24, "main") : 30).id = "maptab:" + wd;
+    } else fitButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), PHONE ? fz(24, "main") : 30).id = "maptab:" + wd;
     if (sel) { rr(x - 3 * k, MG.Y0 - 3 * k, tw + 6 * k, MG.tabH + 6 * k, 20 * k); ctx.lineWidth = A.ringW * k; ctx.strokeStyle = A.ring; ctx.stroke(); }
     tabs.push({ world: wd, locked, reason: o.reason, selected: sel, x, y: MG.Y0, w: tw, h: MG.tabH });
   });
@@ -267,7 +267,7 @@ export function drawMap(t) {
 export function drawLevelCard() {
   if (ui.tip) { drawTipCard(); return; }   // SPEC-042: the "New here!" card stands in its place
   const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, k = PHONE ? cpx(1) : 1, B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : 44, g = PHONE ? cpx(LOOK.PHONE_BTN_GAP) : 10;
-  const n = cardLevel, minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12, pad = A.cardPad * k;
+  const n = cardLevel, minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12, pad = cardInset();
   const cw = Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), BH = PHONE ? B + 6 * k : A.cardBtn, sr = A.cardStar * k;
   const title = `${L().worlds[G.world]} · ${L().level} ${n}`, type = L().types[levelType(G.world, n)];
   // SPEC-022: строка босса — только у мира с боссом (у бонусных миров босса нет — обычная строка типа)
@@ -280,7 +280,7 @@ export function drawLevelCard() {
   const textH = f2.sz * 1.2 + g + lineH + g + 2 * sr, bodyH = Math.max(ph + 2 * PV.frame, textH);
   const ch = pad + B + g + bodyH + g + BH + pad, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2);
   ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
-  if (!paperPanel(x, y, cw, ch, A.cardR * k)) { rr(x, y, cw, ch, A.cardR * k); fillStroke(M.card, M.cardLine); }   // SPEC-020: бумага тетради
+  drawCard(x, y, cw, ch, A.cardR * k);   // SPEC-020: бумага тетради
   ui.cardRect = { x, y, w: cw, h: ch };
   fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, goBack, PHONE ? cpx(18) : 20, minMain).id = "card:close";
   label(f1.text, x + pad, y + pad + B / 2, f1.sz, M.title, "left");

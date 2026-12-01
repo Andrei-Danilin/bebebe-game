@@ -13,8 +13,8 @@ import { botOutfit, buyArmed, buyLook, cycleBig, cycleOutfit, lockedItems, locke
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { ui } from "../../state.js";
 import { skinCx, skinPanels } from "../../three/previews.js";
-import { iconOnlyButton } from "../buttons.js";
-import { addButton, circle, drawCoin, fillStroke, rr } from "../draw.js";
+import { btnMin, btnPad, fitButton, iconOnlyButton } from "../btnlayout.js";
+import { circle, drawCoin, fillStroke, rr } from "../draw.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
 import { fitLine, fitText, fz, label, noteRows, noteText, pLabel, plainText, priceLabel, pText, pWrap } from "../text.js";
 import { cpx, phoneSkinCols } from "../layout.js";
@@ -60,10 +60,8 @@ function previewNote(key, box, text, color) {
 // на месте подписи с именем, пока в колонке примерено некупленное: «🔒 Купить за N» (второе нажатие — «✔ …», красная)
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
-  const min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 10;
-  const pad = PHONE ? cpx(14) : 16, f = fitLine(priceLabel(total, r.w - pad, min, armed ? "✔ " : "🔒 "), PHONE ? cpx(18) : 18, min, r.w - pad);   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  const b = addButton(r.x, r.y, r.w, r.h, f.text, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), f.sz);
-  b.id = "buy-look:" + key; b.textW = f.w;
+  const min = btnMin(), text = priceLabel(total, r.w - 2 * btnPad(), min, armed ? "✔ " : "🔒 ");   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
+  fitButton(r.x, r.y, r.w, r.h, text, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), PHONE ? cpx(18) : 18, min).id = "buy-look:" + key;
   if (poor) previewNote(key, note, L().notEnough, "#fecaca");
   else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
 }
@@ -71,8 +69,8 @@ function lookBuy(key, r, note) {
 const LOOK_TITLES = () => ({ p1: [L().player1, P_COLORS[0]], p2: [L().player2, P_COLORS[1]], big: [L().big, LOOK.MENU_LOOK.bigInk] });
 // стрелки ◀ ▶ строки наряда: id «cycle:<колонка>:<слот>:±1»
 function cycleButtons(key, sl, act, x, y, w, h, size, rightX) {
-  addButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), size).id = `cycle:${key}:${sl}:-1`;
-  addButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), size).id = `cycle:${key}:${sl}:1`;
+  fitButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), size, size).id = `cycle:${key}:${sl}:-1`;
+  fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), size, size).id = `cycle:${key}:${sl}:1`;
 }
 const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)]]
   : ["hair", "hat", "jacket", "pants"].map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);

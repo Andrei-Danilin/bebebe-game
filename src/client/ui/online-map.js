@@ -10,11 +10,10 @@ import * as lobby from "../online/lobby.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
-import { rowsAt } from "./buttons.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { cpx, minPx } from "./layout.js";
 import { paintStop, emojiAt } from "./stop.js";
-import { noteRows, noteText } from "./text.js";
+import { noteRows, noteText, rowsAt } from "./text.js";
 import { textW } from "./measure.js";
 
 const O = () => LOOK.ONLINE_UI, K = () => LOOK.ONLINE_UI.map, A = () => LOOK.MENU_LOOK.map, M = () => LOOK.MENU_LOOK;

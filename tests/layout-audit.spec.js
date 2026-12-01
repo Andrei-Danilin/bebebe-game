@@ -20,7 +20,7 @@ const VARIANTS = [
 // runs in the page: the screens of `list` in every language (`current`: only the screen on the canvas now, as it was reached by the test, under that name) → { fails, buttons, cases }
 function auditAll([langs, current]) {
   const b = window.__bb, ui = b.uiSize, s = ui.scale, phone = b.phone, out = { fails: [], buttons: 0, cases: 0 };
-  const BTN = b.CFG.BTN, CARD = b.CFG.CARD, k = phone ? 1 / s : 1, floor = phone ? b.CFG.PHONE_TEXT.main / s : BTN.minDesk, pad = BTN.padX * k * 0.8, inset = (CARD.border + CARD.pad) * k, tol = 0.5;
+  const BTN = b.CFG.BTN, CARD = b.CFG.CARD, k = phone ? 1 / s : 1, floor = phone ? b.CFG.PHONE_TEXT.main / s : BTN.minDesk, pad = BTN.padX * k * 0.8, inset = (CARD.border + (phone ? CARD.phonePad : CARD.pad)) * k, tol = 0.5;
   const HUD_IDS = new Set(["", "toggleFullscreen"]);   // (the fullscreen / pause icons of the HUD under an overlay are not the card's buttons)
   const cv = document.createElement("canvas").getContext("2d");
   const textW = (text, size) => { cv.font = `900 ${size}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`; return cv.measureText(text).width; };
@@ -194,11 +194,12 @@ for (const [where, view, query] of [["phone", { viewport: { width: 667, height: 
         for (let i = 0; i < 5; i++) {
           const pic = b.hudRects.find(h => h.id === "online:slotpic:" + i), name = b.hudRects.find(h => h.id === "online:slot:" + i);
           const x0 = Math.round(pic.x * k), y0 = Math.round(pic.y * k), w = Math.round(pic.w * k), h = Math.round(pic.h * k), px = g.getImageData(x0, y0, w, h).data;
-          const bg = [px[0], px[1], px[2]];   // the card's own colour: the picture area's corner is empty
+          const o0 = (h - 1) * w * 4, bg = [px[o0], px[o0 + 1], px[o0 + 2]];   // the card's own colour: the bottom corner of the picture area is empty (its top corner can be the card's line; the ruled paper shows through the card a little: only strong ink counts)
           let minX = w, minY = h, maxX = -1, maxY = -1;
-          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const xa = Math.max(0, Math.floor((pic.fig.x - pic.x) * k) - 2), xb = Math.min(w, Math.ceil((pic.fig.x + pic.fig.w - pic.x) * k) + 2);   // (the box's columns: the corners of the area can be the card's line)
+          for (let y = 0; y < h; y++) for (let x = xa; x < xb; x++) {
             const o = (y * w + x) * 4;
-            if (Math.abs(px[o] - bg[0]) + Math.abs(px[o + 1] - bg[1]) + Math.abs(px[o + 2] - bg[2]) > 60) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+            if (Math.abs(px[o] - bg[0]) + Math.abs(px[o + 1] - bg[1]) + Math.abs(px[o + 2] - bg[2]) > 200) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
           }
           out.push({ i, hero: pic.hero, pic: { x: pic.x, y: pic.y, w: pic.w, h: pic.h }, fig: pic.fig, name: { y: name.y }, ink: maxX < 0 ? null : { x: pic.x + minX / k, y: pic.y + minY / k, w: (maxX - minX + 1) / k, h: (maxY - minY + 1) / k } });
         }
@@ -212,10 +213,10 @@ for (const [where, view, query] of [["phone", { viewport: { width: 667, height: 
         if (dx > 2) problems.push(`slot ${q.i}: the hero is ${dx.toFixed(1)} px off the centre of the picture area`);
         if (fx > 1 || fy > 1) problems.push(`slot ${q.i}: the drawn box is off the centre by ${fx.toFixed(1)}, ${fy.toFixed(1)}`);
         const e = 1.5;   // UI px of margin for the picture's soft edge
-        if (q.ink.x < q.fig.x - e || q.ink.y < q.fig.y - e || q.ink.x + q.ink.w > q.fig.x + q.fig.w + e || q.ink.y + q.ink.h > q.fig.y + q.fig.h + e) problems.push(`slot ${q.i}: the hero leaves the box it is drawn in`);
+        if (q.ink.x < q.fig.x - e || q.ink.y < q.fig.y - e || q.ink.x + q.ink.w > q.fig.x + q.fig.w + e || q.ink.y + q.ink.h > q.fig.y + q.fig.h + e) problems.push(`slot ${q.i}: the hero leaves the box it is drawn in (ink ${JSON.stringify(q.ink)}, box ${JSON.stringify(q.fig)})`);
         const dy = Math.abs(q.ink.y + q.ink.h / 2 - (q.fig.y + q.fig.h / 2));
-        if (dy > q.fig.h * 0.06) problems.push(`slot ${q.i}: the hero is ${dy.toFixed(1)} px off the vertical centre of his box`);
-        if (q.ink.y < q.fig.y + 1 || q.ink.x < q.fig.x + 1 || q.ink.x + q.ink.w > q.fig.x + q.fig.w - 1) problems.push(`slot ${q.i}: the hero is cut by the edge of his picture`);
+        if (dy > q.fig.h * 0.06) problems.push(`slot ${q.i}: the hero is ${dy.toFixed(1)} px off the vertical centre of his box (ink ${q.ink.y.toFixed(1)}–${(q.ink.y + q.ink.h).toFixed(1)}, box ${q.fig.y.toFixed(1)}–${(q.fig.y + q.fig.h).toFixed(1)})`);
+        if (q.ink.y < q.fig.y + 1 || q.ink.x < q.fig.x + 1 || q.ink.x + q.ink.w > q.fig.x + q.fig.w - 1) problems.push(`slot ${q.i}: the hero is cut by the edge of his picture (ink ${JSON.stringify(q.ink)}, box ${JSON.stringify(q.fig)})`);
         if (q.fig.y + q.fig.h > q.name.y) problems.push(`slot ${q.i}: the drawn box reaches the name band`);
       }
       if (process.env.HERO_SHOT) await page.screenshot({ path: `${process.env.HERO_SHOT}/hero-${where}-${ratio}.png` });

@@ -9,13 +9,13 @@ import { closeTip, okTip } from "../flow.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
-import { fitButton, rowsAt } from "./buttons.js";
+import { fitButton } from "./btnlayout.js";
 import { drawArtCover, drawArtFit } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
 import { drawLevelPreview } from "./level-preview.js";
-import { paperPanel } from "./paper.js";
-import { cpx, minPx } from "./layout.js";
-import { fitLine, label, noteRows, noteText } from "./text.js";
+import { drawCard } from "./paper.js";
+import { cardInset, cpx, minPx } from "./layout.js";
+import { fitLine, label, noteRows, noteText, rowsAt } from "./text.js";
 
 // the picture: the world's panel of the tip sheet (cover-fitted into the frame) or, without the art, the level preview with the trick's icon
 function drawTipPicture(world, x, y, w, h) {
@@ -32,7 +32,7 @@ function drawTipPicture(world, x, y, w, h) {
 }
 export function drawTipCard() {
   const M = LOOK.MENU_LOOK, A = M.map, TL = LOOK.TIP_LOOK, k = PHONE ? cpx(1) : 1, B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : 44, g = PHONE ? cpx(LOOK.PHONE_BTN_GAP) : 10;
-  const world = ui.tip, trick = CFG.WORLD_TRICK[world], minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12, pad = A.cardPad * k;
+  const world = ui.tip, trick = CFG.WORLD_TRICK[world], minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12, pad = cardInset();
   const cw = Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), BH = PHONE ? B + 6 * k : A.cardBtn;
   const title = L().newIn(world), f1 = fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - 3 * pad - B);
   // the picture takes its share of the width but never more height than the screen leaves; the two lines share the rest of the column
@@ -45,7 +45,7 @@ export function drawTipCard() {
   const bodyH = Math.min(bodyMax, Math.max(ph + 2 * TL.frame, used));
   const ch = pad + B + g + bodyH + g + BH + pad, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2);
   ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
-  if (!paperPanel(x, y, cw, ch, A.cardR * k)) { rr(x, y, cw, ch, A.cardR * k); fillStroke(M.card, M.cardLine); }
+  drawCard(x, y, cw, ch, A.cardR * k);
   ui.cardRect = { x, y, w: cw, h: ch };
   fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, closeTip, PHONE ? cpx(18) : 20, minMain).id = "tip:close";
   label(f1.text, x + pad, y + pad + B / 2, f1.sz, M.title, "left");
