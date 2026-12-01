@@ -52,10 +52,11 @@ import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
-import { isNative, webViewTooOld } from "./native.js";
+import { armSplashGuard, hideSplash, isNative, webViewTooOld } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
+  armSplashGuard(LOOK.SPLASH_MAX_S);           // SPEC-054 AC 9: the app's splash goes at __bbReady, or here after SPLASH_MAX_S whatever happens
   setPorts({ redress, queueSave, progressReplaced, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
   initErrors();
@@ -113,6 +114,7 @@ async function boot() {
   // SPEC-049: a first-launch tutorial that was left before its end is offered once more: a small card on the home screen, after the language screen
   resumeDue = !tutorialDue && resumeSaved() && window.__bbNoTutorial !== true;
   window.__bbReady = true;
+  hideSplash();                               // SPEC-054 AC 9
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();

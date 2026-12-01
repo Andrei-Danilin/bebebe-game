@@ -102,3 +102,35 @@ test("AC 8: Chrome 94 (the floor) starts in the app; Chrome 93 on the web is not
   await web.addInitScript(fakeUa, UA(93));
   expect(await openGame(web)).toEqual([]);
 });
+
+// ---------- AC 9: the native splash is hidden once, when the game is ready or the start failed ----------
+function fakeSplash() {
+  window.__splash = { hides: 0, readyAtHide: [] };
+  window.Capacitor = window.Capacitor || { isNativePlatform: () => true, getPlatform: () => "android", Plugins: {} };
+  window.Capacitor.Plugins.SplashScreen = { hide: () => { window.__splash.hides++; window.__splash.readyAtHide.push(window.__bbReady === true); return Promise.resolve(); } };
+}
+const splash = page => page.evaluate(() => window.__splash);
+
+test("AC 9: the splash is hidden once, when the game is ready (not before)", async ({ page }) => {
+  await page.addInitScript(fakeApp);
+  await page.addInitScript(fakeSplash);
+  await openGame(page);
+  expect(await splash(page), "once, and __bbReady was already true").toEqual({ hides: 1, readyAtHide: [true] });
+});
+
+test("AC 9: a start that cannot go on (a WebView below Chrome 94) hides the splash too, so the 'can't show the 3D game' screen is seen", async ({ page }) => {
+  await page.addInitScript(fakeApp);
+  await page.addInitScript(fakeSplash);
+  await openRaw(page, fakeUa, UA(93));
+  await expect.poll(() => page.evaluate(() => (document.getElementById("loading") || {}).innerText), { timeout: 5000 }).toContain("This device can't show the 3D game");
+  expect(await splash(page)).toEqual({ hides: 1, readyAtHide: [false] });
+});
+
+test("AC 9: a game file that does not load (no module ran at all) hides the splash: the failure card is shown", async ({ page }) => {
+  await page.addInitScript(fakeApp);
+  await page.addInitScript(fakeSplash);
+  await page.route(u => u.pathname === "/src/client/look.js", route => route.abort());
+  await page.goto(HTTP_BASE + "index.html", { waitUntil: "commit" });
+  await expect.poll(() => page.evaluate(() => !!document.getElementById("start-failed")), { timeout: 5000 }).toBe(true);
+  expect(await splash(page)).toEqual({ hides: 1, readyAtHide: [false] });
+});

@@ -22,3 +22,16 @@ export function webViewTooOld(min) {
   const major = /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1];
   return isNative() && major !== undefined && Number(major) < min;
 }
+
+// SPEC-054 AC 9: the native splash (the paper colour and the picture) stays up until the page hides it (capacitor.config.json: launchAutoHide false). main.js hides it when the game is ready,
+// index.html's start-failure card when the start failed, and the guard below after `seconds` whatever happens, so a hung start never leaves the kid on it. Once only; a no-op on the web.
+const splash = { timer: 0, done: false };
+export function hideSplash() {
+  clearTimeout(splash.timer);
+  if (splash.done) return;
+  splash.done = true;
+  try { Promise.resolve(nativePlugin("SplashScreen")?.hide()).catch(() => { /* no splash to hide */ }); } catch (e) { /* no bridge: the splash goes by itself when the app is killed */ }
+}
+export function armSplashGuard(seconds) {
+  if (isNative()) splash.timer = setTimeout(hideSplash, seconds * 1000);
+}

@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-WSPR7pQYN1vfRG8vXcnz2L8/hKeKAVzBmFHJ02FEH4Y=' 'sha256-yD4dd4e5vR6RVKFeizFn4L/siVBchDgu19RK7g52FdE='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bEgnuR5uV2WOHft6DNYViWrwrssSi9oLELGJGqeS+O8=' 'sha256-OrZTst26I0hFP/xVkTAb7PuIjc8TPWCnviEcFIopVEA='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="7eabf04ee7">
+<meta name="src-hash" content="51b9458ea2">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -80,7 +80,7 @@
     B.fail = kind => {
       const el = document.getElementById("loading");
       if (window.__bbReady || B.failed || !el || !TEXT[kind] || location.protocol === "file:") return;   // file:: its own notice
-      B.failed = kind; el.className = ""; el.textContent = "";
+      B.failed = kind; el.className = ""; el.textContent = ""; try { window.Capacitor.Plugins.SplashScreen.hide(); } catch (e) { /* SPEC-054 AC 9: the app's splash covers this card, also when no module ran; the web has none */ }
       add(el, "div", "start-failed", TEXT[kind]);
       if (kind === "startFailed") add(el, "button", "try-again", tryAgain).onclick = () => location.reload();
     };
@@ -124,11 +124,11 @@
   "./src/client/fx.js": "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js": "./src/client/input.js?v=2a1d59b73d",
   "./src/client/lifecycle.js": "./src/client/lifecycle.js?v=fddbff0bcf",
-  "./src/client/look.js": "./src/client/look.js?v=ea7e56e181",
-  "./src/client/main.js": "./src/client/main.js?v=3e32abfddb",
+  "./src/client/look.js": "./src/client/look.js?v=62fa612458",
+  "./src/client/main.js": "./src/client/main.js?v=238553428c",
   "./src/client/move.js": "./src/client/move.js?v=9883f97726",
   "./src/client/names.js": "./src/client/names.js?v=600f088d5b",
-  "./src/client/native.js": "./src/client/native.js?v=c6d09b1a70",
+  "./src/client/native.js": "./src/client/native.js?v=d9f15f956b",
   "./src/client/online/delay.js": "./src/client/online/delay.js?v=19ea2f9b98",
   "./src/client/online/interp.js": "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js": "./src/client/online/lobby.js?v=2d352fb404",
@@ -260,6 +260,6 @@
   "./src/story.js": "./src/story.js?v=12dba020cc"
 } }
 </script>
-<script type="module" src="./src/client/main.js?v=3e32abfddb"></script>
+<script type="module" src="./src/client/main.js?v=238553428c"></script>
 </body>
 </html>

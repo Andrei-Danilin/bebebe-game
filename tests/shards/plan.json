@@ -13,22 +13,21 @@
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
    ["modules.spec.js"],
-   ["native-phone.spec.js"],
-   ["perf.spec.js"]
+   ["perf.spec.js"],
+   ["site.spec.js"]
   ],
   [
    ["audio.spec.js"],
-   ["balance.spec.js"],
+   ["input-surfaces.spec.js"],
+   ["names.spec.js"],
    ["phone.spec.js"],
    ["saves.spec.js"],
-   ["site.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["csp.spec.js"],
-   ["input-surfaces.spec.js"],
    ["music.spec.js"],
    ["noflash.spec.js"],
+   ["offline.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -70,7 +69,8 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["smoke.spec.js"]
+   ["smoke.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["art.spec.js"],
@@ -137,9 +137,8 @@
    ["story.spec.js"]
   ],
   [
+   ["csp.spec.js"],
    ["move.spec.js"],
-   ["names.spec.js"],
-   ["offline.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad A on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","pad B on the card leaves"],
@@ -188,19 +187,22 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
+   ["sw-hardening.spec.js"],
    ["switches.spec.js"],
    ["tip.spec.js"]
   ],
   [
-   ["entitlement.spec.js"],
    ["env.spec.js"],
    ["i18n.spec.js"],
    ["lifecycle.spec.js"],
    ["look3d.spec.js"],
+   ["native-phone.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
+   ["balance.spec.js"],
    ["economy.spec.js"],
+   ["entitlement.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","an unknown code on the real server: 'no room with this code', Back to menu"],
@@ -226,8 +228,6 @@
    ["online.spec.js","SPEC-060: online compatibility on the screens","the app's update message screen fits at 667×375 in four languages"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the new texts exist in four languages and say something of their own"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"],
-   ["sw-hardening.spec.js"],
-   ["tooling.spec.js"],
    ["tricks.spec.js"]
   ],
   [

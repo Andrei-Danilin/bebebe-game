@@ -27,10 +27,10 @@ const CACHE_PREFIX = "bebebe-";          // all Pages projects of the account sh
 const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cached copy wins over a slow network
 // SPEC-011: written by npm run precache (scripts/precache.js) — do not edit by hand
 // precache:start
-const SW_BUILD = 17;
-const SW_STRATEGY = "0db8c79075";
-const SW_VERSION = "bebebe-1.0.1-dev-b17";
-const SRC_HASH = "7eabf04ee7";
+const SW_BUILD = 18;
+const SW_STRATEGY = "9486860dbb";
+const SW_VERSION = "bebebe-1.0.1-dev-b18";
+const SRC_HASH = "51b9458ea2";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -42,9 +42,9 @@ const PRECACHE_SRC = [
   "./src/client/back.js?v=0e0a8307de", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=19c79870a3",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=2a59b7e391",
   "./src/client/errors.js?v=01febbf41e", "./src/client/flow.js?v=c07af5041c", "./src/client/fx.js?v=1cffc1c5d5",
-  "./src/client/input.js?v=2a1d59b73d", "./src/client/lifecycle.js?v=fddbff0bcf", "./src/client/look.js?v=ea7e56e181",
-  "./src/client/main.js?v=3e32abfddb", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
-  "./src/client/native.js?v=c6d09b1a70", "./src/client/online/delay.js?v=19ea2f9b98",
+  "./src/client/input.js?v=2a1d59b73d", "./src/client/lifecycle.js?v=fddbff0bcf", "./src/client/look.js?v=62fa612458",
+  "./src/client/main.js?v=238553428c", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
+  "./src/client/native.js?v=d9f15f956b", "./src/client/online/delay.js?v=19ea2f9b98",
   "./src/client/online/interp.js?v=5bb99bf564", "./src/client/online/lobby.js?v=2d352fb404",
   "./src/client/online/net.js?v=4897029dc7", "./src/client/online/netstats.js?v=6c44a021cb",
   "./src/client/online/play.js?v=ff467900aa", "./src/client/online/predict.js?v=0be009ccbe",
