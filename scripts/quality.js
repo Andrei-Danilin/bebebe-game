@@ -4,124 +4,129 @@
 //   3. copied code (jscpd): the percentage of duplicated lines per folder.
 // Today's numbers are the baseline: new code meets the limits, an old hot spot may not get worse, and when something gets better the baseline is lowered in
 // the same commit (so it never creeps back). `npm run lint` does not fail on these rules; this does.
-//   node scripts/quality.js                  measure and compare; exit 1 when a rule above is broken (what to do is in the message)
+//   node scripts/quality.js                  measure and compare; exit 1 when a rule above is broken (what to do is in the message). It also checks that the branch's
+//                                            baseline does not hold more than origin/master's (see `guard`: a baseline that only grows is no ratchet)
 //   node scripts/quality.js --update         only LOWER the baseline: smaller values, removed entries; never adds anything
 //   node scripts/quality.js --changed        the same, but only the files changed against master (what the reviewers read; short)
-//   node scripts/quality.js --init [--force] write the baseline from the present state (the first one, or a deliberate re-baseline)
+//   node scripts/quality.js --init [--force] write the baseline from the present state (the first one, or a deliberate re-baseline: `[rebaseline]` in a commit message)
 //   node scripts/quality.js --top [N]        the N (5) worst functions of the baseline by cognitive complexity — no tool runs (the quarterly review's hot spots)
-// The comparison is pure (compare, update, init: no file, no tool) and tested with fake tool output in tests/core/quality-gates.test.mjs; the tools run behind
+// The comparison is pure (compare, update, init, guard: no file, no tool) and tested with fake tool output in tests/core/quality-gates.test.mjs; the tools run behind
 // `runners` ({ eslint, knip, jscpd }), so a test passes fakes. Nothing here is required at the top that needs `npm ci`.
 const fs = require("fs");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
-const rules = require("./quality-rules.js");
+const { RULES, RULE_IDS, messageValue } = require("./quality-rules.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const BASELINE_FILE = path.join(ROOT, "quality", "baseline.json");
 const FOLDERS = ["src", "online/src", "scripts", "tests"];   // jscpd's scope (AC 3) and the duplication table
-const LINT_TARGETS = ["src", "online/src", "tests"];        // ESLint's scope (AC 1)
+const SKIP_DIRS = ["node_modules", "vendor", "fixtures"], SKIP_FILES = ["src/core/build.js", "src/client/art-names.js"];   // neither jscpd nor the line counts see them (AC 3)
+const JSCPD = { minTokens: 40, minLines: 5, ignore: [...SKIP_DIRS.map(d => `**/${d}/**`), ...SKIP_FILES.map(f => `**/${f}`)] };
 const DUP_TOLERANCE = 0.1;                                   // a folder's duplication may rise by this many percentage points (AC 4)
-const JSCPD = { minTokens: 40, minLines: 5, ignore: ["**/node_modules/**", "**/vendor/**", "**/fixtures/**", "**/src/core/build.js", "**/src/client/art-names.js"] };
-const MAX_LINES = 30;                                        // a report never prints more problem lines than this
+const MAX_LINES = 30;                                        // a report, a summary and a --changed list never print more lines than this
 const UPDATE = "npm run quality -- --update";
+const REBASELINE = "[rebaseline]";                           // in a commit message of the branch: the baseline may grow on purpose (after a big refactor or a new tool version)
+const DEFAULT_REASON = "accepted at the first baseline (SPEC-065): remove it, or write here why it stays";
 
-// What to do per rule: the end of the message of a new or a worse function.
-const HINTS = {
-  complexity: "split the function, return early, use a table instead of a chain of ifs",
-  "sonarjs/cognitive-complexity": "split the function, return early, flatten the nesting",
-  "max-depth": "flatten the nesting with early returns or a helper",
-  "max-lines-per-function": "split it into smaller functions that each do one thing",
-  "max-params": "pass one options object",
-  "max-nested-callbacks": "name the inner callbacks as functions",
-  "no-nested-ternary": "use if/else or a small table",
-  "no-else-return": "drop the else after a return",
-  "no-lonely-if": "write `else if` instead of an if alone in an else",
-  "no-useless-return": "drop the return that ends the function",
-  "sonarjs/no-identical-functions": "use the other function instead of a second copy",
-  "sonarjs/no-collapsible-if": "merge the two ifs with &&",
-  "sonarjs/no-redundant-jump": "drop the jump (continue/return) that ends the block",
-  "sonarjs/prefer-single-boolean-return": "return the condition itself",
-  "sonarjs/no-small-switch": "use an if (a switch with less than three cases)",
-  "sonarjs/no-all-duplicated-branches": "the branches are the same: drop the condition",
-  "sonarjs/no-identical-conditions": "the same condition twice: one of them is wrong or useless"
-};
-
-const sortObject = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+const sortObject = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : Number(a > b))));
+const mapValues = (o, f) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)]));
+const sortRules = rules => sortObject(mapValues(rules, byFile => sortObject(mapValues(byFile, sortObject))));
 const knipKey = f => `${f.category}|${f.file}|${f.name}`;
 const round2 = n => Math.round(n * 100) / 100;
-const dupPct = (dup, lines) => (lines ? round2((dup / lines) * 100) : 0);
+const byKnipKey = (a, b) => (knipKey(a) < knipKey(b) ? -1 : 1);
 
-// ---------------------------------------------------------------- pure: from tool output to findings
+// ---------------------------------------------------------------- pure: the shape of the findings
 
-/**
- * ESLint findings [{ rule, file, fn, value }] → { rule: { file: { fn: value } } }. A numbered rule keeps the worst value of the function, a counting rule adds up.
- * `counting(rule)` says which kind a rule is.
- */
-function groupRules(entries, counting = rule => !(rule in rules.NUMBERED)) {
+/** { rule: { file: { fn: value } } } as rows [{ rule, file, fn, value }] (the inverse of groupRules) */
+const flatten = rules => Object.entries(rules).flatMap(([rule, byFile]) => Object.entries(byFile).flatMap(([file, fns]) => Object.entries(fns).map(([fn, value]) => ({ rule, file, fn, value }))));
+const valueAt = (rules, rule, file, fn) => rules[rule]?.[file]?.[fn];
+const setAt = (rules, rule, file, fn, value) => { ((rules[rule] ||= {})[file] ||= {})[fn] = value; };
+
+/** ESLint findings [{ rule, file, fn, value }] → { rule: { file: { fn: value } } }. A numbered rule keeps the worst value of the function, a counting rule adds up. */
+function groupRules(entries) {
   const out = {};
   for (const { rule, file, fn, value } of entries) {
-    const byFile = (out[rule] ||= {}), byFn = (byFile[file] ||= {});
-    byFn[fn] = counting(rule) ? (byFn[fn] || 0) + value : Math.max(byFn[fn] || 0, value);
+    const was = valueAt(out, rule, file, fn) || 0;
+    setAt(out, rule, file, fn, RULES[rule].re ? Math.max(was, value) : was + value);
   }
   return out;
 }
 
-/** jscpd clones [{ a: { file, start, end }, b: { … } }] and the line count per scanned file → { folder: percent } and { file: duplicated lines } (a line counted once) */
+/** jscpd clones [{ a: { file, start, end }, b: { … } }] and the line count per scanned file → { folders: { folder: percent }, files: { file: duplicated lines } } (a line counted once) */
 function duplication(clones, lineCounts, folders = FOLDERS) {
   const ranges = {};
   for (const c of clones) for (const s of [c.a, c.b]) (ranges[s.file] ||= []).push([s.start, s.end]);
-  const files = {};
-  for (const [file, rs] of Object.entries(ranges)) {
-    const lines = new Set();
-    for (const [a, b] of rs) for (let l = a; l <= b; l++) lines.add(l);
-    files[file] = lines.size;
-  }
-  const folder = {};
-  for (const f of folders) {
-    let total = 0, dup = 0;
-    for (const [file, n] of Object.entries(lineCounts)) if (file.startsWith(`${f}/`)) { total += n; dup += files[file] || 0; }
-    folder[f] = { pct: dupPct(dup, total), lines: total, dup };
-  }
-  return { folders: Object.fromEntries(Object.entries(folder).map(([k, v]) => [k, v.pct])), files };
+  const files = mapValues(ranges, rs => new Set(rs.flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i))).size);
+  const percent = folder => {
+    const mine = Object.entries(lineCounts).filter(([file]) => file.startsWith(`${folder}/`));
+    const total = mine.reduce((s, [, n]) => s + n, 0), dup = mine.reduce((s, [file]) => s + (files[file] || 0), 0);
+    return total ? round2((dup / total) * 100) : 0;
+  };
+  return { folders: Object.fromEntries(folders.map(f => [f, percent(f)])), files };
 }
 
-// ---------------------------------------------------------------- pure: compare, update, init
+// ---------------------------------------------------------------- pure: functions of one name
 
-/** where a baseline rule entry has the same function in another file, for the "you moved it" hint */
-function movedFrom(baseline, current, rule, file, fn) {
-  for (const [f, fns] of Object.entries((baseline.rules || {})[rule] || {})) if (f !== file && fn in fns && !((current.rules[rule] || {})[f] || {})[fn]) return f;
-  return null;
+// The same function name twice in a file is `name`, `name #2`, … in source order (scripts/quality-names.js). Moving code or adding one before it would swap the numbers,
+// so the baseline compares such a family of siblings as a multiset: its values, biggest first. A family that grew (another function over the limit) is new; a value that rose is worse.
+const baseOf = fn => /^(.*) #\d+$/.exec(fn)?.[1] ?? fn;
+const familyKey = f => [f.rule, f.file, f.base].join("\0");
+
+/** { rule: { file: { fn: value } } } → Map(key → { rule, file, base, items: [{ fn, value }] biggest first }) */
+function families(rules) {
+  const out = new Map();
+  for (const { rule, file, fn, value } of flatten(rules)) {
+    const base = baseOf(fn), key = familyKey({ rule, file, base });
+    if (!out.has(key)) out.set(key, { rule, file, base, items: [] });
+    out.get(key).items.push({ fn, value });
+  }
+  for (const f of out.values()) f.items.sort((a, b) => b.value - a.value || (a.fn < b.fn ? -1 : 1));
+  return out;
 }
+
+// ---------------------------------------------------------------- pure: compare
 
 // one problem is { kind: "new" | "worse" | "stale", tool: "rule" | "knip" | "dup", rule, file, name, was, now, message }
-function ruleProblem(baseline, current, rule, file, fn, limit) {
-  const w = (((baseline.rules || {})[rule] || {})[file] || {})[fn], n = (((current.rules || {})[rule] || {})[file] || {})[fn];
-  const base = { tool: "rule", rule, file, name: fn }, hint = HINTS[rule] || "make it simpler";
-  if (n !== undefined && w === undefined) {
-    const from = movedFrom(baseline, current, rule, file, fn);
-    const moved = from ? ` The baseline has a function of this name in ${from}: if you moved it, move its entry in quality/baseline.json by hand.` : "";
-    return { ...base, kind: "new", now: n, message: `${rule}: ${file} › ${fn} is ${n} (limit ${limit}) and not in the baseline. New code meets the limit: ${hint}.${moved}` };
-  }
-  if (n !== undefined && n > w) return { ...base, kind: "worse", was: w, now: n, message: `${rule}: ${file} › ${fn} got worse, ${w} → ${n} (limit ${limit}). Bring it back to ${w} or lower: ${hint}.` };
-  if (w !== undefined && (n === undefined || n < w)) {
-    const state = n === undefined ? "no longer over the limit or gone" : `better, ${w} → ${n}`;
-    return { ...base, kind: "stale", was: w, now: n ?? null, message: `${rule}: ${file} › ${fn} is ${state}. Lower the baseline: ${UPDATE}, then commit quality/baseline.json.` };
-  }
+// `w` and `n` are the baseline's and the measured { fn, value } of the same place in a family (undefined when there is none)
+function ruleProblem(rule, file, w, n) {
+  const { limit, hint } = RULES[rule], name = (n || w).fn, base = { tool: "rule", rule, file, name };
+  if (!w) return { ...base, kind: "new", now: n.value, message: `${rule}: ${file} › ${name} is ${n.value} (limit ${limit}) and not in the baseline. New code meets the limit: ${hint}.` };
+  if (!n) return { ...base, kind: "stale", was: w.value, now: null, message: `${rule}: ${file} › ${name} is no longer over the limit or gone. Lower the baseline: ${UPDATE}, then commit quality/baseline.json.` };
+  if (n.value > w.value) return { ...base, kind: "worse", was: w.value, now: n.value, message: `${rule}: ${file} › ${name} got worse, ${w.value} → ${n.value} (limit ${limit}). Bring it back to ${w.value} or lower: ${hint}.` };
+  if (n.value < w.value) return { ...base, kind: "stale", was: w.value, now: n.value, message: `${rule}: ${file} › ${name} is better, ${w.value} → ${n.value}. Lower the baseline: ${UPDATE}, then commit quality/baseline.json.` };
   return null;
 }
 
-function compareRules(baseline, current, inScope, limitOf) {
-  const out = [], names = (o, k) => Object.keys((o || {})[k] || {});
-  for (const rule of [...new Set([...Object.keys(baseline.rules || {}), ...Object.keys(current.rules || {})])].sort()) {
-    const was = (baseline.rules || {})[rule] || {}, now = (current.rules || {})[rule] || {};
-    for (const file of [...new Set([...Object.keys(was), ...Object.keys(now)])].sort().filter(inScope)) {
-      for (const fn of [...new Set([...names(was, file), ...names(now, file)])].sort()) {
-        const p = ruleProblem(baseline, current, rule, file, fn, limitOf(rule));
-        if (p) out.push(p);
-      }
+/** the file of a baseline function of the same name that is gone from the measured state, for the "you moved it" hint */
+function movedFrom(was, now, p) {
+  const base = baseOf(p.name);
+  for (const f of was.values()) if (f.rule === p.rule && f.base === base && f.file !== p.file && !now.has(familyKey(f))) return f.file;
+  return null;
+}
+
+/** to a new function: where its name is in the baseline (moved to another file, or renamed in this one) — a key of quality/baseline.json is a name, so the entry must follow it */
+function addHints(problems, was, now) {
+  const stale = problems.filter(p => p.kind === "stale"), paired = new Set();
+  for (const p of problems.filter(q => q.kind === "new")) {
+    const from = movedFrom(was, now, p);
+    if (from) p.message += ` The baseline has a function of this name in ${from}: if you moved it, move its entry in quality/baseline.json by hand.`;
+    const twin = stale.find(s => s.rule === p.rule && s.file === p.file && s.was >= p.now && !paired.has(s));
+    if (twin) { paired.add(twin); p.message += ` If you renamed ${twin.name} to ${p.name}, rename its key in quality/baseline.json.`; }
+  }
+  return problems;
+}
+
+function compareRules(baselineRules, currentRules, inScope) {
+  const was = families(baselineRules), now = families(currentRules), out = [];
+  for (const key of [...new Set([...was.keys(), ...now.keys()])].sort()) {
+    const w = was.get(key), n = now.get(key), { rule, file } = w || n;
+    if (!inScope(file)) continue;
+    for (let i = 0; i < Math.max(w?.items.length ?? 0, n?.items.length ?? 0); i++) {
+      const p = ruleProblem(rule, file, w?.items[i], n?.items[i]);
+      if (p) out.push(p);
     }
   }
-  return out;
+  return addHints(out, was, now);
 }
 
 // knip's kinds of finding, in words, and what to do about each
@@ -129,35 +134,31 @@ const KNIP = {
   files: { is: f => `the file ${f.file} is not imported by anything`, fix: "Delete it, or import it" },
   exports: { is: f => `the export "${f.name}" of ${f.file} is imported by nobody`, fix: "Drop the `export` (or the code)" },
   types: { is: f => `the type "${f.name}" of ${f.file} is imported by nobody`, fix: "Drop the `export` (or the type)" },
+  duplicates: { is: f => `${f.file} exports the same thing twice (${f.name})`, fix: "Drop one of the exports" },
   dependencies: { is: f => `the dependency "${f.name}" of ${f.file} is not used`, fix: "Remove it from package.json" },
   devDependencies: { is: f => `the dev dependency "${f.name}" of ${f.file} is not used`, fix: "Remove it from package.json" },
   unlisted: { is: f => `"${f.name}" is imported in ${f.file} but not listed in a package.json`, fix: "List it in package.json" },
   unresolved: { is: f => `the import "${f.name}" in ${f.file} does not resolve`, fix: "Fix the path" },
   binaries: { is: f => `the command "${f.name}" in ${f.file} is not provided by a dependency`, fix: "List its package" }
 };
-const knipText = f => (KNIP[f.category] || { is: x => `${x.category} "${x.name}" in ${x.file}`, fix: "Fix it" });
-const knipNew = f => `knip: ${knipText(f).is(f)}, and it is new. ${knipText(f).fix}. If knip cannot see how it is used (a test through page.evaluate, the import map, window.__bb), add it to knip.jsonc with the reason.`;
+const knipNew = f => `knip: ${KNIP[f.category].is(f)}, and it is new. ${KNIP[f.category].fix}. If knip cannot see how it is used (a test through page.evaluate, the import map, window.__bb), add it to knip.jsonc with the reason.`;
 
-function compareKnip(baseline, current, inScope) {
-  const out = [], was = new Map((baseline.knip || []).map(f => [knipKey(f), f])), now = new Map((current.knip || []).map(f => [knipKey(f), f]));
-  for (const [k, f] of now) {
-    if (was.has(k) || !inScope(f.file)) continue;
-    out.push({ kind: "new", tool: "knip", rule: "knip", file: f.file, name: `${f.category} ${f.name}`, message: knipNew(f) });
-  }
+function compareKnip(baselineKnip, currentKnip, inScope) {
+  const was = new Map(baselineKnip.map(f => [knipKey(f), f])), now = new Map(currentKnip.map(f => [knipKey(f), f])), out = [];
+  const problem = (kind, f, message) => ({ kind, tool: "knip", rule: "knip", file: f.file, name: `${f.category} ${f.name}`, message });
+  for (const [k, f] of now) if (!was.has(k) && inScope(f.file)) out.push(problem("new", f, knipNew(f)));
   for (const [k, f] of was) {
-    if (now.has(k) || !inScope(f.file)) continue;
-    out.push({ kind: "stale", tool: "knip", rule: "knip", file: f.file, name: `${f.category} ${f.name}`, message: `knip: ${f.category} "${f.name}" in ${f.file} is used or gone now. Remove it from the baseline: ${UPDATE}, then commit quality/baseline.json.` });
+    if (!now.has(k) && inScope(f.file)) out.push(problem("stale", f, `knip: ${f.category} "${f.name}" in ${f.file} is used or gone now. Remove it from the baseline: ${UPDATE}, then commit quality/baseline.json.`));
   }
   return out;
 }
 
-function compareDup(baseline, current, files) {
-  const out = [], dupNow = current.dup || {}, dupWas = baseline.duplication || {};
-  for (const folder of Object.keys(dupNow).sort()) {
+function compareDup(baselineDup, currentDup, files) {
+  const out = [];
+  for (const folder of Object.keys(currentDup).sort()) {
     if (files && ![...files].some(f => f.startsWith(`${folder}/`))) continue;
-    const w = dupWas[folder], n = dupNow[folder], base = { tool: "dup", rule: "duplication", file: folder, name: folder };
-    if (w === undefined) out.push({ ...base, kind: "new", now: n, message: `duplication: ${folder} has no entry in the baseline (now ${n}%). A folder added on purpose is written with \`--init --force\`.` });
-    else if (n > round2(w + DUP_TOLERANCE)) out.push({ ...base, kind: "worse", was: w, now: n, message: `duplication: ${folder} is ${n}% of its lines, the baseline says ${w}% (allowed +${DUP_TOLERANCE}). Copied code was added: \`npm run quality -- --changed\` lists the duplicated lines per changed file; use the existing helper or extract a shared one.` });
+    const w = baselineDup[folder], n = currentDup[folder], base = { tool: "dup", rule: "duplication", file: folder, name: folder };
+    if (n > round2(w + DUP_TOLERANCE)) out.push({ ...base, kind: "worse", was: w, now: n, message: `duplication: ${folder} is ${n}% of its lines, the baseline says ${w}% (allowed +${DUP_TOLERANCE}). Copied code was added: \`npm run quality -- --changed\` lists the duplicated lines per changed file; use the existing helper or extract a shared one.` });
     else if (n < round2(w - DUP_TOLERANCE)) out.push({ ...base, kind: "stale", was: w, now: n, message: `duplication: ${folder} fell to ${n}% (baseline ${w}%). Lower the baseline: ${UPDATE}, then commit quality/baseline.json.` });
   }
   return out;
@@ -167,46 +168,84 @@ function compareDup(baseline, current, files) {
  * baseline + current findings → the problems. `files` (a Set) limits it to those files (--changed); a folder's duplication counts when one of its files is in it.
  * @returns {{ ok: boolean, problems: object[] }}
  */
-function compare(baseline, current, { files = null, limitOf = rules.limitOf } = {}) {
+function compare(baseline, current, { files = null } = {}) {
   const inScope = f => !files || files.has(f);
-  const problems = [...compareRules(baseline, current, inScope, limitOf), ...compareKnip(baseline, current, inScope), ...compareDup(baseline, current, files)];
+  const problems = [...compareRules(baseline.rules, current.rules, inScope), ...compareKnip(baseline.knip, current.knip, inScope), ...compareDup(baseline.duplication, current.dup, files)];
   return { ok: problems.length === 0, problems };
+}
+
+// ---------------------------------------------------------------- pure: update, init
+
+function updateRules(was, now) {
+  const cur = families(now), rules = {};
+  let lowered = 0, removed = 0;
+  for (const f of families(was).values()) {
+    const have = cur.get(familyKey(f))?.items ?? [];
+    f.items.forEach(({ fn, value }, i) => {
+      if (i >= have.length) { removed++; return; }
+      const v = Math.min(value, have[i].value);
+      if (v < value) lowered++;
+      setAt(rules, f.rule, f.file, fn, v);
+    });
+  }
+  return { rules: sortRules(rules), lowered, removed };
+}
+
+function updateKnip(was, now) {
+  const found = new Set(now.map(knipKey)), kept = was.filter(f => found.has(knipKey(f)));
+  return { knip: kept, removed: was.length - kept.length };
+}
+
+function updateDup(was, now) {
+  let lowered = 0;
+  const duplication = mapValues(was, w => w);
+  for (const [folder, w] of Object.entries(was)) if (now[folder] !== undefined && now[folder] < w) { duplication[folder] = now[folder]; lowered++; }
+  return { duplication, lowered };
 }
 
 /** the baseline, lowered to the present state: smaller numbers, removed entries; nothing is added and nothing goes up. */
 function update(baseline, current) {
-  const next = JSON.parse(JSON.stringify(baseline));
-  let lowered = 0, removed = 0;
-  for (const [rule, byFile] of Object.entries(next.rules || {})) {
-    for (const [file, fns] of Object.entries(byFile)) {
-      for (const fn of Object.keys(fns)) {
-        const n = (((current.rules || {})[rule] || {})[file] || {})[fn];
-        if (n === undefined) { delete fns[fn]; removed++; }
-        else if (n < fns[fn]) { fns[fn] = n; lowered++; }
-      }
-      if (!Object.keys(fns).length) delete byFile[file];
-    }
-    if (!Object.keys(byFile).length) delete next.rules[rule];
-  }
-  const found = new Set((current.knip || []).map(knipKey));
-  const kept = (next.knip || []).filter(f => found.has(knipKey(f)));
-  removed += (next.knip || []).length - kept.length;
-  next.knip = kept;
-  for (const [folder, w] of Object.entries(next.duplication || {})) {
-    const n = (current.dup || {})[folder];
-    if (n !== undefined && n < w) { next.duplication[folder] = n; lowered++; }
-  }
-  return { baseline: next, lowered, removed };
+  const r = updateRules(baseline.rules, current.rules), k = updateKnip(baseline.knip, current.knip), d = updateDup(baseline.duplication, current.dup);
+  return { baseline: { ...baseline, rules: r.rules, knip: k.knip, duplication: d.duplication }, lowered: r.lowered + d.lowered, removed: r.removed + k.removed };
 }
 
-/** a new baseline from the present state (the first one). `reasonFor(finding)` gives each accepted knip finding its reason. */
-function init(current, reasonFor = () => "accepted at the first baseline (SPEC-065)") {
-  const rules = {};
-  for (const [rule, byFile] of Object.entries(current.rules || {})) {
-    rules[rule] = sortObject(Object.fromEntries(Object.entries(byFile).map(([file, fns]) => [file, sortObject({ ...fns })])));
+/** a new baseline from the present state (the first one, or a deliberate re-baseline); every accepted knip finding gets the default reason, to be written by hand */
+function init(current) {
+  const knip = [...current.knip].sort(byKnipKey).map(f => ({ category: f.category, file: f.file, name: f.name, reason: DEFAULT_REASON }));
+  return { version: 1, rules: sortRules(current.rules), knip, duplication: sortObject({ ...current.dup }) };
+}
+
+// ---------------------------------------------------------------- pure: the baseline may not grow (against origin/master's)
+
+// The ratchet only means something while the baseline file goes down: a branch could "accept" its own new hot spot by writing it into quality/baseline.json (or `--init --force`).
+// So the branch's file is compared with master's, and every entry that was added or raised is listed and fails — unless a removed entry of the same rule and function name
+// (the base of `name #2`) had at least that value: the function moved or was renamed, its entry followed it. A first baseline (master has none) is not compared.
+function guardRules(master, branch) {
+  const gone = flatten(master).filter(r => valueAt(branch, r.rule, r.file, r.fn) === undefined), out = [];
+  for (const r of flatten(branch)) {
+    const was = valueAt(master, r.rule, r.file, r.fn);
+    if (was !== undefined && r.value <= was) continue;
+    const i = gone.findIndex(g => g.rule === r.rule && baseOf(g.fn) === baseOf(r.fn) && g.value >= r.value);
+    if (i >= 0) { gone.splice(i, 1); continue; }
+    out.push({ kind: was === undefined ? "added" : "raised", tool: "baseline", rule: r.rule, file: r.file, name: r.fn, was, now: r.value });
   }
-  const knip = [...(current.knip || [])].sort((a, b) => (knipKey(a) < knipKey(b) ? -1 : 1)).map(f => ({ category: f.category, file: f.file, name: f.name, reason: reasonFor(f) }));
-  return { version: 1, rules: sortObject(rules), knip, duplication: sortObject({ ...(current.dup || {}) }) };
+  return out;
+}
+
+function guardKnip(master, branch) {
+  const had = new Set(master.map(knipKey)), has = new Set(branch.map(knipKey));
+  const gone = master.filter(f => !has.has(knipKey(f)));
+  return branch.filter(f => !had.has(knipKey(f)) && !gone.some(g => g.category === f.category && g.name === f.name))
+    .map(f => ({ kind: "added", tool: "baseline", rule: "knip", file: f.file, name: `${f.category} ${f.name}` }));
+}
+
+const guardDup = (master, branch) => Object.entries(branch).filter(([folder, n]) => n > (master[folder] ?? -1))
+  .map(([folder, n]) => ({ kind: master[folder] === undefined ? "added" : "raised", tool: "baseline", rule: "duplication", file: folder, name: folder, was: master[folder], now: n }));
+
+/** the entries `branch` added or raised against `master` and nothing explains → problems (both are baselines) */
+function guard(master, branch) {
+  const found = [...guardRules(master.rules, branch.rules), ...guardKnip(master.knip, branch.knip), ...guardDup(master.duplication, branch.duplication)];
+  return found.map(p => ({ ...p, message: `baseline ${p.kind}: ${p.rule} ${p.file}${p.tool === "baseline" && p.rule !== "duplication" ? ` › ${p.name}` : ""}${p.now === undefined ? "" : ` ${p.was ?? "-"} → ${p.now}`} is more than origin/master's quality/baseline.json holds. The baseline only goes down: fix the code, or move the entry of the function you moved or renamed. A deliberate re-baseline: ${REBASELINE} in a commit message of the branch.` }));
 }
 
 // ---------------------------------------------------------------- pure: reports
@@ -218,84 +257,81 @@ function problemLines(problems, max = MAX_LINES) {
   return lines;
 }
 
-/** the n baseline functions with the highest value of one rule (default: cognitive complexity), worst first → [{ file, name, value }] */
-function topHotSpots(baseline, n = 5, rule = "sonarjs/cognitive-complexity") {
-  const all = [];
-  for (const [file, fns] of Object.entries((baseline.rules || {})[rule] || {})) for (const [name, value] of Object.entries(fns)) all.push({ file, name, value });
-  return all.sort((a, b) => b.value - a.value || (a.file < b.file ? -1 : 1)).slice(0, n);
+/** the n baseline functions with the highest cognitive complexity, worst first → [{ file, name, value }] */
+function topHotSpots(baseline, n = 5) {
+  return flatten(baseline.rules).filter(r => r.rule === "sonarjs/cognitive-complexity").map(({ file, fn, value }) => ({ file, name: fn, value }))
+    .sort((a, b) => b.value - a.value || (a.file < b.file ? -1 : 1)).slice(0, n);
 }
 
 /** the markdown table the CI job writes into its summary on failure */
-function summaryMarkdown(problems, max = 40) {
+function summaryMarkdown(problems, max = MAX_LINES) {
   const cell = s => String(s).replace(/\|/g, "\\|");
-  const rows = problems.slice(0, max).map(p => `| ${p.kind} | ${cell(p.rule)} | ${cell(p.file)}${p.tool === "rule" ? ` › ${cell(p.name)}` : ""} | ${p.was ?? ""} | ${p.now ?? ""} |`);
+  const where = p => (p.rule === "duplication" ? cell(p.file) : `${cell(p.file)} › ${cell(p.name)}`);
+  const rows = problems.slice(0, max).map(p => `| ${p.kind} | ${cell(p.rule)} | ${where(p)} | ${p.was ?? ""} | ${p.now ?? ""} |`);
   const more = problems.length > max ? `\n\n… and ${problems.length - max} more.` : "";
   return [`### quality: ${problems.length} problem${problems.length === 1 ? "" : "s"}`, "", "| what | rule | where | baseline | now |", "|---|---|---|---|---|", ...rows].join("\n") + more + `\n\nNew code meets the limits; an old hot spot may not get worse. Better than the baseline? Run \`${UPDATE}\` and commit quality/baseline.json.\n`;
 }
 
 /** --changed: the hot spots of the changed files that the baseline still holds, and the duplicated lines per changed file; short */
-function touchedLines(baseline, current, files, dupFiles = {}, max = 10) {
-  const lines = [];
-  for (const [rule, byFile] of Object.entries(current.rules || {})) {
-    for (const [file, fns] of Object.entries(byFile)) {
-      if (!files.has(file)) continue;
-      for (const [fn, n] of Object.entries(fns)) {
-        const was = (((baseline.rules || {})[rule] || {})[file] || {})[fn];
-        if (was !== undefined && n <= was) lines.push(`  old   ${rule} ${file} › ${fn} ${n}${n < was ? ` (baseline ${was})` : ""}`);
-      }
-    }
-  }
+function touchedLines(baseline, current, files, dupFiles = {}, max = MAX_LINES) {
+  const lines = flatten(current.rules).filter(r => files.has(r.file) && valueAt(baseline.rules, r.rule, r.file, r.fn) >= r.value)
+    .map(r => { const was = valueAt(baseline.rules, r.rule, r.file, r.fn); return `  old   ${r.rule} ${r.file} › ${r.fn} ${r.value}${r.value < was ? ` (baseline ${was})` : ""}`; });
   const dups = Object.entries(dupFiles).filter(([f]) => files.has(f)).sort((a, b) => b[1] - a[1]);
-  for (const [f, n] of dups.slice(0, 5)) lines.push(`  copy  ${f}: ${n} duplicated line${n === 1 ? "" : "s"}`);
+  for (const [f, n] of dups.slice(0, 5)) lines.push(`  copy  ${f}: ${n} duplicated line${n === 1 ? "" : "s"} in the file (old and new)`);
   return lines.length > max ? [...lines.slice(0, max), `  … and ${lines.length - max} more`] : lines;
 }
 
+// ---------------------------------------------------------------- the baseline file
+
+/** the baseline's text → the baseline with every part present; a version this script does not read, or a folder with no duplication number, is an error (checked once, here) */
+function parseBaseline(text) {
+  const json = JSON.parse(text);
+  if (json.version !== 1) throw new Error(`quality/baseline.json has version ${json.version}; this script reads version 1`);
+  const baseline = { rules: {}, knip: [], duplication: {}, ...json };
+  const missing = FOLDERS.filter(f => typeof baseline.duplication[f] !== "number");
+  if (missing.length) throw new Error(`quality/baseline.json has no duplication number for ${missing.join(", ")}: \`node scripts/quality.js --init --force\` writes it again`);
+  return baseline;
+}
+const loadBaseline = file => (fs.existsSync(file) ? parseBaseline(fs.readFileSync(file, "utf8")) : null);
+const saveBaseline = (file, b) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(b, null, 2)}\n`); };
+
 // ---------------------------------------------------------------- the tools (not pure; each returns the normalized findings)
 
+const git = args => spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
 const normPath = p => String(p).replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
 const rel = p => path.relative(ROOT, normPath(p)).replace(/\\/g, "/");
+const skipped = f => SKIP_FILES.includes(f) || f.split("/").some(d => SKIP_DIRS.includes(d));
 
-function walkJs(dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name), r = rel(full);
-    if (e.isDirectory()) { if (!/(^|\/)(node_modules|vendor|fixtures)$/.test(r)) walkJs(full, out); }
-    else if (/\.(js|mjs|cjs)$/.test(e.name) && r !== "src/core/build.js" && r !== "src/client/art-names.js") out.push(r);
-  }
-  return out;
+/** the JavaScript files of the tracked folders, as jscpd sees them (a file that is not in git, a local scratch, is not counted) */
+const trackedJs = () => git(["ls-files", "--", ...FOLDERS]).stdout.split("\n").filter(f => /\.(m?js|cjs)$/.test(f) && !skipped(f));
+
+/**
+ * One ESLint result → [{ rule, file, fn, value }] for the ratchet's rules. A message hidden by an `eslint-disable` comment counts too: a comment is no way
+ * to leave the baseline. `readSource()` gives the file's text (read only when there is something to name).
+ */
+function findingsOf({ messages, suppressedMessages = [] }, file, readSource) {
+  const fatal = messages.find(m => m.fatal);
+  if (fatal) throw new Error(`${file}:${fatal.line}: cannot parse: ${fatal.message}`);
+  const own = [...messages, ...suppressedMessages].filter(m => RULE_IDS.includes(m.ruleId));
+  if (!own.length) return [];
+  const names = require("./quality-names.js").functionNames(readSource());
+  return own.map(m => {
+    const value = messageValue(m.ruleId, m.message);
+    if (value === null) throw new Error(`${file}:${m.line}: cannot read the measured value of ${m.ruleId} from: ${m.message}`);
+    return { rule: m.ruleId, file, fn: names.at(m.line, m.column), value };
+  });
 }
 
-// ESLint warns "reduce or disable concurrency" whenever it lints on threads; the run is shorter with them, so the warning is noise (Node prints
-// warnings from a 'warning' listener: take it off while ESLint runs)
-async function quietly(job) {
-  const saved = process.listeners("warning");
-  process.removeAllListeners("warning");
-  try { return await job(); } finally { await new Promise(r => setImmediate(r)); for (const l of saved) process.on("warning", l); }
-}
-
-/** ESLint with the ratchet's rules → [{ rule, file, fn, value }] */
+/** ESLint with the ratchet's rules (eslint.config.js has them; only they run, as scripts/lint.js runs everything else) → [{ rule, file, fn, value }] */
 async function runEslint() {
   const { ESLint } = require("eslint");
-  const { RULE_IDS, messageValue } = rules;
-  const { functionNames } = require("./quality-names.js");
-  const eslint = new ESLint({ cwd: ROOT, overrideConfigFile: path.join(ROOT, "scripts", "eslint.quality.config.js"), concurrency: Math.min(4, Math.max(2, require("os").cpus().length)) });
-  const results = await quietly(() => eslint.lintFiles(LINT_TARGETS));
-  const entries = [];
-  for (const r of results) {
-    if (!r.messages.length) continue;
-    const file = rel(r.filePath);
-    const names = functionNames(fs.readFileSync(r.filePath, "utf8"), file);
-    for (const m of r.messages) {
-      if (m.fatal || !RULE_IDS.includes(m.ruleId)) throw new Error(`${file}:${m.line}: ${m.fatal ? "cannot parse" : `unexpected ${m.ruleId}`}: ${m.message}`);
-      const value = messageValue(m.ruleId, m.message);
-      if (value === null) throw new Error(`${file}:${m.line}: cannot read the measured value of ${m.ruleId} from: ${m.message}`);
-      entries.push({ rule: m.ruleId, file, fn: names.at(m.line, m.column), value });
-    }
-  }
-  return entries;
+  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => RULE_IDS.includes(ruleId) });
+  const results = await eslint.lintFiles(["src", "online/src", "tests"]);
+  return results.flatMap(r => findingsOf(r, rel(r.filePath), () => fs.readFileSync(r.filePath, "utf8")));
 }
 
-const run = (args, cwd = ROOT) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, args, { cwd, stdio: ["ignore", "pipe", "pipe"] });
+const run = args => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
   let out = "", err = "";
   child.stdout.on("data", d => { out += d; });
   child.stderr.on("data", d => { err += d; });
@@ -303,56 +339,52 @@ const run = (args, cwd = ROOT) => new Promise((resolve, reject) => {
   child.on("close", code => resolve({ code, out, err }));
 });
 
-/** knip → [{ category, file, name }] (every kind of finding it reports: files, exports, dependencies, unlisted, unresolved, …) */
+/**
+ * knip's JSON → [{ category, file, name }] for the kinds of finding in KNIP only; a field it adds one day (`owners`, `catalog`, …) is not a finding.
+ * An item is { name } (a file is named by its path) or, for `duplicates`, a list of them (named by their names joined).
+ */
+function knipFindings(json) {
+  const nameOf = (it, category, file) => {
+    if (category === "files") return file;
+    return Array.isArray(it) ? it.map(x => x.name).join("|") : it.name;
+  };
+  return (json.issues || []).flatMap(issue => Object.keys(KNIP).flatMap(category => (Array.isArray(issue[category]) ? issue[category] : [])
+    .map(it => ({ category, file: normPath(issue.file), name: nameOf(it, category, normPath(issue.file)) }))));
+}
+
 async function runKnip() {
-  const bin = path.join(ROOT, "node_modules", "knip", "bin", "knip.js");
-  const r = await run([bin, "--reporter", "json", "--no-progress"]);
-  let json;
-  try { json = JSON.parse(r.out); } catch { throw new Error(`knip printed no JSON (exit ${r.code}): ${(r.err || r.out).slice(0, 400)}`); }
-  const found = [];
-  for (const issue of json.issues || []) {
-    for (const [category, items] of Object.entries(issue)) {
-      if (!Array.isArray(items)) continue;
-      for (const it of items) found.push({ category, file: normPath(issue.file), name: it.name || normPath(issue.file) });
-    }
-  }
-  return found;
+  const r = await run([path.join(ROOT, "node_modules", "knip", "bin", "knip.js"), "--reporter", "json", "--no-progress"]);
+  try { return knipFindings(JSON.parse(r.out)); } catch { throw new Error(`knip printed no JSON (exit ${r.code}): ${(r.err || r.out).slice(0, 400)}`); }
 }
 
 /** jscpd → { clones: [{ a, b }], lines: { file: line count } } */
 async function runJscpd() {
-  const os = require("os");
-  const bin = path.join(ROOT, "node_modules", "jscpd", "run-jscpd.js");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "jscpd-"));
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "jscpd-"));
   try {
-    const args = [bin, "--silent", "--absolute", "--format", "javascript", "--min-tokens", String(JSCPD.minTokens), "--min-lines", String(JSCPD.minLines), "--reporters", "json", "--output", dir, "--ignore", JSCPD.ignore.join(","), ...FOLDERS];
+    const args = [path.join(ROOT, "node_modules", "jscpd", "run-jscpd.js"), "--silent", "--absolute", "--format", "javascript", "--min-tokens", String(JSCPD.minTokens), "--min-lines", String(JSCPD.minLines),
+      "--reporters", "json", "--output", dir, "--ignore", JSCPD.ignore.join(","), ...FOLDERS];
     const r = await run(args);
     const report = path.join(dir, "jscpd-report.json");
     if (!fs.existsSync(report)) throw new Error(`jscpd wrote no report (exit ${r.code}): ${(r.err || r.out).slice(0, 400)}`);
-    const json = JSON.parse(fs.readFileSync(report, "utf8"));
     const side = (s, lines) => ({ file: rel(s.name), start: s.start, end: s.start + lines - 1 });
-    const clones = (json.duplicates || []).map(d => ({ a: side(d.firstFile, d.lines), b: side(d.secondFile, d.lines) }));
-    const lines = {};
-    for (const f of FOLDERS) if (fs.existsSync(path.join(ROOT, f))) for (const file of walkJs(path.join(ROOT, f))) lines[file] = fs.readFileSync(path.join(ROOT, file), "utf8").split("\n").length;
-    return { clones, lines };
+    const clones = (JSON.parse(fs.readFileSync(report, "utf8")).duplicates || []).map(d => ({ a: side(d.firstFile, d.lines), b: side(d.secondFile, d.lines) }));
+    return { clones, lines: Object.fromEntries(trackedJs().map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").length])) };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
-// ---------------------------------------------------------------- the files changed against master (--changed)
+// ---------------------------------------------------------------- git: the files changed against master (--changed), master's baseline (the guard)
 
-function changedFiles(cwd = ROOT) {
-  const git = args => spawnSync("git", args, { cwd, encoding: "utf8" });
-  let base = "";
-  for (const ref of ["origin/master", "master"]) {
-    const r = git(["merge-base", "HEAD", ref]);
-    if (r.status === 0 && r.stdout.trim()) { base = r.stdout.trim(); break; }
-  }
+function changedFiles() {
+  const base = ["origin/master", "master"].map(ref => git(["merge-base", "HEAD", ref])).find(r => r.status === 0 && r.stdout.trim())?.stdout.trim();
   if (!base) throw new Error("--changed needs master (or origin/master) to compare with: git fetch origin");
-  const files = new Set();
-  for (const r of [git(["diff", "--name-only", base]), git(["ls-files", "--others", "--exclude-standard"])]) {
-    for (const f of r.stdout.split("\n")) if (f.trim()) files.add(f.trim().replace(/\\/g, "/"));
-  }
-  return files;
+  return new Set([git(["diff", "--name-only", base]), git(["ls-files", "--others", "--exclude-standard"])].flatMap(r => r.stdout.split("\n")).map(f => f.trim().replace(/\\/g, "/")).filter(Boolean));
+}
+
+/** origin/master's baseline and whether a commit of the branch allows it to grow; null when there is nothing to compare with (no origin/master here, or master has no baseline yet: the first one) */
+function masterBaseline(ref = "origin/master") {
+  const shown = git(["show", `${ref}:quality/baseline.json`]);
+  if (shown.status !== 0) return null;
+  return { baseline: parseBaseline(shown.stdout), allowed: git(["log", `${ref}..HEAD`, "--format=%B"]).stdout.includes(REBASELINE) };
 }
 
 // ---------------------------------------------------------------- measure: run the tools (in parallel) → findings
@@ -364,30 +396,26 @@ async function measure(runners) {
   return { rules: groupRules(lint), knip, dup: d.folders, dupFiles: d.files };
 }
 
-const testsText = () => fs.readdirSync(path.join(ROOT, "tests")).filter(f => f.endsWith(".js")).map(f => fs.readFileSync(path.join(ROOT, "tests", f), "utf8")).join(" ");
-
-/** "why was it left" for a first baseline: used by a test through page.evaluate (knip cannot follow a dynamic import in a string), or not looked at yet */
-function reasonFinder(testsText) {
-  return f => (f.category === "exports" && new RegExp(`\\b${f.name.replace(/[^\w$]/g, "\\$&")}\\b`).test(testsText)
-    ? "a test names it (probably through page.evaluate or window.__bb, which knip cannot follow); otherwise unused"
-    : "existing at the first baseline (SPEC-065), not looked at yet: remove it, or write here why it stays");
-}
-
 // ---------------------------------------------------------------- the command line
 
-const loadBaseline = file => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);
-const saveBaseline = (file, b) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, `${JSON.stringify(b, null, 2)}\n`); };
-const countFunctions = current => Object.values(current.rules).reduce((s, byFile) => s + Object.values(byFile).reduce((n, fns) => n + Object.keys(fns).length, 0), 0);
+const countFunctions = rules => flatten(rules).length;
 const dupText = dup => Object.entries(dup).map(([folder, pct]) => `${folder} ${pct}%`).join(", ");
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function runInit({ current, baseline, force, file, log }) {
-  if (baseline && !force) {
-    log("quality: quality/baseline.json exists. `--init --force` writes it again from the present state (a first baseline, or a deliberate re-baseline after a big refactor).");
+/** CI: the markdown goes into the job summary (a courtesy: a failed write changes nothing) */
+function summarize(markdown) {
+  if (!process.env.GITHUB_STEP_SUMMARY) return;
+  try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${markdown}\n`); } catch { /* the summary is a courtesy */ }
+}
+
+async function runInit({ runners, force, file, log }) {
+  if (fs.existsSync(file) && !force) {
+    log(`quality: quality/baseline.json exists. \`--init --force\` writes it again from the present state (a first baseline, or a deliberate re-baseline after a big refactor: put ${REBASELINE} in a commit message).`);
     return 1;
   }
-  const fresh = init(current, reasonFinder(testsText()));
+  const current = await measure(runners), fresh = init(current);
   saveBaseline(file, fresh);
-  log(`quality: baseline written: ${countFunctions(current)} functions over a limit, ${fresh.knip.length} knip findings, duplication ${dupText(fresh.duplication)}`);
+  log(`quality: baseline written: ${countFunctions(current.rules)} functions over a limit, ${fresh.knip.length} knip findings, duplication ${dupText(fresh.duplication)}`);
   return 0;
 }
 
@@ -402,38 +430,51 @@ function runUpdate({ current, baseline, file, log }) {
   return 1;
 }
 
-function runCheck({ current, baseline, files, log, seconds }) {
-  const result = compare(baseline, current, { files });
-  if (files) {
-    log(`quality --changed: ${files.size} changed file${files.size === 1 ? "" : "s"} against master`);
-    for (const l of touchedLines(baseline, current, files, current.dupFiles)) log(l);
-  }
-  if (result.ok) {
-    log(files ? `quality --changed: no new violation, nothing worse (${seconds()})` : `quality: ok. ${countFunctions(current)} old hot spots, ${current.knip.length} accepted knip findings, duplication ${dupText(current.dup)} (${seconds()})`);
-    return 0;
-  }
-  log(`quality: ${result.problems.length} problem${result.problems.length === 1 ? "" : "s"}${files ? " in the changed files" : ""}`);
-  for (const l of problemLines(result.problems)) log(l);
-  if (process.env.GITHUB_STEP_SUMMARY) { try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summaryMarkdown(result.problems)}\n`); } catch { /* the summary is a courtesy */ } }
+function runTop({ n, file, log }) {
+  const baseline = loadBaseline(file);
+  if (!baseline) { log("quality: there is no quality/baseline.json."); return 1; }
+  for (const h of topHotSpots(baseline, n)) log(`${String(h.value).padStart(4)}  ${h.file} › ${h.name}`);
+  return 0;
+}
+
+const okLine = ({ files, current, seconds }) => (files
+  ? `quality --changed: no new violation, nothing worse (${seconds()})`
+  : `quality: ok. ${countFunctions(current.rules)} old hot spots, ${current.knip.length} accepted knip findings, duplication ${dupText(current.dup)} (${seconds()})`);
+
+function runCheck({ current, baseline, files, log, seconds, master }) {
+  const against = master(), grown = against ? guard(against.baseline, baseline) : [];
+  const problems = [...compare(baseline, current, { files }).problems, ...(against?.allowed ? [] : grown)];
+  if (files) for (const l of [`quality --changed: ${plural(files.size, "changed file")} against master`, ...touchedLines(baseline, current, files, current.dupFiles)]) log(l);
+  if (against?.allowed && grown.length) log(`quality: the baseline grew on purpose (${REBASELINE}): ${plural(grown.length, "entry")}`);
+  if (!problems.length) { log(okLine({ files, current, seconds })); return 0; }
+  log(`quality: ${plural(problems.length, "problem")}${files ? " in the changed files" : ""}`);
+  for (const l of problemLines(problems)) log(l);
+  summarize(summaryMarkdown(problems));
   return 1;
 }
 
-/** the command: returns the exit code. `runners` are the tools (a test passes fakes), `file` the baseline. */
-async function main(argv = process.argv.slice(2), runners = { eslint: runEslint, knip: runKnip, jscpd: runJscpd }, log = console.log, file = BASELINE_FILE) {
+const RUNNERS = { eslint: runEslint, knip: runKnip, jscpd: runJscpd };
+
+/** the command: returns the exit code. `runners` are the tools, `file` the baseline, `master` says what origin/master's baseline is (a test passes fakes). */
+async function main(argv = process.argv.slice(2), deps = {}) {
+  const { runners, log, file, master } = { runners: RUNNERS, log: console.log, file: BASELINE_FILE, master: masterBaseline, ...deps };
   const has = f => argv.includes(f), started = Date.now();
-  if (has("--top")) {
-    const n = Number(argv[argv.indexOf("--top") + 1]) || 5, baseline = loadBaseline(file);
-    for (const h of baseline ? topHotSpots(baseline, n) : []) log(`${String(h.value).padStart(4)}  ${h.file} › ${h.name}`);
-    return baseline ? 0 : 1;
-  }
-  const current = await measure(runners), baseline = loadBaseline(file);
-  const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
-  if (has("--init")) return runInit({ current, baseline, force: has("--force"), file, log });
+  if (has("--top")) return runTop({ n: Number(argv[argv.indexOf("--top") + 1]) || 5, file, log });
+  if (has("--init")) return runInit({ runners, force: has("--force"), file, log });
+  const baseline = loadBaseline(file);
   if (!baseline) { log("quality: there is no quality/baseline.json. The first one is written by `node scripts/quality.js --init`."); return 1; }
+  const current = await measure(runners);
   if (has("--update")) return runUpdate({ current, baseline, file, log });
-  return runCheck({ current, baseline, files: has("--changed") ? changedFiles() : null, log, seconds });
+  const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
+  return runCheck({ current, baseline, files: has("--changed") ? changedFiles() : null, log, seconds, master });
 }
 
-module.exports = { FOLDERS, LINT_TARGETS, JSCPD, DUP_TOLERANCE, groupRules, duplication, compare, update, init, problemLines, summaryMarkdown, touchedLines, topHotSpots, reasonFinder, changedFiles, measure, main };
+module.exports = { FOLDERS, JSCPD, flatten, groupRules, duplication, compare, update, init, guard, parseBaseline, problemLines, summaryMarkdown, touchedLines, topHotSpots, knipFindings, findingsOf, measure, main };
 
-if (require.main === module) main().then(code => { process.exitCode = code; }, e => { console.error(`quality: ${e.message}`); process.exitCode = 2; });
+if (require.main === module) {
+  main().then(code => { process.exitCode = code; }, e => {
+    console.error(`quality: ${e.message}`);
+    summarize(`### quality: the tool stopped\n\n${String(e.message).slice(0, 500)}\n`);
+    process.exitCode = 2;
+  });
+}
