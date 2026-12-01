@@ -6,6 +6,7 @@
 // - icon-512-maskable.png: opaque, the picture shrunk to MASKABLE of the side on its own blue (median of the edge), so a round
 //   mask keeps the dad's face and the kid.
 // - icon.svg: the favicon (index.html links it, sw.js precaches it) — the 128 px rounded icon embedded as a PNG.
+// SPEC-054: scripts/app-icons.js (npm run app:icons) takes the cropped square, the edge colour and the masks from here for the Android launcher icons and the splash.
 // Then run npm run precache: a changed icon gives sw.js the next SW_BUILD (SW_VERSION is derived, SPEC-025 AC 12; hard rule 8).
 const path = require("path");
 const fs = require("fs");
@@ -46,10 +47,14 @@ async function maskable(size) {
     .png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
 }
 const opaque = async size => (await square(size)).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
-const rounded = async size => sharp(await (await square(size)).ensureAlpha().png().toBuffer())
-  .composite([{ input: roundMask(size), blend: "dest-in" }]).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+// the picture cut by a mask (an SVG buffer: white where it stays), transparent elsewhere
+const masked = async (size, mask) => sharp(await (await square(size)).ensureAlpha().png().toBuffer())
+  .composite([{ input: mask, blend: "dest-in" }]).png({ compressionLevel: 9, palette: true, quality: 90, effort: 10 }).toBuffer();
+const rounded = size => masked(size, roundMask(size));
 
-(async () => {
+module.exports = { square, edgeColor, roundMask, masked };   // SPEC-054: scripts/app-icons.js builds on these
+
+async function main() {
   const out = [
     ["icon-192.png", await rounded(192)],
     ["icon-512.png", await rounded(512)],
@@ -63,4 +68,6 @@ const rounded = async size => sharp(await (await square(size)).ensureAlpha().png
     fs.writeFileSync(path.join(DIR, file), buf);
     console.log("icons/" + file, (buf.length / 1024).toFixed(1) + " KB");
   }
-})().catch(e => { console.error(e); process.exit(1); });
+}
+
+if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });

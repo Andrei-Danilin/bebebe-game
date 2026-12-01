@@ -9,6 +9,9 @@
   "plugins": {
     "SystemBars": {
       "insetsHandling": "native"
+    },
+    "SplashScreen": {
+      "launchAutoHide": false
     }
   }
 }

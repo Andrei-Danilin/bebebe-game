@@ -18,7 +18,10 @@
     <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar"/>
 
     <style name="Base.AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <!-- SPEC-054 AC 9: the game's paper colour with the picture; on Android 12+ the system draws it, older ones get the same from core-splashscreen. It stays until the page hides it (capacitor.config.json: launchAutoHide false) -->
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
     <style name="AppTheme.NoActionBarLaunch" parent="Base.AppTheme.NoActionBarLaunch"/>
 </resources>
