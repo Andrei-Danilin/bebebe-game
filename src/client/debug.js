@@ -102,7 +102,7 @@ const CFG_ALL = new Proxy({}, {
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
-  "tapLines", "textOverflows", "tutorialHint", "homeInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
+  "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
@@ -281,7 +281,7 @@ export function installDebug() {
     get bubbleTextOff() { return ui.bubbleTextOff; }, set bubbleTextOff(v) { ui.bubbleTextOff = !!v; }, storyPx,
     get textOverflows() { return ui.textOverflows.map(q => ({ ...q })); }, get rotateShown() { return ui.rotateShown; }, get bannerRect() { return ui.bannerRect && { ...ui.bannerRect }; },
     get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
-    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
+    get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
     get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); },   // SPEC-038: how many times fit() rebuilt the canvases; the "turn your device" test

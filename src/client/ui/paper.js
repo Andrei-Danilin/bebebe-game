@@ -3,7 +3,7 @@
 import { art } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, VIEW } from "../screen.js";
-import { mode } from "../state.js";
+import { mode, ui } from "../state.js";
 import { noteArt } from "./artdraw.js";
 import { rrOn } from "./canvas.js";
 import { cpx } from "./layout.js";
@@ -28,7 +28,7 @@ function paperSheet(w, h, r) {
 export function paperPanel(x, y, w, h, r) {
   if (!art("menu_bg")) return false;
   const k = PHONE ? cpx(1) : 1;
-  ctx.drawImage(paperSheet(w, h, r), x, y, w, h); noteArt("menu_bg");
+  ctx.drawImage(paperSheet(w, h, r), x, y, w, h); noteArt("menu_bg"); ui.cards.push({ x, y, w, h, r });
   rrOn(ctx, x, y, w, h, r); ctx.lineWidth = 3 * k; ctx.strokeStyle = OUT; ctx.stroke();
   tape(x + r * 0.7, y + r * 0.45, -0.7, k); tape(x + w - r * 0.7, y + r * 0.45, 0.7, k);
   return true;

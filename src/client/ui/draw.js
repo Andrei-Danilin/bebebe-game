@@ -335,7 +335,7 @@ export function addButton(x, y, w, h, text, color, act, size = 24) {
   if (!(paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner))) plainButton(x, y, w, h, color);
   label(text, x + w / 2, y + h / 2 + 1, size, "#fff");
   if (PHONE) noteText("main", size);
-  const b = { x, y, w, h, act, text, textW: textW(text) };
+  const b = { x, y, w, h, act, text, textW: textW(text), size };
   ui.buttons.push(b);
   return b;
 }

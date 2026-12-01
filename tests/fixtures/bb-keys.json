@@ -71,6 +71,7 @@
  "buyUpgrade": "function",
  "camSnap": "function",
  "camera": "getter",
+ "cards": "getter",
  "chapterOpen": "function",
  "chooseLang": "function",
  "cardRect": "getter",
