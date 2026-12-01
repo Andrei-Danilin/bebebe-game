@@ -10,7 +10,7 @@ import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
 import { resumeGame, retryLevel, setMode, toHome } from "./flow.js";
-import { mode } from "./state.js";
+import { mode, ui } from "./state.js";
 import { mergeLogs, readErrorLog, writeErrorLog } from "./save.js";
 import { restartTutorialGame } from "./tutorial.js";
 
@@ -105,8 +105,8 @@ export function reportError(err) {
 function openOops(e) {
   const again = sameEntry(lastShown, e);
   lastShown = e;
-  const inLevel = mode === "play" || mode === "pause";
-  pausedByOops = mode === "play";
+  const inLevel = !ui.onlinePlay && (mode === "play" || mode === "pause");   // SPEC-068 AC 2: an online level is never paused or restarted from here; Home asks "Leave the room?"
+  pausedByOops = inLevel && mode === "play";
   if (pausedByOops) setMode("pause");
   const close = () => hideCard("oops");
   const buttons = [[L().resume, () => { close(); if (pausedByOops && mode === "pause") resumeGame(); }]];

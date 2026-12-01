@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { openGame, frames, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
 const CORE_BUILD = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
@@ -1829,6 +1829,123 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
     await page.waitForFunction(() => window.__bb.online.next);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+  });
+});
+
+// ---------- SPEC-068: online play cannot be broken from the kid's side ----------
+// A mock room with this device in it (slot 0, the owner): pings are answered unless `ctl.mute`; `onHello(ws, n)` says what the Room tells at the n-th hello. The mock sends no snapshots, so the
+// liveness limit (CFG.ONLINE.LIVE_MS) is lifted unless the test is about it
+const roomState68 = (phase, round, n = 1) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, round, locked: false, share: 50, map: null, slots: [human(0, 0), human(1, 1), BOT, BOT, BOT] });
+async function joinMock(page, onHello, { live = false } = {}) {
+  await setUrl(page, MOCK);
+  await openGame(page, { query: "?phone=1", quality: "low" });
+  if (!live) await page.evaluate(() => { window.__bb.CFG.ONLINE.LIVE_MS = 1e9; });
+  const ctl = { hellos: 0, ws: /** @type {any} */ (null), tokens: /** @type {any[]} */ ([]), mute: false };
+  await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+    const m = JSON.parse(String(raw));
+    if (m.type === "ping") { if (!ctl.mute) ws.send(JSON.stringify({ type: "pong", t: m.t })); return; }
+    if (m.type !== "hello") return;
+    ctl.ws = ws; ctl.tokens.push(m.token);
+    ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 0 }));
+    onHello(ws, ++ctl.hellos);
+  }));
+  await tap(page, "home:online");
+  await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+  return ctl;
+}
+const inLevel = page => page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+const levelOn = async page => { const ctl = await joinMock(page, ws => ws.send(JSON.stringify(roomState68("play", 1)))); await inLevel(page); return ctl; };
+const leaveAsked = page => page.waitForSelector("#leaveRoom", { timeout: 10000 });
+// the level on screen is still the online one (nothing local was built over it)
+const stillOnline = async page => expect(await page.evaluate(() => [window.__bb.mode, window.__bb.online.play.active, window.__bb.game === window.__level68])).toEqual(["play", true, true]);
+
+test.describe("SPEC-068: an online level can only do the online things, 667×375", () => {
+  test.use(PHONE_CTX);
+
+  test("a lost gamepad in an online level asks to leave the room, never opens the local pause", async ({ page }) => {
+    await levelOn(page);
+    await stubPads(page);
+    await page.evaluate(() => { window.__level68 = window.__bb.game; window.__pads = [window.__pad(0)]; });
+    await frames(page);
+    await page.evaluate(() => { window.__pads = []; });
+    await leaveAsked(page);
+    await stillOnline(page);
+    await page.evaluate(() => { window.__pads = []; delete navigator.getGamepads; });
+  });
+
+  test("an error during an online level shows Oops without Restart; Home asks to leave the room", async ({ page }) => {
+    await levelOn(page);
+    await page.evaluate(() => { window.__level68 = window.__bb.game; window.__bb.reportError(new Error("boom")); });
+    await page.waitForSelector("#oops");
+    expect(await page.evaluate(() => [...document.querySelectorAll("#oops button")].map(b => b.textContent))).toEqual(await page.evaluate(() => [window.__bb.I18N[window.__bb.lang].resume, window.__bb.I18N[window.__bb.lang].home]));
+    await stillOnline(page);
+    await page.locator("#oops button").nth(1).click();
+    await leaveAsked(page);
+    await page.waitForFunction(() => !document.getElementById("oops"));
+    await stillOnline(page);
+  });
+
+  test("Map, Home and Play do nothing local during an online level", async ({ page }) => {
+    await levelOn(page);
+    await page.evaluate(() => { window.__level68 = window.__bb.game; window.__bb.toMap(); window.__bb.toHome(); window.__bb.startGame(1); });
+    await leaveAsked(page);
+    await stillOnline(page);
+  });
+
+  // a result with no level on this screen: the Room was a lobby when this kid came, or he is back from his own win screen
+  for (const afterRound of [false, true]) {
+    test(`a late result opens a win screen whose Back to room works (${afterRound ? "after one round" : "first room of the session"})`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const ctl = await joinMock(page, ws => ws.send(JSON.stringify(roomState68(afterRound ? "play" : "lobby", 1))));
+      await stubPads(page);
+      const send = m => ctl.ws.send(JSON.stringify(m));
+      const win = () => page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
+      const back = what => page.waitForFunction(() => window.__bb.mode === "online", null, { timeout: 30000 }).catch(async () => {
+        throw new Error(`${what} did not leave the win screen: ` + JSON.stringify(await page.evaluate(() => ({ mode: window.__bb.mode, phase: window.__bb.online.state?.phase, play: window.__bb.online.play.active, errors: window.__bb.errorLog })))); });
+      if (afterRound) { await inLevel(page); send(hostResult()); send(roomState68("lobby", 1)); await win(); await frames(page); await page.keyboard.press("Enter"); await back("Enter after the round"); } else await page.waitForFunction(() => window.__bb.online.state, null, { timeout: 30000 });
+      const leaves = {
+        "the button": async () => { await frames(page); const id = await page.evaluate(() => window.__bb.buttonRects.find(r => r.text.includes(window.__bb.I18N[window.__bb.lang].backToRoom)).id); await tap(page, id); },
+        Enter: () => page.keyboard.press("Enter"),
+        Escape: () => page.keyboard.press("Escape"),
+        "pad B": async () => { for (const down of [[], [1], []]) { await page.evaluate(d => { window.__pads = [window.__pad(0, d)]; }, down); await frames(page); } },   // (a button held as the pad connects fires nothing: connect, press, release)
+        "the shop's return": () => page.evaluate(() => window.__bb.shopAfterWin()),
+      };
+      let id = 10;
+      for (const [name, leave] of Object.entries(leaves)) {
+        send({ ...hostResult(), id: id++, late: true });
+        await win();
+        await frames(page);
+        await leave();
+        await back(name);
+      }
+    });
+  }
+
+  test("a tab that missed a round joins the next one", async ({ page }) => {
+    test.setTimeout(120_000);
+    const ctl = await levelOn(page);
+    await page.evaluate(() => { window.__bb.CFG.ONLINE.JOIN_COUNTDOWN = 1; });
+    // the hidden tab's view: round 1's result, then round 2 running — no frame saw the lobby between them
+    ctl.ws.send(JSON.stringify(hostResult()));
+    ctl.ws.send(JSON.stringify(roomState68("play", 2)));
+    await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active && window.__bb.online.state.round === 2, null, { timeout: 60000 });
+  });
+
+  test("a socket that goes silent is closed and reconnected after about 3 s", async ({ page }) => {
+    test.setTimeout(120_000);
+    const ctl = await joinMock(page, ws => ws.send(JSON.stringify(roomState68("play", 1))), { live: true });
+    await inLevel(page);
+    ctl.mute = true;
+    ctl.ws.send(JSON.stringify({ type: "pong", t: Date.now() - 5000 }));   // the last thing the Room says: from here on it is silent
+    await page.waitForFunction(() => window.__bb.online.ping >= 5000, null, { timeout: 10000 });
+    const status = await page.evaluate(() => {
+      const b = window.__bb, tick = s => { for (let i = 0; i < s * 4; i++) b.onlineTick(0.25); return b.online.status; };
+      return [tick(1.5), tick(2.5)];
+    });
+    expect(status, "open after 1.5 s of silence, closed after 4").toEqual(["open", "reconnecting"]);
+    await page.waitForFunction(() => window.__bb.online.status === "open", null, { timeout: 30000 });   // the backoff's first step: 1 s
+    expect(ctl.hellos).toBe(2);
+    expect(ctl.tokens[1], "the token is kept").toBe("t".repeat(32));
   });
 });
 

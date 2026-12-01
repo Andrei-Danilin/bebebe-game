@@ -243,7 +243,7 @@ export const bannerAlpha = () => !ui.banner ? 0 : clamp(Math.min(ui.banner.t, LO
 // camSnap: начало уровня — камера телефона сразу у героя (в resetWorld нельзя: он же открывает меню, где камера показывает всю карту)
 // SPEC-030: начатый уровень снимает плашку и несостоявшийся переход карты в открытый мир (не показывать их игрой позже)
 // SPEC-049 AC 6: the pending switch is cleared BEFORE leaveLevel — a win still pending (Retry from the pause) is paid there and opens the world: its banner shows when the map comes
-export function startGame(n) { ui.warm = null; applyPendingTier(false); ui.openedWorld = null; ui.worldBanner = null; leaveLevel(); endTryOn(); clearEvents(); playWorld(n); setMode("play"); G.rewardDue = true; mapSel = null; showBanner(); camSnap(); }
+export function startGame(n) { if (onlineHolds()) return; ui.warm = null; applyPendingTier(false); ui.openedWorld = null; ui.worldBanner = null; leaveLevel(); endTryOn(); clearEvents(); playWorld(n); setMode("play"); G.rewardDue = true; mapSel = null; showBanner(); camSnap(); }
 // следующий уровень того же мира; после последнего мир пройден — на карту уровней
 // SPEC-025 AC 7d: never past the open level (a stale double tap, a test that set the level) — then the map
 export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // SPEC-013: the online result screen goes back to the room
@@ -421,11 +421,15 @@ export function resetMenus() {
   closeNameInput(false); ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; shopBack = "home"; mapSel = null; ui.toast = null; cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null;
   storyCh = 0; storyBack = "home"; ui.storyPage = "chapters"; ui.storyScene = null; setTutorial(null); setPracticeStep(0);
 }
+// SPEC-068 AC 3: no local game is built over an online one. SPEC-013: the online result screen goes back to the room; SPEC-050: with the "started the next level" card up, B / Q / Escape / the system Back
+// (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join). In the level: "Leave the room?"
+function onlineHolds() {
+  if (!ui.onlinePlay) return false;
+  if (!ui.onlineResult) { if (ui.onlineBack) ui.onlineBack(); } else if (ui.onlineNext) ui.onlineNext.leave(); else if (ui.onlineDone) ui.onlineDone();
+  return true;
+}
 export function toMap() {
-  if (ui.onlineResult) {   // SPEC-013: the online result screen goes back to the room; SPEC-050: with the "started the next level" card up, B / Q / Escape / the system Back (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join)
-    if (ui.onlineNext) ui.onlineNext.leave(); else if (ui.onlineDone) ui.onlineDone();
-    return;
-  }
+  if (onlineHolds()) return;
   leaveLevel();
   if (endingDue()) { openScene("ending", toMap); return; }   // SPEC-022: сначала финал истории
   const w = ui.openedWorld;                                     // SPEC-030: победа открыла мир — карта переходит в него (selectWorld строит его уровень)
@@ -434,6 +438,7 @@ export function toMap() {
   showOpenedWorld();
 }
 export function toHome() {
+  if (onlineHolds()) return;
   leaveLevel();
   if (endingDue()) { openScene("ending", toHome); return; }  // SPEC-022: сначала финал истории
   resetWorld(G.players); setMode("home"); ui.worldBanner = null;

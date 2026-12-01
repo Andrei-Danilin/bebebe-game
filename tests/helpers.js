@@ -316,4 +316,13 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
 }
 // SPEC-066: a JSON text of n nested arrays (a value as deep as the hostile saves make it)
 const deep = n => "[".repeat(n) + "]".repeat(n);
-module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+// SPEC-068: the stubbed gamepad list navigator.getGamepads() returns (window.__pads); window.__pad(index, pressed buttons, mapping, id) makes one pad
+async function stubPads(page) {
+  await page.evaluate(() => {
+    window.__pad = (index, down = [], mapping = "standard", id = "pad") => ({ index, id, mapping, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: down.includes(k), value: down.includes(k) ? 1 : 0 })) });
+    window.__pads = [];
+    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads });
+  });
+}
+
+module.exports = { stubPads, COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

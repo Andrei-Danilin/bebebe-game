@@ -29,7 +29,7 @@ export const net = {
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
-  awaitLobby: false   // a result came: the Room says "lobby" right after it — until then its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
+  awaitLobby: /** @type {number | null} */ (null)   // a result came: the round it ended — until the Room leaves "play" of that round (it says "lobby" right after the result), its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
 // SPEC-046 AC 11: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
@@ -45,6 +45,7 @@ export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null)
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
 let welcomed = false;   // this connection got its welcome (the hello was accepted)
+let quiet = 0;          // SPEC-068 AC 6: s since the last message of the Room (watchSilence adds the frame times)
 let healthTimer = 0;    // SPEC-060 AC 8: the retry of GET /health while the screen says "the server is updating"
 let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
@@ -170,7 +171,7 @@ function tellRoomState(prev, m) {
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = false; afterWelcome(); break;
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.attempts = 0; net.error = null; ownerKey = null; droppedAt = 0; net.awaitLobby = null; afterWelcome(); break;
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
     case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
@@ -213,12 +214,25 @@ function open(code) {
   ws = sock; welcomed = false;
   sock.onopen = () => {
     if (ws !== sock) return;
+    quiet = 0;
     send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
-  sock.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
+  sock.onmessage = e => { quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
   sock.onerror = () => { /* onclose follows */ };
-  sock.onclose = () => { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); };
+  sock.onclose = () => lose(sock);
+}
+// the socket is gone (it closed, or it went silent): reconnect with the token
+function lose(sock) { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); }
+// SPEC-068 AC 6: a phone that changes network keeps a socket that never closes: in a level the Room's snapshots are the heartbeat, in the lobby its pongs (a ping every PING_EVERY s).
+// Called every frame with its time (a hidden tab adds none, so coming back is not silence); the limit passed, the socket is closed from here and goes the normal way of a drop
+export function watchSilence(dt, inLevel) {
+  if (!ws || ws.readyState !== 1) return;
+  quiet += dt;
+  if (quiet * 1000 <= (inLevel ? CFG.ONLINE.LIVE_MS : 3 * PING_EVERY * 1000)) return;
+  const sock = ws;
+  try { sock.close(); } catch (e) { /* closed */ }
+  lose(sock);
 }
 // the socket closed without our asking: never connected → the server is unreachable (or told us why just before: net.error); had a session → reconnect with the token
 function closed() {
@@ -237,7 +251,7 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: false, resync: false });
+  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: null, resync: false });
   gen++;
   try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
