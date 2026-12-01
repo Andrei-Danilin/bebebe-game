@@ -38,7 +38,7 @@ test("step 7: the tour's checks, in order — splash, home, rotate, cutout, a le
 
 test("step 7: what the tour touches — one attach / relaunch / FAIL line with the smoke, rotation settings, a cutout overlay, the win shims, force-stop, the live site's address from one place, Back and Home keys", () => {
   for (const s of ["accelerometer_rotation", "user_rotation", "cmd overlay enable", "cmd overlay disable", "cmd overlay list", "env(safe-area-inset-top", "window.__bb.startGame(1)", "big.hp = 1", "b.update(dt)", "worlds.park.won[1]",
-    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "async function evidence(", "page.on(\"pageerror\"", "GET /health of the production server", "setQuality(\"high\")", "ctx.onAttach", "a.done && !a.loadingShown", "at: \"home\"", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
+    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "async function evidence(", "page.on(\"pageerror\"", "GET /health of the production server", "setQuality(\"high\")", "onAttach: page => listen(page", "attachReady(ctx, waitReady)", "a.done && !a.loadingShown", "at: \"home\"", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
   assert.match(tourSource, /= require\("\.\/app-smoke"\);/, "the smoke's helpers, no second copy of the attach and relaunch code");
   assert.match(tourSource, /= require\("\.\/site-url"\);/, "the site's address is read, never written here");
   assert.doesNotMatch(tourSource, /workers\.dev|https?:\/\/(?!localhost)/, "no address of the live site or the servers in the tour");
@@ -56,4 +56,20 @@ test("requiring app-smoke.js or app-tour.js starts nothing (the tour once ran th
   assert.deepEqual([lines, seen], [["ok a", "FAIL b: wb — boom"], ["mine"]]);
   assert.notDeepEqual(tour.CHECKS.map(c => c.id), CHECKS.map(c => c.id), "the tour's checks are not the smoke's");
   assert.ok(tour.CHECKS.every(c => !CHECKS.includes(c)), "and share none");
+});
+
+test("robustness: a wait that hangs becomes an error of its step; an attach that fails or a page that closes is tried again (3 tries, each on the log) and then fails as `attach`", async () => {
+  await assert.rejects(smoke.bounded(new Promise(() => {}), 30, "install", "installing the APK"), e => e.step === "install" && /^installing the APK timed out after \d+ s$/.test(e.message));
+  assert.equal(await smoke.bounded(Promise.resolve(7), 1000, "x", "x"), 7);
+  const page = { tag: "page" }, lines = [];
+  const deviceOf = fails => { let n = 0; return { shell: async () => "", webView: async () => { if (++n <= fails) throw new Error("no WebView yet"); return { page: async () => page }; } }; };
+  const ctx = { device: deviceOf(2), say: l => lines.push(l) };
+  await smoke.attachReady(ctx, async () => {});
+  assert.equal(ctx.page, page);
+  assert.deepEqual(lines, ["attach try 1 failed (no WebView yet); starting the app again", "attach try 2 failed (no WebView yet); starting the app again", "attached", "ready"]);
+  let closed = 0;   // the page attaches, then closes while the game is awaited: the same retry
+  const ctx2 = { device: deviceOf(0), say: () => {} };
+  await smoke.attachReady(ctx2, async () => { if (++closed === 1) throw new Error("Target page, context or browser has been closed"); });
+  assert.equal(closed, 2);
+  await assert.rejects(smoke.attachReady({ device: deviceOf(9), say: () => {} }, async () => {}), e => e.step === "attach" && /no WebView yet \(3 tries\)/.test(e.message));
 });

@@ -3,7 +3,7 @@
 // It installs the debug APK, starts the app, attaches to its WebView with Playwright's Android support (a debug build allows WebView debugging: Capacitor turns `webContentsDebuggingEnabled`
 // on by itself for a debuggable app) and runs CHECKS in order, each printing `ok <id>` or `FAIL <id>: <what it checks> — <why>`. Exit 1 on any FAIL; then smoke-out/ holds a screenshot and the logcat
 // (the workflow uploads them). tests/core/app-smoke.test.mjs pins the list of checks. The app id is scripts/app-permissions.js's APP_ID (one place). Playwright is loaded inside main(): the core job has no node_modules.
-/* global window */   // the checks run in the page (page.evaluate / waitForFunction)
+/* global window, document */   // the checks run in the page (page.evaluate / waitForFunction)
 const fs = require("fs");
 const path = require("path");
 const { current: expectedVersionCode } = require("./app-version");
@@ -14,25 +14,65 @@ const APK = path.join(ROOT, "android", "app", "build", "outputs", "apk", "debug"
 const OUT = path.join(ROOT, "smoke-out");
 const LAUNCH_MS = 120_000, READY_MS = 300_000, STEP_MS = 60_000;   // software GL on a CI emulator is slow: generous
 
+const SETTLE_MS = 15_000, ATTACHES = 3;   // the quiet the device gets after boot; how often a start that does not attach is tried (the first start and two more)
+
 const must = (ok, why) => { if (!ok) throw new Error(why); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// every wait on the device has a limit: a hang is a FAIL line of the step within minutes (the step is on the error), never the job's cancel
+function bounded(promise, ms, step, what) {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(`${what} timed out after ${Math.round(ms / 1000)} s`), { step })), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+const sh = (device, cmd, ms = 30_000) => bounded(device.shell(cmd), ms, "adb", `adb shell ${cmd.split(" ")[0]}`);
 const modeIs = (page, mode) => page.waitForFunction(m => window.__bb && window.__bb.mode === m, mode, { timeout: STEP_MS });
+const waitReady = page => page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
 // what the Playwright tests do to start a game without the first-launch screens, and a low picture tier for the software renderer
 const quietStart = () => { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; };
 async function startQuietly(page) {
   await page.addInitScript(quietStart);
   await page.reload();
-  await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
+  await waitReady(page);
 }
 // the app's start and its WebView as a Playwright page (a debug build allows the debugging); scripts/app-tour.js uses them too
-const startApp = device => device.shell(`am start -n ${APP_ID}/.MainActivity`);
-const attach = async device => (await device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS })).page();
+const startApp = device => sh(device, `am start -n ${APP_ID}/.MainActivity`);
+const attach = async device => (await bounded(device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS }), LAUNCH_MS + 15_000, "attach", "attaching to the WebView")).page();
+const stopApp = device => sh(device, `am force-stop ${APP_ID}`);
+// attach to the app's WebView and wait for `until(page)`; a WebView that does not come, or a page that closes meanwhile (the system recycling the app after a configuration change), starts the app
+// again — ATTACHES tries in all, each retry on the log. The page is ctx.page; ctx.onAttach (the tour's console listener) sees every one.
+async function attachReady(ctx, until) {
+  for (let n = 1; ; n++) {
+    try {
+      ctx.page = await attach(ctx.device);
+      if (ctx.onAttach) ctx.onAttach(ctx.page);
+      ctx.say("attached");
+      await until(ctx.page);
+      ctx.say("ready");
+      return;
+    } catch (e) {
+      const why = String(e.message || e).split("\n")[0];
+      if (n >= ATTACHES) throw Object.assign(new Error(`${why} (${n} tries)`), { step: "attach" });
+      ctx.say(`attach try ${n} failed (${why}); starting the app again`);
+      await stopApp(ctx.device);
+      await startApp(ctx.device);
+    }
+  }
+}
 // the app started again (after an update or a cleared cache): its WebView is a new page, which the later checks read from ctx
 async function relaunch(ctx) {
-  await ctx.device.shell(`am force-stop ${APP_ID}`);
+  await stopApp(ctx.device);
   await startApp(ctx.device);
-  ctx.page = await attach(ctx.device);
-  if (ctx.onAttach) ctx.onAttach(ctx.page);   // (the tour listens to the page's console from here on)
-  await startQuietly(ctx.page);
+  await attachReady(ctx, startQuietly);
+}
+// once, before the first start: the emulator has booted, the launcher has the focus (the system is done with its own start-up), and it has had SETTLE_MS of quiet (a configuration change
+// right after boot recycles the app's process under a test that has just attached)
+async function settleDevice(device, say) {
+  say("waiting for the device to settle");
+  const until = async (ms, test) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) if (await test().catch(() => false)) return true; return false; };
+  if (!(await until(180_000, async () => (await sh(device, "getprop sys.boot_completed")).toString().trim() === "1"))) throw Object.assign(new Error("the emulator did not report sys.boot_completed=1 within 180 s"), { step: "boot" });
+  const focused = await until(90_000, async () => /mCurrentFocus=.*launcher/i.test((await sh(device, "dumpsys window | grep mCurrentFocus")).toString()));
+  say(focused ? "the launcher has the focus" : "the launcher never had the focus within 90 s: going on");
+  await sleep(SETTLE_MS);
 }
 const SAVED_COINS = 777;   // what `native-save` stores and the checks after an update and a cleared cache look for
 const savedCoins = async page => {
@@ -81,7 +121,7 @@ const CHECKS = [
     } },
   // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
   { id: "update", what: "installing the APK over the installed app (an update) and starting it again keeps the save: the coins are still there",
-    run: async ctx => { await ctx.device.installApk(APK); await relaunch(ctx); await savedCoins(ctx.page); } },
+    run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await savedCoins(ctx.page); } },
   { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache, pm trim-caches) and starting it again keeps the save: the coins are still there",
     run: async ctx => {
       await ctx.device.shell(`am force-stop ${APP_ID}`);
@@ -118,32 +158,46 @@ async function runChecks(ctx, checks = CHECKS, say = console.log) {
 // a screenshot and the logcat for the failed run (each best effort: the device may be gone)
 async function keepEvidence(device, out = OUT) {
   fs.mkdirSync(out, { recursive: true });
-  await device.screenshot({ path: path.join(out, "screen.png") }).catch(e => console.log("no screenshot: " + e.message));
-  await device.shell("logcat -d").then(b => fs.writeFileSync(path.join(out, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
+  await bounded(device.screenshot({ path: path.join(out, "screen.png") }), 30_000, "evidence", "the screenshot").catch(e => console.log("no screenshot: " + e.message));
+  await sh(device, "logcat -d", 60_000).then(b => fs.writeFileSync(path.join(out, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
 }
 
-// the run both scripts share: the first device, the APK installed, `setup(ctx)` (the smoke attaches here, the tour in its first check), the checks, the evidence (always for the tour), the exit code
-async function execute({ name, checks, out = OUT, say = console.log, always = false, extra = () => ({}), setup = async () => {} }) {
+// the run both scripts share: the device (settled), the APK installed, `setup(ctx)` (the smoke attaches here, the tour in its first check), the checks, the evidence (always for the tour), the exit code.
+// Every step is bounded and logs its progress (devices, settling, installing, installed, launching, attached, ready); a watchdog ends a run that hangs anyway, `maxMin` minutes after the start, with the evidence.
+async function execute({ name, checks, out = OUT, say = console.log, always = false, maxMin = 38, extra = () => ({}), setup = async () => {} }) {
   const { _android: android } = require("@playwright/test");
-  const [device] = await android.devices();
-  must(device, "FAIL launch: no Android device or emulator is connected");
+  let device = null;
+  const dog = setTimeout(() => {
+    say(`FAIL watchdog: ${name} was still running after ${maxMin} min`);
+    const stop = () => process.exit(1);
+    setTimeout(stop, 90_000);
+    (device ? keepEvidence(device, out) : Promise.resolve()).then(stop, stop);
+  }, maxMin * 60_000);
   let failed = ["launch"];
   try {
-    await device.installApk(APK);
-    const ctx = { device, page: null, ...extra(device) };
+    say("looking for the device");
+    [device] = await bounded(android.devices(), 60_000, "devices", "looking for the device");
+    must(device, "no Android device or emulator is connected");
+    await settleDevice(device, say);
+    say("installing");
+    await bounded(device.installApk(APK), 180_000, "install", "installing the APK");
+    say("installed");
+    const ctx = { device, page: null, say, ...extra(device) };
+    say("launching");
     await setup(ctx);
     failed = await runChecks(ctx, checks, say);
   } catch (e) {
-    say(`FAIL launch: the app did not install, start or attach to its WebView — ${String(e.message || e).split("\n")[0]}`);
+    say(`FAIL ${e.step || "launch"}: the app did not install, start or attach to its WebView — ${String(e.message || e).split("\n")[0]}`);
   }
-  if (failed.length || always) await keepEvidence(device, out);
-  await device.close();
+  clearTimeout(dog);
+  if (device && (failed.length || always)) await keepEvidence(device, out);
+  if (device) await bounded(device.close(), 30_000, "close", "closing the device").catch(() => {});
   if (failed.length) process.exit(1);
   console.log(`${name}: all checks passed`);
 }
 
-const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx => { await startApp(ctx.device); ctx.page = await attach(ctx.device); } });
+const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx => { await startApp(ctx.device); await attachReady(ctx, page => page.waitForFunction(() => document.readyState === "complete", null, { timeout: STEP_MS })); } });
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, execute };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded };

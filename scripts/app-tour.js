@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl, serverUrl } = require("./site-url");
-const { STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, execute } = require("./app-smoke");
+const { STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
@@ -230,21 +230,32 @@ async function tierShots(page, take) {
   await page.evaluate(() => window.__bb.setQuality("low"));
 }
 
+// the first screen of a fresh install as a kid sees it, then the home screen (the quiet start of the smoke)
+async function firstScreens({ page, shot: take }) {
+  await waitReady(page);
+  await drawn(page);
+  say(`  the first launch shows mode "${await page.evaluate(() => window.__bb.mode)}"`);
+  await take("first-launch");
+  await startQuietly(page);
+  await modeIs(page, "home");
+  await drawn(page);
+  await take("home");
+}
+
 const STEPS = [
   // a cold start: the native splash shows while the game loads; the WebView is attached after the screenshot
   { id: "splash", what: "a screenshot 1.5 s after a cold start: the splash is up (look at splash.png)",
-    run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); ctx.page = await attach(ctx.device); ctx.onAttach(ctx.page); } },
+    run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); await attachReady(ctx, waitReady); } },
   // the first launch as a kid sees it (the language screen or the comic), then the home screen with the quiet-start flags of the smoke
   { id: "home", fatal: true, what: "the game starts on a fresh install (__bbReady); the first screen and then the home screen are photographed",
-    run: async ({ page, shot: take }) => {
-      await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
-      await drawn(page);
-      say(`  the first launch shows mode "${await page.evaluate(() => window.__bb.mode)}"`);
-      await take("first-launch");
-      await startQuietly(page);
-      await modeIs(page, "home");
-      await drawn(page);
-      await take("home");
+    run: async ctx => {
+      for (let n = 1; ; n++) {   // (a page that closes under the tour — the system recycling the app after boot — gets one more start)
+        try { await firstScreens(ctx); return; } catch (e) {
+          if (n >= 2) throw e;
+          say(`  home: ${String(e.message || e).split("\n")[0]}; starting the app again`);
+          await relaunch(ctx);
+        }
+      }
     } },
   { id: "rotate", what: "with the auto-rotate off the game stays landscape and fills the screen in both landscape directions and with the display locked to portrait",
     run: ctx => rotationLocked(ctx.device, async () => {
@@ -329,7 +340,7 @@ async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(LOG, "# Device tour (SPEC-054 step 7)\n\n");   // every line `say` prints is appended at once: the log is whole even when the run dies
-  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, extra: device => ({ shot: name => shot(device, name), onAttach: page => listen(page, "app") }) });
+  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, maxMin: 52, extra: device => ({ shot: name => shot(device, name), onAttach: page => listen(page, "app") }) });
 }
 
 if (require.main === module) main().catch(e => { say(`FAIL tour: ${e.stack || e}`); process.exit(1); });
