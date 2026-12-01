@@ -209,7 +209,7 @@ test.describe("the server is down, not there yet, or too old", () => {
     await frames(page);
     await tap(page, "online:create");
     await waitView(page, "error");
-    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.unreachable);
+    const msg = await page.evaluate(() => window.__bb.I18N.en.onlineErr.resting);   // (SPEC-072: nothing listens there, but the site answered: the server is resting, the phone is fine)
     expect(await hudText(page, "online:error")).toBe(msg);
     expect((await screen(page)).buttons.map(q => q.id)).toEqual(["online:back"]);
     await click(page, "online:back");
@@ -2051,6 +2051,77 @@ test.describe("a silent socket is closed and let go of, 667×375", () => {
   });
 });
 
+// ---------- SPEC-072 AC 14: "online is resting" ----------
+const RESTING = {
+  en: "Online is resting. Please try again later.", es: "El modo online está descansando. Probá de nuevo más tarde.",
+  pt: "O modo online está descansando. Tente de novo mais tarde.", ru: "Онлайн отдыхает. Попробуй ещё раз позже."
+};
+const ROOMS = /127\.0\.0\.1:59999\/rooms/;
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+// Create room against a /rooms that answers with `answer(route)`, then the error screen's words
+async function createAndRead(page, answer) {
+  await page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : answer(route)));
+  await tap(page, "home:online");
+  await frames(page);
+  await tap(page, "online:create");
+  await waitView(page, "error");
+  return hudText(page, "online:error");
+}
+test.describe("SPEC-072: online is resting, 667×375", () => {
+  test.use(PHONE_CTX);
+
+  test("a busy server shows 'online is resting' in every language and solo play still starts", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => [l, window.__bb.I18N[l].onlineErr.resting])));
+    expect(words, "the four texts of the spec").toEqual(RESTING);
+    // 1. POST /rooms answers 503 busy (with the CORS headers: the Worker's own answer)
+    await page.route(ROOMS, route => (route.request().method() === "OPTIONS" ? route.fulfill({ status: 204, headers: CORS }) : route.fulfill({ status: 503, headers: CORS, contentType: "application/json", body: JSON.stringify({ error: "busy" }) })));
+    // 2. a refused socket says busy and closes
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
+      if (JSON.parse(String(raw)).type === "hello") { ws.send(JSON.stringify({ type: "error", code: "busy" })); ws.close({ code: 1008, reason: "busy" }); }
+    }));
+    for (const lang of LANGS) {
+      await page.evaluate(l => { window.__bb.setLang(l); }, lang);
+      for (const how of ["create", "join"]) {
+        await tap(page, "home:online");
+        await frames(page);
+        if (how === "create") await tap(page, "online:create"); else await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
+        await waitView(page, "error");
+        expect(await hudText(page, "online:error"), `${lang} ${how}`).toBe(RESTING[lang]);
+        expect((await screen(page)).buttons.map(b => b.id), `${lang} ${how}: Back to menu is the way on`).toEqual(["online:back"]);
+        await click(page, "online:back");
+        expect(await noSession(page)).toEqual(IDLE);
+      }
+    }
+    await page.evaluate(() => { window.__bb.startGame(1); });
+    expect(await page.evaluate(() => window.__bb.mode), "solo play is untouched").toBe("play");
+  });
+
+  test("any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    for (const [status, want] of [[500, words.resting], [413, words.resting], [429, words.rateLimited]]) {
+      expect(await createAndRead(page, route => route.fulfill({ status, headers: CORS, contentType: "application/json", body: "{}" })), String(status)).toBe(want);
+      await click(page, "online:back");
+      await page.unroute(ROOMS);
+    }
+  });
+
+  test("an unreachable room server with a working site says resting, with no site says check the internet", async ({ page }) => {
+    await setUrl(page, MOCK);
+    await openGame(page, { query: "?phone=1" });
+    const words = await page.evaluate(() => window.__bb.I18N.en.onlineErr);
+    // the rooms request fails with no response at all (Cloudflare's own page has no CORS headers: the page sees exactly this); the site is served
+    expect(await createAndRead(page, route => route.abort("failed")), "the site answers").toBe(words.resting);
+    await click(page, "online:back");
+    // the site's own request fails too: the phone is offline
+    await page.route(/\/version\.txt/, route => route.abort("internetdisconnected"));
+    expect(await createAndRead(page, route => route.abort("failed")), "the site does not answer").toBe(words.unreachable);
+  });
+});
+
 // ---------- review fix M6: a refused choice is said in a toast, in the kid's language, and it fits a phone ----------
 test.describe("a refusal of the Room is a toast, 667×375", () => {
   test.use(PHONE_CTX);
@@ -2373,7 +2444,7 @@ test.describe("errors and offline", () => {
       await click(page, "online:back");
       expect(await noSession(page), c).toEqual(IDLE);
     }
-    expect(await page.evaluate(() => Object.keys(window.__bb.I18N.en.onlineErr).sort())).toEqual(expect.arrayContaining(["roomFull", "roomLocked", "roomNotFound", "unreachable", "updateRequired", "unavailable", "needFull", "roomClosed", "rateLimited", "other"]));
+    expect(await page.evaluate(() => Object.keys(window.__bb.I18N.en.onlineErr).sort())).toEqual(expect.arrayContaining(["roomFull", "roomLocked", "roomNotFound", "unreachable", "updateRequired", "unavailable", "needFull", "roomClosed", "rateLimited", "resting", "other"]));
   });
 });
 

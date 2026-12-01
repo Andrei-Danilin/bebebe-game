@@ -112,8 +112,23 @@ export function fail(code) {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   if (code === "serverOlder") watchHealth();
 }
+// SPEC-072 AC 14: "online is resting" — the room server says busy (a Durable Object over its quota or its spending cap), answers something we have no word for, or cannot be reached while the site itself answers.
+// The two ways a page learns it: the server's own `busy` (a 503 with the CORS headers, a refused socket, the Room's `error busy`) and, when the platform answers for it with no CORS headers (the Worker's daily
+// quota) or not at all, a failed request with a site that is up (siteAnswers)
 // serverOlder (SPEC-060): the Room speaks an older version of the shared game than this client (the site was deployed before its server, or an app is newer than the server): nothing to update on this device
 const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed", "serverOlder"]);
+
+// SPEC-072 AC 14: the room server could not be reached: the phone or the server? The site is asked once (a request of its own origin; any HTTP answer, a 404 too, says the site is there). The URL is
+// `version.txt?probe=<time>`, never `./`: the service worker answers `./` from its cache when the network is gone, which would make an offline phone say "resting"; this one it passes to the network,
+// where it fails with the phone's own connection (SPEC-054: inside the native app the page is served from the device, so the probe proves nothing there and SPEC-054 decides another check)
+async function siteAnswers() {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), CFG.ONLINE.HEALTH_TIMEOUT * 1000);
+  try { await fetch(`./version.txt?probe=${Date.now()}`, { cache: "no-store", signal: ctl.signal }); return true; } catch (e) { return false; } finally { clearTimeout(timer); }
+}
+async function unreachable() {
+  const mine = gen, up = await siteAnswers();
+  if (mine === gen && intent === "open" && !net.error) fail(up ? "resting" : "unreachable");   // (left the screen, or something else ended the session, meanwhile: nothing to say)
+}
 
 // ---------- the version check (SPEC-060 AC 7, 8) ----------
 /**
@@ -183,6 +198,7 @@ function onMessage(m) {
     case "updateRequired": fail("updateRequired"); break;
     case "error":
       if (m.code === "rateLimited" && token) { net.attempts++; net.notice = m.code; }   // busy while we reconnect: one more backoff step, not the end of the session
+      else if (m.code === "busy") fail("resting");
       else if (FATAL.has(m.code)) fail(m.code);
       else { net.notice = m.code; if (hooks.notice) hooks.notice(m.code); }
       break;
@@ -246,7 +262,8 @@ export function watchSilence(dt, inLevel) {
 // the socket closed without our asking: never connected → the server is unreachable (or told us why just before: net.error); had a session → reconnect with the token
 function closed() {
   if (intent !== "open" || net.error || net.removed) return;
-  if (!token || !welcomed && net.status === "connecting" || silences >= CFG.ONLINE.LIVE_TRIES) { fail("unreachable"); return; }
+  if (!token || !welcomed && net.status === "connecting") { unreachable(); return; }   // never connected: the phone, or the server?
+  if (silences >= CFG.ONLINE.LIVE_TRIES) { fail("unreachable"); return; }
   if (!droppedAt) droppedAt = Date.now();
   if (Date.now() - droppedAt > CFG.ONLINE.REJOIN_TIME * 1000) { fail("unreachable"); return; }   // the Room has given our slot away by now
   net.status = "reconnecting";
@@ -285,12 +302,13 @@ export async function createRoom() {
   if (!srv.url) { fail("unavailable"); return; }
   let res;
   try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField(), compat: COMPAT.version }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
-  catch (e) { if (mine === gen && net.status === "connecting") fail("unreachable"); return; }
+  catch (e) { if (mine === gen && net.status === "connecting") await unreachable(); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game
   if (res.status === 429) { fail("rateLimited"); return; }
   if (res.status === 426 || res.status === 409) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "serverOlder" ? "serverOlder" : "updateRequired"); return; }   // SPEC-060: this game is older / the server is older than this game
-  const body = res.ok ? await res.json().catch(() => null) : null;
+  if (!res.ok) { fail("resting"); return; }   // anything else that is no success (503 busy, 413, 500, a proxy's page) is the server resting
+  const body = await res.json().catch(() => null);
   if (!body || typeof body.code !== "string") { fail("other"); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;
   ownerKey = typeof body.ownerKey === "string" ? body.ownerKey : null;

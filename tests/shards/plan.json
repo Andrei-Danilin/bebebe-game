@@ -6,34 +6,25 @@
    ["back.spec.js"],
    ["lifecycle.spec.js"],
    ["perf.spec.js"],
-   ["sw-hardening.spec.js"]
-  ],
-  [
-   ["grownups.spec.js"],
-   ["offline.spec.js"],
-   ["phone.spec.js"],
-   ["rain.spec.js"],
    ["tooling.spec.js"]
   ],
   [
-   ["assets.spec.js"],
+   ["entitlement.spec.js"],
+   ["grownups.spec.js"],
+   ["offline.spec.js"],
+   ["phone.spec.js"],
+   ["rain.spec.js"]
+  ],
+  [
    ["menus.spec.js"],
+   ["move.spec.js"],
    ["music-resilience.spec.js"],
-   ["noflash.spec.js"],
+   ["site.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
-   ["houses.spec.js"],
-   ["names.spec.js"],
-   ["quality.spec.js"],
-   ["smoke.spec.js"],
-   ["tricks.spec.js"]
-  ],
-  [
-   ["entitlement.spec.js"],
-   ["music.spec.js"],
-   ["online-feel.spec.js"],
+   ["csp.spec.js"],
+   ["levels.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -51,6 +42,7 @@
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend lands on the waiting screen — his slot, the others, the level's card, \"{owner} is choosing a level…\" and then \"Waiting for {owner} to start…\"; no Start, Lock, Remove, Change level or map"],
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend on a phone (667×375) — the same layout; his Back asks \"Leave the room?\""],
    ["online.spec.js","SPEC-063: the room's steps","review: a card about the room goes with the room — the \"Nobody has joined\" card and the question close when the room is left"],
+   ["online.spec.js","SPEC-063: the room's steps","review: a kid who becomes the owner (the crown passes) is on the step his friends were shown"],
    ["online.spec.js","SPEC-063: the room's steps","review: a Room that forgot the owner's step (restarted) is told it again after the reconnect"],
    ["online.spec.js","SPEC-063: the room's steps","review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again"],
    ["online.spec.js","SPEC-063: the room's steps","review: another step is another screen — the ring and the pad's focus are put back (B on step 2, then A presses Invite, not a level cell)"],
@@ -88,12 +80,19 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["quality.spec.js"],
+   ["smoke.spec.js"]
+  ],
+  [
+   ["houses.spec.js"],
+   ["music.spec.js"],
+   ["online-feel.spec.js"],
+   ["sw-hardening.spec.js"],
    ["tip.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["assets.spec.js"],
    ["economy.spec.js"],
-   ["errors.spec.js"],
    ["input-safety.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
@@ -111,13 +110,14 @@
    ["online.spec.js","online.name in the save","online.share is a new inner field: it round-trips next to the name, unknown fields stay, a damaged value reads as the default 50"],
    ["online.spec.js","online.name in the save","the picked name has 16 + 16 words in every language; each client words the same indices in its own language"],
    ["online.spec.js","online.name in the save","the service worker never answers, caches or remembers the online origin"],
+   ["online.spec.js","results that arrive with no level on screen, 667×375","a friend still on his win screen when the next level ends: the new result is applied exactly once and is the screen"],
+   ["online.spec.js","results that arrive with no level on screen, 667×375","the owner is back from an absence while the next level runs: his kept result is applied once, a toast says the coins, he plays the running level (no result screen)"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","a look change re-renders only that slot; the same look sent again renders nothing"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","at 640×360 nothing overlaps the name band: the names, the pictures, the ✕ and the other rows are apart"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","five kids, five looks: each slot draws a picture whose key is that kid's look; a bot stays the grey flat figure; the flat figure stands in until the picture is in"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","leaving the room frees the pictures"],
    ["online.spec.js","SPEC-063 AC 8b: each kid's own 3D hero in his slot","the lobby with five looks holds its memory: five pictures, the preview cache stays under its cap, the renderer's geometries and textures do not grow with the changes"],
    ["online.spec.js","SPEC-063: the room's steps","AC 8: the texts of the steps in the four languages"],
-   ["online.spec.js","SPEC-063: the room's steps","review: a kid who becomes the owner (the crown passes) is on the step his friends were shown"],
    ["online.spec.js","SPEC-063: the room's steps","review: a player's tag over his head on a phone is measured with its real rows (a two-word name stands taller)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in en (960)"],
    ["online.spec.js","the lobby on a computer, 960×640","everything fits, in ru (960)"],
@@ -153,12 +153,12 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["wardrobe.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
-   ["csp.spec.js"],
-   ["levels.spec.js"],
-   ["move.spec.js"],
+   ["balance.spec.js"],
+   ["errors.spec.js"],
+   ["noflash.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -186,8 +186,6 @@
    ["online.spec.js","errors and offline","the connection drops mid-lobby and does not come back within REJOIN_TIME: 'The server is updating', then the give-up screen with Back to menu; nothing is left behind"],
    ["online.spec.js","errors and offline","the connection drops mid-play past REJOIN_TIME: the level ends on this screen, the give-up screen says why, Back to menu, single play works"],
    ["online.spec.js","errors and offline","the room is gone when we come back (the Room restarted without its lobby): the reconnect is answered 'no such room' and the screen says so"],
-   ["online.spec.js","results that arrive with no level on screen, 667×375","a friend still on his win screen when the next level ends: the new result is applied exactly once and is the screen"],
-   ["online.spec.js","results that arrive with no level on screen, 667×375","the owner is back from an absence while the next level runs: his kept result is applied once, a toast says the coins, he plays the running level (no result screen)"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","a POST /rooms answered 426 or 409, and a hello answered with the error serverOlder, give the same two screens"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","AC 5: with ?lag the level mismatch still reaches the Room: the 'mismatch' message goes straight on the socket before the client leaves"],
    ["online.spec.js","SPEC-060: online compatibility on the screens","AC 7 / 8: a server whose version is OLDER (or says none) says 'being updated, try again in a minute' with Back to menu only, asks /health again, and turns into the normal entry when it has caught up; leaving stops the asking"],
@@ -204,32 +202,37 @@
    ["online.spec.js","SPEC-068: an online level can only do the online things, 667×375","a tab that missed a round joins the next one"],
    ["online.spec.js","SPEC-068: an online level can only do the online things, 667×375","an error during an online level shows Oops without Restart; Home asks to leave the room"],
    ["online.spec.js","SPEC-068: an online level can only do the online things, 667×375","Map, Home and Play do nothing local during an online level"],
+   ["online.spec.js","SPEC-072: online is resting, 667×375","a busy server shows 'online is resting' in every language and solo play still starts"],
+   ["online.spec.js","SPEC-072: online is resting, 667×375","an unreachable room server with a working site says resting, with no site says check the internet"],
+   ["online.spec.js","SPEC-072: online is resting, 667×375","any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["story.spec.js"]
+   ["story.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["art.spec.js"],
+   ["fixedstep.spec.js"],
    ["i18n.spec.js"],
    ["input-surfaces.spec.js"],
-   ["site.spec.js"],
-   ["storyfit.spec.js"]
-  ],
-  [
-   ["env.spec.js"],
-   ["gameplay.spec.js"],
-   ["invariants.spec.js"],
-   ["look3d.spec.js"],
-   ["tutorial.spec.js"],
-   ["worlds.spec.js"]
+   ["names.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["audio.spec.js"],
-   ["bosses.spec.js"],
+   ["gameplay.spec.js"],
+   ["invariants.spec.js"],
    ["modules.spec.js"],
+   ["switches.spec.js"],
+   ["tutorial.spec.js"]
+  ],
+  [
+   ["bosses.spec.js"],
+   ["env.spec.js"],
+   ["look3d.spec.js"],
    ["pwa.spec.js"],
    ["saves.spec.js"],
-   ["switches.spec.js"]
+   ["worlds.spec.js"]
   ]
  ]
 }
