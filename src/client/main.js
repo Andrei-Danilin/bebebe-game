@@ -27,7 +27,7 @@ import { LOOK } from "./look.js";
 import { initPerf, noteFrame } from "./perf.js";
 import { setPorts } from "./ports.js";
 import { progressReplaced } from "./reset.js";
-import { adoptStale, langPending, loadSave, queueSave, readErrorLog } from "./save.js";
+import { adoptStale, langPending, loadSave, queueSave, readErrorLog, useNativeStorage } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
 import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
@@ -72,6 +72,7 @@ async function boot() {
   // SPEC-011 AC 3b: сторона клиента в порту hooks (Phase C: src/client/main.js) — до загрузки сохранений и до первой игры
   setHooks({ rebuild: rebuild3D });
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
+  await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin keeps localStorage)
   await loadSave();
   // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen
   initMove();

@@ -588,6 +588,7 @@
 | CFG | `PAD_PREV_WORLD` | 4 | SPEC-017: на карте уровней — предыдущий мир: левый бампер (LB / L1) |
 | CFG | `PAD_TIP` | 5 | SPEC-042: on a level card — what is new in this world (the ? button): RB / R1; with the "New here!" card open it closes it |
 | CFG | `PAD_NEXT_WORLD` | 5 | SPEC-017: на карте уровней — следующий мир: правый бампер (RB / R1) |
+| CFG | `SAVE_NATIVE_TIMEOUT_MS` | 3000 | SPEC-054: мс — столько ждём ответ родного хранилища приложения (Capacitor Preferences) на одно чтение или запись; не ответило — чтение не удалось, запись не удалась (на старте — остаётся localStorage) |
 | CFG | `PHONE_MAX_SHORT_SIDE` | 500 | CSS px — короткая сторона экрана сенсорного устройства не больше этого = телефон (iPad ≥ 744) |
 | CFG | `PHONE_UI_H` | 420 | UI px — высота слоя интерфейса на телефоне (ширина = 420 × соотношение сторон) |
 | CFG | `PHONE_VIEW_ROWS` | 10 | клеток по высоте видно на телефоне (вся карта — 20) |

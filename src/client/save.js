@@ -32,7 +32,9 @@ import { MODES } from "./quality.js";
 import { ports } from "./ports.js";
 import { inMenus, ui } from "./state.js";
 import { adoptWorn, cloneSkins, fitOutfitsToOwned, loadOutfits, outfitsFromIds, outfitsToIds, setSkinKeep, setSkinSel, skinKeep } from "./outfits.js";
-import { localBackend, wrapBackend } from "./storage.js";
+import { LOOK } from "./look.js";
+import { nativePlugin } from "./native.js";
+import { localBackend, moveSave, nativeBackend, wrapBackend } from "./storage.js";
 
 // SPEC-025 AC 9: the save schema (JSDoc for `npm run typecheck`; the checks themselves: validSave, loadProgress). Fields are only
 // ever added; unknown fields are kept (AC 3), so the object is open.
@@ -404,6 +406,17 @@ function rotateSession(sessionText, text) {
 }
 // AC 3b: the game boots with `await loadSave()` before the first level is built (it replaced SPEC-011's initSaves): the stored save,
 // recovered or migrated, applied to the game; the menu opens on the last world and its newest level
+// SPEC-054 AC 5 (RR-21): in the app the save lives in Capacitor's Preferences (Auto Backup carries it to a new phone) and the WebView's localStorage save moves there once (storage.js moveSave).
+// Called by main.js before loadSave. No plugin, or one that does not answer a read in LOOK.SAVE_NATIVE_TIMEOUT_MS: localStorage stays the backend and the game starts as on the web.
+// The rank of a save in the move: a valid save by its rev (an older save has none: 0), anything else below every valid one
+const saveRank = t => (validSave(parse(t)) ? revOf(t) : -1);
+const NATIVE_MOVED = "native-save-moved";   // the marker in the native backend; no bebebe-* name, so "Erase all data" keeps it and an erased save is never brought back from the old localStorage copy
+export async function useNativeStorage() {
+  const native = await nativeBackend(nativePlugin("Preferences"), LOOK.SAVE_NATIVE_TIMEOUT_MS, SAVE_KEYS.probe);
+  if (!native) return;
+  backend = native;
+  await moveSave({ to: native, from: localBackend, key: SAVE_KEYS.save, mark: NATIVE_MOVED, rank: saveRank });
+}
 export async function loadSave() {
   if (window.__bbSaveBackend) backend = wrapBackend(window.__bbSaveBackend);   // the tests' async in-memory store (AC 3b)
   loading = true;

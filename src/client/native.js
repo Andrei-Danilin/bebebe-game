@@ -6,3 +6,6 @@ export function isNative() {
 
 // SPEC-054 AC 2: the query the debug flags (?sim, ?phone, ?standalone, ?server, ?full, ?perf, ?lag, ?jitter, ?netdebug) are read from: empty in the app, so a flag never changes how a store build plays
 export const debugSearch = () => (isNative() ? "" : location.search);
+
+// a native plugin by its id (the bridge puts every plugin of the app on Capacitor.Plugins, no npm import); undefined on the web or when the app has not got it
+export const nativePlugin = name => (isNative() ? /** @type {any} */ (globalThis).Capacitor.Plugins?.[name] : undefined);
