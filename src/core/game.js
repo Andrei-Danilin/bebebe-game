@@ -15,7 +15,7 @@ import { bossFor } from "./mood.js";
 import { moveEntity } from "./path.js";
 import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
 import { updateRain } from "./rain.js";
-import { checkContacts, finishWin, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winNow } from "./rules.js";
+import { checkContacts, finishWin, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
@@ -294,8 +294,7 @@ export function update(dt) {
     updateTutorial(dt);
     if (G.tut.hint !== h0) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.hint });
   }
-  updateDanger(dt);
-  updateResting(dt);
+  if (!winDecided()) { updateDanger(dt); updateResting(dt); }   // SPEC-067: once the win is decided (hug's end, kind walk, rain wait) the clock stops: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);
   updateStars(dt);
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы

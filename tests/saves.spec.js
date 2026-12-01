@@ -626,8 +626,12 @@ test("an unknown last world is written back", async ({ page }) => {
 
 // ---------- SPEC-071: two windows of the game never overwrite each other's progress ----------
 // a second window of the same device: another page of the context, the same storage, nothing cleared → [page, its page errors]
+// Its start never asks the browser for persistent storage: the answer comes at any moment (CI: after the test's next steps) and is a save of this window that A has not seen yet —
+// a test that reads A's stored rev for an erase marker would then name a rev above what A knows, which is a real erase (CI run 46568178029)
 async function secondWindow(page, { sim = true } = {}) {
-  const b = await page.context().newPage(), errors = await openGame(b, { sim, clearStorage: false });
+  const b = await page.context().newPage();
+  await b.addInitScript(() => { Object.defineProperty(navigator, "storage", { value: undefined }); });
+  const errors = await openGame(b, { sim, clearStorage: false });
   return [b, errors];
 }
 const settle = page => page.evaluate(() => new Promise(r => setTimeout(r, 200)));   // the other window's storage event has arrived

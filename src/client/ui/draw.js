@@ -4,6 +4,7 @@
 
 import { BOSSES, CELL, CFG, GLOVES, TAU } from "../../core/config.js";
 import { audible, bigListens, bigMark, SLIP_MARKS } from "../../core/hearing.js";
+import { winDecided } from "../../core/rules.js";
 import { inBush } from "../../core/vision.js";
 import { L } from "../../i18n.js";
 import { art, FX_ART, HEART_ART, PAPER_BTN, POP_ART } from "../art.js";
@@ -228,7 +229,7 @@ export function drawMarkers(t) {
       } else nameLabel(name, hd.x, hd.y - 4, fz(11, "hint"), "#ffffff", "hint");
       ctx.restore();
       const ic = (l.fx.boots > 0 ? "👟" : "") + (l.fx.cloak > 0 ? "👻" : "") + (l.fx.shield > 0 ? "🛡" : "");
-      if (l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN) {   // в доме Большого: большой отсчёт 3, 2, 1 (выше значков предметов)
+      if (!winDecided() && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN) {   // в доме Большого: большой отсчёт 3, 2, 1 (выше значков предметов); SPEC-067: часы стоят, пока победа решена
         const n = Math.ceil(CFG.DANGER_TIME - l.dangerT), ph = (CFG.DANGER_TIME - l.dangerT) % 1;
         label(String(n), hd.x, hd.y - (isPlayer ? 46 : 36) - (ic ? 24 : 0), 34 + ph * 12, n <= 1 ? "#ff3b30" : "#fb923c");
       }

@@ -14,8 +14,19 @@ const look = page => page.evaluate(async () => {
     grain: b.look3D("paper").paper.shown, canvases: document.querySelectorAll("canvas#gl").length, lost: !!document.getElementById("gl-lost"), meshes, tris: Math.round(tris),
     pieces: b.mapPieces().length, quality: b.quality };
 });
-const PCF = 1, BASIC = 0;   // three.js: PCFShadowMap, BasicShadowMap
+const PCF = 1;   // three.js: PCFShadowMap — every tier (SPEC-069)
+const SHADOW = { high: 2048, medium: 1024, low: 512 };   // the shadow map of each tier
 
+// one auto game at the high tier (probed fast), a level in play; slow frames are fed as real time: each down() is one step lower
+const autoGame = async (page, world = "park", level = 3) => {
+  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 3; });
+  const errors = await openGame(page, { quality: null });
+  await page.evaluate(([w, n]) => { const b = window.__bb; b.world = w; b.level = n; b.startGame(1); }, [world, level]);
+  await frames(page);
+  return errors;
+};
+const feed = (page, mode, secs, ms) => page.evaluate(([mode, secs, ms]) => { const b = window.__bb; let t = window.__fakeT || 0; for (let i = 0; i < secs * 1000 / ms; i++) { t += ms; b.qualityFrame(ms / 1000, mode, t); } window.__fakeT = t; return b.quality; }, [mode, secs, ms]);
+const down = page => feed(page, "play", 8, 80);   // 8 s of 80 ms frames: one tier lower
 test.describe("the tiers on a screen with twice the pixels", () => {
   test.use({ deviceScaleFactor: 2 });
   test("high is today's renderer; medium and low change what D-4 allows and the level goes on", async ({ page }) => {
@@ -33,7 +44,7 @@ test.describe("the tiers on a screen with twice the pixels", () => {
     await page.evaluate(() => { window.__bb.setQuality("low"); });
     await frames(page);
     const low = await look(page);
-    expect(low, "low: DPR 1, no MSAA (a new renderer), no grain, a basic 1024 shadow map").toMatchObject({ pixelRatio: 1, msaa: false, shadowType: BASIC, shadowSize: 1024, grain: false, canvases: 1, lost: false });
+    expect(low, "low: DPR 1, no MSAA (a new renderer), no grain, a 512 shadow map (the same soft type)").toMatchObject({ pixelRatio: 1, msaa: false, shadowType: PCF, shadowSize: 512, grain: false, canvases: 1, lost: false });
     // the decor outside the fence: 75 % / 50 % (46 pieces: 34 and 23 kept); the play area, the walls and the level are the same
     expect(med.meshes).toBeLessThan(hi.meshes); expect(low.meshes).toBeLessThan(med.meshes);
     expect(low.tris, "fewer triangles").toBeLessThan(hi.tris);
@@ -57,11 +68,11 @@ for (const [ms, tier] of [[5, "high"], [15, "medium"], [60, "low"]]) {
     const errors = await openGame(page, { quality: null });
     expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier, probeMs: ms, probeTier: "high", pending: tier !== "high" });
     // review fix: the start makes no second renderer and no second map — the shadow map and the pixel ratio follow at once, the MSAA and the decor wait
-    expect(await look(page), "the renderer the page started with, the shadow map of the tier").toMatchObject({ msaa: true, shadowSize: tier === "high" ? 2048 : 1024, canvases: 1, lost: false });
+    expect(await look(page), "the renderer the page started with, the shadow map of the tier").toMatchObject({ msaa: true, shadowSize: SHADOW[tier], canvases: 1, lost: false });
     // the first level build (Play, or the warm-up behind the card) makes them
     await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
     await frames(page);
-    expect(await look(page)).toMatchObject({ msaa: tier !== "low", shadowSize: tier === "high" ? 2048 : 1024, canvases: 1, lost: false });
+    expect(await look(page)).toMatchObject({ msaa: tier !== "low", shadowSize: SHADOW[tier], canvases: 1, lost: false });
     expect(await page.evaluate(() => window.__bb.quality.pending)).toBe(false);
     expect(errors).toEqual([]);
   });
@@ -94,35 +105,33 @@ test("auto after a lower tier probes at the high tier", async ({ page }) => {
 
 test("in play the p95 over 45 ms for 5 s steps one tier down; it never steps up; pause and menus do not count", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 3; });   // auto, probed as a fast device: high
-  const errors = await openGame(page, { quality: null });
-  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); window.__g = b.game; });
+  const errors = await autoGame(page);                       // auto, probed as a fast device: high
+  await page.evaluate(() => { window.__g = window.__bb.game; });
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ tier: "high", mode: "auto", steps: 0 });
   // 12 s of 80 ms frames in the pause menu and on the home screen: nothing
-  const feed = (mode, secs, ms) => page.evaluate(([mode, secs, ms]) => { const b = window.__bb; let t = window.__fakeT || 0; for (let i = 0; i < secs * 1000 / ms; i++) { t += ms; b.qualityFrame(ms / 1000, mode, t); } window.__fakeT = t; return b.quality; }, [mode, secs, ms]);
-  expect((await feed("pause", 12, 80)).tier).toBe("high");
-  expect((await feed("home", 12, 80)).tier).toBe("high");
+  expect((await feed(page, "pause", 12, 80)).tier).toBe("high");
+  expect((await feed(page, "home", 12, 80)).tier).toBe("high");
   // 4 s of slow play: not yet; 4 more: one step
-  expect((await feed("play", 4, 80)).tier).toBe("high");
-  expect(await feed("play", 4, 80), "high → medium").toMatchObject({ tier: "medium", steps: 1 });
+  expect((await feed(page, "play", 4, 80)).tier).toBe("high");
+  expect(await feed(page, "play", 4, 80), "high → medium").toMatchObject({ tier: "medium", steps: 1 });
   expect((await look(page)).shadowSize, "medium: the shadow map at once").toBe(1024);
   expect((await look(page)).pixelRatio, "medium: the pixel ratio at once").toBeLessThanOrEqual(1.5);
   // good frames never bring it back up
-  expect((await feed("play", 30, 16.7)).tier).toBe("medium");
+  expect((await feed(page, "play", 30, 16.7)).tier).toBe("medium");
   // slow again: medium → low (a new renderer without MSAA), and the level has gone on all the time
-  await feed("play", 8, 80);
-  const q = await feed("play", 8, 80);
+  await feed(page, "play", 8, 80);
+  const q = await feed(page, "play", 8, 80);
   expect(q).toMatchObject({ tier: "low", steps: 2, pending: true });
   // review fix: in play only the pixel ratio and the shadow map change; the new renderer (MSAA) and the decor wait for a pause — no frame of play is lost to them
-  expect(await look(page), "in play: DPR and the shadow map, not the renderer").toMatchObject({ msaa: true, shadowType: BASIC, pixelRatio: 1, canvases: 1, lost: false });
-  expect((await feed("pause", 1, 16.7)).pending, "the pause applies what waited").toBe(false);
+  expect(await look(page), "in play: DPR and the shadow map, not the renderer").toMatchObject({ msaa: true, shadowType: PCF, pixelRatio: 1, canvases: 1, lost: false });
+  expect((await feed(page, "pause", 1, 16.7)).pending, "the pause applies what waited").toBe(false);
   const l = await look(page);
-  expect(l).toMatchObject({ msaa: false, shadowType: BASIC, pixelRatio: 1, canvases: 1, lost: false });
-  expect((await feed("play", 30, 90)).tier, "nothing below low").toBe("low");
+  expect(l).toMatchObject({ msaa: false, shadowType: PCF, pixelRatio: 1, canvases: 1, lost: false });
+  expect((await feed(page, "play", 30, 90)).tier, "nothing below low").toBe("low");
   expect(await page.evaluate(() => window.__g === window.__bb.game && window.__bb.mode)).toBe("play");
   // a chosen tier is not stepped down
   await page.evaluate(() => { window.__bb.setQuality("high"); window.__fakeT = 0; });
-  expect((await feed("play", 20, 90)).tier).toBe("high");
+  expect((await feed(page, "play", 20, 90)).tier).toBe("high");
   expect(errors).toEqual([]);
 });
 
@@ -193,4 +202,157 @@ test.describe("the quality texts at the phone size", () => {
       expect(sub.bad ?? [], `quality page ${lang}`).toEqual([]);
     });
   }
+});
+
+// ---------- SPEC-069: a quality step in play compiles nothing; a failed build or swap breaks nothing ----------
+// the compiled programs (their cache keys), and a counter of every material told to build its shader again (needsUpdate = true, from now on)
+const programs = page => page.evaluate(async () => (await import("./src/client/three/setup.js")).renderer.info.programs.map(p => p.cacheKey).sort());
+// one step down (8 s of slow frames in one evaluate, so no game frame runs in between) → { quality, how many materials were told to build their shader again }
+const downCounting = page => page.evaluate(async () => {
+  const T = await import("three"), d = Object.getOwnPropertyDescriptor(T.Material.prototype, "needsUpdate"), b = window.__bb;
+  let n = 0, t = window.__fakeT || 0;
+  Object.defineProperty(T.Material.prototype, "needsUpdate", { ...d, set(v) { if (v === true) n++; d.set.call(this, v); } });
+  try { for (let i = 0; i < 8000 / 80; i++) { t += 80; b.qualityFrame(0.08, "play", t); } } finally { Object.defineProperty(T.Material.prototype, "needsUpdate", d); }
+  window.__fakeT = t;
+  return { quality: b.quality, needsUpdate: n };
+});
+// a frame drawn now and read back: the share of pixels that are the scene's background colour (nothing drawn there); 1 = a blank canvas
+const blank = page => page.evaluate(async () => {
+  const { renderer, scene, camera } = await import("./src/client/three/setup.js");
+  renderer.render(scene, camera);
+  const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4), bg = scene.background.getHex();
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let same = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4 * 7) { n++; if (Math.abs(px[i] - (bg >> 16)) + Math.abs(px[i + 1] - ((bg >> 8) & 255)) + Math.abs(px[i + 2] - (bg & 255)) < 8) same++; }
+  return same / n;
+});
+// the hatched walls in view: the pixel at the centre of each, with the map drawn and with it hidden (a frame rendered now, read back). A wall that is drawn
+// changes its pixel; one that is not (a broken program, a skipped draw) leaves what is behind it. → the share of walls whose pixel changed (0: nothing is drawn)
+const wallShare = page => page.evaluate(async () => {
+  const { renderer, scene, camera } = await import("./src/client/three/setup.js"), { mapGroup } = await import("./src/client/three/mapstate.js"), T = await import("three");
+  const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, c = new T.Vector3(), walls = [], at = [];
+  mapGroup.updateMatrixWorld(true);
+  mapGroup.traverse(o => {
+    if (!o.isMesh || !o.material.userData?.hatch || o.isInstancedMesh) return;
+    new T.Box3().setFromObject(o).getCenter(c).project(camera);
+    if (Math.abs(c.x) <= 0.9 && Math.abs(c.y) <= 0.9) { walls.push(o); at.push([Math.round((c.x + 1) / 2 * (w - 1)), Math.round((c.y + 1) / 2 * (h - 1))]); }
+  });
+  const read = () => { renderer.render(scene, camera); return at.map(([x, y]) => { const px = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }); };
+  const shown = read();
+  mapGroup.visible = false;                                      // (the walls are batched: the map is hidden as a whole)
+  const hidden = read();
+  mapGroup.visible = true;
+  const changed = shown.filter((p, i) => Math.abs(p[0] - hidden[i][0]) + Math.abs(p[1] - hidden[i][1]) + Math.abs(p[2] - hidden[i][2]) >= 8).length;
+  return { n: walls.length, drawn: changed / walls.length };
+});
+// WebGL warnings the browser prints to the console (INVALID_OPERATION, a texture/sampler mismatch ...): the pages' error list does not hold them
+const glWarnings = page => { const w = []; page.on("console", m => { if (/GL_INVALID|WebGL:/.test(m.text())) w.push(m.text()); }); return w; };
+test("an automatic step-down in play compiles no new program and wakes no material", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await autoGame(page);
+  expect((await down(page)).tier, "high → medium").toBe("medium");
+  await frames(page);
+  const before = await programs(page);
+  const low = await downCounting(page);
+  expect(low.quality.tier, "medium → low").toBe("low");
+  expect(low.needsUpdate, "no material was told to build its shader again").toBe(0);
+  await frames(page); await frames(page);
+  expect(await programs(page), "the same programs after a drawn frame").toEqual(before);
+  expect(await look(page), "low: a smaller shadow map of the same soft type").toMatchObject({ shadowType: PCF, shadowSize: SHADOW.low });
+  expect(errors).toEqual([]);
+});
+
+test("School after a step-down draws its walls", async ({ page }) => {
+  test.setTimeout(150_000);
+  const warnings = glWarnings(page);
+  const errors = await autoGame(page, "school", 3);              // hatched walls, drawn at the high tier
+  const before = await wallShare(page);
+  expect(before.n, "hatched walls are in view").toBeGreaterThan(2);
+  expect(before.drawn, "School's walls are drawn before the step-down (most centres change; a few lie under something else)").toBeGreaterThan(0.5);
+  await down(page); await down(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
+  await frames(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "school"; b.level = 3; b.startGame(1); });   // back to the world seen before the step-down
+  await frames(page); await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality.tier)).toBe("low");
+  const after = await wallShare(page);
+  expect(after.n, "hatched walls are in view again").toBeGreaterThan(2);
+  expect(after.drawn, "School's walls are drawn after it").toBeGreaterThan(0.5);
+  expect(errors, "no page error").toEqual([]);
+  expect(warnings, "no WebGL error (INVALID_OPERATION, a texture/sampler mismatch)").toEqual([]);
+});
+
+test("choosing a higher tier on the grown-ups page draws every world", async ({ page }) => {
+  test.setTimeout(240_000);
+  const warnings = glWarnings(page);
+  const errors = await openGame(page);
+  await page.evaluate(() => { window.__bb.setQuality("low"); });
+  await frames(page);
+  await page.evaluate(() => { window.__bb.setQuality("medium"); });
+  for (const w of await page.evaluate(() => window.__bb.WORLDS)) {
+    await page.evaluate(world => { const b = window.__bb; b.world = world; b.level = 2; b.startGame(1); }, w);
+    await frames(page);
+    expect(await blank(page), `${w} draws`).toBeLessThan(0.5);
+  }
+  expect(errors).toEqual([]);
+  expect(warnings, "no WebGL error").toEqual([]);
+});
+
+test("a map builder that throws is rebuilt next time", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
+  await frames(page);
+  const whole = await page.evaluate(() => window.__bb.mapPieces().length);
+  const r = await page.evaluate(async () => {
+    const { THEMES } = await import("./src/client/three/themes.js"), map = await import("./src/client/three/map3d.js"), park = THEMES.park;
+    THEMES.park = null;                                          // the builder reads the theme first: it throws
+    let threw = false;
+    try { map.buildMap3D(); } catch { threw = true; } finally { THEMES.park = park; }
+    const T = await import("three"), { sharedGeo } = await import("./src/client/three/materials.js"), one = new T.BoxGeometry(1, 2, 3), two = new T.BoxGeometry(1, 2, 3);
+    sharedGeo(one);
+    return { threw, key: map.builtKey, scopeEnded: sharedGeo(two) === two };   // inside a geometry scope the second equal box would come back as the first
+  });
+  expect(r.threw, "the builder threw").toBe(true);
+  expect(r.key, "no key for a map that was not finished").toBe("");
+  expect(r.scopeEnded, "the geometry scope ended with the throw").toBe(true);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });   // the same level again: it is built again
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.mapPieces().length), "the whole level is there again").toBe(whole);
+  expect(errors).toEqual([]);
+});
+
+test("a renderer that cannot be made leaves the old canvas", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); window.__gl0 = document.getElementById("gl"); });
+  await frames(page);
+  const swap = await page.evaluate(async () => {
+    const { renderer } = await import("./src/client/three/setup.js"), proto = HTMLCanvasElement.prototype, get = proto.getContext;
+    proto.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); };   // no new WebGL context can be had
+    try { window.__bb.setQuality("low"); } finally { proto.getContext = get; }
+    const now = (await import("./src/client/three/setup.js")).renderer;
+    return { same: now === renderer, canvases: document.querySelectorAll("canvas#gl").length, kept: document.getElementById("gl") === window.__gl0, lost: renderer.getContext().isContextLost() };
+  });
+  expect(swap, "the old canvas and renderer stay").toEqual({ same: true, canvases: 1, kept: true, lost: false });
+  await step(page, 1);
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.mode), "the game goes on").toBe("play");
+  expect(await blank(page)).toBeLessThan(0.5);
+  expect(errors.filter(e => !/WebGL renderer cannot be created|Error creating WebGL context/.test(e)), "(the failure is only logged to the console)").toEqual([]);
+});
+
+test("a pending tier waits while the context is lost", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await autoGame(page);
+  await down(page);
+  expect(await down(page)).toMatchObject({ tier: "low", pending: true });
+  await page.evaluate(() => { window.__loseExt = document.getElementById("gl").getContext("webgl2").getExtension("WEBGL_lose_context"); window.__gl0 = document.getElementById("gl"); window.__loseExt.loseContext(); });
+  await page.waitForFunction(() => !!document.getElementById("gl-lost"));
+  expect((await feed(page, "pause", 1, 16.7)).pending, "the pause the loss caused applies nothing").toBe(true);
+  expect(await page.evaluate(() => document.getElementById("gl") === window.__gl0), "the same canvas").toBe(true);
+  await page.evaluate(() => { window.__loseExt.restoreContext(); });
+  await page.waitForFunction(() => window.__bb.glRestored === true);
+  expect((await feed(page, "pause", 1, 16.7)).pending, "after the restore the pause applies it").toBe(false);
+  expect(errors.filter(e => !/CONTEXT_LOST|context lost|WebGL/i.test(e))).toEqual([]);
 });

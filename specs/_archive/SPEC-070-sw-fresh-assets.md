@@ -1,6 +1,6 @@
 # SPEC-070 — Installed apps show redrawn pictures and icons; the service worker keeps no dead caches and no room codes
 
-Status: ready
+Status: done (merged by "Merge SPEC-067, SPEC-069, SPEC-070", see git log)
 Complexity: S
 Branch: SPEC-070-sw-fresh-assets
 Decided by:

@@ -23,7 +23,7 @@ import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } fr
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
 import { BIG_SCALE, camBase, camera, LITTLE_SCALE, P, renderer, scene } from "./setup.js";
 import { G } from "../../core/active.js";
-import { gloveOf } from "../../core/rules.js";
+import { gloveOf, winDecided } from "../../core/rules.js";
 
 // SPEC-012 AC 1d: where the Big One faces on screen — his dir, plus the client's menu spin while a menu is shown
 const shakeV = new THREE.Vector3();   // SPEC-040 AC 10: the camera shake offset, one scratch vector
@@ -319,8 +319,8 @@ function syncScene(t) {
   syncKisses(t);
   syncShots(t);
   updateCone();
-  // обратный отсчёт у игрока в доме Большого — стены мигают красным
-  const warn = mode === "play" && G.littles.some(l => l.kind === "player" && l.state === "ok" && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN);
+  // обратный отсчёт у игрока в доме Большого — стены мигают красным (SPEC-067: не пока победа решена — часы дома Большого стоят)
+  const warn = mode === "play" && !winDecided() && G.littles.some(l => l.kind === "player" && l.state === "ok" && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN);
   const glow = warn ? 0.45 + Math.sin(t * 12) * 0.35 : 0;
   for (const m of bigHomeMats) m.emissive.setRGB(glow, 0, 0);
   backPivot.position.set(P(G.big.x), 0.045, P(G.big.y));

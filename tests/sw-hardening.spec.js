@@ -67,7 +67,7 @@ test("rollback: an older worker (the previous build) installs over the current o
   });
 });
 
-test("a navigation with a query string on the shell: how many cache entries it adds (an outside page can navigate us to any query) — BUG if each distinct query is stored", async ({ page }) => {
+test("a navigation with a query string adds no cache entry (an outside page can navigate us to any query: room codes are never kept as cache keys)", async ({ page }) => {
   test.slow();
   const ov = { fn: () => null };
   await withServer(page, ov, async base => {
@@ -83,9 +83,8 @@ test("a navigation with a query string on the shell: how many cache entries it a
     await page.waitForTimeout(500);                             // the writes are waitUntil'd: let them finish
     const after = await count();
     console.log(`shell cache entries: ${before.all} before, ${after.all} after 8 navigations with distinct query strings (${after.withQuery} of them with a query)`);
-    test.fail(after.withQuery > 0, "KNOWN BUG (SPEC-057 step 2, LOW): sw.js rememberShell() puts the shell under the request's full URL, so every distinct ?query a navigation carries adds a copy of index.html to the src cache (sw.js rememberShell, put(request, copy)); fix: put under the scope root / index.html key");
     expect(after.withQuery, "no entry with a query string").toBe(0);
-    expect(after.all - before.all).toBeLessThanOrEqual(1);
+    expect(after.all - before.all, "SPEC-070 AC 4: the shell is stored under its own address, once").toBe(0);
   });
 });
 

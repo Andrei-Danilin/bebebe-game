@@ -24,6 +24,9 @@ const BIG = "big";
 // SPEC-047: every SFX_GROWL_EVERY-th push of a level (a wide push counts once) also growls
 function countPush() { G.stats.pushes = (G.stats.pushes ?? 0) + 1; if (G.stats.pushes % CFG.SFX_GROWL_EVERY === 0) emit("sfx", { name: "growl", slot: BIG }); }
 export const helps = (o, l) => o !== l && o.state === "ok" && dist(o, l) < o.r + l.r + 12;   // o стоит рядом с упавшим l и поднимает его
+// SPEC-067: a kid who sees Dad a little in the past (G.rewind, online only) is not pushed by a Dad he was out of reach of, or whose back he was hugging on his screen
+// (checkContacts' two-Dad rule); the chase's reach (+8, no facing check; updateBig measures it before Dad steps) and the wide push's are unchanged, only judged at both Dads
+export const seenInReach = (l, range) => { const rw = G.rewind ? G.rewind(l) : null; return !rw || (dist(l, rw) < range && !hugContact(l, rw)); };
 // SPEC-022: толчок того, кого Большой поймал: самый злой папа (Школа 20) толкает широко — всех рядом перед собой
 export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); else push(t); }
 // широкий толчок: все маленькие (ok, могут действовать, не неуязвимы, не невидимки, не в домике) ближе WIDE_PUSH_R клеток в угле
@@ -31,7 +34,7 @@ export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); 
 function widePush(t) {
   const reach = CFG.WIDE_PUSH_R * CELL, half = CFG.WIDE_PUSH_ARC * Math.PI / 360;
   const hit = G.littles.filter(l => l === t || (canAct(l) && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)
-    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half));
+    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half && seenInReach(l, reach + l.r)));
   for (const l of hit) push(l, true);
   const down = hit.filter(l => l.state === "down").length;
   if (!down) return;                                       // всех спас щит — как обычный толчок в щит (PUSH_STAND), без «ВЖУХ!»
@@ -374,7 +377,10 @@ export function useRescueKit(pi) {
   emit("sfx", { name: "kit", slot: l.slot });
   return true;
 }
+// SPEC-067: the win is decided (the last hug's end, Dad's kind walk, the coin rain's wait): nothing that happens to a kid is timed any more
+export const winDecided = () => G.pendingWin > 0;
 export function updateDowned(dt) {
+  const timed = !G.tutorialGame && !winDecided();            // SPEC-029: в тренировке лежат без времени — пока не поднимут
   for (const l of G.littles) {
     if (l.state !== "down") continue;
     l.botWait = Math.max(0, l.botWait - dt);
@@ -382,7 +388,7 @@ export function updateDowned(dt) {
     const helper = G.littles.find(o => o.kind === "player" && helps(o, l)) || G.littles.find(o => helps(o, l));
     l.helped = !!helper;                                    // SPEC-036: клиент рисует «ему помогают» (зелёное кольцо, свечение)
     // SPEC-036 (решение детей): пока помощник рядом — таймер «домой» стоит; отошёл — идёт дальше с того же места
-    if (!G.tutorialGame && !(helper && CFG.DOWN_PAUSE_HELPED)) l.downTimer -= dt;      // SPEC-029: в тренировке лежат без времени — пока не поднимут
+    if (timed && !(helper && CFG.DOWN_PAUSE_HELPED)) l.downTimer -= dt;
     l.rescueNeed = CFG.RESCUE_TIME * (1 - (helper ? playerBonus(helper, "quickHelp") : 0));
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {
@@ -391,7 +397,7 @@ export function updateDowned(dt) {
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });
-    } else if (!G.tutorialGame && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать (SPEC-029: в тренировке — никогда)
+    } else if (timed && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать
       l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
       l.restSpot = { ...G.spawns.small[l.id] };
       G.stats.rests++;
