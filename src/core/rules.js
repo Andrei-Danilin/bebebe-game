@@ -385,7 +385,7 @@ export function updateDowned(dt) {
     const helper = G.littles.find(o => o.kind === "player" && helps(o, l)) || G.littles.find(o => helps(o, l));
     l.helped = !!helper;                                    // SPEC-036: клиент рисует «ему помогают» (зелёное кольцо, свечение)
     // SPEC-036 (решение детей): пока помощник рядом — таймер «домой» стоит; отошёл — идёт дальше с того же места
-    if (!G.tutorialGame && !(helper && CFG.DOWN_PAUSE_HELPED)) l.downTimer -= dt;      // SPEC-029: в тренировке лежат без времени — пока не поднимут
+    if (!G.tutorialGame && !G.big.kind && !(helper && CFG.DOWN_PAUSE_HELPED)) l.downTimer -= dt;      // SPEC-067: stops while Dad walks home kind. SPEC-029: в тренировке лежат без времени — пока не поднимут
     l.rescueNeed = CFG.RESCUE_TIME * (1 - (helper ? playerBonus(helper, "quickHelp") : 0));
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {
@@ -394,7 +394,7 @@ export function updateDowned(dt) {
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });
-    } else if (!G.tutorialGame && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать (SPEC-029: в тренировке — никогда)
+    } else if (!G.tutorialGame && !G.big.kind && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать (SPEC-029: в тренировке — никогда)
       l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
       l.restSpot = { ...G.spawns.small[l.id] };
       G.stats.rests++;

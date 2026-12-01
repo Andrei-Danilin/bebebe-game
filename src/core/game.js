@@ -294,8 +294,7 @@ export function update(dt) {
     updateTutorial(dt);
     if (G.tut.hint !== h0) emit("hint", { kind: "practice", slot: G.littles[0].slot, step: G.tut.hint });
   }
-  updateDanger(dt);
-  updateResting(dt);
+  if (!G.big.kind) { updateDanger(dt); updateResting(dt); }   // SPEC-067: Dad's kind walk stops the clock: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);
   updateStars(dt);
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы

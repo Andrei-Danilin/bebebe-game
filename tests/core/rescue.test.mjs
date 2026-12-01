@@ -2,7 +2,7 @@
 // from where it stopped; the rescue progress itself melts at RESCUE_DRAIN as before (the kids' rule). Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, createGame, step } from "../../src/core/index.js";
+import { CFG, createGame, startKindWalk, step, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP;
 const run = (g, sec) => { for (let i = 0; i < Math.round(sec / DT); i++) step(g, DT); };
@@ -94,4 +94,43 @@ test("practice games keep no timer at all (unchanged)", () => {
   Object.assign(l, { state: "down", downTimer: CFG.DOWN_TIME });
   run(g, 3);
   assert.equal(l.downTimer, CFG.DOWN_TIME);
+});
+
+// SPEC-067 AC 5 / 6: Dad's kind walk home (after the last hug) stops the clock for everything that happens to a kid: the lying timer, the way home, Dad's house
+function walking() {
+  const g = createGame({ world: "park", n: 2, seed: 11, fx: false });
+  const [l0, l1, ...rest] = g.littles;
+  Object.assign(g.big, { x: 1500, y: 900, state: "look", timer: 1e9, stun: 0, slip: 0, noPush: 0, pushCd: 0 });
+  for (const o of rest) Object.assign(o, { state: "rest", restTimer: 1e9, restSpot: { x: o.x, y: o.y } });
+  withGame(g, () => { startKindWalk(); g.pendingWin = 10; });          // a long walk: the level does not end inside the test
+  return { g, l0, l1 };
+}
+
+test("SPEC-067 AC 5: a kid lying at the last hug does not rest during the kind walk (no 'nobody rested' star lost)", () => {
+  const { g, l0, l1 } = walking();
+  Object.assign(l0, { state: "down", downTimer: 0.4, rescue: 0, botWait: 1e9 });
+  Object.assign(l1, { state: "home", x: l1.x, y: l1.y, restSpot: { x: l1.x + 300, y: l1.y }, path: [] });   // and a kid on his way home
+  const home = { x: l1.x, y: l1.y };
+  run(g, 1);
+  assert.equal(g.phase, "kindWalk", "the walk is still on");
+  assert.equal(l0.state, "down", "still lying: his timer stopped");
+  near(l0.downTimer, 0.4);
+  assert.equal(g.stats.rests, 0, "nobody rested: the star stays");
+  assert.deepEqual([l1.state, l1.x, l1.y], ["home", home.x, home.y], "the walk home waits too");
+});
+
+test("SPEC-067 AC 6: nobody is thrown out of Dad's house during the kind walk", () => {
+  const throwOutAfter = kind => {
+    const { g, l0 } = walking();
+    if (!kind) withGame(g, () => { Object.assign(g.big, { kind: false }); g.phase = "play"; g.pendingWin = 0; });   // the same game, Dad not walking
+    const z = g.dangerZone;
+    Object.assign(l0, { state: "ok", x: z.x + z.w / 2, y: z.y + z.h / 2, dangerT: CFG.DANGER_TIME - 0.2, hugAnim: 0, invuln: 99 });
+    const at = { x: l0.x, y: l0.y };
+    run(g, 1);
+    return [l0.x !== at.x || l0.y !== at.y, g.phase];
+  };
+  assert.equal(throwOutAfter(false)[0], true, "(control) a game in play throws him out after DANGER_TIME");
+  const [moved, phase] = throwOutAfter(true);
+  assert.equal(phase, "kindWalk");
+  assert.equal(moved, false, "during the walk he stays where he is");
 });
