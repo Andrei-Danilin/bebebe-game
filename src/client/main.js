@@ -26,7 +26,8 @@ import { endTryOn } from "./outfits.js";
 import { LOOK } from "./look.js";
 import { initPerf, noteFrame } from "./perf.js";
 import { setPorts } from "./ports.js";
-import { langPending, loadSave, queueSave, readErrorLog } from "./save.js";
+import { progressReplaced } from "./reset.js";
+import { adoptStale, langPending, loadSave, queueSave, readErrorLog } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
 import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
@@ -54,7 +55,7 @@ import { initTextMemo } from "./ui/measure.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
-  setPorts({ redress, queueSave, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
+  setPorts({ redress, queueSave, progressReplaced, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
   initErrors();
   // SPEC-045: ?full=0|1 (debug)
@@ -142,6 +143,7 @@ function tick(now) {
   // SPEC-014 AC 13: a moved save and a device that has progress of its own — the grown-ups' gate and the choice, once, on the home screen after the first-run screens (the card is the same kind as the tutorial's)
   if (moveDue() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) askMove();
   if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); resumeDue = false; if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
+  adoptStale();                             // SPEC-071: a newer save of another window, kept back while a level ran, is taken in the first menu frame
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;
   pollPads();

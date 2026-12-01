@@ -1,7 +1,7 @@
 // SPEC-025 AC 14 / 14b / 14c: the app's lifecycle. Hidden (visibilitychange, pagehide) or blurred (the notification shade,
 // the iOS Control Centre, a call) during play → pause, and the game stays paused when it comes back; audio is suspended until
 // the next gesture (sound.js). On hide a win that is already decided is recorded and saved first (settleDecidedWin; every other
-// change is already queued at once — the save queue is flushed after it, SPEC-025 AC 3b); a page back from the back/forward cache goes on.
+// change is already queued at once — the save queue is flushed after it, SPEC-025 AC 3b). SPEC-071: seen again (visible, pageshow from the back/forward cache) or another window's storage event → the save is read (checkStored).
 // WebGL context loss → pause and the "Tap to continue" card; restored → the 3D is rebuilt and a tap continues; no restore within
 // CFG.GL_RESTORE_WAIT s while the game is on screen → the decided win, save and reload. Client module.
 
@@ -13,7 +13,7 @@ import { mode, ui } from "./state.js";
 import { clearSticks, closeNameInput, nameInput } from "./devices.js";
 import { saveProgress } from "./progress.js";
 import { rotateWall } from "./screen.js";
-import { flushSaves } from "./save.js";
+import { checkStored, flushSaves, SAVE_KEYS } from "./save.js";
 import { suspendAudio } from "./sound.js";
 import { rebuild3D } from "./three/characters.js";
 import { gradTex } from "./three/materials.js";
@@ -38,6 +38,12 @@ function onHide() {
   pauseIfPlaying();
   suspendAudio();
   clearTimeout(glWait);                     // the restore wait runs only while the game is seen (re-armed when visible)
+}
+
+// the app is seen again: the restore wait runs, and the save is read (another window may have written it)
+function onShow() {
+  armGlWait();
+  checkStored();
 }
 
 // ---------- WebGL context loss ----------
@@ -76,8 +82,11 @@ function onContextRestored() {
 
 // called once by main.js, in the start order of the one-file game
 export function initLifecycle() {
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") onHide(); else armGlWait(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") onHide(); else onShow(); });
   window.addEventListener("pagehide", onHide);
+  // SPEC-071: another window wrote or erased the save (a storage event comes from the other windows only; key null = storage cleared), or this page came back from the back/forward cache
+  window.addEventListener("storage", e => { if (e.key === null || e.key === SAVE_KEYS.save) checkStored(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) checkStored(); });
   window.addEventListener("blur", pauseIfPlaying);
   watchGl(document.getElementById("gl"));
 }
