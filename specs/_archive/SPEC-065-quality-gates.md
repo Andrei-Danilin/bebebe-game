@@ -1,6 +1,6 @@
 # SPEC-065 — Automatic quality gates: complexity, copies and dead code may only go down
 
-Status: ready
+Status: done (merged by "Merge SPEC-065", see git log)
 Complexity: M
 Branch: SPEC-065-quality-gates
 Decided by:
