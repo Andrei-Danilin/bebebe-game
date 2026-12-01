@@ -27,6 +27,21 @@ const shot = async (device, name) => {
   say(`  screenshot ${file}`);
 };
 const frames = page => page.evaluate(() => new Promise(r => window.requestAnimationFrame(() => window.requestAnimationFrame(r))));
+// the screen is really drawn: the loading screen is gone, every picture it asked for is decoded (no plain fallback menu), and two frames have followed
+async function drawn(page) {
+  await page.waitForFunction(() => { const a = window.__bb.artInfo; return a.done && !a.loadingShown && !a.holding && a.pending === 0; }, null, { timeout: STEP_MS });
+  await frames(page);
+}
+// a page that answers; otherwise the app is started again and attached (an overlay or a rotation can end the WebView under the tour)
+async function live(ctx) {
+  const up = ctx.page && !ctx.page.isClosed() && (await ctx.page.evaluate(() => window.__bbReady === true).catch(() => false));
+  if (!up) await relaunch(ctx);
+  return ctx.page;
+}
+const toHome = async page => {
+  await page.evaluate(() => { if (window.__bb.mode !== "home") window.__bb.toHome(); });
+  await modeIs(page, "home");
+};
 const settings = (device, ...args) => device.shell(`settings put system ${args.join(" ")}`);
 // polls `read()` until `good(value)` or `ms` has run out → the last value
 async function settle(read, good, ms = 20_000) {
@@ -47,7 +62,7 @@ const measure = () => {
   probe.remove();
   const rects = [...document.querySelectorAll("canvas")].map(c => c.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height);
   const c = rects[0] || { left: 0, top: 0, right: 0, bottom: 0 };
-  return { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio, inset, canvas: { l: Math.round(c.left), t: Math.round(c.top), r: Math.round(c.right), b: Math.round(c.bottom) } };
+  return { w: window.innerWidth, h: window.innerHeight, screenLong: Math.max(window.screen.width, window.screen.height), dpr: window.devicePixelRatio, inset, canvas: { l: Math.round(c.left), t: Math.round(c.top), r: Math.round(c.right), b: Math.round(c.bottom) } };
 };
 const insetSum = m => m.inset.t + m.inset.r + m.inset.b + m.inset.l;
 // landscape, and the canvas fills the play area (the page inside the insets) on one axis at least, never beyond the page
@@ -58,14 +73,17 @@ function fillsLandscape(m) {
 }
 // nothing of the canvas sits under a cutout: it stays inside the insets
 const insideInsets = m => m.canvas.l >= m.inset.l - 1 && m.canvas.t >= m.inset.t - 1 && m.canvas.r <= m.w - m.inset.r + 1 && m.canvas.b <= m.h - m.inset.b + 1;
-const numbers = (name, m) => say(`  ${name}: page ${m.w}x${m.h} at ${m.dpr}x, safe-area insets t${m.inset.t} r${m.inset.r} b${m.inset.b} l${m.inset.l}, canvas ${m.canvas.l},${m.canvas.t} to ${m.canvas.r},${m.canvas.b}`);
+const numbers = (name, m) => say(`  ${name}: page ${m.w}x${m.h} of a ${m.screenLong}-wide screen at ${m.dpr}x, safe-area insets t${m.inset.t} r${m.inset.r} b${m.inset.b} l${m.inset.l}, canvas ${m.canvas.l},${m.canvas.t} to ${m.canvas.r},${m.canvas.b}`);
 
 // the display turned to `rotation` with the auto-rotate off (the user rotation applies); a screenshot, the numbers, and the page once it has fitted itself
-async function rotateTo({ device, page, shot: take }, name, rotation) {
-  await settings(device, "user_rotation", rotation);
+async function rotateTo(ctx, name, rotation) {
+  await settings(ctx.device, "user_rotation", rotation);
   await sleep(2500);   // the system turns the display and the page fits itself
-  const m = await settle(() => page.evaluate(measure), fillsLandscape);
-  await take(name.replace(/ /g, "-"));
+  const read = async () => (await live(ctx)).evaluate(measure).catch(() => null);   // (a WebView that died mid-read: the next read attaches to the new one)
+  const m = await settle(read, v => !!v && fillsLandscape(v));
+  must(m, `${name}: the page cannot be read`);
+  await drawn(ctx.page);
+  await ctx.shot(name.replace(/ /g, "-"));
   numbers(name, m);
   return m;
 }
@@ -79,7 +97,7 @@ const overlays = async device => [...(await device.shell("cmd overlay list")).to
 async function withCutout(ctx, kind, fn) {
   const pkg = `com.android.internal.display.cutout.emulation.${kind}`;
   await ctx.device.shell(`cmd overlay enable ${pkg}`);
-  try { await sleep(2000); await relaunch(ctx); await fn(); } finally { await ctx.device.shell(`cmd overlay disable ${pkg}`); await sleep(2000); await relaunch(ctx); }
+  try { await sleep(3000); await relaunch(ctx); await fn(); } finally { await ctx.device.shell(`cmd overlay disable ${pkg}`); await sleep(2000); await relaunch(ctx); }
 }
 async function cutoutAround(ctx, kind) {
   await withCutout(ctx, kind, () => rotationLocked(ctx.device, async () => {
@@ -87,7 +105,8 @@ async function cutoutAround(ctx, kind) {
       const m = await rotateTo(ctx, `${kind} cutout ${name}`, rotation);
       must(fillsLandscape(m), `${kind} cutout, ${name}: the page is ${m.w}x${m.h} and the canvas ${JSON.stringify(m.canvas)}: not landscape or not filling`);
       must(insideInsets(m), `${kind} cutout, ${name}: the canvas ${JSON.stringify(m.canvas)} reaches under the insets ${JSON.stringify(m.inset)}`);
-      must(kind !== CUTOUTS[0] || insetSum(m) > 0, `${kind} cutout, ${name}: the page reports no safe-area inset: the cutout is not known to the page`);
+      // Capacitor pads the WebView natively below WebView 140 (insetsHandling native): the page is then narrower than before and env() stays 0; a newer WebView reports env() instead
+      must(kind !== CUTOUTS[0] || insetSum(m) > 0 || m.w < (ctx.plainW ?? m.screenLong), `${kind} cutout, ${name}: the page is ${m.w} wide (${ctx.plainW ?? m.screenLong} without it) and reports no inset: the cutout is not known to the page`);
     }
   }));
 }
@@ -161,7 +180,7 @@ async function screenSize(device) {
   return m ? [Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])] : [1080, 1920];
 }
 
-const CHECKS = [
+const STEPS = [
   // a cold start: the native splash shows while the game loads; the WebView is attached after the screenshot
   { id: "splash", what: "a screenshot 1.5 s after a cold start: the splash is up (look at splash.png)",
     run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); ctx.page = await attach(ctx.device); } },
@@ -169,17 +188,21 @@ const CHECKS = [
   { id: "home", fatal: true, what: "the game starts on a fresh install (__bbReady); the first screen and then the home screen are photographed",
     run: async ({ page, shot: take }) => {
       await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
-      await frames(page);
+      await drawn(page);
       say(`  the first launch shows mode "${await page.evaluate(() => window.__bb.mode)}"`);
       await take("first-launch");
       await startQuietly(page);
       await modeIs(page, "home");
-      await frames(page);
+      await drawn(page);
       await take("home");
     } },
   { id: "rotate", what: "with the auto-rotate off the game stays landscape and fills the screen in both landscape directions and with the display locked to portrait",
     run: ctx => rotationLocked(ctx.device, async () => {
-      for (const [name, rotation] of Object.entries(ROTATIONS)) must(fillsLandscape(await rotateTo(ctx, name, rotation)), `${name}: not landscape, or the canvas does not fill the page (numbers in tour.md)`);
+      for (const [name, rotation] of Object.entries(ROTATIONS)) {
+        const m = await rotateTo(ctx, name, rotation);
+        ctx.plainW ??= m.w;   // the cutout step compares with it
+        must(fillsLandscape(m), `${name}: not landscape, or the canvas does not fill the page (numbers in tour.md)`);
+      }
     }) },
   { id: "cutout", what: "with a display-cutout emulation the canvas stays inside the safe-area insets in both landscape directions (numbers in tour.md)",
     run: async ctx => {
@@ -194,7 +217,7 @@ const CHECKS = [
       await page.evaluate(() => window.__bb.startGame(1));
       await modeIs(page, "play");
       await sleep(2000);
-      await frames(page);
+      await drawn(page);
       await take("level-play");
       await page.evaluate(() => {
         const b = window.__bb, big = b.big, l = b.littles[0], dt = b.CFG.STEP;
@@ -215,9 +238,9 @@ const CHECKS = [
       await relaunch(ctx);
       must(await ctx.page.evaluate(() => window.__bb.progress.worlds.park.won[1] === true), "the win was lost: level 1 is not won after the app was stopped right after it");
     } },
-  { id: "online", what: "the app hosts a room on the production server, a Chromium guest joins from the live site: two kids in the lobby, both in play for 5 s, the app leaves",
+  { id: "online", at: "home", what: "the app hosts a room on the production server, a Chromium guest joins from the live site: two kids in the lobby, both in play for 5 s, the app leaves",
     run: onlineRoom },
-  { id: "back", what: "the hardware Back on the home screen asks 'Leave the game?' (a screenshot), the next Back closes the question",
+  { id: "back", at: "home", what: "the hardware Back on the home screen asks 'Leave the game?' (a screenshot), the next Back closes the question",
     run: async ({ device, page, shot: take }) => {
       await device.shell("input keyevent 4");
       await page.waitForSelector("#leave", { timeout: STEP_MS });
@@ -239,6 +262,9 @@ const CHECKS = [
       await take("icon-app-drawer");
     } }
 ];
+
+// every check after `home` starts from a page that answers (one that died with the app does not take the rest down), and one marked `at: "home"` from the home screen
+const CHECKS = STEPS.map(c => (c.id === "splash" || c.id === "home" ? c : { ...c, run: async ctx => { await live(ctx); if (c.at === "home") await toHome(ctx.page); return c.run(ctx); } }));
 
 async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
