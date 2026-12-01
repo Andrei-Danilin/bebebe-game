@@ -490,7 +490,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
 ### CI on GitHub
 
 - **Tests** (`.github/workflows/tests.yml`): a `plan` job decides quick or full (SPEC-058, `scripts/ci-plan.js`). A push of a `SPEC-*` branch is **quick**
-  (`lint`, `typecheck`, `core`, `online` and `stall` only); the **whole suite** (10 parallel shards + a merge job that joins them into one HTML report) runs once per spec, on its
+  (`lint`, `quality`, `typecheck`, `core`, `online`, `stall` and `security` only); the **whole suite** (10 parallel shards + a merge job that joins them into one HTML report) runs once per spec, on its
   close push, and with `[full ci]` in the last commit message. Pull requests into `master` (Dependabot's; spec branches get no PRs) and a manual dispatch are always full.
   Actions are pinned by commit SHA, Node is major 24. The spec is merged only when the run of its close push is green and full. Before every push: `npm run prepush`
   (lint + typecheck + core tests + `npm run checks`, about a minute).

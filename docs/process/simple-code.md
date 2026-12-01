@@ -69,7 +69,7 @@
 
 ### The automatic gates (SPEC-065): the tools count, the reviewers judge
 The limits of §3 and the dead code and copies of §2 are measured on every push, with a **ratchet**: today's numbers are in `quality/baseline.json`; new code meets the limits, an old hot spot may not get worse, and when something gets better the baseline is lowered in the same commit so it never creeps back.
-- `npm run quality` — the check (about 15 s; part of `npm run prepush`; the `quality` job of every CI run). It fails when:
+- `npm run quality` — the check (about 15 s; part of `npm run prepush`; the `quality` job of every CI run of a spec branch). It fails when:
   - a function **not** in the baseline breaks a limit (cognitive complexity 15, cyclomatic complexity 12, nesting 4, 60 lines, 5 parameters, 3 nested callbacks; no nested ternary, `else` after `return`, lonely `if`, useless `return`; the eight sonarjs rules of `eslint.config.js`);
   - a baseline function gets **worse**;
   - knip finds a new unused file, export or dependency;
@@ -81,4 +81,6 @@ The limits of §3 and the dead code and copies of §2 are measured on every push
 - `npm run quality -- --changed` — the same, only for the files changed against `master`, a short report; the `simplicity-reviewer` runs it first.
 - `npm run quality -- --top 5` — the five worst functions of the baseline by cognitive complexity (instant, no tool runs): what the quarterly review turns into small specs.
 - A knip finding that is only knip's blind spot (a module reached only through `window.__bb` or a test's `page.evaluate`) gets its reason in `knip.jsonc`; a real one stays in the baseline with a reason until it is removed.
-- A function **moved to another file** is a new violation there (the baseline is file + function name): reduce it, or move its entry in `quality/baseline.json` by hand in the same commit.
+- A function **moved to another file** or **renamed** is a new violation there (the baseline is file + function name, and a test title is its text): reduce it, or move or rename its entry in `quality/baseline.json` by hand in the same commit — the message says which key. Functions of one name in a file (`name`, `name #2`) are compared as a list of values, so adding one before them renames nothing.
+- **The baseline only goes down.** `npm run quality` also compares the branch's baseline with `origin/master`'s: every added or raised entry is listed and fails, unless a removed entry of the same rule and function name explains it (a move or a rename). A deliberate re-baseline (a new version of a tool that finds more) puts `[rebaseline]` in a commit message of the branch and shows its reason in the diff of `quality/baseline.json`.
+- An `eslint-disable` comment for a ratchet rule changes nothing: the message is counted all the same.

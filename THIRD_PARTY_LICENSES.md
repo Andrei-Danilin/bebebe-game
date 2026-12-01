@@ -30,7 +30,7 @@ They are listed because the repository's licence notice should name every third-
 
 | Tool | Version | Used for | Licence |
 |---|---|---|---|
-| eslint-plugin-sonarjs | 4.2.3 | eight rules (cognitive complexity, identical functions, collapsible ifs, …) of `eslint.config.js` | LGPL-3.0-only — used as an unmodified dev tool, never linked into or shipped with the game |
+| eslint-plugin-sonarjs | 4.2.3 | eight rules (cognitive complexity, identical functions, collapsible ifs, …) of `eslint.config.js` | LGPL-3.0-only (and its dependency `@sonarsource/analyzer-commons-configurations`, also LGPL-3.0-only) — used as an unmodified dev tool, never linked into or shipped with the game |
 | knip | 6.49.0 | unused files, exports and dependencies (`knip.jsonc`) | ISC |
 | jscpd | 5.4.3 | copied code per folder (a prebuilt native binary from npm, one package per platform) | MIT |
 
