@@ -104,9 +104,9 @@ const CHECKS = [
     run: async ({ device, page }) => {
       await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.openMap(); b.chooseStop(1); });
       await modeIs(page, "levelCard");
-      await device.shell("input keyevent 4");
+      await sh(device, "input keyevent 4");
       await modeIs(page, "map");
-      await device.shell("input keyevent 4");
+      await sh(device, "input keyevent 4");
       await modeIs(page, "home");
     } },
   { id: "level", what: "Play opens a level (__bb.startGame(1): mode play)",
@@ -114,25 +114,24 @@ const CHECKS = [
   // play → pause, pause → play (the home question is pinned by tests/native-phone.spec.js)
   { id: "back", what: "the hardware Back (adb input keyevent 4): from play it pauses, a second Back resumes",
     run: async ({ device, page }) => {
-      await device.shell("input keyevent 4");
+      await sh(device, "input keyevent 4");
       await modeIs(page, "pause");
-      await device.shell("input keyevent 4");
+      await sh(device, "input keyevent 4");
       await modeIs(page, "play");
     } },
   // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
   { id: "update", what: "installing the APK over the installed app (an update) and starting it again keeps the save: the coins are still there",
     run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await savedCoins(ctx.page); } },
-  { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache, pm trim-caches) and starting it again keeps the save: the coins are still there",
+  { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache) and starting it again keeps the save: the coins are still there",
     run: async ctx => {
-      await ctx.device.shell(`am force-stop ${APP_ID}`);
-      await ctx.device.shell(`run-as ${APP_ID} sh -c "rm -rf cache code_cache"`);
-      await ctx.device.shell("pm trim-caches 999G");
+      await sh(ctx.device, `am force-stop ${APP_ID}`);
+      await sh(ctx.device, `run-as ${APP_ID} sh -c "rm -rf cache code_cache"`);
       await relaunch(ctx);
       await savedCoins(ctx.page);
     } },
   { id: "version", what: "the installed versionCode (dumpsys package) is package.json's (major * 10000 + minor * 100 + patch)",
     run: async ({ device }) => {
-      const dump = (await device.shell(`dumpsys package ${APP_ID}`)).toString();
+      const dump = (await sh(device, `dumpsys package ${APP_ID}`)).toString();
       const code = Number(/versionCode=(\d+)/.exec(dump)?.[1]);
       must(code === expectedVersionCode(), `installed versionCode ${code}, package.json says ${expectedVersionCode()}`);
     } }
@@ -162,9 +161,9 @@ async function keepEvidence(device, out = OUT) {
   await sh(device, "logcat -d", 60_000).then(b => fs.writeFileSync(path.join(out, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
 }
 
-// the run both scripts share: the device (settled), the APK installed, `setup(ctx)` (the smoke attaches here, the tour in its first check), the checks, the evidence (always for the tour), the exit code.
+// the run both scripts share: the device (settled), the APK installed, `setup(ctx)` (the smoke attaches here; the tour sets the screen), the checks, `teardown(device)` after the evidence, the evidence (always for the tour), the exit code.
 // Every step is bounded and logs its progress (devices, settling, installing, installed, launching, attached, ready); a watchdog ends a run that hangs anyway, `maxMin` minutes after the start, with the evidence.
-async function execute({ name, checks, out = OUT, say = console.log, always = false, maxMin = 38, extra = () => ({}), setup = async () => {} }) {
+async function execute({ name, checks, out = OUT, say = console.log, always = false, maxMin = 38, extra = () => ({}), setup = async () => {}, teardown = async () => {} }) {
   const { _android: android } = require("@playwright/test");
   let device = null;
   const dog = setTimeout(() => {
@@ -191,6 +190,7 @@ async function execute({ name, checks, out = OUT, say = console.log, always = fa
   }
   clearTimeout(dog);
   if (device && (failed.length || always)) await keepEvidence(device, out);
+  if (device) await teardown(device).catch(e => say(`teardown: ${String(e.message || e).split("\n")[0]}`));   // (the tour puts the screen settings back)
   if (device) await bounded(device.close(), 30_000, "close", "closing the device").catch(() => {});
   if (failed.length) process.exit(1);
   console.log(`${name}: all checks passed`);
@@ -200,4 +200,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded, sh };

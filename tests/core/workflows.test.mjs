@@ -229,8 +229,7 @@ test("android.yml tour (SPEC-054 step 7): by hand only, after the debug job, the
   assert.ok(t.indexOf("Enable KVM") > 0 && t.indexOf("Enable KVM") < t.indexOf("android-emulator-runner"), "KVM before the emulator");
   assert.match(t, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
   assert.match(t, /emulator-options: [^\n]*-gpu swiftshader_indirect/);
-  assert.match(t, /arch: x86_64\n {10}profile: pixel_6 /, "a real phone profile: the page is not the action's default 640x360");
-  assert.ok(!/profile:/.test(jobs.smoke.text), "the smoke keeps the default profile");
+  assert.ok(!/profile:/.test(t) && !/profile:/.test(jobs.smoke.text), "the default emulator profile in both jobs (a pixel_6 was too heavy for software GL); the tour sets its screen with wm size and density");
   assert.match(t, /script: node scripts\/app-tour\.js\n/);
   assert.match(t, /if: \$\{\{ always\(\) \}\}\n {8}with:\n {10}name: tour-out\n {10}path: tour-out\n {10}if-no-files-found: ignore\n {10}retention-days: 14/);
   assert.ok(!/secrets\./.test(t), "the tour needs no secret");

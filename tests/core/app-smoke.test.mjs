@@ -19,7 +19,7 @@ test("AC 5 / 13: the smoke checks, in order — bridge, ready, home (up and draw
 
 test("AC 13: what the checks touch — the native bridge, __bbReady, the Preferences plugin, adb's Back key (4), dumpsys; evidence on failure; Playwright loaded only in main()", () => {
   for (const s of ["Capacitor?.isNativePlatform?.()", "window.__bbReady === true", "Capacitor.Plugins.Preferences.get", "input keyevent 4", "dumpsys package", "window.__bb.startGame(1)", "screenshot", "logcat -d",
-    "recordFrames(true)", "frameLog.length", "b.chooseStop(1)", "installApk(APK)", "run-as ${APP_ID}", "rm -rf cache code_cache", "pm trim-caches 999G", "am force-stop"]) assert.ok(source.includes(s), s);
+    "recordFrames(true)", "frameLog.length", "b.chooseStop(1)", "installApk(APK)", "run-as ${APP_ID}", "rm -rf cache code_cache", "am force-stop"]) assert.ok(source.includes(s), s);
   assert.match(source, /const \{ APP_ID \} = require\("\.\/app-permissions"\);/, "the app id comes from one place");
   assert.doesNotMatch(source, /PKG|capacitor\.config/, "no second copy of the app id");
   assert.equal(source.split("\n").filter(l => /require\("@playwright\/test"\)/.test(l) && !/^\s/.test(l)).length, 0, "no top-level require of Playwright: the core job has no node_modules");

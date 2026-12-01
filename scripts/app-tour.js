@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl, serverUrl } = require("./site-url");
-const { STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
+const { STEP_MS, READY_MS, bounded, sh, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
@@ -22,7 +22,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = line => { console.log(line); fs.appendFileSync(LOG, line + "\n"); };
 let shots = 0;
 const shotFile = name => { const file = `${String(++shots).padStart(2, "0")}-${name}.png`; say(`  screenshot ${file}`); return path.join(OUT, file); };
-const shot = (device, name) => device.screenshot({ path: shotFile(name) });
+// a system dialog (an ANR of the launcher on a slow emulator) is closed first: it would be in the picture
+const shot = async (device, name) => {
+  await sh(device, "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS").catch(() => {});
+  await bounded(device.screenshot({ path: shotFile(name) }), 30_000, "screenshot", `the screenshot ${name}`);
+};
 // the app page's console, from attach on: errors and warnings go into tour.md at once (at most 100), and the last lines of everything are dumped with the evidence of a failed step
 const consoleTail = [];
 let consoleSaid = 0;
@@ -63,7 +67,7 @@ const toHome = async page => {
   await page.evaluate(() => { if (window.__bb.mode !== "home") window.__bb.toHome(); });
   await modeIs(page, "home");
 };
-const settings = (device, ...args) => device.shell(`settings put system ${args.join(" ")}`);
+const settings = (device, ...args) => sh(device, `settings put system ${args.join(" ")}`);
 // polls `read()` until `good(value)` or `ms` has run out → the last value
 async function settle(read, good, ms = 20_000) {
   for (const end = Date.now() + ms; ; await sleep(500)) {
@@ -113,12 +117,12 @@ async function rotationLocked(device, fn) {
   await settings(device, "accelerometer_rotation", 0);
   try { return await fn(); } finally { await settings(device, "accelerometer_rotation", 1); }
 }
-const overlays = async device => [...(await device.shell("cmd overlay list")).toString().matchAll(/com\.android\.internal\.display\.cutout\.emulation\.(\w+)/g)].map(m => m[1]);
+const overlays = async device => [...(await sh(device, "cmd overlay list")).toString().matchAll(/com\.android\.internal\.display\.cutout\.emulation\.(\w+)/g)].map(m => m[1]);
 // one cutout emulation turned on, the app started again (the insets are read at start), both landscape directions measured, the emulation turned off, the app started again
 async function withCutout(ctx, kind, fn) {
   const pkg = `com.android.internal.display.cutout.emulation.${kind}`;
-  await ctx.device.shell(`cmd overlay enable ${pkg}`);
-  try { await sleep(3000); await relaunch(ctx); await fn(); } finally { await ctx.device.shell(`cmd overlay disable ${pkg}`); await sleep(2000); await relaunch(ctx); }
+  await sh(ctx.device, `cmd overlay enable ${pkg}`);
+  try { await sleep(3000); await relaunch(ctx); await fn(); } finally { await sh(ctx.device, `cmd overlay disable ${pkg}`); await sleep(2000); await relaunch(ctx); }
 }
 async function cutoutAround(ctx, kind) {
   await withCutout(ctx, kind, () => rotationLocked(ctx.device, async () => {
@@ -134,10 +138,10 @@ async function cutoutAround(ctx, kind) {
 
 // ---------- the online step: the app hosts, a second player joins from Chromium on the live site ----------
 const online = page => page.evaluate(() => window.__bb.online);
-// waits until `fn(window.__bb.online)` (a self-contained arrow function: it runs in the page) is true
-const waitOnline = (page, what, fn, ms = ONLINE_MS) => page.waitForFunction(`(${fn})(window.__bb.online)`, null, { timeout: ms }).catch(() => { throw new Error(`${what}: not within ${ms / 1000} s`); });
+// waits until `fn` (a function that reads window.__bb.online itself) is true in the page. Never a string: Playwright evaluates a string predicate in the page, and the page's CSP has no unsafe-eval
+const waitOnline = (page, what, fn, ms = ONLINE_MS) => page.waitForFunction(fn, null, { timeout: ms }).catch(() => { throw new Error(`${what}: not within ${ms / 1000} s`); });
 const lobbyOf = async (page, who) => {
-  await waitOnline(page, `${who}: no lobby`, o => o.view === "lobby" || !!o.error);
+  await waitOnline(page, `${who}: no lobby`, () => { const o = window.__bb.online; return o.view === "lobby" || !!o.error; });
   const o = await online(page);
   must(!o.error, `${who} got the room error "${o.error}"${o.error === "updateRequired" ? " (the live site's COMPAT is not this build's)" : ""}`);
   return o;
@@ -156,9 +160,9 @@ async function playRoom(ctx, guest) {
   say(`  room ${code} on the production server`);
   await guest.evaluate(c => { window.__bb.openOnline(); window.__bb.joinOnline(c); }, code);
   await lobbyOf(guest, "the guest");
-  await waitOnline(page, "the app does not see the guest", o => o.friends === 1);
-  await waitOnline(guest, "the guest does not see the app", o => o.friends === 1);
-  await waitOnline(page, "the lobby's Start is not ready", o => !!o.state && !!o.state.map && o.view === "lobby");
+  await waitOnline(page, "the app does not see the guest", () => window.__bb.online.friends === 1);
+  await waitOnline(guest, "the guest does not see the app", () => window.__bb.online.friends === 1);
+  await waitOnline(page, "the lobby's Start is not ready", () => { const o = window.__bb.online; return !!o.state && !!o.state.map && o.view === "lobby"; });
   await frames(page);
   await shot(device, "online-lobby");
   await page.waitForFunction(() => window.__bb.buttonRects.some(b => b.id === "online:start"), null, { timeout: STEP_MS });
@@ -189,7 +193,7 @@ async function reach(ctx) {
     try { const r = await fetch(url + "/health"); return r.status + " " + (await r.text()).slice(0, 120); } catch (e) { return "fetch failed: " + e.message; }
   }, base);
   say(`  GET /health of the production server from the app page: ${got}`);
-  const ping = String(await ctx.device.shell(`ping -c 1 -W 3 ${host}`).catch(e => e.message)).trim();
+  const ping = String(await sh(ctx.device, `ping -c 1 -W 3 ${host}`).catch(e => e.message)).trim();
   say(`  ping of ${host} from the device: ${ping.split(/\r?\n/).slice(-2).join(" | ")}`);
 }
 async function onlineRoom(ctx) {
@@ -214,7 +218,7 @@ async function onlineRoom(ctx) {
 
 // the screen size of the device (portrait numbers), for the launcher swipe
 async function screenSize(device) {
-  const m = /(\d+)x(\d+)/.exec((await device.shell("wm size")).toString());
+  const m = [...(await sh(device, "wm size")).toString().matchAll(/(\d+)x(\d+)/g)].pop();   // (an override, when there is one, is listed last)
   return m ? [Math.min(+m[1], +m[2]), Math.max(+m[1], +m[2])] : [1080, 1920];
 }
 
@@ -296,7 +300,7 @@ const STEPS = [
     } },
   { id: "kill", what: "the app stopped right after the win (am force-stop) and started again: progress still shows the level won",
     run: async ctx => {
-      await ctx.device.shell(`am force-stop ${APP_ID}`);
+      await sh(ctx.device, `am force-stop ${APP_ID}`);
       await relaunch(ctx);
       must(await ctx.page.evaluate(() => window.__bb.progress.worlds.park.won[1] === true), "the win was lost: level 1 is not won after the app was stopped right after it");
     } },
@@ -306,11 +310,11 @@ const STEPS = [
     run: async ctx => {
       const { device, page } = ctx;
       try {
-        await device.shell("input keyevent 4");
+        await sh(device, "input keyevent 4");
         await page.waitForSelector("#leave", { state: "attached", timeout: STEP_MS });   // (the DOM card of tests/native-phone.spec.js: document.getElementById("leave"))
         await frames(page);
         await ctx.shot("back-leave-question");
-        await device.shell("input keyevent 4");
+        await sh(device, "input keyevent 4");
         await page.waitForSelector("#leave", { state: "detached", timeout: STEP_MS });
         must((await page.evaluate(() => window.__bb.mode)) === "home", "after the second Back the game is not on the home screen");
       } catch (e) {
@@ -324,10 +328,10 @@ const STEPS = [
   { id: "icon", what: "the launcher icon: Home and the app drawer photographed (look at the pictures; nothing is asserted)",
     run: async ({ device, shot: take }) => {
       const [w, h] = await screenSize(device);
-      await device.shell("input keyevent 3");
+      await sh(device, "input keyevent 3");
       await sleep(2500);
       await take("icon-home-screen");
-      await device.shell(`input swipe ${w / 2} ${Math.round(h * 0.85)} ${w / 2} ${Math.round(h * 0.2)} 300`);
+      await sh(device, `input swipe ${w / 2} ${Math.round(h * 0.85)} ${w / 2} ${Math.round(h * 0.2)} 300`);
       await sleep(2000);
       await take("icon-app-drawer");
     } }
@@ -336,11 +340,27 @@ const STEPS = [
 // every check after `home` starts from a page that answers (one that died with the app does not take the rest down), and one marked `at: "home"` from the home screen
 const CHECKS = STEPS.map(c => (c.id === "splash" || c.id === "home" ? c : { ...c, run: async ctx => { await live(ctx); if (c.at === "home") await toHome(ctx.page); return c.run(ctx); } }));
 
+// a phone's screen on the emulator's default profile: 1600x720 at density 280 is about 914x411 CSS px (a pixel_6 profile at 2400x1080 was too heavy for the software renderer: ANRs of the launcher);
+// ANR dialogs are hidden; the app is not running yet (the first check starts it), so no configuration change reaches it
+const SCREEN = { size: "1600x720", density: 280 };
+async function setScreen(device) {
+  await sh(device, "settings put global hide_error_dialogs 1");
+  await sh(device, `wm size ${SCREEN.size}`);
+  await sh(device, `wm density ${SCREEN.density}`);
+  await sleep(3000);
+  say(`  screen set to ${SCREEN.size} at density ${SCREEN.density}`);
+}
+async function resetScreen(device) {
+  await sh(device, "wm size reset");
+  await sh(device, "wm density reset");
+  await sh(device, "settings put global hide_error_dialogs 0");
+}
+
 async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(LOG, "# Device tour (SPEC-054 step 7)\n\n");   // every line `say` prints is appended at once: the log is whole even when the run dies
-  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, maxMin: 52, extra: device => ({ shot: name => shot(device, name), onAttach: page => listen(page, "app") }) });
+  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, maxMin: 52, setup: ctx => setScreen(ctx.device), teardown: resetScreen, extra: device => ({ shot: name => shot(device, name), onAttach: page => listen(page, "app") }) });
 }
 
 if (require.main === module) main().catch(e => { say(`FAIL tour: ${e.stack || e}`); process.exit(1); });
