@@ -59,13 +59,17 @@ export async function moveSave({ to, from, key, mark, rank }) {
   if ((await to.get(mark)) !== null) return false;       // moved before — or the marker could not be read: not now
   const local = await from.get(key);
   if (local === undefined) return false;
-  const have = local === null ? null : await to.get(key);
-  if (have === undefined) return false;
-  const newer = local !== null && (have === null || rank(local) > rank(have));
-  if (newer && !(await to.set(key, local))) return false;
-  const held = newer ? local : have;
-  if (held !== null && ((await to.get(key)) !== held || rank(held) < 0)) return false;
-  if (!(await to.set(mark, "1"))) return false;
+  const held = await keepBest({ to, key, local, rank });
+  if (held === undefined || !(await to.set(mark, "1"))) return false;
   if (held !== null) await Promise.all((await from.keys()).filter(k => k.startsWith(key)).map(k => from.remove(k)));
   return true;
+}
+// `local` goes into `to` when `to` has no save or a lower-ranked one. → the text `to` holds that counts (null: neither side has a save), or undefined when a read, the write or the read-back failed (or `to` holds only a broken text)
+async function keepBest({ to, key, local, rank }) {
+  const have = local === null ? null : await to.get(key);
+  if (have === undefined) return undefined;
+  const newer = local !== null && (have === null || rank(local) > rank(have));
+  if (newer && !(await to.set(key, local))) return undefined;
+  const held = newer ? local : have;
+  return held !== null && ((await to.get(key)) !== held || rank(held) < 0) ? undefined : held;
 }

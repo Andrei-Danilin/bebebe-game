@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mq1cROYo7msN7d8/BUexMOZVz0Kr1CtIYPAEpKTIuhw=' 'sha256-0soXo1YdN76mx7rxuf6Y1Y/GpLttYeM6LwUFnR/E+pc='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-vSx7HlekI5AGBglW7KDz7POKMlAWLngSwcaLW/AO8bc='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="35ec083824">
+<meta name="src-hash" content="31adcf03c6">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -95,7 +95,7 @@
     }, true);
     // a rejection whose reason carries benign: true (a refused optional browser feature) is no error of the game (AC 7c)
     addEventListener("unhandledrejection", e => { if (e.reason && e.reason.benign) e.preventDefault(); else report(e.reason, "rejection"); });
-    // three.js r187 needs WebGL2: probed here at once (a probe canvas, released), before the game's files load (boot() checks too). SPEC-054 AC 8: the app's WebView below Chrome 94 (LOOK.WEBVIEW_MIN_CHROME, a test keeps the two equal) gets the same card from here: below Chrome 89 no module ever runs (no import maps)
+    // three.js r187 needs WebGL2: probed here at once (a probe canvas, released), before the game's files load (boot() checks too). SPEC-054 AC 8: the app's WebView below Chrome 94 (LOOK.WEBVIEW_MIN_CHROME, a test keeps the two equal) gets the same card from here: below Chrome 89 no module ever runs (no importmap)
     try { const g = document.createElement("canvas").getContext("webgl2"), old = (() => { try { return window.Capacitor.isNativePlatform() && Number((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1]) < 94; } catch (e) { return false; } })(); if (!g || old) B.fail("noWebGL"); else { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { B.fail("noWebGL"); }
     const el = document.getElementById("loading");
     if (location.protocol === "file:" && el) { el.textContent = ""; add(el, "div", "file-notice", fileNotice); }
@@ -151,7 +151,7 @@
   "./src/client/shop.js": "./src/client/shop.js?v=e267f27e8c",
   "./src/client/sound.js": "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js": "./src/client/state.js?v=ac36ecdebe",
-  "./src/client/storage.js": "./src/client/storage.js?v=d85758d64f",
+  "./src/client/storage.js": "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js": "./src/client/three/batch.js?v=72814fddc1",
   "./src/client/three/bosses.js": "./src/client/three/bosses.js?v=7814dfb8d4",
   "./src/client/three/camera.js": "./src/client/three/camera.js?v=cd37d1af9d",
@@ -196,7 +196,7 @@
   "./src/client/ui/netpanel.js": "./src/client/ui/netpanel.js?v=f891fc2ac3",
   "./src/client/ui/online-map.js": "./src/client/ui/online-map.js?v=6ee7d7ab0f",
   "./src/client/ui/online-slots.js": "./src/client/ui/online-slots.js?v=e171e9e2ad",
-  "./src/client/ui/online.js": "./src/client/ui/online.js?v=e184408b3c",
+  "./src/client/ui/online.js": "./src/client/ui/online.js?v=9ad89416b2",
   "./src/client/ui/paper.js": "./src/client/ui/paper.js?v=4255c93f58",
   "./src/client/ui/phone.js": "./src/client/ui/phone.js?v=ff7cb517e4",
   "./src/client/ui/rain.js": "./src/client/ui/rain.js?v=8ebe3941d9",

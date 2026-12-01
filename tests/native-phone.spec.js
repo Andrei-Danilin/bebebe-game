@@ -107,12 +107,6 @@ test("AC 8: a WebView below Chrome 89 never runs a module (no import maps): the 
   expect(await loadingText(page)).not.toContain("Something went wrong");
 });
 
-test("AC 8: the floor number of index.html's start script is LOOK.WEBVIEW_MIN_CHROME (one source, pinned)", async () => {
-  const fs = require("fs"), path = require("path"), { ROOT } = require("./helpers");
-  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), look = fs.readFileSync(path.join(ROOT, "src/client/look.js"), "utf8");
-  expect(/\|\| \[\]\)\[1\]\) < (\d+)/.exec(html)?.[1], "the literal in the start script").toBe(/WEBVIEW_MIN_CHROME: (\d+)/.exec(look)?.[1]);
-});
-
 test("AC 8: Chrome 94 (the floor) starts in the app; Chrome 93 on the web is not asked (the check is native only)", async ({ page }) => {
   await fakeApp(page);
   await page.addInitScript(fakeUa, UA(94));

@@ -114,3 +114,11 @@ test("AC 1: the version code has two digits for minor and patch — a version pa
   assert.equal(ci.versionCode("1.99.99"), 19999);
   assert.match(read("android/app/build.gradle"), /if \(semver\.group\(2\)\.toInteger\(\) > 99 \|\| semver\.group\(3\)\.toInteger\(\) > 99\) throw new GradleException/, "gradle's copy of the check");
 });
+
+test("AC 8: the floor number of index.html's start script is LOOK.WEBVIEW_MIN_CHROME (one source, pinned) — the WebView check lives in the start script, not in a module (below Chrome 89 no module runs)", () => {
+  const html = read("index.html"), look = read("src/client/look.js");
+  const literal = /\|\| \[\]\)\[1\]\) < (\d+)/.exec(html)?.[1], source = /WEBVIEW_MIN_CHROME: (\d+)/.exec(look)?.[1];
+  assert.ok(literal && source, "both numbers are there");
+  assert.equal(literal, source);
+  assert.doesNotMatch(read("src/client/native.js") + read("src/client/main.js"), /webViewTooOld/);
+});
