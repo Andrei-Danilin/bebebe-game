@@ -3,7 +3,7 @@
 //   node scripts/release-scope.js --event push|workflow_dispatch [--server auto|skip|force] [--env prod] [--health-url <https://…/health>] [--cwd <repo>]
 //     → prints `online=true|false` and `reason=…` (the workflow appends them to $GITHUB_OUTPUT); the reasoning goes to stderr.
 //   node scripts/release-scope.js --guard [--env prod] [--health-url …] [--cwd …]
-//     → exit 1 unless the live server's core is this commit's: the first step of `deploy-site` (the site never goes live before the server it needs).
+//     → exit 1 unless the live server runs this commit's core AND its server code (the same rule as above: no watched file differs since its commit; needs the whole history): the first step of `deploy-site` (the site never goes live before the server it needs).
 // The server says what it runs in GET /health: { ok, protocol, core (CORE_BUILD), sha (the commit `wrangler deploy --var SERVER_SHA:<sha>` was given) }. The server is deployed when
 //   - it is unreachable, or does not answer a health check (a rollback to a commit that was never deployed, a first deploy);
 //   - its core or its protocol is not this commit's (a client of this commit would be refused with updateRequired);
@@ -90,7 +90,13 @@ if (require.main === module) {
     if (process.argv.includes("--guard")) {
       // polled: a new Worker version needs seconds to reach every location (--wait-ms / --every-ms shorten it for tests)
       const g = await waitForCore({ url, headCore, waitMs: Number(arg("--wait-ms") ?? 60_000), everyMs: Number(arg("--every-ms") ?? 5000) });
-      if (g.ok) { log(`the live server runs this commit's core (${headCore}): the site may go live`); return; }
+      if (g.ok) {
+        // SPEC-073 review: the same core is not enough — the origins the server accepts are in src/core/deploy.js, so the server must run this commit's server code, by the train's own rule (decide)
+        const d = decide({ prod: g.prod, headCore, headProtocol, changed: g.prod.sha ? changedSince(cwd, g.prod.sha) : null });
+        if (!d.online) { log(`the live server runs this commit's server code (core ${headCore}): the site may go live`); return; }
+        log(`the live server runs this commit's core, but not its server code (${d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.`);
+        process.exit(1);
+      }
       log(g.prod ? `the live server still runs core ${g.prod.core ?? "(none)"} after ${Math.round(g.waited / 1000)} s but this commit is ${headCore}: the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.` : `the live server did not answer ${url} (${Math.round(g.waited / 1000)} s): the site must not go live before its server.`);
       process.exit(1);
     }

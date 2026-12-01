@@ -2,7 +2,7 @@
 #   resolve the commit once → tests (tests.yml) → build the site → [online server: staging → smoke → production → smoke, when production does not run this commit's server code:
 #   scripts/release-scope.js asks GET /health of production — its core, its protocol and the commit it was deployed from — and compares with the files of the server: online/**, src/core/**,
 #   src/i18n.js] → the site Worker `atrapar` (custom domain atrapar.bebebegames.com) → live check (version.txt = the sha) → Playwright smoke on the live URL → the farewell Worker `play`
-#   (SPEC-073: the old workers.dev address serves only the farewell build, which hands the saves over to the new address; deployed last, so the old address never sends a kid to a site that is not live yet).
+#   (SPEC-073: the old workers.dev address serves only the farewell build, which hands the saves over to the new address; see `deploy-farewell`).
 # The site never goes live before the prod server it needs: `deploy-site` runs only when staging and production succeeded or were skipped, and its first step fails unless production's
 # /health.core is this commit's CORE_BUILD (`release-scope.js --guard`); the server jobs wait for the build too, so a red build never pushes the server.
 # A tag alone deploys nothing (the workflow has no tag trigger): tags `v*` mark releases and are what a rollback redeploys.
@@ -19,7 +19,8 @@
 # A broken deploy can also be undone by pushing `git revert -m 1 <merge>` straight to master: this workflow tests it like any push.
 #
 # Auth (SPEC-014 AC 2): the repository secrets CLOUDFLARE_API_TOKEN (Workers Scripts + Durable Objects edit, this account only) and CLOUDFLARE_ACCOUNT_ID,
-# given as the environment of the wrangler steps only. Nothing secret is in the repo. IP_SALT (the server's secret) is put per environment by hand
+# given as the environment of the wrangler steps only. SPEC-073: the two site jobs (deploy-site, deploy-farewell) use the repository secret CLOUDFLARE_SITE_API_TOKEN (Workers Scripts edit + the zone
+# permissions of bebebegames.com) in its place, with CLOUDFLARE_API_TOKEN as the fallback until that secret exists, so the DNS power of the zone is not shared with the server jobs. Nothing secret is in the repo. IP_SALT (the server's secret) is put per environment by hand
 # (`wrangler secret put IP_SALT --env <name>`, online/wrangler.toml) and survives every deploy. Every server deploy gives the Worker `--var SERVER_SHA:<commit>`: GET /health says it.
 #
 # SPEC-073: the site is a custom domain: wrangler.site.toml has `routes` with `custom_domain = true` (wrangler creates the DNS record and certificate on the first deploy; the token needs Zone Read,
@@ -87,6 +88,8 @@ jobs:
             test -f "$f" || { echo "::error::this ref has no $f: it is from before SPEC-014 (the release train). The oldest ref this workflow can deploy is the tag v1.0.0 (docs/release.md, Rollback)."; exit 1; }
           done
           grep -q '^\[env\.production\]' online/wrangler.toml || { echo "::error::online/wrangler.toml of this ref has no [env.production]: it is from before SPEC-014. The oldest ref this workflow can deploy is the tag v1.0.0."; exit 1; }
+          # SPEC-073: a ref from before the move has no farewell Worker config; deploying it would put the old game on `play` over the farewell page and leave `atrapar` as it is
+          test -f wrangler.farewell.toml || { echo "::error::this ref is from before SPEC-073 (the game on atrapar.bebebegames.com): deploying it would put the old game on the old address and leave the new domain as it is. The oldest ref this workflow can deploy is the SPEC-073 merge or a later tag; SPEC-073 itself is fixed forward, never reverted."; exit 1; }
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -209,13 +212,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
+          fetch-depth: 0 # the guard below compares production's commit with this one (release-scope.js: the server code behind the core)
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: online/package-lock.json
       # the site never goes live before the server it needs: production must run this commit's core (a skipped, failed or forgotten server deploy stops here)
-      - name: Production runs this commit's core
+      - name: Production runs this commit's core and server code
         run: node scripts/release-scope.js --guard --env prod
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -227,7 +231,7 @@ jobs:
         name: Deploy the site Worker (atrapar), attempt 1
         continue-on-error: true
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: online/node_modules/.bin/wrangler deploy -c wrangler.site.toml
       - name: Wait before the second attempt
@@ -238,7 +242,7 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         continue-on-error: true
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: online/node_modules/.bin/wrangler deploy -c wrangler.site.toml
       # the live site serves this commit: its version.txt is this sha (the address is CFG.ONLINE.SHARE_BASE, scripts/site-url.js)
@@ -287,7 +291,8 @@ jobs:
         run: node scripts/live-smoke.js --expect "${{ needs.resolve.outputs.sha }}"
 
   # SPEC-073: the old Worker `play` (wrangler.farewell.toml, the old workers.dev address) serves only the farewell build — only after the new site is live and its smoke is green, so the old address
-  # never sends a kid to a site that is not live yet. The same two attempts and the same live check as the site (version.txt = the sha), on the old address from src/core/deploy.js (site-url.js --old).
+  # never sends a kid to a site that is not live yet. The same two attempts and live check as the site (version.txt = the sha) on the old address from src/core/deploy.js (site-url.js --old), plus: it is
+  # not the new address, and it serves the farewell page (its marker), not a game.
   deploy-farewell:
     needs: [resolve, live-smoke]
     if: ${{ !cancelled() && needs.live-smoke.result == 'success' }}
@@ -311,7 +316,7 @@ jobs:
         name: Deploy the farewell Worker (play), attempt 1
         continue-on-error: true
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: online/node_modules/.bin/wrangler deploy -c wrangler.farewell.toml
       - name: Wait before the second attempt
@@ -322,7 +327,7 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         continue-on-error: true
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_SITE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: online/node_modules/.bin/wrangler deploy -c wrangler.farewell.toml
       # the old address serves this commit's farewell build: its version.txt is this sha (the address is OLD_SITE_ORIGIN of src/core/deploy.js)
@@ -331,11 +336,18 @@ jobs:
           SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           OLD_URL=$(node scripts/site-url.js --old)
+          NEW_URL=$(node scripts/site-url.js)
           test -n "$OLD_URL" || { echo "no old site address"; exit 1; }
+          test "$OLD_URL" != "$NEW_URL" || { echo "the old and the new address are the same ($OLD_URL): the farewell page would replace the game"; exit 1; }
           test -n "$SHA" || { echo "no commit sha from the resolve job"; exit 1; }
           for i in $(seq 1 30); do
             live=$(curl -fsSL -H "Cache-Control: no-cache" "${OLD_URL}version.txt?v=${SHA}-$i" || true)
-            if [ "$live" = "$SHA" ]; then echo "the old address serves ${SHA} (attempt $i)"; exit 0; fi
+            if [ "$live" = "$SHA" ]; then
+              # the farewell page, not a game: its marker (the page's window.__farewell) is in the shell the old address serves
+              page=$(curl -fsSL "$OLD_URL" || true)
+              case "$page" in *__farewell*) ;; *) echo "the old address serves ${SHA}, but not the farewell page"; exit 1 ;; esac
+              echo "the old address serves the farewell page of ${SHA} (attempt $i)"; exit 0
+            fi
             echo "attempt $i: the old address's version.txt is '${live}', not ${SHA} yet"; sleep 10
           done
           echo "the old address does not serve ${SHA} after 5 min (deploy attempts: ${{ steps.deployment.outcome }}, ${{ steps.deployment-retry.outcome }})"; exit 1
