@@ -1,6 +1,6 @@
 # SPEC-072 — The online server ends idle levels, refuses cheaply, and says "online is resting" instead of failing
 
-Status: ready
+Status: done (merged by "Merge SPEC-072", see git log)
 Complexity: L
 Branch: SPEC-072-server-cost-limits
 Decided by:
