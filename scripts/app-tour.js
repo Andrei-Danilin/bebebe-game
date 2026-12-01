@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl, serverUrl } = require("./site-url");
-const { STEP_MS, READY_MS, bounded, sh, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
+const { STEP_MS, READY_MS, bounded, sh, must, modeIs, quietStart, quietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
@@ -63,8 +63,11 @@ async function live(ctx) {
   if (!up) await relaunch(ctx);
   return ctx.page;
 }
+// to the home screen from wherever the game is; a left room can land on the Online entry screen, whose Back to menu button then goes home
 const toHome = async page => {
   await page.evaluate(() => { if (window.__bb.mode !== "home") window.__bb.toHome(); });
+  await sleep(500);
+  await page.evaluate(() => { if (window.__bb.mode === "online") window.__bb.tapButton("online:back"); });
   await modeIs(page, "home");
 };
 const settings = (device, ...args) => sh(device, `settings put system ${args.join(" ")}`);
@@ -177,9 +180,9 @@ async function playRoom(ctx, guest) {
 }
 async function leaveRoom(ctx, guest) {
   const { page } = ctx;
-  await page.evaluate(() => { window.__bb.leaveOnline(); window.__bb.toHome(); });
-  await modeIs(page, "home");
-  must((await online(page)).status === "idle", "the app left the room but its online status is not idle");
+  await page.evaluate(() => { window.__bb.leaveOnline(); });
+  await page.waitForFunction(() => window.__bb.online.status === "idle", null, { timeout: STEP_MS }).catch(() => { throw new Error("the app left the room but its online status did not become idle"); });
+  await toHome(page);
   await sleep(3000);
   const { status, error, notice } = await online(guest);
   say(`  after the app left, the guest sees: ${JSON.stringify({ status, error, notice })}`);
@@ -235,15 +238,15 @@ async function tierShots(page, take) {
 }
 
 // the first screen of a fresh install as a kid sees it, then the home screen (the quiet start of the smoke)
-async function firstScreens({ page, shot: take }) {
-  await waitReady(page);
-  await drawn(page);
-  say(`  the first launch shows mode "${await page.evaluate(() => window.__bb.mode)}"`);
-  await take("first-launch");
-  await startQuietly(page);
-  await modeIs(page, "home");
-  await drawn(page);
-  await take("home");
+async function firstScreens(ctx) {
+  await waitReady(ctx.page);
+  await drawn(ctx.page);
+  say(`  the first launch shows mode "${await ctx.page.evaluate(() => window.__bb.mode)}"`);
+  await ctx.shot("first-launch");
+  await quietly(ctx);
+  await modeIs(ctx.page, "home");
+  await drawn(ctx.page);
+  await ctx.shot("home");
 }
 
 const STEPS = [
@@ -265,7 +268,6 @@ const STEPS = [
     run: ctx => rotationLocked(ctx.device, async () => {
       for (const [name, rotation] of Object.entries(ROTATIONS)) {
         const m = await rotateTo(ctx, name, rotation);
-        ctx.plainW ??= m.w;   // the cutout step compares with it
         must(fillsLandscape(m), `${name}: not landscape, or the canvas does not fill the page (numbers in tour.md)`);
       }
     }) },
@@ -274,7 +276,14 @@ const STEPS = [
       const have = await overlays(ctx.device);
       const kinds = CUTOUTS.filter(k => have.includes(k));
       must(kinds.length, `the emulator offers no cutout overlay (cmd overlay list: ${have.join(", ") || "none"})`);
-      for (const kind of kinds) await cutoutAround(ctx, kind);
+      // on the plain screen: under the phone-sized override of setScreen the overlay does not change the page. The width without a cutout is measured first; the override comes back after
+      await resetScreen(ctx.device);
+      await sleep(3000);
+      try {
+        await relaunch(ctx);
+        ctx.plainW = (await rotationLocked(ctx.device, () => rotateTo(ctx, "plain screen landscape", 1))).w;
+        for (const kind of kinds) await cutoutAround(ctx, kind);
+      } finally { await setScreen(ctx.device); await relaunch(ctx); }
     } },
   // a level and its win, through the shims the tests use: the Big One on his last heart and the Little One behind him
   { id: "level", what: "a level starts (a screenshot in play) and is won through a real hug (the win screen, the level marked won)",

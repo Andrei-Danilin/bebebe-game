@@ -88,3 +88,15 @@ test("step 7: the tour's screen is a phone's on the default profile (wm size, de
   for (const s of ["wm size ${SCREEN.size}", "wm density ${SCREEN.density}", "wm size reset", "wm density reset", "hide_error_dialogs 1", "hide_error_dialogs 0", "CLOSE_SYSTEM_DIALOGS", "setup: ctx => setScreen(ctx.device)", "teardown: resetScreen"]) assert.ok(tourSource.includes(s), s);
   assert.match(tourSource, /const SCREEN = \{ size: "1600x720", density: 280 \};/);
 });
+
+test("robustness: a reload that closes the page (a swapped WebView target) is followed by an attach and a new quiet start; the smoke's ready check and relaunch both go through it", async () => {
+  const fake = reloads => { const log = []; return { log, addInitScript: async () => { log.push("init"); }, reload: async () => { log.push("reload"); if (reloads.shift()) throw new Error("Target page, context or browser has been closed"); }, waitForFunction: async () => { log.push("ready"); } }; };
+  const dead = fake([true]), fresh = fake([false]), lines = [];
+  const ctx = { page: dead, device: { webView: async () => ({ page: async () => fresh }) }, say: l => lines.push(l) };
+  await smoke.quietly(ctx);
+  assert.equal(ctx.page, fresh, "the new page is on ctx: a check reads it from there");
+  assert.deepEqual([dead.log, fresh.log], [["init", "reload"], ["init", "reload", "ready"]], "the init script goes on the new page too");
+  assert.match(lines.join("\n"), /quiet start try 1 failed \(Target page, context or browser has been closed\); attaching again/);
+  assert.match(source, /id: "ready"[^\n]*\n\s*run: ctx => quietly\(ctx\)/, "the ready check re-attaches after its reload");
+  assert.match(source, /await attachReady\(ctx, \(\) => quietly\(ctx\)\);/, "so does relaunch");
+});

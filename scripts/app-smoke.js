@@ -34,6 +34,18 @@ async function startQuietly(page) {
   await page.reload();
   await waitReady(page);
 }
+// the quiet start on ctx.page: a reload can swap the WebView's page target and close the old page (and the new page has no init script), so a failed try attaches again and starts over —
+// ATTACHES tries, each retry on the log; a check never holds a page across it (it reads ctx.page afterwards)
+async function quietly(ctx) {
+  for (let n = 1; ; n++) {
+    try { await startQuietly(ctx.page); return; } catch (e) {
+      if (n >= ATTACHES) throw e;
+      ctx.say(`quiet start try ${n} failed (${String(e.message || e).split("\n")[0]}); attaching again`);
+      ctx.page = await attach(ctx.device);
+      if (ctx.onAttach) ctx.onAttach(ctx.page);
+    }
+  }
+}
 // the app's start and its WebView as a Playwright page (a debug build allows the debugging); scripts/app-tour.js uses them too
 const startApp = device => sh(device, `am start -n ${APP_ID}/.MainActivity`);
 const attach = async device => (await bounded(device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS }), LAUNCH_MS + 15_000, "attach", "attaching to the WebView")).page();
@@ -62,7 +74,7 @@ async function attachReady(ctx, until) {
 async function relaunch(ctx) {
   await stopApp(ctx.device);
   await startApp(ctx.device);
-  await attachReady(ctx, startQuietly);
+  await attachReady(ctx, () => quietly(ctx));
 }
 // once, before the first start: the emulator has booted, the launcher has the focus (the system is done with its own start-up), and it has had SETTLE_MS of quiet (a configuration change
 // right after boot recycles the app's process under a test that has just attached)
@@ -84,7 +96,7 @@ const CHECKS = [
   { id: "bridge", what: "window.Capacitor.isNativePlatform() is true: the bridge got into the page under our Content Security Policy",
     run: async ({ page }) => must(await page.evaluate(() => window.Capacitor?.isNativePlatform?.() === true), "no native bridge: the app runs as the web build") },
   { id: "ready", fatal: true, what: "the game starts (window.__bbReady) after the first-launch screens are skipped",
-    run: ({ page }) => startQuietly(page) },
+    run: ctx => quietly(ctx) },
   { id: "home", what: "the home screen is up (__bb.mode is home)", run: ({ page }) => modeIs(page, "home") },
   // drawn, not only up: the frame recorder (SPEC-048) logs every frame the loop draws
   { id: "home-draws", what: "frames are being drawn on the home screen (__bb.frameLog grows)",
@@ -200,4 +212,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded, sh };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded, sh };
