@@ -4,6 +4,7 @@
 // a step down in play) leaves them waiting (Q.pending) for the next level build (startGame, the warm-up behind the level card: applyPendingTier)
 // or a pause (adaptive.js), so no frame of play is lost to them. The level itself goes on: the game is untouched. Client module.
 
+import { ports } from "../ports.js";
 import { Q, setPending, setTier, tierOf } from "../quality.js";
 import { fit } from "../screen.js";
 import { rebuild3D } from "./characters.js";
@@ -31,7 +32,7 @@ function applyHeavy(rebuild) {
   setPending(false);
   if (next.msaa !== msaaOn()) {
     try { recreateRenderer(next.msaa, onCanvasHook); }
-    catch (e) { console.error(e); }                         // SPEC-069 AC 6: no new renderer — the old one goes on (and is not tried again until the next tier change); the three layer logs to the console (materials.js)
+    catch (e) { ports.logError(e); }                        // SPEC-069 AC 6: no new renderer — the old one goes on (and is not tried again until the next tier change); the error log also writes it to the console
   }
   if (next.decor !== appliedDecor) { appliedDecor = next.decor; forgetMap(); if (rebuild) rebuild3D(); }
 }

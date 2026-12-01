@@ -138,11 +138,16 @@ for (const w of WORLDS) {
       await rendersSettled(page);
       return page.evaluate(() => window.__bb.perf().draw.calls);
     };
-    const none = await calls("none", "none"), r = { none }, over = [];
-    for (const [who, mk] of [["kids", s => [s, "none"]], ["dad", s => ["none", s]]]) {
-      const classic = (await calls(...mk("classic"))) - none, world = (await calls(...mk("world"))) - none;
-      r[who] = { world, today: classic };
-      if (world > 1.3 * classic) over.push(`${w} ${who}: ${world} calls, today's house ${classic}`);
+    const r = {}, over = [];
+    try {
+      r.none = await calls("none", "none");
+      for (const [who, mk] of [["kids", s => [s, "none"]], ["dad", s => ["none", s]]]) {
+        const classic = (await calls(...mk("classic"))) - r.none, world = (await calls(...mk("world"))) - r.none;
+        r[who] = { world, today: classic };
+        if (world > 1.3 * classic) over.push(`${w} ${who}: ${world} calls, today's house ${classic}`);
+      }
+    } finally {
+      await page.evaluate(() => { Object.assign(window.__bb.CFG.HOUSE_STYLE, { kids: "world", dad: "world" }); });
     }
     console.log(`[houses] draw calls ${w} ` + JSON.stringify(r));     // (the whole scene's limit is tests/perf.spec.js's)
     expect(over).toEqual([]);
