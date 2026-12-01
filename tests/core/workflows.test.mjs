@@ -158,3 +158,22 @@ test("scripts/shards.js: an unknown command exits non-zero with a message and ne
   assert.equal(r.stdout, "", "nothing on stdout (the workflow reads it)");
   assert.equal(fs.readFileSync(planPath, "utf8"), before, "the plan is untouched");
 });
+
+// SPEC-054 AC 12 / 13 (step 2): android.yml — the debug APK checked by gradle. Later steps add the tag trigger, the signed AAB and the emulator smoke; they extend this test too.
+test("android.yml: the push trigger is the spec branches and the Android files only, read-only permissions, one debug job that builds the web folder, syncs, runs gradle and keeps the APK 14 days", () => {
+  const y = read("android.yml"), jobs = jobsOf(y);
+  assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}paths:\n(?: {6}- ".+"\n)+ {2}workflow_dispatch:\n/, "spec branches (never master) and a hand start");
+  const paths = [...y.slice(y.indexOf("paths:"), y.indexOf("workflow_dispatch:")).matchAll(/- "(.+)"/g)].map(m => m[1]);
+  assert.deepEqual(paths, ["android/**", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-*.js", ".github/workflows/android.yml"]);
+  assert.match(y, /\npermissions:\n {2}contents: read\n/, "the workflow default is contents: read");
+  assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
+  assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'push' \}\}/);
+  assert.deepEqual(Object.keys(jobs), ["debug"]);
+  const order = ["npm ci", "npm run app:web", "npx cap sync android", "./gradlew assembleDebug lint"];
+  const at = order.map(c => jobs.debug.text.indexOf(c));
+  assert.ok(at.every((p, i) => p >= 0 && (i === 0 || p > at[i - 1])), `the steps run in order: ${order.join(" → ")}`);
+  assert.match(jobs.debug.text, /working-directory: android\n {8}run: \.\/gradlew assembleDebug lint/);
+  assert.match(jobs.debug.text, /java-version: "21"/);
+  assert.match(jobs.debug.text, /name: debug-apk\n {10}path: android\/app\/build\/outputs\/apk\/debug\/app-debug\.apk\n {10}if-no-files-found: error\n {10}retention-days: 14/);
+  assert.ok(!/secrets\./.test(y), "step 2 uses no secret (the signing job of step 6 is the only one that does)");
+});

@@ -1,0 +1,57 @@
+# SPEC-054 AC 12 / 13: the Android app on CI. Step 2: a debug APK checked by gradle (`assembleDebug` + `lint`) on every push of a spec branch that changes the Android files, and by hand.
+# Spec branches get no pull requests, so "a debug APK on every PR" is this push trigger (the artifact is for Andrei's phone). Later steps of the spec add to this file: the signed AAB on a
+# version tag (the ANDROID_UPLOAD_* secrets), the emulator smoke test and the tag trigger.
+# The runner's image has the Android SDK and its licences (ANDROID_HOME); gradle downloads a platform or build tools it lacks. Java 21 is what Capacitor 8's project is compiled with.
+# Node is the same pinned major as the other workflows (tests/tooling.spec.js checks it) and every action is pinned by commit SHA.
+name: Android
+
+on:
+  push:
+    branches: ["SPEC-*"]
+    paths:
+      - "android/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/app-*.js"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push of the same branch cancels the older run; a run started by hand is never cancelled by a push.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  debug:
+    name: debug APK (gradle assembleDebug + lint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - run: npm ci
+      - name: Build the app's web folder and copy it into the Android project
+        run: |
+          npm run app:web
+          npx cap sync android
+      - name: gradle assembleDebug lint
+        working-directory: android
+        run: ./gradlew assembleDebug lint
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
