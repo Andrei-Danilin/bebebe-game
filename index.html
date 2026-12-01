@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bEgnuR5uV2WOHft6DNYViWrwrssSi9oLELGJGqeS+O8=' 'sha256-Zv1xok1G6PA5rAy5nfJ9L2n1TFnqJgGqhCAWBiZms3g='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-mq1cROYo7msN7d8/BUexMOZVz0Kr1CtIYPAEpKTIuhw=' 'sha256-XXlfuUBZcuyn/pC5mdFE9rc5Axtagmk9tdiAVt5l1ZM='; style-src 'self' 'sha256-uKbn2XxJwW1fzCPL1HzRtLRju5P8ywXphtKuzxGGyyA='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="f5a3d6e34a">
+<meta name="src-hash" content="57f091b391">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -80,7 +80,7 @@
     B.fail = kind => {
       const el = document.getElementById("loading");
       if (window.__bbReady || B.failed || !el || !TEXT[kind] || location.protocol === "file:") return;   // file:: its own notice
-      B.failed = kind; el.className = ""; el.textContent = ""; try { window.Capacitor.Plugins.SplashScreen.hide(); } catch (e) { /* SPEC-054 AC 9: the app's splash covers this card, also when no module ran; the web has none */ }
+      B.failed = kind; el.className = ""; el.textContent = ""; try { window.Capacitor.Plugins.SplashScreen.hide().catch(() => {}); } catch (e) { /* SPEC-054 AC 9: the app's splash covers this card, also when no module ran; the web has none */ }
       add(el, "div", "start-failed", TEXT[kind]);
       if (kind === "startFailed") add(el, "button", "try-again", tryAgain).onclick = () => location.reload();
     };
@@ -95,8 +95,8 @@
     }, true);
     // a rejection whose reason carries benign: true (a refused optional browser feature) is no error of the game (AC 7c)
     addEventListener("unhandledrejection", e => { if (e.reason && e.reason.benign) e.preventDefault(); else report(e.reason, "rejection"); });
-    // three.js r187 needs WebGL2: probed here at once (a probe canvas, released), before the game's files load (boot() checks too)
-    try { const g = document.createElement("canvas").getContext("webgl2"); if (!g) B.fail("noWebGL"); else { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { B.fail("noWebGL"); }
+    // three.js r187 needs WebGL2: probed here at once (a probe canvas, released), before the game's files load (boot() checks too). SPEC-054 AC 8: the app's WebView below Chrome 94 (LOOK.WEBVIEW_MIN_CHROME, a test keeps the two equal) gets the same card from here: below Chrome 89 no module ever runs (no import maps)
+    try { const g = document.createElement("canvas").getContext("webgl2"), old = (() => { try { return window.Capacitor.isNativePlatform() && Number((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1]) < 94; } catch (e) { return false; } })(); if (!g || old) B.fail("noWebGL"); else { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } } catch (e) { B.fail("noWebGL"); }
     const el = document.getElementById("loading");
     if (location.protocol === "file:" && el) { el.textContent = ""; add(el, "div", "file-notice", fileNotice); }
     return B;
@@ -114,7 +114,7 @@
   "./src/client/audio/engine.js": "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js": "./src/client/audio/music.js?v=3dc8b68235",
   "./src/client/audio/sfx.js": "./src/client/audio/sfx.js?v=083f8cb375",
-  "./src/client/back.js": "./src/client/back.js?v=0e0a8307de",
+  "./src/client/back.js": "./src/client/back.js?v=0c2c03b240",
   "./src/client/cadence.js": "./src/client/cadence.js?v=21b0bdb16f",
   "./src/client/debug.js": "./src/client/debug.js?v=19c79870a3",
   "./src/client/devices.js": "./src/client/devices.js?v=bd7db9213b",
@@ -125,10 +125,10 @@
   "./src/client/input.js": "./src/client/input.js?v=2a1d59b73d",
   "./src/client/lifecycle.js": "./src/client/lifecycle.js?v=d2038789c8",
   "./src/client/look.js": "./src/client/look.js?v=a9cf7f5b6a",
-  "./src/client/main.js": "./src/client/main.js?v=238553428c",
+  "./src/client/main.js": "./src/client/main.js?v=2bb39b2add",
   "./src/client/move.js": "./src/client/move.js?v=9883f97726",
   "./src/client/names.js": "./src/client/names.js?v=600f088d5b",
-  "./src/client/native.js": "./src/client/native.js?v=d9f15f956b",
+  "./src/client/native.js": "./src/client/native.js?v=1f99de454d",
   "./src/client/online/delay.js": "./src/client/online/delay.js?v=19ea2f9b98",
   "./src/client/online/interp.js": "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js": "./src/client/online/lobby.js?v=2d352fb404",
@@ -260,6 +260,6 @@
   "./src/story.js": "./src/story.js?v=12dba020cc"
 } }
 </script>
-<script type="module" src="./src/client/main.js?v=238553428c"></script>
+<script type="module" src="./src/client/main.js?v=2bb39b2add"></script>
 </body>
 </html>

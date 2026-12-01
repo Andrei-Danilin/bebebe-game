@@ -11,7 +11,8 @@
       "insetsHandling": "native"
     },
     "SplashScreen": {
-      "launchAutoHide": false
+      "launchAutoHide": true,
+      "launchShowDuration": 20000
     }
   }
 }

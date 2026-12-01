@@ -23,7 +23,7 @@ import { goBack } from "./flow.js";
 import { LOOK } from "./look.js";
 import { isStandalone, simMode } from "./screen.js";
 import { exitApp, isNative, nativePlugin } from "./native.js";
-import { mode, ui } from "./state.js";
+import { ui } from "./state.js";
 
 // __bb.back: how many times "Yes" was chosen; noLeave — the tests count the leaves without navigating
 export const backInfo = { leaves: 0, noLeave: false };
@@ -64,7 +64,7 @@ export function askLeave() {
 // No (or Escape / pad B / another Back on the open dialog): the dialog closes (and the guard is put back if it is missing)
 export function stay() {
   hideCard("leave");
-  if (!onGuard) pushGuard();
+  if (!onGuard && !isNative()) pushGuard();   // the app has no history guard (its Back is an event)
 }
 // Escape and pad B on the open dialog; false when it is not open
 export function leaveCancel() {
@@ -116,10 +116,9 @@ function onPop() {
   if (!onGuard) pushGuard();                     // (the Leave dialog's stay() has put the guard back itself)
 }
 // one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — errors.js cardCancel) closes it, the Oops card has none and stays;
-// the home screen asks "Leave the game?"; anywhere else it is Escape (goBack)
+// no card: it is Escape (flow.js goBack — on the home screen that asks "Leave the game?" through ui.homeBack)
 function backStep() {
   if (cardOpen()) cardCancel();
-  else if (mode === "home") askLeave();
   else goBack();
 }
 

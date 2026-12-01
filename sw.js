@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "f5a3d6e34a";
+const SRC_HASH = "57f091b391";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -39,12 +39,12 @@ const PRECACHE_SRC = [
   "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=d27f869c7d",
   "./src/client/art.js?v=2b8156fd47", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
-  "./src/client/back.js?v=0e0a8307de", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=19c79870a3",
+  "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=19c79870a3",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=2a59b7e391",
   "./src/client/errors.js?v=01febbf41e", "./src/client/flow.js?v=c07af5041c", "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js?v=2a1d59b73d", "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=a9cf7f5b6a",
-  "./src/client/main.js?v=238553428c", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
-  "./src/client/native.js?v=d9f15f956b", "./src/client/online/delay.js?v=19ea2f9b98",
+  "./src/client/main.js?v=2bb39b2add", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
+  "./src/client/native.js?v=1f99de454d", "./src/client/online/delay.js?v=19ea2f9b98",
   "./src/client/online/interp.js?v=5bb99bf564", "./src/client/online/lobby.js?v=2d352fb404",
   "./src/client/online/net.js?v=4897029dc7", "./src/client/online/netstats.js?v=6c44a021cb",
   "./src/client/online/play.js?v=ff467900aa", "./src/client/online/predict.js?v=0be009ccbe",

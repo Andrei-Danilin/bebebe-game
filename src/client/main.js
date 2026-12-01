@@ -52,17 +52,16 @@ import { updateMinimapFade } from "./ui/minimap.js";
 import { drawUI } from "./ui/screens.js";
 import { clearHold, screenGate } from "./screen-art.js";
 import { initTextMemo } from "./ui/measure.js";
-import { armSplashGuard, hideSplash, isNative, webViewTooOld } from "./native.js";
+import { hideSplash, isNative } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
-  armSplashGuard(LOOK.SPLASH_MAX_S);           // SPEC-054 AC 9: the app's splash goes at __bbReady, or here after SPLASH_MAX_S whatever happens
   setPorts({ redress, queueSave, progressReplaced, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
   initErrors();
   // SPEC-045: ?full=0|1 (debug)
   initEntitlement();
-  if (!hasWebGL2() || webViewTooOld(LOOK.WEBVIEW_MIN_CHROME)) { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2; SPEC-054 AC 8: the app's WebView must be Chrome 94 or newer (D-10)
+  if (!hasWebGL2() || window.__bbBoot?.failed === "noWebGL") { failStart("noWebGL"); return; }   // SPEC-025 AC 7b: three.js r187 needs WebGL2; SPEC-054 AC 8: the start script of index.html has already refused a WebView below Chrome 94 (D-10): no game under its card
   // SPEC-008 / SPEC-011 AC 8d: тесты включают строгую игровую случайность и задают зерно запуска (init-скрипт до игры)
   setStrictRng(window.__bbStrictRng === true);
   useGame(newGame());                         // SPEC-012: the local game (resetWorld builds it; the saves pick its world and level first)
