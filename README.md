@@ -444,7 +444,7 @@ npm run docs:numbers   # rewrite the generated numbers table in docs/game-design
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)
-npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section), about a minute (SPEC-058)
+npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section) + `npm run quality`, about a minute and a half (SPEC-058, SPEC-065)
 npm run typecheck      # type checks from JSDoc (tsc --checkJs; jsconfig.json = src/, jsconfig.core.json = the core, stricter; also a CI job)
 npm run release -- 1.2.0   # set the version, move the CHANGELOG Unreleased lines, run precache (--dry first; see docs/release.md)
 npm run site           # the site files (scripts/site.js, the one list) → _site/, what the site Worker publishes (--farewell: the page of the old Pages address)

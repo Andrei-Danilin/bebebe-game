@@ -8,6 +8,7 @@
 //   node scripts/quality.js --update         only LOWER the baseline: smaller values, removed entries; never adds anything
 //   node scripts/quality.js --changed        the same, but only the files changed against master (what the reviewers read; short)
 //   node scripts/quality.js --init [--force] write the baseline from the present state (the first one, or a deliberate re-baseline)
+//   node scripts/quality.js --top [N]        the N (5) worst functions of the baseline by cognitive complexity — no tool runs (the quarterly review's hot spots)
 // The comparison is pure (compare, update, init: no file, no tool) and tested with fake tool output in tests/core/quality-gates.test.mjs; the tools run behind
 // `runners` ({ eslint, knip, jscpd }), so a test passes fakes. Nothing here is required at the top that needs `npm ci`.
 const fs = require("fs");
@@ -123,13 +124,25 @@ function compareRules(baseline, current, inScope, limitOf) {
   return out;
 }
 
-const what = f => (f.category === "files" ? `the file ${f.file} is` : `${f.category} "${f.name}" in ${f.file} is`);
+// knip's kinds of finding, in words, and what to do about each
+const KNIP = {
+  files: { is: f => `the file ${f.file} is not imported by anything`, fix: "Delete it, or import it" },
+  exports: { is: f => `the export "${f.name}" of ${f.file} is imported by nobody`, fix: "Drop the `export` (or the code)" },
+  types: { is: f => `the type "${f.name}" of ${f.file} is imported by nobody`, fix: "Drop the `export` (or the type)" },
+  dependencies: { is: f => `the dependency "${f.name}" of ${f.file} is not used`, fix: "Remove it from package.json" },
+  devDependencies: { is: f => `the dev dependency "${f.name}" of ${f.file} is not used`, fix: "Remove it from package.json" },
+  unlisted: { is: f => `"${f.name}" is imported in ${f.file} but not listed in a package.json`, fix: "List it in package.json" },
+  unresolved: { is: f => `the import "${f.name}" in ${f.file} does not resolve`, fix: "Fix the path" },
+  binaries: { is: f => `the command "${f.name}" in ${f.file} is not provided by a dependency`, fix: "List its package" }
+};
+const knipText = f => (KNIP[f.category] || { is: x => `${x.category} "${x.name}" in ${x.file}`, fix: "Fix it" });
+const knipNew = f => `knip: ${knipText(f).is(f)}, and it is new. ${knipText(f).fix}. If knip cannot see how it is used (a test through page.evaluate, the import map, window.__bb), add it to knip.jsonc with the reason.`;
 
 function compareKnip(baseline, current, inScope) {
   const out = [], was = new Map((baseline.knip || []).map(f => [knipKey(f), f])), now = new Map((current.knip || []).map(f => [knipKey(f), f]));
   for (const [k, f] of now) {
     if (was.has(k) || !inScope(f.file)) continue;
-    out.push({ kind: "new", tool: "knip", rule: "knip", file: f.file, name: `${f.category} ${f.name}`, message: `knip: ${what(f)} unused and new. Remove it (an export nobody imports: drop the \`export\`). If a test through page.evaluate, the import map or window.__bb reaches it where knip cannot see, add it to knip.jsonc with the reason.` });
+    out.push({ kind: "new", tool: "knip", rule: "knip", file: f.file, name: `${f.category} ${f.name}`, message: knipNew(f) });
   }
   for (const [k, f] of was) {
     if (now.has(k) || !inScope(f.file)) continue;
@@ -203,6 +216,13 @@ function problemLines(problems, max = MAX_LINES) {
   const lines = problems.slice(0, max).map(p => `  ${p.kind.toUpperCase().padEnd(5)} ${p.message}`);
   if (problems.length > max) lines.push(`  … and ${problems.length - max} more (run \`npm run quality\` for all of them)`);
   return lines;
+}
+
+/** the n baseline functions with the highest value of one rule (default: cognitive complexity), worst first → [{ file, name, value }] */
+function topHotSpots(baseline, n = 5, rule = "sonarjs/cognitive-complexity") {
+  const all = [];
+  for (const [file, fns] of Object.entries((baseline.rules || {})[rule] || {})) for (const [name, value] of Object.entries(fns)) all.push({ file, name, value });
+  return all.sort((a, b) => b.value - a.value || (a.file < b.file ? -1 : 1)).slice(0, n);
 }
 
 /** the markdown table the CI job writes into its summary on failure */
@@ -401,6 +421,11 @@ function runCheck({ current, baseline, files, log, seconds }) {
 /** the command: returns the exit code. `runners` are the tools (a test passes fakes), `file` the baseline. */
 async function main(argv = process.argv.slice(2), runners = { eslint: runEslint, knip: runKnip, jscpd: runJscpd }, log = console.log, file = BASELINE_FILE) {
   const has = f => argv.includes(f), started = Date.now();
+  if (has("--top")) {
+    const n = Number(argv[argv.indexOf("--top") + 1]) || 5, baseline = loadBaseline(file);
+    for (const h of baseline ? topHotSpots(baseline, n) : []) log(`${String(h.value).padStart(4)}  ${h.file} › ${h.name}`);
+    return baseline ? 0 : 1;
+  }
   const current = await measure(runners), baseline = loadBaseline(file);
   const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
   if (has("--init")) return runInit({ current, baseline, force: has("--force"), file, log });
@@ -409,6 +434,6 @@ async function main(argv = process.argv.slice(2), runners = { eslint: runEslint,
   return runCheck({ current, baseline, files: has("--changed") ? changedFiles() : null, log, seconds });
 }
 
-module.exports = { FOLDERS, LINT_TARGETS, JSCPD, DUP_TOLERANCE, groupRules, duplication, compare, update, init, problemLines, summaryMarkdown, touchedLines, reasonFinder, changedFiles, measure, main };
+module.exports = { FOLDERS, LINT_TARGETS, JSCPD, DUP_TOLERANCE, groupRules, duplication, compare, update, init, problemLines, summaryMarkdown, touchedLines, topHotSpots, reasonFinder, changedFiles, measure, main };
 
 if (require.main === module) main().then(code => { process.exitCode = code; }, e => { console.error(`quality: ${e.message}`); process.exitCode = 2; });

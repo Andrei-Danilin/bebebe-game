@@ -33,7 +33,10 @@
     "online": {
       // the Worker's entry (online/wrangler.toml `main`); its Durable Objects are exported from it
       "entry": ["src/worker.js"],
-      "project": ["src/**/*.js"]
+      "project": ["src/**/*.js"],
+      // wrangler is the Worker's dev server and deployer, a command (npm run online:dev, the workflows, tests/online): used, but only when online/ has its own npm ci — the quality job installs the root only, so the answer must not depend on it
+      "ignoreDependencies": ["wrangler"],
+      "ignoreBinaries": ["wrangler"]
     }
   }
 }

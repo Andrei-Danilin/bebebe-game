@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ## [Unreleased]
 
+### Changed
+
+- CI checks that the code does not get more complex or more copied (SPEC-065).
+
 ### Fixed
 
 - Online rooms close levels nobody is playing, and the game says "online is resting" when the server is busy (SPEC-072).

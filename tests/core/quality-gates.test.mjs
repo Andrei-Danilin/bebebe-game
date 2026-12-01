@@ -96,7 +96,7 @@ test("a new knip finding fails; an accepted one passes; an accepted one that is 
   cur.knip.push({ category: "exports", file: "src/client/fx.js", name: "clientFx" });
   const r = q.compare(base(), cur);
   assert.deepEqual(kinds(r), ["new:knip:exports clientFx"]);
-  assert.match(r.problems[0].message, /unused and new\. Remove it .* add it to knip\.jsonc with the reason/);
+  assert.match(r.problems[0].message, /the export "clientFx" of src\/client\/fx\.js is imported by nobody, and it is new\. Drop the `export` .* add it to knip\.jsonc with the reason/);
   const fixed = same();
   fixed.knip = [];
   const s = q.compare(base(), fixed);
@@ -182,6 +182,18 @@ test("--changed lists the old hot spots of the changed files and their copied li
   const cur = same();
   const lines = q.touchedLines(base(), cur, new Set(["src/core/big.js", "src/core/util.js"]), { "src/core/util.js": 12, "src/client/x.js": 40 });
   assert.deepEqual(lines, ["  old   complexity src/core/big.js › updateBig 18", "  old   complexity src/core/big.js › helper 13", "  copy  src/core/util.js: 12 duplicated lines"]);
+});
+
+test("--top: the worst functions of the baseline by cognitive complexity, no tool run", async () => {
+  const b = { rules: { "sonarjs/cognitive-complexity": { "a.js": { f: 20, g: 40 }, "b.js": { h: 30 } }, complexity: { "a.js": { f: 99 } } } };
+  assert.deepEqual(q.topHotSpots(b, 2), [{ file: "a.js", name: "g", value: 40 }, { file: "b.js", name: "h", value: 30 }]);
+  const file = tmpBaseline();
+  try {
+    fs.writeFileSync(file, JSON.stringify(b));
+    const r = await run(["--top", "2"], { eslint: () => assert.fail("no tool runs"), knip: () => assert.fail("no tool runs"), jscpd: () => assert.fail("no tool runs") }, file);
+    assert.equal(r.code, 0);
+    assert.deepEqual(r.out.split("\n"), ["  40  a.js › g", "  30  b.js › h"]);
+  } finally { fs.rmSync(path.dirname(file), { recursive: true, force: true }); }
 });
 
 test("the report is short: at most 30 problem lines, then a count", () => {
