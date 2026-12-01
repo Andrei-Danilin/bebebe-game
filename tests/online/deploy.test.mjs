@@ -274,19 +274,9 @@ test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live sit
 // SPEC-073 AC 7: the old address of the site (play.<account>.workers.dev) has ONE home, OLD_SITE_ORIGIN of src/core/deploy.js; src/, scripts/ and tests/ read it from there. A mention in a comment
 // (history) is fine: the comments of a source text are cut out first (// and /* */ outside strings, <!-- -->, a leading # line), so a "//<host>" inside a string still counts.
 function codeOnly(text) {
-  let out = "", quote = "";
-  const src = text.replace(/<!--[\s\S]*?-->/g, "").replace(/^#.*$/gm, "");
-  for (let i = 0; i < src.length; i++) {
-    const c = src[i], two = src.slice(i, i + 2);
-    if (quote) {
-      out += c;
-      if (c === "\\") out += src[++i] ?? "";
-      else if (c === quote || (c === "\n" && quote !== "`")) quote = "";   // a quote of '…' or "…" ends with its line (a regex with a quote in it cannot hide the rest of the file)
-    } else if (two === "//") { while (i < src.length && src[i] !== "\n") i++; out += "\n"; }
-    else if (two === "/*") { const end = src.indexOf("*/", i + 2); i = end < 0 ? src.length : end + 1; }
-    else { if (c === '"' || c === "'" || c === "`") quote = c; out += c; }
-  }
-  return out;
+  // strings are matched first, left to right (a "//" inside one is no comment); a '…' or "…" ends with its line, so a quote in a regex cannot hide the rest of the file
+  const TOKEN = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+  return text.replace(/<!--[\s\S]*?-->/g, "").replace(/^#.*$/gm, "").replace(TOKEN, m => (m.startsWith("//") || m.startsWith("/*") ? "" : m));
 }
 
 test("SPEC-073 AC 7: the old site address is written only in deploy.js (and in comments)", () => {
