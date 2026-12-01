@@ -602,8 +602,17 @@ test("after an icon change the page gets the new icon bytes", async ({ page }) =
   await withQuietServer(page, ov, async () => {
     expect(await bytesOf(page, ICON), "the icon of this build").not.toBe("REDRAWN-ICON");
     ov.fn = p => (p === "/sw.js" ? SW_SRC.replace(/const SW_BUILD\s*=\s*\d+/, "const SW_BUILD = 9100") : p === ICON ? "REDRAWN-ICON" : null);   // a redrawn icon is the next SW_BUILD (a new src cache)
-    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
+    await updateSw(page);
     await expect.poll(() => bytesOf(page, ICON), { timeout: 60_000 }).toBe("REDRAWN-ICON");
+  });
+});
+
+test("a cache of another app on this origin is never read (SPEC-070 review: only caches with our prefix answer)", async ({ page }) => {
+  test.slow();
+  await withQuietServer(page, { fn: () => null }, async () => {
+    const GHOST = "/assets/ghost-sprite.webp";                                     // in no cache of ours: the page gets the network's answer (404), never the other app's copy
+    await page.evaluate(async u => { for (const n of ["other-app-b1-assets-zzz", "other-app-b1-src-zzz"]) await (await caches.open(n)).put(u, new Response("FOREIGN")); }, GHOST);
+    expect(await bytesOf(page, GHOST)).not.toBe("FOREIGN");
   });
 });
 
