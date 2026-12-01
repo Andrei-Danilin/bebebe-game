@@ -57,7 +57,9 @@ let backend = localBackend;
 let loaded = false, loading = false, erased = false, flushQueued = false;
 let lastText = null;                       // the save text last written or loaded — the backup of the next write
 let seenRev = 0;                           // SPEC-071: the rev this window last wrote or read (the erase marker's too)
-let stale = false;                         // SPEC-071: a newer save waits for the end of the level (adoptStale)
+/** @type {false | "save" | "erase"} */
+let stale = false;                         // SPEC-071: another window's change waits for a safe moment — "save": a newer save to take, "erase": the device was erased on purpose (reload)
+let refused = "";                          // SPEC-071: the stored text the loader threw on — not adopted again, never a backup ("" is no save text)
 let lastWrite = Promise.resolve(true);     // the backend's answer to the last write (the start awaits it before the read-back)
 const pending = new Map();                 // key → text: only the last write per key waits
 let held = emptyHeld();                    // parts of the stored save written back unchanged (unknown fields, a newer version's shapes)
@@ -221,46 +223,56 @@ function write(key, text) {
 }
 const COPY_KEY_NAME = Object.fromEntries(COPY_NAMES.map(n => [SAVE_KEYS[n], n]));
 function remove(key) { if (saveInfo.saveOff && key.startsWith(SAVE_KEYS.save)) return Promise.resolve(false); if (key in COPY_KEY_NAME) saveInfo.copies[COPY_KEY_NAME[key]] = false; return backend.remove(key); }
-// SPEC-071: the stored text of a key now (the localStorage backend only; undefined: no sync read — the tests' async store — so no compare)
-const peek = key => backend.peek(key);
-const revOf = t => { const v = parse(t); return plainObj(v) && Number.isInteger(v.rev) ? v.rev : 0; };
+// SPEC-071: a rev is a whole number below this (a counter, never a clock); anything else a file carries is no rev — a hostile 1e308 cannot freeze the counter
+const REV_LIMIT = 2 ** 50;
+const goodRev = v => Number.isSafeInteger(v) && v >= 0 && v < REV_LIMIT;
+const revOf = t => { const v = parse(t); return plainObj(v) && goodRev(v.rev) ? v.rev : 0; };
 const stamp = (payload, rev) => `${payload.slice(0, -1)},"rev":${rev}}`;
 const EMPTY = Symbol("erased on purpose");
 // SPEC-071 AC 1, 2, 5: what the stored main key says to this window — a save to adopt (valid, its rev missing or not older than ours, its text not ours), EMPTY (the key is
-// gone and the erase marker is newer than anything this window saw) or null (nothing to take: a text of ours, a broken one, an older one, storage cleared by accident)
+// gone and the erase marker is newer than anything this window saw) or null (nothing to take: a text of ours, a refused or broken one, an older one, storage cleared by accident)
 function newerSave(text, markerText) {
-  if (lastText === null || text === undefined || text === lastText) return null;
+  if (lastText === null || text === undefined || text === lastText || text === refused) return null;
   if (text === null) return revOf(markerText) > seenRev ? EMPTY : null;
-  const s = parse(text);
-  return validSave(s) && !(Number.isInteger(s.rev) && s.rev < seenRev) ? s : null;
+  const s = parse(text), older = plainObj(s) && goodRev(s.rev) && s.rev < seenRev;
+  return validSave(s) && !older ? s : null;
 }
-// the stored save of another window, taken (no write: loading is on): a menu adopts at once, a level marks it pending (adoptStale)
+// the stored save of another window (the localStorage backend only), taken (no write: loading is on): a menu adopts at once, a level marks it pending (adoptStale)
 // → true when there was one (the caller's write is dropped: it would be this window's stale memory over the newer save)
 export function checkStored(force = false) {
-  const text = peek(SAVE_KEYS.save), found = newerSave(text, peek(SAVE_KEYS.marker));
-  if (!found) return false;
-  if (!force && !inMenus()) { stale = true; return true; }
-  stale = false;
+  const text = backend.peek(SAVE_KEYS.save);
+  const found = stale === "erase" ? EMPTY : newerSave(text, backend.peek(SAVE_KEYS.marker));   // an erase once seen is kept: the erasing window's fresh save over the marker is no save to pay on
+  if (!found) { stale = false; return false; }
+  if (found === EMPTY) { erased = true; stale = "erase"; } else stale = "save";   // erased: nothing is written from now on, whatever the level still does
+  if (!force && !inMenus()) return true;
   if (found === EMPTY) { location.reload(); return true; }   // starts as the erasing window did; its start is the first write that clears the marker
-  lastText = text; seenRev = Math.max(seenRev, revOf(text));   // also when the loader refuses it: it is not ours to rewrite over, the next write is
-  if (takeSave(found)) {
-    if (!saveInfo.notes.includes("savedElsewhere")) saveInfo.notes.push("savedElsewhere");
+  stale = false;
+  const taken = takeSave(found);
+  seenRev = Math.max(seenRev, revOf(text));   // also when the loader refuses it: it is not ours to rewrite over, the next write is
+  if (!taken) refused = text;                 // …but it is never the next backup
+  else {
+    lastText = text;
+    if (!saveInfo.notes.includes("savedElsewhere")) saveInfo.notes.push("savedElsewhere");   // not noteDue: once per adoption
     if (inMenus()) ports.progressReplaced();
   }
   return true;
 }
-// the end of a level: the pending newer save is taken before the result is paid (force), else at the first frame in a menu
-export function adoptStale(force = false) { if (stale && (force || inMenus())) checkStored(true); }
+// a pending change of another window is taken in the first frame in a menu (main.js); force (the end of a level, before its result is paid) looks at the stored save first →
+// false when the device was erased on purpose: the page reloads and nothing is paid
+export function adoptStale(force = false) {
+  if (force || (stale && inMenus())) checkStored(true);
+  return stale !== "erase";
+}
 function writeMain(payload) {
   if (checkStored()) return;
   // rev is raised only when the payload changed; written even when unchanged (storage may have been cleared behind the game's back); the backup only when it differs
+  const prev = lastText, prevRev = seenRev;
   const rev = stamp(payload, seenRev) === lastText ? seenRev : seenRev + 1, text = stamp(payload, rev);
   seenRev = rev;
   if (lastText !== null && text !== lastText) write(SAVE_KEYS.backup, wrapCopy(lastText));
-  const prev = lastText;
   lastText = text;                                                       // at once: a second write of this task compares with this text, not with the one before
-  write(SAVE_KEYS.save, text).then(ok => { if (!ok && lastText === text) lastText = prev; });   // review fix: only a stored text is the next backup
-  if (peek(SAVE_KEYS.marker)) remove(SAVE_KEYS.marker);                  // AC 5: this write has honoured the erase marker
+  write(SAVE_KEYS.save, text).then(ok => { if (!ok && lastText === text) { lastText = prev; seenRev = prevRev; } });   // review fix: only a stored text is the next backup, and its rev the counter
+  if (backend.peek(SAVE_KEYS.marker)) remove(SAVE_KEYS.marker);          // AC 5: this write has honoured the erase marker
 }
 
 // ---------- the write queue (AC 3b) ----------
@@ -501,22 +513,22 @@ async function copySave(name) {
   const c = parse(await backend.get(SAVE_KEYS[name]));
   return plainObj(c) && validSave(c.save) ? c.save : null;
 }
-// a stored save → the game with saving off while it loads; when the loader throws on it the game goes back to what it was (nothing is half replaced) → false
-function takeSave(s) {
-  const before = saveObject();
+// a stored save → the game with saving off while it loads; when the loader throws on it the game goes back to what it was (`before`, built first: a throw there changes nothing) → false
+function takeSave(s, before = saveObject()) {
   loading = true;
-  const ok = tryUse(s) || (tryUse(before), false);
+  const ok = tryUse(s);
+  if (!ok) tryUse(before);
   loading = false;
   return ok;
 }
 // a whole save replaces the game's (restore, undo, import): this device's migration record, persist and language-screen answers stay, and the save before it is kept first as copy `key`.
 // SPEC-066 AC 2: when the loader throws on it, saving stays on and → false
 function replaceWith(s, key) {
-  flushSaves();
+  flushSaves(); checkStored();             // SPEC-071: the newest save of another window first — the snapshot and the replaced game are not stale memory
   const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
-  let snapshot;
-  try { snapshot = wrapCopy(JSON.stringify(saveObject())); } catch (e) { ports.logError(e); return false; }   // before anything is replaced: a throw here leaves no flag set
-  const ok = takeSave(s);
+  let before, snapshot;
+  try { before = saveObject(); snapshot = wrapCopy(JSON.stringify(before)); } catch (e) { ports.logError(e); return false; }   // before anything is replaced: a throw here leaves no flag set
+  const ok = takeSave(s, before);
   if (ok) write(key, snapshot);
   migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
   return ok;
@@ -545,7 +557,7 @@ const holdsLess = (a, b) => { const x = holding(a), y = holding(b); for (let i =
 // it (the weakest of the three goes); of the pair, the one that holds more is before-reset (undo), the other -2. Both are listed
 // under Restore a copy
 export async function snapshotBeforeReset() {
-  flushSaves();
+  flushSaves(); checkStored();             // SPEC-071: the snapshot holds the newest save, not this window's stale memory
   const now = saveObject(), text = JSON.stringify(now);
   clearBroken();
   const olds = (await Promise.all([copyText("reset"), copyText("reset2")])).filter(Boolean);
@@ -569,10 +581,15 @@ export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() 
 export async function eraseAll() {
   erased = true; pending.clear();
   await lastWrite;                         // review fix: the writes already started finish first (call order), then everything goes
-  await backend.set(SAVE_KEYS.marker, JSON.stringify({ rev: Math.max(seenRev, revOf(await backend.get(SAVE_KEYS.save))) + 1 }));
+  const marker = JSON.stringify({ rev: Math.max(seenRev, revOf(await backend.get(SAVE_KEYS.save))) + 1 });
   const keys = new Set([...(await backend.keys()), ...Object.values(SAVE_KEYS), ...OLD_KEYS, "bebebe-place", "bebebe-skins"]);
   keys.delete(SAVE_KEYS.marker);
+  if (await backend.set(SAVE_KEYS.marker, marker)) { await Promise.all([...keys].map(k => backend.remove(k))); return; }
+  // no room for one more key: the others go first, then the marker, and the save last — a window that sees the save gone finds the marker
+  keys.delete(SAVE_KEYS.save);
   await Promise.all([...keys].map(k => backend.remove(k)));
+  await backend.set(SAVE_KEYS.marker, marker);
+  await backend.remove(SAVE_KEYS.save);
 }
 
 // ---------- AC 6c: the parents' code ----------
@@ -615,7 +632,7 @@ export function importSave(s, { withSettings = false } = {}) {
 export const outfitsOf = (v, toIds = false) => (toIds ? outfitsToIds(v) : outfitsFromIds(v));
 // for the tests (__bb.save.info): the save module's state as plain data
 export const saveState = () => ({ version: SAVE_VERSION, loaded, noSave: saveInfo.noSave, notes: [...saveInfo.notes], shown: [...saveInfo.shown],
-  copies: { ...saveInfo.copies }, recovered: saveInfo.recovered, future, persist: persistState(), pending: pending.size, erased, saveOff: saveInfo.saveOff, rev: seenRev, stale });
+  copies: { ...saveInfo.copies }, recovered: saveInfo.recovered, future, persist: persistState(), pending: pending.size, erased, saveOff: saveInfo.saveOff, stale });
 // the next note due (and it is shown now: once per session) or null — the grown-ups module shows it in the menus
 export function takeNote() {
   const n = saveInfo.notes.shift();

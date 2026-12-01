@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 15;
 const SW_STRATEGY = "be8d096ea1";
 const SW_VERSION = "bebebe-1.0.1-dev-b15";
-const SRC_HASH = "11ba6b03cd";
+const SRC_HASH = "903f3aa460";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -41,8 +41,8 @@ const PRECACHE_SRC = [
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=d41a13451a", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=ec47c8da6d",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=02818e38e5",
-  "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=04f332c5a5", "./src/client/fx.js?v=1cffc1c5d5",
-  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=6b3b19da19", "./src/client/look.js?v=b8948ffee8",
+  "./src/client/errors.js?v=34c742c0e4", "./src/client/flow.js?v=bcabaa4315", "./src/client/fx.js?v=1cffc1c5d5",
+  "./src/client/input.js?v=d81888c0ed", "./src/client/lifecycle.js?v=fddbff0bcf", "./src/client/look.js?v=b8948ffee8",
   "./src/client/main.js?v=e69b8bf9a0", "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=2d352fb404", "./src/client/online/net.js?v=d8200679c0",
@@ -51,9 +51,9 @@ const PRECACHE_SRC = [
   "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=5308a56ce4", "./src/client/ports.js?v=a7f44d9f47",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
-  "./src/client/save.js?v=ffcbd1c83f", "./src/client/screen-art.js?v=ff9c663e71",
+  "./src/client/save.js?v=64ec102a98", "./src/client/screen-art.js?v=ff9c663e71",
   "./src/client/screen.js?v=576f0ce0af", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
-  "./src/client/state.js?v=20ac204787", "./src/client/storage.js?v=fea019591e",
+  "./src/client/state.js?v=20ac204787", "./src/client/storage.js?v=01a021f67a",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
   "./src/client/three/camera.js?v=cd37d1af9d", "./src/client/three/characters.js?v=29e17e4710",
   "./src/client/three/housekit.js?v=c97a1bd9fd", "./src/client/three/houses-worlds.js?v=43e7dca263",
