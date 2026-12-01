@@ -347,7 +347,7 @@ test("the farewell page fits a 640×360 phone and a portrait phone in every lang
 test("page.html covers every key of save.js that holds a whole save (SAVE_KEYS: the save, the copies — not the broken copy, the error log or the probe); it keeps the game's caches only by name; no var", { tag: "@fast" }, async () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "src", "client", "save.js"), "utf8");
   const keys = src.match(/SAVE_KEYS = Object\.freeze\(\{([\s\S]*?)\}\);/)[1].match(/"bebebe-[a-z0-9-]+"/g).map(k => k.slice(1, -1));
-  const NOT_A_SAVE = ["bebebe-save-broken", "bebebe-errors", "bebebe-probe"];   // raw text of a save that failed to load, the error log, the storage probe
+  const NOT_A_SAVE = ["bebebe-save-broken", "bebebe-save-erased", "bebebe-errors", "bebebe-probe"];   // raw text of a save that failed to load, the erase marker (a counter), the error log, the storage probe
   const html = fs.readFileSync(path.join(__dirname, "..", "scripts", "farewell", "page.html"), "utf8");
   const listed = [html.match(/save: "(bebebe-save)"/)[1], ...[...html.match(/copies: \[([^\]]*)\]/)[1].matchAll(/"([^"]+)"/g)].map(m => m[1])];
   expect(keys.length, "SAVE_KEYS was read").toBeGreaterThan(8);

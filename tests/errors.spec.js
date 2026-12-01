@@ -9,7 +9,7 @@
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, HTTP_BASE, ROOT } = require("./helpers");
+const { openGame, frames, spyWrites, HTTP_BASE, ROOT } = require("./helpers");
 
 const OOPS = { en: "Oops! Something went wrong", es: "¡Uy! Algo salió mal", pt: "Ops! Algo deu errado", ru: "Ой! Что-то пошло не так" };
 const RESTART = { en: "Restart level", es: "Reiniciar nivel", pt: "Recomeçar a fase", ru: "Начать уровень заново" };
@@ -133,15 +133,12 @@ test("rejected values: an object by its type, a long message cut", async ({ page
 // review fix: a repeat is counted in memory and written at most every CFG.ERROR_LOG_WRITE_EVERY s (a new entry at once; on hide)
 test("the log is not rewritten on every repeat", async ({ page }) => {
   await openGame(page, { sim: true });
-  const writes = await page.evaluate(() => {
-    let n = 0;
-    const set = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (k, v) { if (k === "bebebe-errors") n++; return set.call(this, k, v); };
+  await spyWrites(page, "^bebebe-errors$");
+  await page.evaluate(() => {
     const err = new Error("test: repeat");
     for (let i = 0; i < 50; i++) window.__bb.reportError(err);
-    Storage.prototype.setItem = set;
-    return n;
   });
+  const writes = await page.evaluate(() => window.__writes.length);
   expect(writes, "one write for the new entry, the repeats wait").toBe(1);
   const l = await log(page);                                     // reading flushes the count
   expect(l[0].count).toBe(50);

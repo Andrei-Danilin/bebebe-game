@@ -24,7 +24,7 @@ import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
 import { botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
-import { answerLang, setLastWorld, setSoundSetting } from "./save.js";
+import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
 import { cancelPending, playSound, winCountSounds } from "./sound.js";
 import { inWardrobe, mode, screenChanged, setModeValue, ui } from "./state.js";
@@ -88,6 +88,7 @@ function applyWorldGain(w) {
 // the level ended (the result event, or leaving early): the reward — computeReward, applied to progress and the coin book line by
 // line (each saved, as before); → the reward the win screen shows, or null (a practice game pays nothing)
 function payLevel(result) {
+  if (!adoptStale(true)) return null;                       // SPEC-071: the newest save of another window is taken first and the result is paid on it; an erase on purpose pays nothing (the page reloads)
   G.rewardDue = false;
   if (G.tutorialGame) return null;                          // SPEC-029: тренировка не платит и ничего не открывает
   const c = computeReward(progress, result, entitlement());
@@ -472,6 +473,7 @@ export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("
 // no zero line. The star coins were paid as picked up
 const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rain"]);   // SPEC-051: + the coin rain's own coins
 export function applyOnlineResult(m) {
+  if (!adoptStale(true)) return;                            // SPEC-071: as payLevel
   if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
   for (const ln of m.lines || []) { if (ONLINE_LINES.includes(ln.reason) && Number.isInteger(ln.amount) && ln.amount > 0) { addCoins(ln.reason, ln.amount); saveProgress(); } }
   if (m.owner) noteOpenedWorld(m.reward);

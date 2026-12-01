@@ -15,6 +15,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 ### Fixed
 
 - A damaged or odd save can no longer stop the game from starting, and a rollback keeps newer data (SPEC-066).
+- Two open game windows no longer overwrite each other's progress (SPEC-071).
 
 ## [1.0.0] - 2026-11-30
 

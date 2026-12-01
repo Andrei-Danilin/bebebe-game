@@ -10,7 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, reloadGame, storedSave, putOldSave, softly, codeOf, deep } = require("./helpers");
+const { openGame, reloadGame, storedSave, putOldSave, spyWrites, softly, codeOf, deep } = require("./helpers");
 
 const SAVES_DIR = path.join(__dirname, "fixtures", "saves");
 const fixture = n => JSON.parse(fs.readFileSync(path.join(SAVES_DIR, n + ".json"), "utf8"));
@@ -476,17 +476,18 @@ test("an import that throws half way leaves the game as it was and saving on", a
 test("a save that makes the loader throw is recovered", async ({ page }) => {
   await openGame(page, { sim: true });
   await page.addInitScript(`if (localStorage.getItem("bb-test-fault")) { localStorage.removeItem("bb-test-fault"); (${faultOnce})(); }`);
+  const thrower = { ...goodSave(77), names: { p1: "Zebulon" } };   // a name no stack head can contain: the log check below
   const cases = [["a valid backup", { "bebebe-save-backup": copy(goodSave(31)) }, 31, "saveRecovered", "backup"], ["nothing else", {}, 0, "freshStart", "fresh"]];
   const soft = softly();
   for (const [name, more, coins, note, from] of cases) {
-    await putStorage(page, { "bebebe-save": goodSave(77), "bb-test-fault": "1", ...more });
+    await putStorage(page, { "bebebe-save": thrower, "bb-test-fault": "1", ...more });
     await reloadGame(page);
     const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, info: window.__bb.save.info, broken: localStorage.getItem("bebebe-save-broken") }));
     soft([r.coins, r.info.notes, r.info.recovered], `${name}: coins, note, from`).toEqual([coins, [note], from]);
-    soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(goodSave(77)));
+    soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(thrower));
     soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
     const log = await page.evaluate(() => JSON.stringify(window.__bb.errorLog));
-    soft([log.includes("test fault"), log.includes("77")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
+    soft([log.includes("test fault"), log.includes("Zebulon")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
   }
   soft.done();
 });
@@ -538,6 +539,16 @@ test("an unknown field deeper than the limit is dropped, the rest stays", async 
     soft([JSON.stringify(s.okTop), JSON.stringify(s.progress.okP)], `${door}: values at the limit are kept`).toEqual([deep(limit), deep(limit)]);
   }
   soft.done();
+  expect(errors).toEqual([]);
+});
+
+test("a value deeper than the limit under a level's stars is dropped, the other stars stay", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const limit = await page.evaluate(() => window.__bb.CFG.SAVE_HELD_DEPTH);
+  await putStorage(page, { "bebebe-save": `{"version":1,"progress":{"coins":7,"worlds":{"park":{"unlocked":3,"stars":{"1":2,"2":1,"99":${deep(limit + 5)}},"won":{"1":true}}}}}` });
+  await reloadGame(page);
+  const park = JSON.parse(await writeOne(page)).progress.worlds.park;
+  expect([park.stars["1"], park.stars["2"], park.stars["99"]], "level 99's deep value is gone (DROP_LEVELS reaches it), levels 1 and 2 stay").toEqual([2, 1, undefined]);
   expect(errors).toEqual([]);
 });
 
@@ -611,4 +622,390 @@ test("an unknown last world is written back", async ({ page }) => {
   await winLevel(page, "park", 1);
   expect((await storedSave(page)).progress.lastWorld, "the Park chosen again is the last world too").toBe("park");
   expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-071: two windows of the game never overwrite each other's progress ----------
+// a second window of the same device: another page of the context, the same storage, nothing cleared → [page, its page errors]
+async function secondWindow(page, { sim = true } = {}) {
+  const b = await page.context().newPage(), errors = await openGame(b, { sim, clearStorage: false });
+  return [b, errors];
+}
+const settle = page => page.evaluate(() => new Promise(r => setTimeout(r, 200)));   // the other window's storage event has arrived
+// the page never gets storage events (as when the event did not arrive, or the page was frozen): a listener that runs before the game's stops them — added at the next load
+async function blockStorageEvents(page) {
+  await page.addInitScript(() => { window.addEventListener("storage", e => e.stopImmediatePropagation(), true); });
+  await reloadGame(page);
+}
+const parkStars = (page, n) => page.evaluate(level => window.__bb.progress.worlds.park.stars[level] ?? 0, String(n));
+const notes = page => page.evaluate(() => window.__bb.save.info.notes);
+const storedRev = async page => (await storedSave(page)).rev;
+const setItem = (page, key, value) => page.evaluate(([k, v]) => { localStorage.setItem(k, v); }, [key, typeof value === "string" ? value : JSON.stringify(value)]);
+const eraseAllIn = page => page.evaluate(async () => { await (await import("./src/client/save.js")).eraseAll(); });
+
+test("two windows: a win in A shows in B; B's next change keeps it", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b, errorsB] = await secondWindow(page);
+  await winLevel(page, "park", 5);
+  await b.waitForFunction(() => (window.__bb.progress.worlds.park.stars["5"] ?? 0) > 0);
+  expect(await notes(b), "B is told once").toEqual(["savedElsewhere"]);
+  expect(await notes(page), "A is not").toEqual([]);
+  await writeOne(b);                                                           // B changes something (a hat in the spec's words)
+  expect((await storedSave(page)).progress.worlds.park.stars["5"] > 0, "Park 5 is still stored").toBe(true);
+  await b.close();
+  expect([...errors, ...errorsB]).toEqual([]);
+});
+
+test("a corrupt stored save, or an older one, is not adopted", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await winLevel(page, "park", 2);
+  await writeOne(page);
+  const coins = await page.evaluate(() => window.__bb.progress.coins), rev = await storedRev(page);
+  await setItem(b, "bebebe-save", "{oops");
+  await settle(page);
+  expect([await page.evaluate(() => window.__bb.progress.coins), await notes(page)], "a corrupt text: nothing taken").toEqual([coins, []]);
+  await setItem(b, "bebebe-save", { ...goodSave(555), rev: rev - 1 });
+  await settle(page);
+  expect([await page.evaluate(() => window.__bb.progress.coins), await notes(page)], "an older rev: nothing taken").toEqual([coins, []]);
+  await writeOne(page);
+  const s = await storedSave(page);
+  expect([s.progress.coins, s.rev > rev], "A's next change rewrites a good save above the older one").toEqual([coins + 1, true]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("storage cleared under an open page keeps progress", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await winLevel(page, "park", 3);
+  for (const clear of [() => localStorage.removeItem("bebebe-save"), () => localStorage.clear()]) {
+    await b.evaluate(clear);
+    await settle(page);
+    expect([await notes(page), await parkStars(page, 3) > 0], "no note, the stars are still there").toEqual([[], true]);
+    await writeOne(page);
+    expect((await storedSave(page)).progress.worlds.park.stars["3"] > 0, "the next write brings the whole save back").toBe(true);
+  }
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a stale window refuses to overwrite a newer save", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await blockStorageEvents(page);
+  await winLevel(b, "park", 5);
+  const stored = await storedSave(b);
+  await writeOne(page);                                                        // A's change meets B's newer save at the write
+  expect([await parkStars(page, 5) > 0, await notes(page)], "A shows B's win, told once").toEqual([true, ["savedElsewhere"]]);
+  expect(await page.evaluate(() => localStorage.getItem("bebebe-save")), "A's write was dropped").toBe(JSON.stringify(stored));
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("an erase in one window is not undone by the other", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b, errorsB] = await secondWindow(page);
+  await winLevel(page, "park", 5);
+  await b.waitForFunction(() => (window.__bb.progress.worlds.park.stars["5"] ?? 0) > 0);
+  const reloaded = b.waitForEvent("load");
+  await eraseAllIn(page);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("bebebe-"))), "only the marker is left").toEqual(["bebebe-save-erased"]);
+  await reloaded;                                                           // B starts as a new game, as A does after its own erase
+  await b.waitForFunction(() => window.__bbReady === true);
+  await reloadGame(page);
+  await writeOne(b);
+  const s = await storedSave(b);
+  expect([s.progress.worlds.park.stars["5"] ?? 0, await parkStars(b, 5)], "the erased progress is not back").toEqual([0, 0]);
+  const backup = await rawKey(b, "bebebe-save-backup");
+  expect(backup === null || !JSON.stringify(JSON.parse(backup).save).includes('"5":'), "no backup holds the erased save").toBe(true);
+  expect(await rawKey(b, "bebebe-save-erased"), "the marker is cleared by the first write after it").toBeNull();
+  await b.close();
+  expect([...errors, ...errorsB]).toEqual([]);
+});
+
+test("after an erase and a reload the first write is stored", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await winLevel(page, "park", 1);
+  await eraseAllIn(page);
+  await reloadGame(page);
+  await winLevel(page, "park", 1);
+  expect((await storedSave(page)).progress.worlds.park.stars["1"] > 0, "a win after the erase is stored").toBe(true);
+  // a marker above anything the fresh game wrote: its start reads it and writes above it
+  await putStorage(page, { "bebebe-save-erased": { rev: 50 } });
+  await reloadGame(page);
+  expect([await storedRev(page) > 50, await rawKey(page, "bebebe-save-erased")], "above the marker, the marker cleared").toEqual([true, null]);
+  await page.evaluate(() => { window.__bb.setLang("ru"); });
+  expect((await storedSave(page)).lang, "a language chosen after the erase is stored").toBe("ru");
+  expect(errors).toEqual([]);
+});
+
+test("an old erase marker does not empty a window that wrote since", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await winLevel(page, "park", 3);
+  await writeOne(page);
+  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, await storedRev(page));
+  await settle(page);
+  expect(await parkStars(page, 3) > 0, "A keeps its game (the marker is not newer than A's save)").toBe(true);
+  await writeOne(page);
+  expect([(await storedSave(page)).progress.worlds.park.stars["3"] > 0, await rawKey(page, "bebebe-save-erased")], "A's write is stored and honours the marker").toEqual([true, null]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a reset, an import and a restored copy in one window reach the other", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await page.evaluate(() => { window.__bb.progress.coins = 40; window.__bb.save.queue(); window.__bb.save.flush(); });
+  await b.waitForFunction(() => window.__bb.progress.coins === 40);
+  await page.evaluate(async () => { await window.__bb.resetProgress(); });
+  await b.waitForFunction(() => window.__bb.progress.coins === 0);
+  await page.evaluate(async () => { (await import("./src/client/save.js")).importSave({ version: 1, progress: { coins: 99 }, lang: "en" }); });
+  await b.waitForFunction(() => window.__bb.progress.coins === 99);
+  await page.evaluate(async () => { await (await import("./src/client/save.js")).restoreCopy("reset"); });
+  await b.waitForFunction(() => window.__bb.progress.coins === 40);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a page restored from the cache, or shown again, adopts the newer save", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await blockStorageEvents(page);
+  await winLevel(b, "park", 4);
+  await settle(page);
+  expect(await parkStars(page, 4), "the event did not arrive").toBe(0);
+  await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+  expect([await parkStars(page, 4) > 0, await notes(page)], "pageshow with persisted").toEqual([true, ["savedElsewhere"]]);
+  await winLevel(b, "park", 6);
+  await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(await parkStars(page, 6) > 0, "visibilitychange to visible").toBe(true);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("the note appears once per adoption, in the menus, and not for a single window", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  expect(await notes(page), "a single window: no note").toEqual([]);
+  const [b] = await secondWindow(page, { sim: false });   // the note is drawn in the menus: this window is a rendered one
+  await winLevel(page, "park", 5);
+  await b.waitForFunction(() => !!document.getElementById("save-note"), null, { timeout: 30_000 });
+  expect(await b.evaluate(() => [document.getElementById("save-note").textContent, window.__bb.save.info.shown, window.__bb.save.info.notes]), "shown once, nothing left")
+    .toEqual(["The game was changed in another window. Showing the newest save.", ["savedElsewhere"], []]);
+  expect(await notes(page), "A is not told about B opening").toEqual([]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("one window writes once per change and shows no note", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await spyWrites(page, "^bebebe-save$");
+  const rev0 = await storedRev(page);
+  await writeOne(page);
+  await writeOne(page);
+  expect(await page.evaluate(() => window.__writes.map(t => JSON.parse(t).rev)), "one write per change, rev up by one each").toEqual([rev0 + 1, rev0 + 2]);
+  await page.evaluate(() => { window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect(await page.evaluate(() => window.__writes.map(t => JSON.parse(t).rev).at(-1)), "a rewrite of the same payload keeps its rev").toBe(rev0 + 2);
+  await page.evaluate(() => { for (let i = 0; i < 2; i++) { window.__bb.progress.coins += 1; window.__bb.save.queue(); window.__bb.save.flush(); } });   // two writes of one task: the second does not take the first for another window's
+  expect(await page.evaluate(() => window.__writes.map(t => JSON.parse(t).rev).slice(-2)), "both written, rev up by one each").toEqual([rev0 + 3, rev0 + 4]);
+  expect(await notes(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("two idle windows stay quiet: no write, no note, no ping-pong", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await spyWrites(page, "^bebebe-save"); await spyWrites(b, "^bebebe-save");
+  await winLevel(page, "park", 2);                                          // one change in A: B follows without writing
+  await b.waitForFunction(() => (window.__bb.progress.worlds.park.stars["2"] ?? 0) > 0);
+  await settle(page); await settle(b);
+  const wa = await page.evaluate(() => window.__writes.length);
+  const idle = await page.evaluate(() => { const before = window.__writes.length; return new Promise(r => setTimeout(() => r(window.__writes.length - before), 1000)); });
+  expect([await b.evaluate(() => window.__writes.length), idle, wa > 0], "B wrote nothing, A none while idle").toEqual([0, 0, true]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("an older build keeps rev; a save with the same rev and another text is adopted, an older rev is not", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  // a newer version's save: rev is kept and raised, the unknown fields stay, a bad rev is replaced (one key, not two)
+  for (const rev of [7, '"x"']) {
+    await putStorage(page, { "bebebe-save": `{"version":2,"zzz":1,"rev":${rev},"progress":{"coins":3},"lang":"en"}` });
+    await reloadGame(page);
+    const text = await writeOne(page);
+    expect([(text.match(/"rev":/g) || []).length, JSON.parse(text).zzz, JSON.parse(text).rev > (rev === 7 ? 7 : 0)], `rev ${rev}: one rev key, the unknown field kept, the counter goes on`).toEqual([1, 1, true]);
+  }
+  await putStorage(page, {});
+  await reloadGame(page);
+  const [b] = await secondWindow(page);
+  await writeOne(page);
+  const s = await storedSave(page), name = x => x.evaluate(() => window.__bb.names.p1);
+  // an old build rewrote the save with the same rev and a changed name: adopted, once
+  await setItem(b, "bebebe-save", { ...s, names: { ...s.names, p1: "Zoe" } });
+  await page.waitForFunction(() => window.__bb.names.p1 === "Zoe");
+  expect(await notes(page), "told once").toEqual(["savedElsewhere"]);
+  // the same with an older rev: not adopted
+  await setItem(b, "bebebe-save", { ...s, rev: s.rev - 1, names: { ...s.names, p1: "Max" } });
+  await settle(page);
+  expect([await name(page), await notes(page)]).toEqual(["Zoe", ["savedElsewhere"]]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a window in a level keeps the newer save back until the level ends, then pays the result on it", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await page.evaluate(() => { const g = window.__bb; g.world = "park"; g.level = 1; g.startGame(1); });
+  expect(await page.evaluate(() => window.__bb.mode)).toBe("play");
+  await winLevel(b, "park", 5);
+  await page.waitForFunction(() => window.__bb.save.info.stale);
+  expect(await parkStars(page, 5), "pending, not adopted under the level").toBe(0);
+  await writeOne(page);
+  expect((await storedSave(page)).progress.worlds.park.stars["5"] > 0, "a write in the meantime is dropped: B's save is still the stored one").toBe(true);
+  await page.evaluate(() => { window.__bb.giveReward(true); });             // the result is paid on the adopted save
+  expect(await page.evaluate(() => [window.__bb.save.info.stale, window.__bb.progress.worlds.park.stars["5"] > 0, window.__bb.progress.worlds.park.stars["1"] > 0]), "adopted, the win of level 1 paid on it").toEqual([false, true, true]);
+  const s = await storedSave(page);
+  expect([s.progress.worlds.park.stars["5"] > 0, s.progress.worlds.park.stars["1"] > 0], "both stored").toEqual([true, true]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+// the second window's save adopted into window `page`, which is in a level of Park 1 (a level that has not ended)
+const inLevel = page => page.evaluate(() => { const g = window.__bb; g.world = "park"; g.level = 1; g.startGame(1); });
+
+test("an erase that waited for the end of a level is not forgotten when the other window writes a fresh save", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await winLevel(page, "park", 5);
+  await b.waitForFunction(() => (window.__bb.progress.worlds.park.stars["5"] ?? 0) > 0);
+  await inLevel(b);
+  await eraseAllIn(page);
+  await b.waitForFunction(() => window.__bb.save.info.stale);
+  await reloadGame(page);                                                   // A starts fresh and writes its new save: the marker is gone
+  await settle(b);
+  const loaded = b.waitForEvent("load");
+  await b.evaluate(() => { window.__bb.giveReward(true); }).catch(() => { /* the page reloads */ });
+  await loaded;
+  await b.waitForFunction(() => window.__bbReady === true);
+  const s = await storedSave(b);
+  expect([s.progress.worlds.park.stars["5"] ?? 0, s.progress.worlds.park.stars["1"] ?? 0, s.progress.coins, await parkStars(b, 1)], "the level paid nothing on the erased device").toEqual([0, 0, 0, 0]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a newer save first seen at the result is adopted before the result is paid, with no storage event", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await blockStorageEvents(page);
+  await inLevel(page);
+  await winLevel(b, "park", 5);
+  await page.evaluate(() => { window.__bb.giveReward(true); });
+  const s = await storedSave(page);
+  expect([s.progress.worlds.park.stars["5"] > 0, s.progress.worlds.park.stars["1"] > 0, await notes(page)], "B's win and A's, both stored; told once").toEqual([true, true, ["savedElsewhere"]]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("an online result is paid on the newest save", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await inLevel(page);
+  await winLevel(b, "park", 5);
+  await page.waitForFunction(() => window.__bb.save.info.stale);
+  await page.evaluate(async () => { (await import("./src/client/flow.js")).applyOnlineResult({ gain: { name: "park", n: 1, stars: 2, unlocked: 2 }, lines: [{ reason: "onlineLevel", amount: 7 }] }); });
+  const s = await storedSave(page);
+  expect([s.progress.worlds.park.stars["5"] > 0, s.progress.worlds.park.stars["1"], s.progress.coins >= 7], "B's win and the online result, both stored").toEqual([true, 2, true]);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("restore, import and reset act on the newest save: the undo copy is not stale memory", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const [b] = await secondWindow(page);
+  await blockStorageEvents(page);
+  const copyStars = async (key, n) => JSON.parse(await rawKey(page, key)).save.progress.worlds.park.stars[n] ?? 0;
+  await winLevel(b, "park", 5);
+  await page.evaluate(async () => { await window.__bb.resetProgress(); });
+  expect(await copyStars("bebebe-save-before-reset", "5"), "the reset snapshot holds B's win").toBeGreaterThan(0);
+  await winLevel(b, "park", 6);                                             // A's events are blocked: B does not hear of the reset either, and wins on its own game
+  await page.evaluate(async () => { (await import("./src/client/save.js")).importSave({ version: 1, progress: { coins: 99 }, lang: "en" }); });
+  expect(await copyStars("bebebe-save-before-import", "6"), "the import snapshot holds B's newer win").toBeGreaterThan(0);
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a hostile rev (huge, negative, fractional, a string) is no rev: the counter and an erase still work", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const soft = softly();
+  for (const rev of ["1e308", String(2 ** 53), "-1", '"5"', "5.5"]) {
+    await putStorage(page, { "bebebe-save": `{"version":1,"rev":${rev},"progress":{"coins":3},"lang":"en"}`, "bebebe-save-erased": `{"rev":${rev}}` });
+    await reloadGame(page);
+    const r = JSON.parse(await writeOne(page)).rev;
+    soft([Number.isSafeInteger(r) && r >= 1 && r < 10, await rawKey(page, "bebebe-save-erased")], `rev ${rev}: the writes count from a safe number, the marker is cleared`).toEqual([true, null]);
+  }
+  soft.done();
+  const [b] = await secondWindow(page);                                      // a huge rev from the other window: an unnumbered save, adopted; this counter goes on
+  const rev0 = await storedRev(page);
+  await setItem(b, "bebebe-save", { ...(await storedSave(page)), rev: 1e308, names: { p1: "Zoe", p2: "", big: "", bots: [] } });
+  await page.waitForFunction(() => window.__bb.names.p1 === "Zoe");
+  await writeOne(page);
+  expect(await storedRev(page), "A's counter is not frozen").toBe(rev0 + 1);
+  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, 1e308);
+  await settle(page);
+  expect(await page.evaluate(() => window.__bb.names.p1), "a huge marker is no order to erase").toBe("Zoe");
+  await b.close();
+  expect(errors).toEqual([]);
+});
+
+test("a write that failed does not raise the counter; a refused adopted text is not the next backup", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await winLevel(page, "park", 1);
+  const rev0 = await storedRev(page);
+  await page.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException("full", "QuotaExceededError"); }; });
+  await writeOne(page);
+  await page.evaluate(() => { Storage.prototype.setItem = window.__set; });
+  await writeOne(page);
+  expect(await storedRev(page), "the failed write left no gap").toBe(rev0 + 1);
+  // another window writes a text the loader refuses: it is not adopted, and the next write's backup is this window's last good text
+  const [b] = await secondWindow(page);
+  const s = await storedSave(page), coins = s.progress.coins;
+  await page.evaluate(`(${faultOnce})()`);
+  await setItem(b, "bebebe-save", { ...s, rev: s.rev + 1, progress: { ...s.progress, coins: 777 } });
+  await settle(page);
+  await writeOne(page);
+  expect([await page.evaluate(() => window.__bb.progress.coins), JSON.parse(await rawKey(page, "bebebe-save-backup")).save.progress.coins], "A keeps its game; the backup is A's last text, not the refused one").toEqual([coins + 1, coins]);
+  await b.close();
+  expect(errors.filter(e => !e.includes("test fault"))).toEqual([]);
+});
+
+test("an erase whose marker cannot be written first still leaves the marker and no save", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await winLevel(page, "park", 1);
+  await winLevel(page, "park", 2);
+  expect(await rawKey(page, "bebebe-save-backup"), "a copy is stored").not.toBeNull();
+  // storage nearly full: the new key needs room that only removing the copy gives
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "bebebe-save-erased" && this.getItem("bebebe-save-backup") !== null) throw new DOMException("full", "QuotaExceededError"); return set.call(this, k, v); };
+  });
+  await eraseAllIn(page);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("bebebe-"))), "only the marker is left").toEqual(["bebebe-save-erased"]);
+  expect(errors).toEqual([]);
+});
+
+test("an import whose undo copy cannot be written leaves the game as it was and saving on", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const r = await page.evaluate(async () => {
+    const b = window.__bb, loop = {};
+    loop.self = loop;
+    b.progress.coins = 12;
+    b.setOnlineName(loop, 1);                                               // the save object builds, JSON.stringify of it throws
+    const { importSave } = await import("./src/client/save.js");
+    const imported = importSave({ version: 1, progress: { coins: 5 }, lang: "en" });
+    b.setOnlineName(1, 1);
+    b.progress.coins += 1; b.save.queue(); b.save.flush();
+    return { imported, coins: JSON.parse(localStorage.getItem("bebebe-save")).progress.coins};
+  });
+  expect(r, "refused, and the next change is written (loading is not stuck on)").toEqual({ imported: false, coins: 13 });
+  expect(errors.filter(e => !e.includes("circular"))).toEqual([]);
 });
