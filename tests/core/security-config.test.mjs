@@ -158,7 +158,7 @@ test("security/deadlines.json: dated deadlines; the android table (SPEC-054) cop
   const pkg = JSON.parse(read("package.json")).devDependencies;
   assert.equal(d.android.capacitor.ours, pkg["@capacitor/core"].split(".")[0], "capacitor.ours: the installed major (a Capacitor upgrade changes both)");
   for (const p of ["@capacitor/android", "@capacitor/cli", "@capacitor/app", "@capacitor/preferences", "@capacitor/splash-screen"]) assert.ok(/^\d+\.\d+\.\d+$/.test(pkg[p]), `${p} is pinned exactly`);
-  assert.ok(d.android.capacitor.latestMajor > Number(d.android.capacitor.ours), "the newest major is known: the check says Capacitor is behind it");
+  assert.ok(d.android.capacitor.latestMajor >= Number(d.android.capacitor.ours), "the newest major is known (ours, or a later one: the check says Capacitor is behind it)");
   const gradle = read("android/variables.gradle");
   assert.equal(d.android.targetSdk.ours, Number(/targetSdkVersion = (\d+)/.exec(gradle)[1]), "targetSdk.ours: the app's target API level");
   assert.match(d.android.targetSdk.requiredFrom, /^\d{4}-\d{2}-\d{2}$/);

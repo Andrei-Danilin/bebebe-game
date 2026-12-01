@@ -2,14 +2,14 @@
 //   node scripts/app-smoke.js
 // It installs the debug APK, starts the app, attaches to its WebView with Playwright's Android support (a debug build allows WebView debugging: Capacitor turns `webContentsDebuggingEnabled`
 // on by itself for a debuggable app) and runs CHECKS in order, each printing `ok <id>` or `FAIL <id>: <what it checks> — <why>`. Exit 1 on any FAIL; then smoke-out/ holds a screenshot and the logcat
-// (the workflow uploads them). tests/core/app-smoke.test.mjs pins the list of checks. Playwright is loaded inside main(): the core job has no node_modules.
+// (the workflow uploads them). tests/core/app-smoke.test.mjs pins the list of checks. The app id is scripts/app-permissions.js's APP_ID (one place). Playwright is loaded inside main(): the core job has no node_modules.
 /* global window */   // the checks run in the page (page.evaluate / waitForFunction)
 const fs = require("fs");
 const path = require("path");
 const { current: expectedVersionCode } = require("./app-version");
+const { APP_ID } = require("./app-permissions");
 
 const ROOT = path.resolve(__dirname, "..");
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "capacitor.config.json"), "utf8")).appId;
 const APK = path.join(ROOT, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
 const OUT = path.join(ROOT, "smoke-out");
 const LAUNCH_MS = 120_000, READY_MS = 300_000, STEP_MS = 60_000;   // software GL on a CI emulator is slow: generous
@@ -18,29 +18,56 @@ const must = (ok, why) => { if (!ok) throw new Error(why); };
 const modeIs = (page, mode) => page.waitForFunction(m => window.__bb && window.__bb.mode === m, mode, { timeout: STEP_MS });
 // what the Playwright tests do to start a game without the first-launch screens, and a low picture tier for the software renderer
 const quietStart = () => { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; };
+async function startQuietly(page) {
+  await page.addInitScript(quietStart);
+  await page.reload();
+  await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
+}
+// the app started again (after an update or a cleared cache): its WebView is a new page, which the later checks read from ctx
+async function relaunch(ctx) {
+  await ctx.device.shell(`am force-stop ${APP_ID}`);
+  await ctx.device.shell(`am start -n ${APP_ID}/.MainActivity`);
+  ctx.page = await (await ctx.device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS })).page();
+  await startQuietly(ctx.page);
+}
+const SAVED_COINS = 777;   // what `native-save` stores and the checks after an update and a cleared cache look for
+const savedCoins = async page => {
+  await page.waitForFunction(c => window.__bb.progress.coins === c, SAVED_COINS, { timeout: STEP_MS });
+  await page.waitForFunction(async c => JSON.parse((await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-save" })).value ?? "{}").progress?.coins === c, SAVED_COINS, { timeout: STEP_MS });
+};
 
 const CHECKS = [
   { id: "bridge", what: "window.Capacitor.isNativePlatform() is true: the bridge got into the page under our Content Security Policy",
     run: async ({ page }) => must(await page.evaluate(() => window.Capacitor?.isNativePlatform?.() === true), "no native bridge: the app runs as the web build") },
   { id: "ready", fatal: true, what: "the game starts (window.__bbReady) after the first-launch screens are skipped",
-    run: async ({ page }) => {
-      await page.addInitScript(quietStart);
-      await page.reload();
-      await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
-    } },
+    run: ({ page }) => startQuietly(page) },
   { id: "home", what: "the home screen is up (__bb.mode is home)", run: ({ page }) => modeIs(page, "home") },
+  // drawn, not only up: the frame recorder (SPEC-048) logs every frame the loop draws
+  { id: "home-draws", what: "frames are being drawn on the home screen (__bb.frameLog grows)",
+    run: async ({ page }) => {
+      await page.evaluate(() => window.__bb.recordFrames(true));
+      await page.waitForFunction(() => window.__bb.frameLog.length >= 3, null, { timeout: STEP_MS });
+      await page.evaluate(() => window.__bb.recordFrames(false));
+    } },
   { id: "native-save", what: "the save is in Capacitor Preferences (the native backend) and not in localStorage",
     run: async ({ page }) => {
-      await page.evaluate(() => { window.__bb.progress.coins = 777; window.__bb.save.queue(); window.__bb.save.flush(); });
-      await page.waitForFunction(async () => {
-        const { value } = await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-save" });
-        return !!value && JSON.parse(value).progress.coins === 777;
-      }, null, { timeout: STEP_MS });
+      await page.evaluate(c => { window.__bb.progress.coins = c; window.__bb.save.queue(); window.__bb.save.flush(); }, SAVED_COINS);
+      await savedCoins(page);
       must(await page.evaluate(() => localStorage.getItem("bebebe-save") === null), "bebebe-save is in localStorage too: the native backend is not in use");
+    } },
+  // goBack as pinned by tests/native-phone.spec.js: a level card → the map, the map → home
+  { id: "map-back", what: "the hardware Back (adb input keyevent 4) on a level card returns to the map, the next Back to the home screen",
+    run: async ({ device, page }) => {
+      await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.openMap(); b.chooseStop(1); });
+      await modeIs(page, "levelCard");
+      await device.shell("input keyevent 4");
+      await modeIs(page, "map");
+      await device.shell("input keyevent 4");
+      await modeIs(page, "home");
     } },
   { id: "level", what: "Play opens a level (__bb.startGame(1): mode play)",
     run: async ({ page }) => { await page.evaluate(() => window.__bb.startGame(1)); await modeIs(page, "play"); } },
-  // goBack as pinned by tests/native-phone.spec.js: play → pause, pause → play (the level card → map and the home question are pinned there too)
+  // play → pause, pause → play (the home question is pinned by tests/native-phone.spec.js)
   { id: "back", what: "the hardware Back (adb input keyevent 4): from play it pauses, a second Back resumes",
     run: async ({ device, page }) => {
       await device.shell("input keyevent 4");
@@ -48,9 +75,20 @@ const CHECKS = [
       await device.shell("input keyevent 4");
       await modeIs(page, "play");
     } },
+  // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
+  { id: "update", what: "installing the APK over the installed app (an update) and starting it again keeps the save: the coins are still there",
+    run: async ctx => { await ctx.device.installApk(APK); await relaunch(ctx); await savedCoins(ctx.page); } },
+  { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache, pm trim-caches) and starting it again keeps the save: the coins are still there",
+    run: async ctx => {
+      await ctx.device.shell(`am force-stop ${APP_ID}`);
+      await ctx.device.shell(`run-as ${APP_ID} sh -c "rm -rf cache code_cache"`);
+      await ctx.device.shell("pm trim-caches 999G");
+      await relaunch(ctx);
+      await savedCoins(ctx.page);
+    } },
   { id: "version", what: "the installed versionCode (dumpsys package) is package.json's (major * 10000 + minor * 100 + patch)",
     run: async ({ device }) => {
-      const dump = (await device.shell(`dumpsys package ${PKG}`)).toString();
+      const dump = (await device.shell(`dumpsys package ${APP_ID}`)).toString();
       const code = Number(/versionCode=(\d+)/.exec(dump)?.[1]);
       must(code === expectedVersionCode(), `installed versionCode ${code}, package.json says ${expectedVersionCode()}`);
     } }
@@ -87,8 +125,8 @@ async function main() {
   let failed = ["launch"];
   try {
     await device.installApk(APK);
-    await device.shell(`am start -n ${PKG}/.MainActivity`);
-    const webView = await device.webView({ pkg: PKG }, { timeout: LAUNCH_MS });
+    await device.shell(`am start -n ${APP_ID}/.MainActivity`);
+    const webView = await device.webView({ pkg: APP_ID }, { timeout: LAUNCH_MS });
     failed = await runChecks({ device, page: await webView.page() });
   } catch (e) {
     console.log(`FAIL launch: the app did not start or its WebView cannot be debugged — ${String(e.message || e).split("\n")[0]}`);
