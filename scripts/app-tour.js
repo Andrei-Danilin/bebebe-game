@@ -10,7 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl } = require("./site-url");
-const { APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, keepEvidence } = require("./app-smoke");
+const { APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
@@ -241,26 +241,12 @@ const CHECKS = [
 ];
 
 async function main() {
-  const { _android: android } = require("@playwright/test");
-  const [device] = await android.devices();
-  must(device, "FAIL launch: no Android device or emulator is connected");
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
-  fs.writeFileSync(LOG, "# Device tour (SPEC-054 step 7)\n\n```\n");
-  let failed = ["launch"];
-  try {
-    await device.installApk(APK);
-    failed = await runChecks({ device, page: null, shot: name => shot(device, name) }, CHECKS, say);
-  } catch (e) {
-    say(`FAIL launch: the APK did not install or the app did not start — ${String(e.message || e).split("\n")[0]}`);
-  }
-  fs.appendFileSync(LOG, "```\n");
-  await keepEvidence(device, OUT);
-  await device.close();
-  if (failed.length) process.exit(1);
-  console.log("app-tour: all checks passed");
+  fs.writeFileSync(LOG, "# Device tour (SPEC-054 step 7)\n\n");   // every line `say` prints is appended at once: the log is whole even when the run dies
+  await execute({ name: "app-tour", checks: CHECKS, out: OUT, say, always: true, extra: device => ({ shot: name => shot(device, name) }) });
 }
 
-if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch(e => { say(`FAIL tour: ${e.stack || e}`); process.exit(1); });
 
 module.exports = { CHECKS };

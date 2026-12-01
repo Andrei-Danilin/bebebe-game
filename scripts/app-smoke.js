@@ -97,16 +97,16 @@ const CHECKS = [
     } }
 ];
 
-// runs the checks in order; a failed fatal one (the game never started) ends the run → the FAIL lines
-async function runChecks(ctx) {
+// runs the checks in order (`say` prints a line: the tour also keeps it in its log); a failed fatal one (the game never started) ends the run → the FAIL lines
+async function runChecks(ctx, checks = CHECKS, say = console.log) {
   const failed = [];
-  for (const c of CHECKS) {
+  for (const c of checks) {
     try {
       await c.run(ctx);
-      console.log(`ok ${c.id}`);
+      say(`ok ${c.id}`);
     } catch (e) {
       const why = String(e.message || e).split("\n")[0];
-      console.log(`FAIL ${c.id}: ${c.what} — ${why}`);
+      say(`FAIL ${c.id}: ${c.what} — ${why}`);
       failed.push(c.id);
       if (c.fatal) break;
     }
@@ -121,24 +121,28 @@ async function keepEvidence(device, out = OUT) {
   await device.shell("logcat -d").then(b => fs.writeFileSync(path.join(out, "logcat.txt"), b)).catch(e => console.log("no logcat: " + e.message));
 }
 
-async function main() {
+// the run both scripts share: the first device, the APK installed, `setup(ctx)` (the smoke attaches here, the tour in its first check), the checks, the evidence (always for the tour), the exit code
+async function execute({ name, checks, out = OUT, say = console.log, always = false, extra = () => ({}), setup = async () => {} }) {
   const { _android: android } = require("@playwright/test");
   const [device] = await android.devices();
   must(device, "FAIL launch: no Android device or emulator is connected");
   let failed = ["launch"];
   try {
     await device.installApk(APK);
-    await startApp(device);
-    failed = await runChecks({ device, page: await attach(device) });
+    const ctx = { device, page: null, ...extra(device) };
+    await setup(ctx);
+    failed = await runChecks(ctx, checks, say);
   } catch (e) {
-    console.log(`FAIL launch: the app did not start or its WebView cannot be debugged — ${String(e.message || e).split("\n")[0]}`);
+    say(`FAIL launch: the app did not install, start or attach to its WebView — ${String(e.message || e).split("\n")[0]}`);
   }
-  if (failed.length) await keepEvidence(device);
+  if (failed.length || always) await keepEvidence(device, out);
   await device.close();
   if (failed.length) process.exit(1);
-  console.log("app-smoke: all checks passed");
+  console.log(`${name}: all checks passed`);
 }
+
+const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx => { await startApp(ctx.device); ctx.page = await attach(ctx.device); } });
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, keepEvidence };
+module.exports = { CHECKS, APK, STEP_MS, READY_MS, must, modeIs, quietStart, startQuietly, startApp, attach, relaunch, runChecks, execute };

@@ -3,10 +3,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const source = fs.readFileSync(new URL("../../scripts/app-smoke.js", import.meta.url), "utf8");
-const { CHECKS } = require("../../scripts/app-smoke.js");
+const smoke = require("../../scripts/app-smoke.js");
+const { CHECKS } = smoke;
 
 test("AC 5 / 13: the smoke checks, in order — bridge, ready, home (up and drawn), native save, Back from a level card to the map, a level, hardware Back, an update and a cleared cache keep the save, the installed version", () => {
   assert.deepEqual(CHECKS.map(c => c.id), ["bridge", "ready", "home", "home-draws", "native-save", "map-back", "level", "back", "update", "clear-cache", "version"]);
@@ -40,4 +43,17 @@ test("step 7: what the tour touches — one attach / relaunch / FAIL line with t
   assert.match(tourSource, /= require\("\.\/site-url"\);/, "the site's address is read, never written here");
   assert.doesNotMatch(tourSource, /workers\.dev|https?:\/\/(?!localhost)/, "no address of the live site or the servers in the tour");
   assert.equal(tourSource.split("\n").filter(l => /require\("@playwright\/test"\)/.test(l) && !/^\s/.test(l)).length, 0, "no top-level require of Playwright: the core job has no node_modules");
+});
+
+test("requiring app-smoke.js or app-tour.js starts nothing (the tour once ran the smoke's main); runChecks runs the checks it is given, say gets every line, a fatal FAIL ends the run", async () => {
+  for (const f of ["app-smoke.js", "app-tour.js"]) {
+    const r = spawnSync(process.execPath, ["-e", `require("./scripts/${f}")`], { cwd: fileURLToPath(new URL("../..", import.meta.url)), encoding: "utf8", timeout: 20000 });
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], `${f}: no output, no exit code, no device looked for`);
+  }
+  const lines = [], seen = [];
+  const mine = [{ id: "a", what: "wa", run: async ctx => { seen.push(ctx.tag); } }, { id: "b", fatal: true, what: "wb", run: async () => { throw new Error("boom\nsecond line"); } }, { id: "c", what: "wc", run: async () => { seen.push("c"); } }];
+  assert.deepEqual(await smoke.runChecks({ tag: "mine" }, mine, l => lines.push(l)), ["b"]);
+  assert.deepEqual([lines, seen], [["ok a", "FAIL b: wb — boom"], ["mine"]]);
+  assert.notDeepEqual(tour.CHECKS.map(c => c.id), CHECKS.map(c => c.id), "the tour's checks are not the smoke's");
+  assert.ok(tour.CHECKS.every(c => !CHECKS.includes(c)), "and share none");
 });
