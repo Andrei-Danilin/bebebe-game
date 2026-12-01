@@ -5,7 +5,7 @@
 // - AC 7e: gamepads by Gamepad.index, players in the order the pads first connected; a pad lost during play pauses; the first
 //   poll after a (re)connect fires no button edges; pads without the standard mapping are not used for buttons.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step, setupHug } = require("./helpers");
+const { openGame, frames, step, setupHug, stubPads } = require("./helpers");
 
 // CSS point of the centre of button `id` of this frame
 const centre = (page, id) => page.evaluate(k => {
@@ -150,14 +150,6 @@ test.describe("on a touch screen", () => {
 });
 
 // ---------- AC 7e: gamepads ----------
-// window.__pads: the stubbed list navigator.getGamepads() returns; pad(index, pressed buttons, mapping)
-async function stubPads(page) {
-  await page.evaluate(() => {
-    window.__pad = (index, down = [], mapping = "standard", id = "pad") => ({ index, id, mapping, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: down.includes(k), value: down.includes(k) ? 1 : 0 })) });
-    window.__pads = [];
-    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads });
-  });
-}
 const kissed = page => page.evaluate(() => window.__bb.littles.slice(0, 2).map(l => l.kissCd > 0));
 
 test("gamepads by index: a pad lost in a 2-player game pauses, comes back in another slot for the same player", { tag: "@fast" }, async ({ page }) => {

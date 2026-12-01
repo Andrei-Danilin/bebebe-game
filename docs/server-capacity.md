@@ -189,3 +189,9 @@ So the bill does not change with the snapshot rate: the requests are the kids' i
 
 - **The `q` field** (the network panel): about 12 bytes of a snapshot, only for a kid who asked.
 - **The input queue** (same work, SPEC-062 AC 7): in the lag lab (10 s at lag 75, a software-GL test browser) every kid's queue held **7.2 steps (120 ms) for good** after a hitch of the client's at the start; with the adaptive queue it holds **2.4** steps and the starved steps are 0 % (0.8 % with jitter 40). That is a delay on every pickup, hug and push the Room judges, not a cost.
+
+## Reconnects after silence count as joins (SPEC-068)
+
+A client closes a socket that has said nothing for `CFG.ONLINE.LIVE_MS` in a level (three ping periods in the lobby) and opens a new one with its token. To the server that is a join from the same address, so it counts
+against `JOINS_PER_IP_MIN` (20 a minute) like any other: the backoff (1, 2, 4 s, lengthened by up to `RECONNECT_JITTER`) and the end of the session after `LIVE_TRIES` silences in a row keep one kid well under it, but several
+kids behind one network that goes quiet at once (a school, a home router) add up, and the busy answer `rateLimited` is one more backoff step for them, not the end.

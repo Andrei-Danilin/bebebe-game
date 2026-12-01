@@ -7,15 +7,16 @@ import { CFG, FULL, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot,
 
 export const slotName = i => "p" + (i + 1);
 
+// a kid's gear as the core's slot and Little One fields (a missing field is none)
+const gearFields = g => ({ glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0, kisses: g.kisses ?? 0, kits: g.kits ?? 0 });
 // the game of a lobby: the five Little One slots in order, a human in each slot a human holds (a dropped one's slot is a bot while he is away),
 // a bot in every other; each kid spends his own gear (kisses, kits, glove charges: fields of his Little One, rules.js invOf — SPEC-013 step 5)
 export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   const slots = lobby.slots.map((s, i) => {
-    const human = !!s && s.awayUntil === null;
-    if (!human) return { slot: slotName(i), kind: "bot", ...(s ? { look: s.look, name: nameOf(s) } : {}) };
+    if (!s) return { slot: slotName(i), kind: "bot" };
+    // SPEC-068 AC 7: a kid who is away at Start is a bot for now but carries his gear (bots never spend it), so he has it when he is back
     const g = s.gear ?? {};
-    return { slot: slotName(i), kind: "player", look: s.look, name: nameOf(s), glove: g.glove === "none" ? null : g.glove ?? null, gloveCharges: g.gloveCharges ?? 0,
-      kisses: g.kisses ?? 0, kits: g.kits ?? 0, upgrades: g.upgrades ?? {} };
+    return { slot: slotName(i), kind: s.awayUntil === null ? "player" : "bot", look: s.look, name: nameOf(s), ...gearFields(g), upgrades: g.upgrades ?? {} };
   });
   // SPEC-051: a boss level's coin rain is half on a replay: the host's map says whether he has won this level before (the pinned play's map, else the lobby's)
   const replay = !!(((map ?? lobby.play?.map ?? lobby.map)?.[lobby.world]?.won ?? 0) & (1 << (lobby.n - 1)));
@@ -27,7 +28,7 @@ const nameOf = s => (s.name ? `${s.name.adj}.${s.name.animal}` : null);   // the
 
 // a slot changes hands in a running game; `gear` (a join, or the first setGear of a kid who has none yet) puts his kisses, kits and glove into his Little One — a look or name
 // change never touches his stock
-const putGear = (l, g) => { l.glove = g.glove === "none" ? null : g.glove ?? null; l.gloveCharges = g.gloveCharges ?? 0; l.kisses = g.kisses ?? 0; l.kits = g.kits ?? 0; };
+const putGear = (l, g) => Object.assign(l, gearFields(g));
 export const humanJoined = (game, i, s, { gear = false } = {}) => withGame(game, () => {
   const changed = setSlotKind(game, i, "player", { look: s.look, name: nameOf(s), upgrades: s.gear?.upgrades });
   if (gear) putGear(game.littles[i], s.gear ?? {});

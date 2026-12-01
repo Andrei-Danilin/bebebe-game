@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ## [Unreleased]
 
+### Fixed
+
+- Online: a lost gamepad, an error card, a missed round or a dropped phone can no longer leave a kid stuck, and a short drop at the start keeps his kisses (SPEC-068).
+
 ### Added
 
 - Automatic security checks: every push looks for leaked secrets and known vulnerabilities in the libraries, and every Monday a deeper scan (libraries, code patterns, the whole history, versions that are falling behind) opens a GitHub issue for anything it finds; a monthly update pass and a quarterly review of the whole code are written down (SPEC-053).

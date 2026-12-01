@@ -24,7 +24,7 @@ import { applyOnlineResult, closeOnlineLevel, openOnlineLevel, setLastReward, se
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook } from "../outfits.js";
 import { mode, ui } from "../state.js";
-import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing } from "./net.js";
+import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSilence } from "./net.js";
 import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, resetStep, slotNameText } from "./lobby.js";
@@ -88,11 +88,16 @@ export function backToRoom() {
   closeOnlineLevel();
 }
 // every frame (main.js): the lobby screen turns into the level when the Room says "play", and back when the level is over for another reason than a result
-export function onlineTick() {
+export function onlineTick(dt) {
+  watchSilence(dt, play.active);   // SPEC-068 AC 6
   nextOffer();
   if (!net.state && !play.active) return;
   const phase = net.state ? net.state.phase : "lobby";
-  if (net.awaitLobby) { if (phase !== "play") net.awaitLobby = false; else return; }
+  // SPEC-068 AC 5: the old "play" is the round the result ended; another round running is a level to join
+  if (net.awaitLobby) {
+    if (phase === "play" && net.state.round === net.awaitLobby) return;
+    net.awaitLobby = 0;
+  }
   if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
   else if (play.active && (net.error || net.removed || net.status === "idle")) endOnlinePlay();
   // SPEC-050 AC 5: the Room tells the lobby and sends the result right after: the level stays on screen for the result (it ends the level itself); only a result that never comes ends it here
@@ -136,6 +141,7 @@ function openedNote(m) {
 }
 const showResult = m => {
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
+  ui.onlineDone ||= backToRoom;               // SPEC-068 AC 4: a result with no level on this screen has its way back too
   ui.onlineNote = openedNote(m);
   setLastReward(m.reward ?? null);
   ui.onlineResult = true;
@@ -151,7 +157,7 @@ function onResult(m) {
   applied.add(key);
   if (play.active && !m.late) {
     stopPlay();
-    net.awaitLobby = true;
+    net.awaitLobby = net.state?.round ?? 0;
     applyOnlineResult(m);
     showResult(m);
     return;

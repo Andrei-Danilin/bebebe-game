@@ -301,6 +301,14 @@ async function mockHealth(page, compat = COMPAT_VERSION, host = /127\.0\.0\.1:59
   const core = fs.readFileSync(path.join(ROOT, "src", "core", "build.js"), "utf8").match(/CORE_BUILD = "([0-9a-f]{10})"/)[1];
   await page.route(host, route => route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ ok: true, protocol: 1, core, ...(compat === null ? {} : { compat }), sha: null }) }));
 }
+// SPEC-068: the client closes a Room that is silent (CFG.ONLINE.LIVE_MS in a level, LIVE_PINGS ping periods in the lobby) and a mock Room sends no snapshots. Every mock-room page lifts both limits the moment
+// window.__bb exists (an init script: `__bb` is assigned twice, both go through the setter), so no test depends on a mock's silence — a test about silence opens its page with `live: true` instead
+async function liftSilenceLimits(page) {
+  await page.addInitScript(() => {
+    let bb;
+    Object.defineProperty(window, "__bb", { configurable: true, get: () => bb, set: v => { bb = v; v.CFG.ONLINE.LIVE_MS = 1e9; v.CFG.ONLINE.LIVE_PINGS = 1e9; } });
+  });
+}
 // SPEC-051: level `level` (20: a boss) of `world` running with `players` players, Dad one hug from the kind walk on an open spot with the kid right behind him; `replay`: the level was won before
 async function startBoss(page, { world = "park", players = 1, replay = false, level = 20 } = {}) {
   await page.evaluate(([world, players, replay, level]) => {
@@ -322,4 +330,13 @@ async function startBoss(page, { world = "park", players = 1, replay = false, le
 }
 // SPEC-066: a JSON text of n nested arrays (a value as deep as the hostile saves make it)
 const deep = n => "[".repeat(n) + "]".repeat(n);
-module.exports = { COMPAT_VERSION, mockHealth, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+// SPEC-068: the stubbed gamepad list navigator.getGamepads() returns (window.__pads); window.__pad(index, pressed buttons, mapping, id) makes one pad
+async function stubPads(page) {
+  await page.evaluate(() => {
+    window.__pad = (index, down = [], mapping = "standard", id = "pad") => ({ index, id, mapping, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: down.includes(k), value: down.includes(k) ? 1 : 0 })) });
+    window.__pads = [];
+    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads });
+  });
+}
+
+module.exports = { stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

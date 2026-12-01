@@ -156,7 +156,7 @@ export function pollPads() {
 // a pad gone during play: pause if a player lost his controller (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
   if (mode !== "play") return;
-  if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) setMode("pause");
+  if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068 AC 1: an online level asks "Leave the room?" instead
 }
 function onPadButton(b, pad = 0) {
   if (nameInput || artHolding()) return;   // SPEC-048 AC 3: nothing while a screen change waits for its pictures

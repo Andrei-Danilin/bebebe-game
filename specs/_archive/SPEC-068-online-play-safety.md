@@ -1,6 +1,6 @@
 # SPEC-068 — Online play cannot be broken from the kid's side: pad loss, error card, a missed round, a dropped kid's gear
 
-Status: ready
+Status: done (merged by "Merge SPEC-068", see git log)
 Complexity: M
 Branch: SPEC-068-online-play-safety
 Decided by:
