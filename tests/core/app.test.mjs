@@ -60,3 +60,13 @@ test("AC 3: the pinned origin — server.androidScheme is https and server.hostn
   assert.ok(CFG.ONLINE.ORIGINS.includes("https://localhost"), "the online server accepts the app's origin (src/core/deploy.js ORIGINS; SPEC-054 AC 10)");
 });
 
+
+// SPEC-054 step 3 (read in Capacitor's Android sources): on WebViews without addDocumentStartJavaScript the bridge is an inline <script> that WebViewLocalServer inserts right after the FIRST literal
+// `<head>` of index.html. The page's Content Security Policy is a <meta> tag, which only governs what comes after it: the injected script runs before it. Were `<head>` ever not the plain tag, or the policy
+// moved above it, the fallback would insert after the policy and be blocked: the app would silently run as the web build (no native saves, no Back).
+test("index.html: the literal `<head>` comes before the Content Security Policy meta (Capacitor's fallback injection lands after it, before the policy)", () => {
+  const html = read("index.html"), head = html.indexOf("<head>"), csp = html.indexOf('http-equiv="Content-Security-Policy"');
+  assert.ok(head >= 0, "a literal <head> tag (Capacitor inserts its bridge after it)");
+  assert.ok(csp > head, "the policy meta is inside the head, after <head>");
+  assert.doesNotMatch(html.slice(0, head), /<script/i, "no script before <head>");
+});
