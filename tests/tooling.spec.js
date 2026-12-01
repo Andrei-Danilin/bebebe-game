@@ -209,7 +209,7 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
   expect(y, "pushes to master only: no tag trigger, so a tag alone deploys nothing").toMatch(/\non:\n {2}push:\n {4}branches: \[master\]\n {2}workflow_dispatch:\n/);
   expect(y).not.toMatch(/^\s+tags:/m);
   expect(y, "the dispatch has the ref input (rollback by tag), the server input (auto / skip / force) and the boolean farewell input, off by default").toMatch(/workflow_dispatch:\n {4}inputs:\n {6}ref:[\s\S]*?default: "master"\n {6}server:[\s\S]*?type: choice\n {8}options: \[auto, skip, force\]\n {8}required: false\n {8}default: auto\n {6}farewell:\n[\s\S]*?type: boolean\n {8}required: false\n {8}default: false\n/);
-  expect(Object.keys(jobs)).toEqual(["resolve", "test", "build", "staging", "production", "deploy-site", "live-smoke", "farewell"]);
+  expect(Object.keys(jobs)).toEqual(["resolve", "test", "build", "staging", "production", "deploy-site", "live-smoke", "deploy-farewell", "farewell"]);
   expect(jobs.test.needs, "the tests run on the resolved commit via tests.yml").toEqual(["resolve"]);
   expect(jobs.test.text).toMatch(/uses: \.\/\.github\/workflows\/tests\.yml\n {4}with:\n {6}ref: \$\{\{ needs\.resolve\.outputs\.sha \}\}/);
   expect(jobs.build.needs).toEqual(["resolve"]);
@@ -247,9 +247,25 @@ test("SPEC-014 AC 2: release.yml replaces pages.yml — one train: resolve → t
   expect(jobs["live-smoke"].needs).toEqual(["resolve", "deploy-site"]);
   expect(jobs["live-smoke"].text).toMatch(/run: node scripts\/live-smoke\.js --expect "\$\{\{ needs\.resolve\.outputs\.sha \}\}"/);
   // the token and the account id come from the secrets, as the environment of wrangler steps only; no literal anywhere
-  expect((y.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, "staging, production, two site attempts").toBe(4);
+  expect((y.match(/secrets\.CLOUDFLARE_API_TOKEN/g) || []).length, "staging, production, two site attempts, two farewell attempts").toBe(6);
   expect(y).not.toMatch(/CLOUDFLARE_API_TOKEN: [^$\s]/);
-  for (const f of ["online/wrangler.toml", "wrangler.site.toml", ".github/workflows/release.yml", ".github/workflows/tests.yml"]) expect(read(f), `${f}: no token or account id written in`).not.toMatch(/\b[0-9a-f]{32}\b|cfut_|cfat_|api[_-]?token\s*=/i);
+  for (const f of ["online/wrangler.toml", "wrangler.site.toml", "wrangler.farewell.toml", ".github/workflows/release.yml", ".github/workflows/tests.yml"]) expect(read(f), `${f}: no token or account id written in`).not.toMatch(/\b[0-9a-f]{32}\b|cfut_|cfat_|api[_-]?token\s*=/i);
+});
+
+// SPEC-073 AC 4: the game is on its own domain (Worker `atrapar`, deploy-site); the old Worker `play` gets the farewell build, and only after the new site is live and smoked
+test("SPEC-073 AC 4: build also makes the farewell site; deploy-farewell runs only after live-smoke is green, deploys wrangler.farewell.toml (two attempts) and checks the old address from deploy.js", { tag: "@fast" }, () => {
+  const y = read(".github/workflows/release.yml"), jobs = jobsOf(y), f = jobs["deploy-farewell"];
+  expect(jobs.build.text, "the farewell site is built once, stamped with the sha, uploaded as the artifact `farewell`").toMatch(/run: npm run site -- --farewell --out _farewell --stamp "\$\{\{ needs\.resolve\.outputs\.sha \}\}"[\s\S]*?name: farewell\n\s+path: _farewell/);
+  expect(f.needs, "after the live smoke: the old address never sends kids to a site that is not live yet").toEqual(["resolve", "live-smoke"]);
+  expect(f.if, "a skip or a red up the chain never deploys it").toBe("${{ !cancelled() && needs.live-smoke.result == 'success' }}");
+  expect(f.text).toMatch(/name: farewell\n\s+path: _farewell/);
+  expect((f.text.match(/run: online\/node_modules\/\.bin\/wrangler deploy -c wrangler\.farewell\.toml/g) || []).length, "two deploy attempts, neither fails the job by itself").toBe(2);
+  expect(f.text, "the live check reads the old address from deploy.js (site-url.js --old), never a literal").toMatch(/OLD_URL=\$\(node scripts\/site-url\.js --old\)[\s\S]*?version\.txt\?v=\$\{SHA\}-\$i[\s\S]*?\[ "\$live" = "\$SHA" \]/);
+  expect(f.text, "no old host written in the job").not.toMatch(/workers\.dev/);
+  expect(jobs["deploy-site"].text, "the site Worker deploy is untouched: wrangler.site.toml only").not.toMatch(/farewell/);
+  expect(jobs["live-smoke"].needs, "live-smoke does not wait for the farewell").toEqual(["resolve", "deploy-site"]);
+  expect(f.text).toMatch(/CLOUDFLARE_API_TOKEN: \$\{\{ secrets\.CLOUDFLARE_API_TOKEN \}\}\n\s+CLOUDFLARE_ACCOUNT_ID: \$\{\{ secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/);
+  expect(jobs.farewell.text, "the by-hand Pages job stays").toMatch(/run: npm run site -- --farewell --stamp[\s\S]*?deploy-pages/);
 });
 
 test("SPEC-014 AC 2 / 14: the per-push GitHub Pages deploy is gone; the farewell job runs only on a manual run with farewell=true and builds the farewell site", { tag: "@fast" }, () => {
@@ -263,7 +279,7 @@ test("SPEC-014 AC 2 / 14: the per-push GitHub Pages deploy is gone; the farewell
   // a farewell run skips the train (the tests and the build), so nothing else follows from it
   expect(jobs.test.if).toBe("${{ !inputs.farewell && needs.resolve.outputs.tested != 'true' }}");   // SPEC-058: also skipped when the merged tree was tested on the branch
   expect(jobs.build.if).toBe("${{ !inputs.farewell }}");
-  for (const j of ["resolve", "staging", "production", "deploy-site", "live-smoke"]) expect(jobs[j].text, `${j} does not read the farewell input itself`).not.toMatch(/inputs\.farewell/);
+  for (const j of ["resolve", "staging", "production", "deploy-site", "live-smoke", "deploy-farewell"]) expect(jobs[j].text, `${j} does not read the farewell input itself`).not.toMatch(/inputs\.farewell/);
   // no workflow still names pages.yml (the tests-only comments say release.yml)
   for (const f of WORKFLOWS) expect(read(".github/workflows/" + f), f).not.toMatch(/pages\.yml/);
   for (const f of ["scripts/site.js", "docs/release.md"]) expect(read(f), `${f} names release.yml`).not.toMatch(/pages\.yml/);

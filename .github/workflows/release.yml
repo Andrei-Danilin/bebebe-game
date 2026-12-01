@@ -1,7 +1,8 @@
 # SPEC-014 AC 2: the release train (it replaced the Pages workflow). Every push to `master` is tested and then deployed in one train:
 #   resolve the commit once → tests (tests.yml) → build the site → [online server: staging → smoke → production → smoke, when production does not run this commit's server code:
 #   scripts/release-scope.js asks GET /health of production — its core, its protocol and the commit it was deployed from — and compares with the files of the server: online/**, src/core/**,
-#   src/i18n.js] → the site Worker `play` → live check (version.txt = the sha) → Playwright smoke on the live URL.
+#   src/i18n.js] → the site Worker `atrapar` (custom domain atrapar.bebebegames.com) → live check (version.txt = the sha) → Playwright smoke on the live URL → the farewell Worker `play`
+#   (SPEC-073: the old workers.dev address serves only the farewell build, which hands the saves over to the new address; deployed last, so the old address never sends a kid to a site that is not live yet).
 # The site never goes live before the prod server it needs: `deploy-site` runs only when staging and production succeeded or were skipped, and its first step fails unless production's
 # /health.core is this commit's CORE_BUILD (`release-scope.js --guard`); the server jobs wait for the build too, so a red build never pushes the server.
 # A tag alone deploys nothing (the workflow has no tag trigger): tags `v*` mark releases and are what a rollback redeploys.
@@ -21,8 +22,10 @@
 # given as the environment of the wrangler steps only. Nothing secret is in the repo. IP_SALT (the server's secret) is put per environment by hand
 # (`wrangler secret put IP_SALT --env <name>`, online/wrangler.toml) and survives every deploy. Every server deploy gives the Worker `--var SERVER_SHA:<commit>`: GET /health says it.
 #
+# SPEC-073: the site is a custom domain: wrangler.site.toml has `routes` with `custom_domain = true` (wrangler creates the DNS record and certificate on the first deploy; the token needs Zone Read,
+# Workers Routes Edit and DNS Edit for the zone bebebegames.com — docs/release.md). `build` also makes the farewell site (artifact `farewell`), `deploy-farewell` deploys it with wrangler.farewell.toml.
 # AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
-# the `farewell` job (the train above is skipped). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
+# the `farewell` job (the train above is skipped; its page points straight to the new address). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
 name: Release
 
 on:
@@ -134,6 +137,15 @@ jobs:
           path: _site
           retention-days: 7
           overwrite: true
+      # SPEC-073: the farewell build (scripts/farewell.js: the "game has moved" page that carries the saves to the new address) for the old Worker, in its own folder
+      - name: Build the farewell site (npm run site -- --farewell → _farewell/, version.txt = the commit sha)
+        run: npm run site -- --farewell --out _farewell --stamp "${{ needs.resolve.outputs.sha }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: farewell
+          path: _farewell
+          retention-days: 7
+          overwrite: true
 
   # SPEC-014 AC 2: the server, staging first. The online Node tests are the `online` job of the `test` job above (npm run test:online: protocol, limits,
   # the real Worker under wrangler dev --local), so staging waits for them. Smoke = /health + one short room played by scripts/fake-clients.js.
@@ -186,7 +198,7 @@ jobs:
       - name: Smoke the production server (/health says this commit and core; one short room)
         run: node scripts/online-smoke.js --env prod --sha "${{ needs.resolve.outputs.sha }}"
 
-  # SPEC-014 AC 10: the site Worker `play` (wrangler.site.toml: assets only, no script — every request is a free static request) with the _site/ of `build`.
+  # SPEC-014 AC 10, SPEC-073: the site Worker `atrapar` on atrapar.bebebegames.com (wrangler.site.toml: assets only, no script — every request is a free static request) with the _site/ of `build`.
   # Runs when the tests and the build are green and the server jobs succeeded or were skipped (not changed): never after a failed or cancelled one.
   deploy-site:
     needs: [resolve, test, build, staging, production]
@@ -212,7 +224,7 @@ jobs:
       - run: npm ci --prefix online
       # wrangler's deploy failed now and then elsewhere with green tests: two attempts; neither fails the job by itself — the live check below does
       - id: deployment
-        name: Deploy the site Worker (play), attempt 1
+        name: Deploy the site Worker (atrapar), attempt 1
         continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -222,7 +234,7 @@ jobs:
         if: steps.deployment.outcome == 'failure'
         run: sleep 30
       - id: deployment-retry
-        name: Deploy the site Worker (play), attempt 2
+        name: Deploy the site Worker (atrapar), attempt 2
         if: steps.deployment.outcome == 'failure'
         continue-on-error: true
         env:
@@ -273,6 +285,60 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Smoke the live site
         run: node scripts/live-smoke.js --expect "${{ needs.resolve.outputs.sha }}"
+
+  # SPEC-073: the old Worker `play` (wrangler.farewell.toml, the old workers.dev address) serves only the farewell build — only after the new site is live and its smoke is green, so the old address
+  # never sends a kid to a site that is not live yet. The same two attempts and the same live check as the site (version.txt = the sha), on the old address from src/core/deploy.js (site-url.js --old).
+  deploy-farewell:
+    needs: [resolve, live-smoke]
+    if: ${{ !cancelled() && needs.live-smoke.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: online/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: farewell
+          path: _farewell
+      - run: npm ci --prefix online
+      - id: deployment
+        name: Deploy the farewell Worker (play), attempt 1
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: online/node_modules/.bin/wrangler deploy -c wrangler.farewell.toml
+      - name: Wait before the second attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment-retry
+        name: Deploy the farewell Worker (play), attempt 2
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: online/node_modules/.bin/wrangler deploy -c wrangler.farewell.toml
+      # the old address serves this commit's farewell build: its version.txt is this sha (the address is OLD_SITE_ORIGIN of src/core/deploy.js)
+      - name: Check the old address serves this commit's farewell build
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          OLD_URL=$(node scripts/site-url.js --old)
+          test -n "$OLD_URL" || { echo "no old site address"; exit 1; }
+          test -n "$SHA" || { echo "no commit sha from the resolve job"; exit 1; }
+          for i in $(seq 1 30); do
+            live=$(curl -fsSL -H "Cache-Control: no-cache" "${OLD_URL}version.txt?v=${SHA}-$i" || true)
+            if [ "$live" = "$SHA" ]; then echo "the old address serves ${SHA} (attempt $i)"; exit 0; fi
+            echo "attempt $i: the old address's version.txt is '${live}', not ${SHA} yet"; sleep 10
+          done
+          echo "the old address does not serve ${SHA} after 5 min (deploy attempts: ${{ steps.deployment.outcome }}, ${{ steps.deployment-retry.outcome }})"; exit 1
 
   # SPEC-014 AC 14: by hand only (`-f farewell=true`): the farewell build is the last thing GitHub Pages serves (the old address hands the saves over to the new
   # site). The train above is skipped for such a run. Removed, with the Pages origin of CFG.ONLINE.ORIGINS, after FAREWELL_DAYS.
