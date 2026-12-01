@@ -1,6 +1,6 @@
 # SPEC-067 — Lag compensation works in the real step; the kind walk stops the clock for everything
 
-Status: ready
+Status: done (merged by "Merge SPEC-067, SPEC-069, SPEC-070", see git log)
 Complexity: S
 Branch: SPEC-067-lag-comp-real-step
 Decided by:
