@@ -340,7 +340,7 @@ One line each: what, where it came from. The spec author turns a line into a spe
 - ~~(SPEC-012 review) `buyGloves` (`src/client/shop.js`) does not re-dress the menu kid after a first purchase or refill of the worn glove (as on master); call `redress()` there.~~ — done in SPEC-049.
 - (SPEC-025 phase 2, architect review) Async save backend for a store wrapper: timeouts on the probe and the reads of `loadSave`, and a `setBackend()` that `main.js` calls before `loadSave` instead of the `window.__bbSaveBackend` test hook.
 - (SPEC-025 phase 2, architect review) Move the `holdProgress` / known-field knowledge out of `src/client/save.js` into `src/core/progress-rules.js`: one schema source, testable in Node.
-- ~~(SPEC-025 phase 2) Two tabs of the new build: the last writer wins for the whole `bebebe-save` — listen to `storage` events and merge or reload.~~ — moved to SPEC-071 (SPEC-057 pre-release review, HIGH H8).
+- ~~(SPEC-025 phase 2) Two tabs of the new build: the last writer wins for the whole `bebebe-save` — listen to `storage` events and merge or reload.~~ — done in SPEC-071 (SPEC-057 pre-release review, HIGH H8).
 - (SPEC-025 phase 2) A held field (a newer version's shape of a known field, e.g. `inv`) silently drops this build's changes to it — note it in the rollback runbook (phase 3, AC 13).
 - (SPEC-025 phase 2) `CFG.GATE_*` and `CFG.RESET_CONFIRM_DELAY` are UI numbers in the core `CFG` — move them to `LOOK` at a config tidy-up.
 - (SPEC-025 phase 2) AC 6d, the factual "Privacy" section of the grown-ups page (`privacyTitle`, `privacyText`): skipped until Andrei decides D-13; else the release spec.
