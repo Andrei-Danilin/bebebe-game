@@ -24,7 +24,7 @@ picked indices belong is a refused message and appears in no log). The save, the
 | **Room** Durable Object (one per room code), storage | The lobby: the code, who owns the room, per kid: picked name (two numbers), outfit, gear counts, entitlement claim, join order and join time, the **SHA-256 of his random session token** (never the token), a "waiting for him" time after a drop; the owner's compact map, the chosen level, the lock flag, the share of the level's coins for friends, a counter, up to 200 hashes of kids the owner removed, the hash of the creator's one-time key | until the room closes: 2 minutes after the last kid left, 15 minutes after the last action in the lobby; storage and alarm are then deleted (`closeRoom`), and the code is free again |
 | Room, storage | **Held results**: a level's coins, hugs and stars for a kid who was away when it ended, keyed by the hash of his token (SPEC-046 AC 6) | until he comes back with his token (then it is sent and deleted), or his slot is freed (he leaves, his 60 s run out, he is removed), or the room closes |
 | Room, memory only | The level being played (the core game, the kids' queued inputs), the sockets | until the level ends; a restart of the Room ends it. Nothing of a level is stored |
-| **Limiter** Durable Object (one per salted daily hash of an IP), memory only | Two counters (rooms made, joins tried in the last minute) | a minute; nothing is written to storage, an evicted object starts at zero. The IP is never stored: the object is *named* by `SHA-256(IP_SALT \| UTC day \| IP)`, so the same address gets a new name every day |
+| **Limiter** Durable Object (one per salted daily hash of an IP network: an IPv6 address by its /64) | Two counters in memory (rooms made, joins tried in the last minute); **SPEC-072: a lease per room the address has in play, in storage** — a salted daily hash of the address (the object's name), the hash of the room's name (its Durable Object id) and an expiry; nothing else | the counters a minute, an evicted object starts them at zero. A lease is deleted when its room closes or fails to be created, and expires on its own `LEASE_S` (30 min) after the last renewal. The IP is never stored: the object is *named* by `SHA-256(IP_SALT \| UTC day \| network)`, so the same address gets a new name every day |
 | **Stats** Durable Object, storage | Counts only: how many kids each live room has (the room is known by the hash that is its Durable Object id, not by its code), and today's (UTC) number of rooms created, slow steps, protocol errors, refused joins | the room's entry goes when it closes; the day's counts when the day changes. Read by `GET /metrics` (staging: open; production: only with a secret header) |
 | Logs | Event names and numbers (`room_created`, `player_joined` with a slot number, `level_end` with counts, `rate_limited_joins`, …) | **Production: Workers Logs are off.** Staging: on, without per-request invocation logs (the request address contains the room code). `wrangler tail` shows the same lines |
 
@@ -53,9 +53,10 @@ a token, the owner key, a picked-name word, a typed name or the client address i
 
 | Data | Kept for |
 |---|---|
-| A room's lobby | until the room closes (≤ 2 min empty, ≤ 15 min idle), then deleted |
+| A room's lobby | until the room closes (≤ 2 min empty, ≤ 15 min idle), then deleted. **SPEC-072: with it the Room keeps the creator's salted address hash** (the same daily hash that names his Limiter, nothing more) so it can renew and release its lease; it goes with the room. A level nobody plays (no change of any kid's input for 2 min) ends without a result; nothing is kept of it |
 | A held result | until the kid returns or his slot is freed or the room closes |
 | Limiter counters | one minute, memory only |
+| Limiter leases (SPEC-072) | until the room closes, at most 30 min after its last renewal; salted address hash + room-name hash + expiry |
 | Stats counts | today (UTC), plus a count of live rooms |
 | Logs | none in production; staging: Cloudflare's Workers Logs retention for event names and numbers only |
 | Backups | none |
