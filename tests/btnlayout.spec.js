@@ -31,7 +31,7 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
   });
 
   test("an item that takes the rest gets what the others leave", async ({ page }) => {
-    const { r, gap } = await lay(page, 0, 700, [{ text: "◀ Leave", pref: 160 }, { text: "Start", pref: 200, rest: true }], { size: 20, align: "left" });
+    const { r, gap } = await lay(page, 0, 700, [{ text: "◀ Leave", pref: 160 }, { text: "Start", pref: 200, rest: true }], { size: 20 });
     expect(r.rows[0][0].w).toBe(160);
     expect(r.rows[0][1].w).toBeCloseTo(700 - 160 - gap, 5);
   });
@@ -64,6 +64,16 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
     for (const p of squeezed.r.rows.flat()) { expect(p.x).toBeGreaterThanOrEqual(-0.01); expect(p.x + p.w).toBeLessThanOrEqual(40.01); }
   });
 
+  test("an item with no text is a spacer (no padding, only its min / pref / rest); a toggle's other label (alt) sets the width; an icon-only button forgets both alt and two", async ({ page }) => {
+    const spacer = await lay(page, 0, 500, [{ text: "Leave", pref: 100 }, { rest: true }, { text: "Start", pref: 100 }], { size: 20 });
+    expect(spacer.r.rows[0].map(p => p.w), "the spacer takes what is left").toEqual([100, 500 - 200 - 2 * spacer.gap, 100]);
+    const alt = await lay(page, 0, 800, [{ text: "Lock", alt: "Unlock the room" }], { size: 20 });
+    expect(alt.r.rows[0][0].w, "as wide as the longer label").toBeCloseTo("Unlock the room".length * 20 * 0.6 + 2 * alt.pad, 5);
+    const iconOnly = await lay(page, 0, 70, [{ text: "🔓 Unlock the room", alt: "🔒 Lock the room", icon: "🔓", two: true }], { size: 20 });
+    expect(iconOnly.r.rows[0][0]).toMatchObject({ iconOnly: true, text: "🔓", lines: null });
+    expect(iconOnly.r.rows[0][0].w, "as wide as the icon needs, not the long alt").toBeLessThanOrEqual(70.01);
+  });
+
   test("never outside the box, never overlapping, one gap: 400 random rows", async ({ page }) => {
     const bad = await page.evaluate(() => {
       const b = window.__bb, pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1), gap = b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1);
@@ -73,7 +83,7 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
       const words = ["OK", "Map", "Play", "Character", "Next level 12", "Back to the room", "Choose a level", "Sí", "Jogar de novo", "Продолжить игру"], out = [];
       for (let t = 0; t < 400; t++) {
         const n = 1 + Math.floor(rnd() * 5), x = Math.floor(rnd() * 100), w = 60 + Math.floor(rnd() * 700);
-        const items = Array.from({ length: n }, () => { const text = words[Math.floor(rnd() * words.length)]; return { text, pref: rnd() < 0.5 ? 40 + Math.floor(rnd() * 200) : undefined, rest: rnd() < 0.15, icon: rnd() < 0.5 ? text[0] : undefined }; });
+        const items = Array.from({ length: n }, () => { const text = words[Math.floor(rnd() * words.length)]; return { text, pref: rnd() < 0.5 ? 40 + Math.floor(rnd() * 200) : undefined, rest: rnd() < 0.15, icon: rnd() < 0.5 ? text[0] : undefined, alt: rnd() < 0.2 ? words[Math.floor(rnd() * words.length)] : undefined, two: rnd() < 0.2 }; });
         const r = b.layoutRow(x, w, items, { size: 24, min: 12, measure });
         const tag = `#${t} n=${n} w=${w}`;
         if (r.rows.flat().length !== n) out.push(`${tag}: ${r.rows.flat().length} buttons`);

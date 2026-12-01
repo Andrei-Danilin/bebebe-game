@@ -1,118 +1,102 @@
-// SPEC-064 (Andrei, 2026-11-30: "reuse one function for all such buttons"): the ONE place that answers how wide a button must be, how a row of buttons fits a box and how a label fits a button.
-// A screen says WHAT goes in a row (the labels, the colours, what each does, a preferred width); this module decides WHERE. Padding and gap are LOOK.BTN (padX on both ends of the label, gap between buttons;
-// a phone: CSS px, scaled by cpx). A row that does not fit is helped in this order, and never leaves its box: 1) every label of the row shrinks together, down to the readable floor (LOOK.BTN.minDesk, on a phone
-// PHONE_TEXT.main); 2) two rows; 3) a button with an icon becomes icon-only; 4) last resort — the widths are squeezed together and the labels are cut with "…". The layout is pure (`measure` can be replaced:
-// tests/btnlayout.spec.js); the buttons themselves are drawn by `fitButton` / `rowButtons`, which also write what the layout audit (tests/layout-audit.spec.js) reads: b.size and b.content (where the label
-// and icon really are). Text that is not a button (titles, paragraphs) is fitted by ui/text.js. Client module.
+// SPEC-064 (Andrei, 2026-11-30: "reuse one function for all such buttons"): the ONE place that answers how wide a button is, how a row of buttons fits a box and how a label fits a button. Client module.
+// A screen says WHAT goes in a row; this module decides WHERE (padding and gap: LOOK.BTN). Text that is not a button is fitted by ui/text.js. The audit (tests/layout-audit.spec.js) reads b.size, b.textW and b.cut.
 import { art, artPick, PAPER_BTN } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { art9Visible, drawArt9, drawArtFit } from "./artdraw.js";
 import { addButton, regButton } from "./draw.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { hudFont, minPx, px } from "./layout.js";
 import { paperUI } from "./paper.js";
-import { fitLine, label, noteText, scaledW } from "./text.js";
+import { fitLine, label, noteText, plainText, scaledW } from "./text.js";
 
-const k = n => (PHONE ? cpx(n) : n);
 /** the padding at each end of a label, UI px */
-export const btnPad = () => k(LOOK.BTN.padX);
-/** the gap between two buttons of a row, UI px */
-const btnGap = () => k(LOOK.BTN.gap);
+export const btnPad = () => px(LOOK.BTN.padX);
+const btnGap = () => px(LOOK.BTN.gap);
 /** the smallest label size of a button, UI px */
 export const btnMin = () => (PHONE ? minPx("main") : LOOK.BTN.minDesk);
+const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (✕ ⏭ ?) has no padding: a small square button never shrinks it
 /** the width a button needs for `text` at `size`: the label (measured with LOOK.TEXT_TEST_SCALE) and the padding at both ends */
 export function btnNeed(text, size) {
   ctx.font = hudFont(size);
-  return scaledW(text) + 2 * btnPad();
+  return scaledW(text) + 2 * padOf(text);
 }
-/** a label fitted into a button `w` wide: shrunk to `min` inside the padding, then cut with "…" → { text, sz, w } */
-const fitLabel = (text, size, w, min = btnMin()) => fitLine(text, size, min, w - 2 * btnPad());
+const fitLabel = (text, size, w, min = btnMin()) => fitLine(text, size, min, w - 2 * padOf(text));
 
-// a label that may go on two lines: its last word below the rest (the icon stays with the first word)
+// a label on two lines: its last word below the rest (the icon stays with the first word)
 const lines2 = t => { const i = t.lastIndexOf(" "); return i < 0 ? [t] : [t.slice(0, i), t.slice(i + 1)]; };
-// the texts whose width decides a button: its label (and `alt`, the other label it shows later: a toggle keeps one width), on two lines when `two` allows it
-const widest = (it, two) => (two && it.two ? [...lines2(it.text), ...(it.alt ? lines2(it.alt) : [])] : [it.text, ...(it.alt ? [it.alt] : [])]);
-// the widths a row of `list` takes at label size `sz`: each its need (not below its `min`), then the room left is shared toward the preferred widths (`rest` items: share what remains)
-function widthsAt(list, sz, w, gap, measure, two = false) {
-  const need = list.map(it => Math.max(it.min ?? 0, ...widest(it, two).map(t => measure(t, sz)))), room = w - gap * (list.length - 1) - need.reduce((a, v) => a + v, 0);
-  if (room < -0.01) return null;
-  const out = need.slice();
-  let left = room;
-  const want = list.map((it, i) => Math.max(0, (it.pref ?? 0) - need[i])), sum = want.reduce((a, v) => a + v, 0);
-  if (sum > 0) { const share = Math.min(1, left / sum); list.forEach((it, i) => { out[i] += want[i] * share; }); left -= sum * share; }
+// the labels whose width decides an item: its text and `alt` (the other label it shows later: a toggle keeps one width), on two lines when `two`; an item with no text (a spacer) has none
+const texts = (it, two) => (!it.text ? [] : [it.text, ...(it.alt ? [it.alt] : [])].flatMap(t => (two && it.two ? lines2(t) : [t])));
+// the width an item needs at label size `sz` (`up`: a main button's label is that much bigger than the row's)
+const needOf = (it, sz, measure, two) => Math.max(it.min ?? 0, ...texts(it, two).map(t => measure(t, sz + (it.up ?? 0))));
+const sum = list => list.reduce((a, v) => a + v, 0);
+// the widths of `list` in `room` px (the box less the gaps): each its need, then the room left is shared toward the preferred widths, then among the `rest` items; null — not enough room
+function widthsAt(list, sz, room, measure, two) {
+  const out = list.map(it => needOf(it, sz, measure, two));
+  let left = room - sum(out);
+  if (left < -0.01) return null;
+  const want = list.map((it, i) => Math.max(0, (it.pref ?? 0) - out[i])), total = sum(want), share = total > 0 ? Math.min(1, left / total) : 0;
+  want.forEach((v, i) => { out[i] += v * share; });
+  left -= total * share;
   const rests = list.filter(it => it.rest).length;
-  list.forEach((it, i) => { if (it.rest) out[i] += left / rests; });
-  return out;
+  return out.map((v, i) => (list[i].rest ? v + left / rests : v));
 }
-// places widths side by side from x (centred in the box when they do not take it all), → [{ x, w }]
-function placeRow(widths, x, w, gap, align) {
-  const total = widths.reduce((a, v) => a + v, 0) + gap * (widths.length - 1);
-  let cx = x + (align === "center" ? (w - total) / 2 : 0);
+// places the widths side by side in [x, x + w], centred when they do not take it all → [{ x, w }]
+function placeRow(widths, x, w, gap) {
+  let cx = x + (w - sum(widths) - gap * (widths.length - 1)) / 2;
   return widths.map(v => { const r = { x: cx, w: v }; cx += v + gap; return r; });
 }
 /**
- * Lay out one row of buttons in [x, x + w]: items `{ text, pref?, min?, rest?, icon?, two?, alt? }` (pref: the width it would like; min: the least; rest: shares what is left; icon: the emoji at the front of the text, for icon-only;
- * two: its label may go on two lines when one does not fit; alt: the other label the button shows at times, so that it never changes width).
- * @param {number} x @param {number} w @param {{ text: string, pref?: number, min?: number, rest?: boolean, icon?: string, two?: boolean, alt?: string }[]} items
- * @param {{ size: number, min?: number, align?: "left" | "center", oneRow?: boolean, measure?: (text: string, size: number) => number }} o
- * @returns {{ size: number, rows: { x: number, w: number, text: string, iconOnly: boolean, lines: string[] | null }[][] }} each button's place and the text it shows; `size`: the label size of all of them
+ * One row of buttons in [x, x + w]. An item is `{ text, pref?, min?, rest?, icon?, two?, alt?, up? }` (pref: the width it would like; min: the least; rest: takes what is left; icon: the emoji in front of the text, kept when it
+ * goes icon-only; two: its label may take two lines; alt: the other label it shows at times; up: its label is that much bigger; no text: a spacer). When the row does not fit, in this order: 1) every label smaller together,
+ * down to `o.min`, a `two` button on two lines; 2) two rows (not with `oneRow`); 3) buttons with an icon go icon-only; 4) the widths squeezed (labels cut). `o.measure(text, size)` replaces btnNeed (tests).
+ * @param {number} x @param {number} w @param {any[]} items @param {{ size: number, min?: number, oneRow?: boolean, measure?: (text: string, size: number) => number }} o
+ * @returns {{ size: number, rows: { x: number, w: number, text: string, iconOnly: boolean, lines: string[] | null }[][] }}
  */
 export function layoutRow(x, w, items, o) {
-  const gap = btnGap(), min = o.min ?? btnMin(), align = o.align ?? "center", measure = o.measure ?? btnNeed;
-  const make = (list, widths, boxX, boxW, iconOnly, two) => placeRow(widths, boxX, boxW, gap, align).map((p, i) => ({ ...p, text: list[i].text, iconOnly: !!iconOnly && !!list[i].iconText, lines: two && list[i].two ? lines2(list[i].text) : null }));
-  const anyTwo = items.some(it => it.two);
-  for (let sz = o.size; ; sz = Math.max(min, sz - 0.5)) {   // 1) as asked, then every label smaller together, down to the floor; at each size a button marked `two` may take two lines
-    const widths = widthsAt(items, sz, w, gap, measure), widths2 = !widths && anyTwo && widthsAt(items, sz, w, gap, measure, true);
-    if (widths) return { size: sz, rows: [make(items, widths, x, w)] };
-    if (widths2) return { size: sz, rows: [make(items, widths2, x, w, false, true)] };
-    if (sz <= min) break;
+  const gap = btnGap(), min = o.min ?? btnMin(), measure = o.measure ?? btnNeed, sizes = [o.size];
+  while (sizes.at(-1) > min) sizes.push(Math.max(min, sizes.at(-1) - 0.5));   // as asked, then smaller by halves down to the floor
+  const fit = (list, sz, two) => widthsAt(list, sz, w - gap * (list.length - 1), measure, two);
+  const row = (list, widths, two, iconOnly) => placeRow(widths, x, w, gap).map((p, i) => ({ ...p, text: list[i].text, iconOnly: !!iconOnly && !!list[i].icon, lines: two && list[i].two ? lines2(list[i].text) : null }));
+  const twos = items.some(it => it.two) ? [false, true] : [false];
+  for (const sz of sizes) for (const two of twos) { const ws = fit(items, sz, two); if (ws) return { size: sz, rows: [row(items, ws, two)] }; }
+  for (const sz of sizes) for (let cut = 1; cut < items.length && !o.oneRow; cut++) {   // the largest size at which some cut gives two rows
+    const a = items.slice(0, cut), b = items.slice(cut), wa = fit(a, sz), wb = fit(b, sz);
+    if (wa && wb) return { size: sz, rows: [row(a, wa), row(b, wb)] };
   }
-  for (let cut = 1; cut < items.length && !o.oneRow; cut++) {   // 2) two rows (not for a row that has no room under it: `oneRow`): the first `cut` buttons above the rest (the largest label size at which both fit)
-    for (let sz = o.size; sz >= min - 0.01; sz -= 0.5) {
-      const a = items.slice(0, cut), b = items.slice(cut), wa = widthsAt(a, sz, w, gap, measure), wb = widthsAt(b, sz, w, gap, measure);
-      if (wa && wb) return { size: sz, rows: [make(a, wa, x, w), make(b, wb, x, w)] };
-    }
-  }
-  const shown = items.map(it => (it.icon ? { ...it, text: it.icon, iconText: true } : it));   // 3) icon-only for the buttons that have an icon
-  const widths = widthsAt(shown, min, w, gap, measure);
-  if (widths) return { size: min, rows: [make(shown, widths, x, w, true)] };
-  const need = shown.map(it => Math.max(it.min ?? 0, measure(it.text, min))), avail = w - gap * (items.length - 1), scale = avail / need.reduce((a, v) => a + v, 0);   // 4) squeezed together, labels cut by fitLabel
-  return { size: min, rows: [make(shown, need.map(v => v * scale), x, w, true)] };
+  const shown = items.map(it => (it.icon ? { ...it, text: it.icon, alt: undefined, two: false } : it)), ws = fit(shown, min);
+  if (ws) return { size: min, rows: [row(shown, ws, false, true)] };
+  const need = shown.map(it => needOf(it, min, measure)), scale = (w - gap * (items.length - 1)) / sum(need);
+  return { size: min, rows: [row(shown, need.map(v => v * scale), false, true)] };
 }
 
-/** a button whose label is fitted to its width (padding at both ends, shrunk to `min`, then cut): the one way a label meets a button. `textW` is the label's width with LOOK.TEXT_TEST_SCALE */
-export function fitButton(x, y, w, h, text, color, act, size, min = btnMin(), lines = null) {
-  if (lines) return fitLines(x, y, w, h, text, lines, color, act, size, min);
-  const f = fitLabel(text, size, w, min);
-  const b = addButton(x, y, w, h, f.text, color, act, f.sz);
-  b.textW = f.w; b.size = f.sz; b.content = { x: x + (w - f.w) / 2, w: f.w };
+/** a button whose label is fitted to its width (padding at both ends, shrunk to `min`, then cut): the one way a label meets a button. b.textW: the label's width (LOOK.TEXT_TEST_SCALE); b.cut: it was cut with "…" */
+export function fitButton(x, y, w, h, text, color, act, size, min = btnMin()) {
+  const f = fitLabel(text, size, w, min), b = addButton(x, y, w, h, f.text, color, act, f.sz);
+  b.textW = f.w; b.size = f.sz; b.cut = f.text !== text;
   return b;
 }
-// a label on two lines (`lines`, from layoutRow): each fitted to the button, written one over the other at the smaller size; the button's text for the tests stays the whole label
+// a label on two lines (from layoutRow): each fitted to the button, written one over the other at the smaller size; the button's text for the tests stays the whole label
 function fitLines(x, y, w, h, text, lines, color, act, size, min) {
-  const fs = lines.map(r => fitLabel(r, size, w, min)), sz = Math.min(...fs.map(f => f.sz)), lh = sz * 1.15, tw = Math.max(...fs.map(f => f.w));
-  const b = addButton(x, y, w, h, "", color, act, sz);
+  const fs = lines.map(r => fitLabel(r, size, w, min)), sz = Math.min(...fs.map(f => f.sz)), lh = sz * 1.15, b = addButton(x, y, w, h, "", color, act, sz);
   fs.forEach((f, i) => label(f.text, x + w / 2, y + h / 2 + (i - (fs.length - 1) / 2) * lh + 1, sz, "#fff"));
   if (PHONE) noteText("main", sz);
-  b.text = text; b.textW = tw; b.size = sz; b.content = { x: x + (w - tw) / 2, w: tw };
+  b.text = text; b.textW = Math.max(...fs.map(f => f.w)); b.size = sz; b.cut = fs.some((f, i) => f.text !== lines[i]);
   return b;
 }
 /**
- * A row of buttons: `items` are `{ text, color, act, id, pref?, min?, rest?, icon? }`; they are laid out by layoutRow in [x, x + w] and drawn at `y` (a second row, when one is needed, goes `h + gap` below;
- * with `up`, y is the bottom row's top and the other rows go above it) → the buttons' records.
- * @param {{ x: number, y: number, w: number }} box @param {any[]} items @param {{ size: number, h: number, min?: number, align?: "left" | "center", up?: boolean }} o
+ * A row of buttons: items `{ text, color, act, id, main?, …layoutRow's }` laid out by layoutRow in [box.x, box.x + box.w] and drawn at `box.y` (a second row goes `h + gap` below; with `up`, box.y is the bottom row's
+ * top and the other rows go above it). The emoji in front of a label is its icon. → the buttons' records (a spacer draws nothing)
+ * @param {{ x: number, y: number, w: number }} box @param {any[]} items @param {{ size: number, h: number, min?: number, oneRow?: boolean, up?: boolean }} o
  */
 export function rowButtons(box, items, o) {
-  items = items.map(it => ({ ...it, icon: it.icon ?? /^(\p{Extended_Pictographic}\S*) /u.exec(it.text)?.[1] }));   // (the emoji in front of a label is its icon)
+  items = items.map(it => ({ ...it, icon: it.icon ?? /^(\p{Extended_Pictographic}\S*) /u.exec(it.text ?? "")?.[1] }));
   const lay = layoutRow(box.x, box.w, items, o), gap = btnGap(), out = [];
-  lay.rows.forEach((row, r) => {
-    const y = box.y + (o.up ? r - (lay.rows.length - 1) : r) * (o.h + gap);
-    row.forEach((p, i) => {
-      const it = items[r ? lay.rows[0].length + i : i], b = fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, lay.size, o.min, p.lines);
-      if (it.id) b.id = it.id;
-      out.push(b);
-    });
-  });
+  lay.rows.forEach((row, r) => row.forEach((p, i) => {
+    const it = items[r ? lay.rows[0].length + i : i], y = box.y + (o.up ? r - (lay.rows.length - 1) : r) * (o.h + gap), size = lay.size + (it.up ?? 0);
+    if (!it.text) return;
+    const b = p.lines ? fitLines(p.x, y, p.w, o.h, p.text, p.lines, it.color, it.act, size, o.min) : fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, size, o.min);
+    out.push(Object.assign(b, { id: it.id, main: it.main }));
+  }));
   return out;
 }
 // SPEC-027: a paper button with no label, only an icon picture (icon, or its emoji fallback) on iconOnly of its height; no pictures — a button with the emoji
@@ -125,24 +109,40 @@ export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, size, min, i
   const b = fitButton(x, y, w, h, emoji, color, act, size, min); b.id = id;
   return b;
 }
-// SPEC-030 AC 8 / SPEC-032 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, at the vertical centre; hRef is the common height of the
-// story / Character buttons, so the three icons of a column are one size), the label centred on the whole button: first fitted to the whole width (btnlayout's padding), then, if it runs onto the
-// icon, moved right by exactly that much; smaller only when the move is not enough either. null — no pictures (the paper or the icon): the caller draws it.
-// Returns the geometry for __bb.homeInfo.buttons: { id, x, y, w, h, gap, icon: { x, y, w, h }, label: { x, w, cx, size, shifted } }
+/**
+ * An icon picture (size ic) with a label on its right, the pair centred in the box r with btnPad at both ends; ink: a plain dark label (else the white outlined one of a coloured button) → { f: the fitted label, tw: the pair's width }
+ * @param {{ x: number, y: number, w: number, h: number }} r @param {{ icon: string, ic: number, text: string, size: number, min: number, ink?: string }} o
+ */
+export function iconGroup(r, { icon, ic, text, size, min, ink }) {
+  const sp = px(4), f = fitLine(text, size, min, r.w - ic - sp - 2 * btnPad()), tw = ic + sp + f.w, x0 = r.x + (r.w - tw) / 2;
+  drawArtFit(icon, x0 + ic / 2, r.y + r.h / 2, ic);
+  (ink ? plainText : label)(f.text, x0 + ic + sp, r.y + r.h / 2 + 1, f.sz, ink ?? "#fff", "left");
+  if (PHONE) noteText("main", f.sz);
+  return { f, tw };
+}
+// SPEC-020: a paper tab with its picture left of the label (`a`: { icon, text, full (for the tests), color, act, id }); no pictures — the plain button with `full`
+export function iconTab(x, y, w, h, a, size, min) {
+  const paper = PAPER_BTN[a.color], pic = artPick(a.icon);   // SPEC-027: the new picture or the old one (ART_FALLBACK)
+  if (!paperUI() || !paper || !pic || !art(paper)) { fitButton(x, y, w, h, a.full, a.color, a.act, size, min).id = a.id; return; }
+  drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner);
+  const { f, tw } = iconGroup({ x, y, w, h }, { icon: pic, ic: h * 0.82, text: a.text, size, min });
+  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size: f.sz, cut: f.text !== a.text });
+}
+// SPEC-030 AC 8 / SPEC-032 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred on the whole
+// button: fitted to the whole width, then, if it runs onto the icon, moved right by exactly that much; smaller only when the move is not enough either. Without pictures a plain button.
+// Returns the geometry for __bb.homeInfo.buttons: { id, x, y, w, h, gap, icon: { x, y, w, h }, label: { x, w, cx, size, shifted } }, or null for the plain one
 export function homeButton(x, y, w, h, a, size, min) {
   const D = LOOK.MENU_LOOK.home, paper = PAPER_BTN[a.color], pic = artPick(a.icon), pad = btnPad();
-  if (!paperUI() || !pic || !paper || !art(paper)) return null;
+  if (!paperUI() || !pic || !paper || !art(paper)) { fitButton(x, y, w, h, a.emoji + a.text, a.color, a.act, size, min).id = a.id; return null; }
   const corner = Math.min(w, h) * LOOK.PAPER.btnCorner, vis = art9Visible(paper, x, y, w, h, corner);
-  const gap = h * D.btnIconGap, ic = h * D.btnIcon, ix = vis.x + gap, clear = ix + ic + h * D.btnLabelGap;   // the label does not start left of clear
-  const right = vis.x + vis.w - pad;
+  const gap = h * D.btnIconGap, ic = h * D.btnIcon, ix = vis.x + gap, clear = ix + ic + h * D.btnLabelGap, right = vis.x + vis.w - pad;   // the label does not start left of clear
   let f = fitLabel(a.text, size, w, min);
   if (x + w / 2 - f.w / 2 < clear && clear + f.w > right) f = fitLine(a.text, f.sz, min, right - clear);   // the move is not enough either
-  const cx = Math.max(x + w / 2, clear + f.w / 2), shifted = cx > x + w / 2;
+  const cx = Math.max(x + w / 2, clear + f.w / 2);
   drawArt9(paper, x, y, w, h, corner);
   drawArtFit(pic, ix + ic / 2, y + h / 2, ic);
   label(f.text, cx, y + h / 2 + 1, f.sz, "#fff", "center");
   if (PHONE) noteText("main", f.sz);
-  const b = regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + f.w);
-  b.size = f.sz; b.content = { x: ix, w: cx + f.w / 2 - ix };
-  return { id: a.id, x, y, w, h, gap, vis, icon: { x: ix, y: y + h / 2 - ic / 2, w: ic, h: ic }, label: { x: cx - f.w / 2, w: f.w, cx, size: f.sz, shifted } };
+  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + f.w), { size: f.sz, cut: f.text !== a.text });
+  return { id: a.id, x, y, w, h, gap, vis, icon: { x: ix, y: y + h / 2 - ic / 2, w: ic, h: ic }, label: { x: cx - f.w / 2, w: f.w, cx, size: f.sz, shifted: cx > x + w / 2 } };
 }

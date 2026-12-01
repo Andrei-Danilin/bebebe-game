@@ -95,7 +95,7 @@ export function drawHUD(t) {
   drawBellHud(UW / 2 - 95, 48, 110, 34, 14, t, 14, 9);                       // SPEC-042: the school bell under the timer
   drawRainPlate(UW / 2 - 95, 48, 110, 34, 14, 14, 9);                        // SPEC-051: in the coin rain the bell's place shows the rain count
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
-  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16);
+  iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16).id = "hud:pause";
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — маленькая «Пропустить» справа от кнопок (обучение целиком; то же есть в паузе)
   if (G.tutorialGame && mode === "play") fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, CFG.TUTORIAL_LOOK.skipW, 34, "⏭ " + L().sceneSkip, LOOK.MENU_LOOK.back, tutorialSkip, 16, 11).id = "tutorial:skip";

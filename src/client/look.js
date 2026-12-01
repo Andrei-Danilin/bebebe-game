@@ -114,7 +114,7 @@ export const LOOK = {
     diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-050 AC 7: the card "{name} started the next level!" on the win screen of a friend (ui/online.js drawNextStarted): width (computer / phone, CSS px on a phone), margin to the screen edge, padding, gap,
     // corner radius, the text and the countdown (computer / phone), the buttons' height (computer / phone: not under the 44 CSS px button size)
-    nextCard: { w: 520, phoneW: 520, margin: 16, pad: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
+    nextCard: { w: 520, phoneW: 520, margin: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
     // SPEC-046: the host's map in the lobby (ui/online-map.js): level cells per row, the size of a world chip / a level cell (a phone one is never under the 44 CSS px button size), the share row
     cols: 10, stop: 56, phoneStop: 44, shareMax: 520, disabled: "#cbd5e1", toastW: 420, phoneToastW: 460,
     // SPEC-063 AC 8a: a kid's slot = a picture area on top and a name band below it (two lines at the slot's text size, never over the figure): pad (inside the card), gap (between the picture and the

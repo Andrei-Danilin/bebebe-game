@@ -15,17 +15,17 @@ import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, p
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
 import { mode, ui } from "../state.js";
-import { btnNeed, fitButton, layoutRow } from "./btnlayout.js";
+import { btnNeed, fitButton, layoutRow, rowButtons } from "./btnlayout.js";
 import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
-import { cpx, menuFrameGeom, minPx, phoneFrameGeom } from "./layout.js";
+import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
+import { drawCard } from "./paper.js";
 import { fitText, fz, noteRows, noteText, pWrap, rowsAt } from "./text.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
-const c = n => (PHONE ? cpx(n) : n);
 const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
 const minHint = () => (PHONE ? minPx("hint") : O().minHintDesk);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
 const st = () => ui.online;
@@ -35,7 +35,7 @@ const st = () => ui.online;
 // the card's width, padding and the text's size and height (the tests measure a name in it: __bb.nameLayout("next"))
 function nextGeom() {
   const K = O().nextCard, tSize = c(PHONE ? K.phoneText : K.text);
-  return { w: Math.min(UW - 2 * c(K.margin), c(PHONE ? K.phoneW : K.w)), pad: c(K.pad), tSize, textH: 2 * tSize * 1.2 };
+  return { w: Math.min(UW - 2 * c(K.margin), c(PHONE ? K.phoneW : K.w)), pad: cardInset(), tSize, textH: 2 * tSize * 1.2 };
 }
 export function drawNextStarted() {
   const n = ui.onlineNext, K = O().nextCard;
@@ -43,14 +43,16 @@ export function drawNextStarted() {
   const { w, pad, tSize, textH } = nextGeom(), g = c(K.gap), B = c(PHONE ? K.phoneBtn : K.btn), cSize = c(PHONE ? K.phoneCount : K.count), countH = cSize * 1.3;
   const h = pad + textH + g + countH + g + B + pad, x = UW / 2 - w / 2, y = UH / 2 - h / 2;
   ctx.fillStyle = M().dim; ctx.fillRect(0, 0, UW, UH);
-  rr(x, y, w, h, c(K.r)); fillStroke(O().card, c(O().cardLine), M().ink);
+  drawCard(x, y, w, h, c(K.r));
   textRows("online:next", L().nextStarted(lobby.ownerName()), x + pad, y + pad, w - 2 * pad, textH, tSize, 900, O().ink);
   const left = Math.max(1, Math.ceil(CFG.ONLINE.JOIN_COUNTDOWN - (performance.now() - n.at) / 1000)), cy = y + pad + textH + g;
   const sz = fitText(L().joinIn(left), x + w / 2, cy + countH / 2, cSize, w - 2 * pad, "center", O().soft, 800, minMain());
   rect("online:next:count", x + pad, cy, w - 2 * pad, countH, L().joinIn(left), { size: sz });
-  const by = cy + countH + g, bw = (w - 2 * pad - g) / 2;
-  mk("online:next:join", x + pad, by, bw, B, L().joinNow, M().ok, n.join, { main: true });
-  mk("online:next:leave", x + pad + bw + g, by, bw, B, L().leaveRoom, M().back, n.leave);
+  const pref = (w - 2 * pad) / 2;
+  rowButtons({ x: x + pad, y: cy + countH + g, w: w - 2 * pad }, [
+    { id: "online:next:join", text: L().joinNow, pref, color: M().ok, act: ringOff(n.join), main: true },
+    { id: "online:next:leave", text: L().leaveRoom, pref, color: M().back, act: ringOff(n.leave) }
+  ], { size: c(O().btn), h: B, min: minMain(), oneRow: true });
 }
 
 // ---------- what the screen is showing ----------
@@ -168,10 +170,9 @@ function doShare() {
 const frame = () => (PHONE ? phoneFrame() : menuFrame());
 function rect(id, x, y, w, h, text, extra = {}) { ui.hudRects.push({ id, x, y, w, h, text, ...extra }); }
 // a button of this screen: the ring and Enter / A find it by its id (all start with "online:"); `main` marks the one Enter / A press when no ring is shown
-function mk(id, x, y, w, h, text, color, fn, { size = c(O().btn), main = false, lines = null } = {}) {
-  const b = fitButton(x, y, w, h, text, color, () => { st().ring = false; fn(); }, size, minMain(), lines);
-  b.id = id; b.main = main;
-  return b;
+const ringOff = fn => () => { st().ring = false; fn(); };
+function mk(id, x, y, w, h, text, color, fn, { size = c(O().btn), main = false } = {}) {
+  return Object.assign(fitButton(x, y, w, h, text, color, ringOff(fn), size, minMain()), { id, main });
 }
 function pill(x, y, w, h, text, id) {
   rr(x, y, w, h, h * 0.35); fillStroke(O().pill, c(2), M().ink);
@@ -324,7 +325,7 @@ function levelChip(r) {
 }
 // the name picker: 🎲 ◀ adjective ▶ ◀ animal ▶ (a kid changes his picked name here, the room tells the others at once)
 function nameRow(f, y) {
-  const W = f.X1 - f.X0, B = f.B, nm = lobby.shownName(), a = B, cols = layoutRow(f.X0, W, [a, a, 0, a, a, 0, a].map(v => (v ? { text: "", pref: a, min: a } : { text: "", rest: true })), { size: 1, min: 1 }).rows[0], ph = c(PHONE ? O().phonePillH : O().pillH);
+  const W = f.X1 - f.X0, B = f.B, nm = lobby.shownName(), a = B, btn = { pref: a, min: a }, cols = layoutRow(f.X0, W, [btn, btn, { rest: true }, btn, btn, { rest: true }, btn], { size: 1, min: 1, oneRow: true }).rows[0], ph = c(PHONE ? O().phonePillH : O().pillH);
   mk("online:name:dice", cols[0].x, y, a, B, "🎲", M().dice, lobby.diceName, { size: c(PHONE ? O().phoneDiceSize : O().diceSize) });
   mk("online:adj:prev", cols[1].x, y, a, B, "◀", M().icon, () => lobby.cycleName("adj", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   pill(cols[2].x, y + (B - ph) / 2, cols[2].w, ph, lobby.namePartText("adj", nm), "online:namepart:adj");
@@ -402,17 +403,16 @@ function drawWait(f) {
   slotsRow(f, G.slotsY, G.slotsH, owner);
   nameRow(f, G.nameY);
   // the last row: Leave · Lock · Change level · Start (owner); a friend has the line about the owner beside Leave. btnlayout decides the widths (a long label goes on two lines, the last word below, before anything shrinks)
-  const y = G.bottomY, startText = "▶ " + L().startLevel, leaveText = "◀ " + L().leaveRoom, changeText = "✏ " + L().changeLevel, leave = { id: "leave", text: leaveText, pref: c(PHONE ? 100 : 160), icon: "◀" };
+  const y = G.bottomY, startText = "▶ " + L().startLevel, leaveText = "◀ " + L().leaveRoom;
   if (owner) {
-    const lockText = lobby.locked() ? "🔓 " + L().unlockRoom : "🔒 " + L().lockRoom, otherLock = lobby.locked() ? "🔒 " + L().lockRoom : "🔓 " + L().unlockRoom;
-    const items = [leave, { id: "lock", text: lockText, alt: otherLock, two: true, pref: c(PHONE ? 90 : 200), icon: lockText[0] === "🔓" ? "🔓" : "🔒" },
-      { id: "changeLevel", text: changeText, two: true, pref: c(PHONE ? 90 : 180), icon: "✏" }, { id: "gap", text: "", rest: true }, { id: "start", text: startText, pref: c(PHONE ? 100 : 200), icon: "▶" }];
-    const lay = layoutRow(f.X0, W, items, { size: bsz, min: minMain(), align: "left", oneRow: true }), at = id => lay.rows[0][items.findIndex(q => q.id === id)];
-    const put = (id, text, color, fn, opts = {}) => { const p = at(id); mk("online:" + id, p.x, y, p.w, B, p.iconOnly ? p.text : text, color, fn, { size: lay.size, lines: p.lines, ...opts }); };
-    put("leave", leaveText, M().back, askLeaveRoom);
-    put("lock", lockText, !lobby.live() ? O().disabled : lobby.locked() ? M().ok : M().shop, lobby.toggleLock);
-    put("changeLevel", changeText, lobby.live() ? M().icon : O().disabled, () => lobby.setStep("choosing"));
-    put("start", startText, lobby.live() ? M().play : O().disabled, pressStart, { main: true });
+    const locked = lobby.locked(), live = lobby.live(), unlock = "🔓 " + L().unlockRoom, lock = "🔒 " + L().lockRoom;
+    rowButtons({ x: f.X0, y, w: W }, [
+      { id: "online:leave", text: leaveText, pref: c(PHONE ? 100 : 160), color: M().back, act: ringOff(askLeaveRoom) },
+      { id: "online:lock", text: locked ? unlock : lock, alt: locked ? lock : unlock, two: true, pref: c(PHONE ? 90 : 200), color: !live ? O().disabled : locked ? M().ok : M().shop, act: ringOff(lobby.toggleLock) },
+      { id: "online:changeLevel", text: "✏ " + L().changeLevel, two: true, pref: c(PHONE ? 90 : 180), color: live ? M().icon : O().disabled, act: ringOff(() => lobby.setStep("choosing")) },
+      { rest: true },
+      { id: "online:start", text: startText, pref: c(PHONE ? 100 : 200), up: c(PHONE ? 0 : 3), main: true, color: live ? M().play : O().disabled, act: ringOff(pressStart) }
+    ], { size: bsz, h: B, min: minMain(), oneRow: true });
   } else {
     mk("online:leave", f.X0, y, leaveWidth(bsz), B, leaveText, M().back, askLeaveRoom, { size: bsz });
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
@@ -434,11 +434,11 @@ function drawChoose(f) {
   shareRow(G.row);
   // the last row: Leave, and the main button — Invite friends →, or Start when friends are here already (their faces beside it, a button to step 2)
   const y = f.Y1 - B, leaveText = "◀ " + L().leaveRoom, friends = lobby.friends(), mainText = friends.length ? "▶ " + L().startLevel : L().inviteFriends + " →";
-  const items = [{ text: leaveText, pref: c(PHONE ? 100 : 160) }, { text: "", rest: true }, { text: mainText, pref: c(PHONE ? 180 : 260) }];
-  const [lp, , mp] = layoutRow(f.X0, f.X1 - f.X0, items, { size: bsz, min: minMain(), align: "left", oneRow: true }).rows[0];
-  mk("online:leave", lp.x, y, lp.w, B, leaveText, M().back, askLeaveRoom, { size: bsz });
-  mk(friends.length ? "online:start" : "online:invite", mp.x, y, mp.w, B, mainText, lobby.live() ? M().play : O().disabled, friends.length ? lobby.start : () => lobby.setStep("waiting"), { size: bsz, main: true });
-  if (friends.length) drawFaces(friends, mp.x - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
+  const [, main] = rowButtons({ x: f.X0, y, w: f.X1 - f.X0 }, [
+    { id: "online:leave", text: leaveText, pref: c(PHONE ? 100 : 160), color: M().back, act: ringOff(askLeaveRoom) }, { rest: true },
+    { id: friends.length ? "online:start" : "online:invite", text: mainText, pref: c(PHONE ? 180 : 260), up: c(3), main: true, color: lobby.live() ? M().play : O().disabled, act: ringOff(friends.length ? lobby.start : () => lobby.setStep("waiting")) }
+  ], { size: bsz, h: B, min: minMain(), oneRow: true });
+  if (friends.length) drawFaces(friends, main.x - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
   banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });
 }
 // the friends who are in the room, as small faces to the left of xr (the last one nearest), at most R().facesMax

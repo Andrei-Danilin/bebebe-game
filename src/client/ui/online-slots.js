@@ -11,11 +11,10 @@ import { ui } from "../state.js";
 import { freeHeroTarget, heroKey, renderHeroPicture } from "../three/previews.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
-import { cpx, minPx } from "./layout.js";
+import { minPx, px as c } from "./layout.js";
 import { nameFit, noteText } from "./text.js";
 
 const O = () => LOOK.ONLINE_UI, S = () => LOOK.ONLINE_UI.slot, M = () => LOOK.MENU_LOOK;
-const c = n => (PHONE ? cpx(n) : n);
 export const slotNameSize = () => c(PHONE ? O().phoneText : O().text - 2);
 export const slotNameMin = () => (PHONE ? minPx("hint") : O().minHintDesk);
 const lineH = () => slotNameSize() * S().lineK;

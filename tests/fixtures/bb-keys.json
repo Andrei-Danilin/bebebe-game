@@ -283,6 +283,7 @@
  "online": "getter",
  "onlineName": "getter",
  "setOnlineName": "function",
+ "setOnlineNext": "function",
  "onlineShare": "getter",
  "setOnlineShare": "function",
  "openOnline": "function",

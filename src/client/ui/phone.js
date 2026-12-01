@@ -60,7 +60,7 @@ export function drawHUDPhone(t) {
   drawBellHud(gx, top + bh + gap, tw + gap + bh, bh, cpx(14), t, main, main, true);   // SPEC-042: the school bell under the timer
   drawRainPlate(gx, top + bh + gap, tw, bh, cpx(14), main, main, true);   // SPEC-051: in the coin rain the bell's place shows the rain count (as wide as the timer plate above: the team plate may be near on a wide font)
   drawFreeze(UW / 2, top + 2 * (bh + gap), Math.min(UW * 0.55, cpx(260)), cpx(46), cpx(18), minPx("title"), minPx("title"), true);
-  iconButton("phone_pause", gx + tw + gap, top, bh, bh, "II", "#64748b", () => { pauseGame(); }, fz(main, "main"));
+  iconButton("phone_pause", gx + tw + gap, top, bh, bh, "II", "#64748b", () => { pauseGame(); }, fz(main, "main")).id = "hud:pause";
   if (fsOn) iconButton("ui_fullscreen", gx + tw + gap + bh + gap, top, bh, bh, "⛶", "#64748b", toggleFullscreen, fz(main, "main")).onUp = true;   // SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — кнопка ⏭ «Пропустить» (обучение целиком; то же со словом — в паузе) в ряду кнопок, после «во весь экран»
   if (G.tutorialGame && mode === "play") fitButton(gx + tw + gap + (fsOn ? 2 : 1) * (bh + gap), top, bh, bh, "⏭", LOOK.MENU_LOOK.back, tutorialSkip, fz(main, "main")).id = "tutorial:skip";

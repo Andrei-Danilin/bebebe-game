@@ -132,7 +132,7 @@ export function installDebug() {
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
     get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, step: lobby.step(), friends: lobby.friends().length, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
-    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow,   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
+    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
      heroRect: i => heroScreenRect(G.littles[i]), get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
     myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
@@ -274,7 +274,7 @@ export function installDebug() {
         rect: camRect(), zoom: PHONE ? cam.zoom : 1, dist: camDist, ahead: { x: cam.lax, y: cam.lay } };
     },
     isStandalone, get homeInfo() { return ui.homeInfo && JSON.parse(JSON.stringify(ui.homeInfo)); }, get progressInfo() { return ui.progressInfo && JSON.parse(JSON.stringify(ui.progressInfo)); }, clothesCount, get buttonNames() { return ui.buttons.map(b => b.act.name); },
-    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, content: b.content, on: b.on })); },
+    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, cut: b.cut, on: b.on })); },
     nameTagH,   // SPEC-021: высота точки имени над ногами (px мира)
     updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
     // SPEC-031: textFloors — самый мелкий текст телефона по видам textSizes (CSS px)

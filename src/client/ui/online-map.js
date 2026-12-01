@@ -11,13 +11,12 @@ import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { fillStroke, regButton, rr } from "./draw.js";
-import { cpx, minPx } from "./layout.js";
+import { minPx, px as c } from "./layout.js";
 import { paintStop, emojiAt } from "./stop.js";
 import { noteRows, noteText, rowsAt } from "./text.js";
 import { textW } from "./measure.js";
 
 const O = () => LOOK.ONLINE_UI, K = () => LOOK.ONLINE_UI.map, A = () => LOOK.MENU_LOOK.map, M = () => LOOK.MENU_LOOK;
-const c = n => (PHONE ? cpx(n) : n);
 
 /**
  * A text in at most two rows, centred in [x, y, w, h] (a long kid's name in a long language: one row would shrink below the readable size); recorded in hudRects under `id` (text = the rows

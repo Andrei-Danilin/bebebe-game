@@ -682,7 +682,7 @@ test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, re
     expect(resident, `${n} resident`).toContain(`"${n}"`);
     expect(fs.existsSync(path.join(ROOT, "assets", `${n}.webp`)), `assets/${n}.webp`).toBe(true);
   }
-  const used = ["art.js", "ui/buttons.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
+  const used = ["art.js", "ui/btnlayout.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
   expect(used, "btn_purple is mapped to M.friends").toMatch(/\[M\.friends\]: "btn_purple"/);
   expect(used, "btn_blue is not used yet").not.toContain("btn_blue");
 });

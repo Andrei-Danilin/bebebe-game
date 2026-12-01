@@ -3,16 +3,14 @@
 
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
-import { art, artPick, PAPER_BTN, SHOP_TAB_ART } from "../../art.js";
-import { paperUI } from "../paper.js";
+import { SHOP_TAB_ART } from "../../art.js";
 import { backToWardrobe, closeShop, openFriends, setShopTab, SHOP_TABS } from "../../flow.js";
 import { LOOK } from "../../look.js";
-import { ctx, OUT, PHONE } from "../../screen.js";
+import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnNeed, btnPad, fitButton, iconOnlyButton } from "../btnlayout.js";
-import { coinIcon, fillStroke, regButton, rr } from "../draw.js";
-import { drawArt9, drawArtFit } from "../artdraw.js";
-import { fitLine, label, noteText, pText, scaledW } from "../text.js";
+import { btnNeed, fitButton, iconOnlyButton, iconTab } from "../btnlayout.js";
+import { coinIcon, fillStroke, rr } from "../draw.js";
+import { pText, scaledW } from "../text.js";
 import { cpx, hudFont, minPx } from "../layout.js";
 
 // компьютер: вкладки «Прогресс» · «Вещи» · «Гардероб» · «Улучшения» (SPEC-017, SPEC-026) от x, y, высота h, в ширину maxW (не влезают —
@@ -25,24 +23,11 @@ export function shopTabs(x, y, h, size, min, gap, icons, maxW = Infinity) {
   for (const [i, k] of SHOP_TABS.entries()) {
     const t = shopTabText(k, icons), color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
     const w = Math.max(h, nat[i] * k0);
-    if (!(icons && iconTab(x, y, w, h, SHOP_TAB_ART[k], L()[k + "Tab"], t, color, () => setShopTab(k), size, min, "tab:" + k)))
-      fitButton(x, y, w, h, t, color, () => setShopTab(k), size, min).id = "tab:" + k;
+    if (icons) iconTab(x, y, w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: t, color, act: () => setShopTab(k), id: "tab:" + k }, size, min);
+    else fitButton(x, y, w, h, t, color, () => setShopTab(k), size, min).id = "tab:" + k;
     x += w + gap;
   }
   return x - gap;
-}
-// SPEC-020: бумажная вкладка со значком-картинкой слева от надписи (вместо эмодзи); null — нет картинок, рисуй как раньше
-function iconTab(x, y, w, h, icon, text, full, color, act, size, min, id) {
-  const paper = PAPER_BTN[color], k = PHONE ? cpx(1) : 1, pic = artPick(icon);   // SPEC-027: новый значок или прежний (ART_FALLBACK)
-  if (!paperUI() || !paper || !pic || !art(paper)) return null;
-  const ic = h * 0.82, sp = 4 * k, f = fitLine(text, size, min, w - ic - sp - 2 * btnPad()), tw = ic + sp + f.w, x0 = x + (w - tw) / 2;
-  drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner);
-  drawArtFit(pic, x0 + ic / 2, y + h / 2, ic);
-  label(f.text, x0 + ic + sp, y + h / 2 + 1, f.sz, "#fff", "left");
-  if (PHONE) noteText("main", f.sz);
-  const b = regButton(x, y, w, h, full, act, id, tw);
-  b.size = f.sz;
-  return b;
 }
 // SPEC-017, телефон: верхняя полоса магазина — вкладки, монетки, средняя кнопка («Друзья» в гардеробе, «◀ Гардероб» на странице
 // друзей; SPEC-026: сброс прогресса — на странице «Прогресс») и «Готово». Ширины меряются с LOOK.TEXT_TEST_SCALE (шрифты CI шире):

@@ -28,6 +28,9 @@ import { fitText, label, pWrap } from "./text.js";
 import { cpx } from "./layout.js";
 import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
+// a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
+const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
+
 function drawOverlayPhone() {
   const c = cpx;
   if (mode === "home") drawHome();
@@ -37,7 +40,7 @@ function drawOverlayPhone() {
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
-    if (mode === "levelCard") { ui.buttons = []; ui.hudRects = []; drawLevelCard(); }   // под карточкой карта не нажимается
+    if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     const f = phoneFrame(), { X0, X1, Y0, Y1, B } = f;
     phoneShopBar(f);   // SPEC-017: вкладки (SPEC-026: «Прогресс» · «Вещи» · «Гардероб» · «Улучшения»), монетки, друзья, «Готово»
@@ -46,7 +49,7 @@ function drawOverlayPhone() {
     else if (ui.shopTab === "wardrobe") wardrobePhone(f);
     else itemsPhone(f);
   } else if (mode === "pause") pausePhone();
-  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7: the card over a friend's win screen
+  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
 }
 
 function drawOverlay() {
@@ -60,7 +63,7 @@ function drawOverlay() {
   else if (mode === "scene") drawScene();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
-    if (mode === "levelCard") { ui.buttons = []; ui.hudRects = []; drawLevelCard(); }   // под карточкой карта не нажимается
+    if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     menuFrame();
     shopTabs(UW / 2 - 420, 41, 46, 20, 12, 10, true, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
@@ -79,7 +82,7 @@ function drawOverlay() {
       fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
     }
   } else if (mode === "pause") pauseDesktop();
-  else if (mode === "win") { winDesktop(); if (ui.onlineNext) { ui.buttons = []; ui.hudRects = []; drawNextStarted(); } }   // SPEC-050 AC 7
+  else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
   else if (mode === "lose") loseDesktop();
 }
 

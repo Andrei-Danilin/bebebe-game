@@ -13,6 +13,7 @@ import { textW } from "./measure.js";
 // ---------- CSS px → UI px и шрифт интерфейса ----------
 // CSS px → UI px: на телефоне кнопки и шрифты задаются в CSS px (под палец), рисуем в UI px
 export const cpx = n => n * UW / CSS_W;
+export const px = n => (PHONE ? cpx(n) : n);   // a size in CSS px on a phone, in UI px on a desktop
 export const minPx = cat => cpx(LOOK.PHONE_TEXT[cat]);   // самый мелкий текст этого вида в UI px
 export const hudFont = sz => `900 ${sz}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;
 
@@ -89,7 +90,7 @@ export function phoneSkinCols() {
 // раскладка: три колонки под вкладками (компьютер — до ряда «Готово»): слева вид и имя игрока 1, посередине
 // звёзды и миры, справа рюкзак, улучшения, гардероб; preview — окошко 3D-вида (его же берёт skinPanels для рендера)
 export function progressGeom() {
-  const L0 = LOOK.MENU_LOOK.progress, P = PHONE ? L0.phone : L0, c = PHONE ? cpx : (n => n);
+  const L0 = LOOK.MENU_LOOK.progress, P = PHONE ? L0.phone : L0, c = px;
   let x0, x1, y0, y1, B;
   if (PHONE) { const f = phoneFrameGeom(); x0 = f.X0; x1 = f.X1; y0 = f.Y0 + f.B + f.g; y1 = f.Y1; B = f.B; }
   else { const f = menuFrameGeom(); x0 = f.X0; x1 = f.X1; y0 = L0.top; y1 = L0.bottom; B = f.B; }

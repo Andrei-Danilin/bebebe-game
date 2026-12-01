@@ -10,7 +10,7 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { drawArtFit, fillT } from "./artdraw.js";
 import { circle, drawStar, drawStarArt, fillStroke, rr } from "./draw.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
 
@@ -108,7 +108,7 @@ function paintCircle(q, info, look) {
 // the lobby's cell: a rounded square with the number, the stars inside it (a locked one shows a padlock instead), the ring on the chosen one, the "next to play" colour on the level the host has just
 // opened; the boss face in the top-left corner of the boss cell (its line red), the "done" stamp in the top-right corner of a won one
 function paintCell(q, info, K) {
-  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, s = q.w, c = n => (PHONE ? cpx(n) : n), min = PHONE ? minPx("main") : LOOK.ONLINE_UI.minMainDesk, boss = !!q.boss;
+  const A = LOOK.MENU_LOOK.map, M = LOOK.MENU_LOOK, s = q.w, min = PHONE ? minPx("main") : LOOK.ONLINE_UI.minMainDesk, boss = !!q.boss;
   rr(q.x, q.y, s, s, s * K.r); fillStroke(info.locked ? A.closed : info.next ? A.next : A.open, c(K.line), boss ? A.badge : M.ink);
   const sz = fitText(String(q.n), q.x + s / 2, q.y + s * K.numY, Math.max(s * K.num, min), s - c(K.numPad), "center", info.locked ? M.lockedInk : M.ink, 900, min);
   if (info.locked) emojiAt("🔒", q.x + s / 2, q.y + s * K.lowY, s * K.lock, K.ink);

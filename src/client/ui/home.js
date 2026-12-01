@@ -13,12 +13,12 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
 import { applyUpdate, updateReady } from "../update.js";
-import { btnPad, fitButton, homeButton } from "./btnlayout.js";
+import { btnPad, fitButton, homeButton, iconGroup } from "./btnlayout.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { drawArt, drawArtCover, drawArtFit } from "./artdraw.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { fitLine, labelFit, noteText, pLabel, plainText, scaledW } from "./text.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { cpx, hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
 
 // ---------- SPEC-017/026: главный экран — название, язык и звук в углу, три кнопки столбиком: Играть · История · Персонаж ----------
@@ -80,17 +80,13 @@ function homeIcons(x1, y, langW, w, h, size) {
       ctx.beginPath(); ctx.moveTo(mx + w * K.x0, y + h * K.y0); ctx.lineTo(mx + w * K.x1, y + h * K.y1); ctx.stroke(); ctx.restore();
     }
   }
-  const lx = mx - gap - langW, code = lang.toUpperCase(), sp = PHONE ? cpx(4) : 4;
+  const lx = mx - gap - langW, code = lang.toUpperCase(), min = PHONE ? minPx("main") : size;
   if (art("ui_globe")) {
-    // the globe and the code, centred in the button with btnlayout's padding at both ends (the globe gives way first, down to 0.6 of the height)
+    // the globe (it gives way first, down to 0.6 of the height) and the code, centred in the button with btnlayout's padding at both ends
     ctx.font = hudFont(size);
-    const pad = btnPad(), ic = Math.max(h * 0.6, Math.min(h, langW - 2 * pad - sp - scaledW(code))), f = fitLine(code, size, PHONE ? minPx("main") : size, langW - 2 * pad - ic - sp), x0 = lx + (langW - (ic + sp + f.w)) / 2;
-    drawArtFit("ui_globe", x0 + ic / 2, y + h / 2, ic * 1.05);
-    plainText(f.text, x0 + ic + sp, y + h / 2 + 1, f.sz, M.ink);
-    if (PHONE) noteText("main", f.sz);
-    const b = regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", ic + sp + f.w);
-    b.size = f.sz; b.content = { x: x0, w: ic + sp + f.w };
-  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, PHONE ? minPx("main") : size).id = "home:lang";
+    const sp = c(4), ic = Math.max(h * 0.6, Math.min(h, langW - 2 * btnPad() - sp - scaledW(code))), { f, tw } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic, text: code, size, min, ink: M.ink });
+    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size: f.sz, cut: f.text !== code });
+  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, min).id = "home:lang";
 }
 // SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;
 // нажатие — applyUpdate() (update.js): рабочий воркер берёт управление и страница перезагружается
@@ -104,7 +100,7 @@ function drawUpdateNote(y, h) {
 // одна раскладка для компьютера и телефона (SPEC-026): фон — страница menu_bg «cover» (лишнее срезается поровну), значки в углу,
 // по центру столбиком логотип и три кнопки (не шире col экрана); тесно по высоте — сначала ниже логотип, потом кнопки (не ниже 44 CSS px)
 export function drawHome() {
-  const M = LOOK.MENU_LOOK, H = PHONE ? M.phoneHome : M.home, D = M.home, c = PHONE ? cpx : (n => n), img = art("menu_bg");
+  const M = LOOK.MENU_LOOK, H = PHONE ? M.phoneHome : M.home, D = M.home, img = art("menu_bg");
   let bg = null;
   if (drawArtCover("menu_bg", 0, 0, UW, UH)) { const k = Math.min(img.naturalWidth / UW, img.naturalHeight / UH), w = UW * k / img.naturalWidth; bg = { x: (1 - w) / 2, w }; }
   // без картинки фона — бумажная карточка, как раньше (значки — в её углу)
@@ -143,7 +139,6 @@ export function drawHome() {
     const h = i ? subH : playH, size = c(i ? H.subSize : H.playSize);
     const q = homeButton(x, y, colW, h, a, size, min);
     if (q) btns.push(q);
-    else fitButton(x, y, colW, h, a.emoji + a.text, a.color, a.act, size, min).id = a.id;
     y += h + gap;
   });
   if (noteH) drawUpdateNote(edge - noteH, noteH);
