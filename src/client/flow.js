@@ -426,7 +426,9 @@ export function resetMenus() {
 // (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join). In the level: "Leave the room?"
 function onlineHolds() {
   if (!ui.onlinePlay) return false;
-  if (!ui.onlineResult) { if (ui.onlineBack) ui.onlineBack(); } else if (ui.onlineNext) ui.onlineNext.leave(); else if (ui.onlineDone) ui.onlineDone();
+  if (!ui.onlineResult) ui.onlineBack?.();
+  else if (ui.onlineNext) ui.onlineNext.leave();
+  else ui.onlineDone?.();
   return true;
 }
 export function toMap() {
@@ -458,8 +460,8 @@ export const toggleSound = () => setSoundSetting("sfx", !ui.sfx);     // SPEC-04
 export const toggleMusic = () => setSoundSetting("music", !ui.music);   // the Music switch (key N)
 
 // ---------- SPEC-013 step 5: an online level (online/play.js) ----------
-// pause — or, in an online level, the question whether to leave (the Room does not wait for anyone)
-export function pauseGame() { if (ui.onlinePlay) { if (ui.onlineBack) ui.onlineBack(); return; } setMode("pause"); }
+// pause — or, in an online level, the question whether to leave (the Room does not wait for anyone): onlineHolds asks it
+export function pauseGame() { if (!onlineHolds()) setMode("pause"); }
 // the view game of an online level becomes the active game and the play screen opens (nothing of it is paid locally: rewardDue is off)
 export function openOnlineLevel(game) {
   ui.warm = null; applyPendingTier(false); endTryOn();
@@ -477,9 +479,21 @@ export function closeOnlineLevel() { lastReward = null; resetWorld(1); setMode("
 // SPEC-046 AC 11: the owner applies `gain` through the single-play path and adds "onlineLevel" and "hugs"; a friend adds "onlineShare" and "hugs"; no negative line ("To friends" is on the screen only),
 // no zero line. The star coins were paid as picked up
 const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rain"]);   // SPEC-051: + the coin rain's own coins
+// What the Room says is checked here, once, before it touches the save (SPEC-068): a world change that names no world or a level, unlock or star count out of range, and a line of an unknown kind
+// or an amount that is no whole number, are dropped and logged; an amount over CFG.ONLINE.RESULT_LINE_MAX (no honest level pays so much) is cut to it
+const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const goodGain = w => !!w && WORLDS.includes(w.name) && whole(w.n, 1, levelsPerWorld()) && whole(w.unlocked, 1, levelsPerWorld()) && whole(w.stars, 0, CFG.STARS_PER_LEVEL);
+const badResult = what => ports.logError(new Error("online result: " + what));
 export function applyOnlineResult(m) {
   if (!adoptStale(true)) return;                            // SPEC-071: as payLevel
-  if (m.gain) { applyWorldGain(m.gain); saveProgress(); }
-  for (const ln of m.lines || []) { if (ONLINE_LINES.includes(ln.reason) && Number.isInteger(ln.amount) && ln.amount > 0) { addCoins(ln.reason, ln.amount); saveProgress(); } }
+  if (m.gain) {
+    if (goodGain(m.gain)) { applyWorldGain(m.gain); saveProgress(); } else badResult("gain");
+  }
+  for (const ln of Array.isArray(m.lines) ? m.lines : []) {
+    if (!ONLINE_LINES.includes(ln?.reason) || !Number.isInteger(ln.amount)) { badResult("line"); continue; }
+    if (ln.amount <= 0) continue;                           // (no zero line, no negative one: "To friends" is on the screen only)
+    if (ln.amount > CFG.ONLINE.RESULT_LINE_MAX) badResult("amount");
+    addCoins(ln.reason, Math.min(ln.amount, CFG.ONLINE.RESULT_LINE_MAX)); saveProgress();
+  }
   if (m.owner) noteOpenedWorld(m.reward);
 }

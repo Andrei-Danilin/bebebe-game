@@ -1,7 +1,8 @@
 // SPEC-025 AC 7 / 7b: friendly errors. reportError — every error the game catches (the guarded frame loop, the window's
 // error / unhandledrejection handlers of index.html's non-module script, a failed start) goes into the local error log
 // (bebebe-errors: message, stack head, version, mode, level — never names or save content; never sent anywhere) and, once
-// the game is running, shows the "Oops" card once: the game pauses; Continue goes on, Restart level starts the level again.
+// the game is running, shows the "Oops" card once: the game pauses; Continue goes on, Restart level starts the level again
+// (an online level counts as elsewhere, SPEC-068: it never pauses, there is no Restart, Home asks "Leave the room?").
 // The same error repeating (every frame) is counted in its log entry and does not show the card again until Continue.
 // showCard / hideCard — the DOM cards over the game (also the context-loss card, lifecycle). failStart — a start that cannot
 // go on: logged, and the loading screen says why (index.html's __bbBoot.fail). Client module.
@@ -100,12 +101,12 @@ export function reportError(err) {
   if (window.__bbReady !== true || document.getElementById("oops")) return;
   try { openOops(e); } catch (x) { /* the card itself failed: the log has it */ }
 }
-// In a level: Continue and Restart level. Elsewhere: Continue and Home — and when the same error opens the card again right
+// In a local level: Continue and Restart level. Elsewhere (an online level too): Continue and Home — and when the same error opens the card again right
 // after it was closed (it repeats on that screen), also Try again (reload; the start's own text, index.html)
 function openOops(e) {
   const again = sameEntry(lastShown, e);
   lastShown = e;
-  const inLevel = !ui.onlinePlay && (mode === "play" || mode === "pause");   // SPEC-068 AC 2: an online level is never paused or restarted from here; Home asks "Leave the room?"
+  const inLevel = !ui.onlinePlay && (mode === "play" || mode === "pause");   // SPEC-068 AC 2
   pausedByOops = inLevel && mode === "play";
   if (pausedByOops) setMode("pause");
   const close = () => hideCard("oops");
