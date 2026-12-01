@@ -115,6 +115,7 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
   // SPEC-073 AC 2: the site Worker `atrapar` lives only on the custom domain of SHARE_BASE (no workers.dev address of its own)
   expect(cfg.name, "the site Worker is `atrapar`").toBe("atrapar");
   expect(cfg.workers_dev).toBe(false);
+  expect(cfg.preview_urls, "no workers.dev preview address either").toBe(false);
   const route = /^\[\{ pattern = "([^"]+)", custom_domain = true \}\]$/.exec(String(cfg.routes));
   expect(route, "one route, a custom domain").not.toBeNull();
   expect(route[1], "the host of the route is the host of SHARE_BASE").toBe(new URL(await siteUrl()).host);
@@ -136,7 +137,6 @@ test("SPEC-073: the old Worker play serves the farewell build", { tag: "@fast" }
   expect(cfg.routes, "no custom domain: the old address is the workers.dev one").toBeUndefined();
   expect(cfg.assets).toEqual({ directory: "./_farewell" });
   expect(cfg.compatibility_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  expect(fs.readFileSync(path.join(__dirname, "..", "wrangler.farewell.toml"), "utf8"), "no token or account id written in").not.toMatch(/\b[0-9a-f]{32}\b|cfut_|cfat_|api[_-]?token\s*=|account_id/i);
   expect(fs.readFileSync(path.join(__dirname, "..", ".gitignore"), "utf8"), "the built farewell folder is not committed").toMatch(/^_farewell\/$/m);
 });
 

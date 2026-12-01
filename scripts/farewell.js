@@ -13,19 +13,19 @@ const FILES = ["manifest.webmanifest", "icons"];   // copied as they are
 const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint", "moveCodeHint", "moveCopy", "moveCopied"];
 const LANGS = ["en", "es", "pt", "ru"];
 
-/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint, moveCodeHint, moveCopy, moveCopied }, … }, moveMax } */
+/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint, moveCodeHint, moveCopy, moveCopied }, … }, moveMax, room: { alphabet, length } (the game's room codes, for a ?room= link) } */
 async function farewellInputs(over = {}) {
   const [{ I18N }, { CFG }] = await Promise.all(["src/i18n.js", "src/core/config.js"].map(f => import(pathToFileURL(path.join(ROOT, f)).href)));
   const texts = Object.fromEntries(LANGS.map(l => [l, Object.fromEntries(TEXT_KEYS.map(k => [k, I18N[l][k]]))]));
-  return { siteUrl: await siteUrl(), texts, moveMax: CFG.MOVE_MAX, ...over };
+  return { siteUrl: await siteUrl(), texts, moveMax: CFG.MOVE_MAX, room: { alphabet: CFG.ONLINE.CODE_ALPHABET, length: CFG.ONLINE.CODE_LEN }, ...over };
 }
 
 // the page with its three placeholders filled; the values are JSON, and "<" is escaped so no text can close the script
 const BACKSLASH = String.fromCharCode(92);
 const json = v => JSON.stringify(v).replace(/</g, BACKSLASH + "u003c");
-function pageHtml({ siteUrl: site, texts, moveMax }) {
+function pageHtml({ siteUrl: site, texts, moveMax, room }) {
   let html = fs.readFileSync(path.join(__dirname, "farewell", "page.html"), "utf8");
-  for (const [mark, value] of [["/*TEXTS*/null", json(texts)], ['/*SITE*/""', json(site)], ["/*MOVE_MAX*/0", String(Number(moveMax))]]) {
+  for (const [mark, value] of [["/*TEXTS*/null", json(texts)], ['/*SITE*/""', json(site)], ["/*MOVE_MAX*/0", String(Number(moveMax))], ["/*ROOM*/null", json(room)]]) {
     if (!html.includes(mark)) throw new Error("farewell: placeholder " + mark + " is missing from page.html");
     html = html.replace(mark, () => value);
   }

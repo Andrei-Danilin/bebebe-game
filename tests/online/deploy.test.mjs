@@ -85,7 +85,6 @@ test("AC 1: ORIGINS per environment — dev and staging add localhost, productio
   const base = CFG.ONLINE.ORIGINS;
   // SPEC-073 AC 1: the Pages origin, the old site (old installed apps that have not updated yet still play online), the new site, the two Capacitor origins — in this order
   assert.deepEqual(base, [PAGES_ORIGIN, OLD_SITE_ORIGIN, SITE_ORIGIN, "capacitor://localhost", "https://localhost"]);
-  for (const o of [SITE_ORIGIN, OLD_SITE_ORIGIN, PAGES_ORIGIN, "capacitor://localhost", "https://localhost"]) assert.ok(base.includes(o), o);
   assert.ok(!base.some(o => o.startsWith("http://localhost")), "the shared list has no http://localhost: only dev and staging add it");
   const prod = originsFor(toml.env.production.vars), staging = originsFor(toml.env.staging.vars), dev = originsFor(toml.vars);
   assert.equal(originAllowed("http://localhost:5173", prod), false, "production refuses localhost");
@@ -260,8 +259,7 @@ test("SPEC-073 AC 1: SHARE_BASE is the game's own domain; the old site address i
 });
 
 test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live site's exact origin with the allow-origin header (the browser's CORS check), and a preflight too", async () => {
-  const origin = "https://atrapar.bebebegames.com";   // SPEC-073: the live site's own domain
-  assert.equal(origin, SITE_ORIGIN, "the live site (CFG.ONLINE.SHARE_BASE) is that origin");
+  const origin = SITE_ORIGIN;   // SPEC-073: the live site's own domain (CFG.ONLINE.SHARE_BASE)
   const r = await fetch(production.http + "/rooms?_ip=10.0.0.59", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ entitlement: "full", compat: COMPAT.version }) });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("access-control-allow-origin"), origin);
@@ -273,18 +271,36 @@ test("SPEC-059 AC 6: the production Worker answers POST /rooms from the live sit
   assert.match(pre.headers.get("access-control-allow-headers") || "", /content-type/i);
 });
 
-// SPEC-073 AC 7: the old address of the site (play.<account>.workers.dev) has ONE home, OLD_SITE_ORIGIN of src/core/deploy.js; src/, scripts/ and tests/ read it from there. A line that only
-// mentions it in a comment (history) is fine.
+// SPEC-073 AC 7: the old address of the site (play.<account>.workers.dev) has ONE home, OLD_SITE_ORIGIN of src/core/deploy.js; src/, scripts/ and tests/ read it from there. A mention in a comment
+// (history) is fine: the comments of a source text are cut out first (// and /* */ outside strings, <!-- -->, a leading # line), so a "//<host>" inside a string still counts.
+function codeOnly(text) {
+  let out = "", quote = "";
+  const src = text.replace(/<!--[\s\S]*?-->/g, "").replace(/^#.*$/gm, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i], two = src.slice(i, i + 2);
+    if (quote) {
+      out += c;
+      if (c === "\\") out += src[++i] ?? "";
+      else if (c === quote || (c === "\n" && quote !== "`")) quote = "";   // a quote of '…' or "…" ends with its line (a regex with a quote in it cannot hide the rest of the file)
+    } else if (two === "//") { while (i < src.length && src[i] !== "\n") i++; out += "\n"; }
+    else if (two === "/*") { const end = src.indexOf("*/", i + 2); i = end < 0 ? src.length : end + 1; }
+    else { if (c === '"' || c === "'" || c === "`") quote = c; out += c; }
+  }
+  return out;
+}
+
 test("SPEC-073 AC 7: the old site address is written only in deploy.js (and in comments)", () => {
   const host = new URL(OLD_SITE_ORIGIN).host, found = [];
+  // the comment cutter: comments go, a "//" inside a string stays and is caught
+  assert.equal(codeOnly(`// ${host}\n/* ${host} */ const a = 1; // ${host}\n<!-- ${host} -->\n# ${host}\n`).includes(host), false, "comments are cut");
+  assert.equal(codeOnly(`const a = "//${host}";`).includes(host), true, "a //host inside a string is code");
+  assert.equal(codeOnly(`const a = "https://${host}/" // ${host}`).includes(host), true, "an address in a string with a comment after it is code");
+  assert.equal(codeOnly(`const r = /["']/; const b = "${host}";`).includes(host), true, "a quote in a regex does not hide the line after it");
   const walk = d => readdirSync(d, { withFileTypes: true, recursive: true }).filter(e => e.isFile() && !e.parentPath.includes("node_modules")).map(e => path.join(e.parentPath, e.name));
   for (const dir of ["src", "scripts", "tests"]) {
     for (const f of walk(path.join(ROOT, dir)).filter(x => /\.(m?js|cjs|html|json|webmanifest)$/.test(x))) {
-      if (path.relative(ROOT, f).split(path.sep).join("/") === "src/core/deploy.js") continue;
-      readFileSync(f, "utf8").split(/\r?\n/).forEach((line, i) => {
-        const at = line.indexOf(host);
-        if (at >= 0 && !/(^|[^:])\/\/|^\s*(\*|#)/.test(line.slice(0, at))) found.push(`${path.relative(ROOT, f)}:${i + 1}`);
-      });
+      const rel = path.relative(ROOT, f).split(path.sep).join("/");
+      if (rel !== "src/core/deploy.js" && codeOnly(readFileSync(f, "utf8")).includes(host)) found.push(rel);
     }
   }
   assert.deepEqual(found, [], `${host} is OLD_SITE_ORIGIN of src/core/deploy.js: import it, or say it in a comment`);
