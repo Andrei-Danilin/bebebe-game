@@ -13,7 +13,6 @@ import { progress } from "../core/economy.js";
 import { canHost as rulesCanHost, effectiveEntitlement, FULL, isOpen, worldOpen } from "../core/progress-rules.js";
 import { entitlementField, setEntitlementField } from "./save.js";
 
-export const ENTITLEMENT_SOURCES = Object.freeze(["beta", "store", "test"]);
 const STORED_SOURCES = ["store", "test"];
 let forced = /** @type {"full" | "free" | null} */ (null);   // ?full=0|1 of this page (only while CFG.MONETIZATION.debugParam is on)
 const debugOn = () => !!CFG.MONETIZATION.debugParam;

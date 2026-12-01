@@ -110,7 +110,18 @@ test("SPEC-064 AC 5: buttons are made through btnlayout.js only — no private l
   expect(calls(/\baddButton\(/, ["btnlayout.js", "draw.js"]), "addButton is the paint layer's: screens call fitButton / rowButtons").toEqual([]);
   expect(calls(/\bmeasureText\(/, ["measure.js"]), "ctx.measureText only in the text memo").toEqual([]);
   expect(calls(/\bfunction spread\b|\bconst need = \(text,/, []), "no private need() / spread()").toEqual([]);
-  // scaledW measures TEXT; a file may use it only for what is not a button (a name tag, a note pill, the story's text, a coin plate, the timer plate, the language code) — a new file that measures needs a reason here
-  expect(calls(/\bscaledW\(/, ["text.js", "btnlayout.js", "draw.js", "home.js", "map.js", "phone.js", "story.js", "character/tabs.js"]), "scaledW outside the text and layout modules").toEqual([]);
+  // scaledW / textW measure TEXT: outside ui/text.js, ui/measure.js and btnlayout.js a function may call them only for what is not a button's label, and each such place is named here with its reason
+  // (a button's own `textW` field is only what it records for the tests); a new place that measures needs a reason here
+  const lines = text => text.split("\n"), enclosing = (ls, i) => { for (let j = i; j >= 0; j--) { const m = /^(?:export )?(?:async )?(?:function|const|let) (\w+)/.exec(ls[j]); if (m) return m[1]; } return ""; };
+  const measuring = new Set(files.filter(([name]) => !/^(text|measure|btnlayout)\.js$/.test(name)).flatMap(([name, text]) => lines(text).flatMap((l, i) => (/\b(scaledW|textW)\(/.test(l) ? [`${name}#${enclosing(lines(text), i)}`] : []))));
+  const NOT_BUTTONS = {
+    "artdraw.js#textArt": "an emoji's place inside a text", "character/items.js#itemsPhone": "the width of a heading", "character/tabs.js#phoneShopBar": "the coins plate",
+    "character/wardrobe.js#nameLabel": "the pencil name field's text width (a record for the tests)", "draw.js#tagFit": "a name over a head", "draw.js#drawMarkers": "a name over a head", "draw.js#drawFx": "a floating text",
+    "draw.js#addButton": "records the label's width (b.textW) for the tests", "home.js#homePill": "the update note's pill", "home.js#drawHome": "the title's rectangle",
+    "hud.js#drawHUD": "the Big One's name and the timer plate", "hud.js#placePhoneBanner": "the banner's plate", "hud.js#drawBanner": "the banner's plate", "layout.js#chipDiameter": "the team chips",
+    "map.js#toastRows": "the map's toast", "online-map.js#drawHostMap": "records the number of a stop for the tests", "phone.js#drawHUDPhone": "the timer plate, the Big One's name, the hint", "rain.js#rainBox": "the rain banner",
+    "stop.js#paintCircle": "the number badge of a stop"
+  };
+  expect([...measuring].filter(s => !NOT_BUTTONS[s]), "a button's label is measured by btnlayout.js, not here").toEqual([]);
   expect(calls(/\bpButton\b/, []), "pButton is gone (fitButton)").toEqual([]);
 });

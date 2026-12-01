@@ -17,7 +17,7 @@ import { btnMin, btnPad, fitButton, iconOnlyButton } from "../btnlayout.js";
 import { circle, drawCoin, fillStroke, rr } from "../draw.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
 import { fitLine, fitText, fz, label, noteRows, noteText, pLabel, plainText, priceLabel, pText, pWrap } from "../text.js";
-import { cpx, phoneSkinCols } from "../layout.js";
+import { cpx, phoneSkinCols, px } from "../layout.js";
 import { textW } from "../measure.js";
 
 // ---------- SPEC-009: гардероб — замки, «Купить», подписи (вкладка «Гардероб» магазина, компьютер и телефон) ----------
@@ -61,7 +61,7 @@ function previewNote(key, box, text, color) {
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
   const min = btnMin(), text = priceLabel(total, r.w - 2 * btnPad(), min, armed ? "✔ " : "🔒 ");   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  fitButton(r.x, r.y, r.w, r.h, text, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), PHONE ? cpx(18) : 18, min).id = "buy-look:" + key;
+  fitButton(r.x, r.y, r.w, r.h, text, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), px(18), min).id = "buy-look:" + key;
   if (poor) previewNote(key, note, L().notEnough, "#fecaca");
   else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
 }

@@ -12,7 +12,8 @@ import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { minPx, px as c } from "./layout.js";
-import { paintStop, emojiAt } from "./stop.js";
+import { emojiAt } from "./artdraw.js";
+import { paintStop } from "./stop.js";
 import { noteRows, noteText, rowsAt } from "./text.js";
 import { textW } from "./measure.js";
 

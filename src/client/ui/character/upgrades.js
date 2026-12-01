@@ -12,9 +12,9 @@ import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
 import { fitButton } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
-import { drawArtFit, fillT } from "../artdraw.js";
+import { drawArtFit, emojiAt, fillT } from "../artdraw.js";
 import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
-import { cpx, hudFont, minPx } from "../layout.js";
+import { cpx, hudFont, minPx, px } from "../layout.js";
 
 // ---------- SPEC-009: вкладки и улучшения в магазине ----------
 const UPG_ICONS = { fastFeet: "👟", longItems: "⏳", quickHelp: "🤝" };
@@ -27,8 +27,7 @@ const upgradeCards = () => Object.keys(UPGRADES).map(k => {
 });
 export function upgPicture(k, x, y, s) {
   if (paperUI() && drawArtFit(UPG_ART[k], x, y, s * 1.2)) return;
-  ctx.font = `${s}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#000";
-  fillT(UPG_ICONS[k], x, y);
+  emojiAt(UPG_ICONS[k], x, y, s);
 }
 // уровень кружками ●●○ по центру cx (hudRects «upg-dots:<k>», текст — те же кружки)
 function upgDots(cd, cx, cy, r) {
@@ -40,7 +39,7 @@ function upgDots(cd, cx, cy, r) {
 function upgButton(cd, x, y, w, h, size, min) {
   if (cd.lv >= cd.top) { upgRibbon(cd, x, y, w, h, size, min); return null; }
   const ok = progress.coins >= cd.price;
-  const txt = priceLabel(cd.price, w - (PHONE ? cpx(14) : 14), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
+  const txt = priceLabel(cd.price, w - (px(14)), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
   const b = fitButton(x, y, w, h, txt, ok ? "#22c55e" : "#cbd5e1", () => buyUpgrade(cd.k), size, min);
   b.id = "upg:" + cd.k;
   return b;

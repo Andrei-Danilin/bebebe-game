@@ -11,14 +11,14 @@ import { mode, ui } from "../state.js";
 import { fillStroke, rr } from "./draw.js";
 import { textW } from "./measure.js";
 import { cpx, hudFont, minimapRect, minPx } from "./layout.js";
-import { fitText, labelFit, lastFit, noteText } from "./text.js";
+import { fitText, labelFit, noteText } from "./text.js";
 
 // is the coin rain on screen (the phase, in play or its pause)
-export const rainOn = () => !!G.rain && G.phase === "rain" && (mode === "play" || mode === "pause");
+const rainOn = () => !!G.rain && G.phase === "rain" && (mode === "play" || mode === "pause");
 // the seconds shown by the countdown: 5, 4, … 1 (the whole seconds left, rounded up)
-export const rainSeconds = () => Math.max(1, Math.ceil(CFG.RAIN.TIME - G.rain.t - 1e-9));
+const rainSeconds = () => Math.max(1, Math.ceil(CFG.RAIN.TIME - G.rain.t - 1e-9));
 // what the rain plate says: the coins the players of this device collected, "🪙 3" (two local players: "🪙 3 · 5")
-export const rainPlateText = () => "🪙 " + myHeroes().map(l => (G.rain ? G.rain.got[l.slot] || 0 : 0)).join(" · ");
+const rainPlateText = () => "🪙 " + myHeroes().map(l => (G.rain ? G.rain.got[l.slot] || 0 : 0)).join(" · ");
 // the plate "🪙 N" at (x, y, w, h): the player's rain count beside the timer; text size and minimum are the caller's (the phone's fit rules)
 export function drawRainPlate(x, y, w, h, r, size, min, phone = false) {
   ui.rainPlate = null;
@@ -36,7 +36,7 @@ export function drawRainPlate(x, y, w, h, r, size, min, phone = false) {
 function rainBox(kind) {
   const pl = ui.rainPlate, R = LOOK.RAIN_LOOK;
   if (!pl) return null;
-  const m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), cx = pl.x + pl.w / 2, hd = cpx(R.phoneCount) * 1.25, hb = cpx(R.phoneBanner) * 1.25;
+  const m = cpx(8), gap = cpx(LOOK.BTN.gap), cx = pl.x + pl.w / 2, hd = cpx(R.phoneCount) * 1.25, hb = cpx(R.phoneBanner) * 1.25;
   const y0 = pl.y + pl.h + gap, y = kind === "count" ? y0 : y0 + hd, h = kind === "count" ? hd : hb;
   let left = m, right = UW - m;
   for (const b of [minimapRect(), ...ui.buttons, ...ui.hudRects.filter(r => !r.id.startsWith("rain:"))]) {   // (the rain's own texts are no blocks of each other)
@@ -55,10 +55,10 @@ function rainText(kind, text, size, spot, cy, alpha, swell) {
   const cx = PHONE ? spot.x + spot.w / 2 : UW / 2, y = PHONE ? spot.y + spot.h / 2 : cy;
   const maxW = PHONE ? (spot.w - 2 * cpx(LOOK.PHONE_BANNER.pad)) / LOOK.TEXT_TEST_SCALE + 0.01 : UW * 0.8;
   ctx.save(); ctx.globalAlpha = alpha;
-  labelFit(text, cx, y, size * swell, maxW, R.gold, "center", min, PHONE);   // (PHONE: the fit is judged ×TEXT_TEST_SCALE, as the box was made)
+  const f = labelFit(text, cx, y, size * swell, maxW, R.gold, "center", min, PHONE);   // (PHONE: the fit is judged ×TEXT_TEST_SCALE, as the box was made)
   ctx.restore();
-  if (PHONE) noteText("title", lastFit.sz / swell);
-  const r = { kind, text, x: cx - lastFit.w / 2, y: y - lastFit.sz * 0.6, w: lastFit.w, h: lastFit.sz * 1.2, size: lastFit.sz };
+  if (PHONE) noteText("title", f.sz / swell);
+  const r = { kind, text, x: cx - f.w / 2, y: y - f.sz * 0.6, w: f.w, h: f.sz * 1.2, size: f.sz };
   ui.hudRects.push({ id: "rain:" + kind, x: r.x, y: r.y, w: r.w, h: r.h, text });
   return r;
 }

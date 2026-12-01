@@ -52,7 +52,7 @@ export function drawNextStarted() {
   rowButtons({ x: x + pad, y: cy + countH + g, w: w - 2 * pad }, [
     { id: "online:next:join", text: L().joinNow, pref, color: M().ok, act: ringOff(n.join), main: true },
     { id: "online:next:leave", text: L().leaveRoom, pref, color: M().back, act: ringOff(n.leave) }
-  ], { size: c(O().btn), h: B, min: minMain(), oneRow: true });
+  ], { size: c(O().btn), h: B, oneRow: true });
 }
 
 // ---------- what the screen is showing ----------
@@ -108,7 +108,7 @@ export function openOnlineLink(code) {
 }
 // Escape / pad B / the back buttons: where "back" leads from this view
 export function onlineBack() {
-  if (ui.onlinePlay && mode === "play") { askLeaveLevel(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
+  if (ui.onlinePlay && mode === "play") { askLeaveRoom(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
   const v = onlineView();
   if (v === "joining") { st().joining = false; st().focus = null; return; }
   // SPEC-063 AC 5: in the room Back goes one step back — 2 → 1 → the question "Leave the room?" (a friend has one step: the question)
@@ -124,7 +124,6 @@ function askLeaveRoom() {
   const no = document.querySelectorAll("#leaveRoom button")[1];
   if (no) /** @type {HTMLElement} */ (no).dataset.back = "1";
 }
-const askLeaveLevel = askLeaveRoom;
 // the ping in the corner of an online level (the badge of the online HUD), and the toast of a result kept for a kid who was away (SPEC-046: "from the level you missed: +N")
 export function drawOnlineBadge() {
   const t = st().toast;
@@ -172,7 +171,7 @@ function rect(id, x, y, w, h, text, extra = {}) { ui.hudRects.push({ id, x, y, w
 // a button of this screen: the ring and Enter / A find it by its id (all start with "online:"); `main` marks the one Enter / A press when no ring is shown
 const ringOff = fn => () => { st().ring = false; fn(); };
 function mk(id, x, y, w, h, text, color, fn, { size = c(O().btn), main = false } = {}) {
-  return Object.assign(fitButton(x, y, w, h, text, color, ringOff(fn), size, minMain()), { id, main });
+  return Object.assign(fitButton(x, y, w, h, text, color, ringOff(fn), size), { id, main });
 }
 function pill(x, y, w, h, text, id) {
   rr(x, y, w, h, h * 0.35); fillStroke(O().pill, c(2), M().ink);
@@ -242,10 +241,10 @@ const drawConnecting = () => drawText(L().connecting, "online:connecting");
 const webPage = () => /^https?:$/.test(location.protocol);
 // SPEC-060 AC 9: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: the store updates it, and until SPEC-061 the screen says so. `?app=1` is the test door
 // (like ?standalone=1)
-export const nativeApp = () => {
+const nativeApp = () => {
   try { const C = /** @type {any} */ (window).Capacitor; return !!(C && typeof C.isNativePlatform === "function" && C.isNativePlatform()) || new URLSearchParams(location.search).get("app") === "1"; } catch (e) { return false; }
 };
-export function updateNow() {
+function updateNow() {
   const reload = () => location.reload();
   try { Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(r => r && r.update()).catch(() => { /* no worker: the reload is the update */ }).finally(reload); } catch (e) { reload(); }
 }
@@ -345,7 +344,7 @@ function slotsRow(f, y, h, owner) {
   });
 }
 // the rows of the waiting screen, top to bottom (the code row, the level chip and the grown-ups' line, the slots, the name picker, the last row): the slots get what the others leave (a phone's frame is short)
-export function waitGeom(f) {
+function waitGeom(f) {
   const B = f.B, codeH = c(PHONE ? R().phoneCodeH : R().codeH), chipH = c(PHONE ? R().phoneChipH : R().chipH), rg = rgap(), gaps = [rg / 2, rg, rg, f.g];   // the last gap is between buttons: no closer than the buttons' gap
   const sum = gaps.reduce((a, v) => a + v, 0), avail = f.Y1 - f.Y0 - 2 * B - codeH - chipH - sum;
   const cap = c(PHONE ? 200 : 230), slotsH = Math.min(avail, cap), extra = Math.min(c(16), (avail - slotsH) / 3);   // a tall frame: the slots stop at the cap and the rows get more air, the rest is left over top and bottom
@@ -412,7 +411,7 @@ function drawWait(f) {
       { id: "online:changeLevel", text: "✏ " + L().changeLevel, two: true, pref: c(PHONE ? 90 : 180), color: live ? M().icon : O().disabled, act: ringOff(() => lobby.setStep("choosing")) },
       { rest: true },
       { id: "online:start", text: startText, pref: c(PHONE ? 100 : 200), up: c(PHONE ? 0 : 3), main: true, color: live ? M().play : O().disabled, act: ringOff(pressStart) }
-    ], { size: bsz, h: B, min: minMain(), oneRow: true });
+    ], { size: bsz, h: B, oneRow: true });
   } else {
     mk("online:leave", f.X0, y, leaveWidth(bsz), B, leaveText, M().back, askLeaveRoom, { size: bsz });
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
@@ -437,7 +436,7 @@ function drawChoose(f) {
   const [, main] = rowButtons({ x: f.X0, y, w: f.X1 - f.X0 }, [
     { id: "online:leave", text: leaveText, pref: c(PHONE ? 100 : 160), color: M().back, act: ringOff(askLeaveRoom) }, { rest: true },
     { id: friends.length ? "online:start" : "online:invite", text: mainText, pref: c(PHONE ? 180 : 260), up: c(3), main: true, color: lobby.live() ? M().play : O().disabled, act: ringOff(friends.length ? lobby.start : () => lobby.setStep("waiting")) }
-  ], { size: bsz, h: B, min: minMain(), oneRow: true });
+  ], { size: bsz, h: B, oneRow: true });
   if (friends.length) drawFaces(friends, main.x - g, y + B / 2, c(PHONE ? R().phoneFaces : R().faces), B);
   banner({ banner: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th }, toast: { x: f.X0, y: f.Y0, w: f.X1 - f.X0, h: th } });
 }

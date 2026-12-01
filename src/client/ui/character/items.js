@@ -1,18 +1,15 @@
-// SPEC-011: Character → Items: the four cards (shopCards, shopPicture) and who wears what, on a phone and a computer. Client
+// SPEC-011: Character → Items: the four cards (shopCards; their pictures are itemPicture of ui/draw.js) and who wears what, on a phone and a computer. Client
 // module (moved out of index.html in Phase C).
 
 import { GLOVES, KISSES, RESCUE_KIT } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
-import { ITEM_ART } from "../../art.js";
-import { paperUI } from "../paper.js";
 import { LOOK } from "../../look.js";
 import { P_COLORS } from "../../outfits.js";
 import { OUT, UW } from "../../screen.js";
 import { buyGloves, buyKisses, buyRescueKit, setEquip } from "../../shop.js";
 import { ui } from "../../state.js";
-import { circle, drawKiss, drawKit, drawMitten, fillStroke, rr } from "../draw.js";
-import { drawArtFit } from "../artdraw.js";
+import { circle, fillStroke, itemPicture, rr } from "../draw.js";
 import { btnMin, btnPad, fitButton } from "../btnlayout.js";
 import { clipRows, fitText, fz, label, priceLabel, noteText, pDraw, pLabel, pRows, wrapText } from "../text.js";
 import { cpx, minPx } from "../layout.js";
@@ -24,17 +21,6 @@ export const shopCards = () => [
   { k: "kisses", name: L().kisses, desc: L().kissDesc, pack: L().kissPack(KISSES.pack), packN: KISSES.pack, have: L().kissHave(progress.inv.kisses), n: progress.inv.kisses, price: KISSES.price, buy: buyKisses },
   { k: "rescues", name: L().kit, desc: L().kitDesc, pack: L().kitPack(RESCUE_KIT.pack), packN: RESCUE_KIT.pack, have: L().kitHave(progress.inv.rescues), n: progress.inv.rescues, price: RESCUE_KIT.price, buy: buyRescueKit }
 ];
-// картинка карточки: s — размер (как у drawMitten); новая карточка магазина добавляет сюда свою (тест SPEC-008 AC 10)
-export const SHOP_PICTURES = {
-  mittens: (x, y, s) => drawMitten(x, y, s, "mittens"),
-  mega: (x, y, s) => drawMitten(x, y, s, "mega"),
-  kisses: (x, y, s) => drawKiss(x, y + s * 0.05, s * 1.18),
-  rescues: (x, y, s) => drawKit(x, y, s * 1.15)
-};
-export function shopPicture(k, x, y, s) {
-  if (paperUI() && ITEM_ART[k] && drawArtFit(ITEM_ART[k], x, y, s * 1.25)) return;   // SPEC-020: картинка вещи
-  if (SHOP_PICTURES[k]) SHOP_PICTURES[k](x, y, s);
-}
 // SPEC-007/009: вкладка «Вещи» Персонажа на телефоне (f — рамка экрана phoneFrame())
 export function itemsPhone(f) {
   const c = cpx, { X0, X1, Y0, Y1, g, B } = f;
@@ -100,7 +86,7 @@ export function itemsPhone(f) {
     const x0 = X0 + i * (cw + cg), cx = x0 + cw / 2, b = bl[i];
     rr(x0, y0, cw, ch, c(16)); fillStroke("#fff", 3);
     const pcy = y0 + pad + top / 2, pw = picH * S.picW, ph = picH * S.picBox;
-    shopPicture(cd.k, cx, pcy, picH);
+    itemPicture(cd.k, cx, pcy, picH);
     ui.hudRects.push({ id: "card-pic:" + cd.k, x: cx - pw / 2, y: pcy - ph / 2, w: pw, h: ph });
     if (m.badge) {                                                         // сколько есть — кружок с числом справа от картинки
       const bx = cx + pw / 2 + c(S.gap) + br;
@@ -128,7 +114,7 @@ export function itemsPhone(f) {
   ["none", "mittens", "mega"].forEach((k, j) => {
     const on = progress.equip[0] === k, bw = c(118), bx = X0 + c(4) + lw + c(16) + j * (bw + g);
     fitButton(bx, wy, bw, B, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(0, k), fz(16, "main"));
-    if (k !== "none") { (paperUI() && drawArtFit(ITEM_ART[k], bx + c(28), wy + B / 2, c(34))) || drawMitten(bx + c(28), wy + B / 2, c(26), k); pLabel("×" + progress.inv[k], bx + c(72), wy + B / 2, "main", 16, "#fff"); }
+    if (k !== "none") { itemPicture(k, bx + c(28), wy + B / 2, c(26)); pLabel("×" + progress.inv[k], bx + c(72), wy + B / 2, "main", 16, "#fff"); }
   });
 }
 // SPEC-007/009: вкладка «Вещи» Персонажа на компьютере
@@ -138,7 +124,7 @@ export function itemsDesktop() {
   cards.forEach((c, i) => {
     const x0 = UW / 2 - 425 + i * (w + gap), cx = x0 + w / 2, y0 = 92, bw = Math.min(190, w - 20);
     rr(x0, y0, w, 292, 22); fillStroke("#fff", 3.5);
-    shopPicture(c.k, cx, y0 + 44, 62);
+    itemPicture(c.k, cx, y0 + 44, 62);
     wrapText(c.name, cx, y0 + 93, 18, w - 20, 2, OUT, 900);
     wrapText(c.desc, cx, y0 + 140, 14, w - 22, 2, "#475569", 700);
     fitText(c.pack, cx, y0 + 182, 13, w - 22, "center", "#64748b", 600);
@@ -154,7 +140,7 @@ export function itemsDesktop() {
     ["none", "mittens", "mega"].forEach((k, j) => {
       const on = progress.equip[pi] === k, bx = UW / 2 - 110 + j * 165;
       fitButton(bx, y, 155, 48, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(pi, k), 16);
-      if (k !== "none") { (paperUI() && drawArtFit(ITEM_ART[k], bx + 34, y + 24, 40)) || drawMitten(bx + 34, y + 24, 30, k); label("×" + progress.inv[k], bx + 90, y + 24, 16, "#fff"); }
+      if (k !== "none") { itemPicture(k, bx + 34, y + 24, 30); label("×" + progress.inv[k], bx + 90, y + 24, 16, "#fff"); }
     });
   });
 }

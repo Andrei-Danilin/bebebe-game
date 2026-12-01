@@ -42,7 +42,6 @@ const play = { active: false, round: /** @type {any} */ (undefined), game: /** @
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now(), net.ping), latestHero: play.latest ? { x: play.latest.littles[play.slot].x, y: play.latest.littles[play.slot].y, ack: play.latest.ackSeq } : null, latestStars: play.latest ? play.latest.stars.map(s => ({ id: s.id, x: s.x, y: s.y })) : [] });   // net: the network panel's numbers (SPEC-062 AC 1)
-export const onlinePlaying = () => play.active;
 
 // SPEC-060 AC 5: this device's signature of the level it built (core/compat.js). Tests may name another one with window.__bbForceSig (an init script, like __bbOnlineUrl), to be the client whose core disagrees
 const mySignature = game => (typeof window !== "undefined" && typeof window.__bbForceSig === "string" ? window.__bbForceSig : levelSignature(game));

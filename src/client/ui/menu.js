@@ -5,9 +5,12 @@ import { progress } from "../../core/economy.js";
 import { drawCard } from "./paper.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
+import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
+import { fitButton } from "./btnlayout.js";
 import { rr } from "./draw.js";
-import { cpx, menuFrameGeom, phoneFrameGeom } from "./layout.js";
+import { btnGap, cardInset, cpx, menuFrameGeom, minPx, phoneFrameGeom, px } from "./layout.js";
+import { fitLine, lineAt } from "./text.js";
 // SPEC-017: рамка экрана меню — карточка и её поля из LOOK.MENU_LOOK (телефон — phoneFrame); box — своя карточка (главный экран)
 /** @param {any} [box] @param {boolean} [card] */
 export function menuFrame(box = LOOK.MENU_LOOK.frame, card = true) {
@@ -20,6 +23,21 @@ export function phoneFrame(card = true) {
   const m = cpx(8);
   if (card) drawCard(m, m, UW - 2 * m, UH - 2 * m, cpx(22));
   return phoneFrameGeom();
+}
+// SPEC-064: the shell the level card and the "New here!" card share. dialogGeom: what their body is measured with → { k (CSS px per UI px on a phone), B (the ✕ and the title row), g, BH (the bottom buttons), pad, cw, minMain, minHint }
+export function dialogGeom() {
+  const A = LOOK.MENU_LOOK.map, k = px(1), B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : A.cardB;
+  return { k, B, g: btnGap(), BH: PHONE ? B + 6 * k : A.cardBtn, pad: cardInset(), cw: Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), minMain: PHONE ? minPx("main") : 13, minHint: PHONE ? minPx("hint") : 12 };
+}
+// dialogCard: the dim, the card of height ch in the middle, the ✕ (ids[0], does `onClose`) and the title (ids[1]) in its top row → { x, y, body: where the body starts }
+export function dialogCard(d, ch, title, ids, onClose) {
+  const M = LOOK.MENU_LOOK, { k, B, g, pad, cw, minMain } = d, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2);
+  ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
+  drawCard(x, y, cw, ch, M.map.cardR * k);
+  ui.cardRect = { x, y, w: cw, h: ch };
+  fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, onClose, PHONE ? cpx(18) : 20).id = ids[0];
+  lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - 3 * pad - B), x + pad, y + pad + B / 2, M.title, { align: "left" });
+  return { x, y, body: y + pad + B + g };
 }
 // ---------- Миры (SPEC-006): звёзды мира, маленькая картинка из цветов THEMES (плашки бонусных миров на главном экране) ----------
 export const worldStarsOf = w => Object.values(progress.worlds[w].stars).reduce((a, b) => a + b, 0);

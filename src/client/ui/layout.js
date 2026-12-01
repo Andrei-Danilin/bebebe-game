@@ -14,8 +14,10 @@ import { textW } from "./measure.js";
 // CSS px → UI px: на телефоне кнопки и шрифты задаются в CSS px (под палец), рисуем в UI px
 export const cpx = n => n * UW / CSS_W;
 export const px = n => (PHONE ? cpx(n) : n);   // a size in CSS px on a phone, in UI px on a desktop
+export const btnGap = () => px(LOOK.BTN.gap);   // the gap between two buttons (SPEC-064: the one)
 export const minPx = cat => cpx(LOOK.PHONE_TEXT[cat]);   // самый мелкий текст этого вида в UI px
 export const hudFont = sz => `900 ${sz}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;
+export const textFont = (weight, sz) => `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;   // the font of plain text (a paragraph, a note)
 
 // ---------- Телефон: мини-карта, верхняя полоса, кружки команды ----------
 export const showMinimap = () => PHONE && (mode === "play" || mode === "pause");
@@ -42,7 +44,7 @@ function chipDiameter() {
 }
 export function teamRect() {
   const mm = minimapRect(), cd = chipDiameter(), cw = cd + cpx(3), w = G.littles.length * cw + cpx(10), h = cd + cpx(8);
-  return { x: mm.x + mm.w - w, y: mm.y + mm.h + cpx(LOOK.PHONE_BTN_GAP), w, h, cd, cw };
+  return { x: mm.x + mm.w - w, y: mm.y + mm.h + btnGap(), w, h, cd, cw };
 }
 
 // SPEC-048 AC 8: the team's chips plate of the desktop HUD (top right): the chips are CHIP_W wide, 7 px of plate on each side
@@ -69,13 +71,13 @@ export const cardBox = (x, y, w, h) => { const i = cardInset(); return { x: x + 
 // SPEC-039: the geometry of a menu screen's frame, without drawing it (menuFrame / phoneFrame of menu.js draw the card on top of it)
 export function phoneFrameGeom() {
   const m = cpx(8), c = cardBox(m, m, UW - 2 * m, UH - 2 * m);
-  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: cpx(LOOK.PHONE_BTN_GAP), B: cpx(LOOK.PHONE_BTN_MIN) };
+  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: btnGap(), B: cpx(LOOK.PHONE_BTN_MIN) };
 }
 /** @param {any} [box] */
 export function menuFrameGeom(box = LOOK.MENU_LOOK.frame) {
   if (PHONE) return phoneFrameGeom();
   const F = LOOK.MENU_LOOK.frame, x = UW / 2 - box.w / 2, c = cardBox(x, box.y, box.w, box.h);
-  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: F.g, B: F.B, x, y: box.y, w: box.w, h: box.h };
+  return { X0: c.x, X1: c.x + c.w, Y0: c.y, Y1: c.y + c.h, g: btnGap(), B: F.B, x, y: box.y, w: box.w, h: box.h };
 }
 // наряды: колонка игрока 1 (шире: 4 строки нарядов) и колонка Большого; окошки 3D-превью
 // SPEC-017: под верхней полосой магазина (вкладки), без заголовков колонок — имя на подписи под превью

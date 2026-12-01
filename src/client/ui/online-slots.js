@@ -15,7 +15,7 @@ import { minPx, px as c } from "./layout.js";
 import { nameFit, noteText } from "./text.js";
 
 const O = () => LOOK.ONLINE_UI, S = () => LOOK.ONLINE_UI.slot, M = () => LOOK.MENU_LOOK;
-export const slotNameSize = () => c(PHONE ? O().phoneText : O().text - 2);
+const slotNameSize = () => c(PHONE ? O().phoneText : O().text - 2);
 export const slotNameMin = () => (PHONE ? minPx("hint") : O().minHintDesk);
 const lineH = () => slotNameSize() * S().lineK;
 
@@ -33,7 +33,7 @@ export function slotGeom(x, y, w, h, owner = false) {
 export const slotName = (text, geo) => nameFit(text, geo.band.w, slotNameSize(), slotNameMin());
 
 // ---------- the flat figure: the kid's colours as a small picture (before his hero's picture is in; a bot: grey) ----------
-const FLAT_H = 1.15, FLAT_TOP = 0.1;   // the figure drawn at scale s is about FLAT_W·s wide and FLAT_H·s tall (its hair and hat reach FLAT_TOP·s above `top`)
+const FLAT_H = 1.15, FLAT_TOP = 0.1;   // the figure drawn at scale s is FLAT_H·s tall (its hair and hat reach FLAT_TOP·s above `top`); heroBox gives it its width
 /** SPEC-064 AC 1: the box a kid's figure is drawn in — LOOK.HERO_PIC.aspect (the flat figure's own), as big as the picture area allows, centred in it. The flat figure and the 3D picture both cover exactly this box, so one replaces the other with no jump. */
 function heroBox(pic) {
   const h = Math.min(pic.h, pic.w / LOOK.HERO_PIC.aspect), w = h * LOOK.HERO_PIC.aspect;

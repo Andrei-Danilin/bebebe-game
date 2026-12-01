@@ -13,12 +13,12 @@ import { ui } from "../state.js";
 import { openPictures, openPractice } from "../tutorial.js";
 import { sheetArt } from "../tutorial-data.js";
 import { openGrownUps } from "./grownups.js";
-import { btnNeed, fitButton, homeButton } from "./btnlayout.js";
+import { btnNeed, fitButton, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
-import { drawArtFit, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
+import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
-import { fitLine, label, noteRows, noteText, noteUnfit, plainText, rowsAt, scaledW, sideFit, storyMin, storyPx, titleRows } from "./text.js";
-import { cpx, minPx } from "./layout.js";
+import { fitLine, label, lineAt, noteRows, noteText, noteUnfit, rowsAt, scaledW, shrinkFit, sideFit, storyMin, storyPx, titleRows, wordRows } from "./text.js";
+import { cpx, minPx, px, textFont } from "./layout.js";
 
 // SPEC-032 AC 7: значки правил «Как играть» — картинки по порядку RULE_ICONS (❤ 👀 🤝 ⏱ 🏠 🍌 👣); нет картинки — эмодзи
 // картинка главы по своему пути c.image (SPEC-020: тем же загрузчиком artFile); нет пути, грузится или ошибка — null
@@ -28,11 +28,10 @@ const chapterTitle = c => c.id === "began" ? "📖 " + L().chapters.began : c.id
   : `${WORLD_ICONS[c.id]} ${L().worlds[c.id]}${BONUS_WORLDS.includes(c.id) ? " · " + L().bonus : ""}`;
 // заглушка картинки: лист бумаги, карандашный рисунок (Большой и двое Маленьких обнимают его сзади), «Комикс скоро будет»
 function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false — без подписи «комикс скоро» (запасная страница обучения)
-  const S = LOOK.MENU_LOOK.story, k = PHONE ? cpx(1) : 1;
+  const S = LOOK.MENU_LOOK.story, k = px(1);
   rr(r.x, r.y, r.w, r.h, 10 * k); fillStroke(S.paper, 3 * k);
   if (locked) {
-    ctx.font = `${Math.min(r.w, r.h) * 0.35}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    fillT("🔒", r.x + r.w / 2, r.y + r.h / 2);
+    emojiAt("🔒", r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) * 0.35);
     return;
   }
   const u = Math.min(r.w, r.h * 1.2) / 10, cx = r.x + r.w / 2, base = r.y + r.h * 0.68;
@@ -51,26 +50,28 @@ function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false 
   ctx.restore();
   if (!soon) return;
   const min = PHONE ? minPx("main") : 13, f = fitLine(L().comicSoon, PHONE ? cpx(16) : 18, min, r.w - 16 * k), ty = r.y + r.h - f.sz;
-  plainText(f.text, cx, ty, f.sz, LOOK.MENU_LOOK.lockedInk, "center");
-  if (PHONE) noteText("main", f.sz);
-  ui.hudRects.push({ id: "story:soon", x: cx - f.w / 2, y: ty - f.sz * 0.6, w: f.w, h: f.sz * 1.2, text: f.text });
+  lineAt("story:soon", f, cx, ty, LOOK.MENU_LOOK.lockedInk, { plain: true });
+}
+// a row of n page dots centred at (cx, cy), the current one bigger, colourOf(i) the fill of each → the row's rectangle
+function pageDots(n, cur, cx, cy, colourOf) {
+  const k = px(1), dr = LOOK.MENU_LOOK.story.dot * k, step = dr * 3.4, x0 = cx - step * (n - 1) / 2;
+  for (let i = 0; i < n; i++) { circle(x0 + i * step, cy, i === cur ? dr * 1.5 : dr); fillStroke(colourOf(i), 2 * k); }
+  return { x: x0 - dr * 1.5, y: cy - dr * 1.5, w: step * (n - 1) + dr * 3, h: dr * 3 };
 }
 export function drawStory() {
-  const M = LOOK.MENU_LOOK, S = M.story, k = PHONE ? cpx(1) : 1, minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12;
+  const M = LOOK.MENU_LOOK, S = M.story, k = px(1), minMain = PHONE ? minPx("main") : 13, minHint = PHONE ? minPx("hint") : 12;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
   const c = STORY[storyCh], open = chapterOpen(c), rules = ui.storyPage === "rules";
   // верхний ряд: ◀ назад, заголовок, «❓ Как играть» / «📖 История»
   const backText = PHONE ? "◀" : "◀ " + (storyBack === "levelCard" ? L().level + " " + cardLevel : L().home);
   const bw = PHONE ? B : S.backW;
-  fitButton(X0, Y0, bw, B, backText, M.back, goBack, PHONE ? cpx(18) : 20, minMain).id = "back:story";
+  fitButton(X0, Y0, bw, B, backText, M.back, goBack, PHONE ? cpx(18) : 20).id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;
   const tsz = PHONE ? cpx(16) : 19, tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz), btnNeed("❓ " + L().howToPlay, tsz))));
-  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, tsz, minMain).id = rules ? "story:chapters" : "story:rules";
+  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, tsz).id = rules ? "story:chapters" : "story:rules";
   const title = rules ? "❓ " + L().howToPlay : (open ? "" : "🔒 ") + chapterTitle(c);
   const tx0 = X0 + bw + g, tmax = X1 - tw - g - tx0, tf = fitLine(title, PHONE ? Math.max(minMain, storyPx(20)) : 26, minMain, tmax);   // SPEC-031: × масштаб экрана
-  label(tf.text, tx0 + tmax / 2, Y0 + B / 2, tf.sz, rules ? M.storyBtn : M.title, "center");
-  if (PHONE) noteText("main", tf.sz);
-  ui.hudRects.push({ id: "story:title", x: tx0 + tmax / 2 - tf.w / 2, y: Y0 + B / 2 - tf.sz * 0.6, w: tf.w, h: tf.sz * 1.2, text: tf.text });
+  lineAt("story:title", tf, tx0 + tmax / 2, Y0 + B / 2, rules ? M.storyBtn : M.title);
   const top = Y0 + B + g;
   if (rules) {
     drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHint);
@@ -79,11 +80,9 @@ export function drawStory() {
   // нижний ряд: ◀ ▶ между главами, посередине точки глав (текущая — крупнее, закрытые — серые)
   const by = Y1 - B;
   const nw = PHONE ? B : B * 1.4;
-  fitButton(X0, by, nw, B, "◀", M.nav, () => storyStep(-1), PHONE ? cpx(20) : 24, minMain).id = "story:prev";
-  fitButton(X1 - nw, by, nw, B, "▶", M.nav, () => storyStep(1), PHONE ? cpx(20) : 24, minMain).id = "story:next";
-  const dr = S.dot * k, step = dr * 3.4, dx0 = (X0 + X1) / 2 - step * (STORY.length - 1) / 2;
-  STORY.forEach((q, i) => { circle(dx0 + i * step, by + B / 2, i === storyCh ? dr * 1.5 : dr); fillStroke(i === storyCh ? M.title : chapterOpen(q) ? M.panel : M.locked, 2 * k); });
-  ui.hudRects.push({ id: "story:dots", x: dx0 - dr * 1.5, y: by + B / 2 - dr * 1.5, w: step * (STORY.length - 1) + dr * 3, h: dr * 3 });
+  fitButton(X0, by, nw, B, "◀", M.nav, () => storyStep(-1), PHONE ? cpx(20) : 24).id = "story:prev";
+  fitButton(X1 - nw, by, nw, B, "▶", M.nav, () => storyStep(1), PHONE ? cpx(20) : 24).id = "story:next";
+  ui.hudRects.push({ id: "story:dots", ...pageDots(STORY.length, storyCh, (X0 + X1) / 2, by + B / 2, i => (i === storyCh ? M.title : chapterOpen(STORY[i]) ? M.panel : M.locked)) });
   // посередине: картинка слева, текст справа (закрытая глава — 🔒 и что для неё надо пройти).
   // SPEC-031: сначала текст — кегль × масштаб экрана, мельче до самого мелкого, потом картинка уже (sideFit); картинка — на остальном
   const text = open ? c.text[lang] : WORLDS.includes(c.id) ? lockedText(c.id) : L().endedLocked;
@@ -97,16 +96,9 @@ export function drawStory() {
   const pic = { x: X0, y: top, w: pw, h: mh };
   let imgRect = null, picBox = pic;
   if (img) {
-    const fr = 5 * k, sw = img.width * cr[2], sh = img.height * cr[3], sc = Math.min((pic.w - 2 * fr) / sw, (pic.h - 2 * fr) / sh), iw = sw * sc, ih = sh * sc;
-    const ix = pic.x + (pic.w - iw) / 2, iy = pic.y + (pic.h - ih) / 2;
-    imgRect = [ix, iy, iw, ih];
-    picBox = { x: ix - fr - 1.5 * k, y: iy - fr - 1.5 * k, w: iw + 2 * fr + 3 * k, h: ih + 2 * fr + 3 * k };   // SPEC-031: с рамкой (и половиной её линии)
-    rr(ix - fr, iy - fr, iw + 2 * fr, ih + 2 * fr, 6 * k); fillStroke(S.paper, 3 * k);   // бумажная рамка
-    const ga = artName ? fadeIn(artName) : ctx.globalAlpha;
-    ctx.drawImage(img, img.width * cr[0], img.height * cr[1], sw, sh, ix, iy, iw, ih);
-    if (artName) noteArt(artName);
-    fadeOut(ga);
-    tape(ix + 6 * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - 6 * k, iy + 2 * k, 0.7, k * 0.8);
+    const r = paperPicture(img, cr, pic, artName);
+    imgRect = [r.ix, r.iy, r.iw, r.ih];
+    picBox = r.box;   // SPEC-031: с рамкой (и половиной её линии)
   } else storyPlaceholder(pic, !open);
   // SPEC-026 / SPEC-033: слова папы клетки 1 в её облачке (только буквы, SPEC-032); остальные три облачка — в комиксе по ▶
   const bubbles = img && artName && c.bubbles ? drawBubbles([{ i: 0, text: c.bubbles[lang][0] }], cr, ...imgRect) : [];
@@ -117,8 +109,7 @@ export function drawStory() {
     regButton(bx, byy, r, r, "▶", watchChapter, "story:scene", r);
   }
   const tx = X0 + pw + 2 * g, th = b.rows.length * b.sz * 1.2;
-  rowsAt(open ? "story:text" : "story:locked", b, tx + tW / 2, top + Math.max(0, (mh - th) / 2), open ? M.ink : M.lockedInk);
-  ui.hudRects[ui.hudRects.length - 1].text = text;
+  rowsAt(open ? "story:text" : "story:locked", b, tx + tW / 2, top + Math.max(0, (mh - th) / 2), open ? M.ink : M.lockedInk, 800, text);
   if (PHONE) noteText("story", b.sz);   // SPEC-031: свой вид — свой самый мелкий (STORY_TEXT_MIN)
   // SPEC-031: picBox — картинка с рамкой (или заглушка), fit — весь текст влез в своё место, picShare — доля ширины под картинку
   ui.storyInfo = { chapter: c.id, index: storyCh, locked: !open, page: "chapters", title, text, art: !open ? "locked" : img ? "image" : "placeholder", load: storyLoad(c), pic, bubbles, picBox, fit: b.fit, picShare, crop: img ? cr : null };
@@ -128,20 +119,14 @@ export function drawStory() {
 // только про палец). Нижний ряд: «Для взрослых» слева (SPEC-025 AC 6), справа «Картинки» (страницы A1…C4) и «Тренировка» (только игры).
 // Всё влезает: кегль правил и управления мельчает вместе (не мельче подсказок), строка правила — до трёх рядов
 function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHint) {
-  const M = LOOK.MENU_LOOK, S = M.story, R = S.rules, k = PHONE ? cpx(1) : 1, by = Y1 - B, lines = L().rules(CFG.DOWN_TIME);
+  const M = LOOK.MENU_LOOK, S = M.story, R = S.rules, k = px(1), by = Y1 - B, lines = L().rules(CFG.DOWN_TIME);
   // нижний ряд: справа «Тренировка», левее «Картинки» (бумажные кнопки со значком, как на главном), слева «Для взрослых»
   const bsz = PHONE ? cpx(18) : 20, gt = L().forGrownUps;
-  const gw = Math.min((X1 - X0) * R.grownW, Math.max(B * 2, btnNeed(gt, PHONE ? cpx(16) : 17)));
-  fitButton(X0, by, gw, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17, minMain).id = "story:grownups";
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  const room = (X1 - X0 - gw - 3 * g) / 2, bws = acts.map(a => Math.min(room, Math.max(B * R.btnMinW, btnNeed(a.text, bsz) + B * R.btnIcon)));
-  let bx = X1;
-  for (let i = acts.length - 1; i >= 0; i--) {
-    bx -= bws[i];
-    if (!homeButton(bx, by, bws[i], B, acts[i], bsz, minMain)) fitButton(bx, by, bws[i], B, acts[i].emoji + acts[i].text, acts[i].color, acts[i].act, bsz, minMain).id = acts[i].id;
-    bx -= g;
-  }
+  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, up: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, oneRow: true }).rows[0];
+  fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17).id = "story:grownups";
+  acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, bsz));
   // управление: на компьютере — под правилами (слева), на телефоне — под картинкой (справа: слева правилам нужна вся высота)
   const mh = by - g - top;
   const ctl = PHONE ? [["controls:touch", L().touch1]] : [["controls:0", L().controls1], ["controls:1", L().controls2]];
@@ -164,23 +149,14 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
     for (let L0 = lay(minHint, lw); (L0.h > mh || !L0.fit) && lw < (X1 - X0) * R.phoneShareMax; L0 = lay(minHint, lw)) lw = Math.min(lw + (X1 - X0) * 0.02, (X1 - X0) * R.phoneShareMax);
     iconK = icon0;
   }
-  const px = X0 + lw + 2 * g, rw = X1 - px;
+  const colX = X0 + lw + 2 * g, rw = X1 - colX;
   const phoneCtl = PHONE ? ctlRows(cpx(S.phoneRule), rw) : null;
   // справа — лист A целиком (без картинки — запасная страница первой клетки)
-  const pic = { x: px, y: top, w: rw, h: mh - (phoneCtl ? ctlH(phoneCtl) : 0) };
+  const pic = { x: colX, y: top, w: rw, h: mh - (phoneCtl ? ctlH(phoneCtl) : 0) };
   const img = art(sheetArt("a"));
   let picBox = pic;
-  if (img) {
-    const fr = R.frame * k, sc = Math.min((pic.w - 2 * fr) / img.width, (pic.h - 2 * fr) / img.height), iw = img.width * sc, ih = img.height * sc;
-    const ix = pic.x + (pic.w - iw) / 2, iy = pic.y + (pic.h - ih) / 2;
-    rr(ix - fr, iy - fr, iw + 2 * fr, ih + 2 * fr, R.frameR * k); fillStroke(S.paper, 3 * k);   // бумажная рамка, как в «Истории»
-    const ga = fadeIn(sheetArt("a"));
-    ctx.drawImage(img, ix, iy, iw, ih);
-    fadeOut(ga);
-    noteArt(sheetArt("a"));
-    tape(ix + R.tapeIn * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - R.tapeIn * k, iy + 2 * k, 0.7, k * 0.8);
-    picBox = { x: ix - fr - 1.5 * k, y: iy - fr - 1.5 * k, w: iw + 2 * fr + 3 * k, h: ih + 2 * fr + 3 * k };
-  } else storyPlaceholder(pic, false, false);
+  if (img) picBox = paperPicture(img, [0, 0, 1, 1], pic, sheetArt("a")).box;
+  else storyPlaceholder(pic, false, false);
   let size = PHONE ? cpx(S.phoneRule) : S.rule, L1 = lay(size, lw);
   while (size > minHint && (L1.h > mh || !L1.fit)) { size = Math.max(minHint, size - 0.5); L1 = lay(size, lw); }
   while (iconK > R.iconMin && (L1.h > mh || !L1.fit)) { iconK = Math.max(R.iconMin, iconK - 0.05); L1 = lay(size, lw); }   // самый мелкий кегль и всё равно тесно — значки чуть меньше
@@ -189,12 +165,10 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
   L1.rows.forEach((b, i) => {
     const lh = b.sz * rlh, ic = iconOf(b.sz), rowH = Math.max(b.rows.length * lh, ic), tx = X0 + ic + b.sz * R.iconGap;
     const name = RULE_ART[i], cy = y + rowH / 2;
-    if (!(name && drawArtFit(name, X0 + ic / 2, cy, ic))) {   // нет картинки — эмодзи, как раньше
-      ctx.font = `${b.sz * R.emoji}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(RULE_ICONS[i] || "•", X0 + ic / 2, cy);
-    } else drawnIcons.push(name);
+    if (name && drawArtFit(name, X0 + ic / 2, cy, ic)) drawnIcons.push(name);
+    else emojiAt(RULE_ICONS[i] || "•", X0 + ic / 2, cy, b.sz * R.emoji, M.ink);   // нет картинки — эмодзи, как раньше
     ui.hudRects.push({ id: "rulesIcon:" + i, x: X0, y: cy - ic / 2, w: ic, h: ic });
-    ctx.font = `800 ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "left"; ctx.fillStyle = M.ink;
+    ctx.font = textFont(800, b.sz); ctx.textAlign = "left"; ctx.fillStyle = M.ink;
     const ty = cy - b.rows.length * lh / 2;
     b.rows.forEach((q, j) => fillT(q, tx, ty + lh * (j + 0.5)));
     if (PHONE) noteText("hint", b.sz);
@@ -203,11 +177,10 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
     y += rowH + rowGap;
   });
   let cy = phoneCtl ? picBox.y + picBox.h + R.ctlGap * k : y + R.ctlGap * k;
-  const cx = phoneCtl ? px + rw / 2 : X0 + lw / 2;
+  const cx = phoneCtl ? colX + rw / 2 : X0 + lw / 2;
   ctl.forEach(([id, t], i) => {
     const b = (phoneCtl || L1.cb)[i];
-    cy += rowsAt(id, b, cx, cy, M.soft) + 2 * k;
-    ui.hudRects[ui.hudRects.length - 1].text = t;
+    cy += rowsAt(id, b, cx, cy, M.soft, 800, t) + 2 * k;
     if (PHONE) noteText("hint", b.sz);
   });
   ui.storyInfo = { chapter: c.id, index: storyCh, locked: !open, page: "rules", title, text: "", art: img ? "tutorial_a" : "placeholder", picBox, icons: drawnIcons };
@@ -216,24 +189,15 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
 // строки текста облачка: кегль от size до min (шаг 0,5), не больше lines строк, не шире maxW и не выше maxH (× TEXT_TEST_SCALE);
 // → { rows, sz, w, h, fit } (fit = false: не влезло и самым мелким — тогда самым мелким, всё равно не больше lines строк: шире облачка)
 function bubbleRows(text, maxW, maxH, size, min, lines) {
-  const lh = LOOK.MENU_LOOK.scene.bubbleLh;
-  const wrap = mw => {
-    const rows = [];
-    let cur = "";
-    for (const wd of text.split(" ")) { const t = cur ? cur + " " + wd : wd; if (scaledW(t) > mw && cur) { rows.push(cur); cur = wd; } else cur = t; }
-    rows.push(cur);
-    return rows;
-  };
-  for (let sz = size; ; sz = Math.max(min, sz - 0.5)) {
-    ctx.font = `800 ${sz}px system-ui, "Segoe UI", sans-serif`;
-    let rows = wrap(maxW);
-    const fit = rows.length <= lines && Math.max(...rows.map(scaledW)) <= maxW && rows.length * sz * lh <= maxH;
-    if (fit || sz <= min) {
-      // SPEC-032 (ревью): не влезло и самым мелким — всё равно пишется (пустых облачков не бывает), не больше lines строк
-      for (let mw = maxW; rows.length > lines; mw += sz / 2) rows = wrap(mw);
-      return { rows, sz, w: Math.max(...rows.map(scaledW)), h: rows.length * sz * lh, fit, lh };
-    }
-  }
+  const lh = LOOK.MENU_LOOK.scene.bubbleLh, b = shrinkFit(size, min, sz => {
+    ctx.font = textFont(800, sz);
+    const rows = wordRows(text, maxW, scaledW);
+    return { rows, sz, fit: rows.length <= lines && Math.max(...rows.map(scaledW)) <= maxW && rows.length * sz * lh <= maxH };
+  });
+  let rows = b.rows;
+  // SPEC-032 (ревью): не влезло и самым мелким — всё равно пишется (пустых облачков не бывает), не больше lines строк
+  for (let mw = maxW; rows.length > lines; mw += b.sz / 2) rows = wordRows(text, mw, scaledW);
+  return { rows, sz: b.sz, w: Math.max(...rows.map(scaledW)), h: rows.length * b.sz * lh, fit: b.fit, lh };
 }
 // list — [{ i, text }] (облачко i = клетка i), cr — какая часть картинки нарисована (доли [x, y, w, h]), ix…ih — где она на экране.
 // SPEC-032 AC 9–10: только буквы — внутри белого нарисованного облачка (без своей заливки и контура поверх картинки): тёмные, жирные,
@@ -258,7 +222,7 @@ function drawBubbles(list, cr, ix, iy, iw, ih) {
     const lh = b.sz * b.lh, top = cy - b.h / 2;
     if (!ui.bubbleTextOff) {                                  // SPEC-032 AC 12: тест сравнивает кадр с буквами и без них
       ctx.save();
-      ctx.font = `800 ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = S.bubbleInk;
+      ctx.font = textFont(800, b.sz); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = S.bubbleInk;
       b.rows.forEach((r, j) => fillT(r, cx, top + lh * (j + 0.5)));
       ctx.restore();
     }
@@ -267,16 +231,16 @@ function drawBubbles(list, cr, ix, iy, iw, ih) {
   }
   return out;
 }
-// картинка img (часть cr — доли) в бумажной рамке со скотчем по центру места pic → { ix, iy, iw, ih (картинка на экране), box (с рамкой) }
+// картинка img (часть cr — доли) в бумажной рамке со скотчем по центру места pic → { ix, iy, iw, ih (картинка на экране), box (с рамкой) }; name — её имя в art (появляется плавно и считается в artUse; у картинки главы своего пути имени нет)
 function paperPicture(img, cr, pic, name) {
-  const k = PHONE ? cpx(1) : 1, fr = 5 * k, sw = img.width * cr[2], sh = img.height * cr[3];
+  const S = LOOK.MENU_LOOK.story, R = S.rules, k = px(1), fr = R.frame * k, sw = img.width * cr[2], sh = img.height * cr[3];
   const sc = Math.min((pic.w - 2 * fr) / sw, (pic.h - 2 * fr) / sh), iw = sw * sc, ih = sh * sc, ix = pic.x + (pic.w - iw) / 2, iy = pic.y + (pic.h - ih) / 2;
-  rr(ix - fr, iy - fr, iw + 2 * fr, ih + 2 * fr, 6 * k); fillStroke(LOOK.MENU_LOOK.story.paper, 3 * k);   // бумажная рамка, как в «Истории»
-  const ga = fadeIn(name);
+  rr(ix - fr, iy - fr, iw + 2 * fr, ih + 2 * fr, R.frameR * k); fillStroke(S.paper, 3 * k);   // бумажная рамка
+  const ga = name ? fadeIn(name) : ctx.globalAlpha;
   ctx.drawImage(img, img.width * cr[0], img.height * cr[1], sw, sh, ix, iy, iw, ih);
-  noteArt(name);
+  if (name) noteArt(name);
   fadeOut(ga);
-  tape(ix + 6 * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - 6 * k, iy + 2 * k, 0.7, k * 0.8);
+  tape(ix + R.tapeIn * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - R.tapeIn * k, iy + 2 * k, 0.7, k * 0.8);
   return { ix, iy, iw, ih, box: { x: ix - fr - 1.5 * k, y: iy - fr - 1.5 * k, w: iw + 2 * fr + 3 * k, h: ih + 2 * fr + 3 * k } };
 }
 // SPEC-033 AC 2: карточка «Как играть» (после комикса на первом запуске): большое название, строка под ним, картинка howto_card (нет — клетка A1
@@ -313,8 +277,7 @@ function drawIntroCard(area, pg, g, n) {
   const lh = tb.sz * 1.2;
   tb.rows.forEach((r, i) => label(r, cx, ty + lh * (i + 0.5), tb.sz, M.title, "center"));
   ui.hudRects.push({ id: "scene:title", x: cx - tb.w / 2, y: ty, w: tb.w, h: hOf(tb, 1.2), text: pg.title, rows: tb.rows.slice(), size: tb.sz });
-  rowsAt("scene:caption", lb, cx, ty + hOf(tb, 1.2) + g, M.ink);
-  ui.hudRects[ui.hudRects.length - 1].text = pg.text;
+  rowsAt("scene:caption", lb, cx, ty + hOf(tb, 1.2) + g, M.ink, 800, pg.text);
   if (PHONE) { noteText("title", tb.sz); noteText("story", lb.sz); }
   let picBox = pic, panel = null, pieces = null;
   if (img) { const r = paperPicture(img, cr, pic, name); panel = { x: r.ix, y: r.iy, w: r.iw, h: r.ih }; picBox = r.box; }
@@ -325,7 +288,7 @@ function drawIntroCard(area, pg, g, n) {
 }
 export function drawScene() {
   if (!ui.storyScene) return;
-  const M = LOOK.MENU_LOOK, S = M.scene, k = PHONE ? cpx(1) : 1, minMain = PHONE ? minPx("main") : 14;
+  const M = LOOK.MENU_LOOK, S = M.scene, minMain = PHONE ? minPx("main") : 14;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
   const pages = scenePages(ui.storyScene.id), n = pages.length, pg = /** @type {any} */ (pages[ui.storyScene.page]), last = ui.storyScene.page === n - 1;
   const before = ui.storyScene.play;                           // перед уровнем: на последней странице «Играть»
@@ -338,24 +301,18 @@ export function drawScene() {
   // налезает на «Пропустить» (промежуток g); остальные страницы — как были
   let nw = bw;
   if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, bsz) * S.card.btnGrow));
-  fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, bsz, minMain).id = "scene:next";
-  if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, bsz, minMain).id = "scene:back";
-  else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, bsz, minMain).id = "scene:skip";   // SPEC-029: обучение — на каждой
-  if (n > 1) {
-    const dr = M.story.dot * k, step = dr * 3.4, dx0 = (X0 + X1) / 2 - step * (n - 1) / 2;
-    for (let i = 0; i < n; i++) { circle(dx0 + i * step, by + B / 2, i === ui.storyScene.page ? dr * 1.5 : dr); fillStroke(i === ui.storyScene.page ? M.title : M.panel, 2 * k); }
-  }
+  fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, bsz).id = "scene:next";
+  if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, bsz).id = "scene:back";
+  else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, bsz).id = "scene:skip";   // SPEC-029: обучение — на каждой
+  if (n > 1) pageDots(n, ui.storyScene.page, (X0 + X1) / 2, by + B / 2, i => (i === ui.storyScene.page ? M.title : M.panel));
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) {                                            // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
     const cs = area.h * S.cupcake, cy = area.y + cs / 2;
     if (!drawArtFit("icon_cupcake", area.x + area.w / 2, cy, cs)) drawArtFit("fx_hearts", area.x + area.w / 2, cy, cs);
     const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : 20, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
-    label(t1.text, area.x + area.w / 2, y1, t1.sz, M.title, "center");
-    ui.hudRects.push({ id: "scene:thanks", x: area.x + area.w / 2 - t1.w / 2, y: y1 - t1.sz * 0.6, w: t1.w, h: t1.sz * 1.2, text: t1.text });
+    lineAt("scene:thanks", t1, area.x + area.w / 2, y1, M.title, { cat: "title" });
     const t2 = fitLine(L().madeBy, PHONE ? cpx(S.phoneMadeBy) : S.madeBy, minMain, area.w), y2 = y1 + t1.sz * 0.6 + g + t2.sz * 0.6;
-    plainText(t2.text, area.x + area.w / 2, y2, t2.sz, M.ink, "center");
-    ui.hudRects.push({ id: "scene:madeBy", x: area.x + area.w / 2 - t2.w / 2, y: y2 - t2.sz * 0.6, w: t2.w, h: t2.sz * 1.2, text: t2.text });
-    if (PHONE) { noteText("title", t1.sz); noteText("main", t2.sz); }
+    lineAt("scene:madeBy", t2, area.x + area.w / 2, y2, M.ink, { plain: true });
     ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: "thanks", caption: null, crop: null };
     return;
   }
@@ -389,8 +346,7 @@ export function drawScene() {
     picBox = box;   // SPEC-031: с рамкой
   } else if (pg.fallback) pieces = drawTutorialFallback(pic, pg.fallback);   // SPEC-029: обучение без своей картинки — из других картинок
   else storyPlaceholder(pic, false);
-  rowsAt("scene:caption", b, tx + tW / 2, ty, M.ink);
-  ui.hudRects[ui.hudRects.length - 1].text = pg.text;
+  rowsAt("scene:caption", b, tx + tW / 2, ty, M.ink, 800, pg.text);
   if (PHONE) noteText("story", b.sz);   // SPEC-031: свой вид — свой самый мелкий (STORY_TEXT_MIN)
   ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: img ? "image" : pieces ? "fallback" : "placeholder", caption: pg.text, crop: pg.crop,
     bubble: bubbles[0] || null, panel, pieces, picBox, fit, picShare };   // SPEC-031: picBox — картинка с рамкой (или её место), fit — подпись влезла, picShare — доля места под картинку (телефон — ширины, компьютер — высоты)   // SPEC-029: pieces — что нарисовано на запасной странице обучения (иначе null)   // SPEC-026: облачко клетки (рамка строк, кегль, своё ли облачко) и где нарисована клетка
@@ -398,7 +354,7 @@ export function drawScene() {
 // SPEC-029 AC 6: запасная страница обучения (нет картинки листа): бумажный лист, слева фигурка (кусок картинки истории; нет и её —
 // карандашные человечки), справа значки вещей и эффектов; → имена нарисованного («figure» — человечки)
 function drawTutorialFallback(r, [fig, ...icons]) {
-  const S = LOOK.MENU_LOOK.story, k = PHONE ? cpx(1) : 1, F = CFG.TUTORIAL_LOOK.figures[fig], drawn = [];
+  const S = LOOK.MENU_LOOK.story, k = px(1), F = CFG.TUTORIAL_LOOK.figures[fig], drawn = [];
   rr(r.x, r.y, r.w, r.h, 10 * k); fillStroke(S.paper, 3 * k);
   const L2 = CFG.TUTORIAL_LOOK, p = L2.fallbackPad * k, fw = r.w * L2.fallbackFig, box = { x: r.x + p, y: r.y + p, w: fw - 1.5 * p, h: r.h - 2 * p }, img = F && art(F[0]);
   if (img) {

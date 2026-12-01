@@ -12,6 +12,7 @@
   ],
   [
    ["audio.spec.js"],
+   ["bosses.spec.js"],
    ["csp.spec.js"],
    ["modules.spec.js"],
    ["phone.spec.js"],
@@ -20,11 +21,10 @@
   ],
   [
    ["art.spec.js"],
-   ["btnlayout.spec.js"],
+   ["entitlement.spec.js"],
    ["noflash.spec.js"],
    ["rain.spec.js"],
-   ["story.spec.js"],
-   ["tooling.spec.js"]
+   ["story.spec.js"]
   ],
   [
    ["back.spec.js"],
@@ -79,8 +79,7 @@
    ["storyfit.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
-   ["entitlement.spec.js"],
+   ["btnlayout.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -180,6 +179,7 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
    ["pwa.spec.js"],
    ["smoke.spec.js"],
+   ["wardrobe.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
@@ -273,7 +273,7 @@
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
    ["site.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tooling.spec.js"]
   ]
  ]
 }

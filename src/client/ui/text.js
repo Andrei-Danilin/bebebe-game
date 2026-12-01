@@ -7,7 +7,7 @@ import { L } from "../../i18n.js";
 import { paperUI } from "./paper.js";
 import { LOOK } from "../look.js";
 import { CSS_H, CSS_W, ctx, OUT, PHONE } from "../screen.js";
-import { cpx, hudFont, minPx } from "./layout.js";
+import { cpx, hudFont, minPx, textFont } from "./layout.js";
 import { ui } from "../state.js";
 import { fillT, strokeT } from "./artdraw.js";
 import { fits, syncTextMemo, textW } from "./measure.js";
@@ -37,7 +37,7 @@ function colorLum(c) {
   return v;
 }
 export function label(text, x, y, size, color, align = "center") {
-  ctx.font = `900 ${size}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;   // = hudFont(size)
+  ctx.font = hudFont(size);
   ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle";
   if (!(INK.has(color) && paperUI())) {        // SPEC-020: чернила на бумажном экране (LOOK.PAPER.ink) — без обводки
     const P = LOOK.PAPER, dark = colorLum(color) < P.darkInk;   // тёмная надпись (таймер, ×N, имя Большого на плашке) — светлый ореол
@@ -54,11 +54,11 @@ export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, s
   let m = fits.get(key);
   if (!m) {
     let sz = size + 0.5, w;
-    do { sz = Math.max(min, sz - 0.5); ctx.font = `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`; w = textW(text); } while (w > maxW && sz > min);
+    do { sz = Math.max(min, sz - 0.5); ctx.font = textFont(weight, sz); w = textW(text); } while (w > maxW && sz > min);
     fits.set(key, m = { sz, w });
   }
   const { sz, w } = m;
-  ctx.font = `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;
+  ctx.font = textFont(weight, sz);
   noteOverflow(text, w * min / sz, maxW, scaled);
   ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle"; ctx.fillStyle = color;
   fillT(text, x, y);
@@ -75,24 +75,15 @@ export function wrapText(text, x, y, size, maxW, lines, color, weight) {
   const key = `w|${weight}|${size}|${maxW}|${lines}|${text}`;   // SPEC-040 AC 9: the rows and the size they end with are remembered
   let m = fits.get(key);
   if (!m) {
-    let sz = size, rows, fit;
-    for (;;) {
-      ctx.font = `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;
-      rows = [];
-      let cur = "";
-      for (const wd of text.split(" ")) {
-        const t = cur ? cur + " " + wd : wd;
-        if (textW(t) > maxW && cur) { rows.push(cur); cur = wd; } else cur = t;
-      }
-      rows.push(cur);
-      fit = rows.length <= lines && rows.every(r => textW(r) <= maxW);
-      if (fit || sz <= 9) break;
-      sz -= 0.5;
-    }
-    fits.set(key, m = { rows, sz, fit });
+    m = shrinkFit(size, 9, sz => {
+      ctx.font = textFont(weight, sz);
+      const rows = wordRows(text, maxW, textW);
+      return { rows, sz, fit: rows.length <= lines && rows.every(r => textW(r) <= maxW) };
+    });
+    fits.set(key, m);
   }
   const { rows, sz, fit } = m;
-  ctx.font = `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;
+  ctx.font = textFont(weight, sz);
   if (!fit && sz <= 9) {   // SPEC-028: сдался на самом мелком — лишние строки или строка шире места → textOverflows (every frame: the list is the frame's)
     if (rows.length > lines) noteOverflow(text, maxW * rows.length / lines, maxW);
     for (const r of rows) noteOverflow(r, textW(r), maxW);
@@ -101,28 +92,43 @@ export function wrapText(text, x, y, size, maxW, lines, color, weight) {
   const lh = sz * 1.25, y0 = y - (rows.length - 1) * lh / 2 + (lines - 1) * lh / 2;
   rows.forEach((r, i) => fillT(r, x, y0 + i * lh));
 }
-// Подпись с контуром, которая сжимается под ширину (не мельче 11px), а если не влезает — обрезается «…»
-export let lastFit = null;   // что нарисовал последний labelFit: { text, sz, w } (SPEC-022: подпись злости — в hudRects)
+// Подпись с контуром, которая сжимается под ширину (не мельче 11px), а если не влезает — обрезается «…» → { sz, text, w }: что нарисовано
 export function labelFit(text, x, y, size, maxW, color, align = "center", min = 11, scaled = false) {
-  const font = sz => `900 ${sz}px system-ui, "Segoe UI", "Arial Rounded MT Bold", Arial, sans-serif`;
   syncTextMemo();
   const key = `l|${size}|${maxW}|${min}|${text}`;   // SPEC-040 AC 9: the size, the cut text and the widths are remembered
   let m = fits.get(key);
   if (!m) {
-    let sz = size, t = text;
-    ctx.font = font(sz);
-    while (textW(t) > maxW && sz > min) { sz = Math.max(min, sz - 0.5); ctx.font = font(sz); }
-    let chars = Array.from(t);
-    const w0 = textW(t);
-    while (chars.length > 1 && textW(t) > maxW) { chars = chars.slice(0, -1); t = chars.join("").trimEnd() + "…"; }
-    fits.set(key, m = { sz, text: t, w0, w: textW(t) });
+    let sz = size;
+    ctx.font = hudFont(sz);
+    while (textW(text) > maxW && sz > min) { sz = Math.max(min, sz - 0.5); ctx.font = hudFont(sz); }
+    const w0 = textW(text), cut = ellipsize(text, maxW, textW);
+    fits.set(key, m = { sz, text: cut, w0, w: textW(cut) });
   }
-  const { sz } = m;
-  ctx.font = font(sz);
-  if (sz <= min || LOOK.TEXT_TEST_SCALE !== 1) noteOverflow(text, m.w0 * min / sz, maxW, scaled);   // крупнее min при ×1 — влезло
-  lastFit = { text: m.text, sz, w: m.w };
-  label(m.text, x, y, sz, color, align);
-  return sz;
+  ctx.font = hudFont(m.sz);
+  if (m.sz <= min || LOOK.TEXT_TEST_SCALE !== 1) noteOverflow(text, m.w0 * min / m.sz, maxW, scaled);   // крупнее min при ×1 — влезло
+  label(m.text, x, y, m.sz, color, align);
+  return { sz: m.sz, text: m.text, w: m.w };
+}
+// the longest start of `text` with "…" that is no wider than maxW by `width` (the text itself when it fits)
+function ellipsize(text, maxW, width) {
+  let chs = Array.from(text);
+  while (chs.length > 1 && width(text) > maxW) { chs = chs.slice(0, -1); text = chs.join("").trimEnd() + "…"; }
+  return text;
+}
+// the words of `text` filled into rows no wider than maxW by `width(row)` (a word wider than a row stays alone); hyphens: a hyphenated word may break after its hyphen («Мега-» / «рукавицы»; no lookbehind: Safari before iOS 16.4)
+export function wordRows(text, maxW, width, hyphens = false) {
+  const rows = [];
+  let cur = "";
+  for (const wd of text.split(" ")) (hyphens ? wd.match(/[^-]*-|[^-]+/g) ?? [""] : [wd]).forEach((part, j) => {
+    const t = !cur ? part : cur + (j ? "" : " ") + part;
+    if (width(t) > maxW && cur) { rows.push(cur); cur = part; } else cur = t;
+  });
+  rows.push(cur);
+  return rows;
+}
+// the first size from `size` down by halves to `min` for which tryAt(sz) → { fit } fits (at `min`: whatever it gives)
+export function shrinkFit(size, min, tryAt) {
+  for (let sz = size; ; sz = Math.max(min, sz - 0.5)) { const r = tryAt(sz); if (r.fit || sz <= min) return r; }
 }
 
 // ---------- Телефон (SPEC-005): размеры в CSS px, крупный HUD ----------
@@ -152,21 +158,17 @@ export function priceLabel(price, w, min, prefix = "") {
 // название крупной надписью: слова переносятся (не больше lines строк), кегль мельче до min; меряется шрифтом label (hudFont); → { rows, sz, w, fit }
 // (SPEC-033: карточка «Как играть» и заголовок победы на компьютере)
 export function titleRows(text, size, min, maxW, lines) {
-  for (let sz = size; ; sz = Math.max(min, sz - 0.5)) {
+  return shrinkFit(size, min, sz => {
     ctx.font = hudFont(sz);
-    const rows = [];
-    let cur = "";
-    for (const wd of text.split(" ")) { const t = cur ? cur + " " + wd : wd; if (scaledW(t) > maxW && cur) { rows.push(cur); cur = wd; } else cur = t; }
-    rows.push(cur);
-    const w = Math.max(...rows.map(scaledW)), fit = rows.length <= lines && w <= maxW;
-    if (fit || sz <= min) return { rows, sz, w: Math.min(maxW, w), fit };
-  }
+    const rows = wordRows(text, maxW, scaledW), w = Math.max(...rows.map(scaledW));
+    return { rows, sz, w: Math.min(maxW, w), fit: rows.length <= lines && w <= maxW };
+  });
 }
 // ---------- 2D — МЕНЮ (SPEC-017; телефон — SPEC-005, слой UI 420 px высотой): тексты и кнопки телефона, рамка экрана меню, дальше —
 // миры, карта уровней и карточка уровня, история, гардероб, вкладки магазина, главный экран, вкладка «Гардероб», итоги, пауза ----------
 // размеры в CSS px; текст не мельче PHONE_TEXT своего вида; сжимается под ширину только до этого минимума
 export function pLabel(text, x, y, cat, css, color, align = "center", maxW = 1e4) {
-  const min = cpx(LOOK.PHONE_TEXT[cat]), sz = labelFit(text, x, y, Math.max(cpx(css), min), maxW, color, align, min);
+  const min = cpx(LOOK.PHONE_TEXT[cat]), sz = labelFit(text, x, y, Math.max(cpx(css), min), maxW, color, align, min).sz;
   noteText(cat, sz);
   return sz;
 }
@@ -179,27 +181,15 @@ export function pText(text, x, y, cat, css, maxW, align = "center", color = OUT,
 // ширина строки при мерке: × LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone)
 export const scaledW = t => textW(t) * LOOK.TEXT_TEST_SCALE;
 export function pRows(text, cat, css, maxW, lines, weight = 700) {
-  const min = cpx(LOOK.PHONE_TEXT[cat]);
-  let sz = Math.max(cpx(css), min), rows = [];
-  for (;;) {
-    ctx.font = `${weight} ${sz}px system-ui, "Segoe UI", sans-serif`;
-    rows = [];
-    let cur = "";
-    // слова по пробелам; длинное слово с дефисом можно перенести после дефиса («Мега-» / «рукавицы»)
-    // без lookbehind в регулярках: Safari до iOS 16.4 не разбирает модуль, и игра не запускается
-    for (const wd of text.split(" ")) (wd.match(/[^-]*-|[^-]+/g) ?? [""]).forEach((part, j) => {
-      const t = !cur ? part : cur + (j ? "" : " ") + part;
-      if (scaledW(t) > maxW && cur) { rows.push(cur); cur = part; } else cur = t;
-    });
-    rows.push(cur);
-    if ((rows.length <= lines && rows.every(r => scaledW(r) <= maxW)) || sz <= min) break;
-    sz = Math.max(min, sz - 0.5);
-  }
-  const lh = sz * 1.25;
-  return { rows, sz, lh, h: rows.length * lh, w: Math.max(...rows.map(scaledW)), cat, weight, maxW };
+  const min = cpx(LOOK.PHONE_TEXT[cat]), b = shrinkFit(Math.max(cpx(css), min), min, sz => {
+    ctx.font = textFont(weight, sz);
+    const rows = wordRows(text, maxW, scaledW, true);
+    return { rows, sz, fit: rows.length <= lines && rows.every(r => scaledW(r) <= maxW) };
+  }), lh = b.sz * 1.25;
+  return { rows: b.rows, sz: b.sz, lh, h: b.rows.length * lh, w: Math.max(...b.rows.map(scaledW)), cat, weight, maxW };
 }
 export function pDraw(b, x, y, color = OUT, align = "center") {
-  ctx.font = `${b.weight} ${b.sz}px system-ui, "Segoe UI", sans-serif`;
+  ctx.font = textFont(b.weight, b.sz);
   ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle"; ctx.fillStyle = color;
   b.rows.forEach((r, i) => fillT(r, x, y + b.lh / 2 + i * b.lh));
   noteText(b.cat, b.sz);
@@ -207,14 +197,9 @@ export function pDraw(b, x, y, color = OUT, align = "center") {
 }
 // не больше n строк и каждая не шире b.maxW: лишнее отрезается «…» (магазин телефона, когда места не хватило)
 export function clipRows(b, n) {
-  ctx.font = `${b.weight} ${b.sz}px system-ui, "Segoe UI", sans-serif`;
+  ctx.font = textFont(b.weight, b.sz);
   const rows = b.rows.slice(0, Math.max(0, n)), more = b.rows.length > rows.length;
-  const cut = (r, dots) => {
-    let chs = Array.from(r), t = dots ? r + "…" : r;
-    while (chs.length > 1 && scaledW(t) > b.maxW) { chs = chs.slice(0, -1); t = chs.join("").trimEnd() + "…"; }
-    return t;
-  };
-  for (let i = 0; i < rows.length; i++) rows[i] = cut(rows[i], more && i === rows.length - 1);
+  for (let i = 0; i < rows.length; i++) rows[i] = ellipsize(more && i === rows.length - 1 ? rows[i] + "…" : rows[i], b.maxW, scaledW);
   return { ...b, rows, h: rows.length * b.lh, w: rows.length ? Math.max(...rows.map(scaledW)) : 0 };
 }
 // несколько строк от верхнего края y; возвращает высоту
@@ -225,17 +210,11 @@ export function pWrap(text, x, y, cat, css, maxW, lines, color = OUT, weight = 7
 // но не меньше min; fit = false — не влезло и самым мелким. SPEC-031: текст истории (opts.keep) получает все строки — раскладку меняет
 // вызывающий; остальные экраны — как раньше, лишние строки отрезаются, но обрезанное попадает в textOverflows (noteUnfit)
 export function noteRows(text, size, min, maxW, lines, { maxH = Infinity, keep = false } = {}) {
-  let sz = size, rows, fit;
-  for (;;) {
-    ctx.font = `800 ${sz}px system-ui, "Segoe UI", sans-serif`;
-    rows = [];
-    let cur = "";
-    for (const wd of text.split(" ")) { const t = cur ? cur + " " + wd : wd; if (scaledW(t) > maxW && cur) { rows.push(cur); cur = wd; } else cur = t; }
-    rows.push(cur);
-    fit = rows.length <= lines && rows.length * sz * 1.2 <= maxH + 0.01 && rows.every(q => scaledW(q) <= maxW);
-    if (fit || sz <= min) break;
-    sz = Math.max(min, sz - 0.5);
-  }
+  const { rows, sz, fit } = shrinkFit(size, min, sz => {
+    ctx.font = textFont(800, sz);
+    const rows = wordRows(text, maxW, scaledW);
+    return { rows, sz, fit: rows.length <= lines && rows.length * sz * 1.2 <= maxH + 0.01 && rows.every(q => scaledW(q) <= maxW) };
+  });
   const b = { rows, sz, w: Math.min(maxW, Math.max(...rows.map(scaledW))), fit };
   if (!keep && rows.length > lines) { noteUnfit(text, b, maxW, lines * sz * 1.2); b.rows = rows.slice(0, lines); }
   return b;
@@ -266,7 +245,7 @@ export function nameFit(text, maxW, size, min, kind = "slot") {
   syncTextMemo();
   const key = `n|${kind}|${size}|${maxW}|${min}|${text}`, hit = fits.get(key);
   if (hit) return hit;
-  const font = sz => (kind === "tag" ? hudFont(sz) : `800 ${sz}px system-ui, "Segoe UI", sans-serif`);
+  const font = sz => (kind === "tag" ? hudFont(sz) : textFont(800, sz));
   const words = text.split(" "), rows2 = words.length > 1 ? [words[0], words.slice(1).join(" ")] : [text];
   const widest = (rows, sz) => { ctx.font = font(sz); return Math.max(...rows.map(scaledW)); };
   let out;
@@ -287,20 +266,31 @@ export function nameFit(text, maxW, size, min, kind = "slot") {
 export function noteUnfit(text, b, maxW, maxH) {
   if (ui.textOverflows.length < 50) ui.textOverflows.push({ text, w: Math.round(b.w), maxW: Math.round(maxW), h: Math.round(b.rows.length * b.sz * 1.2), maxH: Math.round(maxH) });
 }
-// SPEC-039 (from win.js): a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…»
+// SPEC-039 (from win.js): a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…» → { text, sz, w }
 export function fitLine(text, size, min, maxW) {
   let sz = size;
   ctx.font = hudFont(sz);
   while (scaledW(text) > maxW && sz > min) { sz = Math.max(min, sz - 0.5); ctx.font = hudFont(sz); }
-  let chs = Array.from(text);
-  while (chs.length > 1 && scaledW(text) > maxW) { chs = chs.slice(0, -1); text = chs.join("").trimEnd() + "…"; }
-  return { text, sz, w: scaledW(text) };
+  const cut = ellipsize(text, maxW, scaledW);
+  return { text: cut, sz, w: scaledW(cut) };
 }
-// the rows of a noteRows block from the top edge y, centred on cx (+ their rectangle in hudRects); returns the height
-export function rowsAt(id, b, cx, y, color, weight = 800) {
+// SPEC-064: a fitted line { text, sz, w } (fitLine, labelFit) at (x, y) — x is its centre, left or right edge by `align` — recorded in hudRects → the rect
+export function lineRect(id, f, x, y, align = "center") {
+  const r = { id, x: x - f.w * { center: 0.5, right: 1, left: 0 }[align], y: y - f.sz * 0.6, w: f.w, h: f.sz * 1.2, text: f.text, size: f.sz };
+  ui.hudRects.push(r);
+  return r;
+}
+// a fitted line drawn (label, or plainText) and recorded: the one way a line of text goes on a screen; cat: its kind for the phone's text floors
+export function lineAt(id, f, x, y, color, { align = "center", plain = false, cat = "main" } = {}) {
+  (plain ? plainText : label)(f.text, x, y, f.sz, color, align);
+  if (PHONE) noteText(cat, f.sz);
+  return lineRect(id, f, x, y, align);
+}
+// the rows of a noteRows block from the top edge y, centred on cx (+ their rectangle in hudRects; `text`: what the tests read, the rows joined by default); returns the height
+export function rowsAt(id, b, cx, y, color, weight = 800, text = b.rows.join(" ")) {
   const lh = b.sz * 1.2;
-  ctx.font = `${weight} ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  ctx.font = textFont(weight, b.sz); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
   b.rows.forEach((q, i) => fillT(q, cx, y + lh * (i + 0.5)));
-  ui.hudRects.push({ id, x: cx - b.w / 2, y, w: b.w, h: b.rows.length * lh, text: b.rows.join(" "), rows: b.rows.slice(), size: b.sz });
+  ui.hudRects.push({ id, x: cx - b.w / 2, y, w: b.w, h: b.rows.length * lh, text, rows: b.rows.slice(), size: b.sz });
   return b.rows.length * lh;
 }

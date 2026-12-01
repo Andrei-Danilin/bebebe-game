@@ -3,18 +3,16 @@
 
 import { pauseGame } from "../flow.js";
 import { L } from "../../i18n.js";
-import { ITEM_ART } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx, fullscreenShown, OUT, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
-import { circle, drawMitten, drawSticks, fillStroke, hpHeart, iconButton, rr, toggleFullscreen } from "./draw.js";
+import { circle, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, rr, toggleFullscreen } from "./draw.js";
 import { fitButton } from "./btnlayout.js";
-import { drawArtFit } from "./artdraw.js";
 import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, tiptoeBtnRect, tiptoeButton } from "./hud.js";
 import { drawEdgeArrows, drawMinimap } from "./minimap.js";
-import { fitText, fz, labelFit, lastFit, noteText, scaledW } from "./text.js";
+import { fitText, fz, labelFit, noteText, scaledW } from "./text.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { canKitNow, gloveLeft, myHeroes } from "../flow.js";
@@ -26,7 +24,7 @@ import { drawRainPlate } from "./rain.js";
 // справа сверху мини-карта, под ней кружки команды; внизу справа 💋 и рядом рукавицы
 export function drawHUDPhone(t) {
   if (mode === "win" || mode === "lose") return;   // итоги — свой экран
-  const m = cpx(8), gap = cpx(LOOK.PHONE_BTN_GAP), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
+  const m = cpx(8), gap = cpx(LOOK.BTN.gap), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
   const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038 AC 4
   const plate = (id, x, y, w, h) => { rr(x, y, w, h, cpx(14)); fillStroke("rgba(255,255,255,.85)", 3); ui.hudRects.push({ id, x, y, w, h }); };
   // уровень и время + кнопки
@@ -49,9 +47,10 @@ export function drawHUDPhone(t) {
   if (plateW() > room) nameW = Math.max(cpx(36), nameW - (plateW() - room));
   const pw = plateW();
   plate("hearts", m, top, pw, bh);
-  noteText("main", labelFit(bigName, m + pp, top + bh / 2, main, nameW / LOOK.TEXT_TEST_SCALE + 0.01, "#9b2c3a", "left", main, true));   // + 0.01: × и ÷ масштаба не точны
+  const bf = labelFit(bigName, m + pp, top + bh / 2, main, nameW / LOOK.TEXT_TEST_SCALE + 0.01, "#9b2c3a", "left", main, true);
+  noteText("main", bf.sz);   // + 0.01: × и ÷ масштаба не точны
   const hx = m + pp + nameW + pp * 0.6 + hStep / 2;
-  Object.assign(ui.hudRects.find(r => r.id === "hearts"), { label: lastFit.text, labelX: m + pp, labelW: lastFit.w * LOOK.TEXT_TEST_SCALE, lastX: hx + (G.big.maxHp - 1) * hStep, cloud: Math.max(hSize, hStep) * LOOK.PAPER.heart });   // SPEC-022: подпись злости — в плашке hearts; SPEC-048: where the last cloud is
+  Object.assign(ui.hudRects.find(r => r.id === "hearts"), { label: bf.text, labelX: m + pp, labelW: bf.w * LOOK.TEXT_TEST_SCALE, lastX: hx + (G.big.maxHp - 1) * hStep, cloud: Math.max(hSize, hStep) * LOOK.PAPER.heart });   // SPEC-022: подпись злости — в плашке hearts; SPEC-048: where the last cloud is
   for (let i = 0; i < G.big.maxHp; i++) hpHeart(hx + i * hStep, top + bh / 2 - hSize / 2 - 1, hSize, heartFill(i, G.big.hp), hStep);
   // группа по центру свободного места
   const gx = m + pw + Math.max(gap, (mm.x - gap - (m + pw) - gw) / 2);
@@ -72,7 +71,7 @@ export function drawHUDPhone(t) {
     ctx.globalAlpha = l.state === "home" || l.state === "rest" ? 0.45 : 1;
     circle(cx, cy, tr.cd / 2); fillStroke(chipFill(l), 2.5); noteChip(l);
     ctx.globalAlpha = 1;
-    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint));
+    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint).sz);
   });
   // внизу справа: 💋 (или 🩹, пока герой лежит, хромает домой или отдыхает — SPEC-007) и рукавицы рядом
   const hero = myHeroes()[0], pi = hero ? hero.id : 0;   // SPEC-013 H3: online the one hero is not littles[0]
@@ -84,7 +83,7 @@ export function drawHUDPhone(t) {
   if (gl) {
     const gx0 = rightEdge - gEach, gy0 = UH - m - gh;
     plate("gloves", gx0, gy0, gEach, gh);
-    drawArtFit(ITEM_ART[gl], gx0 + cpx(22), gy0 + gh / 2, cpx(36)) || drawMitten(gx0 + cpx(22), gy0 + gh / 2, cpx(28), gl);
+    itemPicture(gl, gx0 + cpx(22), gy0 + gh / 2, cpx(28), true);
     noteText("main", fitText("×" + gloveLeft(hero, gl), gx0 + cpx(54), gy0 + gh / 2 + 1, main, gEach - cpx(40), "center", OUT, 900, main));
     rightEdge = gx0 - gap;
   }
@@ -92,7 +91,7 @@ export function drawHUDPhone(t) {
   // подсказка (первые секунды) и «отдыхает» — внизу, левее кнопок
   const bw = rightEdge - m, bcx = m + bw / 2;
   if (G.stats.time < 5) {
-    const hy = UH - m - cpx(16), hs = labelFit(L().touch1, bcx, hy, cpx(17), bw, "#fff", "center", hint), tw2 = Math.min(bw, textW(L().touch1));
+    const hy = UH - m - cpx(16), hs = labelFit(L().touch1, bcx, hy, cpx(17), bw, "#fff", "center", hint).sz, tw2 = Math.min(bw, textW(L().touch1));
     noteText("hint", hs); ui.hudRects.push({ id: "hint", x: bcx - tw2 / 2, y: hy - hs * 0.7, w: tw2, h: hs * 1.4 });
   }
   const resting = G.littles.filter(l => l.kind === "player" && (l.state === "home" || l.state === "rest"));

@@ -1,5 +1,5 @@
 // SPEC-011: the art loader (art, artFile, artLoad, artGate, artVersion), the sprite tables (ITEM_ART, POP_ART, EMOJI_ART,
-// …), the paper panels (paperUI, paperCache, paperPanel). Client module (moved out of index.html in Phase C).
+// …); the paper of the menu screens is ui/paper.js. Client module (moved out of index.html in Phase C).
 
 import { ART_NAMES, ART_RESIDENT } from "./art-names.js";
 import { CFG } from "../core/config.js";
@@ -105,7 +105,6 @@ export function artFade(name) {
   if (k >= 1) { lateOff(a); return 1; }
   return Math.max(0, k);
 }
-export const artLateCount = () => lateN;
 // не постоянная картинка: попросили — грузим (не раньше старта загрузки и ответа пробы; нет папки assets/ — «bad», рисунок кодом)
 function artRequest(a, name) {
   a.seen = performance.now();
