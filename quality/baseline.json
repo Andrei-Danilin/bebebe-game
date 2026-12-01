@@ -1,0 +1,1899 @@
+{
+  "version": 1,
+  "rules": {
+    "complexity": {
+      "online/src/protocol.js": {
+        "parseClientMessage": 14
+      },
+      "online/src/room.js": {
+        "Room.alarm": 14,
+        "Room.alarmAt": 13,
+        "Room.drop": 20,
+        "Room.helloNow": 28,
+        "Room.onTimer": 14,
+        "Room.testHook": 23,
+        "Room.webSocketMessage": 55
+      },
+      "online/src/sim.js": {
+        "resultsOf": 21
+      },
+      "online/src/worker.js": {
+        "fetch": 15,
+        "postRooms": 15
+      },
+      "src/client/art.js": {
+        "artInset": 14
+      },
+      "src/client/audio/music.js": {
+        "loopCheck": 14,
+        "nudgeMusic": 15,
+        "tick": 44
+      },
+      "src/client/audio/sfx.js": {
+        "playSfx": 20
+      },
+      "src/client/cadence.js": {
+        "cadence": 23
+      },
+      "src/client/debug.js": {
+        "installDebug > capeClear": 15
+      },
+      "src/client/flow.js": {
+        "goBack": 20,
+        "setMode": 16
+      },
+      "src/client/input.js": {
+        "initInput > canvas.addEventListener(\"pointerdown\")": 33,
+        "initInput > canvas.addEventListener(\"pointerup\")": 19,
+        "initInput > window.addEventListener(\"keydown\")": 19,
+        "onKey": 88,
+        "onPadButton": 103,
+        "pollPads > list.forEach": 22
+      },
+      "src/client/main.js": {
+        "tick": 36
+      },
+      "src/client/online/lobby.js": {
+        "presenceChanges": 17,
+        "stepFromRoom": 14
+      },
+      "src/client/online/net.js": {
+        "createRoom": 23,
+        "onMessage": 28,
+        "serverChoice": 13
+      },
+      "src/client/online/play.js": {
+        "onResult": 16,
+        "onlineFrame": 14,
+        "onlineTick": 24
+      },
+      "src/client/online/predicted.js": {
+        "applyPickups": 23,
+        "filterEvents": 26
+      },
+      "src/client/perf.js": {
+        "perfReport": 21
+      },
+      "src/client/save.js": {
+        "loadSave": 15,
+        "mergeStale": 15,
+        "saveObject": 26
+      },
+      "src/client/screen-art.js": {
+        "screenArt": 22,
+        "screenGate": 17
+      },
+      "src/client/three/batch.js": {
+        "batchMap": 18,
+        "joinMeshes": 15,
+        "mergeModel > visit": 16
+      },
+      "src/client/three/characters.js": {
+        "addHair": 29,
+        "buildBigModel": 33,
+        "buildLittleModel": 28
+      },
+      "src/client/three/housekit.js": {
+        "dadMess": 31,
+        "houseDoors": 20
+      },
+      "src/client/three/map3d.js": {
+        "buildMapBody": 68,
+        "groundDoodles": 20,
+        "paintGround": 36
+      },
+      "src/client/three/previews.js": {
+        "renderHeroPicture": 13
+      },
+      "src/client/three/rain3d.js": {
+        "syncRain": 15
+      },
+      "src/client/three/sync.js": {
+        "syncBig": 39,
+        "syncLittle": 33,
+        "syncScene": 26
+      },
+      "src/client/three/themes.js": {
+        "makeBushFor": 15,
+        "makeGoal": 15,
+        "makePondFor": 20,
+        "makeRockFor": 14,
+        "makeStreetThing": 17,
+        "mazeDeco": 25,
+        "riverBanks": 18
+      },
+      "src/client/three/tricks3d.js": {
+        "buildTrick3D > T.pieces.forEach #3": 17,
+        "syncTrick3D": 17
+      },
+      "src/client/three/worlditems3d.js": {
+        "bigWorldPose": 13
+      },
+      "src/client/ui/artdraw.js": {
+        "drawArt9": 19,
+        "textArt": 17
+      },
+      "src/client/ui/btnlayout.js": {
+        "layoutRow": 14
+      },
+      "src/client/ui/character/items.js": {
+        "itemsPhone": 13
+      },
+      "src/client/ui/character/progress.js": {
+        "progressPage": 20
+      },
+      "src/client/ui/draw.js": {
+        "drawFx": 14,
+        "drawMarkers": 57,
+        "drawMood": 19
+      },
+      "src/client/ui/home.js": {
+        "drawHome": 31
+      },
+      "src/client/ui/hud.js": {
+        "drawBellHud": 14,
+        "drawHUD": 39
+      },
+      "src/client/ui/map.js": {
+        "drawToast": 13,
+        "mapDoodle": 14,
+        "paintMapPage": 23
+      },
+      "src/client/ui/minimap.js": {
+        "drawEdgeArrows": 23,
+        "drawMinimap": 22,
+        "paintMapBase": 21
+      },
+      "src/client/ui/online-slots.js": {
+        "drawKid": 15,
+        "drawSlot": 18
+      },
+      "src/client/ui/online.js": {
+        "drawChoose": 14,
+        "drawWait": 22,
+        "nameLayout": 21
+      },
+      "src/client/ui/phone.js": {
+        "drawHUDPhone": 34
+      },
+      "src/client/ui/screens.js": {
+        "drawOverlay": 24,
+        "drawOverlayPhone": 18,
+        "drawUI": 14
+      },
+      "src/client/ui/stop.js": {
+        "paintCell": 13,
+        "paintCircle": 34
+      },
+      "src/client/ui/story.js": {
+        "drawIntroCard": 25,
+        "drawRulesPage": 25,
+        "drawScene": 35,
+        "drawStory": 46
+      },
+      "src/core/autopilot.js": {
+        "autoDecide": 30,
+        "autoGoalCareful": 28
+      },
+      "src/core/big.js": {
+        "updateBig": 53
+      },
+      "src/core/bots.js": {
+        "updateBots": 61
+      },
+      "src/core/game.js": {
+        "buildGame": 14,
+        "update": 19
+      },
+      "src/core/grid.js": {
+        "findPath": 27
+      },
+      "src/core/hearing.js": {
+        "bigMark": 15,
+        "hearNoise": 16
+      },
+      "src/core/level/build.js": {
+        "applyWorld": 14,
+        "connectivity": 13,
+        "layoutLevel": 17
+      },
+      "src/core/level/layouts.js": {
+        "arenaLayout": 31,
+        "emitWalls": 19,
+        "mazeLayout": 51,
+        "riverLayout": 33,
+        "roomsLayout": 21,
+        "roomsLayout > split": 29,
+        "villageLayout": 14
+      },
+      "src/core/level/validate.js": {
+        "deadEndScan": 17,
+        "validateLevel": 31
+      },
+      "src/core/path.js": {
+        "clearTo": 15,
+        "resolveWalls": 18,
+        "steerPoint": 14
+      },
+      "src/core/practice.js": {
+        "stockOf": 13,
+        "updateTutorial": 19
+      },
+      "src/core/progress-rules.js": {
+        "badProgressFields": 22,
+        "cleanWorld": 20,
+        "loadProgress": 16
+      },
+      "src/core/rain.js": {
+        "walkDistances": 21
+      },
+      "src/core/rules.js": {
+        "checkContacts": 27,
+        "hug": 14,
+        "perSlotCounts": 13,
+        "separate": 14,
+        "spawnItem": 16,
+        "starSpotOk": 13,
+        "throwKiss": 13,
+        "updateDowned": 14,
+        "updateItems": 19
+      },
+      "src/core/snapshot.js": {
+        "decodeTrick": 16,
+        "encodeTrick": 20
+      },
+      "src/core/soundloops.js": {
+        "wantedLoops": 16
+      },
+      "src/core/tricks/bell.js": {
+        "bigStep": 15
+      },
+      "src/core/tricks/footprints.js": {
+        "bigStep": 16
+      },
+      "src/core/tricks/index.js": {
+        "validateTrick": 17
+      },
+      "src/core/tricks/kit.js": {
+        "cellsOf": 13,
+        "placeCtx > free": 13
+      },
+      "src/core/tricks/puddles.js": {
+        "step": 13
+      },
+      "src/core/tricks/query.js": {
+        "trickHideSpot": 13
+      },
+      "src/core/tricks/truck.js": {
+        "walkLoop": 17
+      },
+      "src/core/tricks/waves.js": {
+        "runsOf": 14
+      },
+      "src/core/world.js": {
+        "buildGrids": 37
+      },
+      "src/core/worlditems.js": {
+        "bigStepItem": 13,
+        "launcherGoal": 22,
+        "touchWorldItem": 13,
+        "updateShots": 22
+      },
+      "tests/art.spec.js": {
+        "test.describe > test(\"home buttons: icon at the left, label centred, no overlap, every language (${…})\")": 21,
+        "test.describe(\"SPEC-059 AC 9 ${…}\") > test(\"Play, Story, Character and Online all draw a painted button of the same height and left edge (${…})\")": 13
+      },
+      "tests/assets.spec.js": {
+        "test(\"SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast\")": 26,
+        "test(\"no green left at sprite edges @fast\")": 18
+      },
+      "tests/core/dad-unstuck.test.mjs": {
+        "pressTest > withGame": 18
+      },
+      "tests/economy.spec.js": {
+        "skinsProblems": 26,
+        "upgradeFacts": 46,
+        "upgradeTabProblems": 27,
+        "upgradeTabProblems > KEYS.forEach": 23,
+        "winScreenProblems": 25
+      },
+      "tests/entitlement.spec.js": {
+        "test(\"the Progress page with gift rows fits ${…}\")": 15
+      },
+      "tests/gameplay.spec.js": {
+        "test(\"bots tiptoe near the Big One\") > page.evaluate > watch > b.littles.forEach": 16,
+        "test(\"stars spawn only in fair places\") > page.evaluate": 25
+      },
+      "tests/helpers.js": {
+        "openGame": 18,
+        "openGameHttp": 15
+      },
+      "tests/i18n.spec.js": {
+        "test(\"es, pt and ru have every key that en has, with the same type and function shape\") > page.evaluate > walk": 18,
+        "test(\"every STORY text is in every language\") > page.evaluate": 14,
+        "test.describe(\"SPEC-035 fit ${…}\") > test(\"How to play and the lose title fit in en, es, pt and ru, font scales ${…} (${…})\")": 25
+      },
+      "tests/input-surfaces.spec.js": {
+        "test(\"corrupted main save (every shape): the game opens, the broken text is kept unchanged, no crash, nothing from it …~1d10bf\")": 19
+      },
+      "tests/invariants.spec.js": {
+        "test(\"rewards add up, coins never go negative, inventory stays whole\")": 15
+      },
+      "tests/layout-audit.spec.js": {
+        "auditAll > check": 32,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 17
+      },
+      "tests/levels.spec.js": {
+        "playLevel": 31,
+        "test(\"all 120 levels are fair\")": 20,
+        "test(\"arena has a ring with gaps\")": 23,
+        "test(\"maze has 2-wide corridors and few dead ends\")": 25,
+        "test(\"river has bridges and the houses on opposite banks\")": 19,
+        "test(\"rooms all have doors and the building has loops\")": 18,
+        "test(\"the Big One gets faster inside a world and never outruns a player\") > page.evaluate #2": 15
+      },
+      "tests/look3d.spec.js": {
+        "test(\"the hero's outline, the view cone and the safe glow stand out on every world's ground\")": 13
+      },
+      "tests/menus.spec.js": {
+        "cardProblems": 32,
+        "keepOutProblems": 27,
+        "phoneProblems": 14,
+        "progressProblems": 37,
+        "test(\"CFG.MENU_LOOK has no key twice\")": 24,
+        "test(\"story, rules and the level card fit a phone, also with wider fonts\")": 18,
+        "test(\"the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the …~201ab8\") > page.evaluate": 31,
+        "test(\"the map fits a phone and swipes between worlds\")": 24
+      },
+      "tests/modules.spec.js": {
+        "coreModuleState": 15,
+        "test(\"no top-level read of a module evaluated later in the same import cycle\")": 17,
+        "test(\"no top-level read of a module evaluated later in the same import cycle\") > visit": 20
+      },
+      "tests/online-feel.spec.js": {
+        "test.describe(\"SPEC-062 against the real Worker (wrangler dev --local)\") > test(\"AC 3 / 7: the lag lab, 10 s at ${…}, adaptive queue ${…}: the panel's numbers are recorded${…}\")": 13
+      },
+      "tests/online.spec.js": {
+        "fitLobby": 32,
+        "test(\"AC 8a: the five longest names of each language, drawn: the name's box never meets the figure's, nothing is cut o…~0e05b7\")": 16
+      },
+      "tests/online/fuzz.test.mjs": {
+        "makeCase": 16,
+        "session": 36,
+        "test(\"an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the work…~f8fa8c\")": 13
+      },
+      "tests/online/harness.mjs": {
+        "post": 14
+      },
+      "tests/online/lab.mjs": {
+        "run": 55
+      },
+      "tests/online/load.test.mjs": {
+        "test(\"a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, snapshots flow at about SNAP_HZ, gaps and…~ed5e7a\")": 14
+      },
+      "tests/online/predict.test.mjs": {
+        "run": 22
+      },
+      "tests/online/snapshot.test.mjs": {
+        "test(\"${…} ${…}: every field the client draws survives the snapshot, and it fits MAX_MSG\")": 13
+      },
+      "tests/phone.spec.js": {
+        "test.describe(\"phone banner too wide\") > test(\"the phone banner switches to the short text, and is skipped when nothing fits\")": 17,
+        "test.describe(\"phone heard hint 667×375\") > test(\"the heard hint fits a phone in every language\")": 15,
+        "test.describe(\"phone heard hint 667×375\") > test(\"the heard hint fits a phone in every language\") > page.evaluate #3": 14,
+        "test.describe(\"phone shop ${…}×${…}\") > test(\"the phone shop fits with wider fonts (${…}×${…})\")": 18,
+        "test.describe(\"phone sizes ${…}×${…}\") > test(\"every phone button is big enough at ${…}×${…}\")": 29,
+        "test.describe(\"phone sizes ${…}×${…}\") > test(\"the world tabs and the bonus note fit at ${…}×${…}\")": 25
+      },
+      "tests/pwa.spec.js": {
+        "test.describe(\"the new-version note ${…}\") > test(\"it fits at ${…} in every language and font scale\")": 16
+      },
+      "tests/smoke.spec.js": {
+        "codeOnly": 23,
+        "unseededStarts": 14
+      },
+      "tests/story.spec.js": {
+        "bubbleProblems": 47,
+        "meterCheck": 14,
+        "test(\"the scenes fit a 667×375 phone\")": 14,
+        "test(\"the story texts come from Kostya's story (docs/story.md)\")": 13,
+        "winRoomCases": 18
+      },
+      "tests/storyfit.spec.js": {
+        "bubbleCases": 40,
+        "shareSteps": 21,
+        "storyFitCases": 21,
+        "storyFitCases > check": 30
+      },
+      "tests/tip.spec.js": {
+        "fitProblems": 23
+      },
+      "tests/tutorial.spec.js": {
+        "cardFitCases": 21,
+        "rulesLayout": 19,
+        "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 14
+      },
+      "tests/worlds.spec.js": {
+        "test(\"phone 667: lock toasts, the opened banner and the Progress lines fit in every language at fonts ×1.3\") > check": 15
+      }
+    },
+    "max-depth": {
+      "src/client/audio/music.js": {
+        "tick": 5
+      },
+      "src/client/online/predicted.js": {
+        "applyPickups": 5,
+        "filterEvents": 5
+      },
+      "src/client/three/housekit.js": {
+        "dadMess > <anonymous>": 5
+      },
+      "src/client/three/houses-worlds.js": {
+        "bus > walls": 5
+      },
+      "src/client/three/map3d.js": {
+        "buildMapBody": 5,
+        "paintGround": 5
+      },
+      "src/client/ui/hud.js": {
+        "placePhoneBanner": 5
+      },
+      "src/client/ui/map.js": {
+        "paintMapPage": 5
+      },
+      "src/core/bots.js": {
+        "updateBots": 5
+      },
+      "src/core/level/layouts.js": {
+        "mazeLayout": 5
+      },
+      "src/core/tricks/truck.js": {
+        "rectLoop": 5
+      },
+      "src/core/tricks/waves.js": {
+        "runsOf": 5
+      },
+      "tests/core/dad-unstuck.test.mjs": {
+        "pressTest > withGame": 5
+      },
+      "tests/core/level-preview.test.mjs": {
+        "test(\"the preview's cells equal the cells of the generated level (every world, a sample of levels)\")": 6
+      },
+      "tests/core/world-items.test.mjs": {
+        "test(\"same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with …~4dbc85\") > run": 5
+      },
+      "tests/economy.spec.js": {
+        "skinsProblems": 7,
+        "test(\"upgrades apply to players only and stop at level 3\") > page.evaluate > walk": 5,
+        "upgradeTabProblems": 6,
+        "winScreenProblems": 6
+      },
+      "tests/helpers.js": {
+        "startBoss > page.evaluate": 5
+      },
+      "tests/layout-audit.spec.js": {
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\") > page.evaluate #2": 5
+      },
+      "tests/levels.spec.js": {
+        "cellsOf": 5,
+        "test(\"maze has 2-wide corridors and few dead ends\")": 5,
+        "test(\"rooms all have doors and the building has loops\")": 5
+      },
+      "tests/menus.spec.js": {
+        "cardProblems": 6,
+        "progressProblems": 7,
+        "test(\"story, rules and the level card fit a phone, also with wider fonts\")": 5,
+        "test(\"the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the …~201ab8\") > page.evaluate": 5,
+        "test(\"the wardrobe tab works and fits on a phone, also with wider fonts\")": 7
+      },
+      "tests/online.spec.js": {
+        "test(\"AC 8a: the five longest names of each language, drawn: the name's box never meets the figure's, nothing is cut o…~0e05b7\")": 5
+      },
+      "tests/online/lab.mjs": {
+        "run": 5
+      },
+      "tests/phone.spec.js": {
+        "test.describe(\"phone banner ${…}×${…}\") > test(\"the phone banner never covers the hero (${…}×${…})\")": 7,
+        "test.describe(\"phone banner too wide\") > test(\"the phone banner switches to the short text, and is skipped when nothing fits\")": 6,
+        "test.describe(\"phone shop ${…}×${…}\") > test(\"the phone shop fits with wider fonts (${…}×${…})\")": 7
+      },
+      "tests/smoke.spec.js": {
+        "codeOnly": 6
+      },
+      "tests/story.spec.js": {
+        "bubbleProblems": 5,
+        "test(\"the scenes fit a 667×375 phone\")": 5,
+        "winRoomCases": 5
+      },
+      "tests/storyfit.spec.js": {
+        "bubbleCases": 6,
+        "storyFitCases": 5
+      },
+      "tests/tip.spec.js": {
+        "fitProblems": 6
+      },
+      "tests/tutorial.spec.js": {
+        "cardFitCases": 5,
+        "test(\"the tutorial resume card fits the phones 667×375 and 640×360 in every language (fonts ×1 and ×1.15)\")": 5,
+        "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 5
+      }
+    },
+    "max-lines-per-function": {
+      "online/src/room.js": {
+        "Room.webSocketMessage": 75
+      },
+      "src/client/debug.js": {
+        "installDebug": 160
+      },
+      "src/client/input.js": {
+        "initInput": 83,
+        "onKey": 61,
+        "onPadButton": 69
+      },
+      "src/client/three/characters.js": {
+        "addHair": 71,
+        "buildBigModel": 92,
+        "buildLittleModel": 99
+      },
+      "src/client/three/housekit.js": {
+        "dadMess": 87
+      },
+      "src/client/three/map3d.js": {
+        "buildMapBody": 119,
+        "paintGround": 90
+      },
+      "src/client/three/sync.js": {
+        "syncLittle": 67
+      },
+      "src/client/three/tricks3d.js": {
+        "buildTrick3D": 61
+      },
+      "src/client/ui/character/items.js": {
+        "itemsPhone": 86
+      },
+      "src/client/ui/character/progress.js": {
+        "progressPage": 98
+      },
+      "src/client/ui/draw.js": {
+        "drawMarkers": 86
+      },
+      "src/client/ui/phone.js": {
+        "drawHUDPhone": 82
+      },
+      "src/client/ui/story.js": {
+        "drawRulesPage": 61
+      },
+      "src/core/big.js": {
+        "updateBig": 89
+      },
+      "src/core/bots.js": {
+        "updateBots": 78
+      },
+      "src/core/level/layouts.js": {
+        "mazeLayout": 80,
+        "roomsLayout": 78
+      }
+    },
+    "max-params": {
+      "src/client/online/predicted.js": {
+        "applyHug": 6
+      },
+      "src/client/three/housekit.js": {
+        "dadMess": 6,
+        "decal": 7,
+        "flatRoof > slab": 6
+      },
+      "src/client/three/houses-worlds.js": {
+        "at": 6,
+        "cyl": 6,
+        "disc": 6,
+        "patch": 6,
+        "plate": 7,
+        "windowDecal": 7
+      },
+      "src/client/three/tricks3d.js": {
+        "flat": 8,
+        "makeTruck > box": 8
+      },
+      "src/client/ui/artdraw.js": {
+        "art9Visible": 6,
+        "artOr": 7,
+        "coverSrc": 7,
+        "drawArt9": 7,
+        "drawArtCover": 9
+      },
+      "src/client/ui/btnlayout.js": {
+        "fitButton": 9,
+        "homeButton": 7,
+        "iconOnlyButton": 11,
+        "iconTab": 7
+      },
+      "src/client/ui/canvas.js": {
+        "rrOn": 6
+      },
+      "src/client/ui/character/progress.js": {
+        "progressPage > line": 7
+      },
+      "src/client/ui/character/upgrades.js": {
+        "upgButton": 7,
+        "upgRibbon": 7
+      },
+      "src/client/ui/character/wardrobe.js": {
+        "cycleButtons": 9
+      },
+      "src/client/ui/draw.js": {
+        "addButton": 8,
+        "iconButton": 9,
+        "nameLabel": 7,
+        "regButton": 8
+      },
+      "src/client/ui/home.js": {
+        "homeIcons": 6,
+        "homePill": 7
+      },
+      "src/client/ui/hud.js": {
+        "drawBellHud": 9,
+        "drawFreeze": 8,
+        "drawHeardHint": 6,
+        "drawKitHint": 8,
+        "hintPlate": 8
+      },
+      "src/client/ui/level-preview.js": {
+        "drawLevelPreview": 6
+      },
+      "src/client/ui/map.js": {
+        "drawToast": 8,
+        "mapDoodle": 7,
+        "mapPill": 10,
+        "paintMapPage": 7
+      },
+      "src/client/ui/minimap.js": {
+        "drawMinimap > dot": 6
+      },
+      "src/client/ui/online-map.js": {
+        "textRows": 9,
+        "worldChip": 6
+      },
+      "src/client/ui/online.js": {
+        "mk": 9,
+        "pill": 6,
+        "rect": 7
+      },
+      "src/client/ui/paper.js": {
+        "drawCard": 6
+      },
+      "src/client/ui/rain.js": {
+        "drawRainPlate": 8,
+        "rainText": 7
+      },
+      "src/client/ui/story.js": {
+        "bubbleRows": 6,
+        "drawBubbles": 6,
+        "drawRulesPage": 7
+      },
+      "src/client/ui/text.js": {
+        "fitText": 10,
+        "label": 6,
+        "labelFit": 9,
+        "lineAt": 6,
+        "noteRows": 6,
+        "pLabel": 8,
+        "pRows": 6,
+        "pText": 9,
+        "pWrap": 10,
+        "plainText": 6,
+        "rowsAt": 7,
+        "sideFit": 8,
+        "wrapText": 8
+      },
+      "src/client/ui/win.js": {
+        "drawRewardLines": 9,
+        "endRow": 7
+      },
+      "src/core/grid.js": {
+        "findPath": 6
+      },
+      "src/core/level/build.js": {
+        "layoutLevel > place": 6
+      },
+      "src/core/level/layouts.js": {
+        "hWallTo": 6,
+        "vWallTo": 6
+      },
+      "src/core/path.js": {
+        "segDist": 6,
+        "steerPoint": 6,
+        "steerTo": 6
+      },
+      "src/core/tricks/index.js": {
+        "placeTrick": 6
+      },
+      "src/core/tricks/kit.js": {
+        "placeCtx": 6
+      },
+      "src/core/tricks/truck.js": {
+        "walkLoop": 6
+      },
+      "src/core/world.js": {
+        "losWide": 6
+      },
+      "tests/core/quality.test.mjs": {
+        "feed": 6
+      },
+      "tests/invariants.spec.js": {
+        "test(\"rewards add up, coins never go negative, inventory stays whole\") > page.evaluate > run": 6
+      },
+      "tests/layout-audit.spec.js": {
+        "onlineRun": 6
+      },
+      "tests/storyfit.spec.js": {
+        "storyFitCases > check": 7
+      }
+    },
+    "no-else-return": {
+      "src/client/ui/character/wardrobe.js": {
+        "nameLabel": 1
+      }
+    },
+    "no-nested-ternary": {
+      "online/src/protocol.js": {
+        "compatVerdict": 1,
+        "flag": 1,
+        "hello > opt": 1
+      },
+      "online/src/stats-rooms.js": {
+        "entryOf": 1
+      },
+      "src/client/adaptive.js": {
+        "earlyQuality": 1
+      },
+      "src/client/audio/music.js": {
+        "levelFor": 1,
+        "tick": 1,
+        "wantedTrack": 1
+      },
+      "src/client/cadence.js": {
+        "cadence": 3
+      },
+      "src/client/debug.js": {
+        "getOwnPropertyDescriptor": 1
+      },
+      "src/client/flow.js": {
+        "chapterScene": 2,
+        "lockedText": 1,
+        "myHeroes": 1,
+        "sceneBefore": 1
+      },
+      "src/client/fx.js": {
+        "popWords": 1
+      },
+      "src/client/input.js": {
+        "controlsOf": 1
+      },
+      "src/client/names.js": {
+        "slotOf": 1
+      },
+      "src/client/online/lobby.js": {
+        "step": 1
+      },
+      "src/client/online/net.js": {
+        "checkCompat": 1
+      },
+      "src/client/quality.js": {
+        "dprCap": 1,
+        "pickTier": 1
+      },
+      "src/client/save.js": {
+        "settingsOf": 1,
+        "snapshotBeforeReset > olds.sort": 1
+      },
+      "src/client/storage.js": {
+        "wrapBackend > safe > Promise.resolve().then": 1
+      },
+      "src/client/three/characters.js": {
+        "buildBigModel": 1
+      },
+      "src/client/three/housekit.js": {
+        "dadMess": 1,
+        "houseDoors": 4,
+        "houseDoors > cell": 2,
+        "houseWallColors": 1,
+        "kidsFlowers": 2,
+        "kidsFlowers > [].find": 2,
+        "wallFace": 2
+      },
+      "src/client/three/map3d.js": {
+        "buildMapBody": 1
+      },
+      "src/client/three/previews.js": {
+        "skinPanels": 1
+      },
+      "src/client/three/sync.js": {
+        "syncBig": 4,
+        "updateCone": 2
+      },
+      "src/client/three/themes.js": {
+        "makeGoal": 1,
+        "makePondFor": 4,
+        "mazeDeco": 6
+      },
+      "src/client/three/tricks3d.js": {
+        "buildTrick3D > T.pieces.forEach #3": 6
+      },
+      "src/client/tutorial-data.js": {
+        "stepArt": 2,
+        "tutorialHintText": 2
+      },
+      "src/client/ui/artdraw.js": {
+        "drawArt9": 4,
+        "textArt": 3
+      },
+      "src/client/ui/character/tabs.js": {
+        "phoneShopBar": 1
+      },
+      "src/client/ui/character/wardrobe.js": {
+        "lookBuy": 1
+      },
+      "src/client/ui/draw.js": {
+        "drawMarkers": 2,
+        "drawMood": 1,
+        "hpHeart": 1
+      },
+      "src/client/ui/grownups.js": {
+        "when": 1
+      },
+      "src/client/ui/home.js": {
+        "drawHome": 4
+      },
+      "src/client/ui/hud.js": {
+        "chipFill": 1,
+        "chipInk": 1,
+        "chipText": 2,
+        "drawHUD": 2,
+        "drawHUD > G.littles.forEach": 2
+      },
+      "src/client/ui/minimap.js": {
+        "drawEdgeArrows": 2,
+        "paintMapBase": 1
+      },
+      "src/client/ui/online-slots.js": {
+        "drawSlot": 1
+      },
+      "src/client/ui/online.js": {
+        "drawWait": 1,
+        "nameLayout": 1
+      },
+      "src/client/ui/stop.js": {
+        "paintCell": 1,
+        "paintCircle": 3
+      },
+      "src/client/ui/story.js": {
+        "chapterTitle": 1,
+        "drawIntroCard": 1,
+        "drawScene": 3,
+        "drawStory": 2,
+        "drawStory > pageDots": 1
+      },
+      "src/client/ui/win.js": {
+        "drawBonusNote > notes.forEach": 1,
+        "winDesktop > acts.map": 1
+      },
+      "src/core/game.js": {
+        "buildGame": 1
+      },
+      "src/core/grid.js": {
+        "detourCost": 1
+      },
+      "src/core/level/layouts.js": {
+        "arenaLayout": 2,
+        "bigHouse > doors.map": 2,
+        "riverLayout > bank": 1,
+        "roomsLayout > side": 1,
+        "villageLayout": 2
+      },
+      "src/core/mood.js": {
+        "bigMood": 1
+      },
+      "src/core/pickup.js": {
+        "pickupSound": 1
+      },
+      "src/core/rules.js": {
+        "spawnItem": 3,
+        "updateItems": 1
+      },
+      "src/core/tricks/bell.js": {
+        "step": 1
+      },
+      "src/core/tricks/waves.js": {
+        "bigStep": 2
+      },
+      "src/core/worlditems.js": {
+        "itemLife": 1
+      },
+      "src/i18n.js": {
+        "have #4": 1,
+        "ruPlural": 1,
+        "worldDone #4": 1,
+        "worldOpened #4": 1
+      },
+      "tests/audio/manifest.test.mjs": {
+        "test(\"budgets (AC 12): sfx / loop 60 KB, jingle 120 KB, music 1.8 MB, all of assets/audio 13 MB, precached 3.5 MB\")": 1
+      },
+      "tests/btnlayout.spec.js": {
+        "test(\"SPEC-064 AC 5: buttons are made through btnlayout.js only — no private label measuring or row spreading in ui/**\") > walk > fs.readdirSync().flatMap": 1
+      },
+      "tests/core/step.test.mjs": {
+        "files > fs.readdirSync().flatMap": 1
+      },
+      "tests/core/tricks-beach.test.mjs": {
+        "strip": 2
+      },
+      "tests/economy.spec.js": {
+        "test(\"random outfit uses only owned items; bots may wear anything\") > page.evaluate": 1,
+        "upgradeFacts": 1
+      },
+      "tests/helpers.js": {
+        "gameSource > walk > fs.readdirSync().flatMap": 1
+      },
+      "tests/invariants.spec.js": {
+        "test(\"every shop item has a price, a pack, a picture, texts in every language, a buy button and a buy test\")": 2
+      },
+      "tests/levels.spec.js": {
+        "test(\"the Big One gets faster inside a world and never outruns a player\") > WORLDS.forEach": 1
+      },
+      "tests/menus.spec.js": {
+        "test(\"home is minimal: the logo, language and sound, Play · Story · Character\") > hue": 1
+      },
+      "tests/modules.spec.js": {
+        "bbKinds": 1,
+        "srcFiles > fs.readdirSync().flatMap": 1
+      },
+      "tests/noflash.spec.js": {
+        "plateProblems > page.evaluate": 1
+      },
+      "tests/online/harness.mjs": {
+        "post": 1
+      },
+      "tests/online/lab.mjs": {
+        "run > withGame #4": 1
+      },
+      "tests/online/lagcomp.test.mjs": {
+        "hugTries > SPEEDS.map": 1
+      },
+      "tests/online/server.test.mjs": {
+        "test(\"the owner's setProgress becomes roomState.map; others get notOwner\")": 2
+      },
+      "tests/phone.spec.js": {
+        "test.describe(\"phone controls\") > test(\"a second finger on the stick: the newest steers, lifting it falls back, buttons keep their own touches\") > page.evaluate > drift": 2,
+        "test.describe(\"phone shop ${…}×${…}\") > test(\"the phone shop fits with wider fonts (${…}×${…})\")": 1,
+        "test.describe(\"phone sizes ${…}×${…}\") > test(\"every phone button is big enough at ${…}×${…}\")": 3
+      },
+      "tests/pwa.spec.js": {
+        "test(\"a broken shell is replaced on the next online launch\") > withOwnServer > ov.fn": 1,
+        "test(\"a broken shell is replaced on the next online launch\") > withOwnServer > ov.fn #2": 1,
+        "test(\"a first visit sees a later update\") > withOwnServer > ov.fn": 2,
+        "test(\"a new shell never loads an old module\") > withOwnServer > ov.fn": 1,
+        "test(\"a new worker with other modules taking over a running page shows the note\") > withOwnServer > ov.fn": 2,
+        "test(\"a sprite-only update keeps the code cache and downloads no module\") > withQuietServer > ov.fn": 1,
+        "test(\"a sprite-only update keeps the code cache and downloads no module\") > withQuietServer > ov.fn #2": 1,
+        "test(\"after an icon change the page gets the new icon bytes\") > withQuietServer > ov.fn": 1,
+        "test(\"an offline launch after a half-installed update starts the old version\") > withQuietServer > ov.fn": 2,
+        "test(\"precache lists every module\") > walk > fs.readdirSync().flatMap": 1
+      },
+      "tests/quality.spec.js": {
+        "test(\"auto after a lower tier probes at the high tier\") > page.evaluate #3": 1,
+        "test(\"the start probe really measures: auto picks the tier of its own milliseconds\") > page.evaluate": 1
+      },
+      "tests/tricks.spec.js": {
+        "test(\"the Field's sprays are animated groups, shown while a sprinkler drips or sprays, and never batched\")": 1
+      },
+      "tests/tutorial.spec.js": {
+        "test(\"Dad starts with 5 hearts: one fewer on every level\")": 1
+      }
+    },
+    "sonarjs/cognitive-complexity": {
+      "online/src/room.js": {
+        "Room.drop": 18,
+        "Room.helloNow": 37,
+        "Room.onTimer": 17,
+        "Room.testHook": 26,
+        "Room.webSocketMessage": 53
+      },
+      "online/src/worker.js": {
+        "fetch": 16,
+        "postRooms": 16
+      },
+      "src/client/art.js": {
+        "artInset": 19
+      },
+      "src/client/audio/music.js": {
+        "tick": 47
+      },
+      "src/client/cadence.js": {
+        "cadence": 23
+      },
+      "src/client/flow.js": {
+        "goBack": 24
+      },
+      "src/client/input.js": {
+        "initInput > canvas.addEventListener(\"pointerdown\")": 35,
+        "initInput > canvas.addEventListener(\"pointerup\")": 28,
+        "initInput > window.addEventListener(\"keydown\")": 19,
+        "onKey": 106,
+        "onPadButton": 143,
+        "pollPads > list.forEach": 17
+      },
+      "src/client/main.js": {
+        "tick": 26
+      },
+      "src/client/online/net.js": {
+        "createRoom": 23,
+        "onMessage": 31
+      },
+      "src/client/online/play.js": {
+        "onlineTick": 17
+      },
+      "src/client/online/predicted.js": {
+        "applyPickups": 37,
+        "filterEvents": 47
+      },
+      "src/client/perf.js": {
+        "perfReport": 20
+      },
+      "src/client/save.js": {
+        "loadSave": 18,
+        "mergeStale": 26,
+        "saveObject": 38
+      },
+      "src/client/screen-art.js": {
+        "screenArt": 29,
+        "screenGate": 20
+      },
+      "src/client/three/batch.js": {
+        "batchMap": 24,
+        "joinMeshes": 21
+      },
+      "src/client/three/camera.js": {
+        "followGoal": 20
+      },
+      "src/client/three/characters.js": {
+        "addHair": 27,
+        "buildBigModel": 46,
+        "buildLittleModel": 30
+      },
+      "src/client/three/housekit.js": {
+        "dadMess": 60,
+        "dadMess > <anonymous>": 16,
+        "fadeRoofs": 19,
+        "houseDoors": 58,
+        "kidsFlowers": 23
+      },
+      "src/client/three/houses-worlds.js": {
+        "bus > walls": 24
+      },
+      "src/client/three/look3d.js": {
+        "ground": 16
+      },
+      "src/client/three/map3d.js": {
+        "buildMapBody": 130,
+        "groundDoodles": 45,
+        "paintGround": 83
+      },
+      "src/client/three/rain3d.js": {
+        "syncRain": 19
+      },
+      "src/client/three/sync.js": {
+        "syncBig": 48,
+        "syncLittle": 43,
+        "syncScene": 27
+      },
+      "src/client/three/themes.js": {
+        "makeBushFor": 19,
+        "makeGoal": 20,
+        "makePondFor": 32,
+        "makeRockFor": 22,
+        "makeStreetThing": 24,
+        "mazeDeco": 42,
+        "riverBanks": 22
+      },
+      "src/client/three/tricks3d.js": {
+        "buildTrick3D > T.pieces.forEach #3": 22,
+        "syncTrick3D": 25
+      },
+      "src/client/ui/artdraw.js": {
+        "drawArt9": 48,
+        "textArt": 17
+      },
+      "src/client/ui/btnlayout.js": {
+        "layoutRow": 17
+      },
+      "src/client/ui/character/items.js": {
+        "itemsPhone": 25
+      },
+      "src/client/ui/character/progress.js": {
+        "progressPage": 26,
+        "progressPage > WORLDS.map": 17
+      },
+      "src/client/ui/draw.js": {
+        "drawFx": 25,
+        "drawMarkers": 130,
+        "drawMood": 20,
+        "drawSticks": 18
+      },
+      "src/client/ui/home.js": {
+        "drawHome": 41,
+        "homeIcons": 16
+      },
+      "src/client/ui/hud.js": {
+        "drawHUD": 50,
+        "placePhoneBanner": 19
+      },
+      "src/client/ui/map.js": {
+        "drawMap > WORLDS.forEach": 19,
+        "paintMapPage": 41
+      },
+      "src/client/ui/minimap.js": {
+        "drawEdgeArrows": 40,
+        "drawMinimap": 31,
+        "paintMapBase": 21
+      },
+      "src/client/ui/online-slots.js": {
+        "drawKid": 17,
+        "drawSlot": 21
+      },
+      "src/client/ui/online.js": {
+        "drawWait": 41,
+        "nameLayout": 30
+      },
+      "src/client/ui/phone.js": {
+        "drawHUDPhone": 35
+      },
+      "src/client/ui/screens.js": {
+        "drawOverlay": 36,
+        "drawOverlayPhone": 19,
+        "drawUI": 19
+      },
+      "src/client/ui/stop.js": {
+        "paintCell": 16,
+        "paintCircle": 43
+      },
+      "src/client/ui/story.js": {
+        "drawIntroCard": 28,
+        "drawRulesPage": 23,
+        "drawScene": 41,
+        "drawStory": 48
+      },
+      "src/core/autopilot.js": {
+        "autoDecide": 19,
+        "autoGoalCareful": 24
+      },
+      "src/core/big.js": {
+        "updateBig": 74
+      },
+      "src/core/bots.js": {
+        "updateBots": 102
+      },
+      "src/core/game.js": {
+        "update": 33
+      },
+      "src/core/grid.js": {
+        "findPath": 35
+      },
+      "src/core/hearing.js": {
+        "hearNoise": 18
+      },
+      "src/core/level/build.js": {
+        "layoutLevel": 19
+      },
+      "src/core/level/layouts.js": {
+        "arenaLayout": 55,
+        "emitWalls": 33,
+        "mazeLayout": 85,
+        "riverLayout": 47,
+        "roomsLayout": 30,
+        "roomsLayout > split": 44,
+        "villageLayout": 21
+      },
+      "src/core/level/validate.js": {
+        "deadEndScan": 26,
+        "validateLevel": 32
+      },
+      "src/core/path.js": {
+        "clearTo": 18,
+        "resolveWalls": 38,
+        "steerPoint": 20
+      },
+      "src/core/practice.js": {
+        "tutorialLevelGen": 17,
+        "updateTutorial": 21
+      },
+      "src/core/progress-rules.js": {
+        "badProgressFields": 18,
+        "cleanWorld": 19
+      },
+      "src/core/rain.js": {
+        "walkDistances": 25
+      },
+      "src/core/rules.js": {
+        "checkContacts": 23,
+        "hug": 16,
+        "separate": 22,
+        "spawnItem": 17,
+        "updateDowned": 19,
+        "updateItems": 34
+      },
+      "src/core/snapshot.js": {
+        "encodeTrick": 16
+      },
+      "src/core/tricks/bell.js": {
+        "bigStep": 17
+      },
+      "src/core/tricks/kit.js": {
+        "cellsOf": 19
+      },
+      "src/core/tricks/puddles.js": {
+        "step": 16
+      },
+      "src/core/tricks/truck.js": {
+        "rectLoop": 20,
+        "walkLoop": 21
+      },
+      "src/core/tricks/waves.js": {
+        "runsOf": 26
+      },
+      "src/core/world.js": {
+        "buildGrids": 60
+      },
+      "src/core/worlditems.js": {
+        "updateShots": 20
+      },
+      "tests/art.spec.js": {
+        "test.describe > test(\"home buttons: icon at the left, label centred, no overlap, every language (${…})\")": 34
+      },
+      "tests/assets.spec.js": {
+        "test(\"SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast\")": 35,
+        "test(\"no green left at sprite edges @fast\")": 30
+      },
+      "tests/core/dad-unstuck.test.mjs": {
+        "pressTest > withGame": 32
+      },
+      "tests/core/level-preview.test.mjs": {
+        "test(\"the preview's cells equal the cells of the generated level (every world, a sample of levels)\")": 39
+      },
+      "tests/core/world-items.test.mjs": {
+        "test(\"same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with …~4dbc85\") > run": 17
+      },
+      "tests/economy.spec.js": {
+        "skinsProblems": 87,
+        "test(\"random outfit uses only owned items; bots may wear anything\") > page.evaluate": 17,
+        "test(\"upgrades apply to players only and stop at level 3\") > page.evaluate > walk": 22,
+        "upgradeFacts": 83,
+        "upgradeTabProblems": 67,
+        "upgradeTabProblems > KEYS.forEach": 23,
+        "winScreenProblems": 63
+      },
+      "tests/entitlement.spec.js": {
+        "test(\"the Progress page with gift rows fits ${…}\")": 19
+      },
+      "tests/gameplay.spec.js": {
+        "test(\"stars spawn only in fair places\") > page.evaluate": 58,
+        "test(\"tiptoeing behind him is silent\") > page.evaluate": 16
+      },
+      "tests/helpers.js": {
+        "startBoss > page.evaluate": 24
+      },
+      "tests/houses.spec.js": {
+        "test(\"the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen\")": 16
+      },
+      "tests/i18n.spec.js": {
+        "test(\"es, pt and ru have every key that en has, with the same type and function shape\") > page.evaluate > walk": 27,
+        "test(\"every STORY text is in every language\") > page.evaluate": 20,
+        "test.describe(\"SPEC-035 fit ${…}\") > test(\"How to play and the lose title fit in en, es, pt and ru, font scales ${…} (${…})\")": 28
+      },
+      "tests/input-surfaces.spec.js": {
+        "test(\"corrupted main save (every shape): the game opens, the broken text is kept unchanged, no crash, nothing from it …~1d10bf\")": 45
+      },
+      "tests/invariants.spec.js": {
+        "test(\"rewards add up, coins never go negative, inventory stays whole\")": 18
+      },
+      "tests/layout-audit.spec.js": {
+        "auditAll > check": 50,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\")": 18,
+        "test(\"SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (${…}, pixel …~5c2ef2\") > page.evaluate #2": 32
+      },
+      "tests/levels.spec.js": {
+        "cellsOf": 16,
+        "playLevel": 36,
+        "test(\"all 120 levels are fair\")": 33,
+        "test(\"arena has a ring with gaps\")": 33,
+        "test(\"every world dresses every level type\") > page.evaluate": 32,
+        "test(\"maze has 2-wide corridors and few dead ends\")": 48,
+        "test(\"river has bridges and the houses on opposite banks\")": 39,
+        "test(\"rooms all have doors and the building has loops\")": 45,
+        "test(\"the Big One gets faster inside a world and never outruns a player\") > page.evaluate #2": 22
+      },
+      "tests/lifecycle.spec.js": {
+        "test(\"goBack() and Escape land where Escape landed before, from every screen\")": 18
+      },
+      "tests/look3d.spec.js": {
+        "test(\"the hero's outline, the view cone and the safe glow stand out on every world's ground\")": 26
+      },
+      "tests/menus.spec.js": {
+        "cardProblems": 83,
+        "keepOutProblems": 38,
+        "phoneProblems": 18,
+        "progressProblems": 133,
+        "test(\"CFG.MENU_LOOK has no key twice\")": 42,
+        "test(\"story, rules and the level card fit a phone, also with wider fonts\")": 52,
+        "test(\"the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the …~201ab8\") > page.evaluate": 61,
+        "test(\"the map fits a phone and swipes between worlds\")": 30,
+        "test(\"the wardrobe tab works and fits on a phone, also with wider fonts\")": 47
+      },
+      "tests/modules.spec.js": {
+        "coreModuleState": 18,
+        "test(\"core does not depend on the client\")": 17,
+        "test(\"no top-level read of a module evaluated later in the same import cycle\")": 25
+      },
+      "tests/noflash.spec.js": {
+        "plateProblems > page.evaluate": 25,
+        "tagProblems > page.evaluate": 28
+      },
+      "tests/online.spec.js": {
+        "fitLobby": 63,
+        "test(\"AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (${…})\") > page.evaluate #2": 38,
+        "test(\"AC 8a: the five longest names of each language, drawn: the name's box never meets the figure's, nothing is cut o…~0e05b7\")": 34,
+        "test.describe(\"SPEC-063 AC 8b: each kid's own 3D hero in his slot\") > test(\"at 640×360 nothing overlaps the name band: the names, the pictures, the ✕ and the other rows are apart\")": 19
+      },
+      "tests/online/fuzz.test.mjs": {
+        "makeCase": 19,
+        "session": 66,
+        "test(\"an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the work…~f8fa8c\")": 22
+      },
+      "tests/online/lab.mjs": {
+        "run": 64
+      },
+      "tests/online/predict.test.mjs": {
+        "run": 30
+      },
+      "tests/online/server.test.mjs": {
+        "failingObjects": 17
+      },
+      "tests/phone.spec.js": {
+        "bannerPlan > page.evaluate": 17,
+        "test.describe(\"phone banner ${…}×${…}\") > test(\"the phone banner never covers the hero (${…}×${…})\")": 32,
+        "test.describe(\"phone banner too wide\") > test(\"the phone banner switches to the short text, and is skipped when nothing fits\")": 58,
+        "test.describe(\"phone heard hint 667×375\") > test(\"the heard hint fits a phone in every language\")": 35,
+        "test.describe(\"phone heard hint 667×375\") > test(\"the heard hint fits a phone in every language\") > page.evaluate #3": 18,
+        "test.describe(\"phone mini-map\") > test(\"the mini-map fades when someone is under it\") > phase > page.evaluate": 22,
+        "test.describe(\"phone shop ${…}×${…}\") > test(\"the phone shop fits with wider fonts (${…}×${…})\")": 54,
+        "test.describe(\"phone sizes ${…}×${…}\") > test(\"every phone button is big enough at ${…}×${…}\")": 46,
+        "test.describe(\"phone sizes ${…}×${…}\") > test(\"the world tabs and the bonus note fit at ${…}×${…}\")": 47
+      },
+      "tests/pwa.spec.js": {
+        "test.describe(\"the new-version note ${…}\") > test(\"it fits at ${…} in every language and font scale\")": 24
+      },
+      "tests/smoke.spec.js": {
+        "codeOnly": 40,
+        "unseededStarts": 20
+      },
+      "tests/story.spec.js": {
+        "bubbleProblems": 92,
+        "meterCheck": 30,
+        "test(\"the scenes fit a 667×375 phone\")": 22,
+        "winRoomCases": 44
+      },
+      "tests/storyfit.spec.js": {
+        "bubbleCases": 87,
+        "shareSteps": 51,
+        "storyFitCases": 50,
+        "storyFitCases > check": 35
+      },
+      "tests/tip.spec.js": {
+        "fitProblems": 58
+      },
+      "tests/tutorial.spec.js": {
+        "cardFitCases": 43,
+        "hintBanner": 18,
+        "rulesLayout": 31,
+        "test(\"tutorial captions fit the phone 667×375 in every language (×1.3)\")": 18
+      },
+      "tests/worlds.spec.js": {
+        "test(\"phone 667: lock toasts, the opened banner and the Progress lines fit in every language at fonts ×1.3\") > check": 19
+      }
+    },
+    "sonarjs/no-collapsible-if": {
+      "src/core/worlditems.js": {
+        "touchWorldItem": 1
+      }
+    },
+    "sonarjs/no-identical-functions": {
+      "tests/look3d.spec.js": {
+        "test(\"overalls straps stop above the cape: nothing behind the cape cloth (cape, magiccape; in play and in the wardrobe…~936288\") > wear": 1
+      }
+    }
+  },
+  "knip": [
+    {
+      "category": "exports",
+      "file": "online/src/protocol.js",
+      "name": "MAP_REASONS",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "online/src/protocol.js",
+      "name": "NAME_PARTS",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "online/src/protocol.js",
+      "name": "PLATFORMS",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "online/src/protocol.js",
+      "name": "STEPS",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "online/src/sim.js",
+      "name": "INPUT_MAX_QUEUE",
+      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
+    },
+    {
+      "category": "exports",
+      "file": "online/src/sim.js",
+      "name": "INPUT_MAX_STEPS",
+      "reason": "the Worker's own constant, named only in a comment of tests/online/sim.test.mjs; used inside online/src/sim.js: the `export` is not needed."
+    },
+    {
+      "category": "exports",
+      "file": "online/src/stats.js",
+      "name": "COUNTERS",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/art.js",
+      "name": "TRICK_ICON",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/art.js",
+      "name": "WORLD_ITEM_ART",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/art.js",
+      "name": "itemIcon",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/audio/music.js",
+      "name": "musicOn",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/audio/music.js",
+      "name": "wantedTrack",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/back.js",
+      "name": "askLeave",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/back.js",
+      "name": "leaveCancel",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/back.js",
+      "name": "leaveOpen",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/back.js",
+      "name": "stay",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/flow.js",
+      "name": "clearView",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/flow.js",
+      "name": "mapSel",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/flow.js",
+      "name": "noteOpenedWorld",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/fx.js",
+      "name": "clientFx",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/move.js",
+      "name": "hasOwnProgress",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/move.js",
+      "name": "moveOpen",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/move.js",
+      "name": "readFragment",
+      "reason": "tests/move.spec.js reads it inside page.evaluate with a dynamic import(\"./src/client/move.js\"): knip cannot follow it. Keep."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/online/lobby.js",
+      "name": "hostMap",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/online/predicted.js",
+      "name": "hugTouch",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/resume.js",
+      "name": "resumeOpen",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/save.js",
+      "name": "COPY_NAMES",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/save.js",
+      "name": "persistState",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/screen.js",
+      "name": "STANDALONE",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/screen.js",
+      "name": "afterFit",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/sound.js",
+      "name": "SFX",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/characters.js",
+      "name": "models",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/housekit.js",
+      "name": "doorAt",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/housekit.js",
+      "name": "isFree",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/materials.js",
+      "name": "paperOn",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/previews.js",
+      "name": "progressTab",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/sync.js",
+      "name": "CONE_N",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/tricks3d.js",
+      "name": "prints3d",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/tricks3d.js",
+      "name": "sprays",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/tricks3d.js",
+      "name": "trucks",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/three/tricks3d.js",
+      "name": "waveMeshes",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/tutorial-data.js",
+      "name": "HOWTO_ART",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/tutorial-data.js",
+      "name": "READY_ART",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/ui/draw.js",
+      "name": "drawMitten",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/ui/draw.js",
+      "name": "nameLabel",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/client/ui/minimap.js",
+      "name": "mmKey",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/client/ui/online.js",
+      "name": "onlineBack",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/compat.js",
+      "name": "levelShape",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/events.js",
+      "name": "pushEvent",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/events.js",
+      "name": "tutorialNote",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/game.js",
+      "name": "buildGame",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/game.js",
+      "name": "fillSlots",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/grid.js",
+      "name": "nearDown",
+      "reason": "declared and never used anywhere: delete it."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/pickup.js",
+      "name": "pickupSound",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/progress-rules.js",
+      "name": "hasFlatProgress",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/rain.js",
+      "name": "rainLeft",
+      "reason": "declared and never used anywhere: delete it."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeBig",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeItem",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeKiss",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeLittle",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeRain",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeShot",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "encodeStar",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/snapshot.js",
+      "name": "r2",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "src/core/soundloops.js",
+      "name": "LOOP_NAMES",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/tricks/footprints.js",
+      "name": "printLeft",
+      "reason": "declared and never used anywhere: delete it."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/tricks/kit.js",
+      "name": "occupiedCells",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/util.js",
+      "name": "rngOff",
+      "reason": "a live binding the gameplay-rng guard reads inside util.js; the `export` is not needed (tests/modules.spec.js names it in a text record only)."
+    },
+    {
+      "category": "exports",
+      "file": "src/core/worlditems.js",
+      "name": "LAUNCH_KINDS",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "src/story.js",
+      "name": "TRICK_SEEN_IDS",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "tests/ci-font.js",
+      "name": "FAMILY",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    },
+    {
+      "category": "exports",
+      "file": "tests/helpers.js",
+      "name": "READY_MS",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "tests/helpers.js",
+      "name": "seedGame",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "tests/helpers.js",
+      "name": "testSeed",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "tests/online/lab.mjs",
+      "name": "flat",
+      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
+    },
+    {
+      "category": "exports",
+      "file": "tests/stall/detector.mjs",
+      "name": "longExempt",
+      "reason": "used only inside its own file: the `export` is not needed (drop it)."
+    }
+  ],
+  "duplication": {
+    "online/src": 0,
+    "scripts": 0.24,
+    "src": 0.7,
+    "tests": 4.63
+  }
+}

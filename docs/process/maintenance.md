@@ -91,7 +91,7 @@ One Claude Code run, about 1–2 hours, with the usual branch / CI / merge flow 
 ## 5. The quarterly whole-code review (`docs/process/run-templates/RUN_REVIEW.md`)
 
 One Claude Code run on Opus, about half a day. **Areas**, one at a time: core rules; client UI; 3D; audio; online Worker and protocol; save and service worker; scripts and CI; later the Android wrapper and billing.
-**Three reviewers per area, in parallel:** `code-reviewer` (bugs), `architect-reviewer` (structure, bottlenecks, memory, frame time) and `security-reviewer` (`claude-setup/agents/security-reviewer.md`). Findings go to
+**Four reviewers per area, in parallel:** `code-reviewer` (bugs), `architect-reviewer` (structure, bottlenecks, memory, frame time), `simplicity-reviewer` (SPEC-065: copies, hot spots, dead code — give it the area's rows of `quality/baseline.json`) and `security-reviewer` (`claude-setup/agents/security-reviewer.md`). Findings go to
 `docs/reviews/YYYY-QN.md` with a severity and a file and line; every CRITICAL or HIGH also goes to `specs/BACKLOG.md` as "from the Qn review". **A CRITICAL security finding is fixed in the next queue.** The review also
 re-reads the known-flaky test list and the "later" items of the BACKLOG and closes what no longer applies.
 

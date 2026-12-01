@@ -1,6 +1,6 @@
 # SPEC-023: the whole Playwright suite in parallel shards (SPEC-039: 10, packed by the measured time of each test — scripts/shards.js,
 # tests/shards/plan.json — so the slowest shard is about as long as the fastest; SPEC-011: plus one lint job; SPEC-012: plus one
-# Node core job; SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job; SPEC-053: plus one security job (gitleaks + npm audit) —
+# Node core job; SPEC-065: plus one quality job (complexity, copies, dead code against a ratchet); SPEC-025 AC 10: plus one typecheck job; SPEC-037: plus one stall-guard job; SPEC-013: plus one online-rooms job; SPEC-053: plus one security job (gitleaks + npm audit) —
 # every job must be green).
 # - on every push of a spec branch (SPEC-*): the quick set, or the whole suite on the close push and with `[full ci]` (SPEC-058, below); the orchestrator merges only when the close run is green AND full;
 # - on pull requests into master (SPEC-025 AC 11: Dependabot's PRs; CLAUDE.md "Dependabot");
@@ -12,8 +12,8 @@
 # when a shard failed or a test ran twice or not at all (SPEC-039 AC 1: `scripts/shards.js --ran`).
 # A failing shard also uploads its test-results/ (error context, failure screenshots) as
 # `test-results-<shard>` (error context + failure screenshots; no traces are recorded). On CI the browser draws with SwiftShader (tests/test-env.js: process.env.CI).
-# SPEC-058: the whole suite runs ONCE per spec. The first job, `plan` (scripts/ci-plan.js), says full or quick: a push of a spec branch is quick (lint, typecheck, core, online and
-# stall only; the 10 shards and the merged report are skipped, not failed) until the spec is closed in the tree (the `SPEC-NNN: close` commit), the last commit of the push
+# SPEC-058: the whole suite runs ONCE per spec. The first job, `plan` (scripts/ci-plan.js), says full or quick: a push of a spec branch is quick (lint, quality, typecheck, core, online,
+# stall and security only; the 10 shards and the merged report are skipped, not failed) until the spec is closed in the tree (the `SPEC-NNN: close` commit), the last commit of the push
 # says `[full ci]`, or the event is not a push (Dependabot, by hand, called from release.yml): those are full, exactly the run described above. Anything unclear is full.
 name: Tests
 
@@ -83,6 +83,32 @@ jobs:
       # SPEC-058 review: the checks a quick run would otherwise miss until the close push (stale module hashes, a test missing from the shard plan, a stale numbers section; Node only).
       # The `core` job has no npm ci and the shard check needs Playwright, so they run here. --if-present: a rollback ref from before SPEC-058 has no such script
       - run: npm run checks --if-present
+
+  # SPEC-065 AC 7: the quality gates (npm run quality = scripts/quality.js: ESLint's complexity rules, knip, jscpd against quality/baseline.json — a function over a limit that is
+  # new or worse, a new unused export or file, copied code up by more than 0.1 of a folder fails; a baseline entry that got better and was not lowered fails too). Part of the
+  # quick set, so every run has it and the close run gates the merge. Needs npm ci (the three tools are dev dependencies). On failure the job summary has a short table
+  # of what broke and what to do (scripts/quality.js writes it). Not run when tests.yml is called from release.yml (as `security`): the close run of the branch is the gate, and a
+  # rollback or a revert never waits for a metric. The baseline guard compares quality/baseline.json with origin/master's (a branch may not accept its own new hot spot by writing it
+  # into the file; a first baseline, master has none yet, is not compared) and looks for `[rebaseline]` in the branch's commit messages: so the whole history is fetched
+  # (fetch-depth 0: origin/master and the commits between). --if-present: a rollback ref from before SPEC-065 has no quality script
+  quality:
+    name: quality (complexity, copies, dead code)
+    if: ${{ github.workflow == 'Tests' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || '' }}
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # the names tests need espree (npm ci), so the core job skips them: they run here, beside the real tools
+      - run: node --test "tests/core/quality-*.test.mjs"
+      - run: npm run quality --if-present
 
   # SPEC-025 AC 9 / 10: type checks (npm run typecheck = scripts/typecheck.js: tsc --noEmit --checkJs over src/, the core
   # strict-ish) once per run, beside the shards; a type error fails the run (and, called from release.yml, blocks the deploy)

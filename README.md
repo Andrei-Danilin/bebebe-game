@@ -444,7 +444,7 @@ npm run docs:numbers   # rewrite the generated numbers table in docs/game-design
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)
-npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section), about a minute (SPEC-058)
+npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section) + `npm run quality`, about a minute and a half (SPEC-058, SPEC-065)
 npm run typecheck      # type checks from JSDoc (tsc --checkJs; jsconfig.json = src/, jsconfig.core.json = the core, stricter; also a CI job)
 npm run release -- 1.2.0   # set the version, move the CHANGELOG Unreleased lines, run precache (--dry first; see docs/release.md)
 npm run site           # the site files (scripts/site.js, the one list) → _site/, what the site Worker publishes (--farewell: the page of the old Pages address)
@@ -490,7 +490,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
 ### CI on GitHub
 
 - **Tests** (`.github/workflows/tests.yml`): a `plan` job decides quick or full (SPEC-058, `scripts/ci-plan.js`). A push of a `SPEC-*` branch is **quick**
-  (`lint`, `typecheck`, `core`, `online` and `stall` only); the **whole suite** (10 parallel shards + a merge job that joins them into one HTML report) runs once per spec, on its
+  (`lint`, `quality`, `typecheck`, `core`, `online`, `stall` and `security` only); the **whole suite** (10 parallel shards + a merge job that joins them into one HTML report) runs once per spec, on its
   close push, and with `[full ci]` in the last commit message. Pull requests into `master` (Dependabot's; spec branches get no PRs) and a manual dispatch are always full.
   Actions are pinned by commit SHA, Node is major 24. The spec is merged only when the run of its close push is green and full. Before every push: `npm run prepush`
   (lint + typecheck + core tests + `npm run checks`, about a minute).

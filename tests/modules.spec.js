@@ -617,7 +617,8 @@ test("every module listed in architecture.md exists", { tag: "@fast" }, () => {
 test("live bindings: no module reassigns another module's let", async () => {
   test.setTimeout(60_000);
   const { ESLint } = require("eslint");
-  const eslint = new ESLint({ cwd: ROOT });
+  const { RULE_IDS } = require(path.join(ROOT, "scripts", "quality-rules.js"));
+  const eslint = new ESLint({ cwd: ROOT, ruleFilter: ({ ruleId }) => !RULE_IDS.includes(ruleId) });   // the ratchet's rules are `npm run quality`'s: not run here (faster)
   for (const f of ["src/core/game.js", "src/client/look.js", "src/i18n.js"]) {
     const cfg = await eslint.calculateConfigForFile(path.join(ROOT, f));
     expect(cfg.rules["no-import-assign"], f).toEqual([2]);

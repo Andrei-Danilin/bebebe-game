@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ## [Unreleased]
 
+### Changed
+
+- CI checks that the code does not get more complex or more copied (SPEC-065).
+
 ### Fixed
 
 - Buttons fit their text and stay inside their cards on every screen; the online heroes are centred (SPEC-064).

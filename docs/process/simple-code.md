@@ -66,3 +66,22 @@
   - dead code left behind;
   - an unsafe pattern of §4.
 - The final report of a spec gives the **net lines** of `src/` (added − removed). A spec that adds a feature may grow the code; a spec that fixes or reworks should not.
+
+### The automatic gates (SPEC-065): the tools count, the reviewers judge
+The limits of §3 and the dead code and copies of §2 are measured on every push, with a **ratchet**: today's numbers are in `quality/baseline.json`; new code meets the limits, an old hot spot may not get worse, and when something gets better the baseline is lowered in the same commit so it never creeps back.
+- `npm run quality` — the check (about 15 s; part of `npm run prepush`; the `quality` job of every CI run of a spec branch). It fails when:
+  - a function **not** in the baseline breaks a limit (cognitive complexity 15, cyclomatic complexity 12, nesting 4, 60 lines, 5 parameters, 3 nested callbacks; no nested ternary, `else` after `return`, lonely `if`, useless `return`; the eight sonarjs rules of `eslint.config.js`);
+  - a baseline function gets **worse**;
+  - knip finds a new unused file, export or dependency;
+  - a folder's duplication (jscpd, 40 tokens and 5 lines) rises by more than 0.1 points;
+  - something got **better** and the baseline was not lowered.
+
+  Every message says what to do. `npm run lint` does not fail on these rules (today's hot spots would); an editor shows them.
+- `npm run quality -- --update` — lowers the baseline to the present state: smaller values, removed entries. It never adds an entry and never raises a value. Commit `quality/baseline.json` with the change that made the number better.
+- `npm run quality -- --changed` — the same, only for the files changed against `master`, a short report; the `simplicity-reviewer` runs it first.
+- `npm run quality -- --top 5` — the five worst functions of the baseline by cognitive complexity (instant, no tool runs): what the quarterly review turns into small specs.
+- A knip finding that is only knip's blind spot (a module reached only through `window.__bb` or a test's `page.evaluate`) gets its reason in `knip.jsonc`; a real one stays in the baseline with a reason until it is removed.
+- A function **moved to another file** or **renamed** is a new violation there (the baseline is file + function name, and a test title is its text): reduce it, or move or rename its entry in `quality/baseline.json` by hand in the same commit — the message says which key. Functions of one name in a file (`name`, `name #2`) are compared as a list of values, so adding one before them renames nothing.
+- **The baseline only goes down.** `npm run quality` also compares the branch's baseline with the one at its merge-base with `origin/master`: every added or raised entry is listed and fails, unless a removed entry of the same rule explains it (in the same file: a rename; in another file with the same function name: a move; each removal explains one entry). A deliberate re-baseline (a new version of a tool that finds more) puts `[rebaseline]` in a commit that changes nothing but `quality/baseline.json` and the package files; the accepted entries are printed, written into the CI summary and named in the final report. `--init --force` keeps the reasons of the knip findings that are still there.
+- Siblings (`name`, `name #2`) may trade values; the family as a whole may not get worse.
+- An `eslint-disable` or `/* eslint rule: … */` comment for a ratchet rule changes nothing: the tool runs with inline config off.

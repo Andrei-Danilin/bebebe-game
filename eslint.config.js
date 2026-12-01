@@ -7,10 +7,13 @@
 // - src/client/**: browser globals;
 // - scripts/** and the configs: Node (CommonJS);
 // - tests/**: Node (CommonJS) + browser globals (the bodies of page.evaluate run in the page); tests/core/*.mjs: Node modules.
+// SPEC-065 AC 1: the complexity rules (scripts/quality-rules.js) are on for src/, online/src/ and tests/ so an editor shows them, but `npm run lint`
+// filters them out (ruleFilter in scripts/lint.js): the gate is the ratchet of `npm run quality` (today's hot spots may not get worse, no new one).
 // The local "imports" rule (scripts/eslint-imports.js) checks that relative imports resolve and export what is imported.
 const js = require("@eslint/js");
 const globals = require("globals");
 const local = require("./scripts/eslint-imports.js");
+const { rulesFor, sonarjsPlugin } = require("./scripts/quality-rules.js");
 
 const RULES = {
   ...js.configs.recommended.rules,
@@ -27,6 +30,8 @@ const COMMONJS = { ecmaVersion: "latest", sourceType: "commonjs" };
 // so they are taken out of the shared set too.
 const CORE_FORBIDDEN = ["document", "window", "localStorage", "sessionStorage", "navigator", "requestAnimationFrame", "Audio", "AudioContext", "globalThis", "self"];
 const CORE_GLOBALS = Object.fromEntries(Object.entries(globals["shared-node-browser"]).filter(([k]) => !CORE_FORBIDDEN.includes(k)));
+
+const sonarjs = sonarjsPlugin();
 
 module.exports = [
   { ignores: ["node_modules/**", "v1-2d/**", "vendor/**", "_site/**", "test-results/**", "playwright-report/**", "blob-report/**", "assets/**", "art/**", "icons/**", "types/**", "online/node_modules/**", "online/.wrangler/**"] },
@@ -67,5 +72,16 @@ module.exports = [
     files: ["tests/**/*.mjs"],
     languageOptions: { ...MODULE, globals: { ...globals.node } },
     rules: RULES
+  },
+  // SPEC-065 AC 1: complexity, nesting, length, parameters and the eight sonarjs rules the spec names; the tests may have long bodies and nested callbacks
+  {
+    files: ["src/**/*.js", "online/src/**/*.js"],
+    plugins: { sonarjs },
+    rules: rulesFor(false)
+  },
+  {
+    files: ["tests/**/*.js", "tests/**/*.mjs"],
+    plugins: { sonarjs },
+    rules: rulesFor(true)
   }
 ];

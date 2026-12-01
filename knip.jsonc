@@ -1,0 +1,42 @@
+// SPEC-065 AC 2: knip (unused files, exports and dependencies), run by `npm run quality` (scripts/quality.js) and compared with quality/baseline.json.
+// Every line below says why it is here. A finding that is only knip's blind spot goes here with its reason; a real one stays in the baseline until it is removed.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        // the game: the page loads this module (index.html), everything else is reached through its imports
+        "src/client/main.js",
+        // the service worker is started by the browser from main.js (a registration by URL, not an import)
+        "sw.js",
+        // every file of scripts is a command (package.json scripts, the workflows, a person at the keyboard), not an import
+        "scripts/*.js",
+        // the farewell page's worker: scripts/farewell.js copies it into the page it builds (a file copy, not an import)
+        "scripts/farewell/sw.js",
+        // Playwright tests (the .spec.js files) and the Node tests (the .test.mjs files): the runners start them
+        "tests/**/*.spec.js",
+        "tests/**/*.test.mjs"
+      ],
+      // what counts as "ours" (an unused file is reported only inside it); the vendored three.js and the built site are not
+      "project": ["src/**/*.js", "scripts/**/*.js", "tests/**/*.{js,mjs}", "sw.js", "*.js"],
+      // tests import the game's own modules inside page.evaluate with a URL relative to the PAGE (`import("./src/client/save.js")`): the browser resolves them, knip cannot
+      "ignoreUnresolved": ["^\\./src/"],
+      "ignoreDependencies": [
+        // espree is ESLint's own parser: scripts/eslint-imports.js, scripts/quality-names.js and two tests use it through ESLint, it has no entry of ours in package.json
+        "espree",
+        // the eight sonarjs rules are loaded one by one by file (scripts/quality-rules.js: the plugin's index does not load under TypeScript 7), a path knip does not follow
+        "eslint-plugin-sonarjs",
+        // jscpd is a command run by scripts/quality.js (node node_modules/jscpd/run-jscpd.js), not an import
+        "jscpd"
+      ]
+    },
+    "online": {
+      // the Worker's entry (online/wrangler.toml `main`); its Durable Objects are exported from it
+      "entry": ["src/worker.js"],
+      "project": ["src/**/*.js"],
+      // wrangler is the Worker's dev server and deployer, a command (npm run online:dev, the workflows, tests/online): used, but only when online/ has its own npm ci — the quality job installs the root only, so the answer must not depend on it
+      "ignoreDependencies": ["wrangler"],
+      "ignoreBinaries": ["wrangler"]
+    }
+  }
+}

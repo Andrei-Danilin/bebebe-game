@@ -155,7 +155,7 @@ time it ran, a skipped job for nothing. (A public repository's own timing endpoi
 | Balance report                                               | 29                                         | 55               | 2                                                                                   |
 | **All**                                                      | **309**                                    | **13,936**       |                                                                                     |
 
-A full Tests run is 10 Playwright shards (6 to 11 billable minutes each: 315 to 601 s), the online job (124 s), the stall guard (39 s), lint, typecheck, core and the report: about 90 minutes.
+A full Tests run is 10 Playwright shards (6 to 11 billable minutes each: 315 to 601 s), the online job (124 s), the stall guard (39 s), lint, quality (SPEC-065: about 40 s, one billed minute), typecheck, core and the report: about 90 minutes.
 At the pace of that week — a spec a day, several pushes each, red runs included (71 red runs billed 4,001 minutes) — the repository would use about **52,000 minutes a month, 26 times the
 2,000**. A steadier pace is easier to count: one spec = about 6 branch pushes (some cancelled, some red: ~55 each ≈ 330) + the merge's run (~90) ≈ **420 minutes**, so 2,000 minutes
 are **about 5 specs a month**. The release train adds, per merge to `master`, the `resolve`, `build`, `deploy-site` and `live-smoke` jobs and, when the server changed, `staging` and
@@ -169,10 +169,10 @@ are **about 5 specs a month**. The release train adds, per merge to `master`, th
    cancelled still stops every deploy. A revert pushed to `master`, a Dependabot `deps:` merge, a dispatch or rollback, a `master` that moved between the close push and the merge, and any `gh` or API error
    give `tested=false` and the full run as before. About 90 minutes and 10–15 minutes of waiting saved per merge.
 2. **Shards once per spec — made, by the content of the tree, not by the commit message.** The first job of `tests.yml`, `plan` (`scripts/ci-plan.js`), says quick or full. A push of a spec branch is
-   **quick** — `lint`, `typecheck`, `core`, `online`, `stall` and `security` (SPEC-053: gitleaks + `npm audit`, one billed minute) run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 9 to 11 billable
+   **quick** — `lint`, `quality` (SPEC-065: complexity, copies and dead code against the ratchet, one billed minute), `typecheck`, `core`, `online`, `stall` and `security` (SPEC-053: gitleaks + `npm audit`, one billed minute) run, the 10 shards and the report are skipped (skipped, not failed: `gh run watch --exit-status` works as before) — about 9 to 11 billable
    minutes. It is **full** when the spec is closed in the tree (no `specs/SPEC-NNN-*.md` and one in `specs/_archive/`: what `SPEC-NNN: close` makes, still true after the merge of `master` that follows it), the
    last commit of the push has `[full ci]`, the event is not a push (Dependabot, `workflow_dispatch`, called from `release.yml`), or the script cannot decide (it fails to full). So the close push is the merge gate.
-3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests + `npm run checks`: module hashes, the shard plan and the numbers section, about a minute) before **every** push (the `lint` job runs `checks` too, so a quick run catches them); the merge gate is `node scripts/release-tested.js --commit <sha>` (green AND full); the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
+3. **Fewer red runs — made.** `npm run prepush` (lint + typecheck + core tests + `npm run checks`: module hashes, the shard plan and the numbers section, + `npm run quality`: about a minute and a half) before **every** push (the `lint` job runs `checks` too, so a quick run catches them); the merge gate is `node scripts/release-tested.js --commit <sha>` (green AND full); the local `PW_FONT=ci` and `-g "667"` checks of CLAUDE.md stay.
 4. **Not done: move the slowest browser tests to the `master` run.** With cut 1 `master` usually does not run the suite at all, so those tests would never run.
 5. Not a CI change: keep the repository public (nothing is billed), or GitHub Pro / Team for more minutes. SPEC-014 AC 14 leaves visibility to Andrei.
 
