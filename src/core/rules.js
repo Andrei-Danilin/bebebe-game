@@ -24,6 +24,9 @@ const BIG = "big";
 // SPEC-047: every SFX_GROWL_EVERY-th push of a level (a wide push counts once) also growls
 function countPush() { G.stats.pushes = (G.stats.pushes ?? 0) + 1; if (G.stats.pushes % CFG.SFX_GROWL_EVERY === 0) emit("sfx", { name: "growl", slot: BIG }); }
 export const helps = (o, l) => o !== l && o.state === "ok" && dist(o, l) < o.r + l.r + 12;   // o стоит рядом с упавшим l и поднимает его
+// SPEC-067: a kid who sees Dad a little in the past (G.rewind, online only) is not pushed by a Dad he was out of reach of, or whose back he was hugging on his screen
+// (checkContacts' two-Dad rule); the chase's reach (+8, no facing check; updateBig measures it before Dad steps) and the wide push's are unchanged, only judged at both Dads
+export const seenInReach = (l, range) => { const rw = G.rewind ? G.rewind(l) : null; return !rw || (dist(l, rw) <= range && !hugContact(l, rw)); };
 // SPEC-022: толчок того, кого Большой поймал: самый злой папа (Школа 20) толкает широко — всех рядом перед собой
 export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); else push(t); }
 // широкий толчок: все маленькие (ok, могут действовать, не неуязвимы, не невидимки, не в домике) ближе WIDE_PUSH_R клеток в угле
@@ -31,7 +34,7 @@ export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); 
 function widePush(t) {
   const reach = CFG.WIDE_PUSH_R * CELL, half = CFG.WIDE_PUSH_ARC * Math.PI / 360;
   const hit = G.littles.filter(l => l === t || (canAct(l) && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)
-    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half));
+    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half && seenInReach(l, reach + l.r)));
   for (const l of hit) push(l, true);
   const down = hit.filter(l => l.state === "down").length;
   if (!down) return;                                       // всех спас щит — как обычный толчок в щит (PUSH_STAND), без «ВЖУХ!»

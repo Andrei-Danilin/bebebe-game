@@ -2,7 +2,7 @@
 // against Dad as the kid saw him, and a push only when Dad touches the kid in the present AND in the Dad the kid saw. No rewind (a single game, bots): the rules as before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, GLOVES, catchUpStep, checkContacts, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
+import { CFG, GLOVES, catchUpStep, checkContacts, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, step, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
 
 const game = () => {
   const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots: [{ slot: "p1", kind: "player" }] });
@@ -145,4 +145,51 @@ test("SPEC-062: the hug cooldown is CFG.HUG_CD; the hug sound and the hearts it 
     updateStars(0.01);
     assert.deepEqual(g.fx.filter(e => e.type !== "game").map(e => { const { type, ...d } = e; return [type, d]; }), pickupEffects("star", s, l));
   });
+});
+
+// SPEC-067: the same rules through the real step — the chase push (reach +8, no facing check) runs in updateBig, before checkContacts, so
+// the tests above, which call checkContacts alone, could not see that it pushed by itself. Dad chases (he faces the kid, the kid is in reach).
+const chasing = () => { const g = game(); run(g, () => { g.big.dir = Math.PI; }); return g; };
+const once = g => step(g, CFG.STEP);
+
+test("SPEC-067 AC 1: the chase push asks the rewound Dad too (the real step): a kid who ran away on his screen is not pushed, one Dad reached on both is", () => {
+  const away = chasing();
+  away.rewind = () => ({ x: 380, y: 500, dir: Math.PI });           // on his screen Dad was 85 px from him
+  once(away);
+  assert.equal(away.littles[0].state, "ok", "out of reach on his screen: no push");
+  assert.equal(away.big.pushCd, 0, "nothing was spent: Dad tries again on the next step");
+  const reached = chasing();
+  reached.rewind = () => ({ x: 500, y: 500, dir: Math.PI });        // on his screen Dad faced him within reach
+  once(reached);
+  assert.equal(reached.littles[0].state, "down", "in reach on both: the push, as today");
+  const local = chasing();                                          // no rewind (a local game, bots): the chase push as before
+  once(local);
+  assert.equal(local.littles[0].state, "down");
+});
+
+test("SPEC-067 AC 2: a hug seen on the kid's screen is a hug, not a push (the real step)", () => {
+  const g = chasing();                                              // the present Dad faces the kid …
+  g.rewind = () => ({ x: 500, y: 500, dir: 0 });                    // … on his screen Dad had his back to him
+  once(g);
+  assert.equal(g.stats.hugs, 1, "the hug he saw lands");
+  assert.equal(g.littles[0].state, "ok", "and no push turned it down");
+});
+
+test("SPEC-067 AC 3: the wide push does not hit a kid the rewound Dad could not reach", () => {
+  const wide = rewind => {
+    const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, { slot: "p2", kind: "player" }] });
+    withGame(g, () => {
+      Object.assign(g.big, { x: 500, y: 500, dir: Math.PI, stun: 0, hugCd: 0, slip: 0, pushCd: 0, noPush: 0, blush: 0, state: "look", boss: "school" });   // the widest Dad
+      g.safeZone = null;
+      Object.assign(g.littles[0], { x: 465, y: 500, state: "ok", invuln: 0, hugAnim: 0, dizzy: 0, hugCd: 99 });   // the one he catches (no hug of his own)
+      Object.assign(g.littles[1], { x: 430, y: 500, state: "ok", invuln: 0, hugAnim: 0, dizzy: 0, hugCd: 99 });   // another in front of him, inside the wide reach
+      g.littles.forEach((q, i) => { if (i > 1) { q.x = 80 + 40 * i; q.y = 80; q.state = "rest"; } });
+    });
+    g.rewind = rewind;
+    once(g);
+    return g.littles.map(l => l.state);
+  };
+  assert.deepEqual(wide(null).slice(0, 2), ["down", "down"], "no rewind: both fall, as before");
+  const saw = l => (l.slot === "p2" ? { x: 900, y: 500, dir: Math.PI } : { x: 500, y: 500, dir: Math.PI });
+  assert.deepEqual(wide(saw).slice(0, 2), ["down", "ok"], "p2 was out of the rewound Dad's reach: he stays up");
 });

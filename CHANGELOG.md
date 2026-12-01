@@ -15,6 +15,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 ### Fixed
 
 - A damaged or odd save can no longer stop the game from starting, and a rollback keeps newer data (SPEC-066).
+- Online: a hug you saw land is no longer turned into a push, and a kid who ran away is not pushed by a chasing Dad (SPEC-067; Dad's walk home stopping the lying timers waits for a decision).
 
 ## [1.0.0] - 2026-11-30
 
