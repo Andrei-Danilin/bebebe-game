@@ -1,4 +1,4 @@
-// SPEC-014 AC 13: the farewell build — the last thing the old GitHub Pages address serves (`npm run site -- --farewell`, release.yml's `farewell` job).
+// SPEC-014 AC 13, SPEC-073: the farewell build — the last thing the old addresses serve (the old GitHub Pages address, by `release.yml`'s by-hand `farewell` job, and the old Worker `play`, by its `deploy-farewell` job; `npm run site -- --farewell`).
 // Four files, no game module: index.html (scripts/farewell/page.html: "The game has moved! / Tap to continue", in the game's style, four languages; it
 // packs this address's saves into #move=… of the new address and opens it), sw.js (scripts/farewell/sw.js: replaces the old game's worker, clears its
 // caches, unregisters), the manifest and the icons (an installed old app keeps its look). Paths are relative: it works at /bebebe-game/ and anywhere.

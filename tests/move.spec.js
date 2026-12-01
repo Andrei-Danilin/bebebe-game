@@ -86,6 +86,24 @@ test("the farewell build is self-contained: four files and the icons, relative p
   expect(pageHtml({ ...inputs, texts: { en: { siteMoved: "</script><b>" } } })).not.toContain("</script><b>");
 });
 
+// SPEC-073 AC 5: release.yml builds the farewell site in its own folder next to _site (`npm run site -- --farewell --out _farewell --stamp <sha>`) for wrangler.farewell.toml: any --out works (a rebuild too),
+// version.txt is written there, and the page it makes points to the real new address (CFG.ONLINE.SHARE_BASE), not to a local game
+test("the farewell build goes to --out <dir> with --stamp, rebuilds in the same folder, and points to the new address", { tag: "@fast" }, async () => {
+  const { execFileSync } = require("child_process"), { siteUrl } = require("../scripts/site-url");
+  const run = (out, stamp) => execFileSync(process.execPath, ["scripts/site.js", "--farewell", "--out", out, "--stamp", stamp], { cwd: path.join(__dirname, ".."), encoding: "utf8" });
+  const own = path.join(__dirname, "..", "_farewell"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-farewell-out-"));
+  try {
+    for (const out of [path.join(tmp, "f"), own]) {
+      for (const stamp of ["abc123", "def456"]) {   // the second run empties the first build
+        expect(run(out, stamp)).toMatch(/site \(farewell\):.*version\.txt/);
+        expect(fs.readdirSync(out).sort(), out).toEqual(["icons", "index.html", "manifest.webmanifest", "sw.js", "version.txt"]);
+        expect(fs.readFileSync(path.join(out, "version.txt"), "utf8")).toBe(`${stamp}\n`);
+      }
+      expect(fs.readFileSync(path.join(out, "index.html"), "utf8")).toContain(JSON.stringify(await siteUrl()));
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(own, { recursive: true, force: true }); }
+});
+
 test("the farewell page shows the saved language (four languages), the browser's when nothing is saved; the reinstall hint only in an installed app", async ({ browser }) => {
   const ctx = await browser.newContext({ locale: "pt-BR" }), page = await ctx.newPage();
   try {
