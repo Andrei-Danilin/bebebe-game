@@ -1,6 +1,6 @@
 # SPEC-071 — Two windows of the game never overwrite each other's progress
 
-Status: ready
+Status: done (merged by "Merge SPEC-071", see git log)
 Complexity: M
 Branch: SPEC-071-saves-two-tabs
 Decided by:
