@@ -18,9 +18,12 @@
 - Step 3 dfdb67f: progress.finds + seen.albumAt, cleanFinds, badProgressFields, mergeStale union (earliest date), copy comparison owned + finds, SAVE_VERSION 2 (the code is the save: old build refuses a v2 code "update the game", plays a v2 save and writes it back), reset / undo / erase.
 - 5391fe3: COMPAT.probe re-pinned without a bump (econ vocabulary gained "found"; additive) — the permission system blocked the edit twice; Andrei approved it 2026-12-02.
 - Net src +293 after step 3.
+- Step 4 b69ea1f + d8dde2f (re-pin 48df1041b7, version 1) + 7f8b73e + 858bf85: hello `finds` (clamped, optional), welcome `finds: true`, `found {id, slot}` to all, `foundAck`, per-slot pendingFind resent on rejoin; only slots whose hello had finds take part; test hook _findHere. online/src +54.
+- Step 5 e71c0e4 + a355bdc + fe9f999: sheets 45–48, 52 imported (assets budget 5120 → 5500 KB); Album tab (5 tabs: desktop small role, unchosen tabs icon-only when words don't fit), pages, silhouettes, big view, stamp + albumPageDone (derived, logged once on the completing pickup), 🎁 / locked pages, dot via seen.albumAt.
+- Step 6 a0917a0..1723e78: level card slot, map corners + "🔍 n/6" (ui_magnifier via EMOJI_ART), lobby level chip slot; shared drawFindSlot in ui/stop.js. Net src +616 branch, online/src +54.
 
 ## Last CI run
-- (none yet)
+- 46928516729 (steps 1–3), 46935811845 (step 4), 46947224427 (step 5): quick sets green
 
 ## Next
-- Push steps 1–3, then step 4 (online room). Compat plan for step 4: no PROTOCOL bump (a bump = a COMPAT bump = old clients locked out, against AC 7e's goal); the hello's finds list and the found event are optional additive fields; only slots whose hello carries finds get a find; re-pin the probe without a bump.
+- Push step 6; reviews code + architect + simplicity + security in parallel; one fix round; one check; docs at close.
