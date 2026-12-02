@@ -47,7 +47,7 @@
   // app apart from Safari's, so the link cannot carry what the app has saved — the grown-up pastes the code on the grown-ups page of the new game. Texts, the new address and the size
   // cap are filled in by scripts/farewell.js.
   (function () {
-    const TEXTS = /*TEXTS*/null, SITE = /*SITE*/"", MOVE_MAX = /*MOVE_MAX*/0;
+    const TEXTS = /*TEXTS*/null, SITE = /*SITE*/"", MOVE_MAX = /*MOVE_MAX*/0, ROOM = /*ROOM*/null;
     // the keys of save.js that hold a whole save (SAVE_KEYS without the broken copy, the error log and the probe: tests/move.spec.js checks this list against save.js)
     const KEYS = { save: "bebebe-save", copies: ["bebebe-save-backup", "bebebe-save-session", "bebebe-save-before-migration", "bebebe-save-before-reset", "bebebe-save-before-reset-2", "bebebe-save-before-import", "bebebe-save-before-restore"] };
     const KEPT = ["version", "progress", "outfits", "names", "lang", "settings", "online"];   // what a move carries (a device's own records — quality, entitlement, persist — stay)
@@ -115,8 +115,17 @@
       });
       el("code").addEventListener("focus", () => el("code").select());
     }
-    el("go").addEventListener("click", () => { location.href = SITE + (code ? "#move=" + code : ""); });
-    window.__farewell = { collect, pack, lang: l, standalone, site: SITE };
+    // a room link that still points here (an old tab, an app built before the move, a chat) lands in the room: ONLY a valid room code of the query goes along (the game's own alphabet and length,
+    // upper-cased; ROOM is filled in from CFG.ONLINE), nothing else of the query — and SITE is fixed, so the page is no open redirect
+    function roomCode() {
+      try {
+        const c = (new URLSearchParams(location.search).get("room") || "").toUpperCase();
+        return c.length === ROOM.length && Array.from(c).every(ch => ROOM.alphabet.includes(ch)) ? c : "";
+      } catch (e) { return ""; }
+    }
+    const target = moved => { const room = roomCode(); return SITE + (room ? "?room=" + room : "") + (moved ? "#move=" + moved : ""); };
+    el("go").addEventListener("click", () => { location.href = target(code); });
+    window.__farewell = { collect, pack, target, lang: l, standalone, site: SITE };
   })();
 </script>
 </body>

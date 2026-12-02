@@ -253,6 +253,7 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(r.local.name).toBe("local");
     expect(r.app.name, "an installed app uses prod").toBe("prod");
     expect(r.base, "the site's address (src/core/deploy.js) is an https address with a trailing slash").toMatch(/^https:\/\/[^/]+\/$/);
+    expect(r.base, "SPEC-073 AC 6: the game's own domain").toBe("https://atrapar.bebebegames.com/");
     expect(r.links, "the site, an app and the old Pages address all share the new site's link; localhost keeps its own address").toEqual([
       `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`,
       "http://localhost:8123/index.html?room=K7QX2&server=staging"]);

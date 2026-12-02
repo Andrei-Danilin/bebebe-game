@@ -1,5 +1,5 @@
 // SPEC-025 AC 1: fully offline. three.js is vendored (vendor/three/), so no request ever leaves the game's own origin:
-// - the shipped files (the site `npm run site` builds, without the Pages-only v1-2d/) name no other host outside comments;
+// - the shipped files (the site `npm run site` builds, no v1-2d/ since SPEC-079) name no other host outside comments;
 // - the tests themselves never name the CDN any more;
 // - a request audit walks the game (page load, the first-run comic, the menus, How to play, one level, the win screen) with every
 //   other host blocked from the start and no service worker (the packaged-app case: offline by packaging), and on the installed
@@ -14,9 +14,14 @@ const { openGame, openGameHttp, frames, step, setupHug, ROOT } = require("./help
 const { buildSite } = require("../scripts/site");
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-// SPEC-013 / SPEC-014: the game's own published origins (the old Pages address, the site Worker `play`; CFG.ONLINE.ORIGINS lists them as origins the online server accepts) and the two online
-// servers of CFG.ONLINE.SERVERS (wss, staging and prod; the game connects to them only in the online lobby, never at load): names in tables, never a request target of the load audit below
-const OWN_ORIGINS = ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", "wss://bebebe-online.bebebe-atrapar.workers.dev"];
+// SPEC-013 / SPEC-014 / SPEC-073: the game's own published origins (CFG.ONLINE.ORIGINS: the site on its own domain, the old site Worker, the old Pages address, the app origins — the origins the online
+// server accepts) and the online servers of CFG.ONLINE.SERVERS (wss, staging and prod; the game connects to them only in the online lobby, never at load): names in tables, never a request target of
+// the load audit below. Read from src/core/deploy.js (filled before the tests), so a moved address is changed in one place.
+let OWN_ORIGINS = [];
+test.beforeAll(async () => {
+  const { DEPLOY } = await import("../src/core/deploy.js");
+  OWN_ORIGINS = [...DEPLOY.ONLINE.ORIGINS, ...Object.values(DEPLOY.ONLINE.SERVERS)];
+});
 // XML namespace names (three.js creates elements in the XHTML namespace, the SVG icon declares its own): identifiers that are
 // never fetched, not addresses of a host
 const NAMESPACES = /^http:\/\/www\.w3\.org\/(1999\/xhtml|2000\/svg|1999\/xlink)$/;
@@ -55,7 +60,7 @@ function remoteUrls(file, text) {
 test("the shipped files name no other host", { tag: "@fast" }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-offline-"));
   try {
-    buildSite({ out, pages: false });
+    buildSite({ out });
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
     const files = walk(out).filter(f => TEXT_EXT.includes(path.extname(f)) || path.basename(f) === "LICENSE");
     expect(files.map(f => path.relative(out, f).replace(/\\/g, "/")), "the vendored three.js ships").toEqual(expect.arrayContaining(["vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/LICENSE"]));

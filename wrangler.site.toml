@@ -1,11 +1,17 @@
-# SPEC-014 AC 10: the site Worker `play` — https://play.bebebe-atrapar.workers.dev/ (the address is CFG.ONLINE.SHARE_BASE, scripts/site-url.js). Assets only: no `main`,
-# no Worker script, so every request is a free static-asset request. The directory is what `npm run site` writes (with `_headers` and `version.txt`;
+# SPEC-014 AC 10, SPEC-073 AC 2: the site Worker `atrapar` — https://atrapar.bebebegames.com/ (the address is CFG.ONLINE.SHARE_BASE of src/core/deploy.js, scripts/site-url.js; the host of the
+# route below is the same host, a test checks it). It lives only on that custom domain: no workers.dev address of its own. Wrangler creates the domain (its DNS record and certificate) on the
+# first deploy; the zone bebebegames.com must be in the same Cloudflare account and the deploy token needs Zone Read, Workers Routes Edit and DNS Edit for it (docs/release.md). Do not add a DNS
+# record for the host by hand: a custom domain refuses a host that already has one.
+# Assets only: no `main`, no Worker script, so every request is a free static-asset request. The directory is what `npm run site` writes (with `_headers` and `version.txt`;
 # release.yml builds it in the `build` job and downloads it before `wrangler deploy -c wrangler.site.toml`). Deploy by hand (needs CLOUDFLARE_API_TOKEN and
 # CLOUDFLARE_ACCOUNT_ID in the environment, or a login): `npm run site -- --stamp "$(git rev-parse HEAD)"`, then
 # `online/node_modules/.bin/wrangler deploy -c wrangler.site.toml` from the repository root. No account id and no token in this file.
-name = "play"
+# The old Worker `play` (workers.dev) serves only the farewell build now: wrangler.farewell.toml.
+name = "atrapar"
 compatibility_date = "2026-10-01"
-workers_dev = true
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "atrapar.bebebegames.com", custom_domain = true }]
 
 [assets]
 directory = "./_site"

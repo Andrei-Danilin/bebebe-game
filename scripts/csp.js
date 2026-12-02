@@ -95,7 +95,7 @@ const stripLocal = meta => meta.split("; ").map(d => {
  */
 const headerPolicy = meta => `${stripLocal(meta)}; frame-ancestors 'none'`;
 
-/** the policy of the `/*` block of `_headers` (every path, so /v1-2d/ and the worker too): no plugin, no <base> hijack, no framing. It is combined with the shell's full policy, never in its place */
+/** the policy of the `/*` block of `_headers` (every path, so the worker and the manifest too): no plugin, no <base> hijack, no framing. It is combined with the shell's full policy, never in its place */
 const baseHeaderPolicy = () => "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 const metaTag = p => `<meta http-equiv="Content-Security-Policy" content="${p}">`;

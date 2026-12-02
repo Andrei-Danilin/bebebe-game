@@ -1,6 +1,6 @@
 // SPEC-054 AC 2 (RR-62): `npm run app:web` builds app-web/ (gitignored), the `webDir` of capacitor.config.json that `npx cap sync android` copies into the app.
 // The files are the site's (SITE of scripts/site.js, the one list: a new site file reaches the app too) without the service worker: the app has none, offline comes from the bundled files
-// (SPEC-054 AC 4), and its index.html carries the Content Security Policy without localhost (scripts/csp.js stripLocal). `v1-2d/` (Pages only), tests, art sources, audio masters, docs and reports are not in SITE, so they never get in; tests/core/app.test.mjs pins the exact list.
+// (SPEC-054 AC 4), and its index.html carries the Content Security Policy without localhost (scripts/csp.js stripLocal). `v1-2d/`, tests, art sources, audio masters, docs and reports are not in SITE, so they never get in; tests/core/app.test.mjs pins the exact list.
 const fs = require("fs");
 const path = require("path");
 const { SITE } = require("./site");
