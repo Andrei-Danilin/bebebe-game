@@ -14,13 +14,13 @@ import { CFG } from "../../core/config.js";
 import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, preflight, rejectLocal, serverChoice, shareLink, validCode } from "../online/net.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
-import { mode, ui } from "../state.js";
+import { mode, ringReset, ui } from "../state.js";
 import { btnWide, fitButton, layoutRow, rowButtons } from "./btnlayout.js";
 import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
-import { ringDraw, ringHides, ringList, ringMove, ringTarget } from "./ring.js";
+import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
 import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
@@ -94,7 +94,7 @@ export const hasOnlineLink = () => linkCode !== null;
 
 export function openOnline() {
   if (net.status !== "idle" || net.error || net.removed) leaveRoom();
-  Object.assign(st(), { joining: false, focus: null, ring: false, code: "", toast: null });
+  ringReset(st()); Object.assign(st(), { joining: false, code: "", toast: null });
   lobby.resetStep();
   lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
@@ -470,7 +470,7 @@ function pressStart() {
 // ---------- the frame ----------
 export function drawOnline() {
   const v = onlineView();
-  if (st().view !== v) { st().view = v; st().focus = null; st().ring = false; hideCard("nobodyHere"); if (v !== "lobby" && v !== "playing") hideCard("leaveRoom"); }   // (a card about the room goes with the screen it belonged to)
+  if (st().view !== v) { st().view = v; ringReset(st()); hideCard("nobodyHere"); if (v !== "lobby" && v !== "playing") hideCard("leaveRoom"); }   // (a card about the room goes with the screen it belonged to)
   if (v === "entry") drawEntry();
   else if (v === "joining") drawJoining();
   else if (v === "connecting") drawConnecting();
@@ -483,24 +483,6 @@ export function drawOnline() {
 const own = () => ringList("online:");
 
 // ---------- keyboard and gamepad ----------
-// the ring starts on the screen's main button (Create, Join's OK, Start, Back to menu…); the arrows move it through the buttons in reading order (ui/ring.js)
-const moveFocus = d => ringMove(st(), own(), d);
-function pressFocus() {
-  const b = ringTarget(st(), own());
-  if (!b) return false;   // (a friend's waiting screen has no main button: Enter without the ring does nothing)
-  b.act();
-  return true;
-}
-export function onlineKey(code) {
-  if (code === "ArrowRight" || code === "ArrowDown") moveFocus(1);
-  else if (code === "ArrowLeft" || code === "ArrowUp") moveFocus(-1);
-  else if (code === "Enter" || code === "NumpadEnter" || code === "Space") return pressFocus();
-  return false;
-}
-export function onlinePad(b) {
-  if (b === 15 || b === 13) moveFocus(1);
-  else if (b === 14 || b === 12) moveFocus(-1);
-  else if (b === 0 || b === 9) return pressFocus();
-  else if (b === 1) onlineBack();
-  return false;
-}
+// the ring starts on the screen's main button (Create, Join's OK, Start, Back to menu…); the arrows move it through the buttons in reading order (ui/ring.js; a friend's waiting screen has no main button: Enter without the ring does nothing)
+export const onlineKey = code => ringKey(code, st(), "online:");
+export const onlinePad = b => ringPad(b, st(), "online:", onlineBack);

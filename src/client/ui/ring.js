@@ -13,7 +13,7 @@ export const ringList = prefix => ui.buttons.filter(b => typeof b.id === "string
 export const ringHides = (s, fn) => () => { s.ring = false; fn(); };
 /** the ring starts on the screen's main button (else the first); then it moves by d through the list
  * @param {{ focus: number | null, ring: boolean }} s @param {any[]} list @param {number} d */
-export function ringMove(s, list, d) {
+function ringMove(s, list, d) {
   if (!list.length) return;
   let at = s.focus;
   if (at === null) { at = list.findIndex(b => b.main); if (at < 0) at = 0; if (!s.ring) { s.ring = true; s.focus = at; return; } }
@@ -22,7 +22,7 @@ export function ringMove(s, list, d) {
 }
 /** the button Enter / A press: the ringed one, else the main one (none: the screen has no main button)
  * @param {{ focus: number | null, ring: boolean }} s @param {any[]} list */
-export function ringTarget(s, list) {
+function ringTarget(s, list) {
   if (!list.length) return undefined;
   return s.ring && s.focus !== null ? list[Math.min(list.length - 1, s.focus)] : list.find(q => q.main);
 }
@@ -54,12 +54,12 @@ export function ringPad(b, s, prefix, back) {
   else if (b === 1) back();
   return false;
 }
-/** the ring drawn round the ringed button (LOOK.ONLINE_UI: focus colour, width, roundness)
+/** the ring drawn round the ringed button (LOOK.RING_LOOK: colour, width, roundness)
  * @param {{ focus: number | null, ring: boolean }} s @param {any[]} list */
 export function ringDraw(s, list) {
   if (!s.ring || s.focus === null) return;
   const b = list[Math.max(0, Math.min(list.length - 1, s.focus))];
   if (!b) return;
-  const O = LOOK.ONLINE_UI, w = c(O.focusW);
-  ctx.save(); ctx.lineWidth = w; ctx.strokeStyle = O.focus; rr(b.x - w, b.y - w, b.w + 2 * w, b.h + 2 * w, Math.min(b.w, b.h) * O.focusR); ctx.stroke(); ctx.restore();
+  const R = LOOK.RING_LOOK, w = c(R.w);
+  ctx.save(); ctx.lineWidth = w; ctx.strokeStyle = R.color; rr(b.x - w, b.y - w, b.w + 2 * w, b.h + 2 * w, Math.min(b.w, b.h) * R.r); ctx.stroke(); ctx.restore();
 }

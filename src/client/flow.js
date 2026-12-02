@@ -27,7 +27,7 @@ import { saveProgress, setLang } from "./progress.js";
 import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
 import { cancelPending, playSound, winCountSounds } from "./sound.js";
-import { inWardrobe, mode, screenChanged, setModeValue, ui } from "./state.js";
+import { inWardrobe, mode, ringReset, screenChanged, setModeValue, ui } from "./state.js";
 import { camSnap } from "./three/camera.js";
 import { practiceStep, setPracticeStep, setTutorial, tutorialPages } from "./tutorial-data.js";
 import { rebuild3D } from "./three/characters.js";
@@ -351,7 +351,7 @@ export function playCard(players) {
 // storyCh — глава на экране; storyBack — куда ведёт «назад» (главный экран или карточка уровня); storyPage — «chapters» или «rules»
 export let storyCh = 0, storyBack = "home";
 // SPEC-075: the Settings screen; `pick`: the row the ring starts on ("picture", from the quality note) — null: no ring until a key is pressed
-export function openSettings(pick = null) { Object.assign(ui.settings, { focus: null, ring: false, pick }); setMode("settings"); }
+export function openSettings(pick = null) { ringReset(ui.settings); ui.settings.pick = pick; setMode("settings"); }
 export function openStory(id = STORY[0].id, back = "home") { storyCh = Math.max(0, STORY.findIndex(c => c.id === id)); storyBack = back; ui.storyPage = "chapters"; setMode("story"); }
 const closeStory = () => { setMode(storyBack === "levelCard" ? "levelCard" : "home"); };
 export const storyStep = d => { storyCh = clamp(storyCh + d, 0, STORY.length - 1); screenChanged(); };
@@ -424,7 +424,7 @@ export function resetMenus() {
   document.getElementById("leave")?.remove();   // SPEC-033: the Leave dialog (back.js) is not left over a reset menu
   closeNameInput(false); ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; shopBack = "home"; mapSel = null; ui.toast = null; cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null;
   storyCh = 0; storyBack = "home"; ui.storyPage = "chapters"; ui.storyScene = null; setTutorial(null); setPracticeStep(0);
-  Object.assign(ui.settings, { focus: null, ring: false, pick: null }); Object.assign(ui.grown, { focus: null, ring: false });
+  ringReset(ui.settings); ui.settings.pick = null; ringReset(ui.grown);
 }
 // SPEC-068 AC 3: no local game is built over an online one. SPEC-013: the online result screen goes back to the room; SPEC-050: with the "started the next level" card up, B / Q / Escape / the system Back
 // (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join). In the level: "Leave the room?"

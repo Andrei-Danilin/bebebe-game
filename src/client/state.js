@@ -126,6 +126,8 @@ export const ui = {
   progressInfo: null,
   T: 0
 };
+// SPEC-013 / SPEC-075: a screen's keyboard / gamepad ring (ui/ring.js) back to nothing shown, no button stood on. Here, not in ring.js: flow.js resets the screens' rings too, and may not import the 2D layer
+export function ringReset(s) { s.focus = null; s.ring = false; }
 // SPEC-025 AC 7d: the screen changed — the button list drawn before is stale until the next frame draws it again
 export function screenChanged() { ui.screenSeq++; }
 
