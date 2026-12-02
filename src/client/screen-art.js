@@ -34,7 +34,7 @@ function nextStepArt() {
   return [];
 }
 // the screens that draw from one fixed list: SPEC-052 online (every view — entry, lobby tabs, cards — uses the same eight pictures); SPEC-075 settings (the crown and the key)
-const FIXED_ART = { online: ONLINE_ART, settings: SETTINGS_ART };
+const FIXED_ART = { online: ONLINE_ART, settings: SETTINGS_ART, grownups: ["ui_key"] };
 // → { sig, now, next }: the screen (a string that changes when the screen does: the mode, the page, the card), the pictures it shows and the ones the
 // next screen shows
 export function screenArt() {

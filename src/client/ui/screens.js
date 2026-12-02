@@ -18,6 +18,7 @@ import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
+import { drawGrownups } from "./grownups-screen.js";
 import { drawSettings } from "./settings.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
@@ -32,8 +33,8 @@ import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./w
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
 
-// the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings)
-const ONE_CALL = { home: drawHome, lang: drawLangScreen, online: drawOnline, settings: drawSettings, story: drawStory, scene: drawScene };
+// the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings, grownups)
+const ONE_CALL = { home: drawHome, lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawScene };
 
 function drawOverlayPhone() {
   const c = cpx;

@@ -8,6 +8,9 @@ import { px as c } from "./layout.js";
 
 /** the buttons of the screen: the ones drawn this frame whose id starts with `prefix` */
 export const ringList = prefix => ui.buttons.filter(b => typeof b.id === "string" && b.id.startsWith(prefix));
+/** a button's act that hides the ring first: a tap shows no ring (a key press puts it back: ringPress)
+ * @param {{ ring: boolean }} s @param {() => void} fn */
+export const ringHides = (s, fn) => () => { s.ring = false; fn(); };
 /** the ring starts on the screen's main button (else the first); then it moves by d through the list
  * @param {{ focus: number | null, ring: boolean }} s @param {any[]} list @param {number} d */
 export function ringMove(s, list, d) {
@@ -22,6 +25,34 @@ export function ringMove(s, list, d) {
 export function ringTarget(s, list) {
   if (!list.length) return undefined;
   return s.ring && s.focus !== null ? list[Math.min(list.length - 1, s.focus)] : list.find(q => q.main);
+}
+/** Enter / Space / A on a screen whose buttons have the ids `prefix…`: the ringed (or main) button is pressed and the ring stays where it was (the tap that a press is hid it), so a keyboard player goes on to the
+ * next choice → whether a button was pressed
+ * @param {{ focus: number | null, ring: boolean }} s @param {string} prefix */
+function ringPress(s, prefix) {
+  const b = ringTarget(s, ringList(prefix));
+  if (!b) return false;
+  const { focus, ring } = s;
+  b.act();
+  Object.assign(s, { focus, ring });
+  return true;
+}
+/** a key on such a screen: the arrows move the ring, Enter / Space press → whether a button was pressed
+ * @param {string} code @param {{ focus: number | null, ring: boolean }} s @param {string} prefix */
+export function ringKey(code, s, prefix) {
+  if (code === "ArrowRight" || code === "ArrowDown") ringMove(s, ringList(prefix), 1);
+  else if (code === "ArrowLeft" || code === "ArrowUp") ringMove(s, ringList(prefix), -1);
+  else if (code === "Enter" || code === "NumpadEnter" || code === "Space") return ringPress(s, prefix);
+  return false;
+}
+/** a gamepad button on such a screen: the D-pad moves the ring, A / Start press, B does `back` → whether a button was pressed
+ * @param {number} b @param {{ focus: number | null, ring: boolean }} s @param {string} prefix @param {() => void} back */
+export function ringPad(b, s, prefix, back) {
+  if (b === 15 || b === 13) ringMove(s, ringList(prefix), 1);
+  else if (b === 14 || b === 12) ringMove(s, ringList(prefix), -1);
+  else if (b === 0 || b === 9) return ringPress(s, prefix);
+  else if (b === 1) back();
+  return false;
 }
 /** the ring drawn round the ringed button (LOOK.ONLINE_UI: focus colour, width, roundness)
  * @param {{ focus: number | null, ring: boolean }} s @param {any[]} list */

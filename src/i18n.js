@@ -37,20 +37,22 @@ export const I18N = {
     // SPEC-025 phase 2: the save notes, the parents' gate and the grown-ups page (the reset's armed texts sure / sureShort are retired)
     saveRecovered: "We fixed your save from a backup", freshStart: "We couldn't read your save, so we started a new game", noSave: "This device isn't keeping progress", savedElsewhere: "The game was changed in another window. Showing the newest save.",
     parentsGate: (a, b) => `For grown-ups: what is ${a} times ${b}?`, numberWords: ["three", "four", "five", "six", "seven", "eight", "nine"], gateWrong: "Not quite. Here is another one",
-    musicOn: "Music: on", musicOff: "Music: off", soundsOn: "Sounds: on", soundsOff: "Sounds: off",   // SPEC-047 AC 9: the switches on the grown-ups page
-    quality: "Picture quality", qualityAuto: "Auto", qualityHigh: "High", qualityMedium: "Medium", qualityLow: "Low",
-    qualityLine: (mode, now) => `Picture quality: ${mode}${now ? ` (now ${now})` : ""}`,
+    qualityAuto: "Auto", qualityHigh: "High", qualityMedium: "Medium", qualityLow: "Low",
     // SPEC-075: the Settings screen, the quality note on the home screen
     settings: "Settings", settingsGame: "Game", settingsPicture: "Picture", settingsMusic: "Music", settingsSounds: "Sounds", settingsLanguage: "Language", on: "On", off: "Off",
     qualityNow: (tier, simple) => `Now: ${tier}${simple ? " · simplified for smooth play" : ""}`, qualityNote: "Picture simplified for smooth play · Change",
     settingsFullLine: "All worlds and levels, forever", settingsUnlock: "Unlock all", settingsGrownLine: "Moving progress, copies, reset", settingsOpen: "Open",
+    // SPEC-075: the grown-ups screen (three boxes: a short title, one line, the buttons)
+    grownDevice: "To another device", grownDeviceLine: "A progress code carries stars, coins and clothes.", grownCopies: "Progress copies", grownCopiesLine: "The game keeps old copies. A reset can be undone.",
+    grownThis: "This device", grownThisLine: "Erases everything: progress, copies and settings. This cannot be undone.",
+    grownCopy: "Copy code", grownPaste: "Paste code", grownRestore: "Restore copy", grownReset: "Reset all", grownUndo: "Undo reset", grownErase: "Erase all",
     // SPEC-045: the Full game (the child's card and the grown-ups section; no price anywhere: the stores set it)
     moreWorlds: "More worlds are waiting! Ask a grown-up.", fullGame: "Full game", fullGameOpens: ["All the worlds", "The bonus worlds", "Hosting online games"],
     fullGameTerms: "One purchase, no ads, no subscriptions", fullGameFriends: "Friends with the free version can still join your online games.", fullGameOwned: "✓ This device has the Full game",
     getFull: "Get the full game", restorePurchase: "Restore purchase", soonInApp: "Available in the app soon",
-    forGrownUps: "For grown-ups", copyCode: "Copy my progress code", pasteCode: "Paste a code", codeCopied: "Code copied",
+    forGrownUps: "For grown-ups", codeCopied: "Code copied",
     importConfirm: "Replace the progress on this device with the code?", codeTooNew: "This code is from a newer version of the game", codeBad: "This code doesn't work. Check it and try again",
-    undoReset: "Bring back erased progress", resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", errorLog: "Error log", copy: "Copy", version: "Version",
+    resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Shall we finish learning how to play?", tutorialResumeYes: "Yes!", tutorialResumeLater: "Later",
     // SPEC-014 AC 13: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
@@ -93,7 +95,7 @@ export const I18N = {
     items: { boots: "Speed boots!", cloak: "Invisible!", shield: "Shield!" }, blocked: "Blocked!", slip: "Whoops!",
     character: "Character", progressTab: "Progress", bag: "Bag", clothes: (n, m) => `Clothes: ${n} / ${m}`, buy: "Get", have: n => `You have: ${n} power ${n === 1 ? "hug" : "hugs"}`, wears: "wears", none: "None",
     gloves: { mittens: "Warm mittens", mega: "Mega hug mittens" }, gloveDesc: p => `Each hug takes ${p} hearts`,
-    pack: n => `Pack: ${n} power hugs`, notEnough: "Not enough coins", reset: "Reset progress", resetCancel: "No, keep it", resetConfirm: "Yes, erase everything",
+    pack: n => `Pack: ${n} power hugs`, notEnough: "Not enough coins", resetCancel: "No, keep it", resetConfirm: "Yes, erase everything",
     victory: "Victory", nobodyOut: "Nobody had to rest", fast: t => `Fast: under ${t}`, forHugs: n => `+${n} for hugs`,
     megaHug: p => `Power hug! -${p}`, coinsWord: "coins",
     // SPEC-009: строки награды на экране победы
@@ -170,20 +172,22 @@ export const I18N = {
     // SPEC-025 phase 2: las notas del guardado, la pregunta para adultos y la página para adultos
     saveRecovered: "Arreglamos tu partida con una copia", freshStart: "No pudimos leer tu partida, así que empezamos una nueva", noSave: "Este dispositivo no está guardando el progreso", savedElsewhere: "El juego se cambió en otra ventana. Mostramos la partida más nueva.",
     parentsGate: (a, b) => `Para adultos: ¿cuánto es ${a} por ${b}?`, numberWords: ["tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"], gateWrong: "No es así. Probá con esta otra",
-    musicOn: "Música: sí", musicOff: "Música: no", soundsOn: "Sonidos: sí", soundsOff: "Sonidos: no",
-    quality: "Calidad de imagen", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Media", qualityLow: "Baja",
-    qualityLine: (mode, now) => `Calidad de imagen: ${mode}${now ? ` (ahora: ${now})` : ""}`,
+    qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Media", qualityLow: "Baja",
     // SPEC-075: la pantalla de Ajustes, el aviso de calidad en el inicio
     settings: "Ajustes", settingsGame: "Juego", settingsPicture: "Imagen", settingsMusic: "Música", settingsSounds: "Sonidos", settingsLanguage: "Idioma", on: "Sí", off: "No",
     qualityNow: (tier, simple) => `Ahora: ${tier}${simple ? " · simplificada para jugar fluido" : ""}`, qualityNote: "Imagen simplificada para jugar fluido · Cambiar",
     settingsFullLine: "Todos los mundos y niveles, para siempre", settingsUnlock: "Desbloquear todo", settingsGrownLine: "Pasar el progreso, copias, borrar", settingsOpen: "Abrir",
+    // SPEC-075: la pantalla para adultos (tres cajas: un título corto, una línea, los botones)
+    grownDevice: "A otro dispositivo", grownDeviceLine: "El código de progreso lleva estrellas, monedas y ropa.", grownCopies: "Copias del progreso", grownCopiesLine: "El juego guarda copias viejas. Se puede deshacer un borrado.",
+    grownThis: "Este dispositivo", grownThisLine: "Borra todo: progreso, copias y ajustes. No se puede deshacer.",
+    grownCopy: "Copiar código", grownPaste: "Pegar código", grownRestore: "Recuperar", grownReset: "Reiniciar", grownUndo: "Deshacer", grownErase: "Borrar todo",
     // SPEC-045: el Juego completo
     moreWorlds: "¡Te esperan más mundos! Pedile a un adulto.", fullGame: "Juego completo", fullGameOpens: ["Todos los mundos", "Los mundos extra", "Crear partidas en línea"],
     fullGameTerms: "Una sola compra, sin anuncios ni suscripciones", fullGameFriends: "Tus amigos con la versión gratis igual pueden unirse a tus partidas en línea.", fullGameOwned: "✓ Este dispositivo tiene el Juego completo",
     getFull: "Conseguir el juego completo", restorePurchase: "Restaurar compra", soonInApp: "Pronto disponible en la app",
-    forGrownUps: "Para adultos", copyCode: "Copiar mi código", pasteCode: "Pegar un código", codeCopied: "Código copiado",
+    forGrownUps: "Para adultos", codeCopied: "Código copiado",
     importConfirm: "¿Reemplazar el progreso de este dispositivo con el código?", codeTooNew: "Este código es de una versión más nueva del juego", codeBad: "Este código no funciona. Revisalo y probá de nuevo",
-    undoReset: "Recuperar el progreso borrado", resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Registro de errores", copy: "Copiar", version: "Versión",
+    resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Registro de errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
     siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio",
@@ -221,7 +225,7 @@ export const I18N = {
     items: { boots: "¡Zapatillas veloces!", cloak: "¡Invisible!", shield: "¡Escudo!" }, blocked: "¡Bloqueado!", slip: "¡Upa!",
     character: "Personaje", progressTab: "Progreso", bag: "Mochila", clothes: (n, m) => `Ropa: ${n} / ${m}`, buy: "Conseguir", have: n => `Tenés: ${n} ${n === 1 ? "abrazo potente" : "abrazos potentes"}`, wears: "usa", none: "Nada",
     gloves: { mittens: "Mitones abrigados", mega: "Mitones del abrazo gigante" }, gloveDesc: p => `Cada abrazo saca ${p} corazones`,
-    pack: n => `Paquete: ${n} abrazos potentes`, notEnough: "No te alcanzan las monedas", reset: "Borrar progreso", resetCancel: "No, dejalo", resetConfirm: "Sí, borrar todo",
+    pack: n => `Paquete: ${n} abrazos potentes`, notEnough: "No te alcanzan las monedas", resetCancel: "No, dejalo", resetConfirm: "Sí, borrar todo",
     victory: "Victoria", nobodyOut: "Nadie tuvo que descansar", fast: t => `Rápido: menos de ${t}`, forHugs: n => `+${n} por los abrazos`,
     megaHug: p => `¡Abrazo potente! -${p}`, coinsWord: "monedas",
     buyFor: n => `Conseguir por 🪙 ${n}`, tapAgain: "Tocá otra vez para conseguirlo",
@@ -292,20 +296,22 @@ export const I18N = {
     // SPEC-025 phase 2: os avisos do progresso salvo, a pergunta para adultos e a página para adultos
     saveRecovered: "Recuperamos seu progresso de uma cópia", freshStart: "Não conseguimos ler seu progresso, então começamos um jogo novo", noSave: "Este aparelho não está salvando o progresso", savedElsewhere: "O jogo foi alterado em outra janela. Mostrando o salvamento mais novo.",
     parentsGate: (a, b) => `Para adultos: quanto é ${a} vezes ${b}?`, numberWords: ["três", "quatro", "cinco", "seis", "sete", "oito", "nove"], gateWrong: "Não é bem isso. Tente esta aqui",
-    musicOn: "Música: ligada", musicOff: "Música: desligada", soundsOn: "Sons: ligados", soundsOff: "Sons: desligados",
-    quality: "Qualidade da imagem", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Média", qualityLow: "Baixa",
-    qualityLine: (mode, now) => `Qualidade da imagem: ${mode}${now ? ` (agora: ${now})` : ""}`,
+    qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Média", qualityLow: "Baixa",
     // SPEC-075: a tela de Configurações, o aviso de qualidade na tela inicial
-    settings: "Configurações", settingsGame: "Jogo", settingsPicture: "Imagem", settingsMusic: "Música", settingsSounds: "Sons", settingsLanguage: "Idioma", on: "Sim", off: "Não",
+    settings: "Ajustes", settingsGame: "Jogo", settingsPicture: "Imagem", settingsMusic: "Música", settingsSounds: "Sons", settingsLanguage: "Idioma", on: "Sim", off: "Não",
     qualityNow: (tier, simple) => `Agora: ${tier}${simple ? " · simplificada para jogar sem travar" : ""}`, qualityNote: "Imagem simplificada para jogar sem travar · Mudar",
     settingsFullLine: "Todos os mundos e fases, para sempre", settingsUnlock: "Liberar tudo", settingsGrownLine: "Passar o progresso, cópias, apagar", settingsOpen: "Abrir",
+    // SPEC-075: a tela para adultos (três caixas: um título curto, uma linha, os botões)
+    grownDevice: "Para outro aparelho", grownDeviceLine: "O código de progresso leva estrelas, moedas e roupas.", grownCopies: "Cópias do progresso", grownCopiesLine: "O jogo guarda cópias antigas. Dá para desfazer um apagar.",
+    grownThis: "Este aparelho", grownThisLine: "Apaga tudo: progresso, cópias e ajustes. Não dá para desfazer.",
+    grownCopy: "Copiar código", grownPaste: "Colar código", grownRestore: "Recuperar", grownReset: "Reiniciar", grownUndo: "Desfazer", grownErase: "Apagar tudo",
     // SPEC-045: o Jogo completo
     moreWorlds: "Mais mundos esperam por você! Peça a um adulto.", fullGame: "Jogo completo", fullGameOpens: ["Todos os mundos", "Os mundos extras", "Criar partidas online"],
     fullGameTerms: "Uma única compra, sem anúncios nem assinaturas", fullGameFriends: "Amigos com a versão grátis ainda podem entrar nas suas partidas online.", fullGameOwned: "✓ Este dispositivo tem o Jogo completo",
     getFull: "Obter o jogo completo", restorePurchase: "Restaurar compra", soonInApp: "Em breve disponível no app",
-    forGrownUps: "Para adultos", copyCode: "Copiar meu código de progresso", pasteCode: "Colar um código", codeCopied: "Código copiado",
+    forGrownUps: "Para adultos", codeCopied: "Código copiado",
     importConfirm: "Substituir o progresso deste aparelho pelo do código?", codeTooNew: "Este código é de uma versão mais nova do jogo", codeBad: "Este código não funciona. Confira e tente de novo",
-    undoReset: "Recuperar o progresso apagado", resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", errorLog: "Registro de erros", copy: "Copiar", version: "Versão",
+    resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", errorLog: "Registro de erros", copy: "Copiar", version: "Versão",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Vamos terminar de aprender a jogar?", tutorialResumeYes: "Sim!", tutorialResumeLater: "Depois",
     siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial",
@@ -345,7 +351,7 @@ export const I18N = {
     items: { boots: "Botas rápidas!", cloak: "Invisível!", shield: "Escudo!" }, blocked: "Bloqueado!", slip: "Opa!",
     character: "Personagem", progressTab: "Progresso", bag: "Mochila", clothes: (n, m) => `Roupas: ${n} / ${m}`, buy: "Pegar", have: n => `Você tem: ${n} ${ptPlural(n, "superabraço", "superabraços")}`, wears: "usa", none: "Nada",
     gloves: { mittens: "Luvas quentinhas", mega: "Luvas gigantes" }, gloveDesc: p => `Cada abraço tira ${p} corações`,
-    pack: n => `Pacote: ${n} ${ptPlural(n, "superabraço", "superabraços")}`, notEnough: "Faltam moedas", reset: "Apagar progresso", resetCancel: "Não, deixe como está", resetConfirm: "Sim, apagar tudo",
+    pack: n => `Pacote: ${n} ${ptPlural(n, "superabraço", "superabraços")}`, notEnough: "Faltam moedas", resetCancel: "Não, deixe como está", resetConfirm: "Sim, apagar tudo",
     victory: "Vitória", nobodyOut: "Ninguém descansou", fast: t => `Rápido: menos de ${t}`, forHugs: n => `+${n} pelos abraços`,
     megaHug: p => `Superabraço! -${p}`, coinsWord: "moedas",
     buyFor: n => `Pegar por 🪙 ${n}`, tapAgain: "Toque de novo para pegar",
@@ -413,20 +419,22 @@ export const I18N = {
     // SPEC-025 phase 2: заметки о сохранении, вопрос для взрослых и страница для взрослых
     saveRecovered: "Мы восстановили сохранение из копии", freshStart: "Не получилось прочитать сохранение, поэтому начали новую игру", noSave: "Это устройство не сохраняет прогресс", savedElsewhere: "Игра изменилась в другом окне. Показываем самое новое сохранение.",
     parentsGate: (a, b) => `Для взрослых: сколько будет ${a} умножить на ${b}?`, numberWords: ["три", "четыре", "пять", "шесть", "семь", "восемь", "девять"], gateWrong: "Не совсем. Вот другой пример",
-    musicOn: "Музыка: вкл", musicOff: "Музыка: выкл", soundsOn: "Звуки: вкл", soundsOff: "Звуки: выкл",
-    quality: "Качество картинки", qualityAuto: "Авто", qualityHigh: "Высокое", qualityMedium: "Среднее", qualityLow: "Низкое",
-    qualityLine: (mode, now) => `Качество картинки: ${mode}${now ? ` (сейчас: ${now})` : ""}`,
+    qualityAuto: "Авто", qualityHigh: "Высокое", qualityMedium: "Среднее", qualityLow: "Низкое",
     // SPEC-075: экран «Настройки», плашка про картинку на главном экране
     settings: "Настройки", settingsGame: "Игра", settingsPicture: "Картинка", settingsMusic: "Музыка", settingsSounds: "Звуки", settingsLanguage: "Язык", on: "Вкл", off: "Выкл",
     qualityNow: (tier, simple) => `Сейчас: ${tier}${simple ? " · упрощена для плавной игры" : ""}`, qualityNote: "Картинка упрощена для плавной игры · Изменить",
     settingsFullLine: "Все миры и уровни навсегда", settingsUnlock: "Открыть всё", settingsGrownLine: "Перенос прогресса, копии, сброс", settingsOpen: "Открыть",
+    // SPEC-075: экран «Для взрослых» (три коробки: короткий заголовок, одна строка, кнопки)
+    grownDevice: "Перенос", grownDeviceLine: "Код прогресса переносит звёзды, монетки и одежду.", grownCopies: "Копии прогресса", grownCopiesLine: "Игра хранит старые копии. Сброс можно отменить.",
+    grownThis: "Это устройство", grownThisLine: "Стирает всё: прогресс, копии и настройки. Отменить нельзя.",
+    grownCopy: "Скопировать", grownPaste: "Вставить", grownRestore: "Вернуть", grownReset: "Сбросить", grownUndo: "Отменить", grownErase: "Стереть всё",
     // SPEC-045: «Полная игра»
     moreWorlds: "Тебя ждут другие миры! Попроси взрослого.", fullGame: "Полная игра", fullGameOpens: ["Все миры", "Бонусные миры", "Создание онлайн-игр"],
     fullGameTerms: "Одна покупка, без рекламы и подписок", fullGameFriends: "Друзья с бесплатной версией всё равно смогут зайти в ваши онлайн-игры.", fullGameOwned: "✓ На этом устройстве есть Полная игра",
     getFull: "Получить полную игру", restorePurchase: "Восстановить покупку", soonInApp: "Скоро будет в приложении",
-    forGrownUps: "Для взрослых", copyCode: "Скопировать код прогресса", pasteCode: "Вставить код", codeCopied: "Код скопирован",
+    forGrownUps: "Для взрослых", codeCopied: "Код скопирован",
     importConfirm: "Заменить прогресс на этом устройстве прогрессом из кода?", codeTooNew: "Этот код из более новой версии игры", codeBad: "Этот код не подходит. Проверьте его и попробуйте ещё раз",
-    undoReset: "Вернуть стёртый прогресс", resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", errorLog: "Журнал ошибок", copy: "Копировать", version: "Версия",
+    resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", errorLog: "Журнал ошибок", copy: "Копировать", version: "Версия",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Доучимся играть?", tutorialResumeYes: "Да!", tutorialResumeLater: "Потом",
     siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран",
@@ -466,7 +474,7 @@ export const I18N = {
     items: { boots: "Сапоги-скороходы!", cloak: "Невидимка!", shield: "Щит!" }, blocked: "Щит спас!", slip: "Поскользнулся!",
     character: "Персонаж", progressTab: "Прогресс", bag: "Рюкзак", clothes: (n, m) => `Одежда: ${n} / ${m}`, buy: "Взять", have: n => `У вас: ${n} ${["сильная обнимашка", "сильные обнимашки", "сильных обнимашек"][n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2]}`, wears: "носит", none: "Ничего",
     gloves: { mittens: "Тёплые рукавицы", mega: "Мега-рукавицы" }, gloveDesc: p => `Каждая обнимашка забирает ${p} сердечка`,
-    pack: n => `В наборе: ${n} сильные обнимашки`, notEnough: "Не хватает монеток", reset: "Сбросить прогресс", resetCancel: "Нет, оставить", resetConfirm: "Да, стереть всё",
+    pack: n => `В наборе: ${n} сильные обнимашки`, notEnough: "Не хватает монеток", resetCancel: "Нет, оставить", resetConfirm: "Да, стереть всё",
     victory: "Победа", nobodyOut: "Никто не ушёл отдыхать", fast: t => `Быстро: меньше ${t}`, forHugs: n => `+${n} за обнимашки`,
     megaHug: p => `Сильная обнимашка! -${p}`, coinsWord: "монетки",
     buyFor: n => `Взять за 🪙 ${n}`, tapAgain: "Нажми ещё раз, чтобы взять",

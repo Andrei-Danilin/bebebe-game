@@ -20,7 +20,7 @@ import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
-import { ringDraw, ringList, ringMove, ringTarget } from "./ring.js";
+import { ringDraw, ringHides, ringList, ringMove, ringTarget } from "./ring.js";
 import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
@@ -171,7 +171,7 @@ function doShare() {
 const frame = () => (PHONE ? phoneFrame() : menuFrame());
 function rect(id, x, y, w, h, text, extra = {}) { ui.hudRects.push({ id, x, y, w, h, text, ...extra }); }
 // a button of this screen: the ring and Enter / A find it by its id (all start with "online:"); `main` marks the one Enter / A press when no ring is shown
-const ringOff = fn => () => { st().ring = false; fn(); };
+const ringOff = fn => ringHides(st(), fn);
 function mk(id, x, y, w, h, text, color, fn, { role = "normal", main = false } = {}) {
   return Object.assign(fitButton(x, y, w, h, text, color, ringOff(fn), role), { id, main });
 }

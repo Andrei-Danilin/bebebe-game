@@ -14,6 +14,7 @@ import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { homeKey, homePad } from "./ui/home.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
 import { onlineKey, onlinePad } from "./ui/online.js";
+import { grownupsKey, grownupsPad } from "./ui/grownups-screen.js";
 import { settingsKey, settingsPad } from "./ui/settings.js";
 import { cpx } from "./ui/layout.js";
 import { G } from "../core/active.js";
@@ -25,7 +26,7 @@ import { artHolding } from "./screen-art.js";
 // =====================================================================
 const keys = new Set();
 
-const RING_KEYS = { online: onlineKey, settings: settingsKey }, RING_PADS = { online: onlinePad, settings: settingsPad };   // the screens with a ring (ui/ring.js)
+const RING_KEYS = { online: onlineKey, settings: settingsKey, grownups: grownupsKey }, RING_PADS = { online: onlinePad, settings: settingsPad, grownups: grownupsPad };   // the screens with a ring (ui/ring.js)
 const TOGGLE_KEYS = ["KeyM", "KeyN", "KeyL"];   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
 function onKey(code) {
   if (code === "KeyM") { toggleSound(); return; }              // SPEC-047 AC 9: M — the sounds, N — the music

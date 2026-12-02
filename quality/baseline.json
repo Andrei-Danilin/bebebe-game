@@ -571,9 +571,6 @@
       "src/client/ui/phone.js": {
         "drawHUDPhone": 82
       },
-      "src/client/ui/story.js": {
-        "drawRulesPage": 61
-      },
       "src/core/big.js": {
         "updateBig": 89
       },
@@ -1848,8 +1845,8 @@
   "duplication": {
     "online/src": 0,
     "scripts": 0.18,
-    "src": 0.66,
-    "tests": 4.52
+    "src": 0.65,
+    "tests": 4.51
   },
   "version": 1
 }

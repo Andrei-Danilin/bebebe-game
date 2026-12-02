@@ -113,7 +113,8 @@ export const LOOK = {
   // yellow paper, grown: white), soft — the version and the small lines
   SETTINGS_LOOK: { title: 34, head: 22, name: 20, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, icon: 40, iconBig: 50, iconTitle: 40, nameW: 100, chipMax: 136, backW: 140, rowGap: 10,
     game: { bg: "#ffffff", ink: "#15803d" }, full: { bg: "#fff4c2", ink: "#b45309" }, grown: { bg: "#ffffff", ink: "#1d4ed8" }, soft: "#64748b",
-    phone: { title: 22, head: 16, name: 15, line: 13, pad: 8, r: 14, outline: 2, gap: 8, icon: 28, iconBig: 32, iconTitle: 28, chipMax: 140, backW: 100, rowGap: 4 } },
+    grownups: { device: { bg: "#ffffff", ink: "#1d4ed8" }, copies: { bg: "#ffffff", ink: "#15803d" }, erase: { bg: "#fff1f2", ink: "#b91c1c" } },   // the grown-ups screen's three boxes (board 3)
+    phone: { title: 22, head: 16, name: 15, line: 13, pad: 6, r: 14, outline: 2, gap: 8, icon: 28, iconBig: 32, iconTitle: 28, chipMax: 140, backW: 100, rowGap: 4 } },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },

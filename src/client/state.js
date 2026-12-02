@@ -37,6 +37,7 @@ export const ui = {
   // note's tap)
   settings: { focus: /** @type {null | number} */ (null), ring: false, pick: /** @type {null | string} */ (null) },
   settingsInfo: /** @type {any} */ (null),   // the Settings screen of this frame (tests)
+  grown: { focus: /** @type {null | number} */ (null), ring: false },   // SPEC-075: the grown-ups screen's ring (ui/grownups-screen.js), as `settings`
   menuSpin: 0,   // SPEC-012 AC 1d: how far the Big One has turned in the menus (a view angle; the game's big.dir is untouched)
   buttons: [],
   // SPEC-025 AC 7d: generations of the button list — screenSeq goes up whenever the screen changes (screenChanged(): the mode,
@@ -134,7 +135,7 @@ export function screenChanged() { ui.screenSeq++; }
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню; SPEC-032: lang — the language screen
 export let mode = "home";
 export function setModeValue(v) { mode = v; return mode; }
-export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings"]);
-const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online", "settings"]);
+export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings", "grownups"]);
+const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online", "settings", "grownups"]);
 export const inMenus = () => MENU_MODES.includes(mode);
 export const inWardrobe = () => mode === "shop" && ui.shopTab === "wardrobe";
