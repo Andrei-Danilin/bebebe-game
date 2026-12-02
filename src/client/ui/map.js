@@ -25,7 +25,7 @@ import { paintStop, stopArea, stopReach } from "./stop.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { dialogCard, dialogGeom, menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
-import { fitLine, fz, lineAt, noteRows, noteText, plainText, rowsAt, scaledW, wordRows } from "./text.js";
+import { fitLine, lineAt, noteRows, noteText, plainText, rowsAt, scaledW, wordRows } from "./text.js";
 import { cpx, hudFont, minPx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 
@@ -224,7 +224,7 @@ export function drawMap(t) {
   menuFrame();
   const minMain = PHONE ? minPx("main") : 13;
   // верхний ряд: ◀ Главная, шесть вкладок, монетки
-  fitButton(MG.X0, MG.Y0, MG.backW, MG.tabH, MG.backText, M.back, goBack, PHONE ? cpx(18) : 20).id = "back:home";
+  fitButton(MG.X0, MG.Y0, MG.backW, MG.tabH, MG.backText, M.back, goBack, "normal").id = "back:home";
   coinPlate(MG.X1 - MG.coinsW, MG.Y0 + 4 * k, MG.coinsW, MG.tabH - 8 * k);
   const tx0 = MG.X0 + MG.backW + MG.g, tw = (MG.X1 - MG.coinsW - MG.g - tx0 - (WORLDS.length - 1) * MG.g) / WORLDS.length, tabs = [];
   WORLDS.forEach((wd, i) => {
@@ -236,7 +236,7 @@ export function drawMap(t) {
       ctx.globalAlpha = 1;
       if (locked) drawArtFit(gift ? "ui_gift" : "padlock", x + tw / 2 + ic * 0.3, MG.Y0 + MG.tabH * 0.66, ic * 0.5);
       regButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], () => tapWorldTab(wd), "maptab:" + wd, ic);
-    } else fitButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), PHONE ? fz(24, "main") : 30).id = "maptab:" + wd;
+    } else fitButton(x, MG.Y0, tw, MG.tabH, locked ? mark : WORLD_ICONS[wd], locked ? A.closed : THEMES[wd].g1, () => tapWorldTab(wd), "main").id = "maptab:" + wd;
     if (sel) { rr(x - 3 * k, MG.Y0 - 3 * k, tw + 6 * k, MG.tabH + 6 * k, 20 * k); ctx.lineWidth = A.ringW * k; ctx.strokeStyle = A.ring; ctx.stroke(); }
     tabs.push({ world: wd, locked, reason: o.reason, selected: sel, x, y: MG.Y0, w: tw, h: MG.tabH });
   });
@@ -282,10 +282,10 @@ export function drawLevelCard() {
   if (PHONE) noteText("hint", lb.sz);
   for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(tx + (i - 1) * sr * 2.6, yy + sr, sr, i < stars);
   // the bottom row: 📖 (the world's chapter) · ? (what is new in this world, SPEC-042 AC 11) · Play (a computer: 1 or 2 players), the Play buttons share what the first two leave
-  const by = y + ch - pad - BH, sz = PHONE ? cpx(22) : 24, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
-  const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { size: sz, h: BH, oneRow: true }).rows[0];
-  iconOnlyButton(story.x, by, story.w, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), sz, undefined, "card:story");   // SPEC-027: значок 28_menu_icons
-  fitButton(tip.x, by, tip.w, BH, "?", M.alt, openTip, sz).id = "card:tip";
-  plays.forEach(([id, text, color, players], i) => { fitButton(play[i].x, by, play[i].w, BH, text, color, () => playCard(players), sz).id = id; });
+  const by = y + ch - pad - BH, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
+  const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { role: "main", h: BH, oneRow: true }).rows[0];
+  iconOnlyButton(story.x, by, story.w, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), "normal", "card:story");   // SPEC-027: значок 28_menu_icons
+  fitButton(tip.x, by, tip.w, BH, "?", M.alt, openTip, "normal").id = "card:tip";
+  plays.forEach(([id, text, color, players], i) => { fitButton(play[i].x, by, play[i].w, BH, text, color, () => playCard(players), "main").id = id; });
   ui.cardInfo = { world: G.world, n, title, type, line, stars, preview: { boss, locked } };
 }

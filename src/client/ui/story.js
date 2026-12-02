@@ -13,7 +13,7 @@ import { ui } from "../state.js";
 import { openPictures, openPractice } from "../tutorial.js";
 import { sheetArt } from "../tutorial-data.js";
 import { openGrownUps } from "./grownups.js";
-import { btnNeed, fitButton, homeButton, layoutRow } from "./btnlayout.js";
+import { btnNeed, fitButton, homeButton, layoutRow, roleSize } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
@@ -65,10 +65,10 @@ export function drawStory() {
   // верхний ряд: ◀ назад, заголовок, «❓ Как играть» / «📖 История»
   const backText = PHONE ? "◀" : "◀ " + (storyBack === "levelCard" ? L().level + " " + cardLevel : L().home);
   const bw = PHONE ? B : S.backW;
-  fitButton(X0, Y0, bw, B, backText, M.back, goBack, PHONE ? cpx(18) : 20).id = "back:story";
+  fitButton(X0, Y0, bw, B, backText, M.back, goBack, "normal").id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;
-  const tsz = PHONE ? cpx(16) : 19, tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz, B), btnNeed("❓ " + L().howToPlay, tsz, B))));
-  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, tsz).id = rules ? "story:chapters" : "story:rules";
+  const tsz = roleSize("normal"), tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz, B), btnNeed("❓ " + L().howToPlay, tsz, B))));
+  fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, "normal").id = rules ? "story:chapters" : "story:rules";
   const title = rules ? "❓ " + L().howToPlay : (open ? "" : "🔒 ") + chapterTitle(c);
   const tx0 = X0 + bw + g, tmax = X1 - tw - g - tx0, tf = fitLine(title, PHONE ? Math.max(minMain, storyPx(20)) : 26, minMain, tmax);   // SPEC-031: × масштаб экрана
   lineAt("story:title", tf, tx0 + tmax / 2, Y0 + B / 2, rules ? M.storyBtn : M.title);
@@ -80,8 +80,8 @@ export function drawStory() {
   // нижний ряд: ◀ ▶ между главами, посередине точки глав (текущая — крупнее, закрытые — серые)
   const by = Y1 - B;
   const nw = PHONE ? B : B * 1.4;
-  fitButton(X0, by, nw, B, "◀", M.nav, () => storyStep(-1), PHONE ? cpx(20) : 24).id = "story:prev";
-  fitButton(X1 - nw, by, nw, B, "▶", M.nav, () => storyStep(1), PHONE ? cpx(20) : 24).id = "story:next";
+  fitButton(X0, by, nw, B, "◀", M.nav, () => storyStep(-1), "small").id = "story:prev";
+  fitButton(X1 - nw, by, nw, B, "▶", M.nav, () => storyStep(1), "small").id = "story:next";
   ui.hudRects.push({ id: "story:dots", ...pageDots(STORY.length, storyCh, (X0 + X1) / 2, by + B / 2, i => (i === storyCh ? M.title : chapterOpen(STORY[i]) ? M.panel : M.locked)) });
   // посередине: картинка слева, текст справа (закрытая глава — 🔒 и что для неё надо пройти).
   // SPEC-031: сначала текст — кегль × масштаб экрана, мельче до самого мелкого, потом картинка уже (sideFit); картинка — на остальном
@@ -121,12 +121,12 @@ export function drawStory() {
 function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHint) {
   const M = LOOK.MENU_LOOK, S = M.story, R = S.rules, k = px(1), by = Y1 - B, lines = L().rules(CFG.DOWN_TIME);
   // нижний ряд: справа «Тренировка», левее «Картинки» (бумажные кнопки со значком, как на главном), слева «Для взрослых»
-  const bsz = PHONE ? cpx(18) : 20, gt = L().forGrownUps;
+  const gt = L().forGrownUps;
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, bump: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, h: B, oneRow: true }).rows[0];
-  fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17).id = "story:grownups";
-  acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, bsz));
+  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2 }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { role: "normal", h: B, oneRow: true }).rows[0];
+  fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, "normal").id = "story:grownups";
+  acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, "normal"));
   // управление: на компьютере — под правилами (слева), на телефоне — под картинкой (справа: слева правилам нужна вся высота)
   const mh = by - g - top;
   const ctl = PHONE ? [["controls:touch", L().touch1]] : [["controls:0", L().controls1], ["controls:1", L().controls2]];
@@ -293,17 +293,17 @@ export function drawScene() {
   const pages = scenePages(ui.storyScene.id), n = pages.length, pg = /** @type {any} */ (pages[ui.storyScene.page]), last = ui.storyScene.page === n - 1;
   const before = ui.storyScene.play;                           // перед уровнем: на последней странице «Играть»
   // нижний ряд: «Пропустить» слева (на последней странице длинной заставки её нет), точки страниц, справа «Дальше» / «Играть» / «Готово»
-  const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW, bsz = PHONE ? cpx(20) : 24;
+  const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW;
   const viewer = ui.storyScene.back;                           // SPEC-032 AC 8: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
   const goOn = !!ui.storyScene.skip && !viewer && ui.storyScene.id !== TUTORIAL_SCENES.at(-1);   // SPEC-029: лист обучения — и на последней «Дальше» (дальше тренировка)
   const nextText = pg.card ? L().tut.introGo + " ▶" : last && !goOn ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";   // SPEC-033: карточка «Как играть» — «Учимся! ▶»
   // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
   // налезает на «Пропустить» (промежуток g); остальные страницы — как были
   let nw = bw;
-  if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, bsz, B) * S.card.btnGrow));
-  fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, bsz).id = "scene:next";
-  if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, bsz).id = "scene:back";
-  else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, bsz).id = "scene:skip";   // SPEC-029: обучение — на каждой
+  if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, roleSize("main"), B) * S.card.btnGrow));
+  fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, "main").id = "scene:next";
+  if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, "normal").id = "scene:back";
+  else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, "normal").id = "scene:skip";   // SPEC-029: обучение — на каждой
   if (n > 1) pageDots(n, ui.storyScene.page, (X0 + X1) / 2, by + B / 2, i => (i === ui.storyScene.page ? M.title : M.panel));
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) {                                            // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)

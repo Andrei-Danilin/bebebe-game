@@ -16,10 +16,11 @@ export const fmtHearts = n => (Math.floor(n) || (n % 1 ? "" : "0")) + (n % 1 ? "
 export const fmtTime = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export const labelStroke = size => Math.max(3, size / 4.5);   // толщина обводки надписи label()
-/** SPEC-074 AC 6: the width a label is painted over at `size`: the text (LOOK.TEXT_TEST_SCALE applies) and the outline label() draws outside it, half of labelStroke at each end. The one measure of a button's label: the layout and the audit use it */
-export function labelInk(text, size) {
+/** SPEC-074 AC 6: the width a label is painted over at `size`: the text (LOOK.TEXT_TEST_SCALE applies) and the outline label() draws outside it, half of labelStroke at each end (`plain`: a dark label with no outline).
+ * The one measure of a button's label: the layout and the audit use it */
+export function labelInk(text, size, plain = false) {
   ctx.font = hudFont(size);
-  return scaledW(text) + labelStroke(size);
+  return scaledW(text) + (plain ? 0 : labelStroke(size));
 }
 // число на белой плашке (монетки, звёзды): тёмный текст без обводки — с обводкой цвета OUT цифры сливаются
 export function plainText(text, x, y, size, color = OUT, align = "left") {

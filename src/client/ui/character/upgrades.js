@@ -10,7 +10,7 @@ import { LOOK } from "../../look.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { btnMin, btnRoom, fitButton } from "../btnlayout.js";
+import { btnMin, btnRoom, fitButton, roleSize } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
 import { drawArtFit, emojiAt, fillT } from "../artdraw.js";
 import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
@@ -39,8 +39,8 @@ function upgDots(cd, cx, cy, r) {
 function upgButton(cd, x, y, w, h, size, min) {
   if (cd.lv >= cd.top) { upgRibbon(cd, x, y, w, h, size, min); return null; }
   const ok = progress.coins >= cd.price;
-  const color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(w, h, color, min), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
-  const b = fitButton(x, y, w, h, txt, color, () => buyUpgrade(cd.k), size, min);
+  const color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(w, h, color, "normal"), roleSize("normal"));   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
+  const b = fitButton(x, y, w, h, txt, color, () => buyUpgrade(cd.k), "normal");
   b.id = "upg:" + cd.k;
   return b;
 }

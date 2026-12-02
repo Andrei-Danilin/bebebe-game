@@ -62,7 +62,7 @@ export function drawHUDPhone(t) {
   iconButton("phone_pause", gx + tw + gap, top, bh, bh, "II", "#64748b", () => { pauseGame(); }, fz(main, "main")).id = "hud:pause";
   if (fsOn) iconButton("ui_fullscreen", gx + tw + gap + bh + gap, top, bh, bh, "⛶", "#64748b", toggleFullscreen, fz(main, "main")).onUp = true;   // SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — кнопка ⏭ «Пропустить» (обучение целиком; то же со словом — в паузе) в ряду кнопок, после «во весь экран»
-  if (G.tutorialGame && mode === "play") fitButton(gx + tw + gap + (fsOn ? 2 : 1) * (bh + gap), top, bh, bh, "⏭", LOOK.MENU_LOOK.back, tutorialSkip, fz(main, "main")).id = "tutorial:skip";
+  if (G.tutorialGame && mode === "play") fitButton(gx + tw + gap + (fsOn ? 2 : 1) * (bh + gap), top, bh, bh, "⏭", LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip";
   // кружки команды под мини-картой
   const tr = teamRect();
   plate("team", tr.x, tr.y, tr.w, tr.h);

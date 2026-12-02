@@ -14,7 +14,7 @@ import { fitButton } from "./btnlayout.js";
 import { rr } from "./draw.js";
 import { drawArtCover } from "./artdraw.js";
 import { menuFrame, phoneFrame } from "./menu.js";
-import { minPx, px as c } from "./layout.js";
+import { px as c } from "./layout.js";
 
 // the language screen opens with English highlighted (Andrei: default English, no detection)
 export function openLangScreen() { ui.langSel = Math.max(0, LANGS.indexOf("en")); setMode("lang"); }
@@ -33,13 +33,13 @@ export function drawLangScreen() {
   const L2 = LOOK.LANG_SCREEN;
   if (!drawArtCover("menu_bg", 0, 0, UW, UH) || !art("menu_bg")) { if (PHONE) phoneFrame(true); else menuFrame(LOOK.MENU_LOOK.home, true); }
   const w = Math.min(UW * L2.w, c(L2.maxW)), h = c(L2.h), g = c(L2.gap), x0 = UW / 2 - w - g / 2, y0 = UH / 2 - h - g / 2;
-  const M = LOOK.MENU_LOOK, size = c(L2.size), min = PHONE ? minPx("main") : L2.size * L2.min;
+  const M = LOOK.MENU_LOOK;
   LANGS.forEach((l, i) => {
     const x = x0 + (i % 2) * (w + g), y = y0 + Math.floor(i / 2) * (h + g), on = i === ui.langSel;
     if (on) {                                                     // the highlighted one: a soft glow ring around it
       ctx.save(); ctx.lineWidth = c(L2.ring); ctx.strokeStyle = L2.glow; rr(x - c(L2.ring), y - c(L2.ring), w + 2 * c(L2.ring), h + 2 * c(L2.ring), h * L2.ringR); ctx.stroke(); ctx.restore();
     }
-    const b = fitButton(x, y, w, h, LANG_NAMES[l], on ? M.play : M.shop, () => chooseLang(l), size, min);
+    const b = fitButton(x, y, w, h, LANG_NAMES[l], on ? M.play : M.shop, () => chooseLang(l), "main");
     b.id = "lang:" + l; b.on = on;
   });
 }

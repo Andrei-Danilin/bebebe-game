@@ -53,6 +53,6 @@ export function drawTipCard() {
     if (PHONE) noteText("hint", b.sz);
     yy += heights[i] + g;
   });
-  fitButton(x + pad, y + ch - pad - BH, cw - 2 * pad, BH, L().ok, M.play, okTip, PHONE ? cpx(22) : 24).id = "tip:ok";
+  fitButton(x + pad, y + ch - pad - BH, cw - 2 * pad, BH, L().ok, M.play, okTip, "main").id = "tip:ok";
   ui.tipInfo = { world, fallback: pic.fallback, title, rect: { x, y, w: cw, h: ch }, picture: { x: pic.x, y: pic.y, w: pic.w, h: pic.h } };
 }

@@ -10,8 +10,8 @@ import { OUT, UW } from "../../screen.js";
 import { buyGloves, buyKisses, buyRescueKit, setEquip } from "../../shop.js";
 import { ui } from "../../state.js";
 import { circle, fillStroke, itemPicture, rr } from "../draw.js";
-import { btnMin, btnRoom, fitButton } from "../btnlayout.js";
-import { clipRows, fitText, fz, label, priceLabel, noteText, pDraw, pLabel, pRows, wrapText } from "../text.js";
+import { btnRoom, fitButton, roleSize } from "../btnlayout.js";
+import { clipRows, fitText, label, priceLabel, noteText, pDraw, pLabel, pRows, wrapText } from "../text.js";
 import { cpx, minPx } from "../layout.js";
 import { textW } from "../measure.js";
 
@@ -102,8 +102,8 @@ export function itemsPhone(f) {
     const pk = packOf(b, m);
     yl -= pk.h;
     box("card-pack:" + cd.k, pk, cx, yl); pDraw(pk, cx, yl, "#64748b");
-    const ok = !b.no, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(bw, B, color, btnMin()), btnMin());   // SPEC-033: «Взять за 🪙 N» — монетка рисуется картинкой item_coin
-    const btn = fitButton(cx - bw / 2, by, bw, B, txt, color, cd.buy, Math.max(cpx(17), btnMin()));
+    const ok = !b.no, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(bw, B, color, "normal"), roleSize("normal"));   // SPEC-033: «Взять за 🪙 N» — монетка рисуется картинкой item_coin
+    const btn = fitButton(cx - bw / 2, by, bw, B, txt, color, cd.buy, "normal");
     btn.id = "buy:" + cd.k;
     if (b.no) { const ny = by + B + sp; box("card-no:" + cd.k, b.no, cx, ny); pDraw(b.no, cx, ny, "#ef4444"); }
   });
@@ -113,7 +113,7 @@ export function itemsPhone(f) {
   const lw = textW(wl);
   ["none", "mittens", "mega"].forEach((k, j) => {
     const on = progress.equip[0] === k, bw = c(118), bx = X0 + c(4) + lw + c(16) + j * (bw + g);
-    fitButton(bx, wy, bw, B, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(0, k), fz(16, "main"));
+    fitButton(bx, wy, bw, B, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(0, k), "normal");
     if (k !== "none") { itemPicture(k, bx + c(28), wy + B / 2, c(26)); pLabel("×" + progress.inv[k], bx + c(72), wy + B / 2, "main", 16, "#fff"); }
   });
 }
@@ -129,8 +129,8 @@ export function itemsDesktop() {
     wrapText(c.desc, cx, y0 + 140, 14, w - 22, 2, "#475569", 700);
     fitText(c.pack, cx, y0 + 182, 13, w - 22, "center", "#64748b", 600);
     fitText(c.have, cx, y0 + 202, 14, w - 22, "center", c.n > 0 ? "#15803d" : "#94a3b8", 800);
-    const ok = progress.coins >= c.price, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(c.price, btnRoom(bw, 50, color, btnMin()), btnMin());   // SPEC-033: the same price wording as everywhere (shortened when it does not fit)
-    fitButton(cx - bw / 2, y0 + 216, bw, 50, txt, color, c.buy, 19).id = "buy:" + c.k;
+    const ok = progress.coins >= c.price, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(c.price, btnRoom(bw, 50, color, "normal"), roleSize("normal"));   // SPEC-033: the same price wording as everywhere (shortened when it does not fit)
+    fitButton(cx - bw / 2, y0 + 216, bw, 50, txt, color, c.buy, "normal").id = "buy:" + c.k;
     if (!ok) fitText(L().notEnough, cx, y0 + 279, 12, w - 22, "center", "#ef4444", 700);
   });
   // кто что надевает
@@ -139,7 +139,7 @@ export function itemsDesktop() {
     label(`${pi === 0 ? L().player1 : L().player2} ${L().wears}:`, UW / 2 - 360, y + 24, 17, P_COLORS[pi], "left");
     ["none", "mittens", "mega"].forEach((k, j) => {
       const on = progress.equip[pi] === k, bx = UW / 2 - 110 + j * 165;
-      fitButton(bx, y, 155, 48, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(pi, k), 16);
+      fitButton(bx, y, 155, 48, k === "none" ? L().none : "", on ? "#ff6fa8" : "#cbd5e1", () => setEquip(pi, k), "normal");
       if (k !== "none") { itemPicture(k, bx + 34, y + 24, 30); label("×" + progress.inv[k], bx + 90, y + 24, 16, "#fff"); }
     });
   });

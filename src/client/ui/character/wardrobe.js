@@ -13,11 +13,11 @@ import { botOutfit, buyArmed, buyLook, cycleBig, cycleOutfit, lockedItems, locke
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { ui } from "../../state.js";
 import { skinCx, skinPanels } from "../../three/previews.js";
-import { btnMin, btnRoom, fitButton, iconOnlyButton } from "../btnlayout.js";
+import { btnRoom, fitButton, iconOnlyButton, roleSize } from "../btnlayout.js";
 import { circle, drawCoin, fillStroke, rr } from "../draw.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
-import { fitLine, fitText, fz, label, noteRows, noteText, pLabel, plainText, priceLabel, pText, pWrap } from "../text.js";
-import { cpx, phoneSkinCols, px } from "../layout.js";
+import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, priceLabel, pText, pWrap } from "../text.js";
+import { cpx, phoneSkinCols } from "../layout.js";
 import { textW } from "../measure.js";
 
 // ---------- SPEC-009: гардероб — замки, «Купить», подписи (вкладка «Гардероб» магазина, компьютер и телефон) ----------
@@ -60,17 +60,17 @@ function previewNote(key, box, text, color) {
 // на месте подписи с именем, пока в колонке примерено некупленное: «🔒 Купить за N» (второе нажатие — «✔ …», красная)
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
-  const min = btnMin(), color = poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", text = priceLabel(total, btnRoom(r.w, r.h, color, min), min, armed ? "✔ " : "🔒 ");   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  fitButton(r.x, r.y, r.w, r.h, text, color, () => buyLook(key), px(18), min).id = "buy-look:" + key;
+  const color = poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", text = priceLabel(total, btnRoom(r.w, r.h, color, "normal"), roleSize("normal"), armed ? "✔ " : "🔒 ");   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
+  fitButton(r.x, r.y, r.w, r.h, text, color, () => buyLook(key), "normal").id = "buy-look:" + key;
   if (poor) previewNote(key, note, L().notEnough, "#fecaca");
   else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
 }
 // ---------- SPEC-017: вкладка «Гардероб» магазина — бывший экран нарядов (SPEC-003/009) и имена друзей ----------
 const LOOK_TITLES = () => ({ p1: [L().player1, P_COLORS[0]], p2: [L().player2, P_COLORS[1]], big: [L().big, LOOK.MENU_LOOK.bigInk] });
 // стрелки ◀ ▶ строки наряда: id «cycle:<колонка>:<слот>:±1»
-function cycleButtons(key, sl, act, x, y, w, h, size, rightX) {
-  fitButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), size, size).id = `cycle:${key}:${sl}:-1`;
-  fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), size, size).id = `cycle:${key}:${sl}:1`;
+function cycleButtons(key, sl, act, x, y, w, h, rightX) {
+  fitButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), "small").id = `cycle:${key}:${sl}:-1`;
+  fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), "small").id = `cycle:${key}:${sl}:1`;
 }
 const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)]]
   : ["hair", "hat", "jacket", "pants"].map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
@@ -103,7 +103,7 @@ export function wardrobeDesktop() {
     const key = pnl.key, [title, color] = cols[key], cx = skinCx(i);
     rr(cx - 115, 88, 230, W.colBottom - 88, 22); fillStroke(LOOK.MENU_LOOK.panel, 3.5);
     label(title, cx - (key === "big" ? 0 : 18), 112, 20, color);
-    if (key !== "big") iconOnlyButton(cx + 62, 96, 42, 32, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit(key), 18, 18, "random:" + key);   // SPEC-027: кубик картинкой
+    if (key !== "big") iconOnlyButton(cx + 62, 96, 42, 32, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit(key), "small", "random:" + key);   // SPEC-027: кубик картинкой
     ctx.clearRect(pnl.x, pnl.y, pnl.w, pnl.h);              // окошко: здесь видно 3D-превью
     ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.strokeRect(pnl.x, pnl.y, pnl.w, pnl.h);
     lookThumbs(key, pnl);
@@ -113,7 +113,7 @@ export function wardrobeDesktop() {
     lookRows(key).forEach(([sl, list, sel, act], r) => {
       const y = 336 + r * 54, lock = rowLock(sl, list, sel);
       fitText(slotText(sl, lock), cx, y, 12, 200, "center", lock ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
-      cycleButtons(key, sl, act, cx - 108, y + 10, 40, 34, 15, cx + 68);
+      cycleButtons(key, sl, act, cx - 108, y + 10, 40, 34, cx + 68);
       fitText(list[sel].name[lang], cx, y + 28, 15, 130, "center", OUT, 900);
     });
   });
@@ -144,7 +144,7 @@ export function wardrobePhone(f) {
     lookThumbs(col.key, pnl);
     /** @param {number} x @param {number} y @param {number} w @param {any[]} r */
     const row = (x, y, w, [sl, list, sel, act]) => {         // ◀ подпись и название ▶
-      cycleButtons(col.key, sl, act, x, y, B, B, fz(16, "main"), x + w - B);
+      cycleButtons(col.key, sl, act, x, y, B, B, x + w - B);
       const lock = rowLock(sl, list, sel);
       pText(slotText(sl, lock), x + w / 2, y + c(11), "hint", 13, w - 2 * B - c(8), "center", lock ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
       pText(list[sel].name[lang], x + w / 2, y + c(31), "main", 15, w - 2 * B - c(8), "center", OUT, 900);
@@ -155,7 +155,7 @@ export function wardrobePhone(f) {
       row(col.x, ny + B + g, col.w, lookRows("big")[0]);
     } else {
       const x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w, h: B }, dy = pnl.y + 4 * (B + g);
-      iconOnlyButton(pnl.x, dy, pnl.w, B, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit("p1"), fz(18, "main"), fz(18, "main"), "random:p1");   // на одной высоте со «Штанами» (SPEC-027: кубик картинкой)
+      iconOnlyButton(pnl.x, dy, pnl.w, B, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit("p1"), "small", "random:p1");   // на одной высоте со «Штанами» (SPEC-027: кубик картинкой)
       if (lockedItems("p1").length) lookBuy("p1", nr, { x: pnl.x, y: pnl.y + pnl.h + c(6), w: pnl.w, lines: 3 });
       else { nameLabel(nr, "p1", color); pWrap(L().tapToRename, pnl.x + pnl.w / 2, pnl.y + pnl.h + c(8), "hint", 13, pnl.w, 4, LOOK.MENU_LOOK.note, 700); }
       lookRows("p1").forEach((r, i) => row(x, pnl.y + B + g + i * (B + g), w, r));

@@ -13,7 +13,7 @@ import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
 import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js";
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
-import { fitButton } from "./btnlayout.js";
+import { fitButton, layoutPass } from "./btnlayout.js";
 import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
@@ -66,7 +66,7 @@ function drawOverlay() {
     if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     menuFrame();
-    shopTabs(UW / 2 - 420, 41, 46, 20, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
+    shopTabs(UW / 2 - 420, 41, 46, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
     coinPlate(UW / 2 + 250, 46, 150, 38);
     if (ui.shopTab === "progress") progressPage();
     else if (ui.shopTab === "upgrades") upgradeCardsDesktop();
@@ -76,18 +76,22 @@ function drawOverlay() {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
       if (!fr) fitText(L().tapToRename, UW / 2 - 265, W.rowY + W.rowH / 2, 14, 290, "center", LOOK.MENU_LOOK.note, 700);
-      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
-      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, 20);
+      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
+      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, "normal");
     } else {
-      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
   } else if (mode === "pause") pauseDesktop();
   else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
   else if (mode === "lose") loseDesktop();
 }
 
+// SPEC-074 AC 5: a menu screen that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass); the game screen is drawn once
 export function drawUI(t) {
   ui.draws++;
+  layoutPass(() => drawFrame(t), mode, inMenus());
+}
+function drawFrame(t) {
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
   // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
   ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;

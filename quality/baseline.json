@@ -129,9 +129,6 @@
         "drawArt9": 19,
         "textArt": 17
       },
-      "src/client/ui/btnlayout.js": {
-        "layoutRow": 14
-      },
       "src/client/ui/character/items.js": {
         "itemsPhone": 13
       },
@@ -144,7 +141,7 @@
         "drawMood": 19
       },
       "src/client/ui/home.js": {
-        "drawHome": 31
+        "drawHome": 30
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
@@ -165,17 +162,17 @@
         "drawSlot": 18
       },
       "src/client/ui/online.js": {
-        "drawChoose": 14,
-        "drawWait": 22,
+        "drawChoose": 13,
+        "drawWait": 20,
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
         "drawHUDPhone": 34
       },
       "src/client/ui/screens.js": {
+        "drawFrame": 14,
         "drawOverlay": 24,
-        "drawOverlayPhone": 18,
-        "drawUI": 14
+        "drawOverlayPhone": 18
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
@@ -183,9 +180,9 @@
       },
       "src/client/ui/story.js": {
         "drawIntroCard": 25,
-        "drawRulesPage": 25,
-        "drawScene": 35,
-        "drawStory": 46
+        "drawRulesPage": 22,
+        "drawScene": 34,
+        "drawStory": 42
       },
       "src/core/autopilot.js": {
         "autoDecide": 30,
@@ -618,10 +615,10 @@
         "drawArtCover": 9
       },
       "src/client/ui/btnlayout.js": {
-        "fitButton": 9,
-        "homeButton": 7,
-        "iconOnlyButton": 11,
-        "iconTab": 7
+        "fitButton": 8,
+        "homeButton": 6,
+        "iconOnlyButton": 10,
+        "iconTab": 6
       },
       "src/client/ui/canvas.js": {
         "rrOn": 6
@@ -634,7 +631,7 @@
         "upgRibbon": 7
       },
       "src/client/ui/character/wardrobe.js": {
-        "cycleButtons": 9
+        "cycleButtons": 8
       },
       "src/client/ui/draw.js": {
         "addButton": 8,
@@ -643,7 +640,6 @@
         "regButton": 8
       },
       "src/client/ui/home.js": {
-        "homeIcons": 6,
         "homePill": 7
       },
       "src/client/ui/hud.js": {
@@ -703,7 +699,7 @@
       },
       "src/client/ui/win.js": {
         "drawRewardLines": 9,
-        "endRow": 7
+        "endRow": 6
       },
       "src/core/grid.js": {
         "findPath": 6
@@ -1113,9 +1109,6 @@
         "drawArt9": 48,
         "textArt": 17
       },
-      "src/client/ui/btnlayout.js": {
-        "layoutRow": 17
-      },
       "src/client/ui/character/items.js": {
         "itemsPhone": 25
       },
@@ -1130,15 +1123,14 @@
         "drawSticks": 18
       },
       "src/client/ui/home.js": {
-        "drawHome": 41,
-        "homeIcons": 16
+        "drawHome": 40
       },
       "src/client/ui/hud.js": {
         "drawHUD": 50,
         "placePhoneBanner": 19
       },
       "src/client/ui/map.js": {
-        "drawMap > WORLDS.forEach": 19,
+        "drawMap > WORLDS.forEach": 17,
         "paintMapPage": 41
       },
       "src/client/ui/minimap.js": {
@@ -1151,16 +1143,16 @@
         "drawSlot": 21
       },
       "src/client/ui/online.js": {
-        "drawWait": 41,
+        "drawWait": 38,
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {
         "drawHUDPhone": 35
       },
       "src/client/ui/screens.js": {
+        "drawFrame": 19,
         "drawOverlay": 36,
-        "drawOverlayPhone": 19,
-        "drawUI": 19
+        "drawOverlayPhone": 19
       },
       "src/client/ui/stop.js": {
         "paintCell": 16,
@@ -1168,9 +1160,9 @@
       },
       "src/client/ui/story.js": {
         "drawIntroCard": 28,
-        "drawRulesPage": 23,
-        "drawScene": 41,
-        "drawStory": 48
+        "drawRulesPage": 20,
+        "drawScene": 40,
+        "drawStory": 44
       },
       "src/core/autopilot.js": {
         "autoDecide": 19,
@@ -1882,7 +1874,7 @@
     "online/src": 0,
     "scripts": 0.21,
     "src": 0.69,
-    "tests": 4.56
+    "tests": 4.55
   },
   "version": 1
 }

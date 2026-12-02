@@ -92,7 +92,11 @@ export const LOOK = {
   // SPEC-064 (Андрей, 2026-11-30): одна раскладка кнопок и карточек (ui/btnlayout.js, карточка — ui/paper.js). BTN: padX — поле у надписи с каждой стороны, gap — между соседними кнопками,
   // minDesk — самый мелкий кегль надписи на компьютере (на телефоне — PHONE_TEXT.main), minIcon — самая узкая кнопка только со значком на компьютере (на телефоне — PHONE_BTN_MIN); телефон: padX и gap в CSS px, компьютер — в UI px. CARD: border — линия бумаги, pad — поле внутри неё
   // (phonePad — на телефоне, CSS px; бумага минус линия минус pad — внутренняя коробка карточки, только в ней строки и кнопки).
-  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44 },
+  // SPEC-074 (Андрей, 2026-12-01: «один размер текста на всех кнопках, не зависящий от длины надписи»; значения придумал Claude из самых частых размеров прежних экранов): text — размер надписи кнопки по её роли, одна надпись в одну строку
+  // и никогда мельче. main — главная кнопка экрана (Играть, Начать, Дальше), normal — остальные, small — значки-кнопки и узкие боковые (◀ ▶, язык), homePlay / homeSub — кнопки главного экрана. phone — CSS px, desk — UI px;
+  // не влезло — экран целиком уменьшает все роли вместе по 0.5 px, не ниже minDesk / PHONE_TEXT.main (это ошибка проверки раскладки: надпись сокращают)
+  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44,
+    text: { main: { phone: 22, desk: 24 }, normal: { phone: 16, desk: 20 }, small: { phone: 15, desk: 16 }, homePlay: { phone: 26, desk: 34 }, homeSub: { phone: 20, desk: 26 } } },
   CARD: { border: 3, pad: 12, phonePad: 9 },
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
   // SPEC-031 (Андрей: на маленьком экране текст истории мельче; числа — Claude): текст глав «Истории», подписи заставок, слова папы
@@ -102,7 +106,7 @@ export const LOOK = {
   // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, font size
   // (UI px on a computer, CSS px on a phone), the glow ring of the highlighted button (width, colour, corner radius × button height),
   // the smallest font on a computer (× size)
-  LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, size: 30, ring: 5, glow: "#facc15", ringR: 0.4, min: 0.6 },
+  LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
@@ -336,9 +340,9 @@ export const LOOK = {
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
     frame: { w: 880, y: 26, h: 590, r: 30, B: 50, tabsW: 655 },
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
-      playH: 84, playSize: 34, subH: 62, subSize: 26, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconSize: 18, iconPad: 16,
+      playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
-    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, playSize: 26, subH: 52, subSize: 20, langW: 88 },
+    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 88 },
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,

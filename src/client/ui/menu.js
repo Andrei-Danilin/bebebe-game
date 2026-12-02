@@ -35,7 +35,7 @@ export function dialogCard(d, ch, title, ids, onClose) {
   ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
   drawCard(x, y, cw, ch, M.map.cardR * k);
   ui.cardRect = { x, y, w: cw, h: ch };
-  fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, onClose, PHONE ? cpx(18) : 20).id = ids[0];
+  fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, onClose, "small").id = ids[0];
   lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - 3 * pad - B), x + pad, y + pad + B / 2, M.title, { align: "left" });
   return { x, y, body: y + pad + B + g };
 }
