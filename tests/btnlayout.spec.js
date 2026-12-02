@@ -166,6 +166,7 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
   });
 
   test("wired into the real game: a real screen with a label that cannot fit steps every role down, and every label is drawn at the role size less the steps", async ({ page }) => {
+    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });   // (the painted home buttons, not their plain fallback)
     const r = await page.evaluate(() => {
       const b = window.__bb, I = b.I18N.en, was = I.play, step = b.CFG.BTN.step * (b.phone ? 1 / b.uiSize.scale : 1), floor = b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : b.CFG.BTN.minDesk;
       I.play = "A very very long label that cannot fit its button anywhere";

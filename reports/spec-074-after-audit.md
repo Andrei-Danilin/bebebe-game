@@ -1,4 +1,4 @@
-# SPEC-074 step 4: the layout audit
+# SPEC-074 after (SPEC-074, final): the layout audit
 
 Run: `PW_FONT=ci npx playwright test tests/layout-audit.spec.js` (TEXT_TEST_SCALE 1.15 as the audit sets it). Role sizes (CSS px phone / UI px desktop): main 22/24, normal 16/20, small 15/16, homePlay 26/34, homeSub 20/26.
 
