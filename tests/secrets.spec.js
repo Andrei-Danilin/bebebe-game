@@ -182,3 +182,28 @@ test("the note on the phone: inside the screen, not over the hero", async ({ pag
   expect(apart(r.note, r.hero), "not over the hero").toBe(true);
   expect(errors).toEqual([]);
 });
+
+test("the note fits in all four languages for all twelve secrets (phone and desktop; PW_FONT=ci makes the wider text)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const bad = [];
+  for (const [w, h] of [[667, 375], [1280, 720]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const errors = await openGame(page);
+    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); const g = b.game; for (const l of g.littles) if (l.kind !== "player") Object.assign(l, { state: "rest", restTimer: 1e9, x: 40, y: 40 }); Object.assign(g.big, { x: 480, y: 320, dir: 0, state: "look", timer: 1e9, noPush: 1e9 }); b.update(2.5); });
+    await step(page, 2.5);
+    for (const lang of ["en", "es", "pt", "ru"]) {
+      await page.evaluate(l => window.__bb.setLang(l), lang);
+      for (const id of await page.evaluate(() => window.__bb.secrets.list)) {
+        await page.evaluate(i => { const b = window.__bb; for (const k of Object.keys(b.progress.secrets)) delete b.progress.secrets[k]; b.secretFire(i); }, id);
+        await step(page, 0.5); await frames(page);
+        const r = await page.evaluate(() => ({ uw: window.__bb.uiSize.w, note: window.__bb.secretDrawn.note, over: window.__bb.textOverflows.map(t => t.text) }));
+        if (!r.note) bad.push(`${w} ${lang} ${id}: no note`);
+        else if (r.note.x < 0 || r.note.x + r.note.w > r.uw) bad.push(`${w} ${lang} ${id}: the plate (${Math.round(r.note.x)}…${Math.round(r.note.x + r.note.w)}) leaves the screen (${r.uw})`);
+        if (r.over.length) bad.push(`${w} ${lang} ${id}: text overflow ${r.over}`);
+        await step(page, 2.2);
+      }
+    }
+    expect(errors).toEqual([]);
+  }
+  expect(bad).toEqual([]);
+});

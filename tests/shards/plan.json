@@ -2,20 +2,20 @@
  "shards": 10,
  "entries": [
   [
+   ["back.spec.js"],
    ["entitlement.spec.js"],
-   ["layout-audit.spec.js"],
    ["menus.spec.js"],
    ["names.spec.js"],
    ["online-feel.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["back.spec.js"],
-   ["balance.spec.js"],
+   ["album.spec.js"],
+   ["env.spec.js"],
    ["houses.spec.js"],
    ["look3d.spec.js"],
-   ["settings.spec.js"],
-   ["worlditems.spec.js"]
+   ["secrets.spec.js"],
+   ["settings.spec.js"]
   ],
   [
    ["input-safety.spec.js"],
@@ -92,9 +92,9 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"]
   ],
   [
+   ["balance.spec.js"],
    ["btnlayout.spec.js"],
    ["csp.spec.js"],
-   ["env.spec.js"],
    ["finds-slots.spec.js"],
    ["lifecycle.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
@@ -220,21 +220,21 @@
   ],
   [
    ["finds.spec.js"],
+   ["layout-audit.spec.js"],
    ["move.spec.js"],
    ["native-phone.spec.js"],
    ["online-compat.spec.js"],
-   ["secrets.spec.js"],
    ["story.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["album.spec.js"],
    ["grownups.spec.js"],
    ["i18n.spec.js"],
    ["modules.spec.js"],
    ["noflash.spec.js"],
    ["smoke.spec.js"],
-   ["storyfit.spec.js"]
+   ["storyfit.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
    ["economy.spec.js"],
