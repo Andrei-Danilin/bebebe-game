@@ -1,21 +1,22 @@
-// SPEC-064 AC 4: the row layout of ui/btnlayout.js (layoutRow, exposed as __bb.layoutRow) — widths, a row that fits, the labels shrinking together, two rows, icon-only, never outside the box.
-// The layout is pure: every test gives it its own measure (a label is 0.6 × its size per character, plus the padding of both ends), so nothing here depends on a font.
+// SPEC-064 AC 4 / SPEC-074 AC 4, 5: the row layout of ui/btnlayout.js (layoutRow, exposed as __bb.layoutRow) — widths, a row that fits, two rows, icon-only, never outside the box; labels are at their role's size and
+// never shrink; a screen that still does not fit steps every role down together (layoutPass, __bb.layoutShrunk). The layout is pure: every test gives it its own measure (a label is 0.6 × its size per character,
+// plus the padding of both ends), so nothing here depends on a font.
 const { test, expect } = require("./pw");
-const { openGame } = require("./helpers");
+const { openGame, frames } = require("./helpers");
+const { installScreens } = require("./audit-screens");
 
-// runs in the page: layoutRow with the fake measure; `phone` false: LOOK.BTN in UI px
+// runs in the page: layoutRow with the fake measure (it also records the sizes it was asked to measure); LOOK.BTN in UI px
 function run([x, w, items, o]) {
-  const b = window.__bb, pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1);
-  const measure = (text, size) => [...text].length * size * 0.6 + 2 * pad;
-  return { r: b.layoutRow(x, w, items, { ...o, measure }), pad, gap: b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1) };
+  const b = window.__bb, pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1), sizes = [];
+  const measure = (text, size) => { sizes.push(size); return [...text].length * size * 0.6 + 2 * pad; };
+  return { r: b.layoutRow(x, w, items, { role: "normal", ...o, measure }), pad, sizes, role: b.roleSize("normal"), gap: b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1) };
 }
 test.describe("SPEC-064 AC 4: layoutRow", () => {
   test.beforeEach(async ({ page }) => { await openGame(page, { sim: true }); });
-  const lay = (page, x, w, items, o) => page.evaluate(run, [x, w, items, { min: 12, ...o }]);
+  const lay = (page, x, w, items, o) => page.evaluate(run, [x, w, items, o]);
 
-  test("a row that fits: each button its preferred width, one gap, centred; the label size as asked", async ({ page }) => {
-    const { r, gap } = await lay(page, 100, 800, [{ text: "Play", pref: 200 }, { text: "Map", pref: 150 }, { text: "Character", pref: 200 }], { size: 20 });
-    expect(r.size).toBe(20);
+  test("a row that fits: each button its preferred width, one gap, centred", async ({ page }) => {
+    const { r, gap } = await lay(page, 100, 800, [{ text: "Play", pref: 200 }, { text: "Map", pref: 150 }, { text: "Character", pref: 200 }]);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0].map(p => p.w)).toEqual([200, 150, 200]);
     const [a, b2, c] = r.rows[0];
@@ -25,63 +26,64 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
   });
 
   test("a button is never narrower than its label and its padding; a long label widens it past its preferred width", async ({ page }) => {
-    const { r, pad } = await lay(page, 0, 800, [{ text: "A very long label indeed", pref: 100 }, { text: "OK", pref: 60 }], { size: 20 });
-    expect(r.rows[0][0].w).toBeCloseTo("A very long label indeed".length * 20 * 0.6 + 2 * pad, 5);
+    const { r, pad, role } = await lay(page, 0, 800, [{ text: "A very long label indeed", pref: 100 }, { text: "OK", pref: 60 }]);
+    expect(r.rows[0][0].w).toBeCloseTo("A very long label indeed".length * role * 0.6 + 2 * pad, 5);
     expect(r.rows[0][1].w).toBe(60);
   });
 
   test("an item that takes the rest gets what the others leave", async ({ page }) => {
-    const { r, gap } = await lay(page, 0, 700, [{ text: "◀ Leave", pref: 160 }, { text: "Start", pref: 200, rest: true }], { size: 20 });
+    const { r, gap } = await lay(page, 0, 700, [{ text: "◀ Leave", pref: 160 }, { text: "Start", pref: 200, rest: true }]);
     expect(r.rows[0][0].w).toBe(160);
     expect(r.rows[0][1].w).toBeCloseTo(700 - 160 - gap, 5);
   });
 
-  test("when the row is too wide every label shrinks together (one size), not below the floor", async ({ page }) => {
-    const items = [{ text: "Character" }, { text: "Next level 2" }, { text: "Map" }];
-    const { r, gap } = await lay(page, 0, 330, items, { size: 24 });
-    expect(r.rows).toHaveLength(1);
-    expect(r.size, "smaller than asked").toBeLessThan(24);
-    expect(r.size, "not below the floor").toBeGreaterThanOrEqual(12);
-    const row = r.rows[0], used = row.reduce((a, p) => a + p.w, 0) + gap * 2;
-    expect(used).toBeLessThanOrEqual(330 + 0.01);
-    expect(row.map(p => p.text)).toEqual(["Character", "Next level 2", "Map"]);
+  test("SPEC-074 AC 2, 4: labels never shrink — a row that is too wide goes onto two rows with every label measured at its role's size", async ({ page }) => {
+    const items = [{ text: "Character" }, { text: "Next level 2" }, { text: "Map" }, { text: "Home" }];
+    const { r, gap, sizes, role } = await lay(page, 0, 330, items);
+    expect(r.rows.length, "two rows, the labels stay one line").toBe(2);
+    expect(r.rows.flat().map(p => p.text), "the order is kept").toEqual(items.map(i => i.text));
+    for (const row of r.rows) expect(row.reduce((a, p) => a + p.w, 0) + gap * (row.length - 1)).toBeLessThanOrEqual(330 + 0.01);
+    expect([...new Set(sizes)], "every measure was at the role's size, never a smaller one").toEqual([role]);
+    const oneRow = await lay(page, 0, 330, items, { oneRow: true });
+    expect(oneRow.r.rows, "a row that must stay one row is squeezed, not shrunk").toHaveLength(1);
+    expect([...new Set(oneRow.sizes)]).toEqual([role]);
   });
 
-  test("below the floor the row goes onto two rows, each inside the box", async ({ page }) => {
-    const items = [{ text: "Character" }, { text: "Next level 2" }, { text: "Map" }, { text: "Home" }];
-    const { r, gap } = await lay(page, 0, 250, items, { size: 24 });
-    expect(r.rows.length).toBe(2);
-    expect(r.rows.flat().map(p => p.text), "the order is kept").toEqual(items.map(i => i.text));
-    for (const row of r.rows) expect(row.reduce((a, p) => a + p.w, 0) + gap * (row.length - 1)).toBeLessThanOrEqual(250 + 0.01);
-    expect(r.size).toBeGreaterThanOrEqual(12);
+  test("an item has its own role: a main label is measured bigger than a normal one", async ({ page }) => {
+    const { sizes } = await lay(page, 0, 800, [{ text: "Back" }, { text: "Start", role: "main" }]);
+    const main = await page.evaluate(() => window.__bb.roleSize("main"));
+    expect(new Set(sizes), "both roles were measured").toEqual(new Set([sizes[0], main]));
+    expect(main).toBeGreaterThan(sizes[0]);
   });
 
   test("when even one label does not fit, a button with an icon is icon-only; the rest is squeezed inside the box", async ({ page }) => {
-    const { r } = await lay(page, 0, 60, [{ text: "🎒 Character", icon: "🎒" }], { size: 24 });
+    const { r } = await lay(page, 0, 60, [{ text: "🎒 Character", icon: "🎒" }]);
     expect(r.rows[0][0].iconOnly).toBe(true);
     expect(r.rows[0][0].text).toBe("🎒");
-    const squeezed = await lay(page, 0, 40, [{ text: "A long label", icon: "🗺" }, { text: "Another label", icon: "🏠" }], { size: 24 });
+    const squeezed = await lay(page, 0, 40, [{ text: "A long label", icon: "🗺" }, { text: "Another label", icon: "🏠" }]);
     for (const p of squeezed.r.rows.flat()) { expect(p.x).toBeGreaterThanOrEqual(-0.01); expect(p.x + p.w).toBeLessThanOrEqual(40.01); }
+    const noIcon = await lay(page, 0, 40, [{ text: "A long label" }, { text: "Another label" }], { oneRow: true });
+    for (const p of noIcon.r.rows.flat()) { expect(p.x).toBeGreaterThanOrEqual(-0.01); expect(p.x + p.w).toBeLessThanOrEqual(40.01); }
   });
 
   test("an icon-only button never shrinks below the touch size (the real measure: a bare glyph is narrower than that)", async ({ page }) => {
     const r = await page.evaluate(() => {
       const b = window.__bb, floor = b.phone ? b.CFG.PHONE_BTN_MIN / b.uiSize.scale : b.CFG.BTN.minIcon, gap = b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1);
       const items = [{ text: "🎒 Character", icon: "🎒" }, { text: "🗺 Map", icon: "🗺" }, { text: "? Help", icon: "?" }];
-      const roomy = b.layoutRow(0, 3 * floor + 2 * gap + 1, items, { size: 24, h: 40, min: 12, oneRow: true });
+      const roomy = b.layoutRow(0, 3 * floor + 2 * gap + 1, items, { role: "normal", h: 40, oneRow: true });
       return { floor, widths: roomy.rows.flat().map(p => p.w), iconOnly: roomy.rows.flat().map(p => p.iconOnly) };
     });
     expect(r.iconOnly).toEqual([true, true, true]);
     for (const w of r.widths) expect(w, "a finger fits").toBeGreaterThanOrEqual(r.floor - 0.01);
   });
 
-  test("an item with no text is a spacer (no padding, only its min / pref / rest); a toggle's other label (alt) sets the width; an icon-only button forgets both alt and two", async ({ page }) => {
-    const spacer = await lay(page, 0, 500, [{ text: "Leave", pref: 100 }, { rest: true }, { text: "Start", pref: 100 }], { size: 20 });
+  test("an item with no text is a spacer (no padding, only its min / pref / rest); a toggle's other label (alt) sets the width; an icon-only button forgets alt", async ({ page }) => {
+    const spacer = await lay(page, 0, 500, [{ text: "Leave", pref: 100 }, { rest: true }, { text: "Start", pref: 100 }]);
     expect(spacer.r.rows[0].map(p => p.w), "the spacer takes what is left").toEqual([100, 500 - 200 - 2 * spacer.gap, 100]);
-    const alt = await lay(page, 0, 800, [{ text: "Lock", alt: "Unlock the room" }], { size: 20 });
-    expect(alt.r.rows[0][0].w, "as wide as the longer label").toBeCloseTo("Unlock the room".length * 20 * 0.6 + 2 * alt.pad, 5);
-    const iconOnly = await lay(page, 0, 70, [{ text: "🔓 Unlock the room", alt: "🔒 Lock the room", icon: "🔓", two: true }], { size: 20 });
-    expect(iconOnly.r.rows[0][0]).toMatchObject({ iconOnly: true, text: "🔓", lines: null });
+    const alt = await lay(page, 0, 800, [{ text: "Lock", alt: "Unlock the room" }]);
+    expect(alt.r.rows[0][0].w, "as wide as the longer label").toBeCloseTo("Unlock the room".length * alt.role * 0.6 + 2 * alt.pad, 5);
+    const iconOnly = await lay(page, 0, 70, [{ text: "🔓 Unlock the room", alt: "🔒 Lock the room", icon: "🔓" }]);
+    expect(iconOnly.r.rows[0][0]).toMatchObject({ iconOnly: true, text: "🔓" });
     expect(iconOnly.r.rows[0][0].w, "as wide as the icon needs, not the long alt").toBeLessThanOrEqual(70.01);
   });
 
@@ -94,8 +96,8 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
       const words = ["OK", "Map", "Play", "Character", "Next level 12", "Back to the room", "Choose a level", "Sí", "Jogar de novo", "Продолжить игру"], out = [];
       for (let t = 0; t < 400; t++) {
         const n = 1 + Math.floor(rnd() * 5), x = Math.floor(rnd() * 100), w = 60 + Math.floor(rnd() * 700);
-        const items = Array.from({ length: n }, () => { const text = words[Math.floor(rnd() * words.length)]; return { text, pref: rnd() < 0.5 ? 40 + Math.floor(rnd() * 200) : undefined, rest: rnd() < 0.15, icon: rnd() < 0.5 ? text[0] : undefined, alt: rnd() < 0.2 ? words[Math.floor(rnd() * words.length)] : undefined, two: rnd() < 0.2 }; });
-        const r = b.layoutRow(x, w, items, { size: 24, min: 12, measure });
+        const items = Array.from({ length: n }, () => { const text = words[Math.floor(rnd() * words.length)]; return { text, pref: rnd() < 0.5 ? 40 + Math.floor(rnd() * 200) : undefined, rest: rnd() < 0.15, icon: rnd() < 0.5 ? text[0] : undefined, alt: rnd() < 0.2 ? words[Math.floor(rnd() * words.length)] : undefined, role: rnd() < 0.3 ? "main" : undefined }; });
+        const r = b.layoutRow(x, w, items, { role: "normal", h: 40, measure });
         const tag = `#${t} n=${n} w=${w}`;
         if (r.rows.flat().length !== n) out.push(`${tag}: ${r.rows.flat().length} buttons`);
         for (const row of r.rows) {
@@ -104,12 +106,75 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
             if (i && Math.abs(p.x - (row[i - 1].x + row[i - 1].w) - gap) > 0.01) out.push(`${tag}: gap ${(p.x - row[i - 1].x - row[i - 1].w).toFixed(2)}`);
           });
         }
-        if (r.size < 12 - 0.01 || r.size > 24 + 0.01) out.push(`${tag}: size ${r.size}`);
       }
       return out;
     });
     expect(bad).toEqual([]);
   });
+});
+
+// SPEC-074 AC 5: a screen that still does not fit steps EVERY role down together (0.5 px a step, the fewest steps that fit, never below the readable floor) and says so; a screen that fits is not touched
+test.describe("SPEC-074 AC 5: the safety net", () => {
+  test.beforeEach(async ({ page }) => { await openGame(page, { sim: true }); });
+  // runs in the page: a "screen" whose main label needs `need` px at the role's own size, against `have` px; → what layoutPass did
+  const net = (page, have, need) => page.evaluate(([hv, nd]) => {
+    const b = window.__bb, main = [], normal = [], floor = b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : b.CFG.BTN.minDesk, base = b.roleSize("main", 0);
+    const needNow = () => nd * b.roleSize("main") / base;
+    const draw = () => { main.push(b.roleSize("main")); normal.push(b.roleSize("normal")); if (needNow() > hv) b.noteMisfit(hv, needNow()); };
+    b.layoutPass(draw, "test", true);
+    const res = { shrunk: b.layoutShrunk, first: main[0], last: main.at(-1), floor, base, normalBase: b.roleSize("normal", 0), normalLast: normal.at(-1), passes: main.length, fits: nd * main.at(-1) / base <= hv + 1e-6 };
+    b.layoutPass(() => {}, "test", false);
+    res.after = b.layoutShrunk;
+    return res;
+  }, [have, need]);
+
+  test("a screen that fits is drawn once and nothing is recorded", async ({ page }) => {
+    const r = await net(page, 100, 90);
+    expect(r.passes).toBe(1);
+    expect(r.shrunk).toBeNull();
+  });
+
+  test("a screen that does not fit steps every role down together by the fewest 0.5 px steps that make it fit, and says so", async ({ page }) => {
+    const r = await net(page, 100, 120);
+    expect(r.shrunk).toMatchObject({ screen: "test" });
+    expect(r.shrunk.steps).toBeGreaterThan(0);
+    expect(r.fits, "the last pass fits").toBe(true);
+    expect(r.base - r.last, "the main role went down by whole half pixels").toBeCloseTo(r.shrunk.steps * 0.5, 5);
+    expect(r.normalBase - r.normalLast, "the normal role went down with it (not more, and down to its own floor)").toBeLessThanOrEqual(r.shrunk.steps * 0.5 + 1e-9);
+    expect(120 * (r.last + 0.5) / r.base, "one step less would not fit").toBeGreaterThan(100);
+    expect(r.after, "a screen drawn again with nothing wrong clears it").toBeNull();
+  });
+
+  test("never below the readable floor: a screen that can never fit ends with every role at its floor, and the net stops", async ({ page }) => {
+    const r = await net(page, 10, 120);
+    expect(r.last).toBeGreaterThanOrEqual(r.floor - 1e-9);
+    expect(r.last).toBeLessThanOrEqual(r.floor + 0.5);
+    expect(r.shrunk.steps).toBeGreaterThan(0);
+    expect(r.passes, "the search is short: a few passes, not one per step").toBeLessThan(25);
+  });
+});
+
+// SPEC-074 AC 3: no label is ever cut with "…" — not even on the smallest phone in the longest language, where the screen has to step down
+test("SPEC-074 AC 3: no button of any screen has a cut label on the smallest phone in Russian", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    await openGame(page, { query: "?phone=1" });
+    await page.waitForFunction(() => window.__bb.artInfo.done);
+    await installScreens(page);
+    await frames(page);
+    const cut = await page.evaluate(() => {
+      const b = window.__bb, out = [];
+      b.setLang("ru");
+      for (const [name, go] of window.__auditScreens(b)) {
+        try { if (b.tutorial) b.tutorialSkip(); go(); b.drawNow(); b.drawNow(); } catch (e) { continue; }
+        for (const q of b.buttonRects) if (/…/.test(q.text || "")) out.push(`${name}: ${q.id} "${q.text}"`);
+      }
+      return out;
+    });
+    expect(cut).toEqual([]);
+  } finally { await context.close(); }
 });
 
 // AC 5: one way to make a button. A screen states what goes in a row; btnlayout.js decides where (no private `need` / `spread`, no measuring of a label for a button outside btnlayout.js and ui/text.js).
@@ -141,8 +206,8 @@ test("SPEC-074 AC 6: a button is as wide as its label as painted (text and outli
   await openGame(page);   // rendered: the paper pictures give the margin
   await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
   const r = await page.evaluate(() => {
-    const b = window.__bb, h = 40, text = "Cerrar sala", size = 20, pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1);
-    const w = b.layoutRow(0, 2000, [{ text }], { size, h }).rows[0][0].w;
+    const b = window.__bb, h = 40, text = "Cerrar sala", size = b.roleSize("normal"), pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1);
+    const w = b.layoutRow(0, 2000, [{ text }], { role: "normal", h }).rows[0][0].w;
     return { w, want: b.labelInk(text, size) + 2 * pad + b.paperGap(h), ink: b.labelInk(text, size), gap: b.paperGap(h), outline: b.labelInk(text, size) - b.labelInk("", size) };
   });
   expect(r.gap, "the paper has a transparent margin").toBeGreaterThan(0);

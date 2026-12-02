@@ -30,13 +30,6 @@ function auditAll([langs, current]) {
   const ov = (p, q) => p.x < q.x + q.w - tol && p.x + p.w > q.x + tol && p.y < q.y + q.h - tol && p.y + p.h > q.y + tol;
   const inside = (p, c) => p.x >= c.x - tol && p.y >= c.y - tol && p.x + p.w <= c.x + c.w + tol && p.y + p.h <= c.y + c.h + tol;
   const screen = { x: 0, y: 0, w: ui.w, h: ui.h }, centreIn = (q, c) => q.x + q.w / 2 >= c.x && q.x + q.w / 2 <= c.x + c.w && q.y + q.h / 2 >= c.y && q.y + q.h / 2 <= c.y + c.h;
-  // the role of a button: its own (SPEC-074 step 3: q.role, one fixed size each in CFG.BTN.text); until the roles exist the data says what they will be: the home column's Play and its other buttons, a screen's
-  // main call to action (b.main), the rest
-  function roleOf(q) {
-    if (q.role) return q.role;
-    if (q.id.startsWith("home:")) return q.id === "home:play" ? "homePlay" : "homeSub";
-    return q.main ? "main" : "normal";
-  }
   const css = v => v * (phone ? s : 1);   // a label size: CSS px on the phone, UI px on the desktop (LOOK.BTN.text is in these)
   const round = v => Math.round(v);
   // the button is inside the screen, and (a screen with cards) inside the content box of the card that holds it: the smallest one with its centre in it
@@ -51,8 +44,8 @@ function auditAll([langs, current]) {
   }
   function checkLabel(q, fail) {
     if (q.size && q.size < floor - 0.01) fail(q.id, `label ${css(q.size).toFixed(1)} below the floor ${css(floor).toFixed(1)}`);
-    if (q.cut || /…/.test(q.text || "")) fail(q.id, `the label is cut or has "…": "${q.text}"`);
-    if (q.lines > 1 || /\n/.test(q.text || "")) fail(q.id, `the label is on ${q.lines || 2} lines: "${q.text}"`);
+    if (/…/.test(q.text || "")) fail(q.id, `the label has "…": "${q.text}"`);
+    if (/\n/.test(q.text || "")) fail(q.id, `the label is on two lines: "${q.text}"`);
   }
   // SPEC-074 AC 6 / 10: the label's padding from the paper you see (b.vis; the home buttons' own vis), a plain button from its rectangle. The label is centred in its button, but the home buttons' (icon at the
   // left, label moved off it): from their own geometry
@@ -61,31 +54,31 @@ function auditAll([langs, current]) {
     const left = (h ? h.icon.x : mid - q.textW / 2) - v.x, right = v.x + v.w - (h ? h.label.x + h.label.w : mid + q.textW / 2);
     if (left < pad - tol || right < pad - tol) fail(q.id, `label "${q.text}" ${round(q.textW)} in ${q.vis || h ? "the paper" : "the button"} ${round(v.w)} wide: ${left.toFixed(1)} px on the left, ${right.toFixed(1)} on the right, needs ${pad.toFixed(1)}`);
   }
-  // one size per role (AC 10): the role's own size once CFG.BTN.text has it; on one screen (roles: role → size → button ids), on every screen of the size in the test (out.sizes)
-  function checkRole(q, fail, roles) {
-    const role = roleOf(q), sz = css(q.size).toFixed(1), want = BTN.text?.[role];
-    if (want != null && Math.abs(css(q.size) - want) > 0.25) fail(q.id, `the ${role} label is ${sz}, the role's size is ${want}`);
-    ((roles[role] ??= {})[sz] ??= []).push(q.id);
-    (out.sizes[role] ??= {})[sz] = (out.sizes[role][sz] || 0) + 1;
+  // one size per role (AC 10): every label is drawn at its role's size from LOOK.BTN.text (phone: CSS px, desktop: UI px; ±0.25), so it is the same on every screen of the platform; a label wider than its button at that
+  // size (b.over, only when the screen had to step down) is the list of texts to shorten
+  function checkRole(q, fail) {
+    const want = BTN.text[q.role]?.[phone ? "phone" : "desk"];
+    if (want == null) return fail(q.id, `no button role (${q.role}) for the label "${q.text}"`);
+    if (Math.abs(css(q.size) - want) > 0.25) fail(q.id, `the ${q.role} label "${q.text}" is ${css(q.size).toFixed(1)}, the role's size is ${want}`);
+    if (q.over > 0) fail(q.id, `the label "${q.text}" is ${(q.over * (phone ? s : 1)).toFixed(1)} px too wide for its button at its role size (${q.role} ${want})`);
   }
-  function checkButton(q, opt, fail, roles) {
+  function checkButton(q, opt, fail) {
     out.buttons++;
     if (!(q.w > 0 && q.h > 0)) return fail(q.id, `empty ${q.w}×${q.h}`);
     checkPlace(q, opt, fail);
     checkLabel(q, fail);
-    if (q.size && q.textW && /\p{L}/u.test(q.text || "")) { checkPadding(q, fail); checkRole(q, fail, roles); }   // (an icon alone has no label to pad)
-    if (q.layoutShrunk) fail(q.id, `the screen shrank its roles (${JSON.stringify(q.layoutShrunk)})`);
+    if (q.size && q.textW && /\p{L}/u.test(q.text || "")) { checkPadding(q, fail); checkRole(q, fail); }   // (an icon alone has no label to pad)
   }
   function check(name, lang, opt) {
     const fail = (id, what) => { if (out.fails.length < 4000) out.fails.push(`${name} | ${lang} | ${id} | ${what}`); };
     out.cases++;
-    const list = b.buttonRects, roles = {};
+    const list = b.buttonRects;
     if (opt.mode && b.mode !== opt.mode) return fail("-", `wrong screen: mode ${b.mode}, wanted ${opt.mode}`);
     if (!list.length) return fail("-", "no buttons on the screen");
     if (!opt.cardless && !b.cards.length) fail("-", "no paper card on a screen that has one");
     if (opt.id && !list.some(q => q.id === opt.id)) fail(opt.id, `the screen's own button is missing (has ${list.map(q => q.id).slice(0, 12).join(", ")})`);
-    for (const q of list) checkButton(q, opt, fail, roles);
-    for (const [role, bySz] of Object.entries(roles)) if (Object.keys(bySz).length > 1) fail("-", `the ${role} buttons of this screen have ${Object.keys(bySz).length} sizes: ${Object.entries(bySz).map(([z, ids]) => `${z} (${ids.slice(0, 3).join(", ")})`).join("; ")}`);
+    if (b.layoutShrunk) fail("-", `the screen had to step every role down: ${JSON.stringify(b.layoutShrunk)}`);   // AC 5: the safety net is a failure at every checked size
+    for (const q of list) checkButton(q, opt, fail);
     list.forEach((p, i) => list.slice(i + 1).forEach(q => { if (ov(p, q)) fail(p.id + " + " + q.id, "overlap"); }));
   }
   if (current) { b.drawNow(); b.drawNow(); check(current.name, b.lang, current); return out; }
@@ -108,9 +101,6 @@ async function resize(page, [w, h]) {
   await frames(page);
 }
 const table = fails => fails.length + " failures (size | screen | language | button | what):\n" + fails.slice(0, 60).join("\n");
-// SPEC-074 AC 10: one size per role on every screen of a size — auditAll counts label sizes (role → size → buttons); a role with two sizes is one row
-const mergeSizes = (into, from) => { for (const [role, bySz] of Object.entries(from)) for (const [z, n] of Object.entries(bySz)) ((into[role] ??= {})[z] = (into[role][z] || 0) + n); };
-const sizeRows = (size, agg) => Object.entries(agg).filter(([, bySz]) => Object.keys(bySz).length > 1).map(([role, bySz]) => `${size} | all screens | all | ${role} | the ${role} labels have ${Object.keys(bySz).length} sizes: ${Object.entries(bySz).sort((p, q) => q[1] - p[1]).map(([z, n]) => `${z} (${n})`).join(", ")}`);
 const report = (label, fails) => { if (process.env.LAYOUT_AUDIT_OUT) require("fs").appendFileSync(process.env.LAYOUT_AUDIT_OUT, ["# " + label, ...fails, ""].join(String.fromCharCode(10))); };   // (the whole table, to read it grouped)
 
 for (const [label, ctxOpts, query, sizes] of VARIANTS) {
@@ -127,7 +117,7 @@ for (const [label, ctxOpts, query, sizes] of VARIANTS) {
         await resize(page, sz);
         const r = await page.evaluate(auditAll, [LANGS, null]);
         cases += r.cases; buttons += r.buttons;
-        fails.push(...r.fails.map(f => `${sz.join("×")} | ${f}`), ...sizeRows(sz.join("×"), r.sizes));
+        fails.push(...r.fails.map(f => `${sz.join("×")} | ${f}`));
       }
       expect(errors).toEqual([]);
     } finally { await context.close(); }
@@ -142,20 +132,19 @@ for (const [label, ctxOpts, query, sizes] of VARIANTS) {
 for (const [label, ctxOpts, query, sizes] of VARIANTS.filter(v => !/pixel ratio 2/.test(v[0]))) {
   test(`SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (${label})`, async ({ browser }) => {
     test.setTimeout(300_000);
-    const fails = [], agg = {};
+    const fails = [];
     let cases = 0;
     for (const lang of LANGS) for (const kind of ONLINE_KINDS) {
       await onlineRun(browser, { ctxOpts, query }, lang, kind, async (page, name, id) => {
         for (const sz of sizes) {
           await resize(page, sz); await drawnOnline(page); await frames(page);
           const r = await page.evaluate(auditAll, [[lang], { name: `${sz.join("×")} | ${name}`, mode: "online", id }]);
-          cases += r.cases; fails.push(...r.fails); mergeSizes(agg[sz.join("×")] ??= {}, r.sizes);
+          cases += r.cases; fails.push(...r.fails);
         }
       });
     }
-    for (const [sz, a] of Object.entries(agg)) fails.push(...sizeRows(sz, a));
     report("online " + label, fails);
-    expect(cases, "online screens drawn").toBeGreaterThan(60);
+    expect(cases, "online screens drawn").toBeGreaterThan(30 * sizes.length);
     expect(fails, table(fails)).toEqual([]);
   });
 }

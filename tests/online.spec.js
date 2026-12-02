@@ -1428,7 +1428,7 @@ async function fitLobby(page, lang, phone, { guest = false } = {}) {
       expect(d.hud.find(h => h.id === "online:levelCard").text).toBe(`${I.rLevel} 7 🪙 100%`);
       if (guest) expect(d.hud.find(h => h.id === "online:wait")?.text.replace(/\s+/g, " "), "the line about the owner, whole").toBe((I.waitOwner + "  🔒").replace(/\s+/g, " "));
       else {
-        expect(d.buttons.find(b => b.id === "online:lock").text).toBe("🔓 " + I.unlockRoom);   // the room is locked: the button says what it will do
+        expect(["🔓 " + I.unlockRoom, "🔓"], "the room is locked: the button says what it will do (SPEC-074: where the row has no room for the words, the icon alone)").toContain(d.buttons.find(b => b.id === "online:lock").text);
         expect(d.hud.find(h => h.id === "online:hint").text.replace(/\s+/g, " ")).toBe(I.tellFriend);
         for (const id of ["online:changeLevel", "online:start", "online:remove:1"]) expect(ids.has(id), id).toBe(true);
       }

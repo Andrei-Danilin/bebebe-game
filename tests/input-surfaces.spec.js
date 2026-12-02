@@ -55,7 +55,7 @@ test("hostile values of every URL parameter: no error, the game starts, Object.p
   for (const q of HOSTILE) {
     const ctx = await browser.newContext(), page = await ctx.newPage();
     try {
-      const errors = (await openGame(page, { sim: true, query: "?" + q })), refused = /ERR_CONNECTION_REFUSED|WebSocket connection to/;   // (a link's room is joined at once on a rendered page, and no server runs here)
+      const errors = (await openGame(page, { sim: true, query: "?" + q })), refused = /ERR_CONNECTION_REFUSED|WebSocket connection to|version\.txt|status of 404/;   // (a link's room is joined at once on a rendered page, and no server runs here; the refused join asks the site once, `version.txt?probe=` — the dev server has no such file: SPEC-072 AC 14, SPEC-074 step 3 made a screen's frames slow enough for it to land inside the wait)
       await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const b = window.__bb;
