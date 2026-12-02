@@ -19,7 +19,7 @@ import { errorLog, hideCard } from "../errors.js";
 import { armReset, confirmReset, progressReplaced, resetConfirmReady } from "../reset.js";
 import { eraseAll, importSave, listCopies, readCode, restoreCopy, saveCode, takeNote } from "../save.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
-import { mode, ui } from "../state.js";
+import { mode, ringReset, ui } from "../state.js";
 
 // ---------- the gate ----------
 let gate = null;                             // the open question { a, b, answers, wait } (or null)
@@ -40,16 +40,15 @@ export function parentGate(onPass) {
 }
 // Review fix: guessing does not pass — after a wrong answer the new question ignores taps for CFG.GATE_WRONG_WAIT s (its answer
 // buttons are disabled), and the highlight (Enter / pad A) starts on ✕, so mashing a key or a pad button only closes the gate.
-// onCancel — ✕ (e.g. back to the page that asked)
-function askGate(onPass, wrong, onCancel = null) {
+function askGate(onPass, wrong) {
   if (gate) clearTimeout(gate.wait);
   gate = newQuestion();
   const el = card("gate", [wrong ? L().gateWrong : null, L().parentsGate(word(gate.a), word(gate.b))]);
   const row = el.querySelector(".row"), answers = [];
   for (const v of gate.answers) answers.push(button(row, String(v), () => {
-    if (v === gate.a * gate.b) { closeGate(); onPass(); } else askGate(onPass, true, onCancel);
+    if (v === gate.a * gate.b) { closeGate(); onPass(); } else askGate(onPass, true);
   }, "answer"));
-  const x = button(row, "✕", () => { closeGate(); if (onCancel) onCancel(); }, "close");
+  const x = button(row, "✕", closeGate, "close");
   if (wrong) {
     for (const b of answers) b.disabled = true;
     gate.wait = setTimeout(() => { for (const b of answers) b.disabled = false; }, CFG.GATE_WRONG_WAIT * 1000);
@@ -84,11 +83,11 @@ function focusFirst(el) { const b = el.querySelector("button:not(:disabled)"); i
 
 // ---------- the grown-ups screen's way in and out ----------
 // from Settings, behind the gate: the canvas screen (ui/grownups-screen.js)
-export function openGrownUps() { parentGate(() => { Object.assign(ui.grown, { focus: null, ring: false }); setMode("grownups"); }); }
+export function openGrownUps() { parentGate(() => { ringReset(ui.grown); setMode("grownups"); }); }
 // a sub-view's Back (and the end of what it did): the card goes, the screen is under it
 const closeSub = () => hideCard("grownups");
 // a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back or importNo is the card's way out (Escape, pad B, the system Back: errors.js cardCancel)
-const WAYS_OUT = ["back", "importNo"];
+const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];   // (a system Back presses "No, keep it" / "No": back.js)
 function subView(lines, buttons, text = null) {
   const el = card("grownups", [L().forGrownUps, ...lines], true), box = el.firstChild, row = el.querySelector(".row");
   /** @type {HTMLElement} */ (box.firstChild).className = "title";
@@ -184,7 +183,6 @@ export function askReset() {
   armReset();
   const v = subView([L().resetAsk], [[L().resetConfirm, "resetYes", doReset], [L().resetCancel, "resetNo", () => { cancelReset(); closeSub(); }]]);
   const yes = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetYes]")), no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetNo]"));
-  no.dataset.back = "1";                       // a system Back presses "No, keep it" (back.js)
   yes.style.opacity = "0.5";
   setTimeout(() => { yes.style.opacity = ""; }, CFG.RESET_CONFIRM_DELAY * 1000);   // a detached card just ignores it
   v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));   // the highlight (Enter / pad A) starts on "No, keep it"
@@ -203,7 +201,6 @@ function confirmErase() {
   const v = subView([L().eraseAll + "?"], [[L().resetConfirm, "eraseYes", () => { eraseAll().then(() => location.reload()); }], [L().resetCancel, "eraseNo", closeSub]]);
   const no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=eraseNo]"));
   v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));
-  no.dataset.back = "1";                       // a system Back = No (back.js)
   no.focus({ preventScroll: true });
 }
 

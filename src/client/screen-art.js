@@ -6,7 +6,7 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
 import { cardLevel, chapterOpen, lastReward, scenePages, storyCh, tipDue } from "./flow.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
@@ -34,7 +34,7 @@ function nextStepArt() {
   return [];
 }
 // the screens that draw from one fixed list: SPEC-052 online (every view — entry, lobby tabs, cards — uses the same eight pictures); SPEC-075 settings (the crown and the key)
-const FIXED_ART = { online: ONLINE_ART, settings: SETTINGS_ART, grownups: ["ui_key"] };
+const FIXED_ART = { online: ONLINE_ART, settings: SETTINGS_ART, grownups: GROWNUPS_ART };
 // → { sig, now, next }: the screen (a string that changes when the screen does: the mode, the page, the card), the pictures it shows and the ones the
 // next screen shows
 export function screenArt() {

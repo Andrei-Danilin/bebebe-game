@@ -656,8 +656,6 @@ export function importSave(s, { withSettings = false } = {}) {
 // for the tests (__bb.save): outfits by id → indexes, or (toIds) indexes → ids
 export const outfitsOf = (v, toIds = false) => (toIds ? outfitsToIds(v) : outfitsFromIds(v));
 // for the tests (__bb.save.info): the save module's state as plain data
-// the tests: a copy "reset" / "reset2" / … is there (or gone) as far as the grown-ups screen knows — its Undo button
-export function markCopy(name, on) { saveInfo.copies[name] = !!on; }
 export const saveState = () => ({ version: SAVE_VERSION, loaded, noSave: saveInfo.noSave, notes: [...saveInfo.notes], shown: [...saveInfo.shown],
   copies: { ...saveInfo.copies }, recovered: saveInfo.recovered, future, persist: persistState(), pending: pending.size, erased, saveOff: saveInfo.saveOff, stale });
 // the next note due (and it is shown now: once per session) or null — the grown-ups module shows it in the menus

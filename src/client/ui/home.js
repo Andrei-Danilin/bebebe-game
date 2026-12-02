@@ -95,14 +95,14 @@ function homeIcons(x1, y, langW, w, h) {
 }
 // keys and pad buttons of the home screen: the column's buttons (Enter / A Play, S / X Story, B / Y Character, O / LB Online), G / Back — Settings, pad B — as Escape (SPEC-033); true: a press sound goes with it
 export function homeKey(code) {
-  const a = homeActions().find(q => q.keys.includes(code));
-  if (a) a.act(); else if (code === "KeyG") openSettings();
-  return !!a || code === "KeyG";
+  const act = homeActions().find(q => q.keys.includes(code))?.act ?? (code === "KeyG" ? openSettings : null);
+  act?.();
+  return !!act;
 }
 export function homePad(b) {
-  const a = homeActions().find(q => q.pad.includes(b));
-  if (a) a.act(); else if (b === LOOK.PAD_SETTINGS) openSettings(); else if (b === 1) goBack();
-  return !!a || b === LOOK.PAD_SETTINGS;
+  const act = homeActions().find(q => q.pad.includes(b))?.act ?? (b === LOOK.PAD_SETTINGS ? openSettings : null);
+  if (act) act(); else if (b === 1) goBack();
+  return !!act;
 }
 // SPEC-038 AC 5: плашка внизу главного экрана (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана; нажатие — n.act. Две плашки — друг над другом. «Готова новая версия» (applyUpdate, update.js: рабочий воркер берёт
 // управление и страница перезагружается); SPEC-075: «Картинка упрощена…» (откроет Настройки на строке «Картинка»), с глазами слева
