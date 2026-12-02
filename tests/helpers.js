@@ -347,4 +347,13 @@ async function stubPads(page) {
   });
 }
 
-module.exports = { fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+// SPEC-074 close fix: waits (without touching the page's worker) for another service worker to take the page over. A test that polled the new worker's arrival with a message to the active worker (`version`) or a
+// fetch through it (`bytesOf`) kept that worker busy: sw.js calls skipWaiting() at the end of its install, and Chromium did not act on it while the old worker was handling an event, so the new worker stayed
+// "installed" and waiting for the whole minute (tests/sw-hardening.spec.js "rollback", 3 of 8 runs under PW_GPU=0, 24 of 24 green without the messages; the close run 46810474978 of the branch lost this and
+// pwa.spec.js "after an icon change"). Start it BEFORE the update that brings the worker; `await` it after.
+const nextController = page => page.evaluate(() => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error("no worker took the page over in 60 s")), 60_000);
+  navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
+}));
+
+module.exports = { nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

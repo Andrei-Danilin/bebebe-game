@@ -5,7 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
-const { step, ROOT } = require("./helpers");
+const { step, ROOT, nextController } = require("./helpers");
 const { makeServer } = require("../scripts/serve");
 
 test.use({ serviceWorkers: "allow" });
@@ -45,8 +45,10 @@ test("rollback: an older worker (the previous build) installs over the current o
     const names = await cacheNames(page);
     const older = SW_SRC.replace(/const SW_BUILD\s*=\s*\d+/, `const SW_BUILD = ${SW_BUILD - 1}`).replace(/const SW_VERSION\s*=\s*"[^"]+"/, 'const SW_VERSION = "bebebe-0.0.1-rollback"');
     ov.fn = p => (p === "/sw.js" ? older : null);
+    const took = nextController(page);   // (not a poll of the active worker: see helpers.js)
     await update(page);
-    await expect.poll(() => version(page), { timeout: 60_000 }).toBe("bebebe-0.0.1-rollback");
+    await took;
+    expect(await version(page)).toBe("bebebe-0.0.1-rollback");
     const during = await cacheNames(page);
     // the rollback's own caches are complete and the newer ones are still there (the last one of each kind is kept), so the next roll forward is free
     expect(during.filter(n => n.startsWith(`bebebe-b${SW_BUILD - 1}-`)).length, "the older build's caches").toBeGreaterThanOrEqual(3);
@@ -61,8 +63,10 @@ test("rollback: an older worker (the previous build) installs over the current o
     await context.setOffline(false);
     // forward again
     ov.fn = p => { if (p !== "/sw.js") asked.push(p); return null; };
+    const tookAgain = nextController(page);
     await update(page);
-    await expect.poll(() => version(page), { timeout: 60_000 }).toBe(SW_VERSION);
+    await tookAgain;
+    expect(await version(page)).toBe(SW_VERSION);
     expect([...new Set(asked)].filter(p => p !== "/" && p !== "/index.html"), "downloaded when rolling forward").toEqual([]);
   });
 });
