@@ -40,6 +40,12 @@ test("the probe holds every level of every world, the movement script, the snaps
   assert.deepEqual(Object.keys(probe), ["levels", "movement", "snapshot", "vocabulary", "results", "protocol"]);
   assert.equal(Object.keys(probe.levels).length, WORLDS.length * levelsPerWorld(), "main and bonus worlds, every level");
   assert.ok(probe.levels["beach:20"] && probe.levels["winter:1"] && probe.levels["park:1"]);
+  // SPEC-076 (review): a level that hides a sticker names it and its spot — a changed spot rule moves the probe; the levels without one say nothing, and levelSignature is not touched by it
+  const hiding = Object.entries(probe.levels).filter(([, line]) => line.includes(" find "));
+  assert.equal(hiding.length, 36, "the 36 stickers");
+  assert.match(probe.levels["park:3"], / find park-3@\d+,\d+$/);
+  assert.doesNotMatch(probe.levels["park:1"], / find /);
+  assert.equal(probe.levels["park:3"].split(" ")[0], levelSignature(createGame({ world: "park", n: 3, seed: 1, fx: false })), "the signature itself is the old one");
   assert.ok(Object.keys(probe.movement).some(k => k.startsWith("open/")) && Object.keys(probe.movement).some(k => k.startsWith("wall/")), "an open layout and a wall");
   assert.ok(probe.movement["open/boots"].some((v, i) => v !== probe.movement["open/base"][i]), "the speed-changing gear moves the walk");
   assert.ok(probe.movement["open/fastFeet3"].some((v, i) => v !== probe.movement["open/base"][i]), "an upgrade level moves the walk");

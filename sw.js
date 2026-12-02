@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "3cd82d2224";
+const SRC_HASH = "8cc3465fb8";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -86,10 +86,10 @@ const PRECACHE_SRC = [
   "./src/client/ui/story.js?v=a49f6944a1", "./src/client/ui/text.js?v=d5b8209804",
   "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=8b0b0d900b",
-  "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=6758243f0f",
-  "./src/core/compat.js?v=8ca14be8e9", "./src/core/config.js?v=b3456c62bd", "./src/core/deploy.js?v=7c6cd9ad12",
+  "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=c2bc6e8a6b",
+  "./src/core/compat.js?v=9aa26bb437", "./src/core/config.js?v=de79efb94e", "./src/core/deploy.js?v=7c6cd9ad12",
   "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=44fbfed2f8", "./src/core/events.js?v=ad8c019d6e",
-  "./src/core/finds.js?v=2b56b01595", "./src/core/game.js?v=df6ddffd96", "./src/core/grid.js?v=a38c7b977b",
+  "./src/core/finds.js?v=3f4b8da298", "./src/core/game.js?v=df6ddffd96", "./src/core/grid.js?v=a38c7b977b",
   "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61", "./src/core/index.js?v=659a6d16dd",
   "./src/core/kindwalk.js?v=53c9bab37b", "./src/core/level/build.js?v=3d663d2628",
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",

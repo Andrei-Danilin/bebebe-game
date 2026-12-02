@@ -30,7 +30,9 @@ async function levelsSection(core) {
   for (const world of WORLDS) {
     for (let n = 1; n <= levelsPerWorld(); n++) {
       const g = createGame({ world, n, seed: 1, fx: false });
-      out[`${world}:${n}`] = `${levelSignature(g)} ${g.levelInfo.type} ${g.trick ? g.trick.name : "-"}`;
+      // SPEC-076: the level's sticker and its spot. The Room and every client each compute the spot with the core's own stream; this line is what notices they stopped agreeing (a rule of the spot changed).
+      // It is not in levelSignature: that is what a live Room and an older client compare at every level
+      out[`${world}:${n}`] = `${levelSignature(g)} ${g.levelInfo.type} ${g.trick ? g.trick.name : "-"}${g.find ? ` find ${g.find.id}@${g.find.cell.x},${g.find.cell.y}` : ""}`;
     }
   }
   return out;
