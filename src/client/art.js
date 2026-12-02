@@ -3,6 +3,7 @@
 
 import { ART_NAMES, ART_RESIDENT } from "./art-names.js";
 import { CFG } from "../core/config.js";
+import { insetOf } from "./inset.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
 
@@ -129,7 +130,7 @@ export function artSweep(now = performance.now()) {
   }
 }
 // SPEC-032 AC 6: прозрачные поля картинки (доли её ширины / высоты): l, r — по средней трети строк, t, b — по средней трети столбцов
-// (видимый край нарисованной наклейки, не прозрачное поле вокруг); меряется один раз на картинку; нет картинки — нули
+// (видимый край нарисованной наклейки, не прозрачное поле вокруг; SPEC-074: край — где наклейка нарисована в половине строк, inset.js, а не в самой выступающей); меряется один раз на картинку; нет картинки — нули
 const insetCache = new Map();
 export function artInset(name) {
   const img = art(name);
@@ -141,14 +142,8 @@ export function artInset(name) {
   let v = { l: 0, r: 0, t: 0, b: 0 };
   try {
     g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, W, H).data, A = LOOK.PAPER.insetAlpha;
-    let l = W, r = -1, t = H, b = -1;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      if (d[(y * W + x) * 4 + 3] <= A) continue;
-      if (y > H / 3 && y < 2 * H / 3) { l = Math.min(l, x); r = Math.max(r, x); }
-      if (x > W / 3 && x < 2 * W / 3) { t = Math.min(t, y); b = Math.max(b, y); }
-    }
-    if (r >= l && b >= t) v = { l: l / W, r: (W - 1 - r) / W, t: t / H, b: (H - 1 - b) / H };
+    const P = LOOK.PAPER;
+    v = insetOf(g.getImageData(0, 0, W, H).data, W, H, P.insetAlpha, P.insetCover);
   } catch (e) { /* холст недоступен (file://) — поля не известны */ }
   insetCache.set(name, { img, v });
   return v;
