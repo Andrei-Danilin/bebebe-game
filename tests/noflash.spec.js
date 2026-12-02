@@ -150,7 +150,9 @@ test.describe("a picture that is slow, late or gone", () => {
       b.recordFrames(true);
       const t0 = performance.now();
       b.openFirstTutorial();
-      for (const t1 = performance.now(); performance.now() - t1 < 30000 && !(b.sceneInfo && b.sceneInfo.art === "image" && b.frameLog.at(-1).fade === 1);) await new Promise(r => requestAnimationFrame(r));   // (by time: software frames can be slow)
+      // (until howto_card is in and faded in: sceneInfo.art is "image" already when the A1 cell of tutorial_a, the card's fallback, arrives first; by time: software frames can be slow)
+      const done = () => { const l = b.frameLog.at(-1); return b.sceneInfo && b.sceneInfo.art === "image" && !l.held && l.screen === "scene:tutorial_intro:0" && l.missing.length === 0 && l.fade === 1; };
+      for (const t1 = performance.now(); performance.now() - t1 < 30000 && !done();) await new Promise(r => requestAnimationFrame(r));
       const log = b.frameLog;
       return { wait, fade: b.CFG.ART_FADE * 1000, t0, log, art: b.sceneInfo && b.sceneInfo.art, gap: Math.max(...log.slice(1).map((q, i) => q.t - log[i].t)) };
     });
