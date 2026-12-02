@@ -26,7 +26,7 @@ import { applyPendingTier, applyTier3D, setCanvasHook } from "./three/tier.js";
 
 const monitor = newMonitor();
 let lastMode = "";
-let noteDone = false, noteOn = false;   // the quality note: shown this session already (the player left the home screen with it up, or chose a tier by hand), on the screen now
+let noteDone = false;   // the quality note: shown this session already (the player left the home screen while it was wanted, or chose a tier by hand)
 /** @type {number | null} */ let retryIdleS = null;   // seconds of the home screen since the start, while the one retry of the start probe is waiting; null: none waits
 
 // before the renderer exists (main.js, after the save is read): the tier the renderer is made with — MSAA is part of it
@@ -38,8 +38,8 @@ export function earlyQuality() {
 }
 // the start probe: ms per frame of the home scene at the high tier (median after the shader-compiling frames), the GPU waited for
 function probe(second) {
-  const fake = typeof window === "undefined" ? undefined : [second && window.__bbProbeMs2, window.__bbProbeMs].find(Number.isFinite);   // (the tests give the probe's answer, and the retry's: the tier does not depend on the machine)
-  if (fake !== undefined) return fake;
+  const w = typeof window === "undefined" ? {} : window, fake = second && Number.isFinite(w.__bbProbeMs2) ? w.__bbProbeMs2 : w.__bbProbeMs;   // (the tests give the probe's answer, and the retry's: the tier does not depend on the machine)
+  if (Number.isFinite(fake)) return fake;
   const P = LOOK.QUALITY.probe, gl = renderer.getContext(), px = new Uint8Array(4), ms = [], t0 = performance.now();
   renderer.setViewport(0, 0, CSS_W, CSS_H);
   for (let i = 0; i < P.frames && performance.now() - t0 < P.maxMs; i++) {
@@ -53,7 +53,7 @@ function probe(second) {
 }
 // defer: the game picks by itself (the start): leave the MSAA and the decor for the first level build; second: the retry, the better of the two probes wins
 function pick(defer, second = false) {
-  if (Q.tier !== "high") applyTier3D("high");           // the probe draws at the high tier, whatever tier the game was in
+  if (Q.tier !== "high") applyTier3D("high");           // the probe draws at the high tier, whatever tier the game was in (the retry comes before the first level build: the decor is not applied yet, nothing is rebuilt twice)
   const ms = Math.round(probe(second) * 10) / 10;
   if (second) setProbe2(ms); else setProbe(ms, Q.tier);
   applyTier3D(pickTier(Math.min(ms, Q.probeMs ?? ms)), defer);
@@ -77,16 +77,16 @@ export function setQualityMode(m) {
 }
 // AC 13: the first idle second on the home screen (a hitch does not count) → the start's one retry
 function retryProbe(realS, mode) {
-  if (mode !== "home" || realS * 1000 > LOOK.QUALITY.stepDown.ignoreMs) return;
+  if (mode !== "home" || realS * 1000 > LOOK.QUALITY.probe.retryHitchMs) return;
   retryIdleS = (retryIdleS ?? 0) + realS;
-  if (retryIdleS < LOOK.QUALITY.probe.retryIdleS) return;
+  if (retryIdleS < (Number.isFinite(window.__bbRetryIdleS) ? window.__bbRetryIdleS : LOOK.QUALITY.probe.retryIdleS)) return;   // (the tests may hold the retry back: __bbRetryIdleS)
   retryIdleS = null;
   if (Q.mode === "auto" && !Q.steps) pick(true, true);   // (a step-down in play came first: it stands)
 }
 // once a frame (main.js): the step-down rule
 export function qualityFrame(realS, mode, nowMs) {
   if (mode !== lastMode) {
-    if (lastMode === "home" && noteOn) noteDone = true;   // the home screen was left with the note up: it has been shown
+    if (lastMode === "home" && qualityNoteOn()) noteDone = true;   // the home screen was left while the note was up: it has been shown
     lastMode = mode; monitor.samples.length = 0; monitor.over = null;
   }
   if (retryIdleS !== null) retryProbe(realS, mode);
@@ -94,11 +94,8 @@ export function qualityFrame(realS, mode, nowMs) {
   if (Q.mode !== "auto" || mode !== "play" || Q.tier === "low") return;
   if (monitorFrame(monitor, realS * 1000, nowMs)) { noteStepDown(); applyTier3D(lowerTier(Q.tier), true); }
 }
-/** the home screen draws the note "Picture simplified for smooth play · Change" now: auto runs below high, once per session (called by ui/home.js each frame the home screen is drawn) */
-export function qualityNoteOn() {
-  noteOn = !noteDone && retryIdleS === null && Q.mode === "auto" && Q.tier !== "high";
-  return noteOn;
-}
+/** the home screen shows the note "Picture simplified for smooth play · Change": auto runs below high (and the start's retry may not bring high any more), once per session */
+export const qualityNoteOn = () => !noteDone && retryIdleS === null && Q.mode === "auto" && Q.tier !== "high";
 /** the tests: the note may show again (a new session) */
 export const resetQualityNote = () => { noteDone = false; };
-export const qualityInfo = () => ({ tier: Q.tier, mode: Q.mode, probeMs: Q.probeMs, probeMs2: Q.probeMs2, probeTier: Q.probeTier, steps: Q.steps, pending: Q.pending });
+export const qualityInfo = () => ({ tier: Q.tier, mode: Q.mode, probeMs: Q.probeMs, probeMs2: Q.probeMs2, probeTier: Q.probeTier, steps: Q.steps, pending: Q.pending, retryDue: retryIdleS !== null });

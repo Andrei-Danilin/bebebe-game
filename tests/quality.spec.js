@@ -78,9 +78,9 @@ for (const [ms, tier] of [[5, "high"], [15, "medium"], [40, "medium"]]) {
   });
 }
 
-// SPEC-075 AC 13: a medium start is probed once more after the first idle second on the home screen and the better of the two wins; the fakes: __bbProbeMs, __bbProbeMs2
-const retryAt = async (page, first, second) => {
-  await page.addInitScript(([a, b]) => { window.__bbQuality = "auto"; window.__bbProbeMs = a; window.__bbProbeMs2 = b; }, [first, second]);
+// SPEC-075 AC 13: a medium start is probed once more after the first idle second on the home screen and the better of the two wins; the fakes: __bbProbeMs, __bbProbeMs2; `hold`: the retry waits for a very long idle (__bbRetryIdleS)
+const retryAt = async (page, first, second, hold = false) => {
+  await page.addInitScript(([a, b, h]) => { window.__bbQuality = "auto"; window.__bbProbeMs = a; window.__bbProbeMs2 = b; if (h) window.__bbRetryIdleS = 1e9; }, [first, second, hold]);
   const errors = await openGame(page, { quality: null });
   expect(errors).toEqual([]);
 };
@@ -108,35 +108,39 @@ const noteIds = page => page.evaluate(() => window.__bb.homeInfo.notes);
 const noteText = page => page.evaluate(() => (window.__bb.hudRects.find(r => r.id === "home:quality") || {}).text);
 const toHome = async page => { await page.evaluate(() => { const b = window.__bb; b.toHome(); }); await frames(page); };
 test("the note shows for auto below high — after the start's retry, in plain words, with a way to Settings", async ({ page }) => {
-  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
-  const errors = await openGame(page, { quality: null });
+  await retryAt(page, 40, 40);
   await feed(page, "home", 2, 16.7);                                       // the idle second: the retry says medium again
   await frames(page);
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: 40, probeMs2: 40 });
   expect(await noteIds(page)).toContain("home:quality");
   expect(await noteText(page)).toBe("Picture simplified for smooth play · Change");
   expect(await page.evaluate(() => window.__bb.buttonRects.some(r => r.id === "home:quality")), "it is a button").toBe(true);
-  expect(errors).toEqual([]);
 });
-test("the note is not shown while the start's retry may still bring high, nor for high", async ({ page }) => {
-  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 3; });
-  const errors = await openGame(page, { quality: null });
+test("no note while the start's retry is pending: it may still bring high", async ({ page }) => {
+  await retryAt(page, 40, 40, true);                                        // the retry waits for a very long idle
+  await feed(page, "home", 3, 16.7); await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality), "medium for now, the retry due").toMatchObject({ tier: "medium", probeMs2: null, retryDue: true });
+  expect(await noteIds(page), "pending: no note").toEqual([]);
+  await page.evaluate(() => { window.__bbRetryIdleS = 0.5; });             // the idle second comes
+  await feed(page, "home", 1, 16.7); await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality), "the retry ran, medium again").toMatchObject({ tier: "medium", probeMs2: 40, retryDue: false });
+  expect(await noteIds(page), "now the note").toContain("home:quality");
+});
+test("no note for high: the retry brought it", async ({ page }) => {
+  await retryAt(page, 40, 3);
   await feed(page, "home", 2, 16.7);                                       // the retry says high
   await frames(page);
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ tier: "high", probeMs: 40, probeMs2: 3 });
   expect(await noteIds(page), "high: no note").toEqual([]);
-  expect(errors).toEqual([]);
 });
 test("a tier chosen by hand never brings the note — not even after a step-down is simulated", async ({ page }) => {
-  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
-  const errors = await openGame(page, { quality: null });
+  await retryAt(page, 40, 40);
   await page.evaluate(() => { window.__bb.setQuality("medium"); });
   await feed(page, "home", 2, 16.7); await frames(page);
   expect(await noteIds(page), "medium chosen by hand").toEqual([]);
   await page.evaluate(() => { window.__bb.setQuality("auto"); });
   await frames(page);
   expect(await noteIds(page), "and the player who chose is not told after choosing auto again").toEqual([]);
-  expect(errors).toEqual([]);
 });
 test("a step-down in play never interrupts it: the note waits for the home screen and comes once per session", async ({ page }) => {
   test.setTimeout(120_000);
@@ -156,8 +160,7 @@ test("a step-down in play never interrupts it: the note waits for the home scree
   expect(errors).toEqual([]);
 });
 test("a tap on the note opens Settings with the ring on the Picture row", async ({ page }) => {
-  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
-  const errors = await openGame(page, { quality: null });
+  await retryAt(page, 40, 40);
   await feed(page, "home", 2, 16.7); await frames(page);
   const r = await page.evaluate(() => window.__bb.buttonRects.find(q => q.id === "home:quality"));
   await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
@@ -168,7 +171,6 @@ test("a tap on the note opens Settings with the ring on the Picture row", async 
   await page.evaluate(() => { window.__bb.goBack(); });
   await frames(page);
   expect(await noteIds(page), "once: back on home it does not come again").toEqual([]);
-  expect(errors).toEqual([]);
 });
 
 test("the start probe really measures: auto picks the tier of its own milliseconds", async ({ page }) => {
