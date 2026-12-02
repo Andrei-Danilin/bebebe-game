@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+### Added
+
+- Hidden stickers on levels and a sticker album (SPEC-076).
+
 ### Changed
 
 - The game now lives at atrapar.bebebegames.com; the old address moves your progress over (SPEC-073).
