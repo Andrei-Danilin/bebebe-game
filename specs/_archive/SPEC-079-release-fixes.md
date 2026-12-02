@@ -1,6 +1,6 @@
 # SPEC-079 — The release train after SPEC-073: no injected analytics beacon, the site guard waits for the server's commit
 
-Status: ready
+Status: done (merged by "Merge SPEC-079", see git log)
 Complexity: S
 Branch: SPEC-079-release-fixes
 Decided by:
