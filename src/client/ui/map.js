@@ -248,7 +248,8 @@ export function drawMap(t) {
   const P = MG.page, th = MG.titleH * 0.86, ty = P.y + (MG.titleH - th) / 2 + 4 * k, size = PHONE ? cpx(16) : 18, pad = 8 * k;
   if (!ui.toast && !ui.worldBanner) {
     const title = `${WORLD_ICONS[w]} ${L().worlds[w]}  ${L().worldStars(worldStarsOf(w), CFG.STARS_PER_LEVEL * levelsPerWorld())}${CFG.FINDS_ON ? `  🔍 ${worldFinds(w)}/${CFG.FINDS.levels.length}` : ""}`;   // SPEC-076 AC 9: the stickers found (🔍 is drawn as the magnifier picture)
-    const used = mapPill("map:title", title, P.x + pad, ty, th, P.w * 0.62, M.pill, M.ink, size, minMain);
+    const doneW = done ? homePill("map:done", L().done, th, size, minMain).w + 10 * k : 0;   // the title takes the row but for the "done" pill: the counter is part of it (SPEC-076) and a long name must still show whole
+    const used = mapPill("map:title", title, P.x + pad, ty, th, P.w - 2 * pad - doneW, M.pill, M.ink, size, minMain);
     if (done) mapPill("map:done", L().done, P.x + pad + used + 10 * k, ty, th, P.w - used - 2 * pad - 10 * k, A.doneBg, A.done, size, minMain);
   }
   const stops = rects.map(q => {

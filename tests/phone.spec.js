@@ -1474,7 +1474,7 @@ test.describe("phone menus", () => {
     await page.touchscreen.tap(at.x, at.y);
     await frames(page);
     expect(await page.evaluate(() => [window.__bb.world, window.__bb.level, window.__bb.progress.lastWorld, window.__bb.mapInfo.tabs.find(k => k.selected).world])).toEqual(["winter", 5, "winter", "winter"]);
-    expect(await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "map:title").text)).toBe("❄️ Winter  ⭐ 5/60");
+    expect(await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "map:title").text)).toBe("❄️ Winter  ⭐ 5/60  🔍 0/6");
     expect(errors).toEqual([]);
   });
 

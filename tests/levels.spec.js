@@ -157,7 +157,7 @@ test("the map shows six worlds and switches between them", async ({ page }) => {
   expect(d.m.tabs.map(t => t.locked)).toEqual([false, true, true, false, true, false]);
   expect(d.rects.find(q => q.id === "maptab:beach").text).toBe("🔒");
   expect(d.names).not.toContain("cyclePlace");                                      // the old place button is gone
-  expect(await title()).toBe("🌳 Park  ⭐ 5/60");                                    // the world's stars in its title
+  expect(await title()).toBe("🌳 Park  ⭐ 5/60  🔍 0/6");                                    // the world's stars and its stickers in its title
   // the tabs: one row, left to right, not on each other, inside the screen card
   const tr = WORLDS.map(w => d.rects.find(q => q.id === "maptab:" + w)), layout = [];
   if (new Set(tr.map(q => q.y)).size !== 1) layout.push("tabs not in one row");
