@@ -1,7 +1,7 @@
 // SPEC-042 AC 11–13: the "New here!" card of a world — SPEC-048: shown after Play is tapped on the first time its level 1 card opens (a new save field progress.seen.trick_<world>), again
 // from the ? button, four languages that fit every screen size, the tip pictures (sheets 40 / 41) and the fallback without them.
 const { test, expect } = require("./pw");
-const { openGame, frames, storedSave } = require("./helpers");
+const { openGame, frames, padPress, storedSave, stubPads } = require("./helpers");
 
 const WORLDS = ["park", "field", "city", "school", "beach", "winter"];
 const LANGS = ["en", "es", "pt", "ru"];
@@ -189,20 +189,7 @@ test("the level card gets a ? button next to the story button; Play still fits",
 });
 
 // ---------- input (hard rule 5: keyboard, gamepad and touch all work): the "New here!" card stands in the level card's place and takes the input ----------
-async function stubPads(page) {
-  await page.evaluate(() => {
-    window.__pad = (index, down = []) => ({ index, id: "pad", mapping: "standard", connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: down.includes(k), value: down.includes(k) ? 1 : 0 })) });
-    window.__pads = [];
-    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads });
-  });
-}
 const tipState = page => page.evaluate(() => ({ open: window.__bb.tipCard.open, mode: window.__bb.mode }));
-const padPress = async (page, b) => {
-  await page.evaluate(k => { window.__pads = [window.__pad(0, [k])]; }, b);
-  await frames(page);
-  await page.evaluate(() => { window.__pads = [window.__pad(0, [])]; });
-  await frames(page);
-};
 test("keyboard: H opens the card from the level card, Enter / Space / H close it (back to the level card), Escape closes only it; Enter on the level card = Play: the tip, then OK", async ({ page }) => {
   const errors = await openGame(page, { tips: true });
   await page.evaluate(openAll);

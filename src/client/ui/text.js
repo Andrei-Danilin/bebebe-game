@@ -292,11 +292,12 @@ export function lineAt(id, f, x, y, color, { align = "center", plain = false, ca
   if (PHONE) noteText(cat, f.sz);
   return lineRect(id, f, x, y, align);
 }
-// the rows of a noteRows block from the top edge y, centred on cx (+ their rectangle in hudRects; `text`: what the tests read, the rows joined by default); returns the height
+// the rows of a noteRows block from the top edge y, centred on cx (a block with `align` "left" / "right": cx is the left / right edge) (+ their rectangle in hudRects; `text`: what the tests read, the rows joined by
+// default); returns the height
 export function rowsAt(id, b, cx, y, color, weight = 800, text = b.rows.join(" ")) {
-  const lh = b.sz * 1.2;
-  ctx.font = textFont(weight, b.sz); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = color;
+  const lh = b.sz * 1.2, align = b.align ?? "center";
+  ctx.font = textFont(weight, b.sz); ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle"; ctx.fillStyle = color;
   b.rows.forEach((q, i) => fillT(q, cx, y + lh * (i + 0.5)));
-  ui.hudRects.push({ id, x: cx - b.w / 2, y, w: b.w, h: b.rows.length * lh, text, rows: b.rows.slice(), size: b.sz });
+  ui.hudRects.push({ id, x: cx - b.w * { center: 0.5, right: 1, left: 0 }[align], y, w: b.w, h: b.rows.length * lh, text, rows: b.rows.slice(), size: b.sz });
   return b.rows.length * lh;
 }

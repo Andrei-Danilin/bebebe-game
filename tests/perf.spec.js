@@ -8,7 +8,7 @@
 // Speed (SwiftShader on CI): the game logic of each level advances with step() (no waiting), and each level draws only two
 // frames — enough to build and upload everything a level creates.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step } = require("./helpers");
+const { answerGate, openGame, frames, step } = require("./helpers");
 
 test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, async ({ page }) => {
   const errors = await openGame(page);
@@ -276,14 +276,14 @@ test("SPEC-040 AC 3: no render3D while story, scene, Character pages and the gro
     "character items": () => { window.__bb.openShop("home", "items"); },
     "character wardrobe": () => { window.__bb.openShop("home", "wardrobe"); },
     "character upgrades": () => { window.__bb.openShop("home", "upgrades"); },
-    "grown-ups": () => { window.__bb.mode = "story"; window.__bb.grownUps.open(); }   // + the gate answered below: the page is what covers
+    "grown-ups": () => { window.__bb.mode = "story"; window.__bb.grownUps.open(); }   // + the gate answered below: the grown-ups screen is what covers
   };
   const out = {}, bad = [];
   for (const [name, go] of Object.entries(screens)) {
     await page.evaluate(go);
-    if (name === "grown-ups") await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+    if (name === "grown-ups") await answerGate(page);
     await settle(page);
-    if (name === "grown-ups" && !(await page.evaluate(() => !!document.getElementById("grownups")))) bad.push("grown-ups: the page did not open");
+    if (name === "grown-ups" && (await page.evaluate(() => window.__bb.mode)) !== "grownups") bad.push("grown-ups: the screen did not open");
     const r = await renderWindow(page);
     out[name] = { renders: r.renders, ticks: r.draws, sec: round1(r.sec) };
     if (r.renders > 0) bad.push(`${name}: ${r.renders} renders in ${r.draws} ticks`);

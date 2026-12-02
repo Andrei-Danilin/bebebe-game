@@ -25,10 +25,10 @@ test("the three tiers: high is today's picture, medium and low cut what D-4 allo
   assert.equal(tierOf("nope"), high, "an unknown name is high");
 });
 
-test("the start probe's milliseconds pick the tier: ≤ 10 ms high, ≤ 22 ms medium, else low", () => {
+test("the start probe's milliseconds pick the tier: ≤ 10 ms high, else medium — never low (SPEC-075 AC 12)", () => {
   const P = LOOK.QUALITY.probe;
-  assert.deepEqual([P.highMs, P.mediumMs], [10, 22]);
-  for (const [ms, tier] of [[0.5, "high"], [10, "high"], [10.1, "medium"], [22, "medium"], [22.1, "low"], [150, "low"]]) assert.equal(pickTier(ms), tier, `${ms} ms`);
+  assert.deepEqual([P.highMs, P.retryIdleS], [10, 1]);
+  for (const [ms, tier] of [[0.5, "high"], [10, "high"], [10.1, "medium"], [22, "medium"], [22.1, "medium"], [150, "medium"]]) assert.equal(pickTier(ms), tier, `${ms} ms`);
   assert.equal(lowerTier("high"), "medium"); assert.equal(lowerTier("medium"), "low"); assert.equal(lowerTier("low"), "low", "nothing below low");
 });
 

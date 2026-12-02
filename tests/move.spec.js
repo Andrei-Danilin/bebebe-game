@@ -6,7 +6,7 @@ const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + fail
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { openGame, storedSave, fnv, codeOf } = require("./helpers");
+const { answerGate, openGame, storedSave, fnv, codeOf, frames } = require("./helpers");
 const { makeServer, startServer } = require("../scripts/serve");
 const { buildSite } = require("../scripts/site");
 const { farewellInputs, pageHtml } = require("../scripts/farewell");
@@ -56,8 +56,7 @@ const ready = page => page.waitForFunction(() => window.__bbReady === true, null
 // answers the grown-ups' gate of an open question
 async function passGate(page) {
   await page.waitForSelector("#gate button[data-act=answer]");
-  const q = await page.evaluate(() => window.__bb.grownUps.gate);
-  await page.locator("#gate button[data-act=answer]", { hasText: new RegExp(`^${q.a * q.b}$`) }).click();
+  await answerGate(page);
 }
 const moveLabels = page => page.locator("#moveChoice button").allTextContents();
 
@@ -353,10 +352,11 @@ test("the farewell page shows the parents' code with a Copy button, in four lang
     await expect(page.locator("#copy"), "and goes back").toHaveText(inputs.texts.es.moveCopy, { timeout: 5000 });
     // the new site: the grown-ups page, "paste a code", import
     await bootFlags(device);
-    await openGame(device, { base: game.base, sim: true });
+    await openGame(device, { base: game.base });   // (rendered, not sim: SPEC-075 — the grown-ups screen is on the canvas, "Paste code" is its button)
     await device.evaluate(() => { window.__bb.grownUps.open(); });
     await passGate(device);
-    await device.locator('#grownups button[data-act="pasteCode"]').click();
+    await frames(device);
+    expect(await device.evaluate(() => window.__bb.tapButton("grownups:paste")), "the grown-ups screen's Paste code").toBe(true);
     await device.locator("#code-text").fill(code);
     await device.locator('#grownups button[data-act="importCode"]').click();
     await device.locator('#grownups button[data-act="importYes"]').click();

@@ -6,7 +6,7 @@
 // - Yes goes back in history past the guard (the installed app closes); the tests count the leaves with __bb.back.noLeave so nothing
 //   really leaves, and one test leaves for real. With nothing behind the game Yes closes the window; refused, the game steps off its guard.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames } = require("./helpers");
+const { openGame, frames, padPress, stubPads, systemBack } = require("./helpers");
 
 const dialog = page => page.evaluate(() => {
   const el = document.getElementById("leave");
@@ -14,12 +14,6 @@ const dialog = page => page.evaluate(() => {
 });
 const mode = page => page.evaluate(() => window.__bb.mode);
 const guard = page => page.evaluate(() => !!(history.state && history.state.bbGuard));
-// a real Back: history.back(), then wait for the popstate to be handled
-async function back(page) {
-  await page.evaluate(() => { window.__popped = false; window.addEventListener("popstate", () => setTimeout(() => { window.__popped = true; }, 0), { once: true }); history.back(); });
-  await page.waitForFunction(() => window.__popped === true);
-  await frames(page);
-}
 // the player's first key: puts the guard entry on (a Shift press does nothing in the game; any key but Escape — a user activation)
 const touch = page => page.keyboard.press("Shift");
 const press = (page, text) => page.locator("#leave button", { hasText: new RegExp(`^${text}$`) }).click();
@@ -31,16 +25,16 @@ test("a Back on the home screen asks 'Leave the game?'; No keeps home and the ne
   await touch(page);
   expect(await guard(page), "the guard entry is on top from the first key on").toBe(true);
   const len = await page.evaluate(() => history.length);
-  await back(page);
+  await systemBack(page);
   expect(await dialog(page)).toMatchObject({ text: "Leave the game?", buttons: ["Yes", "No"] });
   expect(await mode(page), "still home").toBe("home");
   expect((await dialog(page)).hl, "the highlight starts on No (the safe button)").toEqual([false, true]);
   await press(page, "No");
   expect(await dialog(page)).toBe(null);
   expect([await mode(page), await guard(page), await page.evaluate(() => history.length)], "No: home, the guard back on top, no entry added").toEqual(["home", true, len]);
-  await back(page);                                   // the next Back asks again
+  await systemBack(page);                                   // the next Back asks again
   expect(await dialog(page)).not.toBe(null);
-  await back(page);                                   // a Back with the dialog open is a No
+  await systemBack(page);                                   // a Back with the dialog open is a No
   expect([await dialog(page), await guard(page)]).toEqual([null, true]);
   expect(errors).toEqual([]);
 });
@@ -49,7 +43,7 @@ test("Yes leaves: the path is called once and the dialog closes (nothing really 
   const errors = await openGame(page);
   await page.evaluate(() => { window.__bb.back.noLeave = true; window.__bb.mode = "home"; });
   await touch(page);
-  await back(page);
+  await systemBack(page);
   await press(page, "Yes");
   expect(await page.evaluate(() => window.__bb.back.leaves)).toBe(1);
   expect(await dialog(page)).toBe(null);
@@ -63,7 +57,7 @@ test("Yes really goes back in history, past our guard entry", async ({ page }) =
   await page.waitForFunction(() => window.__bbReady === true);
   await page.evaluate(() => { window.__bb.mode = "home"; });
   await touch(page);
-  await back(page);
+  await systemBack(page);
   await Promise.all([page.waitForURL("about:blank"), press(page, "Yes")]);
   expect(page.url()).toBe("about:blank");
   expect(errors.filter(e => !/closed|destroyed|Execution context/.test(e))).toEqual([]);
@@ -95,24 +89,24 @@ test("a Back elsewhere does what Escape does there, one step per Back", async ({
   await touch(page);
   await frames(page);
   const len = await page.evaluate(() => history.length);
-  await back(page);
+  await systemBack(page);
   expect([await mode(page), await dialog(page), await guard(page), await page.evaluate(() => history.length)], "map → home, one step").toEqual(["home", null, true, len]);
   await page.evaluate(() => { const b = window.__bb; b.openMap(); b.chooseStop(1); });
   await frames(page);
   expect(await mode(page)).toBe("levelCard");
-  await back(page);
+  await systemBack(page);
   expect(await mode(page), "card → map").toBe("map");
-  await back(page);
+  await systemBack(page);
   expect(await mode(page), "map → home").toBe("home");
   expect(await dialog(page), "no dialog until the next Back on home").toBe(null);
   await page.evaluate(() => { window.__bb.startGame(1); });
   await frames(page);
-  await back(page);
+  await systemBack(page);
   expect(await mode(page), "play → pause").toBe("pause");
-  await back(page);
+  await systemBack(page);
   expect(await mode(page), "pause → play").toBe("play");
   await page.evaluate(() => { window.__bb.mode = "win"; });
-  await back(page);
+  await systemBack(page);
   expect(await mode(page), "win → map").toBe("map");
   expect(errors).toEqual([]);
 });
@@ -133,7 +127,7 @@ test("a reload keeps a single guard entry: one Back asks", async ({ page }) => {
   await page.waitForFunction(() => window.__bbReady === true);
   await page.evaluate(() => { window.__bb.mode = "home"; });
   expect(await guard(page)).toBe(true);
-  await back(page);
+  await systemBack(page);
   expect(await dialog(page), "one Back after a reload asks").not.toBe(null);
   expect(errors).toEqual([]);
 });
@@ -185,7 +179,7 @@ async function refusedClose(page, query, { oneEntry = false, reopen = false } = 
   const wait = await page.evaluate(() => window.__bb.CFG.BACK_CLOSE_WAIT * 1000);
   await page.evaluate(() => { window.__bb.mode = "home"; });
   await touch(page);
-  await back(page);
+  await systemBack(page);
   await quiet(page, true);
   const t0 = Date.now();
   expect(await yesNow(page), "window.close() called; the dialog is closed; the window gets BACK_CLOSE_WAIT to close, the guard waits on top").toEqual({ closed: 1, dialog: false, guard: true });
@@ -203,7 +197,7 @@ test("Yes in an installed app closes the window; if it stays open the game steps
   expect([await guard(page), await page.evaluate(() => history.length)], "the guard is back, in place of the old one").toEqual([true, len]);
   await touch(page);
   expect(await page.evaluate(() => history.length), "once").toBe(len);
-  await back(page);
+  await systemBack(page);
   expect(await dialog(page), "the next Back asks again").not.toBe(null);
   expect(errors).toEqual([]);
 });
@@ -219,7 +213,7 @@ test("a pagehide while the window closes keeps the guard; pageshow (back from th
   const wait = await page.evaluate(() => window.__bb.CFG.BACK_CLOSE_WAIT * 1000);
   await page.evaluate(() => { window.__bb.mode = "home"; });
   await touch(page);
-  await back(page);
+  await systemBack(page);
   await quiet(page, true);
   expect(await yesNow(page, true), "Yes, then at once a pagehide").toEqual({ closed: 1, dialog: false, guard: true });
   // proving that nothing happens: no flag tells "timer pending", so wait the close wait out (+ margin) and see the guard still there
@@ -227,7 +221,7 @@ test("a pagehide while the window closes keeps the guard; pageshow (back from th
   expect(await guard(page), "closing: the guard is left alone").toBe(true);
   await quiet(page, false);
   await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
-  await back(page);
+  await systemBack(page);
   await quiet(page, true);
   await press(page, "Yes");
   await steppedOff(page, wait);
@@ -261,7 +255,7 @@ test("a tap during the close wait cancels the step off the guard (the player is 
   const wait = await page.evaluate(() => window.__bb.CFG.BACK_CLOSE_WAIT * 1000);
   await page.evaluate(() => { window.__bb.mode = "home"; });
   await touch(page);
-  await back(page);
+  await systemBack(page);
   await quiet(page, true);
   expect(await yesNow(page), "Yes: window.close() called, the guard waits on top").toEqual({ closed: 1, dialog: false, guard: true });
   await page.evaluate(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" })); });   // not a tap: the wait goes on
@@ -269,7 +263,7 @@ test("a tap during the close wait cancels the step off the guard (the player is 
   await page.waitForTimeout(wait + 300);              // proving that nothing happens: the wait is over and the guard is still there (quiet: nothing draws meanwhile)
   expect([await guard(page), await dialog(page)], "no step off the guard").toEqual([true, null]);
   await quiet(page, false);
-  await back(page);
+  await systemBack(page);
   expect(await dialog(page), "the next Back asks again").not.toBe(null);
   expect(errors).toEqual([]);
 });
@@ -280,7 +274,7 @@ test("a system Back on the tutorial resume card is Later: the card closes, home 
   await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.progress.seen.tutorialPending = "game2"; b.askTutorialResume(); });
   expect(await page.evaluate(() => !!document.getElementById("tutorialResume")), "the card is open").toBe(true);
   await touch(page);                                  // the guard goes on at the first activation
-  await back(page);
+  await systemBack(page);
   expect(await page.evaluate(() => [!!document.getElementById("tutorialResume"), !!document.getElementById("leave"), window.__bb.mode, window.__bb.progress.seen.tutorialPending, window.__bb.tutorial]),
     "Back = Later: no card, no Leave dialog, still home, no tutorial").toEqual([false, false, "home", undefined, null]);
   expect(await guard(page), "the guard is back on top").toBe(true);
@@ -312,14 +306,8 @@ test("a held Escape opens the Leave dialog and leaves it open; pad B on home ask
   expect(await dialog(page), "still open after the repeats").not.toBe(null);
   await page.keyboard.press("Escape");
   expect(await dialog(page)).toBe(null);
-  await page.evaluate(() => {
-    const pad = on => ({ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: on && k === 1, value: 0 })) });
-    window.__pads = [pad(false)];                      // a pad's first poll fires no buttons
-    Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads });
-    window.__padB = () => { window.__pads = [pad(true)]; };
-  });
-  await frames(page);
-  await page.evaluate(() => window.__padB());
+  await stubPads(page);
+  await padPress(page, 1);
   await page.waitForFunction(() => !!document.getElementById("leave"), null, { timeout: 5000 });
   expect(await dialog(page)).toMatchObject({ text: "Leave the game?" });
   await page.evaluate(() => { window.__pads = []; delete navigator.getGamepads; });
@@ -344,7 +332,7 @@ test("Escape closes the top card: a grown-ups card (its ✕), and an Oops card o
   expect(await page.evaluate(() => window.__bb.grownUps.gate), "the parents' gate: Escape is its ✕").toBe(null);
   // the Leave dialog (its No has the way out), then an Oops card over it (no way out): Escape does not reach the card below
   await touch(page);
-  await back(page);
+  await systemBack(page);
   expect(await dialog(page)).not.toBe(null);
   await page.evaluate(() => window.__bb.reportError(new Error("review fix")));
   await page.waitForSelector("#oops");

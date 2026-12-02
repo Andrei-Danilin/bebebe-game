@@ -14,6 +14,7 @@ export const LOOK = {
   PAD_KISS: 2,               // кнопка геймпада для поцелуя: X (Xbox) / □ (PlayStation)
   PAD_KIT: 3,                // кнопка геймпада для спасалки 🩹: Y (Xbox) / △ (PlayStation) (SPEC-007)
   PAD_PREV_WORLD: 4,         // SPEC-017: на карте уровней — предыдущий мир: левый бампер (LB / L1)
+  PAD_SETTINGS: 8,           // SPEC-075: on the home screen — Settings: Back / Select / View (9 is Play, 2 Story, 3 Character, 4 Online)
   PAD_TIP: 5,                // SPEC-042: on a level card — what is new in this world (the ? button): RB / R1; with the "New here!" card open it closes it
   PAD_NEXT_WORLD: 5,         // SPEC-017: на карте уровней — следующий мир: правый бампер (RB / R1)
   // приложение для Android (SPEC-054)
@@ -106,15 +107,29 @@ export const LOOK = {
   // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, the glow ring of the highlighted button (width, colour, corner radius × button height);
   // the label is the `main` role (SPEC-074)
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
+  // SPEC-075 (the approved mock-up; the numbers are Claude's): the panel screens drawn on one card — Settings and the grown-ups screen (ui/panel.js, and the screens of SPEC-076 / 077 after them). UI px on a computer; `phone` — CSS px on a phone,
+  // what it lists replaces the computer's number. title / head / line — the sizes of the title row, a box's heading and the small lines (headK: the height of a line of them, in sizes); minDesk / minHintDesk — the least on a computer; pad / r / outline —
+  // a box's inner margin, corner and outline; gap — between the bands and between the boxes; iconTitle — the picture by the title; backW — the least width of the ◀ button; sp — between a picture and its text
+  PANEL: { title: 34, head: 22, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, iconTitle: 40, backW: 140, headK: 1.3, sp: 8,
+    phone: { title: 22, head: 16, line: 13, pad: 6, r: 14, outline: 2, gap: 8, iconTitle: 28, backW: 100 } },
+  // SPEC-075: the Settings screen (ui/settings.js) and the grown-ups screen's boxes (ui/grownups-screen.js), what is theirs alone. name — a row's name; icon / iconBig — a row's picture, the crown and the key; nameW — a row's name column (computer only);
+  // chipMax — the widest a chip gets; rowGap — the room between the Game box's rows (it grows up to three times that); tight — the least of it; spName — between a picture and a row's name; lineGap — the room above a small line; btnSp — above a box's button;
+  // nowK — where the "Now: …" line sits in its height. game / full / grown — the boxes' colours (white, the yellow paper, white); grownups — the three boxes of board 3
+  SETTINGS_LOOK: { name: 20, icon: 40, iconBig: 50, nameW: 100, chipMax: 136, rowGap: 10, tight: 2, spName: 6, lineGap: 4, btnSp: 6, nowK: 0.65,
+    game: { bg: "#ffffff", ink: "#15803d" }, full: { bg: "#fff4c2", ink: "#b45309" }, grown: { bg: "#ffffff", ink: "#1d4ed8" },
+    grownups: { device: { bg: "#ffffff", ink: "#1d4ed8" }, copies: { bg: "#ffffff", ink: "#15803d" }, erase: { bg: "#fff1f2", ink: "#b91c1c" } },
+    phone: { name: 15, icon: 28, iconBig: 32, chipMax: 140, rowGap: 4 } },
+  // SPEC-013 / SPEC-075: the ring of the keyboard and the gamepad round the button they stand on (ui/ring.js): colour, line width, corner (a share of the shorter side)
+  RING_LOOK: { color: "#facc15", w: 4, r: 0.4 },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
   // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
-  // высоты под рисунок, радиус); focus — кольцо кнопки, до которой дошли клавишей или геймпадом; toast — сколько секунд видна плашка («Ссылка скопирована»)
+  // высоты под рисунок, радиус); toast — сколько секунд видна плашка («Ссылка скопирована»)
   ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
-    cardMinH: 88, preview: 0.9, focus: "#facc15", focusW: 4, focusR: 0.4, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
+    cardMinH: 88, preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
     pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
@@ -179,15 +194,15 @@ export const LOOK = {
   // device of the tier; only what is outside the fence). SPEC-069: every tier uses the soft (PCF) shadow type — the type is part of every shader, so a step
   // down in play changes only the map size (a new target on the next frame), never a program. dprCap: a number, or { desktop, touch }. probe: at start the home scene is drawn
   // 'frames' times at the high tier (the first 'skip' compile the shaders), 'maxMs' at most, the median ms per frame (the GPU waited for)
-  // picks the tier: ≤ highMs high, ≤ mediumMs medium, else low (high 10 ms keeps a 60 fps phone's frame under the iPhone 8 row of D-17,
-  // p95 ≤ 25 ms; 22 ms is what a frame may cost on the weakest row, p95 ≤ 45 ms, after the cuts of the lower tiers). stepDown: in auto mode,
+  // picks the tier: ≤ highMs high, else medium — never low (SPEC-075 AC 12; low is a step-down in play or a hand choice). A medium answer is probed once more (SPEC-075 AC 13) after retryIdleS seconds of the home screen (the page load and the shader compiling are over) and the better of the two wins (high 10 ms keeps a 60 fps phone's frame under the iPhone 8 row of D-17,
+  // p95 ≤ 25 ms). stepDown: in auto mode,
   // in play, the p95 frame time of the last windowS seconds (≥ minFrames frames; a frame over ignoreMs is a hitch, not counted) over p95Ms
   // (D-17: the loosest row, the low-end Android's p95 ≤ 45 ms) for afterS seconds drops one tier; never up during a run.
   QUALITY: {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: 2048, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: 1024, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: 512,  grain: false, decor: 0.5 },
-    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, mediumMs: 22 },
+    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500 }
   },
   // SPEC-020: бумажный вид экранов с картинками: высота логотипа на главном экране (компьютер UI px / телефон CSS px); кусок страницы
@@ -333,7 +348,7 @@ export const LOOK = {
   // ширина «◀ назад» на компьютере, место под значок правила.
   // SPEC-020: цвета play / ok / storyBtn / shop / back / icon / nav / dice (и map.ring, PAPER.offBtn) — ещё и роли кнопок: по цвету
   // выбирается бумажная кнопка (PAPER_BTN у загрузчика картинок: зелёная, розовая, оранжевая, серая); новый цвет — рисунок кодом
-  MENU_LOOK: { card: "rgba(255,250,235,.96)", cardLine: 5, title: "#ffcf33", pill: "#ffffff", pillLine: 3, ink: "#3d2b1f",
+  MENU_LOOK: { card: "rgba(255,250,235,.96)", cardLine: 5, title: "#ffcf33", pill: "#ffffff", badge: "#f6f0e1", blue: "#3b82f6", pillLine: 3, ink: "#3d2b1f",
     locked: "#e5e7eb", lockedInk: "#64748b", lockedVeil: "rgba(226,232,240,.7)", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
@@ -341,7 +356,7 @@ export const LOOK = {
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
-    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 88 },
+    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82 },
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,

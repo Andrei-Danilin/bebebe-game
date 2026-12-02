@@ -2,10 +2,10 @@
 // - parentGate(onPass): the one gate of every adult-only action — a multiplication of two factors CFG.GATE_MIN…GATE_MAX written in
 //   words in the current language, CFG.GATE_ANSWERS answer buttons, a new question after a wrong answer (no long press, no tap
 //   count). While the grown-ups page is open its actions pass at once (the page itself was gated).
-// - The "For grown-ups" page (reached from How to play): the version, the parents' code (copy: clipboard + selectable text; paste:
-//   a text field, then importConfirm), reset progress (SPEC-033: moved here from the Progress page, with undo right next to it), restore an
-//   older copy, the error log with Copy, erase all data, the noSave note; SPEC-040: the picture quality (the tier in use, and Auto / High /
-//   Medium / Low to choose one — saved on this device).
+// - SPEC-075: the "For grown-ups" screen is a canvas mode (ui/grownups-screen.js, reached from Settings through the gate; the gate is asked once, its actions pass at once). What needs a selectable text
+//   area or a question stays DOM, a card over the canvas (id "grownups", paper buttons): the parents' code (copy: clipboard + selectable text; paste: a text field, then importConfirm), reset progress
+//   (SPEC-033: the question, with undo offered next to it afterwards), the list of older copies, the error log with Copy, the erase question, and the Full game section (SPEC-045). Their Back closes the card:
+//   the screen is under it.
 // - The save notes (saveRecovered, freshStart, noSave): shown once each, in the menus, as a small note that goes away by itself.
 // DOM (class bb-card like the other cards: keys and pad reach it, not the game). Client module.
 
@@ -13,15 +13,13 @@ import { CFG, WORLDS } from "../../core/config.js";
 import { vrand } from "../../core/util.js";
 import { L, lang } from "../../i18n.js";
 import { worldArt } from "../art.js";
-import { entitlementInfo } from "../entitlement.js";
-import { toggleMusic, toggleSound } from "../flow.js";
-import { qualityInfo, setQualityMode } from "../adaptive.js";
-import { buildVersion, errorLog, hideCard } from "../errors.js";
+import { fullOwned } from "../entitlement.js";
+import { setMode } from "../flow.js";
+import { errorLog, hideCard } from "../errors.js";
 import { armReset, confirmReset, progressReplaced, resetConfirmReady } from "../reset.js";
-import { eraseAll, importSave, listCopies, readCode, restoreCopy, saveCode, saveInfo, takeNote } from "../save.js";
+import { eraseAll, importSave, listCopies, readCode, restoreCopy, saveCode, takeNote } from "../save.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
-import { net, setNetdebug } from "../online/net.js";
-import { ui } from "../state.js";
+import { mode, ringReset, ui } from "../state.js";
 
 // ---------- the gate ----------
 let gate = null;                             // the open question { a, b, answers, wait } (or null)
@@ -35,23 +33,22 @@ function newQuestion() {
   for (let i = answers.length - 1; i > 0; i--) { const j = Math.floor(vrand() * (i + 1)); [answers[i], answers[j]] = [answers[j], answers[i]]; }
   return { a, b, answers };
 }
-// the page is open → an adult action on it passes at once; else the question card
+// the grown-ups screen is open → an adult action on it passes at once (the screen itself was gated); else the question card
 export function parentGate(onPass) {
-  if (document.getElementById("grownups")) { onPass(); return; }
+  if (mode === "grownups") { onPass(); return; }
   askGate(onPass, false);
 }
 // Review fix: guessing does not pass — after a wrong answer the new question ignores taps for CFG.GATE_WRONG_WAIT s (its answer
 // buttons are disabled), and the highlight (Enter / pad A) starts on ✕, so mashing a key or a pad button only closes the gate.
-// onCancel — ✕ (e.g. back to the page that asked)
-function askGate(onPass, wrong, onCancel = null) {
+function askGate(onPass, wrong) {
   if (gate) clearTimeout(gate.wait);
   gate = newQuestion();
   const el = card("gate", [wrong ? L().gateWrong : null, L().parentsGate(word(gate.a), word(gate.b))]);
   const row = el.querySelector(".row"), answers = [];
   for (const v of gate.answers) answers.push(button(row, String(v), () => {
-    if (v === gate.a * gate.b) { closeGate(); onPass(); } else askGate(onPass, true, onCancel);
+    if (v === gate.a * gate.b) { closeGate(); onPass(); } else askGate(onPass, true);
   }, "answer"));
-  const x = button(row, "✕", () => { closeGate(); if (onCancel) onCancel(); }, "close");
+  const x = button(row, "✕", closeGate, "close");
   if (wrong) {
     for (const b of answers) b.disabled = true;
     gate.wait = setTimeout(() => { for (const b of answers) b.disabled = false; }, CFG.GATE_WRONG_WAIT * 1000);
@@ -84,45 +81,13 @@ function button(parent, label, act, act2) {
 }
 function focusFirst(el) { const b = el.querySelector("button:not(:disabled)"); if (b) { b.classList.add("hl"); b.focus({ preventScroll: true }); } }
 
-// ---------- the grown-ups page ----------
-// opened from How to play, behind the gate
-export function openGrownUps() { parentGate(showPage); }
-function showPage(note = null) {
-  const el = card("grownups", [L().forGrownUps], true), box = el.firstChild, row = el.querySelector(".row");
-  /** @type {HTMLElement} */ (box.firstChild).className = "title";
-  const line = (t, cls) => { const d = document.createElement("div"); d.textContent = t; if (cls) d.className = cls; box.insertBefore(d, row); return d; };
-  line(`${L().version}: ${buildVersion()}`, "small");
-  line(qualityText(), "small").dataset.note = "quality";   // SPEC-040 AC 7: the tier in use
-  if (saveInfo.noSave) line(L().noSave, "note");
-  if (note) line(note, "note");
-  const act = (label, name, fn) => button(row, label, () => parentGate(fn), name);
-  act(L().copyCode, "copyCode", copyCode);
-  act(L().pasteCode, "pasteCode", pasteCode);
-  act(L().reset, "resetProgress", askReset);   // SPEC-033 AC 10: the same safe flow as before — arm, confirm elsewhere after a delay, undo
-  if (saveInfo.copies.reset) act(L().undoReset, "undoReset", () => restoreAndShow("reset"));
-  // SPEC-047 AC 9: the Music and Sounds switches (the home screen has them too); the page is drawn again with the new words
-  button(row, ui.music ? L().musicOn : L().musicOff, () => { toggleMusic(); showPage(note); }, "music");
-  button(row, ui.sfx ? L().soundsOn : L().soundsOff, () => { toggleSound(); showPage(note); }, "sounds");
-  // SPEC-062 AC 1: the network panel of an online level — a switch for grown-ups and for us; off by default, not saved (a new page load starts it off, unless ?netdebug=1)
-  button(row, net.netdebug ? L().netOn : L().netOff, () => { setNetdebug(!net.netdebug); showPage(note); }, "netdebug");
-  act(L().quality, "quality", showQuality);
-  act(L().fullGame, "fullGame", showFullGame);   // SPEC-045 AC 5: what the Full game opens (the purchase itself comes with the app packaging spec)
-  act(L().restoreCopy, "restoreCopy", showCopies);
-  act(L().errorLog, "errorLog", showLog);
-  // review fix: erasing everything always asks the gate again (also with the page open)
-  button(row, L().eraseAll, () => { closePage(); askGate(confirmErase, false, () => showPage()); }, "eraseAll");
-  button(row, L().ok, closePage, "close");
-  focusFirst(el);
-}
-function closePage() { cancelReset(); hideCard("grownups"); }
-// SPEC-040 AC 7: "Picture quality: Auto (now Medium)"; the sub-view: Auto / High / Medium / Low (the one in force marked), the choice applied and saved at once
-const tierName = t => L()["quality" + t[0].toUpperCase() + t.slice(1)];
-function qualityText() { const q = qualityInfo(); return L().qualityLine(tierName(q.mode), q.mode === "auto" ? tierName(q.tier) : ""); }
-function showQuality() {
-  const q = qualityInfo();
-  subView([qualityText()], [...["auto", "high", "medium", "low"].map(m => [(q.mode === m ? "✓ " : "") + tierName(m), "quality" + m[0].toUpperCase() + m.slice(1), () => { setQualityMode(m); showQuality(); }]), [L().ok, "back", () => showPage()]]);
-}
-// a sub-view of the page: its lines, a text area (optional) and buttons [[label, name, act]]
+// ---------- the grown-ups screen's way in and out ----------
+// from Settings, behind the gate: the canvas screen (ui/grownups-screen.js)
+export function openGrownUps() { parentGate(() => { ringReset(ui.grown); setMode("grownups"); }); }
+// a sub-view's Back (and the end of what it did): the card goes, the screen is under it
+const closeSub = () => hideCard("grownups");
+// a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back, importNo, resetNo or eraseNo is the card's way out (Escape, pad B, the system Back: errors.js cardCancel)
+const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];
 function subView(lines, buttons, text = null) {
   const el = card("grownups", [L().forGrownUps, ...lines], true), box = el.firstChild, row = el.querySelector(".row");
   /** @type {HTMLElement} */ (box.firstChild).className = "title";
@@ -131,44 +96,44 @@ function subView(lines, buttons, text = null) {
     area = document.createElement("textarea");
     area.id = "code-text"; area.rows = 4; area.value = text; area.spellcheck = false;
     area.addEventListener("pointerdown", e => e.stopPropagation());
-    area.addEventListener("keydown", e => e.stopPropagation());   // typing: the arrows, Enter and Space stay in the field (not the card's keys)
+    area.addEventListener("keydown", e => { if (e.code !== "Escape") e.stopPropagation(); });   // typing: the arrows, Enter and Space stay in the field (not the card's keys); Escape is the card's way out (SPEC-075)
     box.insertBefore(area, row);
   }
-  for (const [label, name, fn] of buttons) button(row, label, fn, name);
+  for (const [label, name, fn] of buttons) { const b = button(row, label, fn, name); if (WAYS_OUT.includes(name)) b.dataset.back = "1"; }
   focusFirst(el);
   return { el, area };
 }
 // copy: the code into the clipboard (codeCopied) and always as selected text to copy by hand (the fallback)
-function copyCode() {
-  const code = saveCode(), v = subView([], [[L().ok, "back", () => showPage()]], code);
+export function copyCode() {
+  const code = saveCode(), v = subView([], [[L().ok, "back", closeSub]], code);
   v.area.readOnly = true; v.area.select();
   const done = () => { if (v.el.isConnected) { const m = document.createElement("div"); m.className = "note"; m.dataset.note = "codeCopied"; m.textContent = L().codeCopied; v.el.firstChild.insertBefore(m, v.area); } };
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => { /* the selected text is the fallback */ }); } catch (e) { /* no clipboard */ }
 }
 // paste: a text field (navigator.clipboard.readText would prompt on iOS), then the code is checked and confirmed
-function pasteCode(msg = null) {
-  const v = subView(msg ? [msg] : [], [[L().ok, "importCode", () => checkCode(v.area.value)], ["✕", "back", () => showPage()]], "");
+export function pasteCode(msg = null) {
+  const v = subView(msg ? [msg] : [], [[L().ok, "importCode", () => checkCode(v.area.value)], ["✕", "back", closeSub]], "");
   v.area.focus();
 }
 function checkCode(text) {
   const r = readCode(text);
   if (!r.ok) { pasteCode(L()[r.error]); return; }
-  subView([L().importConfirm], [[L().ok, "importYes", () => { if (importSave(r.save)) { progressReplaced(); showPage(); } else pasteCode(L().codeBad); }], [L().resetCancel, "importNo", () => showPage()]]);
+  subView([L().importConfirm], [[L().ok, "importYes", () => { if (importSave(r.save)) { progressReplaced(); closeSub(); } else pasteCode(L().codeBad); }], [L().resetCancel, "importNo", closeSub]]);
 }
 const when = at => { try { return new Date(at).toLocaleString(lang === "pt" ? "pt-BR" : lang === "es" ? "es-AR" : lang); } catch (e) { return String(at); } };
 // the stored copies (newest kinds first) → a button each: the date, the stars and the coins it holds
-async function showCopies() {
+export async function showCopies() {
   const list = await listCopies();
-  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, "copy:" + q.name, () => restoreAndShow(q.name)])).concat([["✕", "back", () => showPage()]]));
+  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, "copy:" + q.name, () => restoreAndClose(q.name)])).concat([["✕", "back", closeSub]]));
   v.el.dataset.copies = list.map(q => q.name).join(",");
 }
-async function restoreAndShow(name) {
+export async function restoreAndClose(name) {
   if (await restoreCopy(name)) progressReplaced();
-  showPage();
+  closeSub();
 }
-function showLog() {
+export function showLog() {
   const text = errorLog().map(e => `${e.message}${e.count > 1 ? " ×" + e.count : ""} · ${e.mode} · ${e.level} · ${e.version}${e.stack ? "\n" + e.stack : ""}`).join("\n\n");
-  const v = subView([L().errorLog], [[L().copy, "copyLog", () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }], [L().ok, "back", () => showPage()]], text);
+  const v = subView([L().errorLog], [[L().copy, "copyLog", () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }], [L().ok, "back", closeSub]], text);
   v.area.readOnly = true;
 }
 // ---------- SPEC-045: the Full game ----------
@@ -192,10 +157,10 @@ export function openFullCard() {
 }
 // the grown-ups' section (behind the gate): what it opens, the terms, and the two store buttons — disabled until the store spec ("Available in the app soon")
 function showFullGame() {
-  const info = entitlementInfo(), owned = info.value === "full" && info.source !== "beta";
+  const owned = fullOwned();
   const lines = [L().fullGame, L().fullGameOpens.map(t => "✔ " + t).join("   "), L().fullGameTerms, L().fullGameFriends];   // (the three things on one line: the phone page must not scroll)
   if (owned) lines.push(L().fullGameOwned);
-  const v = subView(lines, [[L().getFull, "getFull", () => { /* the store comes later */ }], [L().restorePurchase, "restorePurchase", () => { /* the store comes later */ }], [L().ok, "back", () => showPage()]]);
+  const v = subView(lines, [[L().getFull, "getFull", () => { /* the store comes later */ }], [L().restorePurchase, "restorePurchase", () => { /* the store comes later */ }], [L().ok, "back", closeSub]]);
   for (const name of ["getFull", "restorePurchase"]) {
     const b = /** @type {HTMLButtonElement} */ (v.el.querySelector(`[data-act=${name}]`));
     b.disabled = true;   // (index.html: .bb-card.tight button:disabled)
@@ -213,12 +178,11 @@ function showFullGame() {
 // the first tap arms the reset (progress.js: armReset) and shows the question on its own view — the confirm is at another place and
 // ignores taps for CFG.RESET_CONFIRM_DELAY s (faded until it listens: a double tap never resets); "No, keep it" disarms
 function cancelReset() { if (ui.resetArmed) armReset(); }
-function askReset() {
+export function askReset() {
   cancelReset();
   armReset();
-  const v = subView([L().resetAsk], [[L().resetConfirm, "resetYes", doReset], [L().resetCancel, "resetNo", () => { cancelReset(); showPage(); }]]);
+  const v = subView([L().resetAsk], [[L().resetConfirm, "resetYes", doReset], [L().resetCancel, "resetNo", () => { cancelReset(); closeSub(); }]]);
   const yes = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetYes]")), no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetNo]"));
-  no.dataset.back = "1";                       // a system Back presses "No, keep it" (back.js)
   yes.style.opacity = "0.5";
   setTimeout(() => { yes.style.opacity = ""; }, CFG.RESET_CONFIRM_DELAY * 1000);   // a detached card just ignores it
   v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));   // the highlight (Enter / pad A) starts on "No, keep it"
@@ -228,14 +192,15 @@ function askReset() {
 function doReset() {
   if (!ui.resetArmed) { askReset(); return; }   // a screen change disarmed it under the view: ask again, the delay starts over
   if (!resetConfirmReady()) return;
-  Promise.resolve(confirmReset()).then(() => showPage(), () => showPage());
+  Promise.resolve(confirmReset()).then(closeSub, closeSub);
 }
+// erasing everything always asks the gate again (also on the grown-ups screen); ✕ on the gate goes back to the screen
+export const askErase = () => askGate(confirmErase, false);
 // the highlight (Enter / pad A) starts on "No, keep it"
 function confirmErase() {
-  const v = subView([L().eraseAll + "?"], [[L().resetConfirm, "eraseYes", () => { eraseAll().then(() => location.reload()); }], [L().resetCancel, "eraseNo", () => showPage()]]);
+  const v = subView([L().eraseAll + "?"], [[L().resetConfirm, "eraseYes", () => { eraseAll().then(() => location.reload()); }], [L().resetCancel, "eraseNo", closeSub]]);
   const no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=eraseNo]"));
   v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));
-  no.dataset.back = "1";                       // a system Back = No (back.js)
   no.focus({ preventScroll: true });
 }
 

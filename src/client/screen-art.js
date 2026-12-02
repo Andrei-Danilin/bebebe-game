@@ -6,7 +6,7 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, RULE_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
 import { cardLevel, chapterOpen, lastReward, scenePages, storyCh, tipDue } from "./flow.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
@@ -33,6 +33,8 @@ function nextStepArt() {
   for (let i = tutorial.i + 1; i < tutorial.steps.length; i++) { const a = stepArt(tutorial.steps[i]); if (a) return [a]; }
   return [];
 }
+// the screens that draw from one fixed list: SPEC-052 online (every view — entry, lobby tabs, cards — uses the same eight pictures); SPEC-075 settings (the crown and the key)
+const FIXED_ART = { online: ONLINE_ART, settings: SETTINGS_ART, grownups: GROWNUPS_ART };
 // → { sig, now, next }: the screen (a string that changes when the screen does: the mode, the page, the card), the pictures it shows and the ones the
 // next screen shows
 export function screenArt() {
@@ -47,7 +49,7 @@ export function screenArt() {
     return { sig: `levelCard:${G.world}:${cardLevel}`, now: cardArt(G.world), next: [...levelArt(G.world), ...(cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (mode === "play") return { sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] };
-  if (mode === "online") return { sig: "online", now: ONLINE_ART, next: [] };   // SPEC-052: every online view (entry, lobby tabs, cards) draws from the same eight pictures
+  if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
   if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world)] };   // the next level's card
   if (mode === "home") return { sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] };   // the first launch's comic comes next
   return { sig: mode, now: [], next: [] };

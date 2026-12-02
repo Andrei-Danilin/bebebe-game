@@ -2,7 +2,7 @@
 
 All notable changes to BeBeBe Atrapar are written down here, in plain words. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
-The version is `package.json` `version` (shown on the "For grown-ups" page); how a release is made and rolled back:
+The version is `package.json` `version` (shown on the Settings screen and the grown-ups screen); how a release is made and rolled back:
 [docs/release.md](docs/release.md). Every spec adds its line under **Unreleased** when it closes.
 
 ## [Unreleased]
@@ -22,6 +22,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Added
 
+- Settings on the home screen: picture quality, music, sounds, language; the full game and the grown-ups' tools in one place, drawn like the rest of the game; the game tells you when it simplifies the picture (SPEC-075).
 - The Android app: the game in a real app that opens offline, fills the phone in landscape, answers the Back button, keeps the saved game across updates and in the family's Google backup, with its own icon and splash, and signed builds in CI (SPEC-054).
 - Automatic security checks: every push looks for leaked secrets and known vulnerabilities in the libraries, and every Monday a deeper scan (libraries, code patterns, the whole history, versions that are falling behind) opens a GitHub issue for anything it finds; a monthly update pass and a quarterly review of the whole code are written down (SPEC-053).
 - The game page now carries a content security policy: it can load only its own files and talk only to its own online servers (SPEC-053).

@@ -10,11 +10,18 @@ const { openGame, frames } = require("./helpers");
  */
 function screensOf(b) {
   const won = () => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
-  const openAll = () => { b.setProgress(null); for (const w of b.MAIN_WORLDS) Object.assign(b.progress.worlds[w], { unlocked: 20, won: won() }); };
-  const fresh = () => { b.setProgress(null); };
+  const openAll = () => { fresh(); for (const w of b.MAIN_WORLDS) Object.assign(b.progress.worlds[w], { unlocked: 20, won: won() }); };
+  // (SPEC-075: a screen that owns the Full game turns enforcing on, one that picks a picture quality leaves it: the next one starts as the web beta, owning nothing, at the pinned tier — the order of the list never matters)
+  const fresh = () => {
+    b.setProgress(null); b.CFG.MONETIZATION.enforce = false;
+    delete window.__bbProbeMs;
+    if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
+  };
   const win = (world, n, lose) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); if (lose) { b.giveReward(false); b.mode = "lose"; } else { b.big.hp = 0; b.giveReward(true); b.mode = "win"; } };
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
+  // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
+  const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -36,6 +43,12 @@ function screensOf(b) {
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    ["settings (auto, high)", () => { fresh(); b.resetMenus(); quality(3); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["settings (full game owned)", () => { fresh(); b.resetMenus(); quality(3); b.CFG.MONETIZATION.enforce = true; b.entitlement.set("full", "test"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["grown-ups (undo offered)", () => { fresh(); b.resetMenus(); b.mode = "grownups"; }, { mode: "grownups", id: "grownups:undo" }],   // (installScreens made a real reset copy: the Undo of a reset that has been done)
+    ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
     ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
@@ -45,7 +58,12 @@ function screensOf(b) {
   return SCREENS;
 }
 // puts the list into the page as window.__auditScreens(b) (the page may need `bypassCSP`: Playwright's config has it; scripts/shots.js sets it)
-const installScreens = page => page.evaluate(src => { window.__auditScreens = new Function("return " + src)(); }, screensOf.toString());
+// ... and makes a real reset copy first (the grown-ups screen offers its Undo while it exists): the reset keeps the save as a copy, written a moment later
+async function installScreens(page) {
+  await page.evaluate(src => { window.__auditScreens = new Function("return " + src)(); }, screensOf.toString());
+  await page.evaluate(() => window.__bb.resetProgress());
+  await page.waitForFunction(() => window.__bb.save.info.copies.reset);
+}
 
 const friends = [human(1, 1, { hair: 1, hat: 1, jacket: 1, pants: 1 }), human(2, 2, { hair: 2, hat: 2, jacket: 2, pants: 2 }), human(3, 3, { hair: 3, hat: 3, jacket: 3, pants: 3 })];
 const longNames = (page, lang) => page.evaluate(l => { const I = window.__bb.I18N[l], all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); }, lang);

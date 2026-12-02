@@ -3,8 +3,8 @@
 // Each case says the mode it must be in and a button it must have (so an audit that drew nothing, or the wrong screen, fails). For every button on the screen it checks: the label (and icon) is inside the button
 // with at least padX × 0.9 on each side, measured from the PAPER YOU SEE (b.vis; a plain button: its rectangle), and is not cut with "…" and is on one line; the button is inside the content box of the card that
 // holds it (a play-HUD icon: the screen); no two buttons overlap; the label is at or above the readable floor; every button of a role has the same size (on a screen, and on every screen of the size);
-// no screen had to shrink its roles (b.layoutShrunk). A failure is a row of a table: size | screen | language | button | what. NOT HERE: the grown-ups page and the network panel's Copy are DOM, not canvas
-// (their own specs: grownups.spec.js, netpanel in online.spec.js). AC 1 (the hero of a slot is centred at every pixel ratio) is the last test.
+// no screen had to shrink its roles (b.layoutShrunk). A failure is a row of a table: size | screen | language | button | what. NOT HERE: the DOM cards over the grown-ups screen (the code, the copies, the log, the questions) and the network panel's Copy are DOM, not canvas
+// (their own specs: grownups.spec.js, netpanel in online.spec.js; the grown-ups screen itself is canvas and in the list: "grown-ups", "grown-ups (reset armed: undo offered)"). AC 1 (the hero of a slot is centred at every pixel ratio) is the last test.
 // Speed: one rendered page per size; every case of a size is drawn synchronously inside one evaluate (__bb.drawNow). CI runs it with PW_FONT=ci like everything else (locally: PW_FONT=ci too).
 const base = require("./pw");   // @playwright/test + failure screenshots
 const { expect } = base;

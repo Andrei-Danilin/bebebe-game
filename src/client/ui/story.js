@@ -12,7 +12,6 @@ import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { openPictures, openPractice } from "../tutorial.js";
 import { sheetArt } from "../tutorial-data.js";
-import { openGrownUps } from "./grownups.js";
 import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
@@ -116,7 +115,7 @@ export function drawStory() {
 }
 // ---------- SPEC-032 AC 7–8: «Как играть» — слева правила со значками-картинками (~1.6 × кегля; эмодзи — только запасной вид), справа
 // лист обучения A (tutorial_a, все четыре клетки) в бумажной рамке, как картинки «Истории»; под правилами — управление (телефон —
-// только про палец). Нижний ряд: «Для взрослых» слева (SPEC-025 AC 6), справа «Картинки» (страницы A1…C4) и «Тренировка» (только игры).
+// только про палец). Нижний ряд: справа «Картинки» (страницы A1…C4) и «Тренировка» (только игры).
 // SPEC-074: the bottom row of a scene — «Пропустить» (or «◀ Назад» of the pictures viewer) at the left, «Дальше» at the right, each as wide as its words need (the row between them is free room: only the page dots live there);
 // noBack: the last page has no «Пропустить» (SPEC-029: the tutorial's has on every page); grow: a margin for the card's longer word on wider fonts (SPEC-033)
 function sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, noBack, grow) {
@@ -128,12 +127,10 @@ function sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, noBack, grow) 
 // Всё влезает: кегль правил и управления мельчает вместе (не мельче подсказок), строка правила — до трёх рядов
 function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHint) {
   const M = LOOK.MENU_LOOK, S = M.story, R = S.rules, k = px(1), by = Y1 - B, lines = L().rules(CFG.DOWN_TIME);
-  // нижний ряд: справа «Тренировка», левее «Картинки» (бумажные кнопки со значком, как на главном), слева «Для взрослых»
-  const gt = L().forGrownUps;
+  // нижний ряд: справа «Тренировка», левее «Картинки» (бумажные кнопки со значком, как на главном); SPEC-075: «Для взрослых» ушла — вход один, в Настройках
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2 }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { role: "normal", h: B, oneRow: true }).rows[0];
-  fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, "normal").id = "story:grownups";
+  const [, ...home] = layoutRow(X0, X1 - X0, [{ rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { role: "normal", h: B, oneRow: true }).rows[0];
   acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, "normal"));
   // управление: на компьютере — под правилами (слева), на телефоне — под картинкой (справа: слева правилам нужна вся высота)
   const mh = by - g - top;

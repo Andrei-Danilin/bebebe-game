@@ -43,7 +43,7 @@
         "initInput > canvas.addEventListener(\"pointerup\")": 19,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 88,
-        "onPadButton": 103,
+        "onPadButton": 102,
         "pollPads > list.forEach": 22
       },
       "src/client/main.js": {
@@ -141,7 +141,7 @@
         "drawMood": 19
       },
       "src/client/ui/home.js": {
-        "drawHome": 30
+        "drawHome": 29
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
@@ -171,8 +171,8 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
-        "drawOverlay": 24,
-        "drawOverlayPhone": 18
+        "drawOverlay": 20,
+        "drawOverlayPhone": 14
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
@@ -539,8 +539,7 @@
       },
       "src/client/input.js": {
         "initInput": 83,
-        "onKey": 61,
-        "onPadButton": 69
+        "onPadButton": 67
       },
       "src/client/three/characters.js": {
         "addHair": 71,
@@ -571,9 +570,6 @@
       },
       "src/client/ui/phone.js": {
         "drawHUDPhone": 82
-      },
-      "src/client/ui/story.js": {
-        "drawRulesPage": 61
       },
       "src/core/big.js": {
         "updateBig": 89
@@ -788,8 +784,7 @@
         "checkCompat": 1
       },
       "src/client/quality.js": {
-        "dprCap": 1,
-        "pickTier": 1
+        "dprCap": 1
       },
       "src/client/save.js": {
         "settingsOf": 1,
@@ -851,7 +846,7 @@
         "when": 1
       },
       "src/client/ui/home.js": {
-        "drawHome": 4
+        "drawHome": 3
       },
       "src/client/ui/hud.js": {
         "chipFill": 1,
@@ -988,10 +983,6 @@
         "test(\"an offline launch after a half-installed update starts the old version\") > withQuietServer > ov.fn": 2,
         "test(\"precache lists every module\") > walk > fs.readdirSync().flatMap": 1
       },
-      "tests/quality.spec.js": {
-        "test(\"auto after a lower tier probes at the high tier\") > page.evaluate #3": 1,
-        "test(\"the start probe really measures: auto picks the tier of its own milliseconds\") > page.evaluate": 1
-      },
       "tests/tricks.spec.js": {
         "test(\"the Field's sprays are animated groups, shown while a sprinkler drips or sprays, and never batched\")": 1
       },
@@ -1025,7 +1016,7 @@
         "initInput > canvas.addEventListener(\"pointerup\")": 28,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 106,
-        "onPadButton": 143,
+        "onPadButton": 142,
         "pollPads > list.forEach": 17
       },
       "src/client/main.js": {
@@ -1123,7 +1114,7 @@
         "drawSticks": 18
       },
       "src/client/ui/home.js": {
-        "drawHome": 40
+        "drawHome": 38
       },
       "src/client/ui/hud.js": {
         "drawHUD": 50,
@@ -1151,8 +1142,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
-        "drawOverlay": 36,
-        "drawOverlayPhone": 19
+        "drawOverlay": 32
       },
       "src/client/ui/stop.js": {
         "paintCell": 16,
@@ -1854,9 +1844,9 @@
   ],
   "duplication": {
     "online/src": 0,
-    "scripts": 0.21,
-    "src": 0.69,
-    "tests": 4.54
+    "scripts": 0.18,
+    "src": 0.65,
+    "tests": 4.43
   },
   "version": 1
 }

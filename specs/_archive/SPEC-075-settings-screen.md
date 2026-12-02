@@ -1,6 +1,6 @@
 # SPEC-075 — A Settings screen on the home screen, drawn like the game; picture quality in plain sight and never silently low
 
-Status: ready
+Status: done (merged by "Merge SPEC-075", see git log)
 Blocked: after SPEC-054 (it wires the system Back of the grown-ups page, BACKLOG 2.5 — this spec moves that page) and SPEC-074 (button roles and sizes, which the new screens use)
 Complexity: L
 Branch: SPEC-075-settings-screen

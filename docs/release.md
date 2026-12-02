@@ -10,7 +10,7 @@ of those deploys a version number, a changelog entry and a git tag.
   `1.0.0-dev` or `1.1.0-dev`.
 - `npm run precache` copies it into the `<meta name="game-version">` of `index.html` (SPEC-039: no module holds it) and derives the service worker's `SW_VERSION`
   (`bebebe-<version>-b<SW_BUILD>`, CLAUDE.md hard rule 8). Nobody edits either by hand.
-- The "For grown-ups" page and the error log show `<version>+<SRC_HASH>`. The hash names the exact module set, because a
+- The Settings screen, the grown-ups screen and the error log show `<version>+<SRC_HASH>`. The hash names the exact module set, because a
   `-dev` version covers many deploys.
 - `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/)): every spec adds a line under **Unreleased**
   when it closes (the run templates say so).
@@ -42,7 +42,7 @@ version meta) and `sw.js`; the modules, sprites and sounds are fetched again onl
 
 - `curl -s https://atrapar.bebebegames.com/version.txt` prints the sha of the deployed commit (the `build`
   job stamps it, and the `deploy-site` job checks it). The old address `https://play.bebebe-atrapar.workers.dev/version.txt` says the same sha (the farewell build; `deploy-farewell`).
-- `git describe --tags <sha>` gives the nearest release tag. On a device, the "For grown-ups" page shows the version.
+- `git describe --tags <sha>` gives the nearest release tag. On a device, the Settings screen and the grown-ups screen show the version.
 - `gh run list --workflow release.yml --limit 5` lists the recent deploys and their commits.
 
 Since SPEC-066 the game keeps what a rollback would otherwise cut — the unknown keys of `names` and `outfits`, the levels past the last one of the build, an unknown last world — and drops values nested deeper than `CFG.SAVE_HELD_DEPTH`; a rollback to `v1.0.0` (before SPEC-066) still cuts the first three.

@@ -61,8 +61,8 @@ test.describe("the tiers on a screen with twice the pixels", () => {
   });
 });
 
-// auto, the probe's answer given (the tests give it: the tier does not depend on the machine): 5 ms → high, 15 → medium, 60 → low; the tier's MSAA is in the renderer
-for (const [ms, tier] of [[5, "high"], [15, "medium"], [60, "low"]]) {
+// auto, the probe's answer given (the tests give it: the tier does not depend on the machine): 5 ms → high, 15 → medium, 40 → medium and never low (SPEC-075 AC 12); the tier's MSAA is in the renderer
+for (const [ms, tier] of [[5, "high"], [15, "medium"], [40, "medium"]]) {
   test(`the start probe's ${ms} ms picks the ${tier} tier and the renderer follows`, async ({ page }) => {
     await page.addInitScript(([ms]) => { window.__bbQuality = "auto"; window.__bbProbeMs = ms; }, [ms]);
     const errors = await openGame(page, { quality: null });
@@ -72,15 +72,110 @@ for (const [ms, tier] of [[5, "high"], [15, "medium"], [60, "low"]]) {
     // the first level build (Play, or the warm-up behind the card) makes them
     await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
     await frames(page);
-    expect(await look(page)).toMatchObject({ msaa: tier !== "low", shadowSize: SHADOW[tier], canvases: 1, lost: false });
+    expect(await look(page)).toMatchObject({ msaa: true, shadowSize: SHADOW[tier], canvases: 1, lost: false });
     expect(await page.evaluate(() => window.__bb.quality.pending)).toBe(false);
     expect(errors).toEqual([]);
   });
 }
 
+// SPEC-075 AC 13: a medium start is probed once more after the first idle second on the home screen and the better of the two wins; the fakes: __bbProbeMs, __bbProbeMs2; `hold`: the retry waits for a very long idle (__bbRetryIdleS)
+const retryAt = async (page, first, second, hold = false) => {
+  await page.addInitScript(([a, b, h]) => { window.__bbQuality = "auto"; window.__bbProbeMs = a; window.__bbProbeMs2 = b; if (h) window.__bbRetryIdleS = 1e9; }, [first, second, hold]);
+  const errors = await openGame(page, { quality: null });
+  expect(errors).toEqual([]);
+};
+for (const [first, second, tier] of [[40, 3, "high"], [40, 15, "medium"], [15, 40, "medium"], [40, 40, "medium"]]) {
+  test(`a start probe of ${first} ms and a retry of ${second} ms end at ${tier}, both numbers on __bb.quality`, async ({ page }) => {
+    await retryAt(page, first, second);
+    await feed(page, "home", 2, 16.7);                                      // the idle second of the home screen (a real one may have passed already: the result is the same)
+    expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier, probeMs: first, probeMs2: second });
+  });
+}
+test("no retry when the start probe said high", async ({ page }) => {
+  await retryAt(page, 3, 40);
+  await feed(page, "home", 3, 16.7);
+  expect(await page.evaluate(() => window.__bb.quality), "high stays, nothing probed again").toMatchObject({ tier: "high", probeMs: 3, probeMs2: null });
+});
+test("a tier chosen by hand is never changed by the retry", async ({ page }) => {
+  await retryAt(page, 40, 3);
+  await page.evaluate(() => { window.__bb.setQuality("low"); });            // (if the real home frames already ran the retry, it came first: the hand choice is last)
+  await feed(page, "home", 3, 16.7);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "low", tier: "low" });
+});
+
+// SPEC-075 AC 14: the yellow note on the home screen — "Picture simplified for smooth play · Change" — once per session, for auto below high only; its tap opens Settings on the Picture row
+const noteIds = page => page.evaluate(() => window.__bb.homeInfo.notes);
+const noteText = page => page.evaluate(() => (window.__bb.hudRects.find(r => r.id === "home:quality") || {}).text);
+const toHome = async page => { await page.evaluate(() => { const b = window.__bb; b.toHome(); }); await frames(page); };
+test("the note shows for auto below high — after the start's retry, in plain words, with a way to Settings", async ({ page }) => {
+  await retryAt(page, 40, 40);
+  await feed(page, "home", 2, 16.7);                                       // the idle second: the retry says medium again
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: 40, probeMs2: 40 });
+  expect(await noteIds(page)).toContain("home:quality");
+  expect(await noteText(page)).toBe("Picture simplified for smooth play · Change");
+  expect(await page.evaluate(() => window.__bb.buttonRects.some(r => r.id === "home:quality")), "it is a button").toBe(true);
+});
+test("no note while the start's retry is pending: it may still bring high", async ({ page }) => {
+  await retryAt(page, 40, 40, true);                                        // the retry waits for a very long idle
+  await feed(page, "home", 3, 16.7); await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality), "medium for now, the retry due").toMatchObject({ tier: "medium", probeMs2: null, retryDue: true });
+  expect(await noteIds(page), "pending: no note").toEqual([]);
+  await page.evaluate(() => { window.__bbRetryIdleS = 0.5; });             // the idle second comes
+  await feed(page, "home", 1, 16.7); await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality), "the retry ran, medium again").toMatchObject({ tier: "medium", probeMs2: 40, retryDue: false });
+  expect(await noteIds(page), "now the note").toContain("home:quality");
+});
+test("no note for high: the retry brought it", async ({ page }) => {
+  await retryAt(page, 40, 3);
+  await feed(page, "home", 2, 16.7);                                       // the retry says high
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ tier: "high", probeMs: 40, probeMs2: 3 });
+  expect(await noteIds(page), "high: no note").toEqual([]);
+});
+test("a tier chosen by hand never brings the note — not even after a step-down is simulated", async ({ page }) => {
+  await retryAt(page, 40, 40);
+  await page.evaluate(() => { window.__bb.setQuality("medium"); });
+  await feed(page, "home", 2, 16.7); await frames(page);
+  expect(await noteIds(page), "medium chosen by hand").toEqual([]);
+  await page.evaluate(() => { window.__bb.setQuality("auto"); });
+  await frames(page);
+  expect(await noteIds(page), "and the player who chose is not told after choosing auto again").toEqual([]);
+});
+test("a step-down in play never interrupts it: the note waits for the home screen and comes once per session", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await autoGame(page);                                     // auto at high: no note
+  expect(await page.evaluate(() => window.__bb.homeInfo)).toBe(null);      // (a level is in play: the home screen is not drawn)
+  expect((await down(page)).tier, "high → medium").toBe("medium");
+  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.hudRects.some(r => r.id === "home:quality")]), "play goes on, no note over it").toEqual(["play", false]);
+  await toHome(page);
+  expect(await noteIds(page), "home: the note").toEqual(["home:quality"]);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });   // leaves the home screen with the note up: it has been shown
+  await frames(page);
+  await toHome(page);
+  expect(await noteIds(page), "not again this session").toEqual([]);
+  await feed(page, "play", 16, 90);                                        // a second step-down changes nothing about that
+  await toHome(page);
+  expect(await noteIds(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+test("a tap on the note opens Settings with the ring on the Picture row", async ({ page }) => {
+  await retryAt(page, 40, 40);
+  await feed(page, "home", 2, 16.7); await frames(page);
+  const r = await page.evaluate(() => window.__bb.buttonRects.find(q => q.id === "home:quality"));
+  await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.mode)).toBe("settings");
+  const at = await page.evaluate(() => { const i = window.__bb.settingsInfo, list = window.__bb.buttonRects.map(q => q.id).filter(id => id.startsWith("settings:")); return { ring: i.ring, id: list[i.focus] }; });
+  expect(at, "the ring is on the chosen picture chip").toEqual({ ring: true, id: "settings:quality:auto" });
+  await page.evaluate(() => { window.__bb.goBack(); });
+  await frames(page);
+  expect(await noteIds(page), "once: back on home it does not come again").toEqual([]);
+});
+
 test("the start probe really measures: auto picks the tier of its own milliseconds", async ({ page }) => {
   await openGame(page, { quality: null });                                  // no pin, no saved choice: auto
-  const r = await page.evaluate(() => { const b = window.__bb, q = b.quality, P = b.CFG.QUALITY.probe; return { q, want: q.probeMs <= P.highMs ? "high" : q.probeMs <= P.mediumMs ? "medium" : "low" }; });
+  const r = await page.evaluate(() => { const b = window.__bb, q = b.quality, P = b.CFG.QUALITY.probe; return { q, want: Math.min(q.probeMs, q.probeMs2 ?? q.probeMs) <= P.highMs ? "high" : "medium" }; });
   expect(r.q.mode).toBe("auto");
   expect(r.q.probeMs, "the probe ran").toBeGreaterThan(0);
   expect(r.q.tier).toBe(r.want);
@@ -95,7 +190,7 @@ test("auto after a lower tier probes at the high tier", async ({ page }) => {
   expect(await look(page)).toMatchObject({ pixelRatio: 1, msaa: false, canvases: 1 });
   await page.evaluate(() => { window.__bb.setQuality("auto"); });
   await frames(page);
-  const q = await page.evaluate(() => { const b = window.__bb, P = b.CFG.QUALITY.probe, q = b.quality; return { q, want: q.probeMs <= P.highMs ? "high" : q.probeMs <= P.mediumMs ? "medium" : "low" }; });
+  const q = await page.evaluate(() => { const b = window.__bb, P = b.CFG.QUALITY.probe, q = b.quality; return { q, want: q.probeMs <= P.highMs ? "high" : "medium" }; });
   expect(q.q, "the probe drew at the high tier").toMatchObject({ mode: "auto", probeTier: "high" });
   expect(q.q.probeMs).toBeGreaterThan(0);
   expect(q.q.tier, "the tier of its own milliseconds").toBe(q.want);
@@ -158,48 +253,40 @@ test("the choice is saved on this device, survives a reload, and an old save wit
   expect(await page.evaluate(() => window.__bb.quality.mode)).toBe("auto");
 });
 
-// ---------- the grown-ups page ----------
-const answer = page => page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
-const openPage = async page => { await page.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); }); await answer(page); };
-test("the grown-ups page shows the tier and has Auto / High / Medium / Low", async ({ page }) => {
+// ---------- the picture quality on the Settings screen (SPEC-075: it was a sub-view of the grown-ups page) ----------
+const openSettings = async page => { await page.evaluate(() => { window.__bb.openSettings(); }); await frames(page); };
+const tapChip = async (page, id) => { await page.evaluate(i => window.__bb.tapButton(i), id); await frames(page); };
+test("Settings shows the tier and has Auto / High / Medium / Low", async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => { window.__bbProbeMs = 15; });             // the probe says medium
   await openGame(page, { quality: null });
-  await openPage(page);
-  const note = () => page.evaluate(() => document.querySelector("#grownups [data-note=quality]").textContent);
-  expect(await note()).toBe("Picture quality: Auto (now Medium)");
-  await page.click('#grownups [data-act="quality"]');
-  expect(await page.evaluate(() => [...document.querySelectorAll("#grownups button")].map(b => [b.dataset.act, b.textContent]))).toEqual(
-    [["qualityAuto", "✓ Auto"], ["qualityHigh", "High"], ["qualityMedium", "Medium"], ["qualityLow", "Low"], ["back", "OK"]]);
-  await page.click('#grownups [data-act="qualityHigh"]');
+  await openSettings(page);
+  const now = () => page.evaluate(() => window.__bb.hudRects.find(r => r.id === "settings:now").text);
+  expect(await now()).toBe("Now: Medium · simplified for smooth play");
+  expect(await page.evaluate(() => window.__bb.buttonRects.filter(b => b.id.startsWith("settings:quality:")).map(b => [b.id.split(":")[2], b.text]))).toEqual(
+    [["auto", "✓ Auto"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]);
+  await tapChip(page, "settings:quality:high");
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "high", tier: "high" });
-  expect(await page.evaluate(() => document.querySelector('#grownups [data-act="qualityHigh"]').textContent)).toBe("✓ High");
-  await page.click('#grownups [data-act="back"]');
-  expect(await note()).toBe("Picture quality: High");
+  expect(await page.evaluate(() => window.__bb.buttonRects.find(b => b.id === "settings:quality:high").text)).toBe("✓ High");
+  expect(await now()).toBe("Now: High");
   expect((await storedSave(page)).quality).toBe("high");
-  await page.click('#grownups [data-act="quality"]'); await page.click('#grownups [data-act="qualityAuto"]');
+  await tapChip(page, "settings:quality:auto");
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: 15 });
 });
 
-test.describe("the quality texts at the phone size", () => {
+test.describe("the quality chips at the phone size", () => {
   test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
   for (const lang of LANGS) {
-    test(`the grown-ups quality page fits at 667×375 in ${lang} (667)`, async ({ page }) => {
+    test(`the Settings picture row fits at 667×375 in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
       await openGame(page, { lang, query: "?phone=1", quality: null });
-      await openPage(page);
-      const fits = () => page.evaluate(() => {
-        const box = document.querySelector("#grownups > div"), r = box.getBoundingClientRect(), bad = [];
-        if (box.scrollWidth > box.clientWidth + 1) bad.push(`box scrolls sideways ${box.scrollWidth} > ${box.clientWidth}`);
-        for (const b of box.querySelectorAll("button, div")) { const q = b.getBoundingClientRect(); if (q.width > 0 && (q.left < r.left - 1 || q.right > r.right + 1)) bad.push(`${b.textContent.slice(0, 30)} sticks out`); }
-        return { bad, text: document.querySelector("#grownups [data-note=quality]").textContent, buttons: [...box.querySelectorAll("button")].map(b => b.textContent) };
+      await openSettings(page);
+      const r = await page.evaluate(() => {
+        const b = window.__bb, chips = b.buttonRects.filter(q => q.id.startsWith("settings:quality:")), card = b.cards[0];
+        return { n: chips.length, cut: chips.filter(q => /…/.test(q.text)).map(q => q.text), outside: chips.filter(q => q.x < card.x || q.x + q.w > card.x + card.w).map(q => q.id), shrunk: b.layoutShrunk, overflows: b.textOverflows };
       });
-      const main = await fits();
-      expect(main.bad, `main page ${lang}`).toEqual([]);
-      await page.click('#grownups [data-act="quality"]');
-      const sub = await fits().catch(() => ({ bad: [] }));
-      expect((await page.evaluate(() => { const box = document.querySelector("#grownups > div"); return box.scrollWidth <= box.clientWidth + 1; })), `quality page ${lang}`).toBe(true);
-      expect(sub.bad ?? [], `quality page ${lang}`).toEqual([]);
+      expect(r.n).toBe(4);
+      expect([r.cut, r.outside, r.shrunk, r.overflows], `settings ${lang}`).toEqual([[], [], null, []]);
     });
   }
 });

@@ -347,6 +347,28 @@ async function stubPads(page) {
   });
 }
 
+// SPEC-075: a gamepad button pressed and released on the stubbed pad (stubPads first); the pad's first poll fires no buttons, so a released pad is polled first
+async function padPress(page, k) {
+  await page.evaluate(() => { window.__pads = [window.__pad(0)]; });
+  await frames(page);
+  await page.evaluate(b => { window.__pads = [window.__pad(0, [b])]; }, k);
+  await frames(page);
+  await page.evaluate(() => { window.__pads = [window.__pad(0)]; });
+  await frames(page);
+}
+// SPEC-075: a real system Back (Android, the browser): history.back(), then waits for the popstate to be handled
+async function systemBack(page) {
+  await page.evaluate(() => { window.__popped = false; window.addEventListener("popstate", () => setTimeout(() => { window.__popped = true; }, 0), { once: true }); history.back(); });
+  await page.waitForFunction(() => window.__popped === true);
+  await frames(page);
+}
+// SPEC-075: the parents' gate is open: answer it right (ok) or with a wrong number
+// (through a locator: a hidden or disabled answer button fails the test — it waits for it to be pressable)
+async function answerGate(page, ok = true) {
+  const g = await page.evaluate(() => window.__bb.grownUps.gate), want = g.a * g.b, pick = g.answers.find(v => (v === want) === ok);
+  await page.locator("#gate button[data-act=answer]", { hasText: new RegExp(`^${pick}$`) }).click();
+}
+
 // SPEC-074 close fix: waits (without touching the page's worker) for another service worker to take the page over. A test that polled the new worker's arrival with a message to the active worker (`version`) or a
 // fetch through it (`bytesOf`) kept that worker busy: sw.js calls skipWaiting() at the end of its install, and Chromium did not act on it while the old worker was handling an event, so the new worker stayed
 // "installed" and waiting for the whole minute (tests/sw-hardening.spec.js "rollback", 3 of 8 runs under PW_GPU=0, 24 of 24 green without the messages; the close run 46810474978 of the branch lost this and
@@ -356,4 +378,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
