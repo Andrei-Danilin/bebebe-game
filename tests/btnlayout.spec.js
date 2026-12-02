@@ -115,7 +115,7 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
 
 // SPEC-074 AC 5: a screen that still does not fit steps EVERY role down together (0.5 px a step, the fewest steps that fit, never below the readable floor) and says so; a screen that fits is not touched
 test.describe("SPEC-074 AC 5: the safety net", () => {
-  test.beforeEach(async ({ page }) => { await openGame(page, { sim: true }); });
+  test.beforeEach(async ({ page }) => { await openGame(page); });   // (rendered: layoutShrunk is drawn state)
   // runs in the page: a "screen" whose main label needs `need` px at the role's own size, against `have` px; → what layoutPass did
   const net = (page, have, need) => page.evaluate(([hv, nd]) => {
     const b = window.__bb, main = [], normal = [], floor = b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : b.CFG.BTN.minDesk, base = b.roleSize("main", 0);

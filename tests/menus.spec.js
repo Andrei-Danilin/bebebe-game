@@ -274,7 +274,7 @@ test("the shop holds the wardrobe", async ({ page }) => {
   expect(await page.evaluate(() => [window.__bb.shopTab, window.__bb.wardrobePage])).toEqual(["items", "looks"]);
   // the new tab's name in every language
   expect(await page.evaluate(() => ["en", "es", "ru"].map(l => [window.__bb.I18N[l].progressTab, window.__bb.I18N[l].itemsTab, window.__bb.I18N[l].wardrobeTab, window.__bb.I18N[l].upgradesTab])))
-    .toEqual([["Progress", "Items", "Wardrobe", "Upgrades"], ["Progreso", "Cosas", "Ropa", "Mejoras"], ["Прогресс", "Вещи", "Гардероб", "Улучшения"]]);
+    .toEqual([["Progress", "Items", "Wardrobe", "Upgrades"], ["Progreso", "Cosas", "Ropa", "Mejoras"], ["Прогресс", "Вещи", "Одежда", "Улучшения"]]);
 });
 
 test("the wardrobe tab works and fits on a phone, also with wider fonts", async ({ phonePage: page }) => {

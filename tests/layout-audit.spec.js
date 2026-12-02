@@ -55,12 +55,17 @@ function auditAll([langs, current]) {
     if (left < pad - tol || right < pad - tol) fail(q.id, `label "${q.text}" ${round(q.textW)} in ${q.vis || h ? "the paper" : "the button"} ${round(v.w)} wide: ${left.toFixed(1)} px on the left, ${right.toFixed(1)} on the right, needs ${pad.toFixed(1)}`);
   }
   // one size per role (AC 10): every label is drawn at its role's size from LOOK.BTN.text (phone: CSS px, desktop: UI px; ±0.25), so it is the same on every screen of the platform; a label wider than its button at that
-  // size (b.over, only when the screen had to step down) is the list of texts to shorten
+  // size makes the screen step down (below: b.layoutShrunk, and its culprits)
   function checkRole(q, fail) {
     const want = BTN.text[q.role]?.[phone ? "phone" : "desk"];
     if (want == null) return fail(q.id, `no button role (${q.role}) for the label "${q.text}"`);
-    if (Math.abs(css(q.size) - want) > 0.25) fail(q.id, `the ${q.role} label "${q.text}" is ${css(q.size).toFixed(1)}, the role's size is ${want}`);
-    if (q.over > 0) fail(q.id, `the label "${q.text}" is ${(q.over * (phone ? s : 1)).toFixed(1)} px too wide for its button at its role size (${q.role} ${want})`);
+    if (!b.layoutShrunk && Math.abs(css(q.size) - want) > 0.25) fail(q.id, `the ${q.role} label "${q.text}" is ${css(q.size).toFixed(1)}, the role's size is ${want}`);
+  }
+  // AC 5: the safety net is a failure at every checked size; its first pass, at the role sizes, says what did not fit (the texts to shorten)
+  function checkNet(list, fail) {
+    if (!b.layoutShrunk) return;
+    fail("-", `the screen had to step every role down: ${b.layoutShrunk.steps} steps`);
+    for (const c of b.layoutShrunk.culprits) fail(list.find(q => q.text === c.text)?.id ?? "-", `the label "${c.text}" is ${(c.over * (phone ? s : 1)).toFixed(1)} px too wide for its button at its role size`);
   }
   function checkButton(q, opt, fail) {
     out.buttons++;
@@ -77,7 +82,7 @@ function auditAll([langs, current]) {
     if (!list.length) return fail("-", "no buttons on the screen");
     if (!opt.cardless && !b.cards.length) fail("-", "no paper card on a screen that has one");
     if (opt.id && !list.some(q => q.id === opt.id)) fail(opt.id, `the screen's own button is missing (has ${list.map(q => q.id).slice(0, 12).join(", ")})`);
-    if (b.layoutShrunk) fail("-", `the screen had to step every role down: ${JSON.stringify(b.layoutShrunk)}`);   // AC 5: the safety net is a failure at every checked size
+    checkNet(list, fail);
     for (const q of list) checkButton(q, opt, fail);
     list.forEach((p, i) => list.slice(i + 1).forEach(q => { if (ov(p, q)) fail(p.id + " + " + q.id, "overlap"); }));
   }
