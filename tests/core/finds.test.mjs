@@ -153,7 +153,7 @@ test("progress.finds: a fresh one has none, a stored one loads, a broken field o
   assert.deepEqual(freshProgress().finds, {});
   assert.deepEqual(loadProgress({ finds: { "park-3": "2026-12-02T10:00:00.000Z" } }).finds, { "park-3": "2026-12-02T10:00:00.000Z" });
   for (const bad of ["x", 5, null, [], ["park-3"], true]) assert.deepEqual(loadProgress({ finds: bad }).finds, {}, JSON.stringify(bad));
-  assert.deepEqual(loadProgress({ finds: { "park-3": 5, "park-6": "2026-12-02" } }).finds, { "park-6": "2026-12-02" });
+  assert.deepEqual(loadProgress({ finds: { "park-3": 5, "park-6": "2026-12-02", "park-9": "yesterday", "nope-1": "2026-12-02" } }).finds, { "park-6": "2026-12-02" });
   assert.deepEqual(loadProgress({}).finds, {});
 });
 

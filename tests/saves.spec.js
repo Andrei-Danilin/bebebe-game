@@ -87,7 +87,7 @@ test("a save from a newer version: played, saved, reloaded — nothing lost but 
   await winLevel(page, "park", 3);
   await reloadGame(page);
   const s = await storedSave(page);
-  expect(s.version, "written back with its own version").toBe(2);
+  expect(s.version, "written back with its own version").toBe(3);
   expect(JSON.stringify(s.progress.equip), "the changed-shape field byte-for-byte").toBe(JSON.stringify(orig.progress.equip));
   expect(s.progress.worlds.park.won["3"], "the new result").toBe(true);
   const keep = softly();
@@ -234,7 +234,7 @@ test("a broken save loads the newest valid copy (truncated JSON, wrong types, em
     soft(r.info.notes, `${name}: the note`).toEqual([note]);
     soft(r.info.recovered, `${name}: from`).toBe(from);
     soft(r.broken, `${name}: the broken save kept unchanged`).toBe(keys["bebebe-save"]);
-    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
+    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(2);
   }
   soft.done();
   // a broken copy already kept is not overwritten by a later failure
@@ -485,7 +485,7 @@ test("a save that makes the loader throw is recovered", async ({ page }) => {
     const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, info: window.__bb.save.info, broken: localStorage.getItem("bebebe-save-broken") }));
     soft([r.coins, r.info.notes, r.info.recovered], `${name}: coins, note, from`).toEqual([coins, [note], from]);
     soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(thrower));
-    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
+    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(2);
     const log = await page.evaluate(() => JSON.stringify(window.__bb.errorLog));
     soft([log.includes("test fault"), log.includes("Zebulon")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
   }
@@ -1012,4 +1012,57 @@ test("an import whose undo copy cannot be written leaves the game as it was and 
   });
   expect(r, "refused, and the next change is written (loading is not stuck on)").toEqual({ imported: false, coins: 13 });
   expect(errors.filter(e => !e.includes("circular"))).toEqual([]);
+});
+
+// ---------- SPEC-076 AC 16 / 17: the found stickers in the save ----------
+test("finds load, merge and survive a broken field", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const D1 = "2026-12-01T10:00:00.000Z", D2 = "2026-12-03T10:00:00.000Z", D3 = "2026-12-05T10:00:00.000Z";
+  // the pure load (__bb.loadProgress): an old save has none; ids of the list with a date are kept; the rest — a broken field, an unknown id, a value that is no date — means nothing found there; never a throw
+  const r = await page.evaluate(([D1]) => {
+    const L = s => JSON.parse(JSON.stringify(window.__bb.loadProgress(s)));
+    return { old: L({ coins: 5 }), good: L({ finds: { "park-3": D1 }, seen: { albumAt: D1 } }), unknown: L({ finds: { "park-3": D1, "nope-1": D1 } }).finds,
+      values: L({ finds: { "park-3": 5, "park-6": null, "park-9": "yesterday", "park-12": D1 } }).finds, shapes: [null, "x", 7, [], ["park-3"], true].map(f => L({ finds: f }).finds),
+      album: [L({ seen: { albumAt: 5 } }).seen.albumAt ?? null, L({ seen: { albumAt: "soon" } }).seen.albumAt ?? null, L({ seen: {} }).seen.albumAt ?? null], deep: L({ finds: { "park-3": { a: [1] } } }).finds };
+  }, [D1]);
+  expect(r.old.finds, "an old save: nothing found").toEqual({});
+  expect(r.old.seen.albumAt, "and no album date").toBeUndefined();
+  expect([r.good.finds, r.good.seen.albumAt]).toEqual([{ "park-3": D1 }, D1]);
+  expect(r.unknown, "an id of no find is dropped").toEqual({ "park-3": D1 });
+  expect(r.values, "a value that is no date is dropped").toEqual({ "park-12": D1 });
+  expect(r.shapes, "a field that is no object means nothing found").toEqual([{}, {}, {}, {}, {}, {}]);
+  expect(r.album, "an album date that is no date is none").toEqual([null, null, null]);
+  expect(r.deep).toEqual({});
+  // a stored save: the finds survive a reload; the ids of a newer build are not shown but written back
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": D2, "future-7": D1 }, seen: { albumAt: D2 } } } });
+  await reloadGame(page);
+  expect(await page.evaluate(() => [window.__bb.progress.finds, window.__bb.progress.seen.albumAt])).toEqual([{ "park-3": D2 }, D2]);
+  await page.evaluate(() => { window.__bb.progress.coins = 3; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect((await storedSave(page)).progress.finds, "the unknown id is written back").toEqual({ "future-7": D1, "park-3": D2 });
+  // a broken field in a stored save: the game starts, nothing found, the rest loads
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { coins: 40, finds: "oops", seen: { albumAt: [1] } } } });
+  await reloadGame(page);
+  expect(await page.evaluate(() => [window.__bb.progress.coins, window.__bb.progress.finds, window.__bb.progress.seen.albumAt ?? null])).toEqual([40, {}, null]);
+  // a newer version's broken finds field is kept unchanged
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { finds: ["x", "y"] } } });
+  await reloadGame(page);
+  await page.evaluate(() => { window.__bb.progress.coins = 9; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect((await storedSave(page)).progress.finds, "a newer version's field, byte for byte").toEqual(["x", "y"]);
+  // two copies merge by union, the earliest date of each: this device has park-3 at D2, the old tab's key has park-3 at D1 (earlier) and field-6 at D3
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": D2, "park-6": D1 } } } });
+  await reloadGame(page);
+  await page.evaluate(v => { localStorage.setItem("bebebe-progress", JSON.stringify({ finds: { "park-3": v[0], "park-6": v[2], "field-6": v[2] } })); }, [D1, D2, D3]);
+  await reloadGame(page);
+  expect(await page.evaluate(() => window.__bb.progress.finds), "the union with the earliest dates").toEqual({ "park-3": D1, "park-6": D1, "field-6": D3 });
+  expect(errors).toEqual([]);
+});
+
+test("two reset copies: the one with more finds stays as the undo copy (finds count with the owned items)", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await page.evaluate(() => { window.__bb.progress.finds["park-3"] = "2026-12-01T10:00:00.000Z"; window.__bb.save.queue(); window.__bb.save.flush(); });
+  await page.evaluate(() => window.__bb.resetProgress());
+  await page.evaluate(() => window.__bb.resetProgress());   // a reset of a game with nothing: its copy holds less
+  const keep = await page.evaluate(() => ["bebebe-save-before-reset", "bebebe-save-before-reset-2"].map(k => Object.keys(JSON.parse(localStorage.getItem(k)).save.progress.finds ?? {}).length));
+  expect(keep, "the undo copy is the one that holds the find, the other is the second").toEqual([1, 0]);
+  expect(errors).toEqual([]);
 });

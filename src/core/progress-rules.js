@@ -32,6 +32,8 @@ function cleanSeen(v) {
   const out = Object.fromEntries(SEEN_IDS.filter(id => id !== "tutorialPending").map(id => [id, ok && v[id] === true]));
   // SPEC-049: tutorialPending is the step the first-launch tutorial stopped at (a string of TUTORIAL_STOPS) — present only while there is one (every other id is always true or false)
   if (ok && typeof v.tutorialPending === "string" && TUTORIAL_STOPS.includes(v.tutorialPending)) out.tutorialPending = v.tutorialPending;
+  // SPEC-076: seen.albumAt — when the album was last opened (a date text; absent until it is): the dot on the Character button shows while a find is newer
+  if (ok && isDate(v.albumAt)) out.albumAt = v.albumAt;
   return out;
 }
 // SPEC-009: уровни улучшений { fastFeet, longItems, quickHelp } — целые 0…последний; нет или испорчено → 0
@@ -86,8 +88,9 @@ function cleanEquip(v) {
   return [0, 1].map(i => (EQUIP_IDS().includes(v[i]) ? v[i] : "none"));
 }
 const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-// SPEC-076: found stickers { id: date text } from the save: a broken field or a value that is not text → nothing found there (ids a newer version knows are kept)
-const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([, d]) => typeof d === "string")) : {});
+// SPEC-076: found stickers { id: date } from the save: only the ids of CFG.FINDS.list with a date text; a broken field or entry → nothing found there (the ids a newer version knows are held by save.js)
+const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
+const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && CFG.FINDS.list.some(f => f.id === id))) : {});
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)
@@ -100,8 +103,7 @@ export function badProgressFields(pv) {
   if (has("inv") && (!plainObj(pv.inv) || INV_KEYS.some(k => Object.hasOwn(pv.inv, k) && !wholeIn(pv.inv[k], CFG.SAVE_MAX_CHARGES)))) bad.push("inv");
   if (has("equip") && !(Array.isArray(pv.equip) && pv.equip.length === 2 && pv.equip.every(q => EQUIP_IDS().includes(q)))) bad.push("equip");
   if (has("owned") && (!plainObj(pv.owned) || ["hats", "jackets", "pants", "big"].some(k => Object.hasOwn(pv.owned, k) && !Array.isArray(pv.owned[k])))) bad.push("owned");
-  if (has("upgrades") && !plainObj(pv.upgrades)) bad.push("upgrades");
-  if (has("seen") && !plainObj(pv.seen)) bad.push("seen");
+  for (const k of ["upgrades", "seen", "finds"]) if (has(k) && !plainObj(pv[k])) bad.push(k);   // SPEC-076: + finds
   return bad;
 }
 export const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocked" in pv || "stars" in pv);

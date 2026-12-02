@@ -233,7 +233,7 @@
         "updateTutorial": 19
       },
       "src/core/progress-rules.js": {
-        "badProgressFields": 22,
+        "badProgressFields": 21,
         "cleanWorld": 20,
         "loadProgress": 16
       },
@@ -1846,7 +1846,7 @@
     "online/src": 0,
     "scripts": 0.18,
     "src": 0.65,
-    "tests": 4.43
+    "tests": 4.42
   },
   "version": 1
 }

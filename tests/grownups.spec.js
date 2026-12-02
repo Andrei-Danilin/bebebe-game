@@ -283,7 +283,7 @@ test("the code: copy → change → paste → confirm → the progress of the co
   expect(await page.inputValue("#code-text"), "the selectable-text fallback holds the code").toBe(code);
   expect(code).toMatch(/^BB1\.[A-Za-z0-9_-]+\.[0-9a-f]{8}$/);
   const json = Buffer.from(code.split(".")[1], "base64url").toString("utf8");
-  expect(JSON.parse(json).version, "the code carries version").toBe(1);
+  expect(JSON.parse(json).version, "the code carries version").toBe(2);   // SPEC-076: 2 — the finds travel with it
   expect(JSON.parse(json).migrated, "not this device's migration record").toBeUndefined();
   await pageAct(page, "back");
   await page.evaluate(() => { const b = window.__bb; b.progress.coins = 5; b.progress.worlds.park.unlocked = 1; b.setName("p1", ""); });
@@ -305,10 +305,10 @@ test("the code: a broken one → codeBad, a newer one → codeTooNew, No keeps t
   }, save);
   const good = await page.evaluate(() => window.__bb.save.code());
   const r = await page.evaluate(([g, n, f]) => { const rc = window.__bb.save.readCode; return [rc(g), rc(g.slice(0, -3) + "zzz"), rc(g.replace("BB1.", "BB1.x")), rc("hello"), rc(""), rc(n), rc(f)]; },
-    [good, await make(page, { version: 2, progress: {} }), await make(page, { version: 1, progress: "x" })]);
+    [good, await make(page, { version: 3, progress: {} }), await make(page, { version: 1, progress: "x" })]);
   expect(r.map(q => q.error)).toEqual([null, "codeBad", "codeBad", "codeBad", "codeBad", "codeTooNew", "codeBad"]);
   await openPage(page);
-  for (const [code, text] of [[good.slice(0, -2), "This code doesn't work. Check it and try again"], [await make(page, { version: 2, progress: {} }), "This code is from a newer version of the game"]]) {
+  for (const [code, text] of [[good.slice(0, -2), "This code doesn't work. Check it and try again"], [await make(page, { version: 3, progress: {} }), "This code is from a newer version of the game"]]) {
     await pageAct(page, "pasteCode");
     await page.fill("#code-text", code);
     await pageAct(page, "importCode");
@@ -538,5 +538,54 @@ test("a device that is not keeping progress says so on the grown-ups screen, and
   const r = await page.evaluate(() => { const b = window.__bb, n = b.hudRects.find(h => h.id === "grownups:noSave"), card = b.cards[0]; return { text: n && n.text, inside: n && n.y + n.h <= card.y + card.h, over: b.textOverflows, shrunk: b.layoutShrunk, boxes: b.buttonRects.filter(q => q.id.startsWith("grownups:")).every(q => !n || q.y + q.h <= n.y + n.h || q.y >= n.y + n.h || q.y + q.h <= n.y + 1) }; });
   expect([r.text, r.inside, r.over, r.shrunk]).toEqual(["This device isn't keeping progress", true, [], null]);
   await page.evaluate(async () => { (await import("./src/client/save.js")).saveInfo.noSave = false; });
+  expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-076 AC 18 / 19: the finds in the code, the reset and its undo, the erase ----------
+const FOUND = { "park-3": "2026-12-01T10:00:00.000Z", "winter-18": "2026-12-02T08:30:00.000Z" };
+const withFinds = page => page.evaluate(f => { const b = window.__bb; Object.assign(b.progress.finds, f); b.progress.seen.albumAt = "2026-12-02T09:00:00.000Z"; b.save.queue(); }, FOUND);
+const finds = page => page.evaluate(() => JSON.parse(JSON.stringify([window.__bb.progress.finds, window.__bb.progress.seen.albumAt ?? null])));
+
+test("the code carries the finds (save version 2); an old code (version 1, no finds) imports with none; a newer one is refused", async ({ page }) => {
+  const errors = await openGame(page);
+  await withFinds(page);
+  const code = await page.evaluate(() => window.__bb.save.code());
+  const json = await page.evaluate(c => { const b = c.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"); return new TextDecoder().decode(Uint8Array.from(atob(b), ch => ch.charCodeAt(0))); }, code);
+  expect(JSON.parse(json)).toMatchObject({ version: 2, progress: { finds: FOUND, seen: { albumAt: "2026-12-02T09:00:00.000Z" } } });
+  const make = (save) => page.evaluate(s => {
+    const j = JSON.stringify(s), bin = [...new TextEncoder().encode(j)].map(c => String.fromCharCode(c)).join("");
+    return `BB1.${btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}.${window.__bb.save.fingerprint(j)}`;
+  }, save);
+  const read = c => page.evaluate(t => window.__bb.save.readCode(t).error, c);
+  expect([await read(code), await read(await make({ version: 1, progress: { coins: 5 } })), await read(await make({ version: 3, progress: {} }))], "this build's code and an old one are read, a newer is too new").toEqual([null, null, "codeTooNew"]);
+  // import: this device's finds go and the code's come (an old code has none: nothing found afterwards)
+  const importCode = async text => { await openPage(page); await pageAct(page, "pasteCode"); await page.fill("#code-text", text); await pageAct(page, "importCode"); await pageAct(page, "importYes"); };
+  await page.evaluate(() => { window.__bb.progress.finds["field-3"] = "2026-11-30T00:00:00.000Z"; });
+  await importCode(await make({ version: 1, progress: { coins: 5 } }));
+  expect(await finds(page), "an old code imports with no finds").toEqual([{}, null]);
+  await importCode(code);
+  expect(await finds(page), "a new code brings its finds and album date").toEqual([FOUND, "2026-12-02T09:00:00.000Z"]);
+  expect(errors).toEqual([]);
+});
+
+test("reset progress clears the finds and the album date, its copy holds them, undo brings them back; the erase removes them", async ({ page }) => {
+  const errors = await openGame(page);
+  await withFinds(page);
+  await page.evaluate(() => window.__bb.resetProgress());
+  expect(await finds(page), "the reset clears them").toEqual([{}, null]);
+  expect((await storedSave(page)).progress.finds, "and the stored save").toEqual({});
+  const copy = await page.evaluate(() => JSON.parse(localStorage.getItem("bebebe-save-before-reset")).save.progress);
+  expect([copy.finds, copy.seen.albumAt], "the copy before the reset holds them").toEqual([FOUND, "2026-12-02T09:00:00.000Z"]);
+  await openPage(page);
+  await pageAct(page, "undoReset");
+  await page.waitForFunction(() => Object.keys(window.__bb.progress.finds).length === 2);
+  expect(await finds(page), "undo brings them back").toEqual([FOUND, "2026-12-02T09:00:00.000Z"]);
+  expect((await storedSave(page)).progress.finds, "and the stored save").toEqual(FOUND);
+  // erase all data: no save, so a fresh start has none
+  await pageAct(page, "eraseAll");
+  await answerGate(page);
+  await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
+  await page.waitForFunction(() => window.__bbReady === true);
+  expect(await finds(page), "erased").toEqual([{}, null]);
   expect(errors).toEqual([]);
 });
