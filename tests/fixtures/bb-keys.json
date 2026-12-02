@@ -118,6 +118,8 @@
  "itemNames": "function",
  "items": "getter",
  "worldItemMeshes": "function",
+ "findMeshes": "function",
+ "finds": "getter",
  "kisses": "getter",
  "shots": "getter",
  "kitHint": "getter",

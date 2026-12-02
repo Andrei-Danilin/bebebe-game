@@ -18,6 +18,7 @@ import { waves } from "./mapstate.js";
 import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
 import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
+import { syncFind } from "./finds3d.js";
 import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
@@ -318,6 +319,7 @@ function syncScene(t) {
   syncRain(t);                                           // SPEC-051: the coins of the coin rain
   syncKisses(t);
   syncShots(t);
+  syncFind(t);                                           // SPEC-076: the hidden sticker (only near a player), its sparkle farther out
   updateCone();
   // обратный отсчёт у игрока в доме Большого — стены мигают красным (SPEC-067: не пока победа решена — часы дома Большого стоят)
   const warn = mode === "play" && !winDecided() && G.littles.some(l => l.kind === "player" && l.state === "ok" && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN);

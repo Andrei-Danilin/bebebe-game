@@ -24,7 +24,7 @@ function freshWorld() { return { unlocked: 1, stars: {}, won: {} }; }
 export function freshProgress() {
   return { worlds: Object.fromEntries(WORLDS.map(w => [w, freshWorld()])), lastWorld: WORLDS[0],
     coins: 0, inv: { mittens: 0, mega: 0, kisses: 0, rescues: 0 }, equip: ["none", "none"], owned: cleanOwned(null),
-    upgrades: cleanUpgrades(null), seen: cleanSeen(null) };
+    upgrades: cleanUpgrades(null), seen: cleanSeen(null), finds: {} };
 }
 // SPEC-022: показанные заставки из сохранения: только true у известных заставок; нет, испорчено или чужой ключ → не показана
 function cleanSeen(v) {
@@ -86,6 +86,8 @@ function cleanEquip(v) {
   return [0, 1].map(i => (EQUIP_IDS().includes(v[i]) ? v[i] : "none"));
 }
 const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+// SPEC-076: found stickers { id: date text } from the save: a broken field or a value that is not text → nothing found there (ids a newer version knows are kept)
+const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([, d]) => typeof d === "string")) : {});
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)
@@ -110,7 +112,7 @@ export function loadProgress(pv) {
   const { unlocked, stars, worlds, lastWorld, ...rest } = pv;
   const src = worlds && typeof worlds === "object" ? worlds : {};
   const out = { ...p, ...rest, worlds: {}, lastWorld: WORLDS.includes(lastWorld) ? lastWorld : WORLDS[0],
-    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen) };
+    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen), finds: cleanFinds(pv.finds) };
   for (const w of WORLDS) out.worlds[w] = cleanWorld(src[w]);
   if (hasFlatProgress(pv)) {
     const old = cleanWorld({ unlocked, stars }), park = out.worlds[WORLDS[0]];

@@ -51,6 +51,7 @@ function screensOf(b) {
     ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
+    ["play HUD (Found it!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; const c = b.game.find.cell; Object.assign(b.game.littles[0], { x: (c.x + 0.5) * 32, y: (c.y + 0.5) * 32 }); b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-076: the plate in the place of "Dad heard you"
     ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
     ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
     ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])

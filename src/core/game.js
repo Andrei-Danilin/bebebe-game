@@ -8,7 +8,7 @@ import { autoDecide } from "./autopilot.js";
 import { updateBig, updateBigPlayer } from "./big.js";
 import { updateBots } from "./bots.js";
 import { difficulty } from "./difficulty.js";
-import { placeFind } from "./finds.js";
+import { placeFind, updateFind } from "./finds.js";
 import { prepareScratch } from "./grid.js";
 import { loadLevel } from "./level/load.js";
 import { startKindWalk, updateKindWalk } from "./kindwalk.js";
@@ -301,6 +301,7 @@ export function update(dt) {
   if (!winDecided()) { updateDanger(dt); updateResting(dt); }   // SPEC-067: once the win is decided (hug's end, kind walk, rain wait) the clock stops: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);
   updateStars(dt);
+  updateFind();
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы
   if (G.pendingWin > 0) { G.pendingWin -= dt; if (G.pendingWin <= 0 && G.phase !== "won") { if (G.big.kind) winNow(); else startKindWalk(); } }
   // проигрыша больше нет: кого не спасли — отдыхает в домике и возвращается (за это меньше монеток)

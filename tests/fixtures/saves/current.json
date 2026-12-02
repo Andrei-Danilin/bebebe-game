@@ -240,7 +240,8 @@
         "trick_beach": false,
         "trick_winter": false,
         "tutorial": true
-      }
+      },
+      "finds": {}
     },
     "outfits": {
       "p1": {

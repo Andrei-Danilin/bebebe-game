@@ -2,10 +2,11 @@
 // (after the layout, the tricks and the houses) with its own seeded stream, never the game's rng(), so the map and every "same seed, same game" stay what they were. A player on
 // his feet who touches the spot takes it (the event "found", which the client writes into the save at once); bots never go for it. Core module.
 import { CELL, CFG, COLS, ROWS } from "./config.js";
+import { emit, logEcon } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { cellsOf } from "./tricks/kit.js";
 import { dist, mulberry32, noGameRng } from "./util.js";
-import { los, seeSolidAt } from "./world.js";
+import { canAct, los, seeSolidAt } from "./world.js";
 import { G } from "./active.js";
 
 const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
@@ -72,4 +73,15 @@ export function placeFind() {
   if (!CFG.FINDS_ON || !f || G.net !== "local" || G.tutorialGame || G.ownedFinds.includes(f.id)) return;
   const spot = findSpot();
   if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false };
+}
+// update's call, each step of a normal level (never the coin rain: its steps do not come here): a player on his feet within reach takes the sticker. The core only says so (the event "found"): the client keeps it in the save
+export function updateFind() {
+  const f = G.find;
+  if (!f || f.taken) return;
+  const p = center(f.cell.x, f.cell.y), l = G.littles.find(q => q.kind === "player" && canAct(q) && dist(q, p) < q.r + CFG.FINDS.pick);
+  if (!l) return;
+  f.taken = true;
+  logEcon("found", { slot: l.slot, id: f.id });
+  emit("burst", { kind: "star", x: p.x, y: p.y, n: 14, color: "#fde047" });
+  emit("sfx", { name: "star", slot: l.slot });
 }

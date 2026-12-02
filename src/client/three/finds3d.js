@@ -1,0 +1,58 @@
+// SPEC-076: the hidden sticker of the level in 3D — an upright paper sticker that turns slowly, drawn only when a player is within LOOK.FINDS_LOOK.showR cells of it;
+// farther out (up to glintR) only a sparkle blinks over the spot. One find per game: its meshes are made when a new game has one and freed with that game. Client module.
+import * as THREE from "three";
+import { CELL } from "../../core/config.js";
+import { G } from "../../core/active.js";
+import { art } from "../art.js";
+import { drawSticker } from "../finds.js";
+import { LOOK } from "../look.js";
+import { inMenus } from "../state.js";
+import { disposeTree } from "./materials.js";
+import { P, scene } from "./setup.js";
+
+const TEX = 128;
+/** @type {null | { game: any, group: any, spin: any, sticker: any, sparkle: any }} */
+let built = null;
+function quad(draw, size) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = TEX;
+  draw(cv.getContext("2d"));
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
+  return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+}
+// the sparkle: the picture fx_sparkle, else a four-pointed star
+function drawSparkle(c) {
+  const img = art("fx_sparkle"), m = TEX / 2;
+  if (img) { c.drawImage(img, 0, 0, TEX, TEX); return; }
+  c.beginPath();
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, r = k % 2 ? m * 0.2 : m * 0.95; c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r); }
+  c.closePath(); c.fillStyle = "#fff7c2"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#f59e0b"; c.stroke();
+}
+function build() {
+  const F = LOOK.FINDS_LOOK, c = G.find.cell, group = new THREE.Group(), spin = new THREE.Group();
+  const sticker = quad(cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96), F.size), sparkle = quad(drawSparkle, F.sparkle);
+  sticker.rotation.x = F.tilt; sparkle.rotation.x = -0.95; sparkle.position.y = F.y;   // the sparkle faces the camera like the bonus star
+  spin.add(sticker); group.add(spin, sparkle);
+  group.position.set(P((c.x + 0.5) * CELL), 0, P((c.y + 0.5) * CELL));
+  scene.add(group);
+  return { game: G, group, spin, sticker, sparkle };
+}
+function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
+// the distance in cells from the nearest player to the find
+const nearest = c => Math.min(...G.littles.filter(l => l.kind === "player").map(l => Math.hypot(l.x - (c.x + 0.5) * CELL, l.y - (c.y + 0.5) * CELL) / CELL));
+/** every frame (three/sync.js syncScene): t — seconds */
+export function syncFind(t) {
+  if (built && (built.game !== G || !G.find)) drop();
+  if (!G.find) return;
+  built ??= build();
+  const F = LOOK.FINDS_LOOK, show = !G.find.taken && !inMenus(), d = show ? nearest(G.find.cell) : Infinity;
+  built.group.visible = show;
+  built.sticker.visible = d <= F.showR;
+  built.sparkle.visible = d > F.showR && d <= F.glintR && t % F.glintEvery < F.glintOn;
+  if (!show) return;
+  built.spin.rotation.y = t * F.spin;
+  built.sticker.position.y = F.y + Math.sin(t * 3) * F.bob;
+  built.sparkle.scale.setScalar(0.8 + 0.2 * Math.sin(t * 9));
+}
+/** the probe of the tests (__bb.findMeshes): is the sticker drawn, is the sparkle */
+export const findMeshes = () => ({ sticker: !!built && built.group.visible && built.sticker.visible, sparkle: !!built && built.group.visible && built.sparkle.visible });

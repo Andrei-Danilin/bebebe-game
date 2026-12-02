@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CELL, CFG, COLS, WORLDS, clearLevelCache, createGame, findOf, findPath, findSeed, findSpot, generateLevel, levelSignature, levelsPerWorld, pathFromKids, step, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, WORLDS, addFind, clearLevelCache, createGame, findOf, findPath, findSeed, findSpot, generateLevel, levelSignature, levelsPerWorld, loadProgress, freshProgress, pathFromKids, progress, setProgress, step, withGame } from "../../src/core/index.js";
 
 const FIND_LEVELS = [3, 6, 9, 12, 15, 18];
 const ids = CFG.FINDS.list.map(f => f.id);
@@ -103,6 +103,40 @@ test("findSeed is a number per world and level", () => {
   assert.notEqual(findSeed("park", 3), findSeed("field", 3));
 });
 
+// ---- the pickup ----
+const standOn = (g, l, c = g.find.cell) => { l.x = (c.x + 0.5) * CELL; l.y = (c.y + 0.5) * CELL; };
+const found = g => g.events.filter(e => e.type === "found");
+
+test("a player on his feet who touches the find takes it: event found { slot, id } once", () => {
+  const g = game("park", 3, { fx: true });
+  step(g, CFG.STEP);
+  assert.equal(found(g).length, 0);
+  standOn(g, g.littles[0]);
+  step(g, CFG.STEP);
+  assert.deepEqual(found(g).map(e => [e.slot, e.id]), [["p1", "park-3"]]);
+  assert.equal(g.find.taken, true);
+  assert.ok(g.fx.some(e => e.type === "game" && e.e.type === "found"));
+  step(g, CFG.STEP); step(g, CFG.STEP);
+  assert.equal(found(g).length, 1, "once");
+});
+
+test("a bot does not take it", () => {
+  const g = game("park", 3);
+  standOn(g, g.littles.find(l => l.kind === "bot"));
+  step(g, CFG.STEP);
+  assert.equal(found(g).length, 0);
+  assert.equal(g.find.taken, false);
+});
+
+test("a kid who is down or dizzy does not take it (canAct)", () => {
+  for (const set of [l => { l.state = "down"; l.downTimer = 9; }, l => { l.dizzy = 5; }]) {
+    const g = game("park", 3), p = g.littles[0];
+    set(p); standOn(g, p);
+    step(g, CFG.STEP);
+    assert.equal(g.find.taken, false);
+  }
+});
+
 test("a sticker the device owns is not placed again; another one is", () => {
   assert.equal(game("park", 3, { finds: ["park-3"] }).find, null);
   assert.equal(game("park", 3, { finds: ["field-3", "park-6"] }).find.id, "park-3");
@@ -112,4 +146,21 @@ test("none in a practice game, an online room, or on the boss level (the coin ra
   assert.equal(game("park", 3, { practice: 1 }).find, null);
   assert.equal(game("park", 3, { mode: "online-a" }).find, null);
   assert.equal(game("park", 20).find, null);
+});
+
+// ---- the save field (the full save work — merge, code, reset — is SPEC-076 step 3) ----
+test("progress.finds: a fresh one has none, a stored one loads, a broken field or a value that is not a date means nothing found", () => {
+  assert.deepEqual(freshProgress().finds, {});
+  assert.deepEqual(loadProgress({ finds: { "park-3": "2026-12-02T10:00:00.000Z" } }).finds, { "park-3": "2026-12-02T10:00:00.000Z" });
+  for (const bad of ["x", 5, null, [], ["park-3"], true]) assert.deepEqual(loadProgress({ finds: bad }).finds, {}, JSON.stringify(bad));
+  assert.deepEqual(loadProgress({ finds: { "park-3": 5, "park-6": "2026-12-02" } }).finds, { "park-6": "2026-12-02" });
+  assert.deepEqual(loadProgress({}).finds, {});
+});
+
+test("addFind keeps the first date and says whether the sticker is new", () => {
+  setProgress(null);
+  assert.equal(addFind("park-3", "2026-12-01"), true);
+  assert.equal(addFind("park-3", "2026-12-02"), false);
+  assert.equal(progress.finds["park-3"], "2026-12-01");
+  setProgress(null);
 });
