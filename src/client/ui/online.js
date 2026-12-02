@@ -15,7 +15,7 @@ import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, p
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
 import { mode, ui } from "../state.js";
-import { btnNeed, fitButton, layoutRow, roleSize, rowButtons } from "./btnlayout.js";
+import { btnNeed, btnWide, fitButton, layoutRow, roleSize, rowButtons } from "./btnlayout.js";
 import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
@@ -257,8 +257,8 @@ function drawError() {
   const mh = message(f, f.Y0 + th + c(PHONE ? 8 : 40), text, "online:error");
   backButton(f, L().backToMenu, !update);
   if (update) {
-    const w = Math.min(c(PHONE ? 260 : 280), f.X1 - f.X0), h = f.B;
-    mk("online:update", (f.X0 + f.X1) / 2 - w / 2, f.Y1 - h * 2 - c(PHONE ? 8 : 16), w, h, "🔄 " + L().updateNow, M().play, updateNow, { role: "main", main: true });
+    const h = f.B, text = "🔄 " + L().updateNow, w = Math.min(btnWide(c(PHONE ? 260 : 280), text, "main", h), f.X1 - f.X0);   // (as wide as its words need: SPEC-074)
+    mk("online:update", (f.X0 + f.X1) / 2 - w / 2, f.Y1 - h * 2 - c(PHONE ? 8 : 16), w, h, text, M().play, updateNow, { role: "main", main: true });
   }
   return mh;
 }

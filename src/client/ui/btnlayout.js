@@ -23,7 +23,7 @@ const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (�
 
 // ---------- the roles and the safety net (SPEC-074 AC 1, 5) ----------
 const STEP = 0.5;   // px: how far the safety net takes every role down at a time
-let steps = 0, tight = 1, shrunk = null;   // the screen's step-down now, the tightest have / need seen in this pass, what the last pass ended with
+let steps = 0, tight = 1, shrunk = null, culprits = [];   // the screen's step-down now, the tightest have / need seen in this pass, what the last pass ended with, what did not fit at the role sizes
 const rolePx = role => {
   const v = LOOK.BTN.text[role];
   if (!v) throw new Error(`no button role "${role}" (LOOK.BTN.text)`);
@@ -31,8 +31,8 @@ const rolePx = role => {
 };
 /** the label size of a button role, UI px: LOOK.BTN.text (phone: CSS px, desktop: UI px), less the screen's safety-net steps, never below the readable floor (a role that is lower already keeps its own value) */
 export const roleSize = (role, stepped = steps) => Math.min(rolePx(role), Math.max(btnMin(), rolePx(role) - stepped * STEP));
-/** something did not fit at the role sizes: `have` px for `need` px of it (a row of buttons, a label in its button) */
-export const noteMisfit = (have, need) => { tight = Math.min(tight, have / need); };
+/** something did not fit at the role sizes: `have` px for `need` px of it (a row of buttons, a label in its button); `text` says what (the first pass, at the role sizes, keeps the list: layoutShrunk().culprits) */
+export const noteMisfit = (have, need, text = "") => { tight = Math.min(tight, have / need); if (!steps) culprits.push({ text, over: need - have }); };
 const maxSteps = () => Math.ceil((Math.max(...Object.keys(LOOK.BTN.text).map(rolePx)) - btnMin()) / STEP);
 /**
  * Draws a screen with `draw()` and, when something did not fit at the role sizes, again with every role stepped down together (0.5 px a step: a guess from how tight it was, then the fewest steps that fit) until it
@@ -42,6 +42,7 @@ const maxSteps = () => Math.ceil((Math.max(...Object.keys(LOOK.BTN.text).map(rol
 export function layoutPass(draw, screen, repeat) {
   const top = repeat ? maxSteps() : 0;
   let last = -1;
+  culprits = [];
   const fitsAt = n => { steps = last = n; tight = 1; draw(); return tight >= 1 - 1e-9; };
   let lo = 0, hi = fitsAt(0) ? 0 : null;
   while (hi === null) {   // grow until it fits
@@ -52,9 +53,9 @@ export function layoutPass(draw, screen, repeat) {
   }
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAt(mid)) hi = mid; else lo = mid; }   // the fewest steps that fit
   if (last !== hi) fitsAt(hi);
-  shrunk = hi ? { screen, steps: hi } : null;
+  shrunk = hi ? { screen, steps: hi, culprits } : null;
 }
-/** the last screen drawn: { screen, steps } when it had to step every role down, else null */
+/** the last screen drawn: { screen, steps, culprits: [{ text, over }] (what did not fit at the role sizes, px too wide) } when it had to step every role down, else null */
 export const layoutShrunk = () => shrunk;
 
 // ---------- a button's width ----------
@@ -69,6 +70,8 @@ const FIT_SLACK = 0.01;   // px: a button made exactly as wide as btnNeed says m
 const isPaper = color => !!PAPER_BTN[color];
 /** the width a button of height h needs for `text` at `size`: the label as painted (labelInk: text and outline) and the room at both ends */
 export const btnNeed = (text, size, h) => labelInk(text, size) + 2 * edgeOf(text, h);
+/** a button of height h that is `w` wide, or as wide as its label needs at `role` (× k: a margin for wider fonts) when that is more: a row with free room hands it out (SPEC-074 AC 4) */
+export const btnWide = (w, text, role, h, k = 1) => Math.max(w, btnNeed(text, roleSize(role), h) * k);
 /** the width a label of `role` may take in a button w × h of `color` (what fitButton leaves it): for a text that picks its wording before the button is made (priceLabel) */
 export const btnRoom = (w, h, color, role) => w - 2 * edgeOf("xx", h, isPaper(color)) - labelStroke(roleSize(role));
 
@@ -114,21 +117,19 @@ export function layoutRow(x, w, items, o) {
   const shown = items.map(it => (it.icon ? { ...it, text: it.icon, alt: undefined, min: Math.max(it.min ?? 0, iconMin()) } : it)), ws = fit(shown);
   if (ws) return { rows: [row(shown, ws, true)] };
   const need = shown.map(it => needOf(it, sizeOf(it), measure)), room = w - gap * (items.length - 1);
-  noteMisfit(room, sum(need));
+  noteMisfit(room, sum(need), shown.map(it => it.text).filter(Boolean).join(" · "));
   return { rows: [row(shown, need.map(v => v * room / sum(need)), true)] };
 }
 
 /**
  * A button whose label is drawn at its role's size, on one line: the one way a label meets a button. A label wider than its button (padding at both ends from the paper you see) is not shrunk or cut: the
- * screen steps every role down (noteMisfit). b.role, b.size; b.textW: the label as painted (labelInk, LOOK.TEXT_TEST_SCALE); b.over (only when the screen had to step down): how much wider than the button
- * the label is at the role's own size.
+ * screen steps every role down (noteMisfit). b.role, b.size; b.textW: the label as painted (labelInk, LOOK.TEXT_TEST_SCALE).
  */
 export function fitButton(x, y, w, h, text, color, act, role) {
   const size = roleSize(role), b = addButton(x, y, w, h, text, color, act, size), paper = isPaper(color);
   const need = labelInk(text, size) + 2 * edgeOf(text, h, paper);
-  if (need > w + FIT_SLACK) noteMisfit(w, need);
+  if (need > w + FIT_SLACK) noteMisfit(w, need, text);
   b.textW = labelInk(text, size); b.role = role;
-  if (steps) b.over = labelInk(text, roleSize(role, 0)) + 2 * edgeOf(text, h, paper) - w;
   return b;
 }
 export const iconOf = text => /^(\p{Extended_Pictographic}\S*) /u.exec(text ?? "")?.[1];   // the emoji in front of a label is its icon
@@ -158,22 +159,22 @@ export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, role, id) {
   return b;
 }
 const picGap = () => px(4);   // the space between a picture and its label
-const tabPic = h => h * 0.82;   // the picture of a tab of height h
-/** the room a tab's picture takes beside its label: the `extra` of its layoutRow item (iconTab draws the same) */
-export const tabExtra = h => tabPic(h) + picGap();
+const tabPic = h => h * 0.82, tabPicMin = h => h * 0.4;   // the picture of a tab of height h, and the least it gives way to (SPEC-074: the label keeps its role size, the picture is what gives)
+/** the room a tab's picture needs beside its label: the `extra` of its layoutRow item (iconTab draws the picture at least that big); `tabWanted`: what it would like, the item's `pref` less the label */
+export const tabExtra = h => tabPicMin(h) + picGap(), tabWanted = h => tabPic(h) + picGap();
 /**
  * An icon picture (size ic; with icMin it gives way first, down to icMin, when the label needs the room) with the label of `role` on its right, the pair centred in the box r with btnPad at both ends (a paper
- * button: r is its visible box; the label counts with its outline, SPEC-074); ink: a plain dark label (else the white outlined one of a coloured button) → { size, tw: the pair's ink width, over: how much too wide the pair is at the role's own size (only when the screen had to step down) }
+ * button: r is its visible box; the label counts with its outline, SPEC-074); ink: a plain dark label (else the white outlined one of a coloured button) → { size, tw: the pair's ink width }
  * @param {{ x: number, y: number, w: number, h: number }} r @param {{ icon: string, ic: number, icMin?: number, text: string, role: string, ink?: string }} o
  */
 export function iconGroup(r, { icon, ic, icMin = ic, text, role, ink }) {
   const size = roleSize(role), sp = picGap(), room = r.w - 2 * btnPad() - sp, tw0 = labelInk(text, size, !!ink), edge = ink ? 0 : labelStroke(size);   // (the outline's half at each end of the label)
   const d = Math.max(icMin, Math.min(ic, room - tw0)), tw = d + sp + tw0, x0 = r.x + (r.w - tw) / 2;
-  if (icMin + tw0 > room + FIT_SLACK) noteMisfit(room, icMin + tw0);
+  if (icMin + tw0 > room + FIT_SLACK) noteMisfit(room, icMin + tw0, text);
   drawArtFit(icon, x0 + d / 2, r.y + r.h / 2, d);
   (ink ? plainText : label)(text, x0 + d + sp + edge / 2, r.y + r.h / 2 + 1, size, ink ?? "#fff", "left");
   if (PHONE) noteText("main", size);
-  return { size, tw, over: steps ? icMin + labelInk(text, roleSize(role, 0), !!ink) - room : 0 };
+  return { size, tw };
 }
 // SPEC-020: a paper tab with its picture left of the label (`a`: { icon, text, full (for the tests), color, act, id }); no pictures — the plain button with `full`
 export function iconTab(x, y, w, h, a, role) {
@@ -181,8 +182,8 @@ export function iconTab(x, y, w, h, a, role) {
   if (!paperUI() || !paper || !pic || !art(paper)) { fitButton(x, y, w, h, a.full, a.color, a.act, role).id = a.id; return; }
   const corner = Math.min(w, h) * LOOK.PAPER.btnCorner;
   drawArt9(paper, x, y, w, h, corner);
-  const vis = art9Visible(paper, x, y, w, h, corner), { size, tw, over } = iconGroup(vis, { icon: pic, ic: tabPic(h), text: a.text, role });
-  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis, over });
+  const vis = art9Visible(paper, x, y, w, h, corner), { size, tw } = iconGroup(vis, { icon: pic, ic: tabPic(h), icMin: tabPicMin(h), text: a.text, role });
+  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis });
 }
 // SPEC-030 AC 8 / SPEC-032 AC 6 / SPEC-074 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred
 // in the painted (visible) button with its outline and padX at both ends, or, if it runs onto the icon, moved right by exactly that much (a label that does not fit even then: noteMisfit). Without pictures a plain
@@ -193,12 +194,11 @@ export function homeButton(x, y, w, h, a, role) {
   const corner = Math.min(w, h) * LOOK.PAPER.btnCorner, vis = art9Visible(paper, x, y, w, h, corner), size = roleSize(role), ink = labelInk(a.text, size);
   const gap = h * D.btnIconGap, ic = h * D.btnIcon, ix = vis.x + gap, clear = ix + ic + h * D.btnLabelGap, right = vis.x + vis.w - pad;   // the label does not start left of clear
   const mid = vis.x + vis.w / 2, cx = Math.max(mid, clear + ink / 2);
-  if (cx + ink / 2 > right + FIT_SLACK) noteMisfit(right - clear, ink);
+  if (cx + ink / 2 > right + FIT_SLACK) noteMisfit(right - clear, ink, a.text);
   drawArt9(paper, x, y, w, h, corner);
   drawArtFit(pic, ix + ic / 2, y + h / 2, ic);
   label(a.text, cx, y + h / 2 + 1, size, "#fff", "center");
   if (PHONE) noteText("main", size);
-  const ink0 = steps ? labelInk(a.text, roleSize(role, 0)) : ink, over = steps ? Math.max(mid, clear + ink0 / 2) + ink0 / 2 - right : 0;
-  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + ink), { size, role, vis, over });
+  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + ink), { size, role, vis });
   return { id: a.id, x, y, w, h, gap, vis, icon: { x: ix, y: y + h / 2 - ic / 2, w: ic, h: ic }, label: { x: cx - ink / 2, w: ink, cx, size, shifted: cx > mid } };
 }

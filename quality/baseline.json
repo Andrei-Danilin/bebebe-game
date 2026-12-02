@@ -181,7 +181,7 @@
       "src/client/ui/story.js": {
         "drawIntroCard": 25,
         "drawRulesPage": 22,
-        "drawScene": 34,
+        "drawScene": 33,
         "drawStory": 42
       },
       "src/core/autopilot.js": {
@@ -1161,7 +1161,7 @@
       "src/client/ui/story.js": {
         "drawIntroCard": 28,
         "drawRulesPage": 20,
-        "drawScene": 40,
+        "drawScene": 39,
         "drawStory": 44
       },
       "src/core/autopilot.js": {
@@ -1874,7 +1874,7 @@
     "online/src": 0,
     "scripts": 0.21,
     "src": 0.69,
-    "tests": 4.55
+    "tests": 4.54
   },
   "version": 1
 }

@@ -274,7 +274,7 @@ export function installDebug() {
         rect: camRect(), zoom: PHONE ? cam.zoom : 1, dist: camDist, ahead: { x: cam.lax, y: cam.lay } };
     },
     isStandalone, get homeInfo() { return ui.homeInfo && JSON.parse(JSON.stringify(ui.homeInfo)); }, get progressInfo() { return ui.progressInfo && JSON.parse(JSON.stringify(ui.progressInfo)); }, clothesCount, get buttonNames() { return ui.buttons.map(b => b.act.name); },
-    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, on: b.on, vis: b.vis, role: b.role, over: b.over })); },
+    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, on: b.on, vis: b.vis, role: b.role })); },
     nameTagH,   // SPEC-021: высота точки имени над ногами (px мира)
     updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
     // SPEC-031: textFloors — самый мелкий текст телефона по видам textSizes (CSS px)

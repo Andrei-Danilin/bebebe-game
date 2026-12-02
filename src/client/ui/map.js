@@ -16,7 +16,7 @@ import { ctx, OUT, PHONE, VIEW } from "../screen.js";
 import { ui } from "../state.js";
 import { THEMES } from "../three/themes.js";
 import { coinPlate } from "./character/wardrobe.js";
-import { fitButton, iconOnlyButton, layoutRow } from "./btnlayout.js";
+import { btnWide, fitButton, iconOnlyButton, layoutRow } from "./btnlayout.js";
 import { drawStarArt, fillStroke, regButton, rr } from "./draw.js";
 import { coverSrc, drawArtFit, noteArt } from "./artdraw.js";
 import { rrOn } from "./canvas.js";
@@ -40,7 +40,7 @@ function mapGeom() {
       page: { x: X0, y: Y0 + B + g, w: X1 - X0, h: Y1 - Y0 - B - g } };
   }
   const { X0, X1, Y0, Y1, g } = menuFrame(undefined, false);
-  return { X0, X1, Y0, g, B: 44, tabH: A.tabH, backW: A.backW, backText: "◀ " + L().home, coinsW: A.coinsW, titleH: A.titleH, stop: A.stop,
+  return { X0, X1, Y0, g, B: 44, tabH: A.tabH, backW: btnWide(A.backW, "◀ " + L().home, "normal", A.tabH), backText: "◀ " + L().home, coinsW: A.coinsW, titleH: A.titleH, stop: A.stop,
     page: { x: X0, y: Y0 + A.tabH + g, w: X1 - X0, h: Y1 - Y0 - A.tabH - g } };
 }
 // SPEC-050 AC 1: where the two houses of the world's page picture are on the page (UI px): LOOK.MENU_LOOK.map.keep are fractions of the picture, which the page shows covered (paintMapPage)

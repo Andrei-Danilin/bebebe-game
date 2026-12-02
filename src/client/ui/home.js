@@ -83,8 +83,8 @@ function homeIcons(x1, y, langW, w, h) {
   const lx = mx - gap - langW, code = lang.toUpperCase();
   if (art("ui_globe")) {
     // the globe (it gives way first, down to 0.6 of the height) and the code, centred in the button with btnlayout's padding at both ends
-    const { size, tw, over } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic: h, icMin: h * 0.6, text: code, role: "small", ink: M.ink });
-    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size, role: "small", over });
+    const { size, tw } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic: h, icMin: h * 0.6, text: code, role: "small", ink: M.ink });
+    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size, role: "small" });
   } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, "small").id = "home:lang";
 }
 // SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;

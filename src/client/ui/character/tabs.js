@@ -8,7 +8,7 @@ import { backToWardrobe, closeShop, openFriends, setShopTab, SHOP_TABS } from ".
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnNeed, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra } from "../btnlayout.js";
+import { btnNeed, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra, tabWanted } from "../btnlayout.js";
 import { coinIcon, fillStroke, rr } from "../draw.js";
 import { pText, scaledW } from "../text.js";
 import { cpx, hudFont } from "../layout.js";
@@ -17,7 +17,7 @@ import { cpx, hudFont } from "../layout.js";
 const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, maxW) {
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => ({ text: L()[k + "Tab"], extra: tabExtra(h), min: h })), { role: "normal", h, oneRow: true });
+  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnNeed(text, roleSize("normal"), h) + tabWanted(h), min: h }; }), { role: "normal", h, oneRow: true });
   SHOP_TABS.forEach((k, i) => {
     const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
     iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "normal");

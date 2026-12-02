@@ -13,7 +13,7 @@ import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
 import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js";
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
-import { fitButton, layoutPass } from "./btnlayout.js";
+import { btnWide, fitButton, layoutPass } from "./btnlayout.js";
 import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
@@ -25,7 +25,7 @@ import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawScene, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
-import { cpx } from "./layout.js";
+import { btnGap, cpx } from "./layout.js";
 import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
@@ -66,8 +66,9 @@ function drawOverlay() {
     if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     menuFrame();
-    shopTabs(UW / 2 - 420, 41, 46, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
-    coinPlate(UW / 2 + 250, 46, 150, 38);
+    const F = LOOK.MENU_LOOK.frame, tx = UW / 2 - F.w / 2 + F.edge, coinX = UW / 2 + F.w / 2 - F.edge - F.coinsW;
+    shopTabs(tx, 41, 46, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
+    coinPlate(coinX, 46, F.coinsW, 38);
     if (ui.shopTab === "progress") progressPage();
     else if (ui.shopTab === "upgrades") upgradeCardsDesktop();
     else if (ui.shopTab === "wardrobe") wardrobeDesktop();
@@ -77,7 +78,8 @@ function drawOverlay() {
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
       if (!fr) fitText(L().tapToRename, UW / 2 - 265, W.rowY + W.rowH / 2, 14, 290, "center", LOOK.MENU_LOOK.note, 700);
       fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
-      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, "normal");
+      const fText = fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends;
+      fitButton(UW / 2 + 130, W.rowY, btnWide(230, fText, "normal", W.rowH), W.rowH, fText, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, "normal");   // (as wide as its words need: SPEC-074)
     } else {
       fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
