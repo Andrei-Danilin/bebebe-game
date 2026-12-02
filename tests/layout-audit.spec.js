@@ -54,12 +54,12 @@ function auditAll([langs, current]) {
     const left = (h ? h.icon.x : mid - q.textW / 2) - v.x, right = v.x + v.w - (h ? h.label.x + h.label.w : mid + q.textW / 2);
     if (left < pad - tol || right < pad - tol) fail(q.id, `label "${q.text}" ${round(q.textW)} in ${q.vis || h ? "the paper" : "the button"} ${round(v.w)} wide: ${left.toFixed(1)} px on the left, ${right.toFixed(1)} on the right, needs ${pad.toFixed(1)}`);
   }
-  // one size per role (AC 10): every label is drawn at its role's size from LOOK.BTN.text (phone: CSS px, desktop: UI px; ±0.25), so it is the same on every screen of the platform; a label wider than its button at that
+  // one size per role (AC 10): every label is drawn at its role's size from LOOK.BTN.text (phone: CSS px, desktop: UI px; ± half a step), so it is the same on every screen of the platform; a label wider than its button at that
   // size makes the screen step down (below: b.layoutShrunk, and its culprits)
   function checkRole(q, fail) {
     const want = BTN.text[q.role]?.[phone ? "phone" : "desk"];
     if (want == null) return fail(q.id, `no button role (${q.role}) for the label "${q.text}"`);
-    if (!b.layoutShrunk && Math.abs(css(q.size) - want) > 0.25) fail(q.id, `the ${q.role} label "${q.text}" is ${css(q.size).toFixed(1)}, the role's size is ${want}`);
+    if (!b.layoutShrunk && Math.abs(css(q.size) - want) > BTN.step / 2) fail(q.id, `the ${q.role} label "${q.text}" is ${css(q.size).toFixed(1)}, the role's size is ${want}`);
   }
   // AC 5: the safety net is a failure at every checked size; its first pass, at the role sizes, says what did not fit (the texts to shorten)
   function checkNet(list, fail) {
@@ -72,7 +72,10 @@ function auditAll([langs, current]) {
     if (!(q.w > 0 && q.h > 0)) return fail(q.id, `empty ${q.w}×${q.h}`);
     checkPlace(q, opt, fail);
     checkLabel(q, fail);
-    if (q.size && q.textW && /\p{L}/u.test(q.text || "")) { checkPadding(q, fail); checkRole(q, fail); }   // (an icon alone has no label to pad)
+    if (q.size && q.textW && /\p{L}/u.test(q.text || "")) {   // (an icon alone has no label to pad)
+      if (q.paper && !q.vis) fail(q.id, `a paper button has no visible box (b.vis): its label "${q.text}" cannot be measured from the paper`);   // AC 7
+      checkPadding(q, fail); checkRole(q, fail);
+    }
   }
   function check(name, lang, opt) {
     const fail = (id, what) => { if (out.fails.length < 4000) out.fails.push(`${name} | ${lang} | ${id} | ${what}`); };

@@ -8,7 +8,7 @@ import { backToWardrobe, closeShop, openFriends, setShopTab, SHOP_TABS } from ".
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnNeed, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra, tabWanted } from "../btnlayout.js";
+import { btnWide, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra, tabWanted } from "../btnlayout.js";
 import { coinIcon, fillStroke, rr } from "../draw.js";
 import { pText, scaledW } from "../text.js";
 import { cpx, hudFont } from "../layout.js";
@@ -17,7 +17,7 @@ import { cpx, hudFont } from "../layout.js";
 const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, maxW) {
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnNeed(text, roleSize("normal"), h) + tabWanted(h), min: h }; }), { role: "normal", h, oneRow: true });
+  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnWide(0, text, "normal", h) + tabWanted(h), min: h }; }), { role: "normal", h, oneRow: true });
   SHOP_TABS.forEach((k, i) => {
     const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
     iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "normal");
@@ -36,9 +36,9 @@ export function phoneShopBar(f) {
   const items = [
     ...SHOP_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
     { min: pw, rest: true },
-    ...(mid ? [{ ...mid, icon: iconOf(mid.text), pref: btnNeed(mid.text, roleSize("normal"), B) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
+    ...(mid ? [{ ...mid, icon: iconOf(mid.text), pref: btnWide(0, mid.text, "normal", B) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
     { text: L().ok, color: M.ok, act: closeShop }
-  ].map(it => (it.text ? { min: B, pref: btnNeed(it.text, roleSize("normal"), B), ...it } : it));
+  ].map(it => (it.text ? { min: B, pref: btnWide(0, it.text, "normal", B), ...it } : it));
   const lay = layoutRow(X0, X1 - X0, items, { role: "normal", h: B, oneRow: true });
   lay.rows[0].forEach((p, i) => {
     const it = items[i];

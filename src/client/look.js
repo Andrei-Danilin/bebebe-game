@@ -94,8 +94,8 @@ export const LOOK = {
   // (phonePad — на телефоне, CSS px; бумага минус линия минус pad — внутренняя коробка карточки, только в ней строки и кнопки).
   // SPEC-074 (Андрей, 2026-12-01: «один размер текста на всех кнопках, не зависящий от длины надписи»; значения придумал Claude из самых частых размеров прежних экранов): text — размер надписи кнопки по её роли, одна надпись в одну строку
   // и никогда мельче. main — главная кнопка экрана (Играть, Начать, Дальше), normal — остальные, small — значки-кнопки и узкие боковые (◀ ▶, язык), homePlay / homeSub — кнопки главного экрана. phone — CSS px, desk — UI px;
-  // не влезло — экран целиком уменьшает все роли вместе по 0.5 px, не ниже minDesk / PHONE_TEXT.main (это ошибка проверки раскладки: надпись сокращают)
-  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44,
+  // не влезло — экран целиком уменьшает все роли вместе по step (0.5 px: на телефоне CSS px), не ниже minDesk / PHONE_TEXT.main (это ошибка проверки раскладки: надпись сокращают)
+  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44, step: 0.5,
     text: { main: { phone: 22, desk: 24 }, normal: { phone: 16, desk: 20 }, small: { phone: 15, desk: 16 }, homePlay: { phone: 26, desk: 34 }, homeSub: { phone: 20, desk: 26 } } },
   CARD: { border: 3, pad: 12, phonePad: 9 },
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
@@ -103,9 +103,8 @@ export const LOOK = {
   // в облачках и заголовок главы на телефоне — кегль × масштаб экрана min(ширина / ref[0], высота / ref[1]) (CSS px; 844×390 —
   // средний телефон лёжа), в пределах min…max; компьютер — ×1 (его холст и так растёт с окном)
   STORY_TEXT_SCALE: { ref: [844, 390], min: 0.72, max: 1.1 },
-  // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, font size
-  // (UI px on a computer, CSS px on a phone), the glow ring of the highlighted button (width, colour, corner radius × button height),
-  // the smallest font on a computer (× size)
+  // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, the glow ring of the highlighted button (width, colour, corner radius × button height);
+  // the label is the `main` role (SPEC-074)
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
@@ -113,12 +112,12 @@ export const LOOK = {
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
   // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
   // высоты под рисунок, радиус); focus — кольцо кнопки, до которой дошли клавишей или геймпадом; toast — сколько секунд видна плашка («Ссылка скопирована»)
-  ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, btn: 24, phoneBtn: 17, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
+  ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
     cardMinH: 88, preview: 0.9, focus: "#facc15", focusW: 4, focusR: 0.4, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
-    diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
+    pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-050 AC 7: the card "{name} started the next level!" on the win screen of a friend (ui/online.js drawNextStarted): width (computer / phone, CSS px on a phone), margin to the screen edge, padding, gap,
     // corner radius, the text and the countdown (computer / phone), the buttons' height (computer / phone: not under the 44 CSS px button size)
     nextCard: { w: 520, phoneW: 520, margin: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },

@@ -145,6 +145,44 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
     expect(r.after, "a screen drawn again with nothing wrong clears it").toBeNull();
   });
 
+  test("the search is cheap: a mild misfit that no size fixes costs a handful of passes, and the next frame of a stepped screen two", async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const b = window.__bb, count = { n: 0 }, floor = b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : b.CFG.BTN.minDesk;
+      const mild = () => { count.n++; b.noteMisfit(100, 103); };   // (nothing scales: it fits at no step)
+      b.layoutPass(mild, "mild", true);
+      const first = count.n, steps = b.layoutShrunk.steps, again = (count.n = 0, b.layoutPass(mild, "mild", true), count.n);
+      const need = 120; const scaled = () => { count.n++; if (need * b.roleSize("main") / b.roleSize("main", 0) > 100) b.noteMisfit(100, need * b.roleSize("main") / b.roleSize("main", 0)); };
+      b.layoutPass(scaled, "scaled", true);
+      const stepped = b.layoutShrunk.steps, firstS = count.n, second = (count.n = 0, b.layoutPass(scaled, "scaled", true), count.n), stepsAfter = b.layoutShrunk.steps;
+      b.layoutPass(() => {}, "scaled", false);
+      return { first, steps, again, stepped, firstS, second, stepsAfter, floor, main: b.roleSize("main", 0) };
+    });
+    expect(r.steps, "it ran to the floor").toBeGreaterThan(0);
+    expect(r.first, "a handful of passes, not one per step").toBeLessThanOrEqual(9);
+    expect(r.again, "the next frame: the remembered step and the one below it").toBeLessThanOrEqual(2);
+    expect(r.stepped).toBeGreaterThan(0);
+    expect(r.second, "the second frame of a stepped screen: two passes").toBeLessThanOrEqual(2);
+    expect(r.stepsAfter, "the same result").toBe(r.stepped);
+  });
+
+  test("wired into the real game: a real screen with a label that cannot fit steps every role down, and every label is drawn at the role size less the steps", async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const b = window.__bb, I = b.I18N.en, was = I.play, step = b.CFG.BTN.step * (b.phone ? 1 / b.uiSize.scale : 1), floor = b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : b.CFG.BTN.minDesk;
+      I.play = "A very very long label that cannot fit its button anywhere";
+      try {
+        b.setLang("en"); b.resetMenus(); b.mode = "home"; b.drawNow(); b.drawNow();
+        const shrunk = b.layoutShrunk, labelled = b.buttonRects.filter(q => q.role && q.size && /\p{L}/u.test(q.text));
+        return { shrunk, floor, step, labelled: labelled.map(q => ({ id: q.id, role: q.role, size: q.size, base: b.roleSize(q.role, 0) })), culprit: shrunk?.culprits.map(c => c.text) };
+      } finally { I.play = was; b.drawNow(); }
+    });
+    expect(r.shrunk).toMatchObject({ screen: "home" });
+    expect(r.shrunk.steps, "stepped down").toBeGreaterThan(0);
+    expect(r.culprit, "the label that did not fit is named").toContain("A very very long label that cannot fit its button anywhere");
+    expect(r.labelled.length, "the home buttons").toBeGreaterThanOrEqual(3);
+    for (const q of r.labelled) expect(q.size, `${q.id}: ${q.role} at the role's size less the steps (not below the floor)`).toBeCloseTo(Math.min(q.base, Math.max(r.floor, q.base - r.shrunk.steps * r.step)), 4);
+    expect(new Set(r.labelled.map(q => q.role)).size, "several roles went down together").toBeGreaterThan(1);
+  });
+
   test("never below the readable floor: a screen that can never fit ends with every role at its floor, and the net stops", async ({ page }) => {
     const r = await net(page, 10, 120);
     expect(r.last).toBeGreaterThanOrEqual(r.floor - 1e-9);
@@ -186,6 +224,7 @@ test("SPEC-064 AC 5: buttons are made through btnlayout.js only — no private l
   expect(calls(/\baddButton\(/, ["btnlayout.js", "draw.js"]), "addButton is the paint layer's: screens call fitButton / rowButtons").toEqual([]);
   expect(calls(/\bmeasureText\(/, ["measure.js"]), "ctx.measureText only in the text memo").toEqual([]);
   expect(calls(/\bfunction spread\b|\bconst need = \(text,/, []), "no private need() / spread()").toEqual([]);
+  expect(calls(/\btwo:|\blines2\b|\bfitLines\b/, []), "SPEC-074 AC 3: no two-line labels (`two`, `lines2`, `fitLines` are gone)").toEqual([]);
   // scaledW / textW measure TEXT: outside ui/text.js, ui/measure.js and btnlayout.js a function may call them only for what is not a button's label, and each such place is named here with its reason
   // (a button's own `textW` field is only what it records for the tests); a new place that measures needs a reason here
   const lines = text => text.split("\n"), enclosing = (ls, i) => { for (let j = i; j >= 0; j--) { const m = /^(?:export )?(?:async )?(?:function|const|let) (\w+)/.exec(ls[j]); if (m) return m[1]; } return ""; };
@@ -195,7 +234,7 @@ test("SPEC-064 AC 5: buttons are made through btnlayout.js only — no private l
     "character/wardrobe.js#nameLabel": "the pencil name field's text width (a record for the tests)", "draw.js#tagFit": "a name over a head", "draw.js#drawMarkers": "a name over a head", "draw.js#drawFx": "a floating text",
     "draw.js#addButton": "records the label's width (b.textW) for the tests", "home.js#homePill": "the update note's pill", "home.js#drawHome": "the title's rectangle",
     "hud.js#drawHUD": "the Big One's name and the timer plate", "hud.js#placePhoneBanner": "the banner's plate", "hud.js#drawBanner": "the banner's plate", "layout.js#chipDiameter": "the team chips",
-    "map.js#toastRows": "the map's toast", "online-map.js#drawHostMap": "records the number of a stop for the tests", "phone.js#drawHUDPhone": "the timer plate, the Big One's name, the hint", "rain.js#rainBox": "the rain banner",
+    "map.js#toastRows": "the map's toast", "online-map.js#drawHostMap": "records the number of a stop for the tests", "online.js#codeRow": "the width of the step's title beside the code (text, drawn by fitText)", "phone.js#drawHUDPhone": "the timer plate, the Big One's name, the hint", "rain.js#rainBox": "the rain banner",
     "stop.js#paintCircle": "the number badge of a stop"
   };
   expect([...measuring].filter(s => !NOT_BUTTONS[s]), "a button's label is measured by btnlayout.js, not here").toEqual([]);

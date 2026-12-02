@@ -21,7 +21,7 @@ import { moodOf } from "../three/sync.js";
 import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
-import { fitText, fmtTime, fz, label, labelStroke, nameFit, noteText, scaledW } from "./text.js";
+import { fitText, fmtTime, fz, label, labelInk, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
@@ -349,7 +349,7 @@ export function addButton(x, y, w, h, text, color, act, size = 24) {
   else plainButton(x, y, w, h, color);
   label(text, vis ? vis.x + vis.w / 2 : x + w / 2, (vis ? vis.y + vis.h / 2 : y + h / 2) + 1, size, "#fff");   // SPEC-074 AC 6: centred in the paper you see
   if (PHONE) noteText("main", size);
-  const b = { x, y, w, h, act, text, textW: textW(text), size, vis };
+  const b = { x, y, w, h, act, text, textW: labelInk(text, size), size, vis, paper: !!paper };   // textW: what is painted inside, the label with its outline (the one place it is measured); paper: a paper button is expected to have its visible box
   ui.buttons.push(b);
   return b;
 }

@@ -13,10 +13,10 @@ import { botOutfit, buyArmed, buyLook, cycleBig, cycleOutfit, lockedItems, locke
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { ui } from "../../state.js";
 import { skinCx, skinPanels } from "../../three/previews.js";
-import { btnRoom, fitButton, iconOnlyButton, roleSize } from "../btnlayout.js";
+import { fitButton, iconOnlyButton, priceButton } from "../btnlayout.js";
 import { circle, drawCoin, fillStroke, rr } from "../draw.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
-import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, priceLabel, pText, pWrap } from "../text.js";
+import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, pText, pWrap } from "../text.js";
 import { cpx, phoneSkinCols } from "../layout.js";
 import { textW } from "../measure.js";
 
@@ -60,8 +60,7 @@ function previewNote(key, box, text, color) {
 // на месте подписи с именем, пока в колонке примерено некупленное: «🔒 Купить за N» (второе нажатие — «✔ …», красная)
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
-  const color = poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", text = priceLabel(total, btnRoom(r.w, r.h, color, "normal"), roleSize("normal"), armed ? "✔ " : "🔒 ");   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  fitButton(r.x, r.y, r.w, r.h, text, color, () => buyLook(key), "normal").id = "buy-look:" + key;
+  priceButton(r, total, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), armed ? "✔ " : "🔒 ").id = "buy-look:" + key;   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
   if (poor) previewNote(key, note, L().notEnough, "#fecaca");
   else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
 }

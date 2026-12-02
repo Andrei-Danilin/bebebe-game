@@ -2,18 +2,16 @@
  "shards": 10,
  "entries": [
   [
+   ["assets.spec.js"],
+   ["btnlayout.spec.js"],
    ["houses.spec.js"],
-   ["invariants.spec.js"],
-   ["layout-audit.spec.js"],
    ["look3d.spec.js"],
-   ["names.spec.js"],
-   ["storyfit.spec.js"]
+   ["modules.spec.js"],
+   ["native-phone.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["gameplay.spec.js"],
    ["input-safety.spec.js"],
-   ["modules.spec.js"],
    ["native.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -68,7 +66,8 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["tooling.spec.js"]
   ],
   [
    ["errors.spec.js"],
@@ -191,29 +190,29 @@
    ["saves.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
-   ["btnlayout.spec.js"],
-   ["csp.spec.js"],
-   ["move.spec.js"],
-   ["music.spec.js"],
-   ["perf.spec.js"],
-   ["wardrobe.spec.js"]
-  ],
-  [
-   ["art.spec.js"],
    ["balance.spec.js"],
    ["fixedstep.spec.js"],
    ["lifecycle.spec.js"],
+   ["move.spec.js"],
+   ["music.spec.js"],
+   ["perf.spec.js"]
+  ],
+  [
+   ["art.spec.js"],
+   ["invariants.spec.js"],
+   ["names.spec.js"],
    ["phone.spec.js"],
-   ["switches.spec.js"]
+   ["switches.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
    ["env.spec.js"],
+   ["levels.spec.js"],
    ["music-resilience.spec.js"],
    ["pwa.spec.js"],
    ["story.spec.js"],
-   ["tricks.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
    ["back.spec.js"],
@@ -224,7 +223,9 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["levels.spec.js"],
+   ["bosses.spec.js"],
+   ["csp.spec.js"],
+   ["layout-audit.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
    ["menus.spec.js","home is minimal: the logo, language and sound, Play · Story · Character"],
@@ -241,9 +242,8 @@
    ["menus.spec.js","the shop holds the wardrobe"],
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
-   ["native-phone.spec.js"],
    ["online-feel.spec.js"],
-   ["tooling.spec.js"],
+   ["storyfit.spec.js"],
    ["tutorial.spec.js"]
   ],
   [

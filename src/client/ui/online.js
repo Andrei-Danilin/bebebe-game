@@ -15,15 +15,15 @@ import { cleanCode, configureNet, createRoom, hooks, joinRoom, leaveRoom, net, p
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { playSound } from "../sound.js";
 import { mode, ui } from "../state.js";
-import { btnNeed, btnWide, fitButton, layoutRow, roleSize, rowButtons } from "./btnlayout.js";
+import { btnWide, fitButton, layoutRow, rowButtons } from "./btnlayout.js";
 import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
-import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c } from "./layout.js";
+import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
-import { fitText, fz, noteRows, noteText, pWrap, rowsAt } from "./text.js";
+import { fitText, fz, noteRows, noteText, pWrap, rowsAt, scaledW } from "./text.js";
 import { debugSearch, isNative } from "../native.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
@@ -299,9 +299,10 @@ const pillUp = () => net.status === "reconnecting" || toasting();
 // the room code, big, and Share: [the step's title and the ping | the code | Share]
 function codeRow(f, y, h, title, big) {
   const W = f.X1 - f.X0, g = f.g, B = f.B, code = net.code || "";
-  const shareText = "🔗 " + L().shareRoom, shareSize = roleSize("normal");
-  const shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), btnNeed(shareText, shareSize, h))), capW = Math.min(W * R().titleW, Math.max(c(PHONE ? 130 : 170), btnNeed(title, c(PHONE ? O().phoneText : O().text), h)));
+  const shareText = "🔗 " + L().shareRoom, shareW = Math.min(W * 0.36, btnWide(c(PHONE ? 140 : 170), shareText, "normal", B));   // (SPEC-074: as wide as its words need)
   const ping = net.ping !== null && net.status !== "reconnecting", capH = ping ? h / 2 : h, tsz = c(PHONE ? O().phoneText : O().text);
+  ctx.font = textFont(900, tsz);   // the caption is text, drawn by fitText below: measured as it is drawn
+  const capW = Math.min(W * R().titleW, Math.max(c(PHONE ? 130 : 170), scaledW(title) + 2 * g));
   const ts = fitText(title, f.X0 + capW / 2, y + capH / 2, tsz, capW, "center", M().ink, 900, minMain());
   rect("online:title", f.X0, y, capW, capH, title, { size: ts });
   if (ping) {
@@ -382,7 +383,7 @@ export function nameLayout(kind, text) {
   throw new Error("nameLayout: no such kind " + kind);
 }
 // where a friend's line about the owner goes: beside Leave in the last row
-const leaveWidth = B => Math.max(c(PHONE ? 90 : 160), btnNeed("◀ " + L().leaveRoom, roleSize("normal"), B));
+const leaveWidth = B => btnWide(c(PHONE ? 90 : 160), "◀ " + L().leaveRoom, "normal", B);
 function waitLine(f) { const x = f.X0 + leaveWidth(f.B) + f.g; return { x, w: f.X1 - x }; }
 // step 1's title row: the title (left) and the small code (right)
 function chooseGeom(f) {

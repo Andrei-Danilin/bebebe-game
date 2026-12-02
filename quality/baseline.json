@@ -561,7 +561,7 @@
         "buildTrick3D": 61
       },
       "src/client/ui/character/items.js": {
-        "itemsPhone": 86
+        "itemsPhone": 85
       },
       "src/client/ui/character/progress.js": {
         "progressPage": 98
@@ -1150,7 +1150,7 @@
         "drawHUDPhone": 35
       },
       "src/client/ui/screens.js": {
-        "drawFrame": 19,
+        "drawFrame": 17,
         "drawOverlay": 36,
         "drawOverlayPhone": 19
       },
@@ -1453,24 +1453,6 @@
       "category": "exports",
       "file": "online/src/stats.js",
       "name": "COUNTERS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/art.js",
-      "name": "TRICK_ICON",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/art.js",
-      "name": "WORLD_ITEM_ART",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/art.js",
-      "name": "itemIcon",
       "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {

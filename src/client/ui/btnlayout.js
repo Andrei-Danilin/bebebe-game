@@ -2,16 +2,17 @@
 // SPEC-074 (Andrei, 2026-12-01: "one text size on all buttons, not one that depends on the length of the text"; "two-line labels almost always break the look: rewrite the text instead"): every button has a ROLE
 // (LOOK.BTN.text: main, normal, small, homePlay, homeSub) and its label is drawn at the role's size, on one line, never shrunk or cut by the button. A screen says WHAT goes in a row and in which role; this module
 // decides WHERE (padding and gap: LOOK.BTN). A row that does not fit gets the room that is free, then two rows, then icons alone; a screen that still does not fit steps EVERY role down together (layoutPass,
-// 0.5 px at a time, never below the readable floor) and says so (layoutShrunk): the layout audit (tests/layout-audit.spec.js) fails on that, so a text that does not fit is rewritten shorter. Text that is not a
-// button is fitted by ui/text.js. The audit reads b.role, b.size, b.textW and b.vis.
+// LOOK.BTN.step at a time, never below the readable floor) and says so (layoutShrunk): the layout audit (tests/layout-audit.spec.js) fails on that, so a text that does not fit is rewritten shorter. Text that is not a
+// button is fitted by ui/text.js. The audit reads b.role, b.size, b.textW (what is painted inside the button: the label with its outline, and its picture) and b.vis.
 import { art, artPick, PAPER_BTN } from "../art.js";
 import { LOOK } from "../look.js";
-import { PHONE } from "../screen.js";
+import { PHONE, UH, UW } from "../screen.js";
+import { lang } from "../../i18n.js";
 import { art9Visible, drawArt9, drawArtFit } from "./artdraw.js";
 import { addButton, regButton } from "./draw.js";
 import { btnGap, cpx, minPx, px } from "./layout.js";
 import { paperUI } from "./paper.js";
-import { label, labelInk, labelStroke, noteText, plainText } from "./text.js";
+import { label, labelInk, labelStroke, noteText, plainText, priceLabel } from "./text.js";
 
 /** the padding at each end of a label, UI px */
 const btnPad = () => px(LOOK.BTN.padX);
@@ -22,38 +23,42 @@ const iconMin = () => (PHONE ? cpx(LOOK.PHONE_BTN_MIN) : LOOK.BTN.minIcon);
 const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (✕ ⏭ ?) has no padding: a small square button needs only itself
 
 // ---------- the roles and the safety net (SPEC-074 AC 1, 5) ----------
-const STEP = 0.5;   // px: how far the safety net takes every role down at a time
-let steps = 0, tight = 1, shrunk = null, culprits = [];   // the screen's step-down now, the tightest have / need seen in this pass, what the last pass ended with, what did not fit at the role sizes
+const stepPx = () => px(LOOK.BTN.step);   // how far the safety net takes every role down at a time: 0.5 in the platform's own unit (CSS px on a phone)
+let steps = 0, fits = true, shrunk = null, culprits = [];   // the screen's step-down now, whether this pass fit, what the last pass ended with, what did not fit at the role sizes
+const memo = new Map();   // screen, size and language → { steps, culprits } the last time: the next frame starts there (SPEC-074 review: a search every frame cost 15 passes)
 const rolePx = role => {
   const v = LOOK.BTN.text[role];
   if (!v) throw new Error(`no button role "${role}" (LOOK.BTN.text)`);
   return PHONE ? cpx(v.phone) : v.desk;
 };
 /** the label size of a button role, UI px: LOOK.BTN.text (phone: CSS px, desktop: UI px), less the screen's safety-net steps, never below the readable floor (a role that is lower already keeps its own value) */
-export const roleSize = (role, stepped = steps) => Math.min(rolePx(role), Math.max(btnMin(), rolePx(role) - stepped * STEP));
-/** something did not fit at the role sizes: `have` px for `need` px of it (a row of buttons, a label in its button); `text` says what (the first pass, at the role sizes, keeps the list: layoutShrunk().culprits) */
-export const noteMisfit = (have, need, text = "") => { tight = Math.min(tight, have / need); if (!steps) culprits.push({ text, over: need - have }); };
-const maxSteps = () => Math.ceil((Math.max(...Object.keys(LOOK.BTN.text).map(rolePx)) - btnMin()) / STEP);
+export const roleSize = (role, stepped = steps) => Math.min(rolePx(role), Math.max(btnMin(), rolePx(role) - stepped * stepPx()));
+/** something did not fit at the role sizes: `have` px for `need` px of it (a row of buttons, a label in its button); `text`, when it is one label, names it (the pass at the role sizes keeps the list: layoutShrunk().culprits) */
+export const noteMisfit = (have, need, text = "") => { fits = false; if (text && !steps) culprits.push({ text, over: need - have }); };
+const maxSteps = () => Math.ceil((Math.max(...Object.keys(LOOK.BTN.text).map(rolePx)) - btnMin()) / stepPx());
 /**
- * Draws a screen with `draw()` and, when something did not fit at the role sizes, again with every role stepped down together (0.5 px a step: a guess from how tight it was, then the fewest steps that fit) until it
- * fits or every role is at the floor. `repeat` false: one pass (the game screen). The result is layoutShrunk(): { screen, steps } or null.
+ * Draws a screen with `draw()` and, when something did not fit at the role sizes, again with every role stepped down together (LOOK.BTN.step a step) until it fits or every role is at the floor: a bisection over
+ * the steps for the fewest that fit. The result is remembered for the screen (mode, size, language): the next frame draws at the remembered steps and at one fewer (that one must not fit), two passes; a
+ * remembered 0 is one pass; the search runs again only when that no longer holds. `repeat` false: one pass (the game screen). The result is layoutShrunk(): { screen, steps, culprits } or null.
  * @param {() => void} draw @param {string} screen @param {boolean} repeat
  */
 export function layoutPass(draw, screen, repeat) {
-  const top = repeat ? maxSteps() : 0;
-  let last = -1;
+  const top = repeat ? maxSteps() : 0, key = `${screen}|${UW}|${UH}|${lang}`, known = repeat ? memo.get(key) : null;
+  const p = { last: -1, fits: n => { steps = p.last = n; fits = true; draw(); return fits; } };   // a pass at n steps: did it fit?
+  const now = known && holds(p, known.steps, top) ? known : search(p, top);
+  if (repeat && now !== known) { if (memo.size > 64) memo.clear(); memo.set(key, now); }
+  shrunk = now.steps ? { screen, steps: now.steps, culprits: now.culprits } : null;
+}
+// the remembered steps still hold: the pass one below them does not fit and theirs does (at the floor nothing fits better); none remembered: 0 fits. The last pass drawn is the one at `n`
+const holds = (p, n, top) => (n ? !p.fits(n - 1) && (p.fits(n) || n === top) : p.fits(0));
+// the fewest steps that fit, by bisection over [0, top] (the screen at the floor is the answer when nothing fits); the pass at the role sizes names what did not fit
+function search(p, top) {
   culprits = [];
-  const fitsAt = n => { steps = last = n; tight = 1; draw(); return tight >= 1 - 1e-9; };
-  let lo = 0, hi = fitsAt(0) ? 0 : null;
-  while (hi === null) {   // grow until it fits
-    const next = Math.min(top, lo + Math.max(1, Math.floor((1 - tight) * top * 0.25)));
-    if (next === lo) hi = lo;   // nothing left to step down: the screen stays as it is
-    else if (fitsAt(next)) hi = next;
-    else lo = next;
-  }
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fitsAt(mid)) hi = mid; else lo = mid; }   // the fewest steps that fit
-  if (last !== hi) fitsAt(hi);
-  shrunk = hi ? { screen, steps: hi, culprits } : null;
+  if (p.fits(0)) return { steps: 0, culprits };
+  let lo = 0, hi = top;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p.fits(mid)) hi = mid; else lo = mid; }
+  if (p.last !== hi) p.fits(hi);
+  return { steps: hi, culprits };
 }
 /** the last screen drawn: { screen, steps, culprits: [{ text, over }] (what did not fit at the role sizes, px too wide) } when it had to step every role down, else null */
 export const layoutShrunk = () => shrunk;
@@ -62,18 +67,27 @@ export const layoutShrunk = () => shrunk;
 // SPEC-074 AC 6: the paper pictures have a transparent margin; the label's padding is measured from the paper you SEE (art9Visible), so a button of height h also pays for the margin: both sides together, UI px,
 // of the widest paper picture (a layout does not know the colour yet; the difference between them is under a px). No paper on the game screen
 const PAPERS = [...new Set(Object.values(PAPER_BTN))];
-export const paperGap = h => (paperUI() ? Math.max(...PAPERS.map(n => 4 * h - art9Visible(n, 0, 0, 4 * h, h, h * LOOK.PAPER.btnCorner).w)) : 0);
+let gapPerH = 0;   // both side margins of the widest paper picture per unit of button height; measured once, when every paper picture is loaded (0 before: art9Visible knows no margin of a picture that is not there)
+export function paperGap(h) {
+  if (!paperUI()) return 0;
+  if (!gapPerH && PAPERS.every(n => art(n))) gapPerH = Math.max(...PAPERS.map(n => 4 - art9Visible(n, 0, 0, 4, 1, LOOK.PAPER.btnCorner).w));
+  return gapPerH * h;
+}
 /** the room from a button's edge to the label's ink at each end: padX from the painted paper and the paper's margin (a single glyph has none: a small square button never shrinks it; `paper` false: a plain
  * button, whose edge is its rectangle; a layout that does not know the colour counts the paper) */
 const edgeOf = (text, h, paper = true) => (padOf(text) ? padOf(text) + (paper ? paperGap(h) / 2 : 0) : 0);
 const FIT_SLACK = 0.01;   // px: a button made exactly as wide as btnNeed says must not be called too narrow for the rounding of the two sums
 const isPaper = color => !!PAPER_BTN[color];
 /** the width a button of height h needs for `text` at `size`: the label as painted (labelInk: text and outline) and the room at both ends */
-export const btnNeed = (text, size, h) => labelInk(text, size) + 2 * edgeOf(text, h);
+const btnNeed = (text, size, h) => labelInk(text, size) + 2 * edgeOf(text, h);
 /** a button of height h that is `w` wide, or as wide as its label needs at `role` (× k: a margin for wider fonts) when that is more: a row with free room hands it out (SPEC-074 AC 4) */
 export const btnWide = (w, text, role, h, k = 1) => Math.max(w, btnNeed(text, roleSize(role), h) * k);
 /** the width a label of `role` may take in a button w × h of `color` (what fitButton leaves it): for a text that picks its wording before the button is made (priceLabel) */
-export const btnRoom = (w, h, color, role) => w - 2 * edgeOf("xx", h, isPaper(color)) - labelStroke(roleSize(role));
+const btnRoom = (w, h, color, role) => w - 2 * edgeOf("xx", h, isPaper(color)) - labelStroke(roleSize(role));
+/** a button (in the box { x, y, w, h }) with the price wording that fits: "Get for 🪙 N", shortened to "Get 🪙 N" / "🪙 N" when the room (what fitButton leaves a `normal` label) is short; `prefix`: "🔒 " / "✔ " in front (SPEC-033) */
+export function priceButton({ x, y, w, h }, price, color, act, prefix = "") {
+  return fitButton(x, y, w, h, priceLabel(price, btnRoom(w, h, color, "normal"), roleSize("normal"), prefix), color, act, "normal");
+}
 
 // ---------- a row of buttons ----------
 // the labels whose width decides an item: its text and `alt` (the other label it shows later: a toggle keeps one width); an item with no text (a spacer) has none
@@ -117,7 +131,7 @@ export function layoutRow(x, w, items, o) {
   const shown = items.map(it => (it.icon ? { ...it, text: it.icon, alt: undefined, min: Math.max(it.min ?? 0, iconMin()) } : it)), ws = fit(shown);
   if (ws) return { rows: [row(shown, ws, true)] };
   const need = shown.map(it => needOf(it, sizeOf(it), measure)), room = w - gap * (items.length - 1);
-  noteMisfit(room, sum(need), shown.map(it => it.text).filter(Boolean).join(" · "));
+  noteMisfit(room, sum(need));   // (the labels that did not fit name themselves: fitButton, iconGroup, homeButton)
   return { rows: [row(shown, need.map(v => v * room / sum(need)), true)] };
 }
 
@@ -126,10 +140,8 @@ export function layoutRow(x, w, items, o) {
  * screen steps every role down (noteMisfit). b.role, b.size; b.textW: the label as painted (labelInk, LOOK.TEXT_TEST_SCALE).
  */
 export function fitButton(x, y, w, h, text, color, act, role) {
-  const size = roleSize(role), b = addButton(x, y, w, h, text, color, act, size), paper = isPaper(color);
-  const need = labelInk(text, size) + 2 * edgeOf(text, h, paper);
+  const b = Object.assign(addButton(x, y, w, h, text, color, act, roleSize(role)), { role }), need = b.textW + 2 * edgeOf(text, h, isPaper(color));
   if (need > w + FIT_SLACK) noteMisfit(w, need, text);
-  b.textW = labelInk(text, size); b.role = role;
   return b;
 }
 export const iconOf = text => /^(\p{Extended_Pictographic}\S*) /u.exec(text ?? "")?.[1];   // the emoji in front of a label is its icon
@@ -151,9 +163,10 @@ export function rowButtons(box, items, o) {
 // SPEC-027: a paper button with no label, only an icon picture (icon, or its emoji fallback) on iconOnly of its height; no pictures — a button with the emoji
 export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, role, id) {
   const paper = PAPER_BTN[color], pic = artPick(icon);
-  if (paperUI() && pic && paper && drawArt9(paper, x, y, w, h, Math.min(w, h) * LOOK.PAPER.btnCorner)) {
+  const corner = Math.min(w, h) * LOOK.PAPER.btnCorner;
+  if (paperUI() && pic && paper && drawArt9(paper, x, y, w, h, corner)) {
     drawArtFit(pic, x + w / 2, y + h / 2, Math.min(w, h) * LOOK.PAPER.iconOnly);
-    return Object.assign(regButton(x, y, w, h, emoji, act, id, Math.min(w, h) * LOOK.PAPER.iconOnly), { role });
+    return Object.assign(regButton(x, y, w, h, emoji, act, id, Math.min(w, h) * LOOK.PAPER.iconOnly), { role, paper: true, vis: art9Visible(paper, x, y, w, h, corner) });
   }
   const b = fitButton(x, y, w, h, emoji, color, act, role); b.id = id;
   return b;
@@ -183,7 +196,7 @@ export function iconTab(x, y, w, h, a, role) {
   const corner = Math.min(w, h) * LOOK.PAPER.btnCorner;
   drawArt9(paper, x, y, w, h, corner);
   const vis = art9Visible(paper, x, y, w, h, corner), { size, tw } = iconGroup(vis, { icon: pic, ic: tabPic(h), icMin: tabPicMin(h), text: a.text, role });
-  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis });
+  Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis, paper: true });
 }
 // SPEC-030 AC 8 / SPEC-032 AC 6 / SPEC-074 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred
 // in the painted (visible) button with its outline and padX at both ends, or, if it runs onto the icon, moved right by exactly that much (a label that does not fit even then: noteMisfit). Without pictures a plain
@@ -199,6 +212,6 @@ export function homeButton(x, y, w, h, a, role) {
   drawArtFit(pic, ix + ic / 2, y + h / 2, ic);
   label(a.text, cx, y + h / 2 + 1, size, "#fff", "center");
   if (PHONE) noteText("main", size);
-  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + ink), { size, role, vis });
+  Object.assign(regButton(x, y, w, h, a.emoji + a.text, a.act, a.id, ic + gap + ink), { size, role, vis, paper: true });
   return { id: a.id, x, y, w, h, gap, vis, icon: { x: ix, y: y + h / 2 - ic / 2, w: ic, h: ic }, label: { x: cx - ink / 2, w: ink, cx, size, shifted: cx > mid } };
 }

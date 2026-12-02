@@ -13,7 +13,7 @@ import { ui } from "../state.js";
 import { openPictures, openPractice } from "../tutorial.js";
 import { sheetArt } from "../tutorial-data.js";
 import { openGrownUps } from "./grownups.js";
-import { btnNeed, fitButton, homeButton, layoutRow, roleSize, btnWide } from "./btnlayout.js";
+import { btnWide, fitButton, homeButton, layoutRow } from "./btnlayout.js";
 import { circle, fillStroke, heartPath, regButton, rr } from "./draw.js";
 import { drawArtFit, emojiAt, fadeIn, fadeOut, fillT, noteArt } from "./artdraw.js";
 import { menuFrame } from "./menu.js";
@@ -67,7 +67,7 @@ export function drawStory() {
   const bw = PHONE ? B : btnWide(S.backW, backText, "normal", B);   // SPEC-074: as wide as its words need (the title beside it is text and gives way)
   fitButton(X0, Y0, bw, B, backText, M.back, goBack, "normal").id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;
-  const tsz = roleSize("normal"), tw = Math.max(B, Math.min((X1 - X0) * S.rulesBtnMax, Math.max(btnNeed(tText, tsz, B), btnNeed("❓ " + L().howToPlay, tsz, B))));
+  const tw = Math.min((X1 - X0) * S.rulesBtnMax, Math.max(btnWide(B, tText, "normal", B), btnWide(B, "❓ " + L().howToPlay, "normal", B)));   // (one width for both of its labels)
   fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, "normal").id = rules ? "story:chapters" : "story:rules";
   const title = rules ? "❓ " + L().howToPlay : (open ? "" : "🔒 ") + chapterTitle(c);
   const tx0 = X0 + bw + g, tmax = X1 - tw - g - tx0, tf = fitLine(title, PHONE ? Math.max(minMain, storyPx(20)) : 26, minMain, tmax);   // SPEC-031: × масштаб экрана

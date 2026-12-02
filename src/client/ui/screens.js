@@ -88,12 +88,14 @@ function drawOverlay() {
   else if (mode === "lose") loseDesktop();
 }
 
-// SPEC-074 AC 5: a menu screen that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass); the game screen is drawn once
+// SPEC-074 AC 5: every screen but the game (the menus, pause, win, lose) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
+// effects, markers and mood only draw, and the lists they fill are emptied at the start of each pass); the game screen is drawn once
 export function drawUI(t) {
   ui.draws++;
-  layoutPass(() => drawFrame(t), mode, inMenus());
+  const wall = rotateWall();   // (the "turn the phone" notice covers everything: the screen under it is not drawn, and does not need to fit)
+  layoutPass(() => drawFrame(t, wall), mode, mode !== "play" && !wall);
 }
-function drawFrame(t) {
+function drawFrame(t, wall) {
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
   // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
   ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;
@@ -104,19 +106,21 @@ function drawFrame(t) {
   if (mode === "play" && ui.banner) drawBanner();
   if (!inMenus()) drawRainBanner();                    // SPEC-051: "Coin rain!" and the countdown (nothing outside the rain)
   if (mode === "play" && ui.onlinePlay) drawOnlineBadge();   // SPEC-013: the ping badge of the online HUD
-  drawOverlay();
+  if (!wall) drawOverlay();
   if (PHONE && nameInput) {                // телефон: поле ввода следует за своей подписью (клавиатура могла поменять высоту экрана)
     const b = ui.buttons.find(q => q.id === "name:" + nameInput.slot);
     if (b) { nameInput.rect = { x: b.x, y: b.y, w: b.w, h: b.h }; placeNameInput(); }
   }
   ui.rotateShown = false;
-  if (rotateWall()) {                      // SPEC-038 AC 2: под заставкой ничего не нажимается — и вне режима телефона
-    ui.buttons = []; ui.rotateShown = true;
-    ctx.fillStyle = "rgba(20,30,25,.92)"; ctx.fillRect(0, 0, UW, UH);
-    if (PHONE) {   // телефон: узкий экран — крупно в несколько строк
-      const h = pWrap(L().rotate, UW / 2, 0, "title", 30, UW - cpx(32), 3, "#fff", 900);   // мерка
-      ctx.fillStyle = "rgba(20,30,25,1)"; ctx.fillRect(0, 0, UW, UH);
-      pWrap(L().rotate, UW / 2, UH / 2 - h / 2, "title", 30, UW - cpx(32), 3, "#fff", 900);
-    } else label(L().rotate, UW / 2, UH / 2, 44, "#fff");
-  }
+  if (wall) drawWall();
+}
+// SPEC-038 AC 2: under the "turn the phone" notice nothing is pressed (and not outside the phone mode either)
+function drawWall() {
+  ui.buttons = []; ui.rotateShown = true;
+  ctx.fillStyle = "rgba(20,30,25,.92)"; ctx.fillRect(0, 0, UW, UH);
+  if (PHONE) {   // телефон: узкий экран — крупно в несколько строк
+    const h = pWrap(L().rotate, UW / 2, 0, "title", 30, UW - cpx(32), 3, "#fff", 900);   // мерка
+    ctx.fillStyle = "rgba(20,30,25,1)"; ctx.fillRect(0, 0, UW, UH);
+    pWrap(L().rotate, UW / 2, UH / 2 - h / 2, "title", 30, UW - cpx(32), 3, "#fff", 900);
+  } else label(L().rotate, UW / 2, UH / 2, 44, "#fff");
 }
