@@ -301,6 +301,54 @@ export const CFG = {
     waves: { every: 20, depth: 2, time: 6, slowMul: 0.6, rise: 0.8, minRun: 3, minTotal: 10, kidCost: 30, exitPad: 1.2, exitTurn: 5, repathR: 3 },                                 // волны Пляжа: полосы берега глубиной depth клеток у края карты (нижнего, если там свободно не меньше minTotal клеток); раз в every сек волна накрывает их на time сек (в картинке — rise сек подъёма и спада); в воде маленькие — slowMul скорости; полоса короче minRun клеток не берётся; kidCost — цена клетки волны в поиске пути ботов и автопилота; exitPad — клеток за краем полосы, куда выходит папа, оказавшийся в ней (exitTurn, repathR — как у поливалок)
     footprints: { every: 0.4, life: 8, max: 90, quietRange: 6, arrive: 1.5, followRange: 2.5, followAge: 2 }                                                            // следы Зимы: бегущий оставляет след раз в every сек, он тает life сек; следов не больше max; боты тихо идут по снегу, пока папа ближе quietRange клеток; папа не идёт к свежему следу, если он ближе arrive клеток; замечает след не дальше followRange клеток и не старше followAge сек
   },
+  // SPEC-076 (придумал Claude, проверить с детьми и Андреем): наклейки-находки спрятаны на уровнях levels каждого мира (по одной на уровень; на 1-м — рисунок детей, на 20-м — босс и дождь монет). FINDS_ON 0 — ни одной (игра до SPEC-076);
+  // в тренировках, обучении и онлайн-комнатах (пока) их нет. list — 36 штук: id (мир-уровень; хранится в сохранении), мир, уровень, имя на четырёх языках (листы 45–47: порядок картинки = порядок уровней). spot — как выбрать место (число — вес, больше — лучше):
+  // minFromKids — клеток пути от двери домика детей, не ближе; bush — рядом с кустом или в нём (reach px сверх радиуса куста), deadEnd — тупик или угол (не меньше walls занятых из 4 соседних клеток), behind — за стеной или домом, не видно от дверей детей;
+  // нет места с весом — самая дальняя от двери клетка. pick — px сверх радиуса ребёнка, чтобы взять находку
+  FINDS_ON: 1,
+  FINDS: {
+    levels: [3, 6, 9, 12, 15, 18],
+    spot: { minFromKids: 8, bush: 3, bushReach: 20, deadEnd: 2, walls: 3, behind: 1 },
+    pick: 16,
+    list: [
+      { id: "park-3", world: "park", level: 3, name: { en: "Ladybug", es: "Vaquita de San Antonio", pt: "Joaninha", ru: "Божья коровка" } },
+      { id: "park-6", world: "park", level: 6, name: { en: "Pond duck", es: "Patito de la laguna", pt: "Patinho do lago", ru: "Утёнок" } },
+      { id: "park-9", world: "park", level: 9, name: { en: "Red kite", es: "Barrilete rojo", pt: "Pipa vermelha", ru: "Воздушный змей" } },
+      { id: "park-12", world: "park", level: 12, name: { en: "Happy snail", es: "Caracol feliz", pt: "Caracol feliz", ru: "Улитка" } },
+      { id: "park-15", world: "park", level: 15, name: { en: "Lost teddy", es: "Osito perdido", pt: "Ursinho perdido", ru: "Мишка" } },
+      { id: "park-18", world: "park", level: 18, name: { en: "Acorn", es: "Bellota", pt: "Bolota", ru: "Жёлудь" } },
+      { id: "field-3", world: "field", level: 3, name: { en: "Whistle", es: "Silbato", pt: "Apito", ru: "Свисток" } },
+      { id: "field-6", world: "field", level: 6, name: { en: "Trophy", es: "Copa", pt: "Troféu", ru: "Кубок" } },
+      { id: "field-9", world: "field", level: 9, name: { en: "Lost boot", es: "Botín perdido", pt: "Chuteira perdida", ru: "Бутса" } },
+      { id: "field-12", world: "field", level: 12, name: { en: "Water bottle", es: "Botella de agua", pt: "Garrafa de água", ru: "Бутылка воды" } },
+      { id: "field-15", world: "field", level: 15, name: { en: "Corner flag", es: "Banderín de córner", pt: "Bandeirinha de escanteio", ru: "Угловой флажок" } },
+      { id: "field-18", world: "field", level: 18, name: { en: "Keeper glove", es: "Guante de arquero", pt: "Luva de goleiro", ru: "Перчатка вратаря" } },
+      { id: "city-3", world: "city", level: 3, name: { en: "Pigeon", es: "Paloma", pt: "Pombo", ru: "Голубь" } },
+      { id: "city-6", world: "city", level: 6, name: { en: "Toy taxi", es: "Taxi de juguete", pt: "Táxi de brinquedo", ru: "Такси" } },
+      { id: "city-9", world: "city", level: 9, name: { en: "Traffic cone", es: "Cono de tránsito", pt: "Cone de trânsito", ru: "Конус" } },
+      { id: "city-12", world: "city", level: 12, name: { en: "Red balloon", es: "Globo rojo", pt: "Balão vermelho", ru: "Шарик" } },
+      { id: "city-15", world: "city", level: 15, name: { en: "Hot dog", es: "Pancho", pt: "Cachorro-quente", ru: "Хот-дог" } },
+      { id: "city-18", world: "city", level: 18, name: { en: "Street cat", es: "Gato callejero", pt: "Gato de rua", ru: "Кот" } },
+      { id: "school-3", world: "school", level: 3, name: { en: "Apple", es: "Manzana", pt: "Maçã", ru: "Яблоко" } },
+      { id: "school-6", world: "school", level: 6, name: { en: "Heart eraser", es: "Goma corazón", pt: "Borracha de coração", ru: "Ластик-сердечко" } },
+      { id: "school-9", world: "school", level: 9, name: { en: "Gold-star homework", es: "Tarea con estrella", pt: "Lição com estrela", ru: "Пятёрка со звездой" } },
+      { id: "school-12", world: "school", level: 12, name: { en: "Crayons", es: "Crayones", pt: "Giz de cera", ru: "Мелки" } },
+      { id: "school-15", world: "school", level: 15, name: { en: "Class hamster", es: "Hámster de la clase", pt: "Hamster da turma", ru: "Хомяк" } },
+      { id: "school-18", world: "school", level: 18, name: { en: "Lunchbox", es: "Vianda", pt: "Lancheira", ru: "Ланчбокс" } },
+      { id: "beach-3", world: "beach", level: 3, name: { en: "Seashell", es: "Caracola", pt: "Conchinha", ru: "Ракушка" } },
+      { id: "beach-6", world: "beach", level: 6, name: { en: "Starfish", es: "Estrella de mar", pt: "Estrela-do-mar", ru: "Морская звезда" } },
+      { id: "beach-9", world: "beach", level: 9, name: { en: "Crab", es: "Cangrejo", pt: "Caranguejo", ru: "Краб" } },
+      { id: "beach-12", world: "beach", level: 12, name: { en: "Sand bucket", es: "Balde de arena", pt: "Balde de areia", ru: "Ведёрко" } },
+      { id: "beach-15", world: "beach", level: 15, name: { en: "Beach ball", es: "Pelota de playa", pt: "Bola de praia", ru: "Мяч" } },
+      { id: "beach-18", world: "beach", level: 18, name: { en: "Message bottle", es: "Mensaje en botella", pt: "Mensagem na garrafa", ru: "Письмо в бутылке" } },
+      { id: "winter-3", world: "winter", level: 3, name: { en: "Penguin", es: "Pingüino", pt: "Pinguim", ru: "Пингвин" } },
+      { id: "winter-6", world: "winter", level: 6, name: { en: "Hot cocoa", es: "Chocolatada", pt: "Chocolate quente", ru: "Какао" } },
+      { id: "winter-9", world: "winter", level: 9, name: { en: "Sled", es: "Trineo", pt: "Trenó", ru: "Санки" } },
+      { id: "winter-12", world: "winter", level: 12, name: { en: "Carrot nose", es: "Nariz de zanahoria", pt: "Nariz de cenoura", ru: "Морковка" } },
+      { id: "winter-15", world: "winter", level: 15, name: { en: "Snow globe", es: "Globo de nieve", pt: "Globo de neve", ru: "Снежный шар" } },
+      { id: "winter-18", world: "winter", level: 18, name: { en: "Ice skate", es: "Patín de hielo", pt: "Patim de gelo", ru: "Конёк" } }
+    ]
+  },
   // правила честности уровня
   DOOR_APRON: 2,             // клеток свободно перед каждой дверью домиков
   HOUSE_PATH: [18, 70],      // клеток — путь Большого от его двери до клетки перед дверью маленьких (A*)
