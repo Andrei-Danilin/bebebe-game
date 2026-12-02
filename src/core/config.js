@@ -350,6 +350,30 @@ export const CFG = {
       { id: "winter-18", world: "winter", level: 18, name: { en: "Ice skate", es: "Patín de hielo", pt: "Patim de gelo", ru: "Конёк" } }
     ]
   },
+  // SPEC-077 (идею 6 решил Андрей 2026-12-01; двенадцать секретов, их условия и числа придумал Claude, проверить с детьми): шутки, спрятанные в самой игре. Секрет не меняет правил и баланса: только картинка, слово,
+  // поза и звук; ядро лишь читает игру и пишет событие "secret" (secrets.js). SECRETS_ON 0 — ни одного. Не бывает в тренировках, в онлайн-комнатах и после победы. Шесть секретов — в любом мире (world: null), шесть — в своём.
+  // sleepy: папа гуляет quietTime сек, никого не видя и не слыша → зевает и храпит (раз за уровень). dizzy: игрок на ходу повернулся turns раз по 360° за spinTime сек → звёздочки над головой (не чаще раза в cooldown сек на игрока).
+  // grouphug: обнимашка второго малыша не позже groupGap сек после того, как папу снова можно обнимать (между обнимашками правило держит HUG_STUN + 0,3 сек). closecall: игрок вышел из дома папы на ногах за lastSecond сек до выброса.
+  // puddles: игрок пробежал через puddleCount разных луж; goal: мяч игрока подкатился к воротам ближе reach px (мяч идёт до 7,5 px за шаг); icecream: игрок стоит у остановившегося фургона (в near клетках) truckTime сек; statues: игрок не шелохнулся на bells звонках подряд;
+  // surf: игрок в полосе, когда её накрыли waves волн; banana2: папа поскользнулся slips-й раз за уровень; snowdad: в папу попало hits снежков за уровень
+  SECRETS_ON: 1,
+  SECRETS: {
+    list: [
+      { id: "sleepy", world: null }, { id: "dizzy", world: null }, { id: "grouphug", world: null }, { id: "doublekiss", world: null }, { id: "banana2", world: null }, { id: "closecall", world: null },
+      { id: "puddles", world: "park" }, { id: "goal", world: "field" }, { id: "icecream", world: "city" }, { id: "statues", world: "school" }, { id: "surf", world: "beach" }, { id: "snowdad", world: "winter" }
+    ],
+    sleepy: { quietTime: 20 },
+    dizzy: { turns: 5, spinTime: 6, cooldown: 10 },
+    grouphug: { groupGap: 1.5 },
+    banana2: { slips: 2 },
+    closecall: { lastSecond: 1 },
+    puddles: { puddleCount: 5 },
+    goal: { reach: 12 },
+    icecream: { truckTime: 3, near: 2 },
+    statues: { bells: 3 },
+    surf: { waves: 3 },
+    snowdad: { hits: 3 }
+  },
   // правила честности уровня
   DOOR_APRON: 2,             // клеток свободно перед каждой дверью домиков
   HOUSE_PATH: [18, 70],      // клеток — путь Большого от его двери до клетки перед дверью маленьких (A*)

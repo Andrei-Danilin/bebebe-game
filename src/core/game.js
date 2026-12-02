@@ -16,6 +16,7 @@ import { bossFor } from "./mood.js";
 import { moveEntity } from "./path.js";
 import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
 import { updateRain } from "./rain.js";
+import { initSecrets, updateSecrets } from "./secrets.js";
 import { checkContacts, finishWin, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
@@ -61,7 +62,7 @@ export function newGame(opts = {}) {
     shots: [], shotSeq: 0,                                   // SPEC-043: the launched world items (football, plane, snowball): { id, kind, x, y, dx, dy, left, bounces, t, by, seen }
     // SPEC-008: журнал событий игры { t (сек игры), type, …данные } — для тестов, отчёта баланса и счёта монеток (SPEC-009).
     // Только простые данные; не длиннее CFG.EVENT_LOG_MAX (старые выпадают); очищается в начале уровня (startGame).
-    events: [], eventsHead: 0,                               // SPEC-040 AC 10: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full
+    events: [], eventsHead: 0, eventSeq: 0,                  // SPEC-040 AC 10: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full; SPEC-077: eventSeq — events logged in all
     bonusStars: [], starCd: 10, starSeq: 0,                  // бонусные звёздочки (отдельно от предметов)
     kisses: [], kissSeq: 0,                                  // летящие воздушные поцелуи
     kitHintDone: false,                                      // подсказка «Нажми 🩹» (SPEC-007): раз за уровень (её время — у клиента)
@@ -76,6 +77,7 @@ export function newGame(opts = {}) {
     moveGrid: new Uint8Array(N_FINE), seeGrid: new Uint8Array(N_FINE), moveGridBig: new Uint8Array(N_FINE),
     scratch: null,                                           // SPEC-040 AC 10: the searches' reusable buffers (grid.js), made on first use
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
+    secrets: /** @type {any} */ (null),                      // SPEC-077: the watchers of the joke secrets (secrets.js initSecrets), null: none — practice, online, SECRETS_ON 0
     find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
     findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
@@ -192,6 +194,7 @@ export function buildGame(world, n, slots) {
   G.autoNavs = {}; G.autoMove = [];
   initTrick();                                               // SPEC-042: the level's trick starts from zero (a practice game has none)
   placeFind();                                               // SPEC-076: after the layout and the trick — its own random stream, the game's is untouched
+  initSecrets();                                             // SPEC-077: the joke watchers start from zero (they read the game, never draw its rng)
   if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
   hooks.rebuild();
 }
@@ -303,6 +306,7 @@ export function update(dt) {
   updateItems(dt);
   updateStars(dt);
   updateFind();
+  updateSecrets(dt);                                         // SPEC-077: last, after every rule of the step has run — it only reads
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы
   if (G.pendingWin > 0) { G.pendingWin -= dt; if (G.pendingWin <= 0 && G.phase !== "won") { if (G.big.kind) winNow(); else startKindWalk(); } }
   // проигрыша больше нет: кого не спасли — отдыхает в домике и возвращается (за это меньше монеток)

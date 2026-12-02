@@ -12,6 +12,9 @@ const SPLASH_COLOR = "#4cc9f0";
 const LOOKAHEAD = 0.8;    // cells before a puddle's edge where a bot starts tiptoeing (fx.quiet)
 function drops(x, y, n, sound = true, slot = "big") { emit("burst", { kind: "splash", x, y, n, color: SPLASH_COLOR }); if (sound) emit("sfx", { name: "splash", slot }); }   // the sound carries the splasher's slot (the client plays others' quieter)
 
+/** SPEC-077: the index of the puddle of trick T that e stands in (its radius + `extra` px), −1: none */
+export const puddleAt = (T, e, extra) => T.pieces.findIndex(p => Math.hypot(e.x - p.cx * CELL, e.y - p.cy * CELL) < p.r * CELL + extra);
+
 export const puddles = Object.freeze({
   name: "puddles", ...NO_HOOKS,
   // 3–5 puddles of radius r cells, each on a free cell with pad cells of free ground around it
@@ -39,9 +42,8 @@ export const puddles = Object.freeze({
       if ((st.loud[id] -= dt) <= 0) { delete st.loud[id]; delete fx.loud[id]; }
     }
     for (const id of Object.keys(st.cool)) if ((st.cool[id] -= dt) <= 0) delete st.cool[id];   // SPEC-052: the splash sound's gap per kid
-    const inside = (e, extra) => T.pieces.findIndex(p => Math.hypot(e.x - p.cx * CELL, e.y - p.cy * CELL) < p.r * CELL + extra);
     for (const l of G.littles) {
-      if (inside(l, l.r / 2) < 0) { delete st.wet[l.id]; continue; }
+      if (puddleAt(T, l, l.r / 2) < 0) { delete st.wet[l.id]; continue; }
       if (st.wet[l.id] || !isRunning(l)) continue;                 // tiptoeing through is silent; one splash a crossing
       st.wet[l.id] = true;
       st.loud[l.id] = C.splashTime; fx.loud[l.id] = C.splashMul;
@@ -51,7 +53,7 @@ export const puddles = Object.freeze({
       if (sound) st.cool[l.id] = C.splashGap;
       drops(l.x, l.y, C.drops, sound, l.slot);
     }
-    const bigIn = G.big.moving && inside(G.big, 0) >= 0;           // Dad: only a splash for the eyes
+    const bigIn = G.big.moving && puddleAt(T, G.big, 0) >= 0;           // Dad: only a splash for the eyes
     if (bigIn && !st.bigWet) drops(G.big.x, G.big.y, C.dropsDad);
     st.bigWet = bigIn;
   }

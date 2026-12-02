@@ -11,9 +11,10 @@ import { G } from "./active.js";
 // find, some, map, length, for … of) works as before, in time order, while the log has not wrapped; pushEvent overwrites the oldest event once
 // it is full instead of splicing the whole log down at every event. After a wrap the array is not in time order: orderedEvents(g) is (the
 // __bb.events getter and the balance report read that); counting readers (perSlotCounts) do not care. The cap is read at each push (tests change it).
-/** @param {{ events: GameEvent[], eventsHead: number }} g @param {GameEvent} e */
+/** @param {{ events: GameEvent[], eventsHead: number, eventSeq?: number }} g @param {GameEvent} e */
 export function pushEvent(g, e) {
   const max = CFG.EVENT_LOG_MAX, ev = g.events;
+  g.eventSeq = (g.eventSeq ?? 0) + 1;                        // SPEC-077: how many events the game has logged in all — a reader keeps this count and asks eventsSince for the new ones
   if (ev.length > max) { const keep = orderedEvents(g).slice(ev.length - max + 1); ev.length = 0; g.eventsHead = 0; ev.push(...keep); }   // the cap was lowered
   else if (g.eventsHead && ev.length < max) { const all = orderedEvents(g); ev.length = 0; g.eventsHead = 0; ev.push(...all); }   // the cap was raised again: back in time order
   if (ev.length < max) { ev.push(e); return; }
@@ -22,6 +23,8 @@ export function pushEvent(g, e) {
 }
 /** the events oldest first (a copy) @param {{ events: GameEvent[], eventsHead: number }} [g] */
 export function orderedEvents(g = G) { return g.eventsHead === 0 ? g.events.slice() : [...g.events.slice(g.eventsHead), ...g.events.slice(0, g.eventsHead)]; }
+/** the events logged since the count `seq` (g.eventSeq then), oldest first — the log is a ring, so a reader asks by count, not by index @param {number} seq */
+export function eventsSince(seq, g = G) { const n = (g.eventSeq ?? 0) - seq; return n > 0 ? orderedEvents(g).slice(-n) : []; }
 /** @param {{ events: GameEvent[], eventsHead: number }} [g] */
 export function clearEvents(g = G) { g.events.length = 0; g.eventsHead = 0; }
 // SPEC-012 AC 5: an effect for the client (it plays it as today): sfx { name, slot? } (SPEC-047: a sound of assets/audio or an old beep; slot — who made it:
