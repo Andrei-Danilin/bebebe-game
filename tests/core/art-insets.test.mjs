@@ -9,15 +9,19 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 let sharpOk = true;
 try { require.resolve("sharp"); } catch { sharpOk = false; }
+const { scan, NAMES } = require("../../scripts/scan-insets.js");   // (sharp is required inside scan(), not here)
 const fixture = JSON.parse(fs.readFileSync(new URL("../fixtures/button-insets.json", import.meta.url), "utf8"));
 
-test("the fixture has every paper button and sane margins", () => {
-  assert.deepEqual(Object.keys(fixture), ["btn_green", "btn_pink", "btn_orange", "btn_grey", "btn_purple", "btn_blue"]);
+test("the fixture has every paper button (the values of PAPER_BTN in art.js) and sane margins", () => {
+  const art = fs.readFileSync(new URL("../../src/client/art.js", import.meta.url), "utf8"), block = art.slice(art.indexOf("export const PAPER_BTN"), art.indexOf("})();", art.indexOf("export const PAPER_BTN")));
+  const used = [...new Set([...block.matchAll(/"(btn_\w+)"/g)].map(m => m[1]))];
+  assert.deepEqual(Object.keys(fixture).sort(), used.sort(), "a paper button of art.js has no scanned margins (node scripts/scan-insets.js, after adding its name to NAMES)");
+  assert.deepEqual(NAMES.slice().sort(), used.sort());
   for (const [name, v] of Object.entries(fixture)) for (const k of ["l", "r", "t", "b"]) assert.ok(v[k] > 0 && v[k] < v[k === "l" || k === "r" ? "w" : "h"] * 0.3, `${name}.${k} = ${v[k]} is inside the nine-piece corner`);
 });
 
 test("the margins the pictures give are the fixture's (±1 source px)", { skip: !sharpOk && "sharp is not installed" }, async () => {
-  const { scan } = require("../../scripts/scan-insets.js"), now = await scan(), bad = [];
+  const now = await scan(), bad = [];
   for (const [name, v] of Object.entries(now)) for (const k of ["w", "h", "l", "r", "t", "b"]) if (Math.abs(fixture[name][k] - v[k]) > (k === "w" || k === "h" ? 0 : 1)) bad.push(`${name}.${k}: fixture ${fixture[name][k]}, picture ${v[k]}`);
   assert.deepEqual(bad, [], "a button picture changed: node scripts/scan-insets.js");
 });

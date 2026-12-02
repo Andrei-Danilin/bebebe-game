@@ -6,11 +6,8 @@
 /* global window */   // the evaluate bodies run in the page
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("@playwright/test");
-const { browserArgs } = require("../tests/test-env");
-const { startServer } = require("./serve");
-const { LANGS, openGame, frames } = require("../tests/helpers");
-const { installScreens, onlineRun, ONLINE_KINDS } = require("../tests/audit-screens");
+// Playwright and the test helpers are required where they are used, never at the top: tests/core/shots.test.mjs imports this file for buildSheet in the dependency-free `core` job (no npm install)
+const lib = () => ({ ...require("../tests/helpers"), ...require("../tests/audit-screens") });
 
 const ROOT = path.resolve(__dirname, "..");
 const PHONE = { hasTouch: true, isMobile: true };
@@ -50,12 +47,12 @@ img{display:block;width:420px;max-width:100%;height:auto}
 ${errors.length ? `<ul class="errors">${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>` : ""}
 ${views.map(table).join("\n")}
 <script>
-(function () {
-  var tabs = document.querySelectorAll("nav button"), secs = document.querySelectorAll("section");
-  function show(id) { for (var i = 0; i < secs.length; i++) secs[i].hidden = secs[i].id !== "s-" + id; for (var j = 0; j < tabs.length; j++) tabs[j].setAttribute("aria-pressed", String(tabs[j].dataset.t === id)); location.hash = id; }
-  for (var i = 0; i < tabs.length; i++) tabs[i].onclick = function () { show(this.dataset.t); };
+(() => {
+  const tabs = document.querySelectorAll("nav button"), secs = document.querySelectorAll("section");
+  const show = id => { secs.forEach(s => { s.hidden = s.id !== "s-" + id; }); tabs.forEach(t => t.setAttribute("aria-pressed", String(t.dataset.t === id))); location.hash = id; };
+  tabs.forEach(t => { t.onclick = () => show(t.dataset.t); });
   show(location.hash.slice(1) || tabs[0].dataset.t);
-}());
+})();
 </script>
 </body></html>
 `;
@@ -76,29 +73,30 @@ function recorder(outDir, only, format) {
   return { files, rows, errors, shot, wanted };
 }
 
+// one screen in one language: got to the way the audit gets to it (tests/audit-screens.js), drawn, shot; a screen that cannot be drawn is a problem of the sheet, not the end of the run
+async function shootScreen(page, rec, view, lang, [i, name]) {
+  try {
+    await page.evaluate(([n, l]) => { const b = window.__bb; b.setLang(l); const go = window.__auditScreens(b)[n][1]; if (b.tutorial) b.tutorialSkip(); b.setOnlineNext(false); go(); b.drawNow(); b.drawNow(); b.drawNow(); }, [i, lang]);
+    await lib().frames(page);
+    await rec.shot(page, view, lang, name);
+  } catch (e) { rec.errors.push(`${view.id} | ${name} | ${lang}: ${e.message.split("\n")[0]}`); }
+}
+
 // the canvas screens of one size, every language: the same way the audit gets to each of them (tests/audit-screens.js)
 async function offlineView(browser, site, view, langs, rec) {
   const context = await browser.newContext({ ...view.ctxOpts, bypassCSP: true, serviceWorkers: "block" }), page = await context.newPage();
   try {
-    const errors = await openGame(page, { query: view.query, base: site.base });
+    const { openGame, installScreens } = lib(), errors = await openGame(page, { query: view.query, base: site.base });
     await page.waitForFunction(() => window.__bb.artInfo.done);
     await installScreens(page);
     const names = await page.evaluate(() => window.__auditScreens(window.__bb).map(s => s[0]));
-    for (const lang of langs) {
-      for (const [i, name] of names.entries()) {
-        if (!rec.wanted(name)) continue;
-        try {
-          await page.evaluate(([n, l]) => { const b = window.__bb; b.setLang(l); const go = window.__auditScreens(b)[n][1]; if (b.tutorial) b.tutorialSkip(); b.setOnlineNext(false); go(); b.drawNow(); b.drawNow(); b.drawNow(); }, [i, lang]);
-          await frames(page);
-          await rec.shot(page, view, lang, name);
-        } catch (e) { rec.errors.push(`${view.id} | ${name} | ${lang}: ${e.message.split("\n")[0]}`); }
-      }
-    }
+    for (const lang of langs) for (const [i, name] of names.entries()) if (rec.wanted(name)) await shootScreen(page, rec, view, lang, [i, name]);
     if (errors.length) rec.errors.push(`${view.id}: page errors: ${errors.slice(0, 3).join("; ")}`);
   } finally { await context.close(); }
 }
 
 async function onlineView(browser, site, view, langs, rec) {
+  const { onlineRun, ONLINE_KINDS } = lib();
   for (const lang of langs) for (const kind of ONLINE_KINDS) {
     try { await onlineRun(browser, { ctxOpts: { ...view.ctxOpts, bypassCSP: true, serviceWorkers: "block" }, query: view.query, base: site.base }, lang, kind, (page, name) => rec.shot(page, view, lang, name)); }
     catch (e) { rec.errors.push(`${view.id} | online ${kind} | ${lang}: ${e.message.split("\n")[0]}`); }
@@ -107,7 +105,7 @@ async function onlineView(browser, site, view, langs, rec) {
 
 async function run(site, browser) {
   const date = new Date().toISOString().slice(0, 10), outDir = path.resolve(ROOT, arg("--out", `reports/shots/${date}`));
-  const ids = arg("--sizes", null)?.split(","), langs = arg("--langs", null)?.split(",") ?? LANGS, only = arg("--only", "");
+  const ids = arg("--sizes", null)?.split(","), langs = arg("--langs", null)?.split(",") ?? lib().LANGS, only = arg("--only", "");
   const views = ids ? VIEWS.filter(v => ids.includes(v.id)) : VIEWS, rec = recorder(outDir, only, arg("--format", "png") === "jpg" ? "jpg" : "png");
   fs.mkdirSync(outDir, { recursive: true });
   for (const view of views) {
@@ -123,6 +121,7 @@ async function run(site, browser) {
 }
 
 async function main() {
+  const { chromium } = require("@playwright/test"), { browserArgs } = require("../tests/test-env"), { startServer } = require("./serve");
   const site = await startServer(), browser = await chromium.launch({ headless: true, args: browserArgs() });
   try { return await run(site, browser); }
   finally { await Promise.all([browser.close(), site.close()]); }

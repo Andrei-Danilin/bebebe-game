@@ -2,7 +2,7 @@
 # Start: gh workflow run shots.yml -f ref=<branch>
 #        gh run list --workflow shots.yml --limit 5 --json databaseId,displayTitle,createdAt
 #          → the run titled "Shots <branch>" (run-name below) with createdAt after the dispatch
-#        gh run watch <id> --exit-status               → gh run download <id> -n shots -D reports/shots-ci   (open reports/shots-ci/<date>/index.html)
+#        gh run watch <id> --exit-status               → gh run download <id> -n shots -D reports/shots/ci   (open reports/shots/ci/<date>/index.html)
 # The pictures are JPEG (--format jpg) so the artifact stays small; `npm run shots` on a machine writes PNG. A push that changes this file on a spec branch also runs it (same as balance.yml).
 name: Shots
 run-name: Shots ${{ inputs.ref || github.ref_name }}
