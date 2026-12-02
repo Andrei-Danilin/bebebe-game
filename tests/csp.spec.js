@@ -120,11 +120,13 @@ test("the game runs under its policy: start, a level, the menus, the grown-ups p
   await frames(page);
   // the screens: map, character shop, story, home — the drawing and the DOM overlays
   for (const mode of ["map", "shop", "story", "home"]) { await page.evaluate(m => { window.__bb.mode = m; }, mode); await frames(page); }
-  // the grown-ups gate and page (DOM with its own styles)
-  await page.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); });
+  // the grown-ups gate, the canvas screen and a DOM card over it (its own styles: the paper buttons' border-image from assets/)
+  await page.evaluate(() => { window.__bb.mode = "settings"; window.__bb.grownUps.open(); });
   await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+  await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:copy"));
+  await page.evaluate(() => window.__bb.tapButton("grownups:copy"));
   await expect(page.locator("#grownups")).toBeVisible();
-  await page.click("#grownups [data-act=close]");
+  await page.click("#grownups [data-act=back]");
   // a level, with sound and the 3D scene
   await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.world = "park"; b.level = 1; b.startGame(1); });
   await step(page, 3);

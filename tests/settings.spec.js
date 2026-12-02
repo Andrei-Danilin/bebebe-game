@@ -170,9 +170,9 @@ test("AC 4 / 6: nothing on Settings asks the gate but 'For grown-ups → Open', 
   expect((await rect(page, "settings:grown")).text, "the grown-ups button says Open (the chip loop above left the game in Russian)").toBe(await page.evaluate(() => window.__bb.I18N.ru.settingsOpen));
   await tap(page, "settings:grown");
   expect(await gate(), "Open asks the gate").toBe(true);
-  expect(await page.evaluate(() => !!document.getElementById("grownups")), "and shows nothing before it").toBe(false);
+  expect(await mode(page), "and shows nothing before it").toBe("settings");
   await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
-  expect(await page.evaluate(() => !!document.getElementById("grownups")), "the right answer opens the grown-ups page").toBe(true);
+  expect(await mode(page), "the right answer opens the grown-ups screen").toBe("grownups");
   expect(errors).toEqual([]);
 });
 
@@ -226,5 +226,34 @@ test("AC 11: the arrows and the pad move a ring over the chips and buttons; Ente
   // a tap hides the ring
   await tap(page, "settings:sounds:off");
   expect(await ringOn(), "a tap hides the ring").toBe(null);
+  expect(errors).toEqual([]);
+});
+
+// SPEC-075 AC 10 (and BACKLOG 2.5 of the SPEC-057 review: a card's exit is its [data-back]): Back goes one step at a time — a DOM card over the grown-ups screen → the screen → Settings → home — by Escape, the pad's B and the system Back
+test("AC 10: Escape, the pad's B and the system Back go card → grown-ups screen → Settings → home", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await stubPads(page);
+  await frames(page);
+  await page.keyboard.press("Shift");   // (the first key puts the history guard on: tests/back.spec.js)
+  const where = () => page.evaluate(() => [window.__bb.mode, !!document.getElementById("grownups"), !!document.getElementById("leave")]);
+  for (const [name, back] of [["Escape", () => page.keyboard.press("Escape").then(() => frames(page))], ["pad B", () => padPress(page, 1)], ["system Back", () => systemBack(page)]]) {
+    await page.evaluate(() => { window.__bb.mode = "home"; window.__bb.openSettings(); });
+    await frames(page);
+    await tap(page, "settings:grown");
+    await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+    await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:copy"));
+    for (const card of ["grownups:copy", "grownups:restore"]) {   // the code card and the list of copies: both close by Back
+      await tap(page, card);
+      await page.waitForSelector("#grownups");
+      expect(await where(), `${name}: the card is over the screen`).toEqual(["grownups", true, false]);
+      await back();
+      expect(await where(), `${name}: the card closes, the screen stays`).toEqual(["grownups", false, false]);
+    }
+    await back();
+    expect(await where(), `${name}: the screen goes back to Settings`).toEqual(["settings", false, false]);
+    await back();
+    expect(await where(), `${name}: Settings goes home, with no Leave dialog`).toEqual(["home", false, false]);
+  }
   expect(errors).toEqual([]);
 });

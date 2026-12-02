@@ -42,6 +42,8 @@ function screensOf(b) {
     ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (full game owned)", () => { fresh(); b.resetMenus(); quality(3); b.CFG.MONETIZATION.enforce = true; b.entitlement.set("full", "test"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["grown-ups", () => { fresh(); b.resetMenus(); b.save.markCopy("reset", false); b.mode = "grownups"; }, { mode: "grownups", id: "grownups:back" }],
+    ["grown-ups (reset armed: undo offered)", () => { fresh(); b.resetMenus(); b.save.markCopy("reset", true); b.mode = "grownups"; }, { mode: "grownups", id: "grownups:undo" }],
     ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],

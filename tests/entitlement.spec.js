@@ -180,7 +180,8 @@ test("the map tab shows a gift, not a padlock, and tapping it opens the Full gam
     await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector("#grownups [data-act=getFull]")).click());
     expect(await page.evaluate(() => !!document.getElementById("grownups")), "a disabled button does nothing").toBe(true);
     await page.click("#grownups [data-act=back]");
-    expect(await page.evaluate(() => [...document.querySelectorAll("#grownups button")].map(b => b.dataset.act)), "back to the grown-ups page, which lists the section").toContain("fullGame");
+    // SPEC-075: the section is a card over the screen it was reached from (Settings → Full game → For grown-ups → the gate): OK closes it, that screen is under it — the grown-ups screen has no Full game entry any more
+    expect(await page.evaluate(() => [!!document.getElementById("grownups"), window.__bb.mode]), "OK closes the section; the map is under it").toEqual([false, "map"]);
   } finally { await enforce(page, false); }
   expect(errors).toEqual([]);
 });
@@ -257,7 +258,6 @@ for (const [w, h] of [[667, 375], [640, 360]]) {
         if (process.env.SHOTS && l === "en") await page.screenshot({ path: `${process.env.SHOTS}/section-${w}x${h}.png` });
         soft.done();
         await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector("#grownups [data-act=back]")).click());
-        await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector("#grownups [data-act=close]")).click());
       }
     } finally { await enforce(page, false); await ctx.close(); }
     expect(errors).toEqual([]);

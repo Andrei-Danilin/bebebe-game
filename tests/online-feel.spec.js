@@ -144,18 +144,19 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
   });
 
   // the switch of the grown-ups page: off by default, not saved, and the hello says so
-  test("AC 1: the grown-ups page has the panel switch (off by default, not saved); on, the next room's snapshots carry q", async ({ browser }) => {
+  test("AC 1: the grown-ups screen has the panel switch (off by default, not saved); on, the next room's snapshots carry q", async ({ browser }) => {
     test.setTimeout(200_000);
     const answer = page => page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
     const { ctx, page, errors } = await startLevel(browser, server, "", { calm: false, before: async p => {
       await p.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); });
       await answer(p);
-      const label = () => p.evaluate(() => document.querySelector('#grownups [data-act="netdebug"]').textContent);
+      // SPEC-075: the switch is the small line of the grown-ups screen (canvas): "Network panel: off" → tap → "Network panel: on"
+      const label = async () => { await p.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:net")); return p.evaluate(() => window.__bb.buttonRects.find(b => b.id === "grownups:net").text); };
       expect(await label()).toBe("Network panel: off");
-      await p.click('#grownups [data-act="netdebug"]');
+      await p.evaluate(() => window.__bb.tapButton("grownups:net"));
+      await p.waitForFunction(() => window.__bb.buttonRects.find(b => b.id === "grownups:net").text === "Network panel: on");
       expect(await label()).toBe("Network panel: on");
       expect(await p.evaluate(() => window.__bb.online.netdebug)).toBe(true);
-      await p.click('#grownups [data-act="close"]');
       await p.evaluate(() => { window.__bb.mode = "home"; });
     } });
     try {

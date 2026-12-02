@@ -122,27 +122,26 @@ test("sounds off: nothing is logged as played; music off: no track — each swit
   expect(await page.evaluate(() => window.__bb.audio.track), "music off: no track").toBe(null);
 });
 
-test("the grown-ups page has both switches, with the words of the spec in every language", async ({ page }) => {
+// SPEC-075: the two switches are chips on the Settings screen (they were on the grown-ups page: not behind the gate there either)
+test("Settings has both switches, with the words of the spec in every language", async ({ page }) => {
   await openGame(page);
-  const open = () => page.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); }).then(() => page.evaluate(() => {
-    const g = window.__bb.grownUps.gate, want = g.a * g.b;
-    [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click();
-  }));
-  await open();
-  const label = act => page.evaluate(a => document.querySelector(`#grownups [data-act="${a}"]`).textContent, act);
-  expect([await label("music"), await label("sounds")]).toEqual(["Music: on", "Sounds: on"]);
-  await page.click('#grownups [data-act="music"]');
-  expect([await label("music"), await label("sounds")], "the page is drawn again").toEqual(["Music: off", "Sounds: on"]);
-  await page.click('#grownups [data-act="sounds"]');
+  await page.evaluate(() => { window.__bb.openSettings(); });
+  await frames(page);
+  const chosen = () => page.evaluate(() => window.__bb.buttonRects.filter(r => /^settings:(music|sounds):/.test(r.id) && r.on).map(r => r.id));
+  const tap = async id => { await page.evaluate(i => window.__bb.tapButton(i), id); await frames(page); };
+  expect(await chosen()).toEqual(["settings:music:on", "settings:sounds:on"]);
+  await tap("settings:music:off");
+  expect(await chosen(), "the screen is drawn again").toEqual(["settings:music:off", "settings:sounds:on"]);
+  await tap("settings:sounds:off");
   expect(await settings(page)).toEqual({ music: false, sfx: false });
-  expect([await label("music"), await label("sounds")]).toEqual(["Music: off", "Sounds: off"]);
+  expect(await chosen()).toEqual(["settings:music:off", "settings:sounds:off"]);
   expect((await storedSave(page)).settings).toEqual({ music: false, sfx: false });
-  const words = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => { const I = window.__bb.I18N[l]; return [l, [I.musicOn, I.musicOff, I.soundsOn, I.soundsOff]]; })));
+  const words = await page.evaluate(() => Object.fromEntries(["en", "es", "pt", "ru"].map(l => { const I = window.__bb.I18N[l]; return [l, [I.settingsMusic, I.settingsSounds, I.on, I.off]]; })));
   expect(words).toEqual({
-    en: ["Music: on", "Music: off", "Sounds: on", "Sounds: off"],
-    es: ["Música: sí", "Música: no", "Sonidos: sí", "Sonidos: no"],
-    pt: ["Música: ligada", "Música: desligada", "Sons: ligados", "Sons: desligados"],
-    ru: ["Музыка: вкл", "Музыка: выкл", "Звуки: вкл", "Звуки: выкл"]
+    en: ["Music", "Sounds", "On", "Off"],
+    es: ["Música", "Sonidos", "Sí", "No"],
+    pt: ["Música", "Sons", "Sim", "Não"],
+    ru: ["Музыка", "Звуки", "Вкл", "Выкл"]
   });
 });
 

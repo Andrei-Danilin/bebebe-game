@@ -251,48 +251,40 @@ test("the choice is saved on this device, survives a reload, and an old save wit
   expect(await page.evaluate(() => window.__bb.quality.mode)).toBe("auto");
 });
 
-// ---------- the grown-ups page ----------
-const answer = page => page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
-const openPage = async page => { await page.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); }); await answer(page); };
-test("the grown-ups page shows the tier and has Auto / High / Medium / Low", async ({ page }) => {
+// ---------- the picture quality on the Settings screen (SPEC-075: it was a sub-view of the grown-ups page) ----------
+const openSettings = async page => { await page.evaluate(() => { window.__bb.openSettings(); }); await frames(page); };
+const tapChip = async (page, id) => { await page.evaluate(i => window.__bb.tapButton(i), id); await frames(page); };
+test("Settings shows the tier and has Auto / High / Medium / Low", async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => { window.__bbProbeMs = 15; });             // the probe says medium
   await openGame(page, { quality: null });
-  await openPage(page);
-  const note = () => page.evaluate(() => document.querySelector("#grownups [data-note=quality]").textContent);
-  expect(await note()).toBe("Picture quality: Auto (now Medium)");
-  await page.click('#grownups [data-act="quality"]');
-  expect(await page.evaluate(() => [...document.querySelectorAll("#grownups button")].map(b => [b.dataset.act, b.textContent]))).toEqual(
-    [["qualityAuto", "✓ Auto"], ["qualityHigh", "High"], ["qualityMedium", "Medium"], ["qualityLow", "Low"], ["back", "OK"]]);
-  await page.click('#grownups [data-act="qualityHigh"]');
+  await openSettings(page);
+  const now = () => page.evaluate(() => window.__bb.hudRects.find(r => r.id === "settings:now").text);
+  expect(await now()).toBe("Now: Medium · simplified for smooth play");
+  expect(await page.evaluate(() => window.__bb.buttonRects.filter(b => b.id.startsWith("settings:quality:")).map(b => [b.id.split(":")[2], b.text]))).toEqual(
+    [["auto", "✓ Auto"], ["high", "High"], ["medium", "Medium"], ["low", "Low"]]);
+  await tapChip(page, "settings:quality:high");
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "high", tier: "high" });
-  expect(await page.evaluate(() => document.querySelector('#grownups [data-act="qualityHigh"]').textContent)).toBe("✓ High");
-  await page.click('#grownups [data-act="back"]');
-  expect(await note()).toBe("Picture quality: High");
+  expect(await page.evaluate(() => window.__bb.buttonRects.find(b => b.id === "settings:quality:high").text)).toBe("✓ High");
+  expect(await now()).toBe("Now: High");
   expect((await storedSave(page)).quality).toBe("high");
-  await page.click('#grownups [data-act="quality"]'); await page.click('#grownups [data-act="qualityAuto"]');
+  await tapChip(page, "settings:quality:auto");
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: 15 });
 });
 
-test.describe("the quality texts at the phone size", () => {
+test.describe("the quality chips at the phone size", () => {
   test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
   for (const lang of LANGS) {
-    test(`the grown-ups quality page fits at 667×375 in ${lang} (667)`, async ({ page }) => {
+    test(`the Settings picture row fits at 667×375 in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
       await openGame(page, { lang, query: "?phone=1", quality: null });
-      await openPage(page);
-      const fits = () => page.evaluate(() => {
-        const box = document.querySelector("#grownups > div"), r = box.getBoundingClientRect(), bad = [];
-        if (box.scrollWidth > box.clientWidth + 1) bad.push(`box scrolls sideways ${box.scrollWidth} > ${box.clientWidth}`);
-        for (const b of box.querySelectorAll("button, div")) { const q = b.getBoundingClientRect(); if (q.width > 0 && (q.left < r.left - 1 || q.right > r.right + 1)) bad.push(`${b.textContent.slice(0, 30)} sticks out`); }
-        return { bad, text: document.querySelector("#grownups [data-note=quality]").textContent, buttons: [...box.querySelectorAll("button")].map(b => b.textContent) };
+      await openSettings(page);
+      const r = await page.evaluate(() => {
+        const b = window.__bb, chips = b.buttonRects.filter(q => q.id.startsWith("settings:quality:")), card = b.cards[0];
+        return { n: chips.length, cut: chips.filter(q => /…/.test(q.text)).map(q => q.text), outside: chips.filter(q => q.x < card.x || q.x + q.w > card.x + card.w).map(q => q.id), shrunk: b.layoutShrunk, overflows: b.textOverflows };
       });
-      const main = await fits();
-      expect(main.bad, `main page ${lang}`).toEqual([]);
-      await page.click('#grownups [data-act="quality"]');
-      const sub = await fits().catch(() => ({ bad: [] }));
-      expect((await page.evaluate(() => { const box = document.querySelector("#grownups > div"); return box.scrollWidth <= box.clientWidth + 1; })), `quality page ${lang}`).toBe(true);
-      expect(sub.bad ?? [], `quality page ${lang}`).toEqual([]);
+      expect(r.n).toBe(4);
+      expect([r.cut, r.outside, r.shrunk, r.overflows], `settings ${lang}`).toEqual([[], [], null, []]);
     });
   }
 });

@@ -126,12 +126,13 @@ async function walkGame(page) {
   for (const tab of ["items", "wardrobe", "upgrades"]) await at(tab, t => { window.__bb.shopTab = t; }, tab);
   await at("story", () => { window.__bb.openStory(); });
   await at("rules", () => { window.__bb.tapButton("story:rules"); });
-  // SPEC-025 phase 2: the grown-ups page (behind the gate: the right answer), opened and closed
+  // SPEC-025 phase 2 / SPEC-075: the grown-ups screen (behind the gate: the right answer), a DOM card over it (Copy code), and back out
   await at("grownups", () => {
     const b = window.__bb; b.grownUps.open();
     const g = b.grownUps.gate; [...document.querySelectorAll("#gate button")].find(q => q.textContent === String(g.a * g.b)).click();
   });
-  shots.push(["grownups page", await page.evaluate(() => { const el = document.getElementById("grownups"); if (el) el.querySelector("[data-act=close]").click(); return !!el; })]);
+  await at("grownups card", () => { window.__bb.tapButton("grownups:copy"); });
+  shots.push(["grownups page", await page.evaluate(() => { const el = document.getElementById("grownups"); if (el) el.querySelector("[data-act=back]").click(); return !!el; })]);
   await at("level", () => { window.__bb.startGame(1); });
   await page.evaluate(() => { window.__bb.big.hp = 1; });
   await setupHug(page);
@@ -141,7 +142,7 @@ async function walkGame(page) {
   return shots;
 }
 const WALKED = [["home", "home"], ["map", "map"], ["character", "shop"], ["items", "shop"], ["wardrobe", "shop"], ["upgrades", "shop"], ["story", "story"], ["rules", "story"],
-  ["grownups", "story"], ["grownups page", true], ["level", "play"], ["win", "win"]];
+  ["grownups", "grownups"], ["grownups card", "grownups"], ["grownups page", true], ["level", "play"], ["win", "win"]];
 
 test("no request leaves the origin: network blocked from the start, no service worker", async ({ page, context }) => {
   test.slow();
