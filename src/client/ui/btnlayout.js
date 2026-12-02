@@ -24,7 +24,7 @@ const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (�
 
 // ---------- the roles and the safety net (SPEC-074 AC 1, 5) ----------
 const stepPx = () => px(LOOK.BTN.step);   // how far the safety net takes every role down at a time: 0.5 in the platform's own unit (CSS px on a phone)
-let steps = 0, fits = true, shrunk = null, culprits = [];   // the screen's step-down now, whether this pass fit, what the last pass ended with, what did not fit at the role sizes
+let steps = 0, fits = true, shrunk = null, naming = null;   // the screen's step-down now, whether this pass fit, what the last pass ended with, the list the pass at the role sizes is filling (only a search's own pass at 0 names: null otherwise)
 const memo = new Map();   // screen, size and language → { steps, culprits } the last time: the next frame starts there (SPEC-074 review: a search every frame cost 15 passes)
 const rolePx = role => {
   const v = LOOK.BTN.text[role];
@@ -34,7 +34,7 @@ const rolePx = role => {
 /** the label size of a button role, UI px: LOOK.BTN.text (phone: CSS px, desktop: UI px), less the screen's safety-net steps, never below the readable floor (a role that is lower already keeps its own value) */
 export const roleSize = (role, stepped = steps) => Math.min(rolePx(role), Math.max(btnMin(), rolePx(role) - stepped * stepPx()));
 /** something did not fit at the role sizes: `have` px for `need` px of it (a row of buttons, a label in its button); `text`, when it is one label, names it (the pass at the role sizes keeps the list: layoutShrunk().culprits) */
-export const noteMisfit = (have, need, text = "") => { fits = false; if (text && !steps) culprits.push({ text, over: need - have }); };
+export const noteMisfit = (have, need, text = "") => { fits = false; if (text && naming) naming.push({ text, over: need - have }); };
 const maxSteps = () => Math.ceil((Math.max(...Object.keys(LOOK.BTN.text).map(rolePx)) - btnMin()) / stepPx());
 /**
  * Draws a screen with `draw()` and, when something did not fit at the role sizes, again with every role stepped down together (LOOK.BTN.step a step) until it fits or every role is at the floor: a bisection over
@@ -47,18 +47,21 @@ export function layoutPass(draw, screen, repeat) {
   const p = { last: -1, fits: n => { steps = p.last = n; fits = true; draw(); return fits; } };   // a pass at n steps: did it fit?
   const now = known && holds(p, known.steps, top) ? known : search(p, top);
   if (repeat && now !== known) { if (memo.size > 64) memo.clear(); memo.set(key, now); }
-  shrunk = now.steps ? { screen, steps: now.steps, culprits: now.culprits } : null;
+  shrunk = now.steps ? { screen, steps: now.steps, culprits: [...now.culprits] } : null;   // (a copy: what is remembered stays as the search made it)
 }
 // the remembered steps still hold: the pass one below them does not fit and theirs does (at the floor nothing fits better); none remembered: 0 fits. The last pass drawn is the one at `n`
 const holds = (p, n, top) => (n ? !p.fits(n - 1) && (p.fits(n) || n === top) : p.fits(0));
 // the fewest steps that fit, by bisection over [0, top] (the screen at the floor is the answer when nothing fits); the pass at the role sizes names what did not fit
 function search(p, top) {
-  culprits = [];
-  if (p.fits(0)) return { steps: 0, culprits };
+  const named = [];   // named afresh every search: a text that changed is not reported under its old name
+  naming = named;
+  const ok = p.fits(0);
+  naming = null;
+  if (ok) return { steps: 0, culprits: [] };
   let lo = 0, hi = top;
   while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p.fits(mid)) hi = mid; else lo = mid; }
   if (p.last !== hi) p.fits(hi);
-  return { steps: hi, culprits };
+  return { steps: hi, culprits: named };
 }
 /** the last screen drawn: { screen, steps, culprits: [{ text, over }] (what did not fit at the role sizes, px too wide) } when it had to step every role down, else null */
 export const layoutShrunk = () => shrunk;
@@ -67,11 +70,12 @@ export const layoutShrunk = () => shrunk;
 // SPEC-074 AC 6: the paper pictures have a transparent margin; the label's padding is measured from the paper you SEE (art9Visible), so a button of height h also pays for the margin: both sides together, UI px,
 // of the widest paper picture (a layout does not know the colour yet; the difference between them is under a px). No paper on the game screen
 const PAPERS = [...new Set(Object.values(PAPER_BTN))];
-let gapPerH = 0;   // both side margins of the widest paper picture per unit of button height; measured once, when every paper picture is loaded (0 before: art9Visible knows no margin of a picture that is not there)
+let gapPerH = 0;   // both side margins of the widest paper picture per unit of button height; kept once every paper picture is loaded
 export function paperGap(h) {
   if (!paperUI()) return 0;
-  if (!gapPerH && PAPERS.every(n => art(n))) gapPerH = Math.max(...PAPERS.map(n => 4 - art9Visible(n, 0, 0, 4, 1, LOOK.PAPER.btnCorner).w));
-  return gapPerH * h;
+  const loaded = PAPERS.filter(n => art(n)), perH = gapPerH || Math.max(0, ...loaded.map(n => 4 - art9Visible(n, 0, 0, 4, 1, LOOK.PAPER.btnCorner).w));   // (until all are there: the widest of those that are, worked out each time; a picture that never loads does not make it 0)
+  if (!gapPerH && loaded.length === PAPERS.length) gapPerH = perH;
+  return perH * h;
 }
 /** the room from a button's edge to the label's ink at each end: padX from the painted paper and the paper's margin (a single glyph has none: a small square button never shrinks it; `paper` false: a plain
  * button, whose edge is its rectangle; a layout that does not know the colour counts the paper) */

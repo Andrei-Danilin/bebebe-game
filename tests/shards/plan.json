@@ -2,11 +2,11 @@
  "shards": 10,
  "entries": [
   [
-   ["assets.spec.js"],
-   ["btnlayout.spec.js"],
+   ["back.spec.js"],
+   ["bosses.spec.js"],
    ["houses.spec.js"],
    ["look3d.spec.js"],
-   ["modules.spec.js"],
+   ["names.spec.js"],
    ["native-phone.spec.js"]
   ],
   [
@@ -67,12 +67,11 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["tooling.spec.js"]
+   ["site.spec.js"]
   ],
   [
    ["errors.spec.js"],
    ["grownups.spec.js"],
-   ["offline.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -139,7 +138,8 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["rain.spec.js"]
+   ["rain.spec.js"],
+   ["sw-hardening.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
@@ -190,40 +190,39 @@
    ["saves.spec.js"]
   ],
   [
-   ["balance.spec.js"],
-   ["fixedstep.spec.js"],
-   ["lifecycle.spec.js"],
+   ["invariants.spec.js"],
+   ["modules.spec.js"],
    ["move.spec.js"],
    ["music.spec.js"],
-   ["perf.spec.js"]
+   ["perf.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["invariants.spec.js"],
-   ["names.spec.js"],
-   ["phone.spec.js"],
-   ["switches.spec.js"],
-   ["tricks.spec.js"]
+   ["assets.spec.js"],
+   ["balance.spec.js"],
+   ["btnlayout.spec.js"],
+   ["lifecycle.spec.js"],
+   ["phone.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
    ["env.spec.js"],
+   ["fixedstep.spec.js"],
    ["levels.spec.js"],
    ["music-resilience.spec.js"],
    ["pwa.spec.js"],
-   ["story.spec.js"],
-   ["wardrobe.spec.js"]
+   ["story.spec.js"]
   ],
   [
-   ["back.spec.js"],
    ["i18n.spec.js"],
-   ["site.spec.js"],
+   ["noflash.spec.js"],
    ["smoke.spec.js"],
+   ["storyfit.spec.js"],
    ["tip.spec.js"],
-   ["worlditems.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["csp.spec.js"],
    ["layout-audit.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
@@ -243,8 +242,9 @@
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
    ["online-feel.spec.js"],
-   ["storyfit.spec.js"],
-   ["tutorial.spec.js"]
+   ["tutorial.spec.js"],
+   ["wardrobe.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
    ["economy.spec.js"],
@@ -267,9 +267,9 @@
    ["menus.spec.js","the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the place's colour)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (667×375)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (desktop)"],
-   ["noflash.spec.js"],
+   ["offline.spec.js"],
    ["quality.spec.js"],
-   ["sw-hardening.spec.js"],
+   ["switches.spec.js"],
    ["worlds.spec.js"]
   ]
  ]

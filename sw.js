@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "780aedc55a";
+const SRC_HASH = "c8b8dc0992";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -66,7 +66,7 @@ const PRECACHE_SRC = [
   "./src/client/three/themes.js?v=4b130c3f66", "./src/client/three/tier.js?v=62e247438e",
   "./src/client/three/tricks3d.js?v=de4707be70", "./src/client/three/worlditems3d.js?v=835df12333",
   "./src/client/tutorial-data.js?v=af543736b2", "./src/client/tutorial.js?v=2d569b27c3",
-  "./src/client/ui/artdraw.js?v=23367487f6", "./src/client/ui/btnlayout.js?v=3511b9ab13",
+  "./src/client/ui/artdraw.js?v=23367487f6", "./src/client/ui/btnlayout.js?v=5377333fd1",
   "./src/client/ui/canvas.js?v=697f7d0db5", "./src/client/ui/character/items.js?v=ac6a98afe7",
   "./src/client/ui/character/progress.js?v=109a71cbd9", "./src/client/ui/character/tabs.js?v=c4e9ea26ce",
   "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=60e3504f99",

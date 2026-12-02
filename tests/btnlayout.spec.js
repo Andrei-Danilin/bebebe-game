@@ -165,6 +165,46 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
     expect(r.stepsAfter, "the same result").toBe(r.stepped);
   });
 
+  test("the culprits are named once, by the search's own pass at the role sizes: they do not pile up over frames and one screen's list never gets another's text", async ({ page }) => {
+    const r = await page.evaluate(() => {
+      const b = window.__bb, lens = [];
+      const draw = () => { if (b.roleSize("main") === b.roleSize("main", 0)) b.noteMisfit(100, 101, "too long"); };   // (a misfit at 0 steps only: the net settles on 1 step)
+      for (let i = 0; i < 5; i++) { b.layoutPass(draw, "probe", true); lens.push(b.layoutShrunk.culprits.length); }
+      const steps = b.layoutShrunk.steps;
+      b.layoutPass(() => b.noteMisfit(100, 200, "other"), "probe2", true);
+      const other = b.layoutShrunk.culprits.map(c => c.text);
+      b.layoutPass(draw, "probe", true);
+      const back = b.layoutShrunk.culprits.map(c => c.text);
+      b.layoutPass(() => b.noteMisfit(100, 200, "other"), "probe2", true);
+      return { lens, steps, other, back, otherAfter: b.layoutShrunk.culprits.map(c => c.text) };
+    });
+    expect(r.steps, "it settled at one step").toBe(1);
+    expect(r.lens, "one culprit, every frame").toEqual([1, 1, 1, 1, 1]);
+    expect(r.other).toEqual(["other"]);
+    expect(r.back).toEqual(["too long"]);
+    expect(r.otherAfter).toEqual(["other"]);
+  });
+
+  test("a win, lose or pause button that is too long steps its screen down (the end cards are covered), and the text is restored", async ({ page }) => {
+    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+    await installScreens(page);
+    const r = await page.evaluate(() => {
+      const b = window.__bb, I = b.I18N.en, long = "A very very long label that cannot fit its button anywhere", out = {};
+      const was = { again: I.again, resume: I.resume, next: I.next };
+      I.again = long; I.resume = long; I.next = n => long + " " + n;
+      try {
+        b.setLang("en");
+        for (const [name, mode] of [["win", "win"], ["lose", "lose"], ["pause", "pause"]]) {
+          window.__auditScreens(b).find(s => s[0] === name)[1](); b.drawNow(); b.drawNow();
+          out[name] = { mode: b.mode, shrunk: b.layoutShrunk && { screen: b.layoutShrunk.screen, steps: b.layoutShrunk.steps } };
+          if (b.mode !== mode) out[name].wrong = true;
+        }
+      } finally { Object.assign(I, was); }
+      return out;
+    });
+    for (const m of ["win", "lose", "pause"]) { expect(r[m].wrong, `${m}: the right screen`).toBeUndefined(); expect(r[m].shrunk, m).toMatchObject({ screen: m }); expect(r[m].shrunk.steps, m).toBeGreaterThan(0); }
+  });
+
   test("wired into the real game: a real screen with a label that cannot fit steps every role down, and every label is drawn at the role size less the steps", async ({ page }) => {
     await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });   // (the painted home buttons, not their plain fallback)
     const r = await page.evaluate(() => {
@@ -253,4 +293,26 @@ test("SPEC-074 AC 6: a button is as wide as its label as painted (text and outli
   expect(r.gap, "the paper has a transparent margin").toBeGreaterThan(0);
   expect(r.outline, "the outline is part of the ink").toBeGreaterThanOrEqual(3);
   expect(r.w).toBeCloseTo(r.want, 5);
+});
+
+// SPEC-074 review: under the "turn the phone" notice (a portrait phone) a menu is not drawn and the net does not run: one pass a frame, no buttons, the notice up
+test("a portrait phone with the rotate notice up: one pass per draw, the notice shown, no buttons", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    await openGame(page, { query: "?phone=1" });
+    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+    const r = await page.evaluate(() => {
+      const b = window.__bb, g = document.getElementById("game").getContext("2d"), cr = g.clearRect, out = [];
+      let n = 0; g.clearRect = function (...a) { n++; return cr.apply(this, a); };
+      try {
+        for (const [mode, go] of [["home", () => { b.mode = "home"; }], ["map", () => { b.world = "park"; b.mode = "map"; }], ["shop", () => b.openShop("home", "upgrades")]]) {
+          go(); b.drawNow(); n = 0; b.drawNow();
+          out.push({ mode, passes: n, wall: b.rotateShown, buttons: b.buttonRects.length, shrunk: b.layoutShrunk });
+        }
+      } finally { g.clearRect = cr; }
+      return out;
+    });
+    for (const q of r) { expect(q.passes, `${q.mode}: one pass`).toBe(1); expect(q.wall, q.mode).toBe(true); expect(q.buttons, `${q.mode}: nothing to press under the notice`).toBe(0); expect(q.shrunk, q.mode).toBeNull(); }
+  } finally { await context.close(); }
 });
