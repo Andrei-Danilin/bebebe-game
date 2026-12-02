@@ -363,10 +363,11 @@ async function systemBack(page) {
   await frames(page);
 }
 // SPEC-075: the parents' gate is open: answer it right (ok) or with a wrong number
-const answerGate = (page, ok = true) => page.evaluate(right => {
-  const g = window.__bb.grownUps.gate, want = g.a * g.b;
-  [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => (Number(b.textContent) === want) === right).click();
-}, ok);
+// (through a locator: a hidden or disabled answer button fails the test — it waits for it to be pressable)
+async function answerGate(page, ok = true) {
+  const g = await page.evaluate(() => window.__bb.grownUps.gate), want = g.a * g.b, pick = g.answers.find(v => (v === want) === ok);
+  await page.locator("#gate button[data-act=answer]", { hasText: new RegExp(`^${pick}$`) }).click();
+}
 
 // SPEC-074 close fix: waits (without touching the page's worker) for another service worker to take the page over. A test that polled the new worker's arrival with a message to the active worker (`version`) or a
 // fetch through it (`bytesOf`) kept that worker busy: sw.js calls skipWaiting() at the end of its install, and Chromium did not act on it while the old worker was handling an event, so the new worker stayed

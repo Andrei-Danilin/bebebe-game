@@ -86,8 +86,8 @@ function focusFirst(el) { const b = el.querySelector("button:not(:disabled)"); i
 export function openGrownUps() { parentGate(() => { ringReset(ui.grown); setMode("grownups"); }); }
 // a sub-view's Back (and the end of what it did): the card goes, the screen is under it
 const closeSub = () => hideCard("grownups");
-// a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back or importNo is the card's way out (Escape, pad B, the system Back: errors.js cardCancel)
-const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];   // (a system Back presses "No, keep it" / "No": back.js)
+// a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back, importNo, resetNo or eraseNo is the card's way out (Escape, pad B, the system Back: errors.js cardCancel)
+const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];
 function subView(lines, buttons, text = null) {
   const el = card("grownups", [L().forGrownUps, ...lines], true), box = el.firstChild, row = el.querySelector(".row");
   /** @type {HTMLElement} */ (box.firstChild).className = "title";

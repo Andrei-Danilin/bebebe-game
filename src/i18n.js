@@ -178,7 +178,7 @@ export const I18N = {
     qualityNow: (tier, simple) => `Ahora: ${tier}${simple ? " · simplificada para jugar fluido" : ""}`, qualityNote: "Imagen simplificada para jugar fluido · Cambiar",
     settingsFullLine: "Todos los mundos y niveles, para siempre", settingsUnlock: "Desbloquear todo", settingsGrownLine: "Pasar el progreso, copias, borrar", settingsOpen: "Abrir",
     // SPEC-075: la pantalla para adultos (tres cajas: un título corto, una línea, los botones)
-    grownDevice: "A otro dispositivo", grownDeviceLine: "El código de progreso lleva estrellas, monedas y ropa.", grownCopies: "Copias del progreso", grownCopiesLine: "El juego guarda copias viejas. Se puede deshacer un borrado.",
+    grownDevice: "A otro dispositivo", grownDeviceLine: "El código de progreso lleva estrellas, monedas y ropa.", grownCopies: "Copias", grownCopiesLine: "El juego guarda copias viejas. Se puede deshacer un borrado.",
     grownThis: "Este dispositivo", grownThisLine: "Borra todo: progreso, copias y ajustes. No se puede deshacer.",
     grownCopy: "Copiar código", grownPaste: "Pegar código", grownRestore: "Recuperar", grownReset: "Reiniciar", grownUndo: "Deshacer", grownErase: "Borrar todo",
     // SPEC-045: el Juego completo
@@ -302,7 +302,7 @@ export const I18N = {
     qualityNow: (tier, simple) => `Agora: ${tier}${simple ? " · simplificada para jogar sem travar" : ""}`, qualityNote: "Imagem simplificada para jogar sem travar · Mudar",
     settingsFullLine: "Todos os mundos e fases, para sempre", settingsUnlock: "Liberar tudo", settingsGrownLine: "Passar o progresso, cópias, apagar", settingsOpen: "Abrir",
     // SPEC-075: a tela para adultos (três caixas: um título curto, uma linha, os botões)
-    grownDevice: "Para outro aparelho", grownDeviceLine: "O código de progresso leva estrelas, moedas e roupas.", grownCopies: "Cópias do progresso", grownCopiesLine: "O jogo guarda cópias antigas. Dá para desfazer um reinício.",
+    grownDevice: "Outro aparelho", grownDeviceLine: "O código de progresso leva estrelas, moedas e roupas.", grownCopies: "Cópias", grownCopiesLine: "O jogo guarda cópias antigas. Dá para desfazer um reinício.",
     grownThis: "Este aparelho", grownThisLine: "Apaga tudo: progresso, cópias e ajustes. Não dá para desfazer.",
     grownCopy: "Copiar código", grownPaste: "Colar código", grownRestore: "Recuperar", grownReset: "Reiniciar", grownUndo: "Desfazer", grownErase: "Apagar tudo",
     // SPEC-045: o Jogo completo
