@@ -300,7 +300,7 @@ const pillUp = () => net.status === "reconnecting" || toasting();
 function codeRow(f, y, h, title, big) {
   const W = f.X1 - f.X0, g = f.g, B = f.B, code = net.code || "";
   const shareText = "🔗 " + L().shareRoom, shareSize = c(PHONE ? O().phoneBtn : O().btn - 2);
-  const shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), btnNeed(shareText, shareSize))), capW = Math.min(W * R().titleW, Math.max(c(PHONE ? 130 : 170), btnNeed(title, c(PHONE ? O().phoneText : O().text))));
+  const shareW = Math.min(W * 0.36, Math.max(c(PHONE ? 140 : 170), btnNeed(shareText, shareSize, h))), capW = Math.min(W * R().titleW, Math.max(c(PHONE ? 130 : 170), btnNeed(title, c(PHONE ? O().phoneText : O().text), h)));
   const ping = net.ping !== null && net.status !== "reconnecting", capH = ping ? h / 2 : h, tsz = c(PHONE ? O().phoneText : O().text);
   const ts = fitText(title, f.X0 + capW / 2, y + capH / 2, tsz, capW, "center", M().ink, 900, minMain());
   rect("online:title", f.X0, y, capW, capH, title, { size: ts });
@@ -325,7 +325,7 @@ function levelChip(r) {
 }
 // the name picker: 🎲 ◀ adjective ▶ ◀ animal ▶ (a kid changes his picked name here, the room tells the others at once)
 function nameRow(f, y) {
-  const W = f.X1 - f.X0, B = f.B, nm = lobby.shownName(), a = B, btn = { pref: a, min: a }, cols = layoutRow(f.X0, W, [btn, btn, { rest: true }, btn, btn, { rest: true }, btn], { size: 1, min: 1, oneRow: true }).rows[0], ph = c(PHONE ? O().phonePillH : O().pillH);
+  const W = f.X1 - f.X0, B = f.B, nm = lobby.shownName(), a = B, btn = { pref: a, min: a }, cols = layoutRow(f.X0, W, [btn, btn, { rest: true }, btn, btn, { rest: true }, btn], { size: 1, h: B, min: 1, oneRow: true }).rows[0], ph = c(PHONE ? O().phonePillH : O().pillH);
   mk("online:name:dice", cols[0].x, y, a, B, "🎲", M().dice, lobby.diceName, { size: c(PHONE ? O().phoneDiceSize : O().diceSize) });
   mk("online:adj:prev", cols[1].x, y, a, B, "◀", M().icon, () => lobby.cycleName("adj", -1), { size: c(PHONE ? O().phoneArrowSize : O().arrowSize) });
   pill(cols[2].x, y + (B - ph) / 2, cols[2].w, ph, lobby.namePartText("adj", nm), "online:namepart:adj");
@@ -382,8 +382,8 @@ export function nameLayout(kind, text) {
   throw new Error("nameLayout: no such kind " + kind);
 }
 // where a friend's line about the owner goes: beside Leave in the last row
-const leaveWidth = bsz => Math.max(c(PHONE ? 90 : 160), btnNeed("◀ " + L().leaveRoom, bsz));
-function waitLine(f) { const bsz = PHONE ? minMain() : O().btn - 2, x = f.X0 + leaveWidth(bsz) + f.g; return { x, w: f.X1 - x }; }
+const leaveWidth = (bsz, B) => Math.max(c(PHONE ? 90 : 160), btnNeed("◀ " + L().leaveRoom, bsz, B));
+function waitLine(f) { const bsz = PHONE ? minMain() : O().btn - 2, x = f.X0 + leaveWidth(bsz, f.B) + f.g; return { x, w: f.X1 - x }; }
 // step 1's title row: the title (left) and the small code (right)
 function chooseGeom(f) {
   const W = f.X1 - f.X0, th = c(PHONE ? O().phoneTitle * 1.3 : O().title * 1.3), cw = Math.min(W * 0.4, c(PHONE ? 170 : 220));
@@ -414,7 +414,7 @@ function drawWait(f) {
       { id: "online:start", text: startText, pref: c(PHONE ? 100 : 200), bump: c(PHONE ? 0 : 3), main: true, color: live ? M().play : O().disabled, act: ringOff(pressStart) }
     ], { size: bsz, h: B, oneRow: true });
   } else {
-    mk("online:leave", f.X0, y, leaveWidth(bsz), B, leaveText, M().back, askLeaveRoom, { size: bsz });
+    mk("online:leave", f.X0, y, leaveWidth(bsz, B), B, leaveText, M().back, askLeaveRoom, { size: bsz });
     const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
     textRows("online:wait", text, L2.x, y, L2.w, B, c(PHONE ? O().phoneText + 1 : O().text + 2), 800, M().ink);
   }

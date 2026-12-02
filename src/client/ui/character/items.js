@@ -10,7 +10,7 @@ import { OUT, UW } from "../../screen.js";
 import { buyGloves, buyKisses, buyRescueKit, setEquip } from "../../shop.js";
 import { ui } from "../../state.js";
 import { circle, fillStroke, itemPicture, rr } from "../draw.js";
-import { btnMin, btnPad, fitButton } from "../btnlayout.js";
+import { btnMin, btnRoom, fitButton } from "../btnlayout.js";
 import { clipRows, fitText, fz, label, priceLabel, noteText, pDraw, pLabel, pRows, wrapText } from "../text.js";
 import { cpx, minPx } from "../layout.js";
 import { textW } from "../measure.js";
@@ -102,8 +102,8 @@ export function itemsPhone(f) {
     const pk = packOf(b, m);
     yl -= pk.h;
     box("card-pack:" + cd.k, pk, cx, yl); pDraw(pk, cx, yl, "#64748b");
-    const ok = !b.no, txt = priceLabel(cd.price, bw - 2 * btnPad(), btnMin());   // SPEC-033: «Взять за 🪙 N» — монетка рисуется картинкой item_coin
-    const btn = fitButton(cx - bw / 2, by, bw, B, txt, ok ? "#22c55e" : "#cbd5e1", cd.buy, Math.max(cpx(17), btnMin()));
+    const ok = !b.no, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(bw, B, color, btnMin()), btnMin());   // SPEC-033: «Взять за 🪙 N» — монетка рисуется картинкой item_coin
+    const btn = fitButton(cx - bw / 2, by, bw, B, txt, color, cd.buy, Math.max(cpx(17), btnMin()));
     btn.id = "buy:" + cd.k;
     if (b.no) { const ny = by + B + sp; box("card-no:" + cd.k, b.no, cx, ny); pDraw(b.no, cx, ny, "#ef4444"); }
   });
@@ -129,8 +129,8 @@ export function itemsDesktop() {
     wrapText(c.desc, cx, y0 + 140, 14, w - 22, 2, "#475569", 700);
     fitText(c.pack, cx, y0 + 182, 13, w - 22, "center", "#64748b", 600);
     fitText(c.have, cx, y0 + 202, 14, w - 22, "center", c.n > 0 ? "#15803d" : "#94a3b8", 800);
-    const ok = progress.coins >= c.price, txt = priceLabel(c.price, bw - 2 * btnPad(), btnMin());   // SPEC-033: the same price wording as everywhere (shortened when it does not fit)
-    fitButton(cx - bw / 2, y0 + 216, bw, 50, txt, ok ? "#22c55e" : "#cbd5e1", c.buy, 19).id = "buy:" + c.k;
+    const ok = progress.coins >= c.price, color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(c.price, btnRoom(bw, 50, color, btnMin()), btnMin());   // SPEC-033: the same price wording as everywhere (shortened when it does not fit)
+    fitButton(cx - bw / 2, y0 + 216, bw, 50, txt, color, c.buy, 19).id = "buy:" + c.k;
     if (!ok) fitText(L().notEnough, cx, y0 + 279, 12, w - 22, "center", "#ef4444", 700);
   });
   // кто что надевает

@@ -347,7 +347,7 @@ export function addButton(x, y, w, h, text, color, act, size = 24) {
   let vis = null;   // SPEC-074 AC 7: the paper you see (the tests measure the label's padding from it); null for a plain button
   if (paper && drawArt9(paper, x, y, w, h, corner)) vis = art9Visible(paper, x, y, w, h, corner);
   else plainButton(x, y, w, h, color);
-  label(text, x + w / 2, y + h / 2 + 1, size, "#fff");
+  label(text, vis ? vis.x + vis.w / 2 : x + w / 2, (vis ? vis.y + vis.h / 2 : y + h / 2) + 1, size, "#fff");   // SPEC-074 AC 6: centred in the paper you see
   if (PHONE) noteText("main", size);
   const b = { x, y, w, h, act, text, textW: textW(text), size, vis };
   ui.buttons.push(b);

@@ -607,7 +607,7 @@ test("the loading screen shows within 1 s on a cold cache @fast", async ({ page 
 
 // SPEC-030 AC 8–9 (done in SPEC-027), SPEC-032 AC 6: each home button — the icon fully inside the painted button, its left edge
 // btnIconGap (0.3) × the button height from the button art's *visible* left edge (the painted sticker, not its transparent margin;
-// homeInfo.buttons[].vis), icon height btnIcon (0.8) × the button height, vertically centred; the label centred in the whole button,
+// homeInfo.buttons[].vis), icon height btnIcon (0.77) × the button height, vertically centred; the label centred in the painted button (SPEC-074: its visible box, with its outline),
 // or (a long label, after shrinking) shifted right just enough to clear the icon plus btnLabelGap × the height. Every language of I18N
 // (the spec asks en and pt), phone 667×375 and desktop 1280×720. SPEC-052: the fourth button, Online (menu_online; SPEC-059: on the painted violet btn_purple), is measured the same way
 for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true, query: "?phone=1" }],
@@ -633,7 +633,7 @@ for (const [name, ctx] of [["667×375 phone", { viewport: { width: 667, height: 
           if (ic.x - v.x < D.btnIconGap * b.h - 0.5 || !near(ic.x - v.x, D.btnIconGap * b.h)) bad.push(`${at}: gap ${(ic.x - v.x).toFixed(1)} ≠ ${D.btnIconGap} × ${b.h}`);
           if (!near(ic.h, D.btnIcon * b.h)) bad.push(`${at}: icon height ${ic.h} ≠ ${D.btnIcon} × ${b.h}`);
           if (!near(ic.y + ic.h / 2, b.y + b.h / 2)) bad.push(`${at}: icon not vertically centred`);
-          if (!b.label.shifted && !near(b.label.cx, b.x + b.w / 2)) bad.push(`${at}: label centre ${b.label.cx} ≠ ${b.x + b.w / 2}`);
+          if (!b.label.shifted && !near(b.label.cx, v.x + v.w / 2)) bad.push(`${at}: label centre ${b.label.cx} ≠ ${v.x + v.w / 2} (the middle of the painted button)`);
           if (b.label.x < ic.x + ic.w - 0.5) bad.push(`${at}: label on the icon`);
           if (b.label.shifted && !near(b.label.x, ic.x + ic.w + D.btnLabelGap * b.h)) bad.push(`${at}: shifted further than needed`);
           if (b.label.x + b.label.w > v.x + v.w + 0.5) bad.push(`${at}: label out of the button`);
@@ -685,6 +685,24 @@ test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, re
   const used = ["art.js", "ui/btnlayout.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
   expect(used, "btn_purple is mapped to M.friends").toMatch(/\[M\.friends\]: "btn_purple"/);
   expect(used, "btn_blue is not used yet").not.toContain("btn_blue");
+});
+
+// SPEC-074 AC 6: the painted box the game works with (artInset on the canvas pixels → art9Visible) is the margin scanned from the picture files (tests/fixtures/button-insets.json, node scripts/scan-insets.js):
+// on each home button the painted box starts, in source pixels of its picture, where the scan says (±1.5: the scan rounds, the button is a few px)
+test("SPEC-074 AC 6: the painted box of a home button starts where the scanned margin of its picture says", async ({ page }) => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "fixtures", "button-insets.json"), "utf8"));
+  await openGame(page, { query: "?phone=1" });
+  await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+  await frames(page);
+  const r = await page.evaluate(() => ({ info: window.__bb.homeInfo, corner: window.__bb.CFG.PAPER.btnCorner }));
+  const bad = [];
+  r.info.buttons.forEach((b, i) => {
+    const f = fixture[r.info.paper[i]], k = Math.min(b.w, b.h) * r.corner / 0.3;   // UI px per whole picture width (the nine-piece corner: 0.3 of the picture)
+    const l = (b.vis.x - b.x) / k * f.w, t = (b.vis.y - b.y) / k * f.h, rr = (b.x + b.w - b.vis.x - b.vis.w) / k * f.w, bb = (b.y + b.h - b.vis.y - b.vis.h) / k * f.h;
+    for (const [side, got, want] of [["left", l, f.l], ["top", t, f.t], ["right", rr, f.r], ["bottom", bb, f.b]]) if (Math.abs(got - want) > 1.5) bad.push(`${b.id} ${side}: ${got.toFixed(1)} source px, the scan says ${want}`);
+  });
+  expect(bad).toEqual([]);
+  expect(r.info.buttons.length).toBeGreaterThanOrEqual(4);
 });
 
 // SPEC-064 fix check: the power-ups over a head ("👟👻🛡" in one text) are each their picture, not the system emoji

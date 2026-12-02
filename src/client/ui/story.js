@@ -67,7 +67,7 @@ export function drawStory() {
   const bw = PHONE ? B : S.backW;
   fitButton(X0, Y0, bw, B, backText, M.back, goBack, PHONE ? cpx(18) : 20).id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;
-  const tsz = PHONE ? cpx(16) : 19, tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz), btnNeed("❓ " + L().howToPlay, tsz))));
+  const tsz = PHONE ? cpx(16) : 19, tw = Math.max(B, Math.min((X1 - X0) * 0.36, Math.max(btnNeed(tText, tsz, B), btnNeed("❓ " + L().howToPlay, tsz, B))));
   fitButton(X1 - tw, Y0, tw, B, rules ? "📖 " + L().story : "❓ " + L().howToPlay, M.storyBtn, () => { setStoryPage(rules ? "chapters" : "rules"); }, tsz).id = rules ? "story:chapters" : "story:rules";
   const title = rules ? "❓ " + L().howToPlay : (open ? "" : "🔒 ") + chapterTitle(c);
   const tx0 = X0 + bw + g, tmax = X1 - tw - g - tx0, tf = fitLine(title, PHONE ? Math.max(minMain, storyPx(20)) : 26, minMain, tmax);   // SPEC-031: × масштаб экрана
@@ -124,7 +124,7 @@ function drawRulesPage(c, open, title, top, { X0, X1, Y1, g, B }, minMain, minHi
   const bsz = PHONE ? cpx(18) : 20, gt = L().forGrownUps;
   const acts = [{ id: "story:pictures", icon: "menu_story", emoji: "📖 ", text: L().pictures, color: M.storyBtn, act: openPictures },
     { id: "story:practice", icon: "menu_play", emoji: "▶ ", text: L().tut.practice, color: M.ok, act: openPractice }];
-  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, bump: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, oneRow: true }).rows[0];
+  const [grown, , ...home] = layoutRow(X0, X1 - X0, [{ text: gt, min: B * 2, bump: (PHONE ? cpx(16) : 17) - bsz }, { rest: true }, ...acts.map(a => ({ text: a.text, min: B * R.btnMinW, extra: B * R.btnIcon }))], { size: bsz, h: B, oneRow: true }).rows[0];
   fitButton(grown.x, by, grown.w, B, gt, M.back, openGrownUps, PHONE ? cpx(16) : 17).id = "story:grownups";
   acts.forEach((a, i) => homeButton(home[i].x, by, home[i].w, B, a, bsz));
   // управление: на компьютере — под правилами (слева), на телефоне — под картинкой (справа: слева правилам нужна вся высота)
@@ -300,7 +300,7 @@ export function drawScene() {
   // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
   // налезает на «Пропустить» (промежуток g); остальные страницы — как были
   let nw = bw;
-  if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, bsz) * S.card.btnGrow));
+  if (pg.card) nw = Math.min(X1 - X0 - bw - g, Math.max(bw, btnNeed(nextText, bsz, B) * S.card.btnGrow));
   fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, bsz).id = "scene:next";
   if (viewer) fitButton(X0, by, bw, B, "◀ " + L().sceneBack, M.back, sceneBack, bsz).id = "scene:back";
   else if (!last || n === 1 || ui.storyScene.skip) fitButton(X0, by, bw, B, L().sceneSkip, M.back, sceneSkip, bsz).id = "scene:skip";   // SPEC-029: обучение — на каждой

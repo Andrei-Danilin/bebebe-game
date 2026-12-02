@@ -17,7 +17,7 @@ import { cpx, hudFont, minPx } from "../layout.js";
 const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, size, maxW) {
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => ({ text: L()[k + "Tab"], extra: tabExtra(h), min: h })), { size, oneRow: true });
+  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => ({ text: L()[k + "Tab"], extra: tabExtra(h), min: h })), { size, h, oneRow: true });
   SHOP_TABS.forEach((k, i) => {
     const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
     iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, lay.size);
@@ -36,10 +36,10 @@ export function phoneShopBar(f) {
   const items = [
     ...SHOP_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
     { min: pw, rest: true },
-    ...(mid ? [{ ...mid, icon: iconOf(mid.text), bump: c(15) - tabSz, pref: btnNeed(mid.text, c(15)) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
+    ...(mid ? [{ ...mid, icon: iconOf(mid.text), bump: c(15) - tabSz, pref: btnNeed(mid.text, c(15), B) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
     { text: L().ok, color: M.ok, act: closeShop, bump: c(18) - tabSz }
-  ].map(it => (it.text ? { min: B, pref: btnNeed(it.text, tabSz), ...it } : it));
-  const lay = layoutRow(X0, X1 - X0, items, { size: tabSz, oneRow: true });
+  ].map(it => (it.text ? { min: B, pref: btnNeed(it.text, tabSz, B), ...it } : it));
+  const lay = layoutRow(X0, X1 - X0, items, { size: tabSz, h: B, oneRow: true });
   lay.rows[0].forEach((p, i) => {
     const it = items[i], size = Math.max(minPx("main"), lay.size + (it.bump ?? 0));
     if (!it.text) {

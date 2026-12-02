@@ -57,7 +57,7 @@ function auditAll([langs, current]) {
   // SPEC-074 AC 6 / 10: the label's padding from the paper you see (b.vis; the home buttons' own vis), a plain button from its rectangle. The label is centred in its button, but the home buttons' (icon at the
   // left, label moved off it): from their own geometry
   function checkPadding(q, fail) {
-    const h = q.id.startsWith("home:") ? (b.homeInfo?.buttons || []).find(x => x.id === q.id) : null, v = (h ? h.vis : q.vis) || q, mid = q.x + q.w / 2;
+    const h = q.id.startsWith("home:") ? (b.homeInfo?.buttons || []).find(x => x.id === q.id) : null, v = (h ? h.vis : q.vis) || q, mid = v.x + v.w / 2;   // (the label is centred in the paper you see)
     const left = (h ? h.icon.x : mid - q.textW / 2) - v.x, right = v.x + v.w - (h ? h.label.x + h.label.w : mid + q.textW / 2);
     if (left < pad - tol || right < pad - tol) fail(q.id, `label "${q.text}" ${round(q.textW)} in ${q.vis || h ? "the paper" : "the button"} ${round(v.w)} wide: ${left.toFixed(1)} px on the left, ${right.toFixed(1)} on the right, needs ${pad.toFixed(1)}`);
   }

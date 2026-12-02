@@ -20,9 +20,6 @@
         "fetch": 15,
         "postRooms": 15
       },
-      "src/client/art.js": {
-        "artInset": 14
-      },
       "src/client/audio/music.js": {
         "loopCheck": 14,
         "nudgeMusic": 15,
@@ -1018,9 +1015,6 @@
         "fetch": 16,
         "postRooms": 16
       },
-      "src/client/art.js": {
-        "artInset": 19
-      },
       "src/client/audio/music.js": {
         "tick": 47
       },
@@ -1888,7 +1882,7 @@
     "online/src": 0,
     "scripts": 0.21,
     "src": 0.69,
-    "tests": 4.57
+    "tests": 4.56
   },
   "version": 1
 }

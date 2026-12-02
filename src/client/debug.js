@@ -74,13 +74,13 @@ import { levelPreviewOf } from "./ui/level-preview.js";
 import { gateState, openFullCard, openGrownUps, parentGate } from "./ui/grownups.js";
 import { canHost, entitlement, entitlementInfo, hasFull, helloFields, initEntitlement, setEntitlement, worldOpenNow } from "./entitlement.js";
 import { drawUI } from "./ui/screens.js";
-import { layoutRow } from "./ui/btnlayout.js";
+import { layoutRow, paperGap } from "./ui/btnlayout.js";
 import { nameLayout, openOnline, openOnlineLink, onlineView } from "./ui/online.js";
 import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { fmtHearts, storyPx } from "./ui/text.js";
+import { fmtHearts, labelInk, storyPx } from "./ui/text.js";
 import { winTitle, loseTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
@@ -132,7 +132,7 @@ export function installDebug() {
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
     get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, step: lobby.step(), friends: lobby.friends().length, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
-    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
+    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, paperGap, labelInk, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
      heroRect: i => heroScreenRect(G.littles[i]), get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
     myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,

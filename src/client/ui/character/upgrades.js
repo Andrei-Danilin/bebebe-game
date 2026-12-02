@@ -10,11 +10,11 @@ import { LOOK } from "../../look.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { buyUpgrade, upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
-import { btnMin, fitButton } from "../btnlayout.js";
+import { btnMin, btnRoom, fitButton } from "../btnlayout.js";
 import { circle, drawStar, fillStroke, rr } from "../draw.js";
 import { drawArtFit, emojiAt, fillT } from "../artdraw.js";
 import { clipRows, fitLine, noteRows, noteText, pDraw, priceLabel, pRows, rowsAt } from "../text.js";
-import { cpx, hudFont, minPx, px } from "../layout.js";
+import { cpx, hudFont, minPx } from "../layout.js";
 
 // ---------- SPEC-009: вкладки и улучшения в магазине ----------
 const UPG_ICONS = { fastFeet: "👟", longItems: "⏳", quickHelp: "🤝" };
@@ -39,8 +39,8 @@ function upgDots(cd, cx, cy, r) {
 function upgButton(cd, x, y, w, h, size, min) {
   if (cd.lv >= cd.top) { upgRibbon(cd, x, y, w, h, size, min); return null; }
   const ok = progress.coins >= cd.price;
-  const txt = priceLabel(cd.price, w - (px(14)), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
-  const b = fitButton(x, y, w, h, txt, ok ? "#22c55e" : "#cbd5e1", () => buyUpgrade(cd.k), size, min);
+  const color = ok ? "#22c55e" : "#cbd5e1", txt = priceLabel(cd.price, btnRoom(w, h, color, min), min);   // SPEC-033: «Взять за 🪙 N», короче, если не влезает
+  const b = fitButton(x, y, w, h, txt, color, () => buyUpgrade(cd.k), size, min);
   b.id = "upg:" + cd.k;
   return b;
 }

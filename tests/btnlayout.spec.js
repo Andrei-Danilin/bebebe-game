@@ -68,7 +68,7 @@ test.describe("SPEC-064 AC 4: layoutRow", () => {
     const r = await page.evaluate(() => {
       const b = window.__bb, floor = b.phone ? b.CFG.PHONE_BTN_MIN / b.uiSize.scale : b.CFG.BTN.minIcon, gap = b.CFG.BTN.gap * (b.phone ? 1 / b.uiSize.scale : 1);
       const items = [{ text: "🎒 Character", icon: "🎒" }, { text: "🗺 Map", icon: "🗺" }, { text: "? Help", icon: "?" }];
-      const roomy = b.layoutRow(0, 3 * floor + 2 * gap + 1, items, { size: 24, min: 12, oneRow: true });
+      const roomy = b.layoutRow(0, 3 * floor + 2 * gap + 1, items, { size: 24, h: 40, min: 12, oneRow: true });
       return { floor, widths: roomy.rows.flat().map(p => p.w), iconOnly: roomy.rows.flat().map(p => p.iconOnly) };
     });
     expect(r.iconOnly).toEqual([true, true, true]);
@@ -135,4 +135,17 @@ test("SPEC-064 AC 5: buttons are made through btnlayout.js only — no private l
   };
   expect([...measuring].filter(s => !NOT_BUTTONS[s]), "a button's label is measured by btnlayout.js, not here").toEqual([]);
   expect(calls(/\bpButton\b/, []), "pButton is gone (fitButton)").toEqual([]);
+});
+
+test("SPEC-074 AC 6: a button is as wide as its label as painted (text and outline) plus padX at both ends plus the paper's own margin (the real measure)", async ({ page }) => {
+  await openGame(page);   // rendered: the paper pictures give the margin
+  await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
+  const r = await page.evaluate(() => {
+    const b = window.__bb, h = 40, text = "Cerrar sala", size = 20, pad = b.CFG.BTN.padX * (b.phone ? 1 / b.uiSize.scale : 1);
+    const w = b.layoutRow(0, 2000, [{ text }], { size, h }).rows[0][0].w;
+    return { w, want: b.labelInk(text, size) + 2 * pad + b.paperGap(h), ink: b.labelInk(text, size), gap: b.paperGap(h), outline: b.labelInk(text, size) - b.labelInk("", size) };
+  });
+  expect(r.gap, "the paper has a transparent margin").toBeGreaterThan(0);
+  expect(r.outline, "the outline is part of the ink").toBeGreaterThanOrEqual(3);
+  expect(r.w).toBeCloseTo(r.want, 5);
 });

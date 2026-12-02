@@ -3,17 +3,16 @@
  "entries": [
   [
    ["assets.spec.js"],
-   ["balance.spec.js"],
    ["houses.spec.js"],
    ["layout-audit.spec.js"],
    ["look3d.spec.js"],
+   ["modules.spec.js"],
    ["storyfit.spec.js"]
   ],
   [
-   ["audio.spec.js"],
-   ["errors.spec.js"],
+   ["audio-offline.spec.js"],
    ["gameplay.spec.js"],
-   ["offline.spec.js"],
+   ["input-safety.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -67,7 +66,8 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["site.spec.js"]
   ],
   [
    ["grownups.spec.js"],
@@ -142,9 +142,9 @@
    ["worlds.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
-   ["csp.spec.js"],
-   ["lifecycle.spec.js"],
+   ["audio.spec.js"],
+   ["errors.spec.js"],
+   ["offline.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -187,23 +187,23 @@
    ["online.spec.js","SPEC-072: online is resting, 667×375","any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["saves.spec.js"],
-   ["switches.spec.js"]
+   ["saves.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
+   ["invariants.spec.js"],
    ["move.spec.js"],
    ["music.spec.js"],
-   ["perf.spec.js"],
-   ["site.spec.js"]
+   ["names.spec.js"],
+   ["native.spec.js"],
+   ["perf.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["input-safety.spec.js"],
-   ["invariants.spec.js"],
-   ["names.spec.js"],
-   ["native.spec.js"],
-   ["phone.spec.js"]
+   ["balance.spec.js"],
+   ["fixedstep.spec.js"],
+   ["lifecycle.spec.js"],
+   ["phone.spec.js"],
+   ["switches.spec.js"]
   ],
   [
    ["entitlement.spec.js"],
@@ -215,15 +215,16 @@
   ],
   [
    ["back.spec.js"],
-   ["btnlayout.spec.js"],
    ["i18n.spec.js"],
    ["smoke.spec.js"],
    ["tip.spec.js"],
    ["tooling.spec.js"],
-   ["wardrobe.spec.js"]
+   ["wardrobe.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["bosses.spec.js"],
+   ["csp.spec.js"],
    ["levels.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
@@ -241,12 +242,12 @@
    ["menus.spec.js","the shop holds the wardrobe"],
    ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
    ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
-   ["modules.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
+   ["btnlayout.spec.js"],
    ["economy.spec.js"],
    ["input-surfaces.spec.js"],
    ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
@@ -269,8 +270,7 @@
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (667×375)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (desktop)"],
    ["noflash.spec.js"],
-   ["quality.spec.js"],
-   ["worlditems.spec.js"]
+   ["quality.spec.js"]
   ]
  ]
 }
