@@ -120,6 +120,8 @@
  "worldItemMeshes": "function",
  "findMeshes": "function",
  "finds": "getter",
+ "albumInfo": "getter",
+ "showAlbumSlot": "function",
  "kisses": "getter",
  "shots": "getter",
  "kitHint": "getter",

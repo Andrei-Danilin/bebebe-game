@@ -39,8 +39,8 @@
         "setMode": 16
       },
       "src/client/input.js": {
-        "initInput > canvas.addEventListener(\"pointerdown\")": 33,
-        "initInput > canvas.addEventListener(\"pointerup\")": 19,
+        "initInput > canvas.addEventListener(\"pointerdown\")": 31,
+        "initInput > canvas.addEventListener(\"pointerup\")": 17,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 88,
         "onPadButton": 102,
@@ -76,7 +76,7 @@
         "saveObject": 26
       },
       "src/client/screen-art.js": {
-        "screenArt": 22,
+        "screenArt": 19,
         "screenGate": 17
       },
       "src/client/three/batch.js": {
@@ -171,8 +171,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
-        "drawOverlay": 20,
-        "drawOverlayPhone": 14
+        "drawOverlay": 19
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
@@ -1012,8 +1011,8 @@
         "goBack": 24
       },
       "src/client/input.js": {
-        "initInput > canvas.addEventListener(\"pointerdown\")": 35,
-        "initInput > canvas.addEventListener(\"pointerup\")": 28,
+        "initInput > canvas.addEventListener(\"pointerdown\")": 34,
+        "initInput > canvas.addEventListener(\"pointerup\")": 19,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 106,
         "onPadButton": 142,
@@ -1042,7 +1041,7 @@
         "saveObject": 38
       },
       "src/client/screen-art.js": {
-        "screenArt": 29,
+        "screenArt": 24,
         "screenGate": 20
       },
       "src/client/three/batch.js": {
@@ -1142,7 +1141,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
-        "drawOverlay": 32
+        "drawOverlay": 27
       },
       "src/client/ui/stop.js": {
         "paintCell": 16,
@@ -1846,7 +1845,7 @@
     "online/src": 0,
     "scripts": 0.18,
     "src": 0.65,
-    "tests": 4.4
+    "tests": 4.39
   },
   "version": 1
 }

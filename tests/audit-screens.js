@@ -22,6 +22,12 @@ function screensOf(b) {
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
+  // SPEC-076: the Album tab on the page of `world` with the finds `ids` (`after` — the state the screen is in)
+  const albumOf = (ids, world, after) => () => {
+    openAll(); b.progress.finds = Object.fromEntries(ids.map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.progress.seen.albumAt = new Date().toISOString();
+    b.progress.lastWorld = world; b.resetMenus(); b.openShop("home", "album");
+    if (after) after();
+  };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -43,6 +49,14 @@ function screensOf(b) {
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    // SPEC-076: the album — a page empty, half full, full, a world the Full game opens (🎁), a sticker shown big (found and missing)
+    ["album (empty)", albumOf([], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (half full)", albumOf(["park-3", "park-12", "park-15"], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (full)", albumOf(["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (a world the Full game opens)", albumOf([], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
+    ["album (a world the progress keeps shut)", () => { fresh(); b.progress.lastWorld = "field"; b.resetMenus(); b.openShop("home", "album"); }, { mode: "shop", id: "album:slot:0" }],
+    ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],
+    ["album (a missing sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(1)), { mode: "shop", id: "album:close" }],
     ["settings (auto, high)", () => { fresh(); b.resetMenus(); quality(3); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],

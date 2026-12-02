@@ -52,7 +52,7 @@ function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false 
   lineAt("story:soon", f, cx, ty, LOOK.MENU_LOOK.lockedInk, { plain: true });
 }
 // a row of n page dots centred at (cx, cy), the current one bigger, colourOf(i) the fill of each → the row's rectangle
-function pageDots(n, cur, cx, cy, colourOf) {
+export function pageDots(n, cur, cx, cy, colourOf) {
   const k = px(1), dr = LOOK.MENU_LOOK.story.dot * k, step = dr * 3.4, x0 = cx - step * (n - 1) / 2;
   for (let i = 0; i < n; i++) { circle(x0 + i * step, cy, i === cur ? dr * 1.5 : dr); fillStroke(colourOf(i), 2 * k); }
   return { x: x0 - dr * 1.5, y: cy - dr * 1.5, w: step * (n - 1) + dr * 3, h: dr * 3 };

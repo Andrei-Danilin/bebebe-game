@@ -30,6 +30,7 @@ export const I18N = {
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n}: ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
     heardHintTouch: t => `Dad heard you running! ${t}`, tiptoeTap: "Tap 👣 to tiptoe",
     level: "Level", lvShort: "Lv.", onePlayer: "1 player", twoPlayers: "2 players",
     controls1: "Keyboard: Player 1 — W A S D, Player 2 — arrows  •  P — pause  •  M — sound  •  L — language",
@@ -167,6 +168,7 @@ export const I18N = {
     heardHint: k => `¡Papá te escuchó correr! Cerca de él andá en puntitas: mantené ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!", albumRewardSoon: "Premio: pronto",   // SPEC-076: the album tab, its page lines and the texts of a slot
     heardHintTouch: t => `¡Papá te escuchó correr! ${t}`, tiptoeTap: "Tocá 👣 para ir en puntitas",
     level: "Nivel", lvShort: "Niv.", onePlayer: "1 jugador", twoPlayers: "2 jugadores",
     controls1: "Teclado: Jugador 1 — W A S D, Jugador 2 — flechas  •  P — pausa  •  M — sonido  •  L — idioma",
@@ -293,6 +295,7 @@ export const I18N = {
     heardHint: k => `O Papai ouviu você correr! Perto dele, ande na ponta dos pés: segure ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (;)",
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!", albumRewardSoon: "Prêmio: em breve",   // SPEC-076: the album tab, its page lines and the texts of a slot
     heardHintTouch: t => `O Papai ouviu você correr! ${t}`, tiptoeTap: "Toque 👣 para andar na ponta dos pés",
     level: "Fase", lvShort: "Fase", onePlayer: "1 jogador", twoPlayers: "2 jogadores",
     controls1: "Teclado: Jogador 1 — W A S D, Jogador 2 — setas  •  P — pausa  •  M — som  •  L — idioma",
@@ -418,6 +421,7 @@ export const I18N = {
     heardHint: k => `Папа услышал топот! Рядом с ним иди на цыпочках: держи ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (.)",
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!", albumRewardSoon: "Награда: скоро",   // SPEC-076: the album tab, its page lines and the texts of a slot
     heardHintTouch: t => `Папа услышал топот! ${t}`, tiptoeTap: "Нажми 👣, чтобы идти на цыпочках",
     level: "Уровень", lvShort: "Ур.", onePlayer: "1 игрок", twoPlayers: "2 игрока",
     controls1: "Клавиатура: Игрок 1 — W A S D, Игрок 2 — стрелки  •  P — пауза  •  M — звук  •  L — язык",

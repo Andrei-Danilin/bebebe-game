@@ -5,20 +5,27 @@ import { CELL } from "../../core/config.js";
 import { G } from "../../core/active.js";
 import { findShown } from "../../core/finds.js";
 import { art } from "../art.js";
-import { drawSticker } from "../finds.js";
+import { drawSticker, stickerName } from "../finds.js";
 import { LOOK } from "../look.js";
 import { inMenus } from "../state.js";
 import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
 const TEX = 128;
-/** @type {null | { game: any, group: any, spin: any, sticker: any, sparkle: any }} */
+/** @type {null | { game: any, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
 let built = null;
-function quad(draw, size) {
+function canvasTex(draw) {
   const cv = document.createElement("canvas"); cv.width = cv.height = TEX;
   draw(cv.getContext("2d"));
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
+  return tex;
+}
+const paintSticker = cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96);
+// the sticker's picture is lazy: when it comes in, the texture that was painted without it (the paper disc) is painted again
+function repaint(mesh, draw) { const old = mesh.material.map; mesh.material.map = canvasTex(draw); mesh.material.needsUpdate = true; old.dispose(); }
+function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
+function quad(draw, size) {
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
 }
 // the sparkle: the picture fx_sparkle, else a four-pointed star
@@ -31,12 +38,12 @@ function drawSparkle(c) {
 }
 function build() {
   const F = LOOK.FINDS_LOOK, c = G.find.cell, group = new THREE.Group(), spin = new THREE.Group();
-  const sticker = quad(cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96), F.size), sparkle = quad(drawSparkle, F.sparkle);
+  const sticker = quad(paintSticker, F.size), sparkle = quad(drawSparkle, F.sparkle);
   sticker.rotation.x = F.tilt; sparkle.rotation.x = -0.95; sparkle.position.y = F.y;   // the sparkle faces the camera like the bonus star
   spin.add(sticker); group.add(spin, sparkle);
   group.position.set(P((c.x + 0.5) * CELL), 0, P((c.y + 0.5) * CELL));
   scene.add(group);
-  return { game: G, group, spin, sticker, sparkle };
+  return { game: G, group, spin, sticker, sparkle, pic: !!art(stickerName(G.find.id)) };
 }
 function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
 // the distance in cells from the nearest player to the find
@@ -46,6 +53,7 @@ export function syncFind(t) {
   if (built && (built.game !== G || !G.find)) drop();
   if (!G.find) return;
   built ??= build();
+  repaintWhenPictured();
   const F = LOOK.FINDS_LOOK, show = findShown() && !inMenus(), d = show ? nearest(G.find.cell) : Infinity;
   built.group.visible = show;
   built.sticker.visible = d <= F.showR;
