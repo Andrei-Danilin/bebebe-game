@@ -157,11 +157,22 @@ test("progress.finds: a fresh one has none, a stored one loads, a broken field o
   assert.deepEqual(loadProgress({}).finds, {});
 });
 
-test("a find or album date later than now + a day is no date (a far-future import must not keep the album dot on for ever)", () => {
-  const at = days => new Date(Date.now() + days * 864e5).toISOString(), soon = at(0.5), past = at(-3);
-  assert.deepEqual(loadProgress({ finds: { "park-3": soon, "park-6": at(2), "park-9": at(400), "park-12": past } }).finds, { "park-3": soon, "park-12": past });
-  assert.equal(loadProgress({ seen: { albumAt: at(400) } }).seen.albumAt, undefined, "the album date too");
+test("a find dated later than now + a day keeps the sticker with the date clamped to now (hard rule 7: nothing is lost); only the album date is dropped", () => {
+  const at = days => new Date(Date.now() + days * 864e5).toISOString(), soon = at(0.5), past = at(-3), t0 = Date.now();
+  const finds = loadProgress({ finds: { "park-3": soon, "park-6": at(2), "park-9": at(400), "park-12": past, "park-15": "yesterday", "park-18": 5 } }).finds;
+  assert.deepEqual(Object.keys(finds).sort(), ["park-12", "park-3", "park-6", "park-9"], "a non-date means no find; a far date still means a find");
+  assert.equal(finds["park-3"], soon);
+  assert.equal(finds["park-12"], past);
+  for (const id of ["park-6", "park-9"]) assert.ok(Date.parse(finds[id]) >= t0 && Date.parse(finds[id]) <= Date.now(), `${id}: clamped to now`);
+  assert.equal(loadProgress({ seen: { albumAt: at(400) } }).seen.albumAt, undefined, "the album date: dropped, it only brings the dot back");
   assert.equal(loadProgress({ seen: { albumAt: soon } }).seen.albumAt, soon);
+});
+
+test("a find with a far-future date survives load → write → load (the next write must not lose the sticker)", () => {
+  const far = new Date(Date.now() + 400 * 864e5).toISOString();
+  const first = loadProgress({ finds: { "park-3": far } }), again = loadProgress(JSON.parse(JSON.stringify(first)));
+  assert.deepEqual(Object.keys(first.finds), ["park-3"]);
+  assert.deepEqual(again.finds, first.finds);
 });
 
 test("addFind keeps the first date and says whether the sticker is new", () => {

@@ -1058,6 +1058,20 @@ test("finds load, merge and survive a broken field", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a find with a date far in the future is kept (its date clamped to now) and still there after the next write and a reload", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const far = new Date(Date.now() + 400 * 864e5).toISOString();
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": far } } } });
+  await reloadGame(page);
+  const got = await page.evaluate(() => window.__bb.progress.finds["park-3"]);
+  expect(Date.parse(got), "clamped to now").toBeLessThanOrEqual(Date.now());
+  await page.evaluate(() => { window.__bb.progress.coins = 7; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect(Object.keys((await storedSave(page)).progress.finds), "written").toEqual(["park-3"]);
+  await reloadGame(page);
+  expect(await page.evaluate(() => Object.keys(window.__bb.progress.finds))).toEqual(["park-3"]);
+  expect(errors).toEqual([]);
+});
+
 test("two reset copies: the one with more finds stays as the undo copy (finds count with the owned items)", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   await page.evaluate(() => { window.__bb.progress.finds["park-3"] = "2026-12-01T10:00:00.000Z"; window.__bb.save.queue(); window.__bb.save.flush(); });

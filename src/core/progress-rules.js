@@ -33,7 +33,7 @@ function cleanSeen(v) {
   // SPEC-049: tutorialPending is the step the first-launch tutorial stopped at (a string of TUTORIAL_STOPS) — present only while there is one (every other id is always true or false)
   if (ok && typeof v.tutorialPending === "string" && TUTORIAL_STOPS.includes(v.tutorialPending)) out.tutorialPending = v.tutorialPending;
   // SPEC-076: seen.albumAt — when the album was last opened (a date text; absent until it is): the dot on the Character button shows while a find is newer
-  if (ok && isDate(v.albumAt)) out.albumAt = v.albumAt;
+  if (ok && isDate(v.albumAt) && !tooLate(v.albumAt)) out.albumAt = v.albumAt;
   return out;
 }
 // SPEC-009: уровни улучшений { fastFeet, longItems, quickHelp } — целые 0…последний; нет или испорчено → 0
@@ -88,9 +88,12 @@ function cleanEquip(v) {
   return [0, 1].map(i => (EQUIP_IDS().includes(v[i]) ? v[i] : "none"));
 }
 const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
-// SPEC-076: found stickers { id: date } from the save: only the ids of CFG.FINDS.list with a date text; a broken field or entry → nothing found there (the ids a newer version knows are held by save.js)
-const isDate = d => typeof d === "string" && Date.parse(d) <= Date.now() + CFG.FINDS.dateSlackDays * 864e5;   // (a date later than now + a day is none; NaN fails too)
-const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!findById(id))) : {});
+// SPEC-076: found stickers { id: date } from the save: only the ids of CFG.FINDS.list with a date text; a broken field or entry → nothing found there (the ids a newer version knows are held by save.js).
+// A find dated later than now + a day (a clock set ahead and put right, a code from a device whose clock is behind) is KEPT with its date clamped to now: a sticker is never lost to a date (hard rule 7).
+// The album date is not kept when it is that far ahead: it only brings the red dot back
+const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
+const tooLate = d => Date.parse(d) > Date.now() + CFG.FINDS.dateSlackDays * 864e5;
+const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!findById(id)).map(([id, d]) => [id, tooLate(d) ? new Date().toISOString() : d])) : {});
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)

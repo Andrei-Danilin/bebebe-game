@@ -310,7 +310,7 @@ export const CFG = {
     levels: [3, 6, 9, 12, 15, 18],
     spot: { minFromKids: 8, bush: 3, bushReach: 20, deadEnd: 2, walls: 3, behind: 1 },
     pick: 16,
-    dateSlackDays: 1,   // a date of the save later than now + this is no date (an imported save from a clock set far ahead would keep the album dot on for ever)
+    dateSlackDays: 1,   // a find dated later than now + this is clamped to now (the sticker is kept); the album date that far ahead is dropped (it would keep the dot off for ever)
     list: [
       { id: "park-3", world: "park", level: 3, name: { en: "Ladybug", es: "Vaquita de San Antonio", pt: "Joaninha", ru: "Божья коровка" } },
       { id: "park-6", world: "park", level: 6, name: { en: "Pond duck", es: "Patito de la laguna", pt: "Patinho do lago", ru: "Утёнок" } },
