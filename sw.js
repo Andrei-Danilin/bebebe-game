@@ -30,13 +30,13 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "56e2725c28";
+const SRC_HASH = "74270b0eaf";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=ec2d6db893",
+  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=983eb54d62",
   "./src/client/art.js?v=2159283c7e", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=4ef16456b7",
@@ -87,9 +87,9 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=d5b8209804", "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30",
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js?v=1365783b60", "./src/core/compat.js?v=9aa26bb437", "./src/core/config.js?v=7e7241e0b8",
+  "./src/core/build.js?v=6e4fea6658", "./src/core/compat.js?v=9aa26bb437", "./src/core/config.js?v=7e7241e0b8",
   "./src/core/deploy.js?v=7c6cd9ad12", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=44fbfed2f8",
-  "./src/core/events.js?v=ad8c019d6e", "./src/core/finds.js?v=3f4b8da298", "./src/core/game.js?v=df6ddffd96",
+  "./src/core/events.js?v=ad8c019d6e", "./src/core/finds.js?v=eb2d0ec4f3", "./src/core/game.js?v=df6ddffd96",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
   "./src/core/index.js?v=659a6d16dd", "./src/core/kindwalk.js?v=53c9bab37b", "./src/core/level/build.js?v=3d663d2628",
   "./src/core/level/generate.js?v=455b2ff4e4", "./src/core/level/layouts.js?v=07d6472d8e",
@@ -114,7 +114,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "b3b458d99b14";
+const ASSETS_HASH = "529d06b01a0b";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -182,7 +182,7 @@ const PRECACHE_ASSETS = [
   "./assets/sticker_beach_12.webp", "./assets/sticker_beach_15.webp", "./assets/sticker_beach_18.webp",
   "./assets/sticker_winter_3.webp", "./assets/sticker_winter_6.webp", "./assets/sticker_winter_9.webp",
   "./assets/sticker_winter_12.webp", "./assets/sticker_winter_15.webp", "./assets/sticker_winter_18.webp",
-  "./assets/ui_album.webp", "./assets/ui_secrets.webp", "./assets/ui_magnifier.webp", "./assets/stamp_complete.webp",
+  "./assets/ui_album.webp", "./assets/ui_magnifier.webp", "./assets/ui_secrets.webp", "./assets/stamp_complete.webp",
   "./assets/sticker_tape.webp", "./assets/secret_unknown.webp", "./assets/album_page.webp", "./assets/item_boots.webp",
   "./assets/item_cape.webp", "./assets/item_banana.webp", "./assets/item_mittens.webp",
   "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp",
