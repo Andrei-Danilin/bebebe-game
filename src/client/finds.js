@@ -2,7 +2,7 @@
 // sheets 45–47 comes), what a pick-up does (kept in the save at once, the banner, the flight to the corner) and what the tests read (`__bb.finds`). Client module.
 import { CFG, WORLDS } from "../core/config.js";
 import { G } from "../core/active.js";
-import { findShown } from "../core/finds.js";
+import { findOf, findShown } from "../core/finds.js";
 import { addFind, progress } from "../core/economy.js";
 import { logEvent } from "../core/events.js";
 import { L, lang } from "../i18n.js";
@@ -51,6 +51,16 @@ export function silhouette(id) {
   }
   return shadows.get(id);
 }
+/** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
+export function levelFind(world, n) {
+  const f = CFG.FINDS_ON ? findOf(world, n) : null;
+  return f && { id: f.id, found: !!progress.finds[f.id] };
+}
+/** the picture a level's sticker slot draws, found or not (the silhouette is made of it): the screens list it in screen-art.js */
+export const levelFindArt = (world, n) => { const f = levelFind(world, n); return f ? [stickerName(f.id)] : []; };
+/** the pictures of a world's map page now: the magnifier of the counter and the stickers found (their corners) — and, to have ready for the level cards, all its stickers */
+export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...CFG.FINDS.list.filter(f => f.world === world && progress.finds[f.id]).map(f => stickerName(f.id))] : []);
+export const worldStickerArt = world => (CFG.FINDS_ON ? CFG.FINDS.list.filter(f => f.world === world).map(f => stickerName(f.id)) : []);
 /** how many of the world's stickers the device has */
 export const worldFinds = w => CFG.FINDS.list.filter(f => f.world === w && progress.finds[f.id]).length;
 /** a find the album has not shown yet: the newest find is later than seen.albumAt (the red dot on the Character button and the tab) */

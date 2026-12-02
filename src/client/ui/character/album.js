@@ -7,7 +7,7 @@ import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
 import { art, worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumDot, albumPages, drawFit, drawSticker, findName, silhouette, stickerName, worldFinds } from "../../finds.js";
+import { albumDot, albumPages, findName, stickerName, worldFinds } from "../../finds.js";
 import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
@@ -19,6 +19,7 @@ import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
 import { M, minHint, minMain, num, pick } from "../panel.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
+import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../stop.js";
 import { pageDots } from "../story.js";
 import { fitLine, lineAt, noteRows, rowsAt } from "../text.js";
 
@@ -37,27 +38,19 @@ function tape(x, y, s, dir) {
   if (!drawArtFit("sticker_tape", 0, 0, s * 1.4)) { ctx.rotate(dir * Math.PI / 4); ctx.fillStyle = "rgba(226,205,150,.85)"; ctx.fillRect(-s / 2, -s * 0.12, s, s * 0.24); }
   ctx.restore();
 }
-// the sticker's picture on the screen (counted as art), or — until it is in — the paper disc with its letter
-const drawPicture = (id, x, y, size) => { if (!drawArtFit(stickerName(id), x, y, size)) drawSticker(ctx, id, x, y, size); };
 // a found sticker: its picture a little tilted (each slot its own way), tape at the two top corners
 function drawFound(id, x, y, size, i) {
   const t = A().tilt, s = size * A().tape, img = art(stickerName(id)), k = img ? size / Math.max(img.naturalWidth, img.naturalHeight) : 1;
   const w = img ? img.naturalWidth * k : size, h = img ? img.naturalHeight * k : size;   // (the picture's own shape: the tape sits on its corners)
   ctx.save(); ctx.translate(x, y); ctx.rotate(t[i % t.length]);
-  drawPicture(id, 0, 0, size);
+  drawStickerPicture(id, 0, 0, size);
   for (const d of [-1, 1]) tape(d * w * (0.5 - A().tapeSink), -h * (0.5 - A().tapeSink), s, d);
   ctx.restore();
-}
-// a missing sticker: the silhouette of its picture (while the picture is not in: a plain grey disc)
-function drawShadow(id, x, y, size) {
-  const sh = silhouette(id);
-  if (sh) { drawFit(ctx, sh, x, y, size); return; }
-  ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fillStyle = A().silhouette; ctx.fill();
 }
 // one slot in its cell: the sticker (or its silhouette), the text under it, and the button over the whole cell (the first is the one Enter presses with no ring)
 function drawSlot(f, i, cell, gift) {
   const found = !!progress.finds[f.id], labelH = own("label") * 1.5, size = Math.min(cell.w, cell.h - labelH) * A().stickerK, cx = cell.x + cell.w / 2, cy = cell.y + (cell.h - labelH) / 2;
-  if (found) drawFound(f.id, cx, cy, size, i); else drawShadow(f.id, cx, cy, size);
+  if (found) drawFound(f.id, cx, cy, size, i); else drawStickerShadow(f.id, cx, cy, size);
   const text = found ? findName(f.id) : L().albumLevel(f.level), ly = cell.y + cell.h - labelH / 2;
   if (gift && !found) artOr("ui_gift", cx, ly, labelH * A().gift, "🎁", M().ink);
   else lineAt(`album:label:${i}`, fitLine(text, own("label"), minHint(), cell.w), cx, ly, M().ink, { plain: true, cat: "hint" });
@@ -112,7 +105,7 @@ export function drawAlbumBig() {
   const card = dialogCard({ ...d, cw }, ch, found ? findName(f.id) : L().worlds[w], ["album:close", "album:bigTitle"], () => { st().big = null; });
   const text = found ? `${L().worlds[w]} · ${L().albumLevel(f.level)}` : L().albumHint(f.level, L().worlds[w]), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
   const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big * 1.6), cx = card.x + cw / 2;
-  if (found) drawPicture(f.id, cx, card.body + size / 2, size); else drawShadow(f.id, cx, card.body + size / 2, size);
+  drawFindSlot(f.id, found, cx, card.body + size / 2, size);
   rowsAt("album:bigText", rows, cx, card.body + size + d.g, M().ink, 800, text);
   ui.albumInfo = { ...ui.albumInfo, bigText: text, bigFound: found };
 }

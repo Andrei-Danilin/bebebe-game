@@ -6,6 +6,7 @@
 import { L } from "../../i18n.js";
 import { openCodeInput } from "../devices.js";
 import { hideCard, showCard } from "../errors.js";
+import { levelFind } from "../finds.js";
 import { canHost } from "../entitlement.js";
 import { setMode } from "../flow.js";
 import { LOOK } from "../look.js";
@@ -24,6 +25,7 @@ import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
 import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
+import { drawFindSlot } from "./stop.js";
 import { fitText, fz, noteRows, noteText, pWrap, rowsAt, scaledW } from "./text.js";
 import { debugSearch, isNative } from "../native.js";
 
@@ -315,15 +317,18 @@ function codeRow(f, y, h, title, big) {
   rect("online:code", f.X0 + capW + g, y, codeW, h, code, { size: cs });
   mk("online:share", f.X1 - shareW, y + (h - B) / 2, shareW, B, shareText, M().friends, () => parentGate(doShare));
 }
+// SPEC-076 AC 7e: a level that hides a sticker has its slot at the chip's end — the sticker this device has found, or its silhouette (the same routine as the level card's) — and the chip is wider by it
+const chipSlot = h => h * R().chipPic + c(R().chipPad);
 // the small card of the level the room will play: its world's picture, "Level 3", the share of the coins (the same for the owner and for his friends)
 function levelChip(r) {
-  const ch = lobby.chosen(), pct = lobby.sharePct(), pad = c(R().chipPad), pic = r.h * R().chipPic;
+  const ch = lobby.chosen(), pct = lobby.sharePct(), pad = c(R().chipPad), pic = r.h * R().chipPic, find = levelFind(ch.world, ch.n), slot = find ? chipSlot(r.h) : 0;
   rr(r.x, r.y, r.w, r.h, r.h * 0.3); fillStroke(O().pill, c(2), M().ink);
   worldChip(ch.world, r.x + pad, r.y + (r.h - pic) / 2, pic, { open: true }, false);
-  const tx = r.x + pad * 2 + pic, tw = r.x + r.w - pad - tx, sz = c(PHONE ? O().phoneText - 2 : O().text - 4), lh = r.h / 2;
+  if (find) drawFindSlot(find.id, find.found, r.x + r.w - pad - pic / 2, r.y + r.h / 2, pic);
+  const tx = r.x + pad * 2 + pic, tw = r.x + r.w - slot - pad - tx, sz = c(PHONE ? O().phoneText - 2 : O().text - 4), lh = r.h / 2;
   const t1 = `${L().rLevel} ${ch.n}`, t2 = `🪙 ${pct}%`;
   const s1 = fitText(t1, tx + tw / 2, r.y + lh / 2 + 1, sz, tw, "center", O().ink, 900, minHint()), s2 = fitText(t2, tx + tw / 2, r.y + lh * 1.5, sz, tw, "center", O().soft, 800, minHint());
-  rect("online:levelCard", r.x, r.y, r.w, r.h, t1 + " " + t2, { size: Math.min(s1, s2), world: ch.world, n: ch.n, pct });
+  rect("online:levelCard", r.x, r.y, r.w, r.h, t1 + " " + t2, { size: Math.min(s1, s2), world: ch.world, n: ch.n, pct, find });
 }
 // the name picker: 🎲 ◀ adjective ▶ ◀ animal ▶ (a kid changes his picked name here, the room tells the others at once)
 function nameRow(f, y) {
@@ -397,7 +402,7 @@ function drawWait(f) {
   codeRow(f, G.codeY, G.codeH, L().stepWait, PHONE ? R().phoneBigCode : R().bigCode);
   const spot = { x: f.X0, y: G.chipY, w: W, h: G.chipH };
   if (!pillUp()) {
-    const chipW = c(PHONE ? R().phoneChipW : R().chipW);
+    const ch = lobby.chosen(), chipW = c(PHONE ? R().phoneChipW : R().chipW) + (levelFind(ch.world, ch.n) ? chipSlot(G.chipH) : 0);
     levelChip({ x: f.X0, y: G.chipY, w: chipW, h: G.chipH });
     const hx = f.X0 + chipW + g, hw = f.X1 - hx;
     if (owner) textRows("online:hint", L().tellFriend, hx, G.chipY, hw, G.chipH, c(PHONE ? O().phoneText : O().text - 2), 800, O().soft);

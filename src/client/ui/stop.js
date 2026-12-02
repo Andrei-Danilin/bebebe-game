@@ -5,6 +5,7 @@
 // ring on the chosen one. The button of a stop is the caller's. Client module.
 import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
+import { drawFit, drawSticker, silhouette, stickerName } from "../finds.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { artOr, drawArtFit, emojiAt, fillT } from "./artdraw.js";
@@ -12,6 +13,17 @@ import { circle, drawStar, drawStarArt, fillStroke, rr } from "./draw.js";
 import { hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
+
+// SPEC-076: a sticker's picture on the screen (counted as art), or — until it is in — the paper disc with its letter
+export function drawStickerPicture(id, x, y, size) { if (!drawArtFit(stickerName(id), x, y, size)) drawSticker(ctx, id, x, y, size); }
+// a missing sticker: the silhouette of its picture (while the picture is not in: a plain grey disc)
+export function drawStickerShadow(id, x, y, size) {
+  const sh = silhouette(id);
+  if (sh) { drawFit(ctx, sh, x, y, size); return; }
+  ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fillStyle = LOOK.ALBUM_LOOK.silhouette; ctx.fill();
+}
+/** the sticker slot of a level (AC 8, 7e: the level card and the lobby's chip): the sticker in colour once found, its silhouette while it hides — `size` px wide, centred at (x, y) */
+export const drawFindSlot = (id, found, x, y, size) => (found ? drawStickerPicture : drawStickerShadow)(id, x, y, size);
 
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
 const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
@@ -44,7 +56,7 @@ function stamp(x, y, size, art = true) {
 /**
  * Paint one stop.
  * @param {{ n: number, x: number, y: number, w: number, h: number, cx?: number, cy?: number, boss?: boolean }} q the stop's rectangle (a menu stop has its centre cx, cy)
- * @param {{ locked: boolean, next?: boolean, sel?: boolean, stars: number, won?: boolean, badge?: any }} info the state: `sel` — the ring (the menu's selected stop, the lobby's chosen one), `next` — the level to play
+ * @param {{ locked: boolean, next?: boolean, sel?: boolean, stars: number, won?: boolean, find?: string | null, badge?: any }} info the state (`find`: the id of the sticker found on this level, drawn in the menu stop's corner): `sel` — the ring (the menu's selected stop, the lobby's chosen one), `next` — the level to play
  * @param {{ shape: "circle" | "cell", k?: number, lift?: number, cell?: any }} look `circle` (menu): k = CSS px per UI px, lift = how far the picture jumps up (the next stop bounces); `cell` (lobby): cell = LOOK.ONLINE_UI.map
  * @returns {{ size: number }} the size of the stop's number (the tests read it)
  */
@@ -92,6 +104,7 @@ function paintCircle(q, info, look) {
     const sr = starRadius(q.w, k), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
     for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
     if (info.won) stamp(cx + R * STAMP_AT, cy - R * STAMP_AT, q.w * P.stamp, drawn);   // SPEC-020: the "done" stamp
+    if (info.find) drawStickerPicture(info.find, cx - R * LOOK.FINDS_LOOK.corner, cy - R * LOOK.FINDS_LOOK.corner, q.w * LOOK.FINDS_LOOK.cornerSize);   // SPEC-076 AC 9: the sticker found on this level, in the top left corner (a hiding one shows nothing)
   }
   return { size: numSz };
 }

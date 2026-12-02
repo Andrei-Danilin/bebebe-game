@@ -422,7 +422,8 @@ export const LOOK = {
   ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 30, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 1.5, stampTilt: -0.2, dotsMin: 6,
     page: "#fffdf5", pageR: 16, pageLine: 3, dot: { r: 9, fill: "#ef4444", ring: "#ffffff", w: 2 }, big: 0.5, bigW: 520,
     phone: { gap: 6, pad: 6, headGap: 4, strip: 22, label: 12, dot: { r: 6, fill: "#ef4444", ring: "#ffffff", w: 1.5 }, bigW: 440 } },
-  FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36],
+  // the level card's slot (cardSlot — its side and cardGap — the gap to the stars, both in star radii) and the map's corner (corner — the sticker's centre, in stop radii up and to the left; cornerSize — its side as a share of the stop): SPEC-076 AC 8–9
+  FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12" },
   RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8", thick: 0.09, face: 0.047, seg: 24, bounce: [2.2, 0.35], rise: 2.5, tilt: -0.8, ringPulse: [0.35, 0.2, 5], deskY: 96, deskMin: 20, swell: { banner: [0.25, 0.7], count: 0.18 } },
   // надпись уровня на телефоне (SPEC-006 AC 13), CSS px: высота, поля по бокам текста, отступ текста от края, скругление,
