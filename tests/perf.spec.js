@@ -8,7 +8,7 @@
 // Speed (SwiftShader on CI): the game logic of each level advances with step() (no waiting), and each level draws only two
 // frames — enough to build and upload everything a level creates.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step } = require("./helpers");
+const { answerGate, openGame, frames, step } = require("./helpers");
 
 test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, async ({ page }) => {
   const errors = await openGame(page);
@@ -281,7 +281,7 @@ test("SPEC-040 AC 3: no render3D while story, scene, Character pages and the gro
   const out = {}, bad = [];
   for (const [name, go] of Object.entries(screens)) {
     await page.evaluate(go);
-    if (name === "grown-ups") await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+    if (name === "grown-ups") await answerGate(page);
     await settle(page);
     if (name === "grown-ups" && (await page.evaluate(() => window.__bb.mode)) !== "grownups") bad.push("grown-ups: the screen did not open");
     const r = await renderWindow(page);

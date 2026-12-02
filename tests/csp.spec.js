@@ -9,7 +9,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { openGame, step, frames, ROOT } = require("./helpers");
+const { answerGate, openGame, step, frames, ROOT } = require("./helpers");
 const { buildSite } = require("../scripts/site");
 const { metaPolicy, headerPolicy } = require("../scripts/csp");
 const { execFileSync } = require("child_process");
@@ -122,7 +122,7 @@ test("the game runs under its policy: start, a level, the menus, the grown-ups p
   for (const mode of ["map", "shop", "story", "home"]) { await page.evaluate(m => { window.__bb.mode = m; }, mode); await frames(page); }
   // the grown-ups gate, the canvas screen and a DOM card over it (its own styles: the paper buttons' border-image from assets/)
   await page.evaluate(() => { window.__bb.mode = "settings"; window.__bb.grownUps.open(); });
-  await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+  await answerGate(page);
   await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:copy"));
   await page.evaluate(() => window.__bb.tapButton("grownups:copy"));
   await expect(page.locator("#grownups")).toBeVisible();

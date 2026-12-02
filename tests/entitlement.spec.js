@@ -5,7 +5,7 @@
 // - AC 4: the online seam (hello's `entitlement`, hosting needs hasFull, joining never does). AC 5: the child's card and the grown-ups section behind the gate.
 // - AC 6: ?full=0|1 (debug) and __bb.entitlement.
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, storedSave, putOldSave, softly } = require("./helpers");
+const { answerGate, openGame, reloadGame, storedSave, putOldSave, softly } = require("./helpers");
 
 const WON = "Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]))";
 const enforce = (page, on = true) => page.evaluate(v => { window.__bb.CFG.MONETIZATION.enforce = v; }, on);
@@ -17,10 +17,6 @@ async function putSave(page, body) {
   await page.evaluate(f => { window.__bb.save.flush(); const s = JSON.parse(localStorage.getItem("bebebe-save")); new Function("s", f)(s); localStorage.setItem("bebebe-save", JSON.stringify(s)); }, body);
   await reloadGame(page);
 }
-const answer = page => page.evaluate(() => {
-  const g = window.__bb.grownUps.gate, want = g.a * g.b;
-  [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click();
-});
 const cardInfo = page => page.evaluate(() => {
   const el = document.getElementById("fullgame");
   if (!el) return null;
@@ -169,7 +165,7 @@ test("the map tab shows a gift, not a padlock, and tapping it opens the Full gam
     // the gate, then the section
     await page.click("#fullgame [data-act=forGrownUps]");
     expect(await page.evaluate(() => [!!document.getElementById("fullgame"), !!document.getElementById("gate"), !!document.getElementById("grownups")]), "the card gave way to the gate").toEqual([false, true, false]);
-    await answer(page);
+    await answerGate(page);
     const s = await page.evaluate(() => {
       const el = document.getElementById("grownups"), I = window.__bb.I18N.en;
       return { text: el.textContent, buttons: [...el.querySelectorAll("button")].map(b => [b.dataset.act, b.disabled]), I: { opens: I.fullGameOpens, terms: I.fullGameTerms, soon: I.soonInApp, get: I.getFull, restore: I.restorePurchase } };
@@ -245,7 +241,7 @@ for (const [w, h] of [[667, 375], [640, 360]]) {
         soft(c.box.x >= 0 && c.box.x + c.box.w <= c.win.w, `${l} card inside the width`).toBe(true);
         if (process.env.SHOTS && l === "en") await page.screenshot({ path: `${process.env.SHOTS}/card-${w}x${h}.png` });
         await page.click("#fullgame [data-act=forGrownUps]");
-        await answer(page);
+        await answerGate(page);
         const g = await page.evaluate(() => {
           const box = /** @type {HTMLElement} */ (document.getElementById("grownups").firstElementChild), r = box.getBoundingClientRect();
           const reach = [...box.querySelectorAll("button")].every(b => { b.scrollIntoView({ block: "nearest" }); const q = b.getBoundingClientRect(), p = box.getBoundingClientRect(); return q.top >= p.top - 1 && q.bottom <= p.bottom + 1; });

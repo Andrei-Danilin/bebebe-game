@@ -10,7 +10,7 @@ const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + fail
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { openGame, openGameHttp, frames, step, setupHug, ROOT } = require("./helpers");
+const { answerGate, openGame, openGameHttp, frames, step, setupHug, ROOT } = require("./helpers");
 const { buildSite } = require("../scripts/site");
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
@@ -127,10 +127,10 @@ async function walkGame(page) {
   await at("story", () => { window.__bb.openStory(); });
   await at("rules", () => { window.__bb.tapButton("story:rules"); });
   // SPEC-025 phase 2 / SPEC-075: the grown-ups screen (behind the gate: the right answer), a DOM card over it (Copy code), and back out
-  await at("grownups", () => {
-    const b = window.__bb; b.grownUps.open();
-    const g = b.grownUps.gate; [...document.querySelectorAll("#gate button")].find(q => q.textContent === String(g.a * g.b)).click();
-  });
+  await page.evaluate(() => { window.__bb.grownUps.open(); });
+  await answerGate(page);
+  await frames(page);
+  shots.push(["grownups", await page.evaluate(() => window.__bb.mode)]);
   await at("grownups card", () => { window.__bb.tapButton("grownups:copy"); });
   shots.push(["grownups page", await page.evaluate(() => { const el = document.getElementById("grownups"); if (el) el.querySelector("[data-act=back]").click(); return !!el; })]);
   await at("level", () => { window.__bb.startGame(1); });

@@ -10,9 +10,9 @@
   ],
   [
    ["back.spec.js"],
+   ["entitlement.spec.js"],
    ["houses.spec.js"],
    ["look3d.spec.js"],
-   ["site.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
@@ -209,10 +209,10 @@
   ],
   [
    ["art.spec.js"],
-   ["entitlement.spec.js"],
+   ["errors.spec.js"],
    ["music-resilience.spec.js"],
    ["phone.spec.js"],
-   ["worlds.spec.js"]
+   ["sw-hardening.spec.js"]
   ],
   [
    ["balance.spec.js"],
@@ -227,17 +227,17 @@
    ["i18n.spec.js"],
    ["native-phone.spec.js"],
    ["noflash.spec.js"],
+   ["site.spec.js"],
    ["smoke.spec.js"],
-   ["tooling.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
    ["economy.spec.js"],
-   ["errors.spec.js"],
    ["gameplay.spec.js"],
    ["quality.spec.js"],
-   ["sw-hardening.spec.js"],
-   ["switches.spec.js"]
+   ["switches.spec.js"],
+   ["tooling.spec.js"],
+   ["worlds.spec.js"]
   ]
  ]
 }

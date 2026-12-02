@@ -11,17 +11,12 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, reloadGame, frames, storedSave, putOldSave } = require("./helpers");
+const { answerGate, openGame, reloadGame, frames, storedSave, putOldSave } = require("./helpers");
 
 const SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups.js"), SCREEN_SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups-screen.js");
-// the gate open: answer it right (or with a wrong number)
-const answer = (page, right = true) => page.evaluate(ok => {
-  const g = window.__bb.grownUps.gate, want = g.a * g.b;
-  [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => (Number(b.textContent) === want) === ok).click();
-}, right);
 const openPage = async page => {
   await page.evaluate(() => { window.__bb.mode = "settings"; window.__bb.grownUps.open(); });
-  await answer(page);
+  await answerGate(page);
   await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:back"));
 };
 // the buttons of the screen (canvas) by the names the page had; the others are the DOM cards' (data-act)
@@ -54,14 +49,14 @@ test("the gate: a multiplication in words, four answers; wrong → a new questio
   expect(await page.evaluate(() => window.__bb.mode), "no grown-ups screen before the answer").toBe("story");
   // the wait after a wrong answer is short here (the guessing test has the real 3 s); restored below
   const wait0 = await page.evaluate(() => { const w = window.__bb.CFG.GATE_WRONG_WAIT; window.__bb.CFG.GATE_WRONG_WAIT = 0.05; return w; });
-  await answer(page, false);
+  await answerGate(page, false);
   const g2 = await page.evaluate(() => ({ g: window.__bb.grownUps.gate, text: document.querySelector("#gate").textContent }));
   expect(g2.text, "the wrong-answer note").toContain("No es así. Probá con esta otra");
   expect(g2.g, "a new question object").not.toBe(null);
   expect(await page.evaluate(() => window.__bb.mode)).toBe("story");
   await page.waitForFunction(() => [...document.querySelectorAll("#gate button[data-act=answer]")].every(b => !b.disabled));
   await page.evaluate(w => { window.__bb.CFG.GATE_WRONG_WAIT = w; }, wait0);
-  await answer(page, true);
+  await answerGate(page, true);
   await page.waitForFunction(() => window.__bb.mode === "grownups");
   expect(await page.evaluate(() => window.__bb.grownUps.gate)).toBe(null);
   // SPEC-025 AC 12: the screen shows the game version (package.json = the game-version meta of index.html) with the module set's hash
@@ -119,14 +114,20 @@ test.describe("the grown-ups screen's texts fit", () => {
       try {
         const errors = await openGame(page, { query: opts.isMobile ? "?phone=1" : "" });
         await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
-        for (const l of ["en", "es", "pt", "ru"]) {
-          await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.save.markCopy("reset", true); window.__bb.mode = "grownups"; }, l);
-          await frames(page);
-          const r = await page.evaluate(() => { const b = window.__bb, card = b.cards[0]; return { cut: b.hudRects.filter(h => /…/.test(h.text || "")).map(h => h.text), over: b.textOverflows, shrunk: b.layoutShrunk,
-            outside: [...b.hudRects, ...b.buttonRects].filter(h => h.id && h.id.startsWith("grownups:") && (h.x < card.x || h.x + h.w > card.x + card.w || h.y + h.h > card.y + card.h)).map(h => h.id) }; });
-          expect([r.cut, r.over, r.shrunk, r.outside], `${l} at ${name}`).toEqual([[], [], null, []]);
-        }
-        await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.save.markCopy("reset", false); });
+        const fits = async what => {
+          for (const l of ["en", "es", "pt", "ru"]) {
+            await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.mode = "grownups"; }, l);
+            await frames(page);
+            const r = await page.evaluate(() => { const b = window.__bb, card = b.cards[0]; return { cut: b.hudRects.filter(h => /…/.test(h.text || "")).map(h => h.text), over: b.textOverflows, shrunk: b.layoutShrunk,
+              outside: [...b.hudRects, ...b.buttonRects].filter(h => h.id && h.id.startsWith("grownups:") && (h.x < card.x || h.x + h.w > card.x + card.w || h.y + h.h > card.y + card.h)).map(h => h.id) }; });
+            expect([r.cut, r.over, r.shrunk, r.outside], `${l} at ${name}, ${what}`).toEqual([[], [], null, []]);
+          }
+        };
+        await fits("no copy of a reset");
+        await page.evaluate(() => window.__bb.resetProgress());                 // a real reset: its copy makes the Undo button appear
+        await page.waitForFunction(() => window.__bb.save.info.copies.reset);
+        await fits("with the Undo");
+        await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; });
         expect(errors).toEqual([]);
       } finally { await ctx.close(); }
     });
@@ -257,7 +258,7 @@ test("erase all data: every bebebe-* key goes, the old keys too; the game starts
   expect((await bebebeKeys(page)).length).toBeGreaterThan(5);
   await openPage(page);
   await pageAct(page, "eraseAll");
-  await answer(page);                                               // review fix: erase all asks the gate again
+  await answerGate(page);                                               // review fix: erase all asks the gate again
   await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
   await page.waitForFunction(() => window.__bbReady === true);
   // a new device again: SPEC-032's language screen first (English highlighted, Enter picks it), then the first-run comic
@@ -384,7 +385,7 @@ test("guessing never passes the gate: random taps after a wrong answer and pad A
   const errors = await openGame(page);
   expect(await page.evaluate(() => window.__bb.CFG.GATE_WRONG_WAIT)).toBe(3);
   await page.evaluate(() => { window.__bb.mode = "story"; window.__bb.grownUps.open(); });
-  await answer(page, false);                                          // one wrong answer: the new question ignores taps for 3 s
+  await answerGate(page, false);                                          // one wrong answer: the new question ignores taps for 3 s
   const t0 = Date.now();
   while (Date.now() - t0 < 2500) {                                     // random answer buttons, as fast as a child taps
     await page.evaluate(() => { const bs = [...document.querySelectorAll("#gate button[data-act=answer]")]; if (bs.length) bs[Math.floor(Math.random() * bs.length)].click(); });
@@ -417,7 +418,7 @@ test("erase all asks the gate again on the screen; Enter on its confirm keeps th
   await page.click("#gate [data-act=close]");                         // ✕ goes back to the screen
   expect(await page.evaluate(() => [!!window.__bb.grownUps.gate, window.__bb.mode])).toEqual([false, "grownups"]);
   await pageAct(page, "eraseAll");
-  await answer(page);
+  await answerGate(page);
   expect(await page.evaluate(() => document.activeElement && document.activeElement.dataset.act), "the confirm starts on No").toBe("eraseNo");
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => [window.__bb.progress.coins, localStorage.getItem("bebebe-save") !== null, !!document.getElementById("grownups"), window.__bb.buttonRects.some(b => b.id === "grownups:copy")])).toEqual([66, true, false, true]);
@@ -493,7 +494,7 @@ test("during the gate's wait, ←/→ and the highlight skip the disabled answer
   const errors = await openGame(page);
   // the wait is wall clock: a long one, so slow (software-rendered) key presses all land inside it
   await page.evaluate(() => { window.__bb.CFG.GATE_WRONG_WAIT = 60; window.__bb.mode = "story"; window.__bb.grownUps.open(); });
-  await answer(page, false);
+  await answerGate(page, false);
   for (const k of ["ArrowLeft", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowRight"]) {
     await page.keyboard.press(k);
     expect(await page.evaluate(() => { const h = document.querySelector("#gate button.hl"); return h && h.dataset.act; }), k).toBe("close");

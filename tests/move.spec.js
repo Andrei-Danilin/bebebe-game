@@ -6,7 +6,7 @@ const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + fail
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { openGame, storedSave, fnv, codeOf, frames } = require("./helpers");
+const { answerGate, openGame, storedSave, fnv, codeOf, frames } = require("./helpers");
 const { makeServer, startServer } = require("../scripts/serve");
 const { buildSite } = require("../scripts/site");
 const { farewellInputs, pageHtml } = require("../scripts/farewell");
@@ -56,8 +56,7 @@ const ready = page => page.waitForFunction(() => window.__bbReady === true, null
 // answers the grown-ups' gate of an open question
 async function passGate(page) {
   await page.waitForSelector("#gate button[data-act=answer]");
-  const q = await page.evaluate(() => window.__bb.grownUps.gate);
-  await page.locator("#gate button[data-act=answer]", { hasText: new RegExp(`^${q.a * q.b}$`) }).click();
+  await answerGate(page);
 }
 const moveLabels = page => page.locator("#moveChoice button").allTextContents();
 

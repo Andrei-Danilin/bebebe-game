@@ -3,7 +3,7 @@
 // "For grown-ups → Open"; Escape, pad B and the system Back go home; the keys and the pad move a ring over the buttons. The layout of every state and size is tests/layout-audit.spec.js (tests/audit-screens.js).
 const path = require("path");
 const { test, expect } = require("./pw");
-const { openGame, frames, reloadGame, storedSave, stubPads, LANGS, ROOT } = require("./helpers");
+const { answerGate, openGame, frames, padPress, reloadGame, storedSave, stubPads, systemBack, LANGS, ROOT } = require("./helpers");
 
 const mode = page => page.evaluate(() => window.__bb.mode);
 const rects = page => page.evaluate(() => window.__bb.buttonRects);
@@ -12,22 +12,6 @@ const ids = async (page, prefix) => (await rects(page)).map(r => r.id).filter(id
 const tap = async (page, id) => { expect(await page.evaluate(i => window.__bb.tapButton(i), id), `a button ${id}`).toBe(true); await frames(page); };
 const settings = page => page.evaluate(() => window.__bb.audio.settings);
 const open = async page => { await page.evaluate(() => window.__bb.openSettings()); await frames(page); };
-// a pad button pressed and released (the pad's first poll fires no buttons, so a released pad is polled first)
-async function padPress(page, k) {
-  await page.evaluate(() => { window.__pads = [window.__pad(0)]; });
-  await frames(page);
-  await page.evaluate(b => { window.__pads = [window.__pad(0, [b])]; }, k);
-  await frames(page);
-  await page.evaluate(() => { window.__pads = [window.__pad(0)]; });
-  await frames(page);
-}
-// a real Back: history.back(), then wait for the popstate to be handled (as tests/back.spec.js)
-async function systemBack(page) {
-  await page.evaluate(() => { window.__popped = false; window.addEventListener("popstate", () => setTimeout(() => { window.__popped = true; }, 0), { once: true }); history.back(); });
-  await page.waitForFunction(() => window.__popped === true);
-  await frames(page);
-}
-
 test("AC 1: the corner is language, music, sound, settings — the gear the rightmost, as big as the sound icon", async ({ page }) => {
   const errors = await openGame(page);
   await frames(page);
@@ -171,7 +155,7 @@ test("AC 4 / 6: nothing on Settings asks the gate but 'For grown-ups → Open', 
   await tap(page, "settings:grown");
   expect(await gate(), "Open asks the gate").toBe(true);
   expect(await mode(page), "and shows nothing before it").toBe("settings");
-  await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+  await answerGate(page);
   expect(await mode(page), "the right answer opens the grown-ups screen").toBe("grownups");
   expect(errors).toEqual([]);
 });
@@ -241,7 +225,7 @@ test("AC 10: Escape, the pad's B and the system Back go card → grown-ups scree
     await page.evaluate(() => { window.__bb.mode = "home"; window.__bb.openSettings(); });
     await frames(page);
     await tap(page, "settings:grown");
-    await page.evaluate(() => { const g = window.__bb.grownUps.gate, want = g.a * g.b; [...document.querySelectorAll("#gate button[data-act=answer]")].find(b => Number(b.textContent) === want).click(); });
+    await answerGate(page);
     await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:copy"));
     for (const card of ["grownups:copy", "grownups:restore"]) {   // the code card and the list of copies: both close by Back
       await tap(page, card);
