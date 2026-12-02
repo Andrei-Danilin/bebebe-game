@@ -14,6 +14,7 @@ export const LOOK = {
   PAD_KISS: 2,               // кнопка геймпада для поцелуя: X (Xbox) / □ (PlayStation)
   PAD_KIT: 3,                // кнопка геймпада для спасалки 🩹: Y (Xbox) / △ (PlayStation) (SPEC-007)
   PAD_PREV_WORLD: 4,         // SPEC-017: на карте уровней — предыдущий мир: левый бампер (LB / L1)
+  PAD_SETTINGS: 8,           // SPEC-075: on the home screen — Settings: Back / Select / View (9 is Play, 2 Story, 3 Character, 4 Online)
   PAD_TIP: 5,                // SPEC-042: on a level card — what is new in this world (the ? button): RB / R1; with the "New here!" card open it closes it
   PAD_NEXT_WORLD: 5,         // SPEC-017: на карте уровней — следующий мир: правый бампер (RB / R1)
   // приложение для Android (SPEC-054)
@@ -106,6 +107,13 @@ export const LOOK = {
   // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, the glow ring of the highlighted button (width, colour, corner radius × button height);
   // the label is the `main` role (SPEC-074)
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
+  // SPEC-075 (the approved mock-up, boards 1–2; the numbers are Claude's): the Settings screen (ui/settings.js). UI px on a computer; `phone` — CSS px on a phone, what it lists replaces the computer's number. title / head / name / line — the sizes of the
+  // title, a box's heading, a row's name and the small lines; minDesk / minHintDesk — the least on a computer; pad / r / outline — a box's inner margin, corner and outline; gap — between the bands and between the two boxes; icon — a row's and a box's
+  // picture (iconBig: the crown and the key; iconTitle: the gear by the title); nameW — a row's name column (computer only); chipMax — the widest a chip gets; rowGap — the room between the Game box's rows (it grows up to three times that); backW — the least width of ◀ Home. bg / ink — the boxes' colours (game: white, full: the
+  // yellow paper, grown: white), soft — the version and the small lines
+  SETTINGS_LOOK: { title: 34, head: 22, name: 20, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, icon: 40, iconBig: 50, iconTitle: 40, nameW: 100, chipMax: 136, backW: 140, rowGap: 10,
+    game: { bg: "#ffffff", ink: "#15803d" }, full: { bg: "#fff4c2", ink: "#b45309" }, grown: { bg: "#ffffff", ink: "#1d4ed8" }, soft: "#64748b",
+    phone: { title: 22, head: 16, name: 15, line: 13, pad: 8, r: 14, outline: 2, gap: 8, icon: 28, iconBig: 32, iconTitle: 28, chipMax: 140, backW: 100, rowGap: 4 } },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
@@ -333,7 +341,7 @@ export const LOOK = {
   // ширина «◀ назад» на компьютере, место под значок правила.
   // SPEC-020: цвета play / ok / storyBtn / shop / back / icon / nav / dice (и map.ring, PAPER.offBtn) — ещё и роли кнопок: по цвету
   // выбирается бумажная кнопка (PAPER_BTN у загрузчика картинок: зелёная, розовая, оранжевая, серая); новый цвет — рисунок кодом
-  MENU_LOOK: { card: "rgba(255,250,235,.96)", cardLine: 5, title: "#ffcf33", pill: "#ffffff", pillLine: 3, ink: "#3d2b1f",
+  MENU_LOOK: { card: "rgba(255,250,235,.96)", cardLine: 5, title: "#ffcf33", pill: "#ffffff", badge: "#f6f0e1", blue: "#3b82f6", pillLine: 3, ink: "#3d2b1f",
     locked: "#e5e7eb", lockedInk: "#64748b", lockedVeil: "rgba(226,232,240,.7)", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
@@ -341,7 +349,7 @@ export const LOOK = {
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
-    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 88 },
+    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82 },
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,

@@ -13,7 +13,7 @@ import { CFG, WORLDS } from "../../core/config.js";
 import { vrand } from "../../core/util.js";
 import { L, lang } from "../../i18n.js";
 import { worldArt } from "../art.js";
-import { entitlementInfo } from "../entitlement.js";
+import { fullOwned } from "../entitlement.js";
 import { toggleMusic, toggleSound } from "../flow.js";
 import { qualityInfo, setQualityMode } from "../adaptive.js";
 import { buildVersion, errorLog, hideCard } from "../errors.js";
@@ -192,7 +192,7 @@ export function openFullCard() {
 }
 // the grown-ups' section (behind the gate): what it opens, the terms, and the two store buttons — disabled until the store spec ("Available in the app soon")
 function showFullGame() {
-  const info = entitlementInfo(), owned = info.value === "full" && info.source !== "beta";
+  const owned = fullOwned();
   const lines = [L().fullGame, L().fullGameOpens.map(t => "✔ " + t).join("   "), L().fullGameTerms, L().fullGameFriends];   // (the three things on one line: the phone page must not scroll)
   if (owned) lines.push(L().fullGameOwned);
   const v = subView(lines, [[L().getFull, "getFull", () => { /* the store comes later */ }], [L().restorePurchase, "restorePurchase", () => { /* the store comes later */ }], [L().ok, "back", () => showPage()]]);

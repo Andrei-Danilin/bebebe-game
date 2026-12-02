@@ -160,7 +160,7 @@ export function rowButtons(box, items, o) {
   lay.rows.forEach((row, r) => row.forEach((p, i) => {
     const it = items[r ? lay.rows[0].length + i : i], y = box.y + (o.up ? r - (lay.rows.length - 1) : r) * (o.h + gap);
     if (!it.text) return;
-    out.push(Object.assign(fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, it.role), { id: it.id, main: it.main }));
+    out.push(Object.assign(fitButton(p.x, y, p.w, o.h, p.text, it.color, it.act, it.role), { id: it.id, main: it.main, on: it.on }));   // (on: a chip that is chosen — SPEC-075)
   }));
   return out;
 }

@@ -166,9 +166,10 @@ export function settleDecidedWin() {
 }
 // SPEC-025 AC 14d: the one "back" (Escape, the back buttons, __bb.goBack; later the system Back of a native wrapper) — today's
 // Escape per screen: play → pause, pause → play, a menu → its parent, win / lose → the map; the home screen: the Leave dialog (SPEC-033, D-14)
+const BACK_HOME = new Set(["map", "settings"]);   // the screens whose back is the home screen (SPEC-075: Settings)
 export function goBack() {
   if (mode !== "play" && mode !== "home") playSound("back");   // SPEC-047: a menu goes back, and so does leaving the pause (playing the level is not a back, the home screen opens the Leave dialog)
-  if (mode === "map") setMode("home");
+  if (BACK_HOME.has(mode)) setMode("home");
   else if (mode === "levelCard") { if (ui.tip) closeTip(); else closeCard(); }
   else if (mode === "story") storyBackKey();
   else if (mode === "scene") sceneSkip();
@@ -349,6 +350,8 @@ export function playCard(players) {
 // ---------- SPEC-017: история — главы по порядку и страница «Как играть» ----------
 // storyCh — глава на экране; storyBack — куда ведёт «назад» (главный экран или карточка уровня); storyPage — «chapters» или «rules»
 export let storyCh = 0, storyBack = "home";
+// SPEC-075: the Settings screen; `pick`: the row the ring starts on ("picture", from the quality note) — null: no ring until a key is pressed
+export function openSettings(pick = null) { Object.assign(ui.settings, { focus: null, ring: false, pick }); setMode("settings"); }
 export function openStory(id = STORY[0].id, back = "home") { storyCh = Math.max(0, STORY.findIndex(c => c.id === id)); storyBack = back; ui.storyPage = "chapters"; setMode("story"); }
 const closeStory = () => { setMode(storyBack === "levelCard" ? "levelCard" : "home"); };
 export const storyStep = d => { storyCh = clamp(storyCh + d, 0, STORY.length - 1); screenChanged(); };
@@ -421,6 +424,7 @@ export function resetMenus() {
   document.getElementById("leave")?.remove();   // SPEC-033: the Leave dialog (back.js) is not left over a reset menu
   closeNameInput(false); ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; shopBack = "home"; mapSel = null; ui.toast = null; cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null;
   storyCh = 0; storyBack = "home"; ui.storyPage = "chapters"; ui.storyScene = null; setTutorial(null); setPracticeStep(0);
+  Object.assign(ui.settings, { focus: null, ring: false, pick: null });
 }
 // SPEC-068 AC 3: no local game is built over an online one. SPEC-013: the online result screen goes back to the room; SPEC-050: with the "started the next level" card up, B / Q / Escape / the system Back
 // (all end here) answer it — Leave (Enter / A / Start are nextLevel: Join). In the level: "Leave the room?"

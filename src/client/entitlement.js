@@ -41,6 +41,8 @@ export function entitlementInfo() {
 }
 export const entitlement = () => entitlementInfo().value;
 export const hasFull = () => entitlement() === FULL;
+// SPEC-075: this device really owns the Full game (a purchase or a test grant) — the web beta's "full for everyone" is not owning it: the Settings box and the grown-ups' section still show the way to it
+export const fullOwned = () => { const i = entitlementInfo(); return i.value === FULL && i.source !== "beta"; };
 // a purchase (or, in debug, a test's grant) → saved; false for an unknown value or source, or the "test" source while debugParam is off. The stored value "free" is allowed (a revoked or test record)
 export function setEntitlement(value, source) {
   if ((value !== "full" && value !== "free") || !STORED_SOURCES.includes(source) || (source === "test" && !debugOn())) return false;

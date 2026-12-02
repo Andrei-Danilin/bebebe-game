@@ -40,6 +40,10 @@ export const I18N = {
     musicOn: "Music: on", musicOff: "Music: off", soundsOn: "Sounds: on", soundsOff: "Sounds: off",   // SPEC-047 AC 9: the switches on the grown-ups page
     quality: "Picture quality", qualityAuto: "Auto", qualityHigh: "High", qualityMedium: "Medium", qualityLow: "Low",
     qualityLine: (mode, now) => `Picture quality: ${mode}${now ? ` (now ${now})` : ""}`,
+    // SPEC-075: the Settings screen, the quality note on the home screen
+    settings: "Settings", settingsGame: "Game", settingsPicture: "Picture", settingsMusic: "Music", settingsSounds: "Sounds", settingsLanguage: "Language", on: "On", off: "Off",
+    qualityNow: (tier, simple) => `Now: ${tier}${simple ? " · simplified for smooth play" : ""}`, qualityNote: "Picture simplified for smooth play · Change",
+    settingsFullLine: "All worlds and levels, forever", settingsUnlock: "Unlock all", settingsGrownLine: "Moving progress, copies, reset", settingsOpen: "Open",
     // SPEC-045: the Full game (the child's card and the grown-ups section; no price anywhere: the stores set it)
     moreWorlds: "More worlds are waiting! Ask a grown-up.", fullGame: "Full game", fullGameOpens: ["All the worlds", "The bonus worlds", "Hosting online games"],
     fullGameTerms: "One purchase, no ads, no subscriptions", fullGameFriends: "Friends with the free version can still join your online games.", fullGameOwned: "✓ This device has the Full game",
@@ -169,6 +173,10 @@ export const I18N = {
     musicOn: "Música: sí", musicOff: "Música: no", soundsOn: "Sonidos: sí", soundsOff: "Sonidos: no",
     quality: "Calidad de imagen", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Media", qualityLow: "Baja",
     qualityLine: (mode, now) => `Calidad de imagen: ${mode}${now ? ` (ahora: ${now})` : ""}`,
+    // SPEC-075: la pantalla de Ajustes, el aviso de calidad en el inicio
+    settings: "Ajustes", settingsGame: "Juego", settingsPicture: "Imagen", settingsMusic: "Música", settingsSounds: "Sonidos", settingsLanguage: "Idioma", on: "Sí", off: "No",
+    qualityNow: (tier, simple) => `Ahora: ${tier}${simple ? " · simplificada para jugar fluido" : ""}`, qualityNote: "Imagen simplificada para jugar fluido · Cambiar",
+    settingsFullLine: "Todos los mundos y niveles, para siempre", settingsUnlock: "Desbloquear todo", settingsGrownLine: "Pasar el progreso, copias, borrar", settingsOpen: "Abrir",
     // SPEC-045: el Juego completo
     moreWorlds: "¡Te esperan más mundos! Pedile a un adulto.", fullGame: "Juego completo", fullGameOpens: ["Todos los mundos", "Los mundos extra", "Crear partidas en línea"],
     fullGameTerms: "Una sola compra, sin anuncios ni suscripciones", fullGameFriends: "Tus amigos con la versión gratis igual pueden unirse a tus partidas en línea.", fullGameOwned: "✓ Este dispositivo tiene el Juego completo",
@@ -287,6 +295,10 @@ export const I18N = {
     musicOn: "Música: ligada", musicOff: "Música: desligada", soundsOn: "Sons: ligados", soundsOff: "Sons: desligados",
     quality: "Qualidade da imagem", qualityAuto: "Auto", qualityHigh: "Alta", qualityMedium: "Média", qualityLow: "Baixa",
     qualityLine: (mode, now) => `Qualidade da imagem: ${mode}${now ? ` (agora: ${now})` : ""}`,
+    // SPEC-075: a tela de Configurações, o aviso de qualidade na tela inicial
+    settings: "Configurações", settingsGame: "Jogo", settingsPicture: "Imagem", settingsMusic: "Música", settingsSounds: "Sons", settingsLanguage: "Idioma", on: "Sim", off: "Não",
+    qualityNow: (tier, simple) => `Agora: ${tier}${simple ? " · simplificada para jogar sem travar" : ""}`, qualityNote: "Imagem simplificada para jogar sem travar · Mudar",
+    settingsFullLine: "Todos os mundos e fases, para sempre", settingsUnlock: "Liberar tudo", settingsGrownLine: "Passar o progresso, cópias, apagar", settingsOpen: "Abrir",
     // SPEC-045: o Jogo completo
     moreWorlds: "Mais mundos esperam por você! Peça a um adulto.", fullGame: "Jogo completo", fullGameOpens: ["Todos os mundos", "Os mundos extras", "Criar partidas online"],
     fullGameTerms: "Uma única compra, sem anúncios nem assinaturas", fullGameFriends: "Amigos com a versão grátis ainda podem entrar nas suas partidas online.", fullGameOwned: "✓ Este dispositivo tem o Jogo completo",
@@ -404,6 +416,10 @@ export const I18N = {
     musicOn: "Музыка: вкл", musicOff: "Музыка: выкл", soundsOn: "Звуки: вкл", soundsOff: "Звуки: выкл",
     quality: "Качество картинки", qualityAuto: "Авто", qualityHigh: "Высокое", qualityMedium: "Среднее", qualityLow: "Низкое",
     qualityLine: (mode, now) => `Качество картинки: ${mode}${now ? ` (сейчас: ${now})` : ""}`,
+    // SPEC-075: экран «Настройки», плашка про картинку на главном экране
+    settings: "Настройки", settingsGame: "Игра", settingsPicture: "Картинка", settingsMusic: "Музыка", settingsSounds: "Звуки", settingsLanguage: "Язык", on: "Вкл", off: "Выкл",
+    qualityNow: (tier, simple) => `Сейчас: ${tier}${simple ? " · упрощена для плавной игры" : ""}`, qualityNote: "Картинка упрощена для плавной игры · Изменить",
+    settingsFullLine: "Все миры и уровни навсегда", settingsUnlock: "Открыть всё", settingsGrownLine: "Перенос прогресса, копии, сброс", settingsOpen: "Открыть",
     // SPEC-045: «Полная игра»
     moreWorlds: "Тебя ждут другие миры! Попроси взрослого.", fullGame: "Полная игра", fullGameOpens: ["Все миры", "Бонусные миры", "Создание онлайн-игр"],
     fullGameTerms: "Одна покупка, без рекламы и подписок", fullGameFriends: "Друзья с бесплатной версией всё равно смогут зайти в ваши онлайн-игры.", fullGameOwned: "✓ На этом устройстве есть Полная игра",

@@ -28,7 +28,7 @@ const test = base.test.extend({
 test.afterAll(async () => { await shared.close(); });
 
 const overlaps = (a, b, pad = 0) => a.x < b.x + b.w + pad - 0.01 && a.x + a.w + pad > b.x + 0.01 && a.y < b.y + b.h + pad - 0.01 && a.y + a.h + pad > b.y + 0.01;
-const HOME_BUTTONS = ["home:lang", "home:music", "home:online", "home:play", "home:shop", "home:sound", "home:story"];
+const HOME_BUTTONS = ["home:lang", "home:music", "home:online", "home:play", "home:settings", "home:shop", "home:sound", "home:story"];
 const all20 = () => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
 
 // a real click on a button registered this frame (by id), desktop or phone
@@ -81,12 +81,12 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
       rects: b.buttonRects, hint: b.LANGS.map(l => "installHint" in b.I18N[l]), hintShown: "installHintShown" in b };
   });
   expect(d.mode, "the game opens on the home screen").toBe("home");
-  expect([...d.ids].sort(), "buttons: Play, Story, Character and the two small icons — nothing else").toEqual(HOME_BUTTONS);
+  expect([...d.ids].sort(), "buttons: Play, Story, Character and the four small icons — nothing else").toEqual(HOME_BUTTONS);
   expect(d.hud.map(h => h.id), "only the logo: no stars, worlds, bonus worlds, coins or items").toEqual(["home:title"]);
   expect(d.hint, "the install hint is gone (Andrei: remove it completely)").toEqual([false, false, false, false]);
   expect(d.hintShown, "no installHintShown in __bb").toBe(false);
   expect(d.texts.some(t => /Skins|🎨/.test(t)), "no Skins button").toBe(false);
-  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online"]);   // SPEC-013: + the online screens; SPEC-022: + the story scenes; SPEC-032: + the language screen
+  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings"]);   // SPEC-075: + the Settings screen; SPEC-013: + the online screens; SPEC-022: + the story scenes; SPEC-032: + the language screen
   // one centred column, in this order: Play (green), Story (pink), Character (orange); Play the biggest
   const btn = id => d.rects.find(q => q.id === id), col = ["home:play", "home:story", "home:shop"].map(btn);
   for (const q of col) {
@@ -103,9 +103,9 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   expect([hp >= 90 && hp <= 160, hs >= 300 && hs <= 350, hc >= 20 && hc <= 45], `fallback colours ${d.home.colors}`).toEqual([true, true, true]);
   expect(btn("home:shop").text, "the Character button").toBe("🎒 Character");
   // the language and sound icons small, in the top right corner
-  for (const id of ["home:lang", "home:music", "home:sound"]) {   // SPEC-047: the music switch sits between them
+  for (const id of ["home:lang", "home:music", "home:sound", "home:settings"]) {   // SPEC-047: the music switch sits between them; SPEC-075: and the gear is the rightmost
     expect(btn(id).w * btn(id).h, `${id} small`).toBeLessThan(col[1].w * col[1].h);
-    expect(btn(id).x, `${id} on the right`).toBeGreaterThan(d.ui.w * 0.7);
+    expect(btn(id).x, `${id} on the right`).toBeGreaterThan(d.ui.w * 0.65);
     expect(btn(id).y + btn(id).h, `${id} at the top`).toBeLessThan(col[0].y);
   }
   // the label in every language (SPEC-026)

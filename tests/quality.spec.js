@@ -103,6 +103,74 @@ test("a tier chosen by hand is never changed by the retry", async ({ page }) => 
   expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "low", tier: "low" });
 });
 
+// SPEC-075 AC 14: the yellow note on the home screen — "Picture simplified for smooth play · Change" — once per session, for auto below high only; its tap opens Settings on the Picture row
+const noteIds = page => page.evaluate(() => window.__bb.homeInfo.notes);
+const noteText = page => page.evaluate(() => (window.__bb.hudRects.find(r => r.id === "home:quality") || {}).text);
+const toHome = async page => { await page.evaluate(() => { const b = window.__bb; b.toHome(); }); await frames(page); };
+test("the note shows for auto below high — after the start's retry, in plain words, with a way to Settings", async ({ page }) => {
+  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
+  const errors = await openGame(page, { quality: null });
+  await feed(page, "home", 2, 16.7);                                       // the idle second: the retry says medium again
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: 40, probeMs2: 40 });
+  expect(await noteIds(page)).toContain("home:quality");
+  expect(await noteText(page)).toBe("Picture simplified for smooth play · Change");
+  expect(await page.evaluate(() => window.__bb.buttonRects.some(r => r.id === "home:quality")), "it is a button").toBe(true);
+  expect(errors).toEqual([]);
+});
+test("the note is not shown while the start's retry may still bring high, nor for high", async ({ page }) => {
+  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 3; });
+  const errors = await openGame(page, { quality: null });
+  await feed(page, "home", 2, 16.7);                                       // the retry says high
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ tier: "high", probeMs: 40, probeMs2: 3 });
+  expect(await noteIds(page), "high: no note").toEqual([]);
+  expect(errors).toEqual([]);
+});
+test("a tier chosen by hand never brings the note — not even after a step-down is simulated", async ({ page }) => {
+  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
+  const errors = await openGame(page, { quality: null });
+  await page.evaluate(() => { window.__bb.setQuality("medium"); });
+  await feed(page, "home", 2, 16.7); await frames(page);
+  expect(await noteIds(page), "medium chosen by hand").toEqual([]);
+  await page.evaluate(() => { window.__bb.setQuality("auto"); });
+  await frames(page);
+  expect(await noteIds(page), "and the player who chose is not told after choosing auto again").toEqual([]);
+  expect(errors).toEqual([]);
+});
+test("a step-down in play never interrupts it: the note waits for the home screen and comes once per session", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await autoGame(page);                                     // auto at high: no note
+  expect(await page.evaluate(() => window.__bb.homeInfo)).toBe(null);      // (a level is in play: the home screen is not drawn)
+  expect((await down(page)).tier, "high → medium").toBe("medium");
+  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.hudRects.some(r => r.id === "home:quality")]), "play goes on, no note over it").toEqual(["play", false]);
+  await toHome(page);
+  expect(await noteIds(page), "home: the note").toEqual(["home:quality"]);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });   // leaves the home screen with the note up: it has been shown
+  await frames(page);
+  await toHome(page);
+  expect(await noteIds(page), "not again this session").toEqual([]);
+  await feed(page, "play", 16, 90);                                        // a second step-down changes nothing about that
+  await toHome(page);
+  expect(await noteIds(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+test("a tap on the note opens Settings with the ring on the Picture row", async ({ page }) => {
+  await page.addInitScript(() => { window.__bbQuality = "auto"; window.__bbProbeMs = 40; window.__bbProbeMs2 = 40; });
+  const errors = await openGame(page, { quality: null });
+  await feed(page, "home", 2, 16.7); await frames(page);
+  const r = await page.evaluate(() => window.__bb.buttonRects.find(q => q.id === "home:quality"));
+  await page.mouse.click(r.x + r.w / 2, r.y + r.h / 2);
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.mode)).toBe("settings");
+  const at = await page.evaluate(() => { const i = window.__bb.settingsInfo, list = window.__bb.buttonRects.map(q => q.id).filter(id => id.startsWith("settings:")); return { ring: i.ring, id: list[i.focus] }; });
+  expect(at, "the ring is on the chosen picture chip").toEqual({ ring: true, id: "settings:quality:auto" });
+  await page.evaluate(() => { window.__bb.goBack(); });
+  await frames(page);
+  expect(await noteIds(page), "once: back on home it does not come again").toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the start probe really measures: auto picks the tier of its own milliseconds", async ({ page }) => {
   await openGame(page, { quality: null });                                  // no pin, no saved choice: auto
   const r = await page.evaluate(() => { const b = window.__bb, q = b.quality, P = b.CFG.QUALITY.probe; return { q, want: Math.min(q.probeMs, q.probeMs2 ?? q.probeMs) <= P.highMs ? "high" : "medium" }; });

@@ -6,12 +6,13 @@ import { progress } from "../../core/economy.js";
 import { worldComplete } from "../../core/progress-rules.js";
 import { L, lang } from "../../i18n.js";
 import { art, PAPER_BTN } from "../art.js";
-import { nextLang, openMap, openShop, openStory, toggleMusic, toggleSound } from "../flow.js";
+import { goBack, nextLang, openMap, openSettings, openShop, openStory, toggleMusic, toggleSound } from "../flow.js";
 import { serverChoice } from "../online/net.js";
 import { openOnline } from "./online.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
+import { qualityNoteOn } from "../adaptive.js";
 import { applyUpdate, updateReady } from "../update.js";
 import { fitButton, homeButton, iconGroup } from "./btnlayout.js";
 import { fillStroke, regButton, rr } from "./draw.js";
@@ -49,7 +50,7 @@ export function drawPill(p, x, y, maxW) {
 // Одно место для обеих раскладок и для клавиатуры/геймпада (SPEC-013 добавит сюда «Онлайн»). SPEC-026: «Магазин» стал «Персонажем»
 // (та же клавиша B и кнопка Y; id «home:shop» прежний — переименовано только то, что видит игрок); icon — картинка слева от надписи
 // (SPEC-027: 28_menu_icons; не загрузилась — прежняя 21_icons_ui, ART_FALLBACK), emoji — вместо неё, когда картинок нет
-export const homeActions = () => {
+const homeActions = () => {
   const M = LOOK.MENU_LOOK;
   return [
     { id: "home:play", icon: "menu_play", emoji: "▶ ", text: L().play, color: M.play, act: openMap, keys: ["Enter", "NumpadEnter", "Space"], pad: [0, 9] },
@@ -58,18 +59,23 @@ export const homeActions = () => {
     { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
   ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050 AC 2: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
 };
-// маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
-// SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка
+// маленькие значки настроек (справа, w × h), звука (слева от них), музыки (ещё левее) и языка (самый левый, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
+// SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка. SPEC-075: самый правый — шестерёнка «Настройки» (на бежевом круге картинки, как звук)
+// a round picture button of the corner (the sound and settings icons: the picture carries its own beige badge): the picture and the button over it; no picture — the plain button with `face` (o: pic, text, face, act, id)
+function cornerIcon(r, o) {
+  if (drawArtFit(o.pic, r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) * 1.05)) regButton(r.x, r.y, r.w, r.h, o.text, o.act, o.id, Math.min(r.w, r.h));
+  else fitButton(r.x, r.y, r.w, r.h, o.face, LOOK.MENU_LOOK.icon, o.act, "small").id = o.id;
+}
 function homeIcons(x1, y, langW, w, h) {
-  const M = LOOK.MENU_LOOK, gap = PHONE ? cpx(LOOK.BTN.gap) : M.home.gap, snd = ui.sfx ? "ui_sound_on" : "ui_sound_off";
-  if (drawArtFit(snd, x1 - w / 2, y + h / 2, Math.min(w, h) * 1.05)) regButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", toggleSound, "home:sound", Math.min(w, h));
-  else fitButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", M.icon, toggleSound, "small").id = "home:sound";
+  const M = LOOK.MENU_LOOK, gap = PHONE ? cpx(LOOK.BTN.gap) : M.home.gap, gx = x1 - w, sx = gx - gap - w, sound = ui.sfx ? "🔊" : "🔇";
+  cornerIcon({ x: gx, y, w, h }, { pic: "ui_gear", text: L().settings, face: "⚙", act: openSettings, id: "home:settings" });
+  cornerIcon({ x: sx, y, w, h }, { pic: ui.sfx ? "ui_sound_on" : "ui_sound_off", text: sound, face: sound, act: toggleSound, id: "home:sound" });
   // the music switch (SPEC-049: ui_music_on, and ui_music_off — the note crossed out in its own picture; no picture yet: the emoji, crossed out with a red stroke when off)
-  const mx = x1 - w - gap - w, K = M.home.musicIcon, mus = ui.music ? "ui_music_on" : "ui_music_off";
+  const mx = sx - gap - w, K = M.home.musicIcon, mus = ui.music ? "ui_music_on" : "ui_music_off";
   if (art(mus)) {
-    // the note has no round badge of its own like the globe and the sound icon: a white disc with a thin ink ring (K.disc, K.discLine), the note inside (K.noteK)
+    // the note has no round badge of its own like the globe and the sound icon: a disc of their beige (M.badge, SPEC-075) with a thin ink ring (K.disc, K.discLine), the note inside (K.noteK)
     const dm = Math.min(w, h), cx = mx + w / 2, cy = y + h / 2;
-    ctx.save(); ctx.fillStyle = M.pill; ctx.strokeStyle = M.ink; ctx.lineWidth = Math.max(K.discLineMin, dm * K.discLine);
+    ctx.save(); ctx.fillStyle = M.badge; ctx.strokeStyle = M.ink; ctx.lineWidth = Math.max(K.discLineMin, dm * K.discLine);
     ctx.beginPath(); ctx.arc(cx, cy, dm * K.disc / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.restore();
     drawArtFit(mus, cx, cy, dm * K.noteK);
     regButton(mx, y, w, h, "🎵", toggleMusic, "home:music", dm);
@@ -87,14 +93,29 @@ function homeIcons(x1, y, langW, w, h) {
     Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size, role: "small" });
   } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, "small").id = "home:lang";
 }
-// SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;
-// нажатие — applyUpdate() (update.js): рабочий воркер берёт управление и страница перезагружается
-function drawUpdateNote(y, h) {
-  const U = LOOK.UPDATE_NOTE, p = homePill("home:update", L().updateReady, h, PHONE ? cpx(U.phoneSize) : U.size, PHONE ? minPx("main") : U.min);
+// keys and pad buttons of the home screen: the column's buttons (Enter / A Play, S / X Story, B / Y Character, O / LB Online), G / Back — Settings, pad B — as Escape (SPEC-033); true: a press sound goes with it
+export function homeKey(code) {
+  const a = homeActions().find(q => q.keys.includes(code));
+  if (a) a.act(); else if (code === "KeyG") openSettings();
+  return !!a || code === "KeyG";
+}
+export function homePad(b) {
+  const a = homeActions().find(q => q.pad.includes(b));
+  if (a) a.act(); else if (b === LOOK.PAD_SETTINGS) openSettings(); else if (b === 1) goBack();
+  return !!a || b === LOOK.PAD_SETTINGS;
+}
+// SPEC-038 AC 5: плашка внизу главного экрана (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана; нажатие — n.act. Две плашки — друг над другом. «Готова новая версия» (applyUpdate, update.js: рабочий воркер берёт
+// управление и страница перезагружается); SPEC-075: «Картинка упрощена…» (откроет Настройки на строке «Картинка»), с глазами слева
+const homeNotes = () => [   // (top to bottom)
+  qualityNoteOn() && { id: "home:quality", text: L().qualityNote, act: () => openSettings("picture"), pic: (x, y, s) => drawArtFit("ui_eyes", x, y, s) },
+  updateReady() && { id: "home:update", text: L().updateReady, act: applyUpdate }
+].filter(Boolean);
+function drawNote(n, y, h) {
+  const U = LOOK.UPDATE_NOTE, p = homePill(n.id, n.text, h, PHONE ? cpx(U.phoneSize) : U.size, PHONE ? minPx("main") : U.min, n.pic);
   p.bg = U.bg; p.ink = U.ink;
   const w = Math.min(p.w, UW * U.maxW), x = UW / 2 - w / 2;
   const r = drawPill(p, x, y, w);
-  regButton(x, y, w, h, r.text, applyUpdate, "home:update", r.textW);
+  regButton(x, y, w, h, r.text, n.act, n.id, r.textW);
 }
 // одна раскладка для компьютера и телефона (SPEC-026): фон — страница menu_bg «cover» (лишнее срезается поровну), значки в углу,
 // по центру столбиком логотип и три кнопки (не шире col экрана); тесно по высоте — сначала ниже логотип, потом кнопки (не ниже 44 CSS px)
@@ -104,8 +125,8 @@ export function drawHome() {
   if (drawArtCover("menu_bg", 0, 0, UW, UH)) { const k = Math.min(img.naturalWidth / UW, img.naturalHeight / UH), w = UW * k / img.naturalWidth; bg = { x: (1 - w) / 2, w }; }
   // без картинки фона — бумажная карточка, как раньше (значки — в её углу)
   const f = PHONE ? phoneFrame(!bg) : menuFrame(D, !bg);
-  // SPEC-038 AC 5: «Готова новая версия» — плашка внизу по центру; колонке остаётся место над ней
-  const U = LOOK.UPDATE_NOTE, noteH = updateReady() ? (PHONE ? cpx(U.phoneH) : U.h) : 0, noteGap = noteH ? c(U.gap) : 0;
+  // SPEC-038 AC 5: «Готова новая версия» (SPEC-075: и «Картинка упрощена») — плашки внизу по центру, нижняя — новая версия; колонке остаётся место над ними
+  const U = LOOK.UPDATE_NOTE, notes = homeNotes(), oneH = PHONE ? cpx(U.phoneH) : U.h, noteH = notes.length ? notes.length * oneH + (notes.length - 1) * c(U.gap) : 0, noteGap = noteH ? c(U.gap) : 0;
   const top = PHONE ? f.Y0 : bg ? D.top : D.y + D.top, edge = PHONE ? f.Y1 : bg ? UH - D.top : D.y + D.h - D.top, bottom = edge - noteH - noteGap;
   if (PHONE) homeIcons(f.X1, f.Y0, c(H.langW), f.B, f.B);
   else homeIcons(bg ? UW - D.iconPad : f.x + D.w - D.iconPad, bg ? D.iconPad : D.y + D.iconPad, D.langW, D.iconW, D.iconH);
@@ -139,6 +160,6 @@ export function drawHome() {
     if (q) btns.push(q);
     y += h + gap;
   });
-  if (noteH) drawUpdateNote(edge - noteH, noteH);
-  ui.homeInfo = { bg, col: { x, w: colW }, paper: acts.map(a => PAPER_BTN[a.color]), colors: acts.map(a => a.color), buttons: btns };
+  notes.forEach((n, i) => drawNote(n, edge - oneH * (notes.length - i) - c(U.gap) * (notes.length - 1 - i), oneH));   // (the last one is the lowest)
+  ui.homeInfo = { bg, col: { x, w: colW }, paper: acts.map(a => PAPER_BTN[a.color]), colors: acts.map(a => a.color), buttons: btns, notes: notes.map(n => n.id) };
 }

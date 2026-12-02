@@ -674,7 +674,7 @@ for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 
     });
   });
 }
-test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, resident, btn_blue unused", () => {
+test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, resident; btn_blue is the Settings screen's grown-ups button (SPEC-075)", () => {
   const names = fs.readFileSync(path.join(ROOT, "src", "client", "art-names.js"), "utf8");
   const resident = names.slice(names.indexOf("ART_RESIDENT"));
   for (const n of ["btn_purple", "btn_blue"]) {
@@ -684,7 +684,7 @@ test("SPEC-059 AC 9: btn_purple and btn_blue are sprites of the art manifest, re
   }
   const used = ["art.js", "ui/btnlayout.js", "ui/home.js"].map(f => fs.readFileSync(path.join(ROOT, "src", "client", f), "utf8")).join("\n");
   expect(used, "btn_purple is mapped to M.friends").toMatch(/\[M\.friends\]: "btn_purple"/);
-  expect(used, "btn_blue is not used yet").not.toContain("btn_blue");
+  expect(used, "btn_blue is mapped to M.blue (SPEC-075)").toMatch(/\[M\.blue\]: "btn_blue"/);
 });
 
 // SPEC-074 AC 6: the painted box the game works with (artInset on the canvas pixels → art9Visible) is the margin scanned from the picture files (tests/fixtures/button-insets.json, node scripts/scan-insets.js):

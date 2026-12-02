@@ -6,7 +6,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
 const FIXTURE = path.join(ROOT, "tests", "fixtures", "button-insets.json");
-const NAMES = ["btn_green", "btn_pink", "btn_orange", "btn_grey", "btn_purple"];   // the paper buttons: the values of PAPER_BTN in src/client/art.js (the test checks it)
+const NAMES = ["btn_green", "btn_pink", "btn_orange", "btn_grey", "btn_purple", "btn_blue"];   // the paper buttons: the values of PAPER_BTN in src/client/art.js (the test checks it)
 
 /** the margins of every paper button picture in source pixels → { name: { w, h, l, r, t, b } } */
 async function scan() {

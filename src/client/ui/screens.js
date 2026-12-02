@@ -18,6 +18,7 @@ import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
+import { drawSettings } from "./settings.js";
 import { drawBanner, drawHUD } from "./hud.js";
 import { drawHUDPhone } from "./phone.js";
 import { drawRainBanner } from "./rain.js";
@@ -31,13 +32,12 @@ import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./w
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
 
+// the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings)
+const ONE_CALL = { home: drawHome, lang: drawLangScreen, online: drawOnline, settings: drawSettings, story: drawStory, scene: drawScene };
+
 function drawOverlayPhone() {
   const c = cpx;
-  if (mode === "home") drawHome();
-  else if (mode === "lang") drawLangScreen();   // SPEC-032
-  else if (mode === "online") drawOnline();   // SPEC-013
-  else if (mode === "story") drawStory();
-  else if (mode === "scene") drawScene();
+  if (ONE_CALL[mode]) ONE_CALL[mode]();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
     if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
@@ -56,11 +56,7 @@ function drawOverlay() {
   if (mode === "play") return;
   ctx.fillStyle = "rgba(20,30,25,.55)"; ctx.fillRect(0, 0, UW, UH);
   if (PHONE) { drawOverlayPhone(); return; }
-  if (mode === "home") drawHome();
-  else if (mode === "lang") drawLangScreen();   // SPEC-032
-  else if (mode === "online") drawOnline();   // SPEC-013
-  else if (mode === "story") drawStory();
-  else if (mode === "scene") drawScene();
+  if (ONE_CALL[mode]) ONE_CALL[mode]();
   else if (mode === "map" || mode === "levelCard") {
     drawMap(ui.T);
     if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
@@ -98,7 +94,7 @@ export function drawUI(t) {
 function drawFrame(t, wall) {
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
   // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
-  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;
+  ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null; ui.settingsInfo = null;
   if (!paperUI()) paperCache.length = 0;                           // SPEC-020: и листы бумажных панелей — вне бумажных экранов
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
   ctx.clearRect(0, 0, UW, UH);

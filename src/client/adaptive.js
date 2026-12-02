@@ -11,7 +11,9 @@
 //  - Play: in auto mode the p95 of the frame times over the last windowS seconds above p95Ms (D-17) for afterS seconds drops one tier (a pause, a
 //    menu, a level just built or a hidden tab do not count); the tier never goes up during a run; the next start probes again. The shadow map
 //    and the pixel ratio change at once; the MSAA and the decor at the next level build or the next pause (nothing freezes a frame of play).
-//  - The grown-ups page: Auto / High / Medium / Low (setQualityMode): the choice is saved and applied at once, the level goes on.
+//  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode): the choice is saved and applied at once, the level goes on.
+//  - SPEC-075 AC 14: the home screen tells the player once per session, in a yellow note, that auto runs below high (qualityNoteOn): not while the start's retry is
+//    still to come, never after a tier was chosen by hand, and a step-down in play waits for the home screen.
 // Client module.
 
 import { LOOK } from "./look.js";
@@ -24,6 +26,7 @@ import { applyPendingTier, applyTier3D, setCanvasHook } from "./three/tier.js";
 
 const monitor = newMonitor();
 let lastMode = "";
+let noteDone = false, noteOn = false;   // the quality note: shown this session already (the player left the home screen with it up, or chose a tier by hand), on the screen now
 /** @type {number | null} */ let retryIdleS = null;   // seconds of the home screen since the start, while the one retry of the start probe is waiting; null: none waits
 
 // before the renderer exists (main.js, after the save is read): the tier the renderer is made with — MSAA is part of it
@@ -68,6 +71,7 @@ export function setQualityMode(m) {
   setMode(m);
   if (!Q.pinned) setQualityChoice(m);
   retryIdleS = null;                                   // a choice by hand, or a re-pick, is never overridden by the start's retry
+  noteDone = true;                                     // ... and the player who chose is not told about the picture
   if (m === "auto") pick(false); else applyTier3D(m);
   monitor.samples.length = 0; monitor.over = null;
 }
@@ -81,10 +85,20 @@ function retryProbe(realS, mode) {
 }
 // once a frame (main.js): the step-down rule
 export function qualityFrame(realS, mode, nowMs) {
-  if (mode !== lastMode) { lastMode = mode; monitor.samples.length = 0; monitor.over = null; }
+  if (mode !== lastMode) {
+    if (lastMode === "home" && noteOn) noteDone = true;   // the home screen was left with the note up: it has been shown
+    lastMode = mode; monitor.samples.length = 0; monitor.over = null;
+  }
   if (retryIdleS !== null) retryProbe(realS, mode);
   if (mode === "pause" && Q.pending) applyPendingTier(true);   // the MSAA and the decor of a step down: now that no frame of play is lost
   if (Q.mode !== "auto" || mode !== "play" || Q.tier === "low") return;
   if (monitorFrame(monitor, realS * 1000, nowMs)) { noteStepDown(); applyTier3D(lowerTier(Q.tier), true); }
 }
+/** the home screen draws the note "Picture simplified for smooth play · Change" now: auto runs below high, once per session (called by ui/home.js each frame the home screen is drawn) */
+export function qualityNoteOn() {
+  noteOn = !noteDone && retryIdleS === null && Q.mode === "auto" && Q.tier !== "high";
+  return noteOn;
+}
+/** the tests: the note may show again (a new session) */
+export const resetQualityNote = () => { noteDone = false; };
 export const qualityInfo = () => ({ tier: Q.tier, mode: Q.mode, probeMs: Q.probeMs, probeMs2: Q.probeMs2, probeTier: Q.probeTier, steps: Q.steps, pending: Q.pending });

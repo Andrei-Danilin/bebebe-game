@@ -11,9 +11,10 @@ import { cardCancel, cardOpen, moveCardFocus, pressCard } from "./errors.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
 import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
-import { homeActions } from "./ui/home.js";
+import { homeKey, homePad } from "./ui/home.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
 import { onlineKey, onlinePad } from "./ui/online.js";
+import { settingsKey, settingsPad } from "./ui/settings.js";
 import { cpx } from "./ui/layout.js";
 import { G } from "../core/active.js";
 import { newInput } from "../core/game.js";
@@ -24,6 +25,7 @@ import { artHolding } from "./screen-art.js";
 // =====================================================================
 const keys = new Set();
 
+const RING_KEYS = { online: onlineKey, settings: settingsKey }, RING_PADS = { online: onlinePad, settings: settingsPad };   // the screens with a ring (ui/ring.js)
 const TOGGLE_KEYS = ["KeyM", "KeyN", "KeyL"];   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
 function onKey(code) {
   if (code === "KeyM") { toggleSound(); return; }              // SPEC-047 AC 9: M — the sounds, N — the music
@@ -35,11 +37,10 @@ function onKey(code) {
     if (code === "ArrowRight") moveLangSel(1);
     if (code === "ArrowUp" || code === "ArrowDown") moveLangSel(2);
     if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); chooseLang(); }
-  } else if (mode === "online") {                            // SPEC-013: the online screens — arrows move the ring, Enter / Space press it
-    if (onlineKey(code)) tap();
+  } else if (RING_KEYS[mode]) {                              // SPEC-013 / SPEC-075: the online and Settings screens — arrows move the ring, Enter / Space press it
+    if (RING_KEYS[mode](code)) tap();
   } else if (mode === "home") {
-    const a = homeActions().find(q => q.keys.includes(code));   // SPEC-017: Enter = «Играть», S — история, B — магазин
-    if (a) { tap(); a.act(); }
+    if (homeKey(code)) tap();                                  // SPEC-017: Enter = «Играть», S — история, B — магазин; SPEC-075: G — Settings
   } else if (mode === "map") {
     // SPEC-017: ←/→ — миры, ↑/↓ — остановка с кольцом, Enter — её карточка (решено в ходе работы, проверить с Андреем)
     if (code === "ArrowLeft") cycleWorld(-1);
@@ -123,7 +124,7 @@ const endStick = e => sticks.delete(e.pointerId);
 const padSlots = [];
 export function resetPads() { padSlots.length = 0; }
 // кнопки, у которых ловим нажатие: A, B, X, Y, Start, крестовина (+ поцелуй, спасалка и бамперы карты из CFG — читаем каждый раз)
-const padEdge = () => [...new Set([0, 1, 2, 3, 9, 12, 13, 14, 15, LOOK.PAD_KISS, LOOK.PAD_KIT, LOOK.PAD_PREV_WORLD, LOOK.PAD_NEXT_WORLD, LOOK.PAD_TIP])];
+const padEdge = () => [...new Set([0, 1, 2, 3, 9, 12, 13, 14, 15, LOOK.PAD_KISS, LOOK.PAD_KIT, LOOK.PAD_PREV_WORLD, LOOK.PAD_NEXT_WORLD, LOOK.PAD_TIP, LOOK.PAD_SETTINGS])];
 export function pollPads() {
   let list = [];
   try { list = navigator.getGamepads ? Array.from(navigator.getGamepads()) : []; } catch (e) { /* not allowed */ }
@@ -172,12 +173,10 @@ function onPadButton(b, pad = 0) {
     if (b === 15) moveLangSel(1);
     if (b === 12 || b === 13) moveLangSel(2);
     if (b === 0 || b === 9) { tap(); chooseLang(); }
-  } else if (mode === "online") {                            // SPEC-013: the cross moves the ring, A / Start press it, B goes back
-    if (onlinePad(b)) tap();
+  } else if (RING_PADS[mode]) {                              // SPEC-013 / SPEC-075: the cross moves the ring, A / Start press it, B goes back
+    if (RING_PADS[mode](b)) tap();
   } else if (mode === "home") {
-    const a = homeActions().find(q => q.pad.includes(b));   // SPEC-017: A — «Играть», X — история, Y — магазин
-    if (a) { tap(); a.act(); }
-    else if (b === 1) goBack();                              // SPEC-033: B — как Escape: «Выйти из игры?»
+    if (homePad(b)) tap();                                     // SPEC-017: A — «Играть», X — история, Y — магазин; SPEC-033: B — как Escape; SPEC-075: Back / Select — Settings
   } else if (mode === "map") {
     if (b === 14 || b === LOOK.PAD_PREV_WORLD) cycleWorld(-1);   // крестовина ←/→ и бамперы — миры
     if (b === 15 || b === LOOK.PAD_NEXT_WORLD) cycleWorld(1);

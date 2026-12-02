@@ -33,6 +33,10 @@ export const ui = {
   tiptoe: [false, false],   // SPEC-032 AC 1: кнопка 👣 каждого игрока (касания) — на цыпочках включено; в начале уровня — выключено
   bubbleTextOff: false,     // SPEC-032 AC 12 (тесты): облачка меряются, но букв не рисуют — кадр без них сравнивается с обычным
   langSel: 0,               // SPEC-032 AC 13: the highlighted button of the language screen (index in LANGS; English at start)
+  // SPEC-075: the Settings screen (ui/settings.js): focus / ring — the button the keys and the pad stand on (ui/ring.js, as the online screens); pick — a row to put the ring on at the next frame ("picture": the quality
+  // note's tap)
+  settings: { focus: /** @type {null | number} */ (null), ring: false, pick: /** @type {null | string} */ (null) },
+  settingsInfo: /** @type {any} */ (null),   // the Settings screen of this frame (tests)
   menuSpin: 0,   // SPEC-012 AC 1d: how far the Big One has turned in the menus (a view angle; the game's big.dir is untouched)
   buttons: [],
   // SPEC-025 AC 7d: generations of the button list — screenSeq goes up whenever the screen changes (screenChanged(): the mode,
@@ -130,7 +134,7 @@ export function screenChanged() { ui.screenSeq++; }
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню; SPEC-032: lang — the language screen
 export let mode = "home";
 export function setModeValue(v) { mode = v; return mode; }
-export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online"]);
-const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online"]);
+export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings"]);
+const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online", "settings"]);
 export const inMenus = () => MENU_MODES.includes(mode);
 export const inWardrobe = () => mode === "shop" && ui.shopTab === "wardrobe";
