@@ -12,9 +12,10 @@
 
 ## Done
 - Step 1 d3a8a5f: pickTier high|medium only; one retry after retryIdleS (1 s) of the idle home screen, the better probe wins; probeMs2 on __bb.quality. Net src +16. Docs (architecture quality rows) left for doc-keeper.
+- Step 2 57e9d5b (ui/ring.js from online.js) + 7be4be4: Settings mode, home gear (KeyG, pad 8), beige discs, quality note. Deviation for the report: the layout is stacked (Game box full width, then Full game | For grown-ups), not two columns: four chips in ru and at 640x360 do not fit two columns. The Full game button opens openFullCard. Net src about +258. src/core/build.js fingerprints i18n, so the server will redeploy (COMPAT unchanged).
 
 ## Last CI run
-- none
+- 46836437194 (quick set, step 1 + run state): green
 
 ## Next
-- Step 2 (Settings mode + home button + note) brief.
+- Step 3 (grown-ups canvas screen, DOM sub-views, Back, remove old page + How-to-play button) brief.
