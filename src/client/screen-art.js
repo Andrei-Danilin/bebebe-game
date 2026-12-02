@@ -35,7 +35,6 @@ function nextStepArt() {
   for (let i = tutorial.i + 1; i < tutorial.steps.length; i++) { const a = stepArt(tutorial.steps[i]); if (a) return [a]; }
   return [];
 }
-// the screens that draw from one fixed list: SPEC-075 settings (the crown and the key)
 // the screens whose list is a small function of their state: the level (the practice game's next picture), the home screen (the first launch's comic comes next), the Character screen (the Album tab, SPEC-076), the online room (SPEC-052: every view — entry, lobby tabs, cards — uses the same eight pictures, and the chosen level's sticker comes next)
 const SIMPLE_ART = {
   play: () => ({ sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] }),
@@ -43,6 +42,7 @@ const SIMPLE_ART = {
   online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076 AC 7e: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another
   shop: () => (ui.shopTab === "album" ? { sig: "shop:album", ...albumArt() } : { sig: "shop", now: [], next: [] })
 };
+// the screens that draw from one fixed list: SPEC-075 settings (the crown and the key)
 const FIXED_ART = { settings: SETTINGS_ART, grownups: GROWNUPS_ART };
 // → { sig, now, next }: the screen (a string that changes when the screen does: the mode, the page, the card), the pictures it shows and the ones the
 // next screen shows

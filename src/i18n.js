@@ -30,7 +30,7 @@ export const I18N = {
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n}: ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
     heardHintTouch: t => `Dad heard you running! ${t}`, tiptoeTap: "Tap 👣 to tiptoe",
     level: "Level", lvShort: "Lv.", onePlayer: "1 player", twoPlayers: "2 players",
     controls1: "Keyboard: Player 1 — W A S D, Player 2 — arrows  •  P — pause  •  M — sound  •  L — language",

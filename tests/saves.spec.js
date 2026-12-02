@@ -1017,7 +1017,7 @@ test("an import whose undo copy cannot be written leaves the game as it was and 
 // ---------- SPEC-076 AC 16 / 17: the found stickers in the save ----------
 test("finds load, merge and survive a broken field", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
-  const D1 = "2026-12-01T10:00:00.000Z", D2 = "2026-12-03T10:00:00.000Z", D3 = "2026-12-05T10:00:00.000Z";
+  const day = n => new Date(Date.now() - n * 864e5).toISOString(), D1 = day(9), D2 = day(6), D3 = day(3);   // (dates of the past: a date far in the future is none, below)
   // the pure load (__bb.loadProgress): an old save has none; ids of the list with a date are kept; the rest — a broken field, an unknown id, a value that is no date — means nothing found there; never a throw
   const r = await page.evaluate(([D1]) => {
     const L = s => JSON.parse(JSON.stringify(window.__bb.loadProgress(s)));
@@ -1048,7 +1048,8 @@ test("finds load, merge and survive a broken field", async ({ page }) => {
   await reloadGame(page);
   await page.evaluate(() => { window.__bb.progress.coins = 9; window.__bb.save.queue(); window.__bb.save.flush(); });
   expect((await storedSave(page)).progress.finds, "a newer version's field, byte for byte").toEqual(["x", "y"]);
-  // two copies merge by union, the earliest date of each: this device has park-3 at D2, the old tab's key has park-3 at D1 (earlier) and field-6 at D3
+  // two copies merge by union, the earliest date of each: this device has park-3 at D2, the old tab's key has park-3 at D1 (earlier) and field-6 at D3. This is the old-key path (mergeStale); two open windows of SPEC-071 never
+  // merge: the one that finds the other's newer save adopts it whole
   await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": D2, "park-6": D1 } } } });
   await reloadGame(page);
   await page.evaluate(v => { localStorage.setItem("bebebe-progress", JSON.stringify({ finds: { "park-3": v[0], "park-6": v[2], "field-6": v[2] } })); }, [D1, D2, D3]);
