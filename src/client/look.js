@@ -107,23 +107,29 @@ export const LOOK = {
   // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, the glow ring of the highlighted button (width, colour, corner radius × button height);
   // the label is the `main` role (SPEC-074)
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
-  // SPEC-075 (the approved mock-up, boards 1–2; the numbers are Claude's): the Settings screen (ui/settings.js). UI px on a computer; `phone` — CSS px on a phone, what it lists replaces the computer's number. title / head / name / line — the sizes of the
-  // title, a box's heading, a row's name and the small lines; minDesk / minHintDesk — the least on a computer; pad / r / outline — a box's inner margin, corner and outline; gap — between the bands and between the two boxes; icon — a row's and a box's
-  // picture (iconBig: the crown and the key; iconTitle: the gear by the title); nameW — a row's name column (computer only); chipMax — the widest a chip gets; rowGap — the room between the Game box's rows (it grows up to three times that); backW — the least width of ◀ Home. bg / ink — the boxes' colours (game: white, full: the
-  // yellow paper, grown: white), soft — the version and the small lines
-  SETTINGS_LOOK: { title: 34, head: 22, name: 20, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, icon: 40, iconBig: 50, iconTitle: 40, nameW: 100, chipMax: 136, backW: 140, rowGap: 10,
-    game: { bg: "#ffffff", ink: "#15803d" }, full: { bg: "#fff4c2", ink: "#b45309" }, grown: { bg: "#ffffff", ink: "#1d4ed8" }, soft: "#64748b",
-    grownups: { device: { bg: "#ffffff", ink: "#1d4ed8" }, copies: { bg: "#ffffff", ink: "#15803d" }, erase: { bg: "#fff1f2", ink: "#b91c1c" } },   // the grown-ups screen's three boxes (board 3)
-    phone: { title: 22, head: 16, name: 15, line: 13, pad: 6, r: 14, outline: 2, gap: 8, icon: 28, iconBig: 32, iconTitle: 28, chipMax: 140, backW: 100, rowGap: 4 } },
+  // SPEC-075 (the approved mock-up; the numbers are Claude's): the panel screens drawn on one card — Settings and the grown-ups screen (ui/panel.js, and the screens of SPEC-076 / 077 after them). UI px on a computer; `phone` — CSS px on a phone,
+  // what it lists replaces the computer's number. title / head / line — the sizes of the title row, a box's heading and the small lines (headK: the height of a line of them, in sizes); minDesk / minHintDesk — the least on a computer; pad / r / outline —
+  // a box's inner margin, corner and outline; gap — between the bands and between the boxes; iconTitle — the picture by the title; backW — the least width of the ◀ button; sp — between a picture and its text
+  PANEL: { title: 34, head: 22, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, iconTitle: 40, backW: 140, headK: 1.3, sp: 8,
+    phone: { title: 22, head: 16, line: 13, pad: 6, r: 14, outline: 2, gap: 8, iconTitle: 28, backW: 100 } },
+  // SPEC-075: the Settings screen (ui/settings.js) and the grown-ups screen's boxes (ui/grownups-screen.js), what is theirs alone. name — a row's name; icon / iconBig — a row's picture, the crown and the key; nameW — a row's name column (computer only);
+  // chipMax — the widest a chip gets; rowGap — the room between the Game box's rows (it grows up to three times that); tight — the least of it; spName — between a picture and a row's name; lineGap — the room above a small line; btnSp — above a box's button;
+  // nowK — where the "Now: …" line sits in its height. game / full / grown — the boxes' colours (white, the yellow paper, white); grownups — the three boxes of board 3
+  SETTINGS_LOOK: { name: 20, icon: 40, iconBig: 50, nameW: 100, chipMax: 136, rowGap: 10, tight: 2, spName: 6, lineGap: 4, btnSp: 6, nowK: 0.65,
+    game: { bg: "#ffffff", ink: "#15803d" }, full: { bg: "#fff4c2", ink: "#b45309" }, grown: { bg: "#ffffff", ink: "#1d4ed8" },
+    grownups: { device: { bg: "#ffffff", ink: "#1d4ed8" }, copies: { bg: "#ffffff", ink: "#15803d" }, erase: { bg: "#fff1f2", ink: "#b91c1c" } },
+    phone: { name: 15, icon: 28, iconBig: 32, chipMax: 140, rowGap: 4 } },
+  // SPEC-013 / SPEC-075: the ring of the keyboard and the gamepad round the button they stand on (ui/ring.js): colour, line width, corner (a share of the shorter side)
+  RING_LOOK: { color: "#facc15", w: 4, r: 0.4 },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
   // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
-  // высоты под рисунок, радиус); focus — кольцо кнопки, до которой дошли клавишей или геймпадом; toast — сколько секунд видна плашка («Ссылка скопирована»)
+  // высоты под рисунок, радиус); toast — сколько секунд видна плашка («Ссылка скопирована»)
   ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
-    cardMinH: 88, preview: 0.9, focus: "#facc15", focusW: 4, focusR: 0.4, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
+    cardMinH: 88, preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
     pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
@@ -196,7 +202,7 @@ export const LOOK = {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: 2048, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: 1024, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: 512,  grain: false, decor: 0.5 },
-    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1 },
+    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500 }
   },
   // SPEC-020: бумажный вид экранов с картинками: высота логотипа на главном экране (компьютер UI px / телефон CSS px); кусок страницы

@@ -5,6 +5,7 @@
 // sit under it (SPEC-075 report); on a phone the two boxes are two paper buttons with their picture (the lines and names do not fit: the pictures say what a row is). A change applies and saves at once, nothing here
 // asks the gate (only "For grown-ups" does). Every chip and button is made by btnlayout.js (rowButtons / fitButton / iconTab, the roles of SPEC-074); the keyboard and the gamepad move the ring of ui/ring.js over them
 // (Enter / A press, Escape / B go home). Client module.
+import { clamp } from "../../core/util.js";
 import { L, lang, LANGS } from "../../i18n.js";
 import { qualityInfo, setQualityMode } from "../adaptive.js";
 import { fullOwned } from "../entitlement.js";
@@ -15,47 +16,21 @@ import { setLang } from "../progress.js";
 import { PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { drawArtFit } from "./artdraw.js";
-import { btnWide, fitButton, iconTab, rowButtons } from "./btnlayout.js";
-import { fillStroke, rr } from "./draw.js";
+import { fitButton, iconTab, rowButtons } from "./btnlayout.js";
 import { openFullCard, openGrownUps } from "./grownups.js";
-import { btnGap, minPx, px as c } from "./layout.js";
+import { btnGap } from "./layout.js";
 import { menuFrame } from "./menu.js";
+import { box, drawTitle, headH, heading, lineH, M, minHint, minMain, num, pick } from "./panel.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
-import { fitLine, fitText, lineAt, noteRows, rowsAt } from "./text.js";
+import { fitLine, lineAt, noteRows, rowsAt } from "./text.js";
 
-export const S = () => LOOK.SETTINGS_LOOK, M = () => LOOK.MENU_LOOK;
-const st = () => ui.settings;
-export const num = key => c(PHONE && key in S().phone ? S().phone[key] : S()[key]);   // a number of SETTINGS_LOOK: the phone's (CSS px) or the computer's (UI px)
-const minMain = () => (PHONE ? minPx("main") : S().minDesk);
-export const minHint = () => (PHONE ? minPx("hint") : S().minHintDesk);
+const S = () => LOOK.SETTINGS_LOOK, st = () => ui.settings;
+const own = key => pick(S(), key);   // a number of SETTINGS_LOOK: the phone's (CSS px) or the computer's (UI px)
 const tierName = t => L()["quality" + t[0].toUpperCase() + t.slice(1)];
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-
-// a box of the screen: a rounded paper-white (or yellow) field with an outline → its inner box (the buttons and texts are laid out in it)
-export function box(r, bg) {
-  rr(r.x, r.y, r.w, r.h, num("r")); fillStroke(bg, num("outline"), M().ink);
-  const p = num("pad");
-  return { x: r.x + p, y: r.y + p, w: r.w - 2 * p, h: r.h - 2 * p };
-}
-// a heading (or a title) — a fitted dark line of its own colour, left-aligned at x
-export const heading = ({ id, text, x, cy, w, color, size }) => lineAt(id, fitLine(text, size, minMain(), w), x, cy, color, { align: "left", plain: true });
 // a tap hides the ring (the keys put it back: ringPress); every button of the screen goes through this
 const off = fn => ringHides(st(), fn);
 // a chip: its text with ✓ when chosen, green when chosen, else grey
 const chip = (id, text, on, act) => ({ id, text: (on ? "✓ " : "") + text, color: on ? M().ok : M().icon, act: off(act), on });
-
-// ---------- the title row ----------
-// the title row of the Settings and grown-ups screens: the ◀ button (goes back), a picture and the title in the middle, a small text at the right (o: s — the screen's ring state, prefix — its button ids, back, icon, title, right)
-export function drawTitle(f, o) {
-  const w = Math.min(btnWide(num("backW"), o.back, "normal", f.B), (f.X1 - f.X0) / 3), mid = (f.X0 + f.X1) / 2;
-  fitButton(f.X0, f.Y0, w, f.B, o.back, M().back, ringHides(o.s, goBack), "normal").id = o.prefix + "back";
-  const free = f.X1 - f.X0 - 2 * (w + f.g), icon = num("iconTitle"), sp = c(8), t = fitLine(o.title, num("title"), minMain(), free - icon - sp), tw = icon + sp + t.w, x0 = mid - tw / 2;
-  drawArtFit(o.icon, x0 + icon / 2, f.Y0 + f.B / 2, icon);
-  lineAt(o.prefix + "title", t, x0 + icon + sp, f.Y0 + f.B / 2, M().ink, { align: "left", plain: true });
-  if (!o.right) return;
-  const room = f.X1 - (x0 + tw) - sp, v = fitText(o.right, f.X1, f.Y0 + f.B / 2, num("line"), room, "right", S().soft, 700, minHint());   // (what is right of the title)
-  ui.hudRects.push({ id: o.prefix + "version", x: f.X1 - room, y: f.Y0, w: room, h: f.B, text: o.right, size: v });
-}
 
 // ---------- the "Game" box ----------
 // the settings: key, picture, name, chips
@@ -71,26 +46,22 @@ function gameRows() {
 }
 // one setting in the room `cell` ({ x, y, w }): its picture, on a computer its name, and the chips side by side (each as wide as the room allows, at most chipMax) at the left of the rest
 function drawCell(row, cell, f) {
-  const icon = num("icon"), nameW = PHONE ? 0 : num("nameW"), nameX = cell.x + icon + c(6), chipsX = nameX + (nameW ? nameW + c(6) : 0), g = btnGap();
+  const icon = own("icon"), nameW = PHONE ? 0 : own("nameW"), nameX = cell.x + icon + own("spName"), chipsX = nameX + (nameW ? nameW + own("spName") : 0), g = btnGap();
   drawArtFit(row.pic, cell.x + icon / 2, cell.y + f.B / 2, icon);
-  if (nameW) {
-    const sz = fitText(row.name, nameX, cell.y + f.B / 2, num("name"), nameW, "left", M().ink, 900, minMain());
-    ui.hudRects.push({ id: "settings:name:" + row.key, x: nameX, y: cell.y + f.B / 2 - sz * 0.6, w: nameW, h: sz * 1.2, text: row.name, size: sz });
-  }
-  const n = row.chips.length, cw = Math.min(num("chipMax"), (cell.x + cell.w - chipsX - (n - 1) * g) / n);
+  if (nameW) lineAt("settings:name:" + row.key, fitLine(row.name, own("name"), minMain(), nameW), nameX, cell.y + f.B / 2, M().ink, { align: "left", plain: true });
+  const n = row.chips.length, cw = Math.min(own("chipMax"), (cell.x + cell.w - chipsX - (n - 1) * g) / n);
   rowButtons({ x: chipsX, y: cell.y, w: n * cw + (n - 1) * g }, row.chips.map(q => ({ ...q, pref: cw })), { role: "small", h: f.B, oneRow: true });
 }
 function drawGame(r, f) {
-  const inner = box(r, S().game.bg), head = PHONE ? 0 : num("head") * 1.3, lineH = num("line") * 1.3 + c(4), rows = gameRows(), q = qualityInfo();
+  const inner = box(r, S().game.bg), head = PHONE ? 0 : headH(), nowH = lineH() + own("lineGap"), rows = gameRows(), q = qualityInfo();
   if (head) heading({ id: "settings:gameTitle", text: L().settingsGame, x: inner.x, cy: inner.y + head / 2, w: inner.w, color: S().game.ink, size: num("head") });
-  const free = inner.h - head - 3 * f.B - lineH, gap = clamp(free / 3, c(2), num("rowGap") * 3), pair = (inner.w - btnGap() * 2) / 2;
+  const free = inner.h - head - 3 * f.B - nowH, gap = clamp(free / 3, own("tight"), own("rowGap") * 3), pair = (inner.w - btnGap() * 2) / 2;
   let y = inner.y + head + Math.max(0, free - 3 * gap) / 2 + gap / 2;
   drawCell(rows.quality, { x: inner.x, y, w: inner.w }, f);
   y += f.B;
-  const now = L().qualityNow(tierName(q.tier), q.mode === "auto" && q.tier !== "high");   // "Now: Medium · simplified for smooth play" (auto below high), under the picture row
-  const z = fitText(now, inner.x, y + lineH - num("line") * 0.65, num("line"), inner.w, "left", S().soft, 700, minHint());
-  ui.hudRects.push({ id: "settings:now", x: inner.x, y, w: inner.w, h: lineH, text: now, size: z });
-  y += lineH + gap;
+  // "Now: Medium · simplified for smooth play" (auto below high), under the picture row
+  lineAt("settings:now", fitLine(L().qualityNow(tierName(q.tier), q.mode === "auto" && q.tier !== "high"), num("line"), minHint(), inner.w), inner.x, y + nowH - num("line") * own("nowK"), M().note, { align: "left", plain: true });
+  y += nowH + gap;
   drawCell(rows.music, { x: inner.x, y, w: pair }, f);
   drawCell(rows.sounds, { x: inner.x + pair + btnGap() * 2, y, w: pair }, f);
   y += f.B + gap;
@@ -100,16 +71,17 @@ function drawGame(r, f) {
 
 // ---------- the Full game and For grown-ups boxes ----------
 // a box (o: key, pic, title, text, ink, bg) with a picture and a heading in its first row, one line of words under it (up to two rows) → its inner box (its button goes on the bottom row)
+const infoHead = () => Math.max(own("iconBig"), headH());   // the first row of such a box
+const infoLine = (text, w) => noteRows(text, num("line"), minHint(), w, 2);
 function infoBox(r, o) {
-  const inner = box(r, o.bg), icon = num("iconBig"), sp = c(8), rowH = Math.max(icon, num("head") * 1.3);
+  const inner = box(r, o.bg), icon = own("iconBig"), sp = num("sp"), rowH = infoHead();
   drawArtFit(o.pic, inner.x + icon / 2, inner.y + rowH / 2, icon);
   heading({ id: `settings:${o.key}Title`, text: o.title, x: inner.x + icon + sp, cy: inner.y + rowH / 2, w: inner.w - icon - sp, color: o.ink, size: num("head") });
-  const b = noteRows(o.text, num("line"), minHint(), inner.w, 2);
-  rowsAt(`settings:${o.key}Line`, { ...b, align: "left" }, inner.x, inner.y + rowH + c(4), M().ink, 700, o.text);
+  rowsAt(`settings:${o.key}Line`, { ...infoLine(o.text, inner.w), align: "left" }, inner.x, inner.y + rowH + own("lineGap"), M().ink, 700, o.text);
   return inner;
 }
 // the height the boxes need, so the Game box takes the rest: the first row, the line's rows, a button
-const boxesNeed = (w, f, line) => 2 * num("pad") + Math.max(num("iconBig"), num("head") * 1.3) + c(4) + noteRows(line, num("line"), minHint(), w - 2 * num("pad"), 2).rows.length * num("line") * 1.2 + c(6) + f.B;
+const boxesNeed = (w, f, line) => 2 * num("pad") + infoHead() + own("lineGap") + infoLine(line, w - 2 * num("pad")).rows.length * num("line") * 1.2 + own("btnSp") + f.B;
 function drawBoxes(r, f, owned, line) {
   const w = (r.w - num("gap")) / 2, a = { x: r.x, y: r.y, w, h: r.h }, b = { x: r.x + w + num("gap"), y: r.y, w, h: r.h };
   const full = infoBox(a, { key: "full", pic: "ui_crown", title: L().fullGame, text: line, ink: S().full.ink, bg: S().full.bg });
@@ -121,9 +93,8 @@ function drawBoxes(r, f, owned, line) {
 function drawButtons(r, f, owned) {
   const w = (r.w - btnGap()) / 2, M0 = M();
   if (owned) {
-    rr(r.x, r.y, w, f.B, num("r")); fillStroke(S().full.bg, num("outline"), M0.ink);
-    const text = "✓ " + L().fullGame, sz = fitText(text, r.x + w / 2, r.y + f.B / 2, num("name"), w - 2 * c(8), "center", S().full.ink, 900, minMain());
-    ui.hudRects.push({ id: "settings:fullLine", x: r.x, y: r.y, w, h: f.B, text, size: sz });
+    box({ x: r.x, y: r.y, w, h: f.B }, S().full.bg);
+    lineAt("settings:fullLine", fitLine("✓ " + L().fullGame, own("name"), minMain(), w - 2 * num("sp")), r.x + w / 2, r.y + f.B / 2, S().full.ink, { plain: true });
   } else iconTab(r.x, r.y, w, f.B, { icon: "ui_crown", text: L().fullGame, full: L().fullGame, color: M0.shop, act: off(openFullCard), id: "settings:full" }, "normal");
   iconTab(r.x + w + btnGap(), r.y, w, f.B, { icon: "ui_key", text: L().forGrownUps, full: L().forGrownUps, color: M0.blue, act: off(openGrownUps), id: "settings:grown" }, "normal");
 }
