@@ -27,7 +27,7 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["hello", "input", "leave", "lock", "mismatch", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["foundAck", "hello", "input", "leave", "lock", "mismatch", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
   assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "setStep", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");

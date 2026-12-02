@@ -57,6 +57,12 @@ export const shareOf = v => (validShare(v) ? v : undefined);
 // a count in a gear field: the shop's maximum clamps it (a trusted client may not be honest; SPEC-013 AC 11)
 const count = (v, max) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : undefined);
 
+const maybe = (key, v) => (v === undefined ? {} : { [key]: v });   // a field of the message only when it was sent
+// SPEC-076: a sticker id (an id of CFG.FINDS.list) or undefined
+const findId = v => (typeof v === "string" && CFG.FINDS.list.some(f => f.id === v) ? v : undefined);
+// SPEC-076 AC 7b: the sticker ids a client owns, clamped: known ids only, no repeats, at most as many as there are. Anything that is not an array is no field — that kid takes no part in finds
+const findsOf = v => (Array.isArray(v) ? [...new Set(v.map(findId).filter(id => id !== undefined))].slice(0, CFG.FINDS.list.length) : undefined);
+
 // the input vector: any direction, never longer than 1 (a client that sends (3, 4) moves like (0.6, 0.8))
 export function clampVector(mx, my) {
   const len = Math.hypot(mx, my);
@@ -111,9 +117,11 @@ const NORMALISE = {
     // compat (SPEC-060): the version of the shared online game (core/compat.js); a missing one is 0 and the Room answers updateRequired, a malformed one is a bad message
     const compat = compatOf(m.compat);
     const netdebug = flag(m.netdebug);   // SPEC-062 AC 2: the client wants its input queue reported in its snapshots (the network panel); absent = no
+    const finds = findsOf(m.finds);   // SPEC-076: optional, never refuses the hello (an old client has none)
     if ([clientVersion, platform, entitlement, compat, netdebug].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...maybe("finds", finds), ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
   },
+  foundAck(m) { const id = findId(m.id); return id === undefined ? undefined : { id }; },   // SPEC-076 AC 7d: the client has the sticker of a `found` message in its save
   setLook(m) { const l = look(m.look); return l && { look: l }; },
   setName(m) {
     const adj = whole(m.adj, 0, NAME_PARTS - 1), animal = whole(m.animal, 0, NAME_PARTS - 1);

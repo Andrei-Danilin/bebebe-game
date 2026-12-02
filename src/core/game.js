@@ -35,7 +35,7 @@ const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
  * @typedef {{ type: string, [field: string]: any }} Effect   an effect for the client in g.fx (AC 5; { type: "game", e } carries a GameEvent)
  * @typedef {{ s: number, draws: number }} RngStream   the game's rng state (mulberry32)
  * @typedef {{ world?: string, n?: number, players?: number, slots?: Slot[], mode?: string, stock?: any, practice?: any,
- *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean, finds?: string[] }} GameOptions   newGame / createGame options (AC 1, 2, 10)
+ *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean, finds?: string[], findSlots?: Record<string, string[]> }} GameOptions   newGame / createGame options (AC 1, 2, 10)
  * @typedef {ReturnType<typeof newGame>} Game   one game's whole state (AC 1)
  */
 // SPEC-012 AC 1: the state of one game — plain data (the grids are typed arrays), nothing of the client. opts: world, n (level),
@@ -77,6 +77,7 @@ export function newGame(opts = {}) {
     scratch: null,                                           // SPEC-040 AC 10: the searches' reusable buffers (grid.js), made on first use
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
     find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
+    findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
     trick: null,                                             // SPEC-042: the world's trick — { name, pieces, meta, st, fx, t } (tricks/kit.js), null: none (practice, tutorial)
     // SPEC-029: тренировка (practice.js): её номер (0 — обычный уровень), сценарий и подсказки, свой запас

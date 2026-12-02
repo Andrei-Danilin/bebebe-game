@@ -29,7 +29,7 @@ test("without TEST_HOOKS: _win, _calm, _star, _rewind, _failSettle, _storageFail
     const a = await join(server, codes[1], { hello: { ownerKey: keys[1] } });
     a.c.send({ type: "start" });
     await a.c.recv("roomState");
-    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_failSettle"}', '{"type":"_rewind"}', '{"type":"_storageFail"}', '{"type":"_stall"}']) {
+    for (const m of ['{"type":"_win","hugs":[1],"stars":[0]}', '{"type":"_calm"}', '{"type":"_star","dx":5}', '{"type":"_findHere"}', '{"type":"_failSettle"}', '{"type":"_rewind"}', '{"type":"_storageFail"}', '{"type":"_stall"}']) {
       a.c.send(m);
       assert.equal((await a.c.recv("error")).code, "unknownType", m);
     }

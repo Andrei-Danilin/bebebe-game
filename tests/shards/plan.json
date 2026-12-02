@@ -10,6 +10,7 @@
   ],
   [
    ["back.spec.js"],
+   ["bosses.spec.js"],
    ["entitlement.spec.js"],
    ["houses.spec.js"],
    ["look3d.spec.js"],
@@ -19,8 +20,8 @@
    ["env.spec.js"],
    ["input-safety.spec.js"],
    ["lifecycle.spec.js"],
-   ["modules.spec.js"],
    ["music.spec.js"],
+   ["names.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -91,10 +92,9 @@
    ["wardrobe.spec.js"]
   ],
   [
-   ["assets.spec.js"],
+   ["balance.spec.js"],
    ["btnlayout.spec.js"],
-   ["fixedstep.spec.js"],
-   ["names.spec.js"],
+   ["online-compat.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -153,9 +153,9 @@
    ["tricks.spec.js"]
   ],
   [
+   ["assets.spec.js"],
    ["audio.spec.js"],
    ["finds.spec.js"],
-   ["invariants.spec.js"],
    ["native.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -216,10 +216,10 @@
    ["tip.spec.js"]
   ],
   [
-   ["balance.spec.js"],
-   ["bosses.spec.js"],
    ["csp.spec.js"],
+   ["invariants.spec.js"],
    ["levels.spec.js"],
+   ["modules.spec.js"],
    ["move.spec.js"],
    ["story.spec.js"],
    ["storyfit.spec.js"],
@@ -235,6 +235,7 @@
   ],
   [
    ["economy.spec.js"],
+   ["fixedstep.spec.js"],
    ["gameplay.spec.js"],
    ["quality.spec.js"],
    ["switches.spec.js"],

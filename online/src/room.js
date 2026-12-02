@@ -20,7 +20,7 @@ import { DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } fro
 import { log } from "./log.js";
 import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
 import { INPUT_PREFIX, OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
-import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, gearBack, humanGone, humanJoined, feedInput, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame } from "./sim.js";
+import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, foundEvents, gearBack, humanGone, humanJoined, feedInput, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame, warpToFind } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
@@ -326,11 +326,12 @@ export class Room extends DurableObject {
       slot = L.slots.findIndex(s => s === null);
       if (slot < 0) return this.rejectJoin(ws, "roomFull");
       token = fresh;
-      L.slots[slot] = { name: null, look: null, gear: null, entitlement: msg.entitlement, joined: ++L.seq, joinedAt: Date.now(), tokenHash: freshHash, awayUntil: null };
+      L.slots[slot] = { name: null, look: null, gear: null, entitlement: msg.entitlement, joined: ++L.seq, joinedAt: Date.now(), tokenHash: freshHash, awayUntil: null, finds: null };   // finds (SPEC-076): the sticker ids he owns (mergeFinds below); null — he takes no part (an old client)
       if (keyHash && keyHash === L.ownerKeyHash) { L.owner = slot; L.ownerKeyHash = null; }       // the creator
       else if (L.owner === null && L.ownerKeyHash === null) L.owner = slot;                            // the creator is gone and nobody else owns the room
       log("player_joined", { slot });
     }
+    this.mergeFinds(L.slots[slot], msg.finds);
     L.emptySince = null;
     this.touch();
     delete this.rtts[slot];                                             // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
@@ -339,12 +340,19 @@ export class Room extends DurableObject {
     if (this.game) { this.freshQueue(slot); humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined }); }   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
     await this.save();
     await this.schedule();
-    send(ws, { type: "welcome", token, slot });
+    send(ws, this.welcomeOf(token, slot, msg));
     this.broadcast();
     for (const m of late) send(ws, { ...m, late: true });             // after the roomState: a returning kid knows whether a level is running when his result comes
+    this.resendFind(ws, slot);
     this.reportPlayers();
   }
 
+  // SPEC-076: the welcome; `finds: true` tells a client that takes part (its hello had `finds`) that this Room places stickers — an older Room says nothing
+  welcomeOf(token, slot, msg) { return { type: "welcome", token, slot, ...(msg.finds ? { finds: true } : {}) }; }
+  // a rejoining kid's hello list joins the Room's own (a sticker he took here and has not acknowledged is not in his save yet; the Room's list keeps it); no list: nothing changes
+  mergeFinds(s, finds) { if (finds) s.finds = [...new Set([...(s.finds ?? []), ...finds])]; }
+  // SPEC-076 AC 7d: a sticker he took and never acknowledged (the connection dropped with the message) is sent again
+  resendFind(ws, slot) { const id = this.lobby.slots[slot].pendingFind; if (id) send(ws, { type: "found", id, slot }); }
   // a slot becomes a bot for good (the kid left, or his waiting time ran out): his token is forgotten, ownership moves on
   freeSlot(i) {
     const L = this.lobby;
@@ -411,13 +419,21 @@ export class Room extends DurableObject {
     else if (type === "_stall") this.stopLoop();                                                  // the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
     else if (type === "_calm") calmWorld(g, slot);
     else if (type === "_win") { try { forceWin(g, JSON.parse(message)); } catch { /* a bad hook message */ } }
-    else if (type === "_star") { let ok = false; try { ok = dropStar(g, slot, JSON.parse(message)); } catch { /* a bad hook message */ } if (!ok) send(ws, errorMsg("badStar")); }
+    else if (type === "_star") this.hookStar(ws, g, slot, message);
+    else if (type === "_findHere") this.hookFind(ws, g, slot);
     else if (type === "_rewind") {                                                                // what the lag compensation would use for this kid now
       const l = me.slot === null ? null : g.littles[me.slot];
       send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } });
     } else return false;
     return true;
   }
+  // TEST_HOOKS only: a bonus star beside the kid (badStar when it cannot be placed); SPEC-076: the kid stands on his sticker (badFind when he has none; the pickup is the Room's own step)
+  hookStar(ws, g, slot, message) {
+    let ok = false;
+    try { ok = dropStar(g, slot, JSON.parse(message)); } catch { /* a bad hook message */ }
+    if (!ok) send(ws, errorMsg("badStar"));
+  }
+  hookFind(ws, g, slot) { if (!warpToFind(g, slot)) send(ws, errorMsg("badFind")); }
   async webSocketMessage(ws, message) {
     if (this.closing.has(ws)) return;
     const claimsInput = typeof message === "string" && INPUT_PREFIX.test(message);   // (decided before parsing: a message over its bucket is never parsed)
@@ -450,15 +466,11 @@ export class Room extends DurableObject {
       case "input":
         if (this.game) { this.noteInput(me.slot, msg); this.queues[me.slot]?.push(msg); }   // played back one per game step (feedInputs); a stale seq is dropped by the queue
         return;
-      case "netdebug": ws.serializeAttachment({ ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
+      case "netdebug": ws.serializeAttachment({ ...me, nd: msg.on ? 1 : 0 }); return;
+      case "foundAck": return this.ackFind(mine, msg.id);            // SPEC-076 AC 7d: his save has it: no more resending   // SPEC-062: the network panel was switched on or off while connected
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
-      case "setGear": {
-        const { type, ...gear } = msg, first = !mine.gear;
-        mine.gear = gear;
-        if (this.game && first) humanJoined(this.game, me.slot, mine, { gear: true });   // a kid who came in during the level and had no gear yet: it applies now (never again: his stock is the game's)
-        break;
-      }
+      case "setGear": this.takeGear(me.slot, mine, msg); break;
       // what the owner can play (AC 12). During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
       case "setProgress": if (L.phase === "play") { L.nextMap = msg.worlds; L.nextFor = mine.tokenHash; } else { L.map = msg.worlds; L.mapFor = mine.tokenHash; } break;
       case "leave": return this.drop(ws, "leave");
@@ -587,7 +599,29 @@ export class Room extends DurableObject {
   feedInputs() {
     this.queues.forEach((q, i) => { if (this.game.inputs[slotName(i)]) feedInput(this.game, i, q, this.t.adapt); });
   }
+  // a kid's gear (setGear): kept; one who came in during the level and had none yet has it applied now (never again: his stock is the game's)
+  takeGear(slot, mine, msg) {
+    const { type, ...gear } = msg, first = !mine.gear;
+    mine.gear = gear;
+    if (this.game && first) humanJoined(this.game, slot, mine, { gear: true });
+  }
+  // SPEC-076 AC 7d: the kid says his save has the sticker of a `found` message: it is not sent again
+  ackFind(mine, id) {
+    if (mine.pendingFind !== id) return;
+    delete mine.pendingFind;
+    this.tell(this.save());
+  }
+  // SPEC-076 AC 7c: a kid took the sticker: everybody in the room hears it (the kid writes his save, the friends read "… found a sticker!"); his own list holds it from now on and it stays pending until he
+  // acknowledges (a `found` is sent again at his rejoin)
+  found({ slot, id }) {
+    const s = this.lobby?.slots[slot];
+    if (!s) return;
+    s.finds = [...new Set([...(s.finds ?? []), id])]; s.pendingFind = id;
+    this.shout({ type: "found", id, slot });
+    this.tell(this.save());
+  }
   sendSnapshots(game = this.game) {
+    for (const f of foundEvents(game)) this.found(f);
     const { events, lost } = drainEvents(game), { type, tick, ...rest } = snapshotOf(game, this.tick, events, lost);
     for (const ws of this.ctx.getWebSockets()) {
       const a = att(ws);

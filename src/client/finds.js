@@ -2,6 +2,7 @@
 // sheets 45–47 comes), what a pick-up does (kept in the save at once, the banner, the flight to the corner) and what the tests read (`__bb.finds`). Client module.
 import { CFG } from "../core/config.js";
 import { G } from "../core/active.js";
+import { findShown } from "../core/finds.js";
 import { addFind, progress } from "../core/economy.js";
 import { L, lang } from "../i18n.js";
 import { LOOK } from "./look.js";
@@ -40,5 +41,5 @@ export const foundFlight = () => (ui.found && ui.found.t < LOOK.FINDS_LOOK.flyTi
 /** the probe of the tests: the level's find (null: none), what the device has, the list, the banner */
 export function findsInfo() {
   const f = G.find;
-  return { spot: f && !f.taken ? { ...f.cell } : null, taken: !!f && f.taken, found: { ...progress.finds }, list: CFG.FINDS.list.map(q => q.id), banner: foundBannerOn() ? L().foundIt : null };
+  return { spot: findShown() ? { ...f.cell } : null, taken: !!f && !findShown(), found: { ...progress.finds }, list: CFG.FINDS.list.map(q => q.id), banner: foundBannerOn() ? L().foundIt : null };
 }

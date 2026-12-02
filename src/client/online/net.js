@@ -29,6 +29,7 @@ export const net = {
   ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
+  findsOn: false,     // SPEC-076: this connection's welcome said the Room places stickers (a Room of an older build does not: the level shows none)
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
   awaitLobby: 0   // a result came: the round it ended (rounds count from 1, 0 = none) — until the Room leaves "play" of that round (it says "lobby" right after the result), its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
@@ -39,6 +40,7 @@ export const removedByMe = /** @type {Set<number>} */ (new Set());
 export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
+  found: /** @type {null | ((m: { id: string, slot: number }) => void)} */ (null),   // online/play.js (SPEC-076): a kid took the level's sticker (this one: into the save; a friend: a line)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
   left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063 AC 8b): the room was left (fresh): the lobby's pictures are let go
   roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052, SPEC-063): told with the old and the new roomState once the new one is kept — the owner's step first (lobby.stepFromRoom), who joined or left gets its sound
@@ -189,12 +191,13 @@ export function levelMismatch() {
 function tellRoomState(prev, m) {
   try { if (hooks.roomState) hooks.roomState(prev, m); } catch (e) { /* a sound is not worth the room */ }
 }
+const FORWARD = new Map([["shareChanged", "share"], ["found", "found"]]);   // message type → the hook that gets it (SPEC-063 AC 9 the owner's share, SPEC-076 a kid took the level's sticker)
+function forward(m) { const hook = FORWARD.get(m.type); if (hook && hooks[hook]) hooks[hook](m); }
 function onMessage(m) {
   note("←", m.type);
   switch (m.type) {
-    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
+    case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.findsOn = m.finds === true; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
     case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
-    case "shareChanged": if (hooks.share) hooks.share(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
     case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
@@ -206,7 +209,7 @@ function onMessage(m) {
       else if (FATAL.has(m.code)) fail(m.code);
       else { net.notice = m.code; if (hooks.notice) hooks.notice(m.code); }
       break;
-    default: break;
+    default: forward(m); break;   // (a type of a newer Room is nothing: no hook, no error)
   }
 }
 // (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
@@ -237,7 +240,7 @@ function open(code) {
   sock.onopen = () => {
     if (ws !== sock) return;
     quiet = 0; steady = 0;
-    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), finds: Object.keys(progress.finds), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
   sock.onmessage = e => { quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };
@@ -281,7 +284,7 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
+  Object.assign(net, { findsOn: false, status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
   gen++;
   try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();

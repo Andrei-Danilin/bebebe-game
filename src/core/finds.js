@@ -66,21 +66,26 @@ export function findSpot() {
     return { x: c.x, y: c.y, score: c.score };
   });
 }
-// buildGame's call: the level's find, unless there is none to place (the switch, a practice game, an online room, a sticker the device already owns)
+// the kids of an online game a find is placed for, each with his own copy: the slots whose hello said what they own (game.findSlots: slot name → ids) and who do not own this one → { slot: "open" }
+const openSlots = id => Object.fromEntries(Object.entries(G.findSlots ?? {}).filter(([, owned]) => !owned.includes(id)).map(([slot]) => [slot, "open"]));
+/** is the sticker still there for somebody: a local game has one shared copy (`taken`), an online one a copy per kid (`parts`: slot → "open" | "taken") */
+export const findShown = (f = G.find) => !!f && (f.parts ? Object.values(f.parts).includes("open") : !f.taken);
+// buildGame's call: the level's find, unless there is none to place (the switch, a practice game, a sticker the device owns; online: no kid who takes part and lacks it)
 export function placeFind() {
-  const f = findOf(G.world, G.level);
+  const f = findOf(G.world, G.level), parts = G.net === "local" ? null : openSlots(f?.id);
   G.find = null;
-  if (!CFG.FINDS_ON || !f || G.net !== "local" || G.tutorialGame || G.ownedFinds.includes(f.id)) return;
+  if (!CFG.FINDS_ON || !f || G.tutorialGame || (parts ? !Object.keys(parts).length : G.ownedFinds.includes(f.id))) return;
   const spot = findSpot();
-  if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false };
+  if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, ...(parts ? { parts } : {}) };
 }
 // update's call, each step of a normal level (never the coin rain: its steps do not come here): a player on his feet within reach takes the sticker. The core only says so (the event "found"): the client keeps it in the save
 export function updateFind() {
   const f = G.find;
-  if (!f || f.taken) return;
-  const p = center(f.cell.x, f.cell.y), l = G.littles.find(q => q.kind === "player" && canAct(q) && dist(q, p) < q.r + CFG.FINDS.pick);
+  if (!findShown(f)) return;
+  const p = center(f.cell.x, f.cell.y), mine = q => (f.parts ? f.parts[q.slot] === "open" : true);   // online: his own copy, never a friend's
+  const l = G.littles.find(q => q.kind === "player" && mine(q) && canAct(q) && dist(q, p) < q.r + CFG.FINDS.pick);
   if (!l) return;
-  f.taken = true;
+  if (f.parts) f.parts[l.slot] = "taken"; else f.taken = true;
   logEcon("found", { slot: l.slot, id: f.id });
   emit("burst", { kind: "star", x: p.x, y: p.y, n: 14, color: "#fde047" });
   emit("sfx", { name: "star", slot: l.slot });

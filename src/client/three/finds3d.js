@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { CELL } from "../../core/config.js";
 import { G } from "../../core/active.js";
+import { findShown } from "../../core/finds.js";
 import { art } from "../art.js";
 import { drawSticker } from "../finds.js";
 import { LOOK } from "../look.js";
@@ -45,7 +46,7 @@ export function syncFind(t) {
   if (built && (built.game !== G || !G.find)) drop();
   if (!G.find) return;
   built ??= build();
-  const F = LOOK.FINDS_LOOK, show = !G.find.taken && !inMenus(), d = show ? nearest(G.find.cell) : Infinity;
+  const F = LOOK.FINDS_LOOK, show = findShown() && !inMenus(), d = show ? nearest(G.find.cell) : Infinity;
   built.group.visible = show;
   built.sticker.visible = d <= F.showR;
   built.sparkle.visible = d > F.showR && d <= F.glintR && t % F.glintEvery < F.glintOn;
