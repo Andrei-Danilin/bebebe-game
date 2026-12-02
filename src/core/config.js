@@ -456,6 +456,8 @@ export const worldDifficulty = world => CFG.WORLD_DIFFICULTY[world] ?? 0;
 export const levelsPerWorld = () => CFG.WORLD_TYPES.length;
 // SPEC-076: the sticker (CFG.FINDS.list entry) with this id, or null. Here, not in finds.js: the protocol, the save rules and the client read it without the level code
 export const findById = id => CFG.FINDS.list.find(f => f.id === id) ?? null;
+// SPEC-077: the secret (CFG.SECRETS.list entry) with this id, or null — here for the same reason
+export const secretById = id => CFG.SECRETS.list.find(s => s.id === id) ?? null;
 export const levelPos = n => Math.max(1, Math.min(levelsPerWorld(), Math.floor(n) || 1)) - 1;   // = clamp(…, 1, levelsPerWorld()) − 1 (util's clamp, inline: config imports nothing)
 // SPEC-022: боссы — одна таблица (мир → босс последнего уровня): look — образ (BOSS_LOOKS), extraHp — ключ CFG с прибавкой злости,
 // power — особая сила ("wide" — широкий толчок, null — нет), cloud — ключ CFG.MOOD_LOOK с размером тёмного облачка.

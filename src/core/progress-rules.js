@@ -1,7 +1,7 @@
 // SPEC-011 AC 2b: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
-import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
+import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty } from "./config.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
@@ -24,7 +24,7 @@ function freshWorld() { return { unlocked: 1, stars: {}, won: {} }; }
 export function freshProgress() {
   return { worlds: Object.fromEntries(WORLDS.map(w => [w, freshWorld()])), lastWorld: WORLDS[0],
     coins: 0, inv: { mittens: 0, mega: 0, kisses: 0, rescues: 0 }, equip: ["none", "none"], owned: cleanOwned(null),
-    upgrades: cleanUpgrades(null), seen: cleanSeen(null), finds: {} };
+    upgrades: cleanUpgrades(null), seen: cleanSeen(null), finds: {}, secrets: {} };
 }
 // SPEC-022: показанные заставки из сохранения: только true у известных заставок; нет, испорчено или чужой ключ → не показана
 function cleanSeen(v) {
@@ -93,7 +93,9 @@ const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 // The album date is not kept when it is that far ahead: it only brings the red dot back
 const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
 const tooLate = d => Date.parse(d) > Date.now() + CFG.FINDS.dateSlackDays * 864e5;
-const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!findById(id)).map(([id, d]) => [id, tooLate(d) ? new Date().toISOString() : d])) : {});
+// the dated ids of a save (finds, SPEC-077 secrets): the ones `known` names, with a real date (one too far ahead becomes now)
+const cleanDated = (v, known) => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!known(id)).map(([id, d]) => [id, tooLate(d) ? new Date().toISOString() : d])) : {});
+const cleanFinds = v => cleanDated(v, findById), cleanSecrets = v => cleanDated(v, secretById);
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)
@@ -106,7 +108,7 @@ export function badProgressFields(pv) {
   if (has("inv") && (!plainObj(pv.inv) || INV_KEYS.some(k => Object.hasOwn(pv.inv, k) && !wholeIn(pv.inv[k], CFG.SAVE_MAX_CHARGES)))) bad.push("inv");
   if (has("equip") && !(Array.isArray(pv.equip) && pv.equip.length === 2 && pv.equip.every(q => EQUIP_IDS().includes(q)))) bad.push("equip");
   if (has("owned") && (!plainObj(pv.owned) || ["hats", "jackets", "pants", "big"].some(k => Object.hasOwn(pv.owned, k) && !Array.isArray(pv.owned[k])))) bad.push("owned");
-  for (const k of ["upgrades", "seen", "finds"]) if (has(k) && !plainObj(pv[k])) bad.push(k);   // SPEC-076: + finds
+  for (const k of ["upgrades", "seen", "finds", "secrets"]) if (has(k) && !plainObj(pv[k])) bad.push(k);   // SPEC-076: + finds, SPEC-077: + secrets
   return bad;
 }
 export const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocked" in pv || "stars" in pv);
@@ -117,7 +119,7 @@ export function loadProgress(pv) {
   const { unlocked, stars, worlds, lastWorld, ...rest } = pv;
   const src = worlds && typeof worlds === "object" ? worlds : {};
   const out = { ...p, ...rest, worlds: {}, lastWorld: WORLDS.includes(lastWorld) ? lastWorld : WORLDS[0],
-    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen), finds: cleanFinds(pv.finds) };
+    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen), finds: cleanFinds(pv.finds), secrets: cleanSecrets(pv.secrets) };
   for (const w of WORLDS) out.worlds[w] = cleanWorld(src[w]);
   if (hasFlatProgress(pv)) {
     const old = cleanWorld({ unlocked, stars }), park = out.worlds[WORLDS[0]];

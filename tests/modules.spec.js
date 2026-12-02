@@ -236,7 +236,8 @@ function loadedState() {                       // runs in the page; plain data o
   }
   const savedLoads = stored["bebebe-save"] && plain(b.loadProgress(stored["bebebe-save"].progress));   // SPEC-025: what bebebe-save loads into
   // SPEC-076: progress.finds is a field added after the recording (an empty one for these saves): the recorded state does not have it
-  const noFinds = p => { if (p) delete p.finds; return p; };
+  // SPEC-077: so is progress.secrets
+  const noFinds = p => { if (p) { delete p.finds; delete p.secrets; } return p; };
   return { progress: noFinds(plain(b.progress)), outfits: plain(b.outfits), names: plain(b.names), lang: b.lang, world: b.world, level: b.level, mode: b.mode, stored, savedLoads: noFinds(savedLoads) };
 }
 test("every save fixture loads the same after a real reload", async ({ page }) => {

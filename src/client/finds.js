@@ -34,9 +34,9 @@ export const worldFinds = w => worldStickers(w).filter(f => progress.finds[f.id]
 export const albumPageFull = w => worldFinds(w) === worldStickers(w).length;
 /** the worlds whose page is full (`__bb.finds.full`); SPEC-078 grants its rewards from this, never from an event, and exports it then */
 const fullPages = () => WORLDS.filter(albumPageFull);
-/** a find the album has not shown yet: the newest find is later than seen.albumAt (the red dot on the Character button and the tab) */
+/** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the tab) */
 export function albumDot() {
-  const newest = Math.max(0, ...Object.values(progress.finds).map(d => Date.parse(d))), seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
+  const newest = Math.max(0, ...[...Object.values(progress.finds), ...Object.values(progress.secrets)].map(d => Date.parse(d))), seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
   return newest > seen;
 }
 /** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last, nothing shown big, the new finds seen (saved) */

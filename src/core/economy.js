@@ -30,12 +30,10 @@ export function addCoins(reason, amount, logged = null) {
   logCoins(reason, amount, logged);
   return amount;
 }
-// SPEC-076: a found sticker goes into the saves with the date (text); one the device already has keeps its first date → true when it is new. The client saves after it
-export function addFind(id, at) {
-  if (progress.finds[id]) return false;
-  progress.finds[id] = at;
-  return true;
-}
+// SPEC-076 / SPEC-077: a found sticker, a secret that fired goes into the saves with the date (text); one the device already has keeps its first date → true when it is new. The client saves after it
+const addDated = (map, id, at) => !map[id] && !!(map[id] = at);
+export const addFind = (id, at) => addDated(progress.finds, id, at);
+export const addSecret = (id, at) => addDated(progress.secrets, id, at);
 // покупка: хватает монеток → списать (событие buy:<item> с минусом) и true; не хватает → ничего не меняет, false
 export function spendCoins(item, amount) {
   if (progress.coins < amount) return false;

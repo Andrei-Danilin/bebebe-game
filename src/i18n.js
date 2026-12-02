@@ -31,6 +31,12 @@ export const I18N = {
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
     albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
+    secretNew: "New secret!",
+    secretName: { sleepy: "Sleepy dad", dizzy: "Round and round", grouphug: "Group hug!", doublekiss: "Mwah-mwah!", banana2: "Not again!", closecall: "Just in time!", puddles: "Splash party", goal: "GOAL!", icecream: "Ice cream!", statues: "Statues", surf: "Surf's up", snowdad: "Snow dad" },
+    secretHint: { sleepy: "Let Dad walk alone for a while…", dizzy: "Spin round and round!", grouphug: "Hug Dad together!", doublekiss: "Kiss a red dad", banana2: "Two bananas, one dad", closecall: "Leave Dad's house at the very last second", puddles: "Splash through many puddles", goal: "Kick the ball into the goal", icecream: "Wait by the ice-cream truck", statues: "Be a statue at every bell", surf: "Stay in the water when the waves come", snowdad: "Snowballs for Dad!" },
+    secretLine: { sleepy: "Dad yawned and began to snore.", dizzy: "Everything is spinning!", grouphug: "Dad was hugged by two!", doublekiss: "Dad fell in love after two kisses.", banana2: "Dad slipped again.", closecall: "That was close!", puddles: "Splish-splash-splosh!", goal: "The ball is in the net!", icecream: "Yummy ice cream!", statues: "The best statue!", surf: "Caught a wave!", snowdad: "Dad in a snow cap." },
+    secretWord: { grouphug: "Group hug!", doublekiss: "MWAH-MWAH!", banana2: "Not again?!", closecall: "Phew! Just in time!", puddles: "Splish-splash!", goal: "GOAL!", statues: "Best statue!", surf: "Surf's up!", snowdad: "Brrr!" },
     heardHintTouch: t => `Dad heard you running! ${t}`, tiptoeTap: "Tap 👣 to tiptoe",
     level: "Level", lvShort: "Lv.", onePlayer: "1 player", twoPlayers: "2 players",
     controls1: "Keyboard: Player 1 — W A S D, Player 2 — arrows  •  P — pause  •  M — sound  •  L — language",
@@ -169,6 +175,12 @@ export const I18N = {
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
     albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!", albumRewardSoon: "Premio: pronto",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
+    secretNew: "¡Secreto nuevo!",
+    secretName: { sleepy: "Papá dormilón", dizzy: "¡Vueltas y vueltas!", grouphug: "¡Abrazo grupal!", doublekiss: "¡Muac-muac!", banana2: "¡Otra vez!", closecall: "¡Justo a tiempo!", puddles: "Fiesta de charcos", goal: "¡GOL!", icecream: "¡Helado!", statues: "Estatuas", surf: "¡A surfear!", snowdad: "Papá de nieve" },
+    secretHint: { sleepy: "Dejá a Papá caminar solo un rato…", dizzy: "¡Girá y girá!", grouphug: "¡Abracen a Papá juntos!", doublekiss: "Dale un beso a un papá colorado", banana2: "Dos bananas, un papá", closecall: "Salí de la casa de Papá en el último segundo", puddles: "Chapoteá en muchos charcos", goal: "Pateá la pelota al arco", icecream: "Esperá junto al camión de helados", statues: "Quedate como estatua en cada campana", surf: "Quedate en el agua cuando vengan las olas", snowdad: "¡Bolas de nieve para Papá!" },
+    secretLine: { sleepy: "Papá bostezó y se puso a roncar.", dizzy: "¡Todo da vueltas!", grouphug: "¡A Papá lo abrazaron entre dos!", doublekiss: "Papá se enamoró con dos besos.", banana2: "Papá se resbaló otra vez.", closecall: "¡Por poco te echa!", puddles: "¡Chapa-chapa-chapa!", goal: "¡La pelota en la red!", icecream: "¡Qué rico helado!", statues: "¡La mejor estatua!", surf: "¡Agarró una ola!", snowdad: "Papá con gorro de nieve." },
+    secretWord: { grouphug: "¡Abrazo grupal!", doublekiss: "¡MUAC-MUAC!", banana2: "¿¡Otra vez!?", closecall: "¡Uf! ¡Justo a tiempo!", puddles: "¡Chapa-chapa!", goal: "¡GOL!", statues: "¡Mejor estatua!", surf: "¡A surfear!", snowdad: "¡Brrr!" },
     heardHintTouch: t => `¡Papá te escuchó correr! ${t}`, tiptoeTap: "Tocá 👣 para ir en puntitas",
     level: "Nivel", lvShort: "Niv.", onePlayer: "1 jugador", twoPlayers: "2 jugadores",
     controls1: "Teclado: Jugador 1 — W A S D, Jugador 2 — flechas  •  P — pausa  •  M — sonido  •  L — idioma",
@@ -296,6 +308,12 @@ export const I18N = {
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
     albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!", albumRewardSoon: "Prêmio: em breve",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
+    secretNew: "Segredo novo!",
+    secretName: { sleepy: "Papai sonolento", dizzy: "Roda e roda", grouphug: "Abraço em grupo!", doublekiss: "Muá-muá!", banana2: "De novo!", closecall: "Em cima da hora!", puddles: "Festa de poças", goal: "GOL!", icecream: "Sorvete!", statues: "Estátuas", surf: "Hora do surfe", snowdad: "Papai de neve" },
+    secretHint: { sleepy: "Deixe o Papai passear sozinho um tempo…", dizzy: "Gire, gire, gire!", grouphug: "Abracem o Papai juntos!", doublekiss: "Dê um beijo no Papai vermelho", banana2: "Duas bananas, um papai", closecall: "Saia da casa do Papai no último segundo", puddles: "Pule em muitas poças", goal: "Chute a bola no gol", icecream: "Espere perto do carrinho de sorvete", statues: "Fique parado como estátua a cada sino", surf: "Fique na água quando as ondas vierem", snowdad: "Bolas de neve para o Papai!" },
+    secretLine: { sleepy: "O Papai bocejou e começou a roncar.", dizzy: "Tudo está girando!", grouphug: "O Papai foi abraçado por dois!", doublekiss: "O Papai se apaixonou com dois beijos.", banana2: "O Papai escorregou de novo.", closecall: "Por pouco ele não te põe pra fora!", puddles: "Ploft-ploft-ploft!", goal: "A bola na rede!", icecream: "Sorvete gostoso!", statues: "A melhor estátua!", surf: "Pegou uma onda!", snowdad: "O Papai de gorro de neve." },
+    secretWord: { grouphug: "Abraço em grupo!", doublekiss: "MUÁ-MUÁ!", banana2: "De novo?!", closecall: "Ufa! Em cima da hora!", puddles: "Ploft-ploft!", goal: "GOL!", statues: "Melhor estátua!", surf: "Hora do surfe!", snowdad: "Brrr!" },
     heardHintTouch: t => `O Papai ouviu você correr! ${t}`, tiptoeTap: "Toque 👣 para andar na ponta dos pés",
     level: "Fase", lvShort: "Fase", onePlayer: "1 jogador", twoPlayers: "2 jogadores",
     controls1: "Teclado: Jogador 1 — W A S D, Jogador 2 — setas  •  P — pausa  •  M — som  •  L — idioma",
@@ -422,6 +440,12 @@ export const I18N = {
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
     albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!", albumRewardSoon: "Награда: скоро",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
+    secretNew: "Новый секрет!",
+    secretName: { sleepy: "Сонный папа", dizzy: "Кругом-кругом", grouphug: "Групповые обнимашки!", doublekiss: "Чмок-чмок!", banana2: "Опять?!", closecall: "Еле успел!", puddles: "Плюх-вечеринка", goal: "ГОЛ!", icecream: "Мороженое!", statues: "Замри-статуя", surf: "На волне", snowdad: "Снежный папа" },
+    secretHint: { sleepy: "Пусть папа погуляет один…", dizzy: "Покрутись на месте!", grouphug: "Обнимите папу вместе!", doublekiss: "Поцелуй красного папу", banana2: "Два банана — один папа", closecall: "Выйди из дома папы в последнюю секунду", puddles: "Пробеги по многим лужам", goal: "Забей мяч в ворота", icecream: "Подожди у фургона с мороженым", statues: "Стой статуей на каждом звонке", surf: "Постой в воде, когда идут волны", snowdad: "Снежки для папы!" },
+    secretLine: { sleepy: "Папа зевнул и захрапел.", dizzy: "Голова закружилась!", grouphug: "Папу обняли вдвоём!", doublekiss: "Папа влюбился от двух поцелуев.", banana2: "Папа снова поскользнулся.", closecall: "Чуть не выкинули!", puddles: "Плюх-плюх-плюх!", goal: "Мяч в сетке!", icecream: "Вкусное мороженое!", statues: "Лучшая статуя!", surf: "Поймал волну!", snowdad: "Папа в снежной шапке." },
+    secretWord: { grouphug: "Обнимашки!", doublekiss: "ЧМОК-ЧМОК!", banana2: "Опять?!", closecall: "Фух! Еле успел!", puddles: "Плюх-плюх!", goal: "ГОЛ!", statues: "Лучшая статуя!", surf: "На волне!", snowdad: "Брр!" },
     heardHintTouch: t => `Папа услышал топот! ${t}`, tiptoeTap: "Нажми 👣, чтобы идти на цыпочках",
     level: "Уровень", lvShort: "Ур.", onePlayer: "1 игрок", twoPlayers: "2 игрока",
     controls1: "Клавиатура: Игрок 1 — W A S D, Игрок 2 — стрелки  •  P — пауза  •  M — звук  •  L — язык",

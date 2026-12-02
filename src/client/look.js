@@ -428,6 +428,22 @@ export const LOOK = {
   FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], flyHeight: 20, flyEdge: 12, flyFade: 0.3, cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12", paper: "#fff", outline: "#1f2937", outlineW: 0.04, letter: 0.55, letterDrop: 0.04,
     glow: "#fff7c2", glowLine: "#f59e0b", sparkleTilt: -0.95, sparklePulse: [0.8, 0.2, 9], bobSpeed: 3, tapeFit: 1.4, tapeThick: 0.2, tapeStrip: 0.24, tapeColor: "rgba(226,205,150,.85)" },
+  // SPEC-077: the joke secrets (secrets.js, fx.js jokeFx, ui/secrets-draw.js, three/secrets3d.js). The "New secret!" note: noteTime — seconds on screen (slide in and out in noteSlide), noteH / notePad / noteRadius — its plate (UI px), noteColor / noteEdge / noteInk / nameInk — yellow plate;
+  // jokes: per secret id — at ("big" Dad, "kid" the player, "net" the goal), up (px above the spot the comic word starts), color (of the word), time (seconds a pose or a picture lasts; 0 — only the one-off word), burst [kind, n, colour or colours], sfx (an audio name: none in assets/audio → silent), keep ("cone" | "cap": till the level's end);
+  // pose — Dad's yawn (yawnTime, the head back, the arms stretched), the Zzz cloud and the heart eyes (in cells over his feet: y; gap, size across), wobble of a dizzy head, drip — the boots' drops (every s, n of them), props — the cap, the cone and the board (units of the model)
+  SECRET_LOOK: {
+    noteTime: 2.5, noteSlide: 0.3, noteH: 64, notePad: 12, noteRadius: 18, noteColor: "#fde68a", noteEdge: "#92400e", noteInk: "#92400e", nameInk: "#7c2d12",
+    jokes: {
+      sleepy: { at: "big", up: 90, time: 3, sfx: "snore" }, dizzy: { at: "kid", up: 50, time: 1.5 },
+      grouphug: { at: "big", up: 90, color: "#ff6fa8", burst: ["heart", 16, "#ff4d8d"] }, doublekiss: { at: "big", up: 90, time: 1, color: "#ff6fa8", sfx: "kiss" },
+      banana2: { at: "big", up: 90, color: "#fde047" }, closecall: { at: "kid", up: 50, color: "#86efac" },
+      puddles: { at: "kid", up: 50, time: 3, color: "#4cc9f0", sfx: "splash" }, goal: { at: "net", up: 40, color: "#facc15", burst: ["confetti", 12, ["#f472b6", "#fde047", "#60a5fa", "#4ade80"]], sfx: "cheer" },
+      icecream: { at: "kid", up: 50, keep: "cone" }, statues: { at: "kid", up: 50, color: "#fde047", burst: ["star", 18, "#fde047"], sfx: "star" },
+      surf: { at: "kid", up: 50, time: 3, color: "#38bdf8" }, snowdad: { at: "big", up: 90, color: "#7dd3fc", keep: "cap" }
+    },
+    yawnTime: 1, yawnHead: -0.45, yawnArms: 1.3, cloud: { y: 0.5, size: 0.9, bob: 0.08, speed: 3 }, eyes: { y: 0.84, gap: 0.1, size: 0.2 }, wobble: 0.25, wobbleSpeed: 9, spin: 6, drip: { every: 0.3, n: 4, color: "#4cc9f0" },
+    cap: { r: 0.54, y: 0.05, arc: 0.27, tilt: -0.3, bandR: 0.5, bandY: 0.62, pom: 0.1, color: "#f8fafc", band: "#38bdf8" }, cone: { y: -0.27, z: 0.06, arm: -1.2, cone: "#d9a45b", scoop: "#f9a8d4" }, board: { w: 0.3, l: 0.85, lift: 0.06, color: "#38bdf8", stripe: "#ffffff" }
+  },
   RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8", thick: 0.09, face: 0.047, seg: 24, bounce: [2.2, 0.35], rise: 2.5, tilt: -0.8, ringPulse: [0.35, 0.2, 5], deskY: 96, deskMin: 20, swell: { banner: [0.25, 0.7], count: 0.18 } },
   // надпись уровня на телефоне (SPEC-006 AC 13), CSS px: высота, поля по бокам текста, отступ текста от края, скругление,
   // шаг поиска места; прямоугольник героя на экране: полуширина тела в радиусах героя, полувысота имени в его кеглях,

@@ -19,6 +19,7 @@ import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
 import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
 import { syncFind } from "./finds3d.js";
+import { syncSecrets3D } from "./secrets3d.js";
 import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
@@ -314,6 +315,7 @@ function syncScene(t) {
   const dt = Math.min(0.05, Math.max(0, t - lastSyncT)); lastSyncT = t;
   for (const l of G.littles) syncLittle(l, t);
   syncBig(G.big, t);
+  syncSecrets3D(t);                                      // SPEC-077: the secrets' poses and props, over the ones just set
   syncItems(t);
   syncStars(t);
   syncRain(t);                                           // SPEC-051: the coins of the coin rain

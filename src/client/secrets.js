@@ -1,0 +1,61 @@
+// SPEC-077: the joke secrets on the client — what the core's event "secret" does here: the record in the save at once, the "New secret!" note the first time on this device, and the state of the jokes that last (a pose,
+// a picture, a prop till the level's end: read by three/secrets3d.js and ui/secrets-draw.js). The one-off part — the comic word, the burst, the sound — is fx.js jokeFx. The core only says that it happened. Client module.
+import { G } from "../core/active.js";
+import { CFG } from "../core/config.js";
+import { addSecret, progress } from "../core/economy.js";
+import { L } from "../i18n.js";
+import { LOOK } from "./look.js";
+import { saveProgress } from "./progress.js";
+import { ui } from "./state.js";
+
+const S = LOOK.SECRET_LOOK;
+/** the secret's name in the language of the game, and the art name of its card (SPEC-077 step 4 brings the pictures; until then the note draws `secret_unknown`) */
+export const secretName = id => L().secretName[id];
+export const secretArt = id => "secret_" + id;
+// the jokes of this game: a new game starts them from nothing
+function now() {
+  if (ui.secrets.game !== G) ui.secrets = { game: G, jokes: [], cone: {}, cap: false };
+  return ui.secrets;
+}
+/** where a joke's event happened (game px): Dad, the kid of its slot, or the goal's net */
+export function secretSpot(e) {
+  const at = S.jokes[e.id].at;
+  if (at === "net") return { x: e.x, y: e.y };
+  return at === "big" ? G.big : G.littles.find(l => l.slot === e.slot) ?? G.big;
+}
+/** the core's event "secret": into the save at once, the note when it is new here, then the joke's long part */
+export function foundSecret(e) {
+  if (addSecret(e.id, new Date().toISOString())) { saveProgress(); ui.secretNote = { id: e.id, t: 0 }; }
+  const J = S.jokes[e.id], st = now();
+  if (J.time) st.jokes.push({ id: e.id, slot: e.slot, t: 0, drip: 0 });
+  if (J.keep === "cone") st.cone[e.slot] = true;
+  if (J.keep === "cap") st.cap = true;
+}
+/** ages the note and the jokes (the client's clock: every step of the game) → the places boots drip at now (game px) */
+export function secretTick(dt) {
+  if (ui.secretNote && (ui.secretNote.t += dt) >= S.noteTime) ui.secretNote = null;
+  const st = now(), drips = [];
+  st.jokes = st.jokes.filter(j => (j.t += dt) < S.jokes[j.id].time);
+  for (const j of st.jokes) {
+    if (j.id !== "puddles" || (j.drip -= dt) > 0) continue;
+    j.drip = S.drip.every;
+    drips.push(G.littles.find(l => l.slot === j.slot) ?? G.big);
+  }
+  return drips;
+}
+/** the running joke `id` of the kid of `slot` (Dad's: slot "big"), or null */
+export const jokeOn = (id, slot) => now().jokes.find(j => j.id === id && j.slot === slot) ?? null;
+/** a kid holds the ice-cream cone (his slot) / Dad wears the snow cap — till the level's end */
+export const coneOn = slot => !!now().cone[slot];
+export const capOn = () => now().cap;
+/** the note is up: how far in it is, 0 (hidden) … 1 (in place) */
+export function noteSlide() {
+  const n = ui.secretNote;
+  return n ? Math.min(1, n.t / S.noteSlide, (S.noteTime - n.t) / S.noteSlide) : 0;
+}
+/** the probe of the tests (__bb.secrets): what the device has, the list, the note, the jokes running and the props */
+export function secretsInfo() {
+  const st = now();
+  return { found: { ...progress.secrets }, list: CFG.SECRETS.list.map(s => s.id), note: ui.secretNote ? { id: ui.secretNote.id, name: secretName(ui.secretNote.id), title: L().secretNew } : null,
+    jokes: st.jokes.map(j => ({ id: j.id, slot: j.slot })), cone: Object.keys(st.cone), cap: st.cap };
+}

@@ -20,6 +20,7 @@ import { STORY_ART } from "./art.js";
 import { closeNameInput, nameInput, sticks } from "./devices.js";
 import { entitlement, isOpenNow, worldOpenNow } from "./entitlement.js";
 import { albumPages, foundFind, openAlbum, ownedFindIds } from "./finds.js";
+import { foundSecret } from "./secrets.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
@@ -102,6 +103,7 @@ function payLevel(result) {
 export function applyGameEvent(e) {
   if (e.type === "coins") { addCoins(e.reason, e.amount, e); saveProgress(); }
   else if (e.type === "found") foundFind(e.id);   // SPEC-076: a hidden sticker is in the save at once
+  else if (e.type === "secret") foundSecret(e);   // SPEC-077: a joke secret is in the save at once
   else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
   else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // SPEC-025 AC 14b: paid when the app was hidden — not again (SPEC-051: but the rain's coins collected since are)
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }   // SPEC-047: the stars and coins are counted in sound
