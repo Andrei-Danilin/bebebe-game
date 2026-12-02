@@ -83,7 +83,7 @@ export function placeFind() {
 // sticker, else he has none. Only the part changes: the find and its spot were made at Start (placeFind)
 export function joinFind(slot, owned) {
   const f = G.find;
-  if (!f?.parts) return;
+  if (!f?.parts || f.parts[slot] === "taken") return;   // (a copy taken since the last snapshot is not in his list yet: a quick rejoin never opens it again; a slot given to another kid was freed first, freeFind)
   if (owned && !owned.includes(f.id)) f.parts[slot] = "open"; else delete f.parts[slot];
 }
 /** online, the active game: the kid of the slot is gone for good — his copy goes with him (the next kid in the slot has his own, joinFind) */

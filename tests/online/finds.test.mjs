@@ -138,8 +138,22 @@ test("a freed slot: its copy goes; the kid who takes the slot and owns the stick
   stepGame(g);
   assert.deepEqual(foundEvents(g), [], "standing on the spot he gets nothing");
   g.find.parts.p3 = "taken";
+  findFreed(g, 2);
   findJoined(g, 2, human(2, []));
-  assert.equal(g.find.parts.p3, "open", "a slot that had taken it is a new kid's: open again");
+  assert.equal(g.find.parts.p3, "open", "a slot that had taken it and was freed is a new kid's: open again");
+});
+
+test("a kid who rejoins before the snapshot that tells his pickup keeps his copy taken (his slot's list does not hold the id yet): he cannot take it twice", () => {
+  const g = makeGame(lobby([human(0, [])]), { seed: 5 });
+  warpToFind(g, 0); stepGame(g);
+  assert.deepEqual(g.find.parts, { p1: "taken" });
+  assert.deepEqual(foundEvents(g), [{ slot: 0, id: "park-3" }]);
+  findJoined(g, 0, human(0, []));   // back from away at once: the Room has not run found() yet, his list still lacks it
+  assert.deepEqual(g.find.parts, { p1: "taken" });
+  g.fx.length = 0;
+  warpToFind(g, 0);
+  stepGame(g);
+  assert.deepEqual(foundEvents(g), [], "no second pickup");
 });
 
 // ---------- the Room ----------
