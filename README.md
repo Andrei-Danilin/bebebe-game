@@ -75,7 +75,7 @@ On the very first launch the game asks for the **language** first: four big butt
 never see this screen; the 🌐 icon still changes the language any time.
 
 The **home screen** shows the logo and three big buttons in a column, each with a drawn icon: **Play**, **Story**, **Character**. The small
-🌐, 🎵 and 🔊 icons in the corner switch the language, the music and the sounds (`N` / `M`; also on the grown-ups page; saved). Your stars, worlds, coins and things are on the
+🌐, 🎵 and 🔊 icons in the corner switch the language, the music and the sounds (`N` / `M`; also in **Settings**; saved); the ⚙ icon, the last one, opens **Settings** (below). Your stars, worlds, coins and things are on the
 Character's **Progress** page.
 
 1. **Play** opens the **level map**: one page per world, the six worlds as tabs at the top (🌳 Park, ⚽ Football field,
@@ -163,13 +163,14 @@ No build step. Works on desktop, tablet and phone. **How to play locally:** `npm
 | Tiptoe 👣 — touch | tap the 👣 button next to 💋 (on / off), or push the joystick only a little (inside the dashed inner ring) | the same |
 | Tiptoe 👣 — gamepad | tilt the stick only part of the way | the same on pad 2 |
 
-`P` — pause, `M` — sounds, `N` — music, `L` — language (English / Español (AR) / Português (BR) / Русский). On the very first launch a language screen asks first (English highlighted: arrows / D-pad move, `Enter` / A / a tap picks, `Esc` keeps English).
+`P` — pause, `M` — sounds, `N` — music, `L` — language (English / Español (AR) / Português (BR) / Русский), `G` — Settings (on the home screen). On the very first launch a language screen asks first (English highlighted: arrows / D-pad move, `Enter` / A / a tap picks, `Esc` keeps English).
 
 Menus:
 
 | Screen | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, B — "Leave the game?" | tap the buttons; Android Back — "Leave the game?" |
+| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `G` — Settings, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, Back / Select — Settings, B — "Leave the game?" | tap the buttons and the corner icons; Android Back — "Leave the game?" |
+| Settings, For grown-ups | arrows — move the highlight, `Enter` / `Space` — press, `Esc` — back (a grown-ups card → For grown-ups → Settings → home) | D-pad — move, A — press, B — back | tap; Android Back — the same way back |
 | Level map | `←` / `→` — world (locked worlds are skipped), `↑` / `↓` — pick a stop, `Enter` — its level card, `Esc` — home | D-pad left/right or the shoulder buttons (LB / RB) — world, D-pad up/down — stop, A — card, B — home | tap a tab or a stop; swipe left/right — world |
 | Level card | `Enter` or `1` — one player, `2` — two players, `S` — the world's story chapter, `Esc` — close | A — one player, X — two players, Y — story chapter, B — close | Play (computer: 1 / 2 players), ✕ or a tap outside — close |
 | Story | `←` / `→` — chapter, `V` — watch the chapter's scene again, `Esc` — back | D-pad or shoulders — chapter, X — watch the scene, Y — How to play, B — back | ◀ ▶ or swipe, ▶ on the picture — watch the scene |
@@ -200,10 +201,14 @@ In saves from before the wardrobe, a level with stars counts as already won.
 Older saves (the separate `bebebe-progress`, `-outfits`, `-names`, `-lang` keys) move into `bebebe-save` once, on the
 first start of the new version; nothing is lost and the old keys are left alone.
 
-**For grown-ups.** On **❓ How to play** a "For grown-ups" button opens a page behind a small grown-up question
-(a multiplication written in words, like "seven times four"; a wrong answer gets a new question after a short wait).
+**Settings** (SPEC-075). The ⚙ icon in the corner of the home screen opens a screen for what any player can change, with no grown-up question:
+- **Picture**: Auto (the game tries the picture at the start, once more a second later if it picked Medium, and steps down by itself if it stutters, never up; it never starts at Low), High, Medium or Low (a lower pixel ratio, softer shadows and fewer background plants on the lower ones; the rules and the look of the characters stay). A line under it says which one is in use now. When Auto runs below High, the home screen says so once with a yellow note, and a tap on it opens Settings. The choice stays on this device.
+- **Music**, **Sounds** and **Language**: the same switches as the corner icons.
+- **Full game**: opens the Full game card (buying always asks the grown-up question); **For grown-ups** opens the next page.
+
+**For grown-ups.** In **Settings**, **For grown-ups** opens a screen behind a small grown-up question
+(a multiplication written in words, like "seven times four"; a wrong answer gets a new question after a short wait; asked once on the way in, **Erase** asks again).
 There you can:
-- **Picture quality**: Auto (the game tries the picture once at the start and steps down by itself if it stutters, never up), High, Medium or Low (a lower pixel ratio, softer shadows and fewer background plants on the lower ones; the rules and the look of the characters stay). The choice stays on this device.
 - **Copy my progress code** / **Paste a code** — the whole save (progress, outfits, names, language) as one line of
   text. Use it to move progress to another device or browser, or later into the store app. Pasting asks before it
   replaces anything, and the old progress is kept as a copy.
@@ -216,7 +221,7 @@ There you can:
 - **Network panel** (SPEC-062): a switch that shows a small box of numbers (ping, jitter, frames per second and so on) in the corner of an online level, with a **Copy** button that puts them in one line of plain text (no names, no codes). Off by default, never saved.
 - **Erase all data on this device** — the game starts as on a new device.
 
-"Reset progress" is only on the grown-ups page, behind the grown-up question, and can't happen by accident: the first
+"Reset progress" is only on the grown-ups screen, behind the grown-up question, and can't happen by accident: the first
 tap asks, and a separate "Yes, erase everything" button works only after a moment.
 If the browser can't store anything (private mode, full storage), the game still plays and the menu says once that
 this device isn't keeping progress.
@@ -272,7 +277,7 @@ bots or the Big One):
 | ⏳ Long items | boots, invisibility and shield you pick up last 15 % longer |
 | 🤝 Quick help | you lift a friend 10 % faster (3 → 2.1 s) |
 
-"Reset progress" (on the grown-ups page) starts over — coins, stock, clothes and upgrades.
+"Reset progress" (on the grown-ups screen) starts over — coins, stock, clothes and upgrades.
 
 ## Worlds
 
@@ -410,7 +415,7 @@ The game lives on Cloudflare now. Progress is saved per web address, so the old 
 address (the part after `#`, which never goes to any server) and opens it. A device with no progress of its own takes
 them at once; a device that already has some asks a grown-up which progress to keep ("Keep this one / Use the moved one").
 A game installed on the home screen opens the same page: open the new link and add the game to the home screen again.
-The old address stays up for at least 14 days; the grown-ups page still has the progress code to carry a save by hand.
+The old address stays up for at least 14 days; the grown-ups screen still has the progress code to carry a save by hand.
 
 ## How a release goes out
 
