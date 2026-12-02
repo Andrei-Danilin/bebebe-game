@@ -89,7 +89,7 @@ test("the probe holds the field tree of an all-fields example of EVERY client me
   const P = await import("../../online/src/protocol.js");
   const m = probe.vocabulary.messages;
   assert.deepEqual(Object.keys(m.fields), [...P.CLIENT_TYPES].sort(), "one entry per type");
-  assert.deepEqual(Object.keys(m.fields.hello), ["clientVersion", "compat", "core", "entitlement", "netdebug", "ownerKey", "platform", "protocol", "token"]);
+  assert.deepEqual(Object.keys(m.fields.hello), ["clientVersion", "compat", "core", "entitlement", "finds", "netdebug", "ownerKey", "platform", "protocol", "token"]);
   assert.deepEqual(Object.keys(m.fields.ping), ["rtt", "t"]);
   assert.ok(m.fields.setProgress.worlds.park.reason && m.fields.setGear.upgrades && m.fields.setLook.look.hat, "nested fields are in the tree");
   // a new type in CLIENT_TYPES without an EXAMPLES entry cannot be skipped: the probe throws
