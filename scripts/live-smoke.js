@@ -16,13 +16,23 @@ const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : proc
 const READY_MS = 90_000;
 
 // SPEC-079: Cloudflare's edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off. Our CSP refuses the script (nothing loads, nothing is sent), and Chromium
-// logs that refusal as a console error. That one text is a warning; every other console error fails, and so does a request to the beacon's host that finishes (the script ran: the CSP no longer blocks it).
+// logs that refusal as a console error. That one text is a warning; every other console error fails, and so does a finished request to the beacon's host or to the site's own /cdn-cgi/ (the script ran, or an edge
+// script the game never asks for: the CSP no longer blocks it).
 const BLOCKED_BEACON = /^Loading the script 'https:\/\/static\.cloudflareinsights\.com\/[^']*' violates the following Content Security Policy directive[\s\S]*The action has been blocked\.$/;
-const INSIGHTS_URL = /^https?:\/\/([^/:]+\.)?cloudflareinsights\.com(:\d+)?(\/|$)/;
-/** a console error text that is only the CSP's refusal of Cloudflare's injected beacon */
 const isBlockedBeacon = text => BLOCKED_BEACON.test(text);
-/** a URL on cloudflareinsights.com */
-const isInsightsUrl = url => INSIGHTS_URL.test(url);
+function isBeaconRequest(url, origin) {
+  try {
+    const u = new URL(url), host = u.hostname.replace(/\.$/, "");
+    return host === "cloudflareinsights.com" || host.endsWith(".cloudflareinsights.com") || (u.origin === origin && u.pathname.startsWith("/cdn-cgi/"));
+  } catch { return false; }
+}
+/** installs the console and request listeners of the beacon check: `errors` gets every console error that is not the blocked beacon → { verdict(problems, warnings) adds what the page showed } */
+function watchBeacon(page, origin, errors) {
+  let blocked = false, ran;
+  page.on("console", m => { if (m.type() !== "error") return; if (isBlockedBeacon(m.text())) blocked = true; else errors.push("console: " + m.text()); });
+  page.on("requestfinished", r => { if (isBeaconRequest(r.url(), origin)) ran ??= r.url(); });
+  return { verdict: (problems, warnings) => { if (ran) problems.push(`Cloudflare's analytics beacon or an edge script ran (the CSP did not block it): ${ran}`); else if (blocked) warnings.push("Cloudflare injected its analytics beacon; the CSP blocked it"); } };
+}
 
 // flags the game reads before it boots (tests/helpers.js sets the same): no intro comic, no tutorial, no tip cards, the cheap picture tier
 function bootFlags() { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; }
@@ -79,14 +89,11 @@ async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) 
     if (onlineUrl) await context.addInitScript(u => { window.__bbOnlineUrl = u; }, onlineUrl);
     const page = await context.newPage();
     const errors = [], thrown = [];   // console errors; uncaught exceptions
-    let beaconBlocked = false;        // the console error of the CSP-blocked Cloudflare beacon was seen (a warning, not an error)
-    const beaconRan = [];             // requests to cloudflareinsights.com that finished: the beacon ran
     const calls = [];                 // the page's requests to the online server (POST /rooms…): "POST <url> → <status>" or "POST <url> failed: <why>"
     page.on("response", r => { if (r.request().method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} → ${r.status()}`); });
     page.on("requestfailed", r => { if (r.method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} failed: ${r.failure()?.errorText}`); });
     page.on("pageerror", e => thrown.push(String(e)));
-    page.on("console", m => { if (m.type() !== "error") return; if (isBlockedBeacon(m.text())) beaconBlocked = true; else errors.push("console: " + m.text()); });
-    page.on("requestfinished", r => { if (isInsightsUrl(r.url())) beaconRan.push(r.url()); });
+    const beacon = watchBeacon(page, new URL(url).origin, errors);
     // 1. the menu opens
     await page.goto(url, { waitUntil: "load", timeout: READY_MS });
     await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
@@ -126,14 +133,13 @@ async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) 
     await context.setOffline(false);
     const pageErrors = [...onlineErrors, ...thrown];
     if (pageErrors.length) problems.push(`page errors: ${pageErrors.slice(0, 3).join(" | ")}`);
-    if (beaconRan.length) problems.push(`Cloudflare's analytics beacon ran (the CSP did not block it): ${beaconRan[0]}`);
-    else if (beaconBlocked) warnings.push("Cloudflare injected its analytics beacon; the CSP blocked it");
+    beacon.verdict(problems, warnings);
   } catch (e) { problems.push(`smoke failed: ${e.message}`); }
   finally { await browser.close(); }
   return { problems, lines, warnings };
 }
 
-module.exports = { smokeSite, isBlockedBeacon, isInsightsUrl };
+module.exports = { smokeSite, isBlockedBeacon, isBeaconRequest };
 
 if (require.main === module) {
   (async () => {

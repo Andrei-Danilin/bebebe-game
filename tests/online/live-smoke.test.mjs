@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const { isBlockedBeacon, isInsightsUrl } = createRequire(import.meta.url)("../../scripts/live-smoke.js");
+const { isBlockedBeacon, isBeaconRequest } = createRequire(import.meta.url)("../../scripts/live-smoke.js");
 
 // the text of the release run 46785288228 (the hashes shortened)
 const REAL = "Loading the script 'https://static.cloudflareinsights.com/beacon.min.js/vce70…' violates the following Content Security Policy directive: \"script-src 'self' 'sha256-aaa=' 'sha256-bbb='\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.";
@@ -20,7 +20,8 @@ test("the live smoke ignores only the CSP-blocked Cloudflare beacon", () => {
   assert.equal(isBlockedBeacon("Uncaught TypeError: x is not a function"), false, "any other console error");
 });
 
-test("a request to a cloudflareinsights.com host is the beacon running (a smoke problem when one finishes)", () => {
-  for (const u of ["https://static.cloudflareinsights.com/beacon.min.js/vce70", "https://cloudflareinsights.com/cdn-cgi/rum", "https://static.cloudflareinsights.com:443/x"]) assert.equal(isInsightsUrl(u), true, u);
-  for (const u of ["https://atrapar.bebebegames.com/", "https://cloudflareinsights.com.evil.test/x", "https://notcloudflareinsights.com/x", "https://evil.test/?u=cloudflareinsights.com"]) assert.equal(isInsightsUrl(u), false, u);
+test("a finished request to a cloudflareinsights.com host, or to the site's own /cdn-cgi/, is the beacon (or an edge script) running", () => {
+  const site = "https://atrapar.bebebegames.com";
+  for (const u of ["https://static.cloudflareinsights.com/beacon.min.js/vce70", "https://cloudflareinsights.com/cdn-cgi/rum", "https://static.cloudflareinsights.com:443/x", "https://static.cloudflareinsights.com./beacon.min.js", "https://user:pw@static.cloudflareinsights.com/x", `${site}/cdn-cgi/rum?`, `${site}/cdn-cgi/scripts/x.js`]) assert.equal(isBeaconRequest(u, site), true, u);
+  for (const u of [`${site}/`, `${site}/src/main.js`, "https://cloudflareinsights.com.evil.test/x", "https://notcloudflareinsights.com/x", "https://evil.test/?u=cloudflareinsights.com", "https://cloudflareinsights.com@evil.test/x", "https://other.example/cdn-cgi/rum", "not a url", ""]) assert.equal(isBeaconRequest(u, site), false, u);
 });
