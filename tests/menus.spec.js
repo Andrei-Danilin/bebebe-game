@@ -813,7 +813,7 @@ test("the level card starts the level", async ({ page }) => {
   await page.evaluate(() => window.__bb.tapButton("stop:8"));
   await frames(page);
   let d = await page.evaluate(() => ({ card: window.__bb.levelCard, ids: window.__bb.buttonRects.map(q => q.id), hud: window.__bb.hudRects, lines: window.__bb.I18N.en.typeLines, boss: window.__bb.I18N.en.bossLine }));
-  expect(d.card).toEqual({ world: "park", n: 8, title: "Park · Level 8", type: "River with bridges", line: d.lines.river, stars: 2, preview: { boss: false, locked: false } });
+  expect(d.card).toEqual({ world: "park", n: 8, title: "Park · Level 8", type: "River with bridges", line: d.lines.river, stars: 2, find: null, preview: { boss: false, locked: false } });
   expect(d.hud.find(h => h.id === "card:line").text).toBe(d.lines.river);
   expect([...d.ids].sort(), "desktop: 1 or 2 players, the story, the ? (SPEC-042), close").toEqual(["card:1", "card:2", "card:close", "card:story", "card:tip"]);
   // level 20: the boss line
