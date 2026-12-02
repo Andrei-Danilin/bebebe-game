@@ -20,6 +20,7 @@ import { drawHostMap, hostMapGeom, textRows, worldChip } from "./online-map.js";
 import { beginSlotFrame, drawFace, drawSlot, freeSlotPics, slotGeom, slotName, slotNameMin } from "./online-slots.js";
 import { fillStroke, regButton, rr, tagFit } from "./draw.js";
 import { parentGate } from "./grownups.js";
+import { ringDraw, ringList, ringMove, ringTarget } from "./ring.js";
 import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
@@ -477,31 +478,15 @@ export function drawOnline() {
   else if (v === "removed") drawRemoved();
   else if (v === "playing") drawPlaying();
   else drawLobby();
-  focusRing();
+  ringDraw(st(), own());
 }
-const own = () => ui.buttons.filter(b => typeof b.id === "string" && b.id.startsWith("online:"));
-function focusRing() {
-  if (!st().ring || st().focus === null) return;
-  const list = own(), b = list[Math.max(0, Math.min(list.length - 1, st().focus))];
-  if (!b) return;
-  const w = c(O().focusW);
-  ctx.save(); ctx.lineWidth = w; ctx.strokeStyle = O().focus; rr(b.x - w, b.y - w, b.w + 2 * w, b.h + 2 * w, Math.min(b.w, b.h) * O().focusR); ctx.stroke(); ctx.restore();
-}
+const own = () => ringList("online:");
 
 // ---------- keyboard and gamepad ----------
-// the ring starts on the screen's main button (Create, Join's OK, Start, Back to menu…); the arrows move it through the buttons in reading order
-function moveFocus(d) {
-  const list = own();
-  if (!list.length) return;
-  let at = st().focus;
-  if (at === null) { at = list.findIndex(b => b.main); if (at < 0) at = 0; if (!st().ring) { st().ring = true; st().focus = at; return; } }
-  st().focus = (at + d + list.length) % list.length;
-  st().ring = true;
-}
+// the ring starts on the screen's main button (Create, Join's OK, Start, Back to menu…); the arrows move it through the buttons in reading order (ui/ring.js)
+const moveFocus = d => ringMove(st(), own(), d);
 function pressFocus() {
-  const list = own();
-  if (!list.length) return false;
-  const b = st().ring && st().focus !== null ? list[Math.min(list.length - 1, st().focus)] : list.find(q => q.main);
+  const b = ringTarget(st(), own());
   if (!b) return false;   // (a friend's waiting screen has no main button: Enter without the ring does nothing)
   b.act();
   return true;
