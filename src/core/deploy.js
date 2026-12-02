@@ -3,8 +3,11 @@
 // changes (scripts/release-scope.js watches src/core/). config.js merges these into CFG.ONLINE (ORIGINS, SERVERS, SHARE_BASE, the protocol table) and CFG (MOVE_MAX, FAREWELL_DAYS), so every
 // `CFG.ONLINE.*` / `__bb.CFG` path is unchanged. Core module: imports nothing (a data leaf).
 
-// the site Worker `play` (wrangler.site.toml; the address is held here and nowhere else: scripts/site-url.js reads it) and the old GitHub Pages origin (until the farewell window ends)
-const SHARE_BASE = "https://play.bebebe-atrapar.workers.dev/";
+// SPEC-073: the site Worker `atrapar` on its own domain (wrangler.site.toml; the address is held here and nowhere else: scripts/site-url.js reads it). The old addresses stay origins of the servers
+// until their farewell windows end: the old site `play` on workers.dev (wrangler.farewell.toml serves only the farewell build; old installed apps that have not updated yet still play online;
+// scripts/site-url.js --old gives it to the release train's live check) and the old GitHub Pages origin
+const SHARE_BASE = "https://atrapar.bebebegames.com/";
+export const OLD_SITE_ORIGIN = "https://play.bebebe-atrapar.workers.dev";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
 
 /**
@@ -24,7 +27,7 @@ export const DEPLOY = {
     // SHARE_BASE — the site's address: a room link points to it (also from an app; on localhost: to localhost itself); ORIGINS — what the online server always accepts (the sites and the app origins;
     // `:*` in place of a port = any port); localhost is added per environment by ORIGINS_EXTRA of online/wrangler.toml (dev, staging: yes; production: no)
     SHARE_BASE,
-    ORIGINS: [GITHUB_PAGES_ORIGIN, SHARE_BASE.replace(/[/]+$/, ""), "capacitor://localhost", "https://localhost"],
+    ORIGINS: [GITHUB_PAGES_ORIGIN, OLD_SITE_ORIGIN, SHARE_BASE.replace(/[/]+$/, ""), "capacitor://localhost", "https://localhost"],
     // SERVERS — the online servers (?server=local|staging|prod; the site and the apps use prod): the BASE of each, scheme and host, no path (SPEC-059: the client adds /rooms and /ws itself,
     // through serverUrls below — an address that ended in /ws made the live site call /ws/rooms, a 404)
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev" },

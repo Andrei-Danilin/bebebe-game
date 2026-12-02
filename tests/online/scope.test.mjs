@@ -125,6 +125,18 @@ test("the guard: the site may go live only when the live server runs this commit
   assert.equal((await run("--guard", "--wait-ms", "0")).status, 1, "no answer");
 });
 
+// SPEC-073 review: the core matches but the server code behind it is older (a hand-started run with server=skip): the site must not go live on a domain that production refuses (deploy.js: origins)
+test("the guard: a server whose code is older than this commit's (core files changed since its commit), or that does not say its commit, holds the site back", async () => {
+  answer = { ok: true, core: CORE, protocol: PROTO, sha: shaB };
+  const old = await run("--guard", "--wait-ms", "0");
+  assert.equal(old.status, 1);
+  assert.match(old.stderr, /server file changed since the live server's commit.*src\/core\/x\.js/);
+  answer = { ok: true, core: CORE, protocol: PROTO };
+  assert.match((await run("--guard", "--wait-ms", "0")).stderr, /does not say which commit/);
+  answer = { ok: true, core: CORE, protocol: PROTO, sha: shaC };
+  assert.equal((await run("--guard", "--wait-ms", "0")).status, 0, "the same code: the site may go live");
+});
+
 test("health(): a good answer is read, a bad one is null", async () => {
   const fake = body => async () => ({ ok: true, json: async () => body });
   assert.deepEqual(await health("x", fake({ ok: true, core: "c", protocol: 1, sha: "s" })), { core: "c", protocol: 1, sha: "s" });

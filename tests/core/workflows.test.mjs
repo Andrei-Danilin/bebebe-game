@@ -72,7 +72,7 @@ test("release.yml: every job downstream of `test` or `deploy-site`, directly or 
     grew = false;
     for (const [id, j] of Object.entries(jobs)) if (!down.has(id) && id !== "farewell" && j.needs.some(n => down.has(n))) { down.add(id); grew = true; }
   }
-  assert.deepEqual([...down].filter(id => !["test", "deploy-site"].includes(id)).sort(), ["live-smoke", "production", "staging"].sort(), "the jobs that wait, directly or not, for test or deploy-site");
+  assert.deepEqual([...down].filter(id => !["test", "deploy-site"].includes(id)).sort(), ["deploy-farewell", "live-smoke", "production", "staging"].sort(), "the jobs that wait, directly or not, for test or deploy-site");
   for (const id of down) {
     if (id === "test") continue;
     const j = jobs[id];
@@ -80,6 +80,7 @@ test("release.yml: every job downstream of `test` or `deploy-site`, directly or 
     for (const n of j.needs.filter(n => down.has(n))) assert.ok(j.if.includes(`needs.${n}.result`), `${id}: says what it accepts of ${n} (skipped is not the same as success)`);
   }
   assert.equal(jobs["live-smoke"].if, "${{ !cancelled() && needs.deploy-site.result == 'success' }}", "only a deployed site is smoked");
+  assert.equal(jobs["deploy-farewell"].if, "${{ !cancelled() && needs.live-smoke.result == 'success' }}", "SPEC-073: the old address gets the farewell only after the new site is live and smoked");
   // the block-list form of needs is read too
   assert.deepEqual(jobsOf("\njobs:\n  a:\n    needs:\n      - x\n      - y\n    runs-on: z\n").a.needs, ["x", "y"]);
 });

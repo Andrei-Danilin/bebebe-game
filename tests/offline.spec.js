@@ -14,9 +14,14 @@ const { openGame, openGameHttp, frames, step, setupHug, ROOT } = require("./help
 const { buildSite } = require("../scripts/site");
 
 const LOCAL_HOSTS = ["localhost", "127.0.0.1"];
-// SPEC-013 / SPEC-014: the game's own published origins (the old Pages address, the site Worker `play`; CFG.ONLINE.ORIGINS lists them as origins the online server accepts) and the two online
-// servers of CFG.ONLINE.SERVERS (wss, staging and prod; the game connects to them only in the online lobby, never at load): names in tables, never a request target of the load audit below
-const OWN_ORIGINS = ["https://andrei-danilin.github.io", "https://play.bebebe-atrapar.workers.dev", "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", "wss://bebebe-online.bebebe-atrapar.workers.dev"];
+// SPEC-013 / SPEC-014 / SPEC-073: the game's own published origins (CFG.ONLINE.ORIGINS: the site on its own domain, the old site Worker, the old Pages address, the app origins — the origins the online
+// server accepts) and the online servers of CFG.ONLINE.SERVERS (wss, staging and prod; the game connects to them only in the online lobby, never at load): names in tables, never a request target of
+// the load audit below. Read from src/core/deploy.js (filled before the tests), so a moved address is changed in one place.
+let OWN_ORIGINS = [];
+test.beforeAll(async () => {
+  const { DEPLOY } = await import("../src/core/deploy.js");
+  OWN_ORIGINS = [...DEPLOY.ONLINE.ORIGINS, ...Object.values(DEPLOY.ONLINE.SERVERS)];
+});
 // XML namespace names (three.js creates elements in the XHTML namespace, the SVG icon declares its own): identifiers that are
 // never fetched, not addresses of a host
 const NAMESPACES = /^http:\/\/www\.w3\.org\/(1999\/xhtml|2000\/svg|1999\/xlink)$/;

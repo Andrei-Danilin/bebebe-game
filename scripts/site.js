@@ -1,9 +1,9 @@
-// SPEC-011 AC 10b: the ONE list of the site's files. `npm run site` copies them into _site/ (gitignored) — what the site Worker `play` serves
-// (SPEC-014: .github/workflows/release.yml, wrangler.site.toml) and what tests/site.spec.js serves and plays. Node built-ins only (no npm install).
+// SPEC-011 AC 10b: the ONE list of the site's files. `npm run site` copies them into _site/ (gitignored) — what the site Worker `atrapar` serves
+// (SPEC-014, SPEC-073: .github/workflows/release.yml, wrangler.site.toml) and what tests/site.spec.js serves and plays. Node built-ins only (no npm install).
 //   node scripts/site.js [--out <dir>] [--no-pages] [--stamp <text>] [--farewell]
-// --out: _site/ (default), a missing or empty folder, or an earlier site build outside the repo (it is emptied first);
+// --out: _site/ (default), _farewell/ (SPEC-073: the farewell build the old Worker `play` serves, wrangler.farewell.toml), a missing or empty folder, or an earlier site build outside the repo (it is emptied first);
 // --no-pages: without the v1-2d/ extra; --stamp: writes version.txt with that text (release.yml: the commit sha, which
-// the deploy's live check compares); --farewell: the last build GitHub Pages serves (SPEC-014 AC 13: scripts/farewell.js — the "game has moved" page, a
+// the deploy's live check compares); --farewell: the last build the old addresses serve (GitHub Pages, and since SPEC-073 the old Worker `play`; SPEC-014 AC 13: scripts/farewell.js — the "game has moved" page, a
 // worker that clears the old caches, the manifest and icons; no game module, no _headers).
 // SPEC-014 AC 10: a `_headers` file (Cloudflare's static-assets format; any other host serves it as a plain file) makes the files that name the
 // current version never cached: index.html, the worker, version.txt and the manifest.
@@ -20,6 +20,8 @@ const SITE_LATER = [];
 // published on Pages next to the game, not part of the installed app
 const PAGES_ONLY = ["v1-2d"];
 
+// the two build folders of the repository (both gitignored): written and emptied without further questions
+const OWN_OUTS = ["_site", "_farewell"].map(d => path.join(ROOT, d));
 const STAMP = "version.txt";
 const HEADERS = "_headers";
 // SPEC-014 AC 10: Cache-Control: no-cache (= revalidate every time) on what must always be fresh — the shell and the files that name versions. The modules and
@@ -38,9 +40,9 @@ const headersFile = (meta = "") => {
   return blocks.join("\n");
 };
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
-// where the site may be written (it is emptied first): _site/, a missing or empty folder, or an earlier build outside the repo
+// where the site may be written (it is emptied first): _site/, _farewell/, a missing or empty folder, or an earlier build outside the repo
 function checkOut(out) {
-  if (out === path.join(ROOT, "_site")) return;
+  if (OWN_OUTS.includes(out)) return;
   if (inside(ROOT, out)) throw new Error("site: refusing to write into the repo or a folder above it: " + out);
   const have = fs.existsSync(out) ? fs.readdirSync(out) : [];
   if (!have.length) return;

@@ -65,7 +65,7 @@ const moveLabels = page => page.locator("#moveChoice button").allTextContents();
 test("the farewell build is self-contained: four files and the icons, relative paths, the three texts in four languages, no game module", { tag: "@fast" }, async () => {
   expect(fs.readdirSync(dirs[1]).sort()).toEqual(["icons", "index.html", "manifest.webmanifest", "sw.js", "version.txt"]);
   const html = fs.readFileSync(path.join(dirs[1], "index.html"), "utf8");
-  expect(html, "every placeholder is filled").not.toMatch(/\/\*(TEXTS|SITE|MOVE_MAX)\*\//);
+  expect(html, "every placeholder is filled").not.toMatch(/\/\*(TEXTS|SITE|MOVE_MAX|ROOM)\*\//);
   expect(html, "no game module, no import map, no external file").not.toMatch(/type="module"|importmap|<script[^>]+src=|https?:\/\/(?!localhost)/);
   expect(html, "relative paths only (it works at /bebebe-game/ and anywhere)").not.toMatch(/(?:href|src)="\//);
   expect(html).not.toMatch(/(?<![\w./-])\/bebebe-game\//);
@@ -84,6 +84,56 @@ test("the farewell build is self-contained: four files and the icons, relative p
   expect(() => pageHtml({ ...inputs, siteUrl: "" })).not.toThrow();
   expect(() => buildSite({ out: path.join(dirs[1], "..", "x"), farewell: { ...inputs, siteUrl: "" } })).toThrow(/new site's address/);
   expect(pageHtml({ ...inputs, texts: { en: { siteMoved: "</script><b>" } } })).not.toContain("</script><b>");
+});
+
+// SPEC-073 AC 5: release.yml builds the farewell site in its own folder next to _site (`npm run site -- --farewell --out _farewell --stamp <sha>`) for wrangler.farewell.toml: version.txt is
+// written there, a rebuild empties the earlier build, and the page points to the real new address (CFG.ONLINE.SHARE_BASE), not to a local game. A developer's own _farewell/ is put aside and restored.
+test("the farewell build goes to _farewell with --stamp, rebuilds in the same folder, and points to the new address", { tag: "@fast" }, async () => {
+  const { execFileSync } = require("child_process"), { siteUrl } = require("../scripts/site-url");
+  const run = stamp => execFileSync(process.execPath, ["scripts/site.js", "--farewell", "--out", own, "--stamp", stamp], { cwd: path.join(__dirname, ".."), encoding: "utf8" });
+  const own = path.join(__dirname, "..", "_farewell"), aside = own + ".aside";
+  const had = fs.existsSync(own);
+  if (had) fs.renameSync(own, aside);
+  try {
+    for (const stamp of ["abc123", "def456"]) {   // the second run empties the first build
+      expect(run(stamp)).toMatch(/site \(farewell\):.*version\.txt/);
+      expect(fs.readdirSync(own).sort()).toEqual(["icons", "index.html", "manifest.webmanifest", "sw.js", "version.txt"]);
+      expect(fs.readFileSync(path.join(own, "version.txt"), "utf8")).toBe(`${stamp}\n`);
+    }
+    expect(fs.readFileSync(path.join(own, "index.html"), "utf8")).toContain(JSON.stringify(await siteUrl()));
+  } finally {
+    fs.rmSync(own, { recursive: true, force: true });
+    if (had) fs.renameSync(aside, own);
+  }
+});
+
+// SPEC-073 review: a room link that still points to the old address (an old tab, an app built before the move, a chat) lands in the room on the new one. Only a valid room code (the game's own
+// alphabet and length, upper-cased) is carried over; nothing else of the query passes, and the target is always the fixed new address (no open redirect)
+test("the farewell page carries a valid room code to the new address, with the save; every other query part is dropped", async ({ page }) => {
+  const CODE = "K7QX2";   // one of the game's own codes (CFG.ONLINE.CODE_ALPHABET has no 0, 1, I, L, O)
+  const target = async query => {
+    await page.goto(farewell.base + "index.html" + query);
+    return page.evaluate(() => window.__farewell.target("BB1.abc.00"));
+  };
+  expect(await target(`?room=${CODE}`)).toBe(`${game.base}?room=${CODE}#move=BB1.abc.00`);
+  expect(await target(`?room=${CODE.toLowerCase()}&server=evil&lag=9&x=1`), "lower case is the game's own tolerance; nothing else passes").toBe(`${game.base}?room=${CODE}#move=BB1.abc.00`);
+  for (const bad of ["", "?room=", "?room=K7QX", "?room=K7QX22", "?room=K7QX0", "?room=K7QX2%26x%3D1", "?room=https://evil.example/", "?room=%2F%2Fevil.example", "?server=staging"]) {
+    expect(await target(bad), `${bad || "no query"}: no room, the plain address with the save`).toBe(`${game.base}#move=BB1.abc.00`);
+  }
+  await page.goto(farewell.base + "index.html?room=" + CODE);
+  expect(await page.evaluate(() => window.__farewell.target(null)), "nothing to move: the room alone").toBe(`${game.base}?room=${CODE}`);
+});
+
+test("tapping the farewell page of a room link opens the new address with that room, and the save moves too", async ({ browser }) => {
+  const ctx = await browser.newContext(), page = await ctx.newPage();
+  try {
+    await bootFlags(page);
+    await plantOld(page, { "bebebe-save": await playedSave(browser) });
+    await page.goto(farewell.base + "index.html?room=K7QX2&other=1");
+    const asked = page.waitForRequest(r => r.url().startsWith(`${game.base}?room=K7QX2`) && !r.url().includes("other"), { timeout: 30_000 });
+    await page.locator("#go").click();
+    await asked;
+  } finally { await ctx.close(); }
 });
 
 test("the farewell page shows the saved language (four languages), the browser's when nothing is saved; the reinstall hint only in an installed app", async ({ browser }) => {
@@ -426,6 +476,7 @@ test("the farewell page drops a device's own records and never sends a save over
 test.describe("the farewell worker", () => {
   test.use({ serviceWorkers: "allow" });
   test("an old game's service worker is replaced: its caches are deleted and it unregisters; the open page shows the farewell", async ({ browser }) => {
+    test.slow();                       // two servers, two workers and the old game's full install: its waits add up to more than the default limit
     const listen = (srv, port = 0) => new Promise((resolve, reject) => { srv.once("error", reject); srv.listen(port, () => resolve(srv.address().port)); });
     const old = makeServer({ root: dirs[0] });
     const port = await listen(old);
@@ -435,8 +486,19 @@ test.describe("the farewell worker", () => {
       await bootFlags(page);
       await page.goto(`http://localhost:${port}/index.html`);
       await ready(page);
-      // the old game registered its worker and filled its caches
-      await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active) && (await caches.keys()).length > 0; }, null, { timeout: 60_000 });
+      // the old game's worker is installed, activated and controls the page (no install still running beside the farewell worker's cleanup: a red on the slow CI shard,
+      // run 46760759377), its shell + modules cache holds ./__installed__ (as tests/pwa.spec.js reads it), and its page is idle (below)
+      await page.waitForFunction(async () => {
+        const r = await navigator.serviceWorker.getRegistration();
+        if (!(r && r.active && !r.installing && !r.waiting && r.active.state === "activated" && navigator.serviceWorker.controller)) return false;
+        for (const k of await caches.keys()) if (k.includes("-src-") && await (await caches.open(k)).match("./__installed__")) return true;
+        return false;
+      }, null, { timeout: 60_000 });
+      // idle: the sprites are in, and the caches stop growing (not networkidle: the running game's page is never network-quiet for 500 ms on a slow machine)
+      await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
+      const entries = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
+      let last = -1;
+      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000, 1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
       await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
       const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);
@@ -450,7 +512,8 @@ test.describe("the farewell worker", () => {
       await expect.poll(() => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update().catch(() => {}); return !!(await navigator.serviceWorker.getRegistration()); }).catch(() => "navigating"),
         { timeout: 60_000, message: "the old game's worker was replaced and unregistered" }).toBe(false);
       await expect(page.locator("#title"), "the open page shows the farewell").toHaveText(inputs.texts.en.siteMoved, { timeout: 30_000 });
-      expect(await page.evaluate(async () => await caches.keys()), "the old game's caches (bebebe-…) are gone; another cache of the origin is not touched").toEqual(["other-app-cache"]);
+      // the cleanup runs in the worker, apart from the page's reload: polled
+      await expect.poll(() => page.evaluate(async () => await caches.keys()), { timeout: 30_000, message: "the old game's caches (bebebe-…) are gone; another cache of the origin is not touched" }).toEqual(["other-app-cache"]);
       expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())), "and nothing is registered").toBe(false);
     } finally {
       await ctx.close();

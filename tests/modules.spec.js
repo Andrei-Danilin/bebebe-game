@@ -52,7 +52,7 @@ test("service workers are blocked outside the PWA tests", async ({ page, browser
 const INDEX = path.join(ROOT, "index.html");
 const srcFiles = dir => !fs.existsSync(dir) ? [] : fs.readdirSync(dir, { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? srcFiles(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : []);
-test("three.js comes from the import map only", { tag: "@fast" }, () => {
+test("three.js comes from the import map only", { tag: "@fast" }, async () => {
   const html = fs.readFileSync(INDEX, "utf8"), sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   const maps = [...html.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)];
   expect(maps.length, "one import map").toBe(1);
@@ -64,10 +64,13 @@ test("three.js comes from the import map only", { tag: "@fast" }, () => {
   // every piece of game code without the import map: the shell (no game code since Phase C, AC 1) and src/**
   const code = [["index.html", html.replace(maps[0][0], "").replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, "")], ...srcFiles(path.join(ROOT, "src")).map(f => [path.relative(ROOT, f), fs.readFileSync(f, "utf8")])];
   const bad = [];
+  // SPEC-025: no CDN, no other host (SPEC-013 / SPEC-014 / SPEC-073: except the game's own origins and online servers — their hosts are read from src/core/deploy.js (CFG.ONLINE.ORIGINS, SERVERS), and each
+  // must stand as a whole string: host or host/ followed by the closing quote); localhost stays allowed
+  const { DEPLOY } = await import("../src/core/deploy.js");
+  const own = [...new Set([...DEPLOY.ONLINE.ORIGINS, ...Object.values(DEPLOY.ONLINE.SERVERS)].map(o => new URL(o).hostname).filter(h => h !== "localhost"))].map(h => h.replace(/[.]/g, "\\."));
+  const REMOTE = new RegExp(String.raw`\b(?:https?|wss?):\/\/(?!localhost|127\.0\.0\.1|(?:${own.join("|")})\/?")`);
   for (const [name, text] of code) {
-    // SPEC-025: no CDN, no other host (SPEC-013 / SPEC-014: except the game's own origins — the old Pages origin and the site Worker, whole strings in CFG.ONLINE.ORIGINS /
-    // SHARE_BASE — and the two online servers of CFG.ONLINE.SERVERS, wss)
-    if (/\b(?:https?|wss?):\/\/(?!localhost|127\.0\.0\.1|andrei-danilin\.github\.io"|play\.bebebe-atrapar\.workers\.dev\/?"|bebebe-online(?:-staging)?\.bebebe-atrapar\.workers\.dev")/.test(text)) bad.push(`${name}: names a remote URL`);
+    if (REMOTE.test(text)) bad.push(`${name}: names a remote URL`);
     for (const m of text.matchAll(/\bfrom\s+["']([^"']+)["']/g)) if (/^https?:/.test(m[1]) || /(^|\/)three(\.module)?\.js$/.test(m[1])) bad.push(`${name}: imports ${m[1]}`);
   }
   expect(bad).toEqual([]);
