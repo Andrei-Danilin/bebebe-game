@@ -25,6 +25,7 @@ function sceneArt(sc) {
   const pages = scenePages(sc.id), pg = pages[sc.page] || null, now = pageArt(pg), after = pg && sheetAfter(pg.art);
   let next = after ? [after] : pageArt(pages[sc.page + 1]);   // the card → sheet a → b → c → the last page (the practice games play between)
   if (sc.id === "intro") { const p = tutorialPages("intro")[0]; next = [p.art, p.art2]; }   // How it began → the How to play card and page A
+  if (sc.id === "tutorial_ready") next = worldFindArt(G.world);   // the last page → the map: its title's magnifier (a lazy picture, asked for here so the map does not wait for it, SPEC-076)
   return { sig: `scene:${sc.id}:${sc.page}`, now, next };
 }
 // the picture of the chapter i if it is open
@@ -58,7 +59,7 @@ export function screenArt() {
     return { sig: `levelCard:${G.world}:${cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, cardLevel)], next: [...levelArt(G.world), ...(cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
-  if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world)] };   // the next level's card
+  if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the map's title (the magnifier)
   if (SIMPLE_ART[mode]) return SIMPLE_ART[mode]();
   return { sig: mode, now: [], next: [] };
 }
