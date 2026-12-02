@@ -54,7 +54,7 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
     expect(line(all, "X-Frame-Options")).toBe("DENY");
     expect(headers.match(/X-Frame-Options/g), "once: two blocks would be joined into 'DENY, DENY'").toHaveLength(1);
     for (const d of line(all, "Content-Security-Policy").split("; ")) expect(want.split("; "), "the full policy repeats the base one: the combination of the two is the full policy").toContain(d);
-    expect(blocks.find(b => b[0] === "/sw.js"), "no policy of its own on the worker").toEqual(["/sw.js", "  Cache-Control: no-cache"]);
+    expect(blocks.find(b => b[0] === "/sw.js"), "no policy of its own on the worker").toEqual(["/sw.js", "  Cache-Control: no-cache, no-transform"]);
     // every server of CFG.ONLINE.SERVERS except the local one is in both policies, as wss:// and https://
     for (const [name, s] of Object.entries(deployServersByName())) {
       for (const src of [s, s.replace(/^ws/, "http")]) {

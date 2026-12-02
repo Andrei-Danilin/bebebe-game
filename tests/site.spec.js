@@ -89,14 +89,14 @@ const parseToml = text => {
 const TEXT_FILES = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg", ".txt", ".md"];
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-test("AC 10: _headers gives the files that name the version Cache-Control: no-cache; the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, async () => {
+test("AC 10: _headers gives the files that name the version Cache-Control: no-cache, no-transform (SPEC-079: the shell is served with no-transform); the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, async () => {
   const headers = fs.readFileSync(path.join(out, "_headers"), "utf8");
   // SPEC-053 AC 8: the shell document also carries the Content Security Policy (its meta policy without the local sources, plus frame-ancestors: tests/csp.spec.js); a /* block covers every path; the others only Cache-Control
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"))[1];
   const header = headerPolicy(meta);
   for (const p of ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"]) {
     const csp = p === "/" || p === "/index.html" ? `\n  Content-Security-Policy: ${header}` : "";
-    expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: no-cache${csp}` || block === `${p}\n  Cache-Control: no-cache${csp}\n`), p).toBe(true);
+    expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: no-cache, no-transform${csp}` || block === `${p}\n  Cache-Control: no-cache, no-transform${csp}\n`), p).toBe(true);
   }
   expect(headers.split("\n\n").some(block => block.trim() === "/*\n  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'\n  X-Frame-Options: DENY"), "the all-paths block (v1-2d/ too)").toBe(true);
   expect(headers.match(/Cache-Control/g), "only those five").toHaveLength(5);

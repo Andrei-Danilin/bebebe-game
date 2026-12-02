@@ -27,6 +27,8 @@ const HEADERS = "_headers";
 // SPEC-014 AC 10: Cache-Control: no-cache (= revalidate every time) on what must always be fresh — the shell and the files that name versions. The modules and
 // sprites are cached by their own ?v= hashes, so they are not listed.
 const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"];
+// SPEC-079: no-transform is Cloudflare's documented way to keep its proxy from rewriting a response (it injects the Web Analytics beacon into the HTML of a Workers custom domain although the setting is off)
+const CACHE_CONTROL = "no-cache, no-transform";
 // SPEC-053 AC 8: the shell document ("/" and "/index.html") also carries the Content Security Policy — the same text as its meta tag (scripts/csp.js; written by npm run precache, read back from index.html, never retyped here)
 // The header policy is the meta policy WITHOUT localhost (the live site must never reach a local server) plus frame-ancestors (scripts/csp.js headerPolicy). Cloudflare combines the headers of every block a path
 // matches (a header name in two blocks becomes one comma-joined value; the browser enforces each policy of it), so "/" and "/index.html" carry the full policy and the `/*` block (all paths: /v1-2d/, the worker, the
@@ -35,7 +37,7 @@ const CSP_PATHS = ["/", "/index.html"];
 const ALL = "/*";
 const headersFile = (meta = "") => {
   const csp = meta ? require("./csp").headerPolicy(meta) : "";
-  const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: no-cache\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
+  const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: ${CACHE_CONTROL}\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
   if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
   return blocks.join("\n");
 };
