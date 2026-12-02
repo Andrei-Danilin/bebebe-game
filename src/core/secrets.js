@@ -37,7 +37,8 @@ export function updateSecrets(dt) {
 }
 
 // ---------- what the events say ----------
-// a hug: a second kid's within groupGap s of Dad being huggable again (the rules keep him unhuggable HUG_STUN + 0.3 s: G.big.hugCd, read after the hug, says when)
+// a hug: a second kid's within groupGap s of Dad being huggable again. The spec says "within 1.5 s of the hug", but the rules keep him unhuggable HUG_STUN + 0.3 s after each (2.8 s), so two hugs 1.5 s apart cannot happen:
+// groupGap is read as the slack after that (decision of the run, SPEC-077; G.big.hugCd, read right after the hug, says when he is huggable again)
 function onHug(S, e) {
   const last = S.lastHug;
   if (last && last.who !== e.who && e.t <= last.readyAt + CFG.SECRETS.grouphug.groupGap) fire("grouphug", G.littles[e.who].slot);
