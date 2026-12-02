@@ -14,6 +14,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 ### Fixed
 
+- The release waits for the new server everywhere and is not stopped by Cloudflare's injected analytics script (which the site blocks) (SPEC-079).
 - Buttons fit their text and stay inside their cards on every screen; the online heroes are centred (SPEC-064).
 - Online rooms close levels nobody is playing, and the game says "online is resting" when the server is busy (SPEC-072).
 - Online: a lost gamepad, an error card, a missed round or a dropped phone can no longer leave a kid stuck, and a short drop at the start keeps his kisses (SPEC-068).

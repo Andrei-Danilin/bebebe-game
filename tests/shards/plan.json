@@ -2,18 +2,18 @@
  "shards": 10,
  "entries": [
   [
-   ["btnlayout.spec.js"],
    ["fixedstep.spec.js"],
    ["houses.spec.js"],
    ["levels.spec.js"],
    ["look3d.spec.js"],
-   ["modules.spec.js"]
+   ["modules.spec.js"],
+   ["native-phone.spec.js"]
   ],
   [
+   ["audio-offline.spec.js"],
    ["audio.spec.js"],
-   ["errors.spec.js"],
    ["gameplay.spec.js"],
-   ["offline.spec.js"],
+   ["input-surfaces.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -71,6 +71,7 @@
   ],
   [
    ["grownups.spec.js"],
+   ["music-resilience.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -137,12 +138,10 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["rain.spec.js"],
-   ["sw-hardening.spec.js"],
+   ["tooling.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["input-surfaces.spec.js"],
    ["layout-audit.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -187,14 +186,15 @@
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
    ["saves.spec.js"],
+   ["sw-hardening.spec.js"],
    ["switches.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["move.spec.js"],
+   ["errors.spec.js"],
    ["music.spec.js"],
+   ["offline.spec.js"],
    ["perf.spec.js"],
-   ["tooling.spec.js"]
+   ["rain.spec.js"]
   ],
   [
    ["art.spec.js"],
@@ -208,23 +208,22 @@
    ["entitlement.spec.js"],
    ["env.spec.js"],
    ["lifecycle.spec.js"],
-   ["music-resilience.spec.js"],
+   ["move.spec.js"],
    ["pwa.spec.js"],
    ["story.spec.js"]
   ],
   [
    ["back.spec.js"],
-   ["bosses.spec.js"],
+   ["btnlayout.spec.js"],
    ["i18n.spec.js"],
+   ["invariants.spec.js"],
    ["names.spec.js"],
    ["smoke.spec.js"],
-   ["tip.spec.js"],
-   ["wardrobe.spec.js"],
-   ["worlditems.spec.js"]
+   ["tip.spec.js"]
   ],
   [
+   ["bosses.spec.js"],
    ["csp.spec.js"],
-   ["invariants.spec.js"],
    ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
    ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
    ["menus.spec.js","home is minimal: the logo, language and sound, Play · Story · Character"],
@@ -244,7 +243,8 @@
    ["online-feel.spec.js"],
    ["storyfit.spec.js"],
    ["tricks.spec.js"],
-   ["tutorial.spec.js"]
+   ["tutorial.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["economy.spec.js"],
@@ -267,10 +267,10 @@
    ["menus.spec.js","the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the place's colour)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (667×375)"],
    ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (desktop)"],
-   ["native-phone.spec.js"],
    ["noflash.spec.js"],
    ["quality.spec.js"],
-   ["site.spec.js"]
+   ["site.spec.js"],
+   ["worlditems.spec.js"]
   ]
  ]
 }
