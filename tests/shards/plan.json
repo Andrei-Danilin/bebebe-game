@@ -11,11 +11,11 @@
   ],
   [
    ["album.spec.js"],
-   ["assets.spec.js"],
    ["back.spec.js"],
    ["houses.spec.js"],
+   ["invariants.spec.js"],
    ["look3d.spec.js"],
-   ["native-phone.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
    ["finds-slots.spec.js"],
@@ -211,7 +211,7 @@
   ],
   [
    ["errors.spec.js"],
-   ["invariants.spec.js"],
+   ["fixedstep.spec.js"],
    ["music-resilience.spec.js"],
    ["phone.spec.js"],
    ["sw-hardening.spec.js"],
@@ -222,16 +222,16 @@
    ["levels.spec.js"],
    ["modules.spec.js"],
    ["move.spec.js"],
+   ["settings.spec.js"],
    ["story.spec.js"],
-   ["storyfit.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["assets.spec.js"],
    ["grownups.spec.js"],
    ["i18n.spec.js"],
+   ["native-phone.spec.js"],
    ["noflash.spec.js"],
-   ["settings.spec.js"],
    ["site.spec.js"],
    ["smoke.spec.js"]
   ],
