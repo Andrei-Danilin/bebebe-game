@@ -70,25 +70,21 @@ export function findSpot() {
 const openSlots = id => Object.fromEntries(Object.entries(G.findSlots ?? {}).filter(([, owned]) => !owned.includes(id)).map(([slot]) => [slot, "open"]));
 /** is the sticker still there for somebody: a local game has one shared copy (`taken`), an online one a copy per kid (`parts`: slot → "open" | "taken") */
 export const findShown = (f = G.find) => !!f && (f.parts ? Object.values(f.parts).includes("open") : !f.taken);
-// buildGame's call: the level's find, unless there is none to place (the switch, a practice game, a sticker the device owns; online: no kid who takes part and lacks it)
+// buildGame's call: the level's find, unless there is none to place (the switch, a practice game, a sticker the device owns; an online game of a side that does not place stickers: no `findSlots`).
+// An online game always has the find of its level, at the spot of the level as it is built — whoever takes part, even nobody (`parts` {}): the spot never depends on when it is computed, so a kid who comes later only adds his part
 export function placeFind() {
-  const f = findOf(G.world, G.level), parts = G.net === "local" ? null : openSlots(f?.id);
+  const f = findOf(G.world, G.level), online = G.net !== "local", parts = online ? openSlots(f?.id) : null;
   G.find = null;
-  if (!CFG.FINDS_ON || !f || G.tutorialGame || (parts ? !Object.keys(parts).length : G.ownedFinds.includes(f.id))) return;
+  if (!CFG.FINDS_ON || !f || G.tutorialGame || (online ? !G.findSlots : G.ownedFinds.includes(f.id))) return;
   const spot = findSpot();
   if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, ...(parts ? { parts } : {}) };
 }
 // online, the active game: a kid takes a slot during the level (a friend who joins, a kid back from away, one in a freed slot). His copy is open exactly when his own list (`owned`, null: no part) lacks the
-// sticker, else he has none. Nobody took part at Start: the level's find is made now (findSpot is the one stream; placeFind would reset the copies the others took)
+// sticker, else he has none. Only the part changes: the find and its spot were made at Start (placeFind)
 export function joinFind(slot, owned) {
-  const f = findOf(G.world, G.level), open = !!owned && !!f && !owned.includes(f.id);
-  if (!CFG.FINDS_ON || !f || G.tutorialGame || (!G.find && !open)) return;
-  if (!G.find) {
-    const spot = findSpot();
-    if (!spot) return;
-    G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, parts: {} };
-  }
-  if (open) G.find.parts[slot] = "open"; else delete G.find.parts[slot];
+  const f = G.find;
+  if (!f?.parts) return;
+  if (owned && !owned.includes(f.id)) f.parts[slot] = "open"; else delete f.parts[slot];
 }
 /** online, the active game: the kid of the slot is gone for good — his copy goes with him (the next kid in the slot has his own, joinFind) */
 export function freeFind(slot) { if (G.find?.parts) delete G.find.parts[slot]; }

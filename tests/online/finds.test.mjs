@@ -3,7 +3,7 @@
 // `finds`) plays as before, with nothing placed for him and nothing sent. The pure parts (the hello clamp, the spot, the copies) run without a server; the rest under `wrangler dev --local`.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { CFG, createGame, findOf } from "../../src/core/index.js";
+import { CFG, createGame, findOf, findShown } from "../../src/core/index.js";
 import { parseClientMessage } from "../../online/src/protocol.js";
 import { findFreed, findJoined, foundEvents, humanJoined, makeGame, stepGame, warpToFind } from "../../online/src/sim.js";
 import { HELLO, INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
@@ -57,9 +57,12 @@ test("two kids each have their own copy: one takes his, the other's stays; a kid
   assert.deepEqual(foundEvents(g), [], "once each");
 });
 
-test("nobody takes part: no find at all; a kid who is away at Start is not in; bots never take it", () => {
-  assert.equal(makeGame(lobby([human(0, null), human(1, null)]), { seed: 5 }).find, null);
-  assert.equal(makeGame(lobby([human(0, ["park-3"])]), { seed: 5 }).find, null, "everybody owns it");
+test("nobody takes part: the find is there with no copies; a kid who is away at Start is not in; bots never take it", () => {
+  for (const l of [lobby([human(0, null), human(1, null)]), lobby([human(0, ["park-3"])])]) {
+    const g = makeGame(l, { seed: 5 });
+    assert.deepEqual(g.find.parts, {}, "no kid lacks it: no copy");
+    assert.equal(findShown(g.find), false);
+  }
   const away = makeGame(lobby([human(0, []), { ...human(1, []), awayUntil: Date.now() + 9999 }]), { seed: 5 });
   assert.deepEqual(away.find.parts, { p1: "open" });
   const g = makeGame(lobby([human(0, [])]), { seed: 5 });
@@ -93,9 +96,9 @@ test("a kid who was away at Start comes back and gets his copy", () => {
   assert.deepEqual(g.find.parts, { p1: "open", p2: "open" });
 });
 
-test("nobody took part at Start: the first kid who joins and lacks it makes the find, on the client's spot, without wiping anything", () => {
+test("nobody took part at Start: the first kid who joins and lacks it adds his copy to the find made at Start, on the client's spot, without wiping anything", () => {
   const g = makeGame(lobby([human(0, null)]), { seed: 5 });
-  assert.equal(g.find, null);
+  assert.deepEqual(g.find.parts, {});
   findJoined(g, 1, human(1, ["field-6"]));
   assert.equal(g.find.parts.p2, "open");
   const client = createGame({ world: "park", n: 3, mode: "online-a", seed: 1, findSlots: { p2: [] }, fx: false });
@@ -104,9 +107,22 @@ test("nobody took part at Start: the first kid who joins and lacks it makes the 
   assert.deepEqual(g.find.parts, { p2: "open", p3: "open" });
   const none = makeGame(lobby([human(0, null)]), { seed: 5 });
   findJoined(none, 1, human(1, ["park-3"]));
-  assert.equal(none.find, null, "a kid who owns it: still no find");
+  assert.deepEqual(none.find.parts, {}, "a kid who owns it: no copy");
   findJoined(none, 2, human(2, null));
-  assert.equal(none.find, null, "an old client: none");
+  assert.deepEqual(none.find.parts, {}, "an old client: none");
+});
+
+test("the spot never depends on when it is made: a kid joins late, after the level's tricks have moved, and his spot is the one every client made at the start (all 36 levels)", () => {
+  for (const f of CFG.FINDS.list) {
+    const g = makeGame(lobby([human(0, null)], f.world, f.level), { seed: 5 }), start = { ...g.find.cell };
+    for (let i = 0; i < 900; i++) stepGame(g);
+    humanJoined(g, 1, human(1, []));
+    findJoined(g, 1, human(1, []));
+    const client = createGame({ world: f.world, n: f.level, mode: "online-a", seed: 1, findSlots: { p2: [] }, fx: false });
+    assert.deepEqual(g.find.cell, start, `${f.id}: not moved`);
+    assert.deepEqual(g.find.cell, client.find.cell, `${f.id}: the client's start spot`);
+    assert.deepEqual(g.find.parts, { p2: "open" }, f.id);
+  }
 });
 
 test("a freed slot: its copy goes; the kid who takes the slot and owns the sticker has none and takes nothing; one who lacks it gets his own", () => {
