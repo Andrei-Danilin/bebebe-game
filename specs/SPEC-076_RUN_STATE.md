@@ -14,10 +14,13 @@
 7. Docs + CHANGELOG at close (doc-keeper).
 
 ## Done
-- (none yet)
+- Steps 1–2 97b3896 + 2c7aa5a: CFG.FINDS (36, levels 3/6/9/12/15/18), core finds.js (own rng; map-unchanged fixture recorded on master code), pickup → logEcon("found") → client save at once, 3D sticker (fallback letter disc) + sparkle, "Found it!" on the heard-plate. LOOK.FINDS_LOOK (the CFG proxy reads LOOK first). Online games: no finds yet (G.net !== "local").
+- Step 3 dfdb67f: progress.finds + seen.albumAt, cleanFinds, badProgressFields, mergeStale union (earliest date), copy comparison owned + finds, SAVE_VERSION 2 (the code is the save: old build refuses a v2 code "update the game", plays a v2 save and writes it back), reset / undo / erase.
+- 5391fe3: COMPAT.probe re-pinned without a bump (econ vocabulary gained "found"; additive) — the permission system blocked the edit twice; Andrei approved it 2026-12-02.
+- Net src +293 after step 3.
 
 ## Last CI run
 - (none yet)
 
 ## Next
-- Step 1 + 2 brief (core finds, pickup, client draw, save write).
+- Push steps 1–3, then step 4 (online room). Compat plan for step 4: no PROTOCOL bump (a bump = a COMPAT bump = old clients locked out, against AC 7e's goal); the hello's finds list and the found event are optional additive fields; only slots whose hello carries finds get a find; re-pin the probe without a bump.
