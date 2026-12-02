@@ -16,7 +16,7 @@ import { mode, ui } from "../state.js";
 import { camHero, toScreen } from "../three/camera.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
-import { btnNeed, fitButton } from "./btnlayout.js";
+import { btnWide, fitButton } from "./btnlayout.js";
 import { circle, drawKiss, drawKit, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
 import { drawArtFit, emojiAt, fillT } from "./artdraw.js";
 import { fitText, fmtTime, fz, label, labelFit, noteRows, noteText } from "./text.js";
@@ -98,7 +98,7 @@ export function drawHUD(t) {
   iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16).id = "hud:pause";
   if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — маленькая «Пропустить» справа от кнопок (обучение целиком; то же есть в паузе)
-  if (G.tutorialGame && mode === "play") { const skip = "⏭ " + L().sceneSkip; fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, btnNeed(skip, 16), 34, skip, LOOK.MENU_LOOK.back, tutorialSkip, 16).id = "tutorial:skip"; }
+  if (G.tutorialGame && mode === "play") { const skip = "⏭ " + L().sceneSkip; fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, btnWide(34, skip, "small", 34), 34, skip, LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip"; }
 
   drawSticks();
   if (isTouch && G.stats.time < 5) {

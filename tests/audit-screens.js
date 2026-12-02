@@ -1,0 +1,94 @@
+// SPEC-064 AC 7 / SPEC-074 AC 11: THE one list of screens the layout audit (layout-audit.spec.js) checks and `npm run shots` (scripts/shots.js) draws. A NEW SCREEN IS ONE LINE HERE: in SCREENS of screensOf (the
+// canvas screens) or in onlineStates / onlineRun (the online room), CLAUDE.md. Test-side module, never part of the site.
+const { mockServer, setUrl, MOCK, human, BOT, waitView, drawnOnline, tap } = require("./online-mock");
+const { openGame, frames } = require("./helpers");
+
+/**
+ * Runs IN THE PAGE (so: no closure, nothing from this file; installScreens sends its source): the canvas screens → [name, how to get there, { mode: the mode the screen must be in, id: a button it must have,
+ * cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
+ * @param {any} b window.__bb
+ */
+function screensOf(b) {
+  const won = () => Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, true]));
+  const openAll = () => { b.setProgress(null); for (const w of b.MAIN_WORLDS) Object.assign(b.progress.worlds[w], { unlocked: 20, won: won() }); };
+  const fresh = () => { b.setProgress(null); };
+  const win = (world, n, lose) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); if (lose) { b.giveReward(false); b.mode = "lose"; } else { b.big.hp = 0; b.giveReward(true); b.mode = "win"; } };
+  const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
+  // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
+  const SCREENS = [
+    ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
+    ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
+    ["map park", () => { fresh(); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
+    ["map park (all open)", () => { openAll(); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
+    ["map school (closed)", () => { fresh(); b.resetMenus(); b.world = "school"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
+    ["level card open", card("park", 1, false), { mode: "levelCard", id: "card:close" }],
+    ["level card boss", card("park", 20, true), { mode: "levelCard", id: "card:close" }],
+    ["level card locked", card("school", 8, false), { mode: "levelCard", id: "card:close" }],
+    ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
+    ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
+    ["win", win("park", 3, false), { mode: "win", id: "nextLevel" }],
+    ["win (world done)", win("park", 20, false), { mode: "win", id: "toMap" }],
+    ["win (boss, school)", win("school", 20, false), { mode: "win", id: "toMap" }],
+    ["win (a friend started the next level)", () => { win("park", 3, false)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
+    ["lose", win("park", 3, true), { mode: "lose", id: "retryLevel" }],
+    ["shop progress", () => { openAll(); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "closeShop" }],
+    ["shop items", () => { openAll(); b.resetMenus(); b.openShop("home", "items"); }, { mode: "shop", id: "closeShop" }],
+    ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
+    ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
+    ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
+    ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
+    ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
+    ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
+    ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])
+  ];
+  return SCREENS;
+}
+// puts the list into the page as window.__auditScreens(b) (the page may need `bypassCSP`: Playwright's config has it; scripts/shots.js sets it)
+const installScreens = page => page.evaluate(src => { window.__auditScreens = new Function("return " + src)(); }, screensOf.toString());
+
+const friends = [human(1, 1, { hair: 1, hat: 1, jacket: 1, pants: 1 }), human(2, 2, { hair: 2, hat: 2, jacket: 2, pants: 2 }), human(3, 3, { hair: 3, hat: 3, jacket: 3, pants: 3 })];
+const longNames = (page, lang) => page.evaluate(l => { const I = window.__bb.I18N[l], all = []; for (let a = 0; a < 16; a++) for (let b = 0; b < 16; b++) all.push([I.onlineName(a, b).length, a, b]); return all.sort((x, y) => y[0] - x[0]).slice(0, 5).map(([, a, b]) => [a, b]); }, lang);
+// the states in order: [name, how to get there from the one before, a button it has]. A guest has his own run (the room is somebody else's), and the screens with no room (connecting, an update is needed) theirs
+const onlineStates = (page, mock) => [
+  ["online entry", async () => { await tap(page, "home:online"); await waitView(page, "entry"); }, "online:create"],
+  ["online joining", async () => { await tap(page, "online:join"); await waitView(page, "joining"); }, "online:go"],
+  ["online error", async () => { await page.evaluate(() => window.__bb.joinOnline("AB1")); await waitView(page, "error"); }, "online:back"],
+  ["online step 1 (alone)", async () => { await tap(page, "online:back"); await tap(page, "home:online"); await tap(page, "online:create"); await waitView(page, "lobby"); }, "online:invite"],
+  ["online step 1 (friends)", async () => { mock.set({ slots: [human(0, 0), ...friends.slice(0, 2), BOT, BOT] }); await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:faces")); }, "online:start"],
+  ["online step 2 (owner)", async () => { await tap(page, "online:faces"); await page.waitForFunction(() => window.__bb.online.step === "waiting"); await page.waitForFunction(() => window.__bb.slotPictures.length > 0); }, "online:start"],
+  ["online step 2 (owner, locked)", async () => { mock.set({ locked: true }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:slot:0")); await frames(page); }, "online:lock"]
+];
+// a run through the online screens of one language: kind "owner" (the states above), "guest" (his waiting screen) or "other" (a room that never answers: connecting; a server that needs a newer game: the error with
+// Update now). `audit(page, name, id)` is called with the page on each screen once it is drawn (the layout audit resizes and measures, scripts/shots.js takes pictures); `view`: { ctxOpts: the browser context, query: "?phone=1" or "", base: the site's address (default: the tests') }
+async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
+  const context = await browser.newContext(ctxOpts), page = await context.newPage();
+  let hello = "silent";
+  try {
+    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
+    await setUrl(page, MOCK);
+    const errors = await openGame(page, { query, lang, base });
+    await page.waitForFunction(() => window.__bb.artInfo.done);
+    const at = async (name, id) => { await drawnOnline(page); await frames(page); await audit(page, name, id); };
+    if (kind === "guest") {
+      await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "lobby");
+      await page.waitForFunction(() => window.__bb.slotPictures.length > 0);
+      await at("online step 2 (guest)", "online:leave");
+    } else if (kind === "other") {
+      await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "connecting");
+      await at("online connecting", "online:back");
+      hello = "update";
+      await tap(page, "online:back"); await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "error");
+      await at("online update required", "online:update");
+    } else {
+      const names = await longNames(page, lang);
+      for (const [name, go, id] of onlineStates(page, mock)) { await go(); await at(name, id); }
+      mock.set({ slots: names.slice(0, 4).map(([a, b], i) => human(a, b, { hair: i, hat: i, jacket: i, pants: i })).concat([BOT]), locked: false });
+      await page.waitForFunction(n => window.__bb.hudRects.some(r => r.id === "online:slot:0" && r.text === window.__bb.I18N[window.__bb.lang].onlineName(n[0], n[1])), names[0]);
+      await at("online step 2 (the longest names)", "online:start");
+    }
+    if (errors.length) throw new Error("page errors: " + errors.join("; "));
+  } finally { await context.close(); }
+}
+
+module.exports = { screensOf, installScreens, onlineRun, ONLINE_KINDS: ["owner", "guest", "other"] };

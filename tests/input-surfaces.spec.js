@@ -55,7 +55,9 @@ test("hostile values of every URL parameter: no error, the game starts, Object.p
   for (const q of HOSTILE) {
     const ctx = await browser.newContext(), page = await ctx.newPage();
     try {
-      const errors = (await openGame(page, { sim: true, query: "?" + q })), refused = /ERR_CONNECTION_REFUSED|WebSocket connection to/;   // (a link's room is joined at once on a rendered page, and no server runs here)
+      let probes = 0;   // a link's room is joined at once on a rendered page and no server runs here: the refused join asks the site once, `version.txt?probe=` (SPEC-072 AC 14), and the dev server has no such file — its 404 is the one console error allowed per probe
+      page.on("response", r => { if (r.status() === 404 && /\/version\.txt\?probe=/.test(r.url())) probes++; });
+      const errors = (await openGame(page, { sim: true, query: "?" + q })), refused = /ERR_CONNECTION_REFUSED|WebSocket connection to/;   // (and no server runs here)
       await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const b = window.__bb;
@@ -67,7 +69,7 @@ test("hostile values of every URL parameter: no error, the game starts, Object.p
       expect(r.server.url === "" || /^wss?:\/\//.test(r.server.url), `${q}: the server is a ws address from CFG, got ${r.server.url}`).toBe(true);
       expect(r.lag, q).toBeLessThanOrEqual(2000);
       expect(r.jitter, q).toBeLessThanOrEqual(1000);
-      expect(errors.filter(e => !refused.test(e)), q).toEqual([]);
+      expect(errors.filter(e => !refused.test(e)).filter(e => !(/status of 404/.test(e) && probes-- > 0)), q).toEqual([]);
     } finally { await ctx.close(); }
   }
 });

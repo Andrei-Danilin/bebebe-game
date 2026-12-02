@@ -60,12 +60,12 @@ export const homeActions = () => {
 };
 // маленькие значки звука (справа, w × h), музыки (слева от него) и языка (ещё левее, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
 // SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка
-function homeIcons(x1, y, langW, w, h, size) {
+function homeIcons(x1, y, langW, w, h) {
   const M = LOOK.MENU_LOOK, gap = PHONE ? cpx(LOOK.BTN.gap) : M.home.gap, snd = ui.sfx ? "ui_sound_on" : "ui_sound_off";
   if (drawArtFit(snd, x1 - w / 2, y + h / 2, Math.min(w, h) * 1.05)) regButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", toggleSound, "home:sound", Math.min(w, h));
-  else fitButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", M.icon, toggleSound, size, size).id = "home:sound";
+  else fitButton(x1 - w, y, w, h, ui.sfx ? "🔊" : "🔇", M.icon, toggleSound, "small").id = "home:sound";
   // the music switch (SPEC-049: ui_music_on, and ui_music_off — the note crossed out in its own picture; no picture yet: the emoji, crossed out with a red stroke when off)
-  const mx = x1 - w - gap - w, K = M.home.musicIcon, glyph = Math.max(size, h * K.glyph), mus = ui.music ? "ui_music_on" : "ui_music_off";
+  const mx = x1 - w - gap - w, K = M.home.musicIcon, mus = ui.music ? "ui_music_on" : "ui_music_off";
   if (art(mus)) {
     // the note has no round badge of its own like the globe and the sound icon: a white disc with a thin ink ring (K.disc, K.discLine), the note inside (K.noteK)
     const dm = Math.min(w, h), cx = mx + w / 2, cy = y + h / 2;
@@ -74,18 +74,18 @@ function homeIcons(x1, y, langW, w, h, size) {
     drawArtFit(mus, cx, cy, dm * K.noteK);
     regButton(mx, y, w, h, "🎵", toggleMusic, "home:music", dm);
   } else {
-    fitButton(mx, y, w, h, "🎵", M.icon, toggleMusic, glyph, glyph).id = "home:music";
+    fitButton(mx, y, w, h, "🎵", M.icon, toggleMusic, "small").id = "home:music";
     if (!ui.music) {
       ctx.save(); ctx.strokeStyle = K.ink; ctx.lineWidth = Math.max(K.lineMin, h * K.line); ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(mx + w * K.x0, y + h * K.y0); ctx.lineTo(mx + w * K.x1, y + h * K.y1); ctx.stroke(); ctx.restore();
     }
   }
-  const lx = mx - gap - langW, code = lang.toUpperCase(), min = PHONE ? minPx("main") : size;
+  const lx = mx - gap - langW, code = lang.toUpperCase();
   if (art("ui_globe")) {
     // the globe (it gives way first, down to 0.6 of the height) and the code, centred in the button with btnlayout's padding at both ends
-    const { f, tw } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic: h, icMin: h * 0.6, text: code, size, min, ink: M.ink });
-    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size: f.sz, cut: f.text !== code });
-  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, size, min).id = "home:lang";
+    const { size, tw } = iconGroup({ x: lx, y, w: langW, h }, { icon: "ui_globe", ic: h, icMin: h * 0.6, text: code, role: "small", ink: M.ink });
+    Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size, role: "small" });
+  } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, "small").id = "home:lang";
 }
 // SPEC-038 AC 5: плашка «Готова новая версия — нажми, чтобы обновить» (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана;
 // нажатие — applyUpdate() (update.js): рабочий воркер берёт управление и страница перезагружается
@@ -107,8 +107,8 @@ export function drawHome() {
   // SPEC-038 AC 5: «Готова новая версия» — плашка внизу по центру; колонке остаётся место над ней
   const U = LOOK.UPDATE_NOTE, noteH = updateReady() ? (PHONE ? cpx(U.phoneH) : U.h) : 0, noteGap = noteH ? c(U.gap) : 0;
   const top = PHONE ? f.Y0 : bg ? D.top : D.y + D.top, edge = PHONE ? f.Y1 : bg ? UH - D.top : D.y + D.h - D.top, bottom = edge - noteH - noteGap;
-  if (PHONE) homeIcons(f.X1, f.Y0, c(H.langW), f.B, f.B, c(16));
-  else homeIcons(bg ? UW - D.iconPad : f.x + D.w - D.iconPad, bg ? D.iconPad : D.y + D.iconPad, D.langW, D.iconW, D.iconH, D.iconSize);
+  if (PHONE) homeIcons(f.X1, f.Y0, c(H.langW), f.B, f.B);
+  else homeIcons(bg ? UW - D.iconPad : f.x + D.w - D.iconPad, bg ? D.iconPad : D.y + D.iconPad, D.langW, D.iconW, D.iconH);
   const acts = homeActions(), gap = PHONE ? f.g : D.btnGap, minH = PHONE ? f.B : D.subH, colW = Math.min(UW * H.col, PHONE ? c(H.colMax) : D.colW);
   const logo = art("logo"), ratio = logo ? logo.naturalWidth / logo.naturalHeight : 4;
   let lh = logo ? (PHONE ? c(LOOK.PAPER.phoneLogoH) : LOOK.PAPER.logoH) : (PHONE ? c(H.titleSize) : D.titleSize) * 1.3;
@@ -131,11 +131,11 @@ export function drawHome() {
     lineRect("home:title", { text: "BeBeBe Atrapar", sz, w: Math.min(titleW, textW("BeBeBe Atrapar")) }, UW / 2, y + lh / 2);
   }
   y += lh + c(H.logoGap);
-  const x = UW / 2 - colW / 2, min = PHONE ? minPx("main") : 16;
+  const x = UW / 2 - colW / 2;
   const btns = [];
   acts.forEach((a, i) => {
-    const h = i ? subH : playH, size = c(i ? H.subSize : H.playSize);
-    const q = homeButton(x, y, colW, h, a, size, min);
+    const h = i ? subH : playH;
+    const q = homeButton(x, y, colW, h, a, i ? "homeSub" : "homePlay");
     if (q) btns.push(q);
     y += h + gap;
   });

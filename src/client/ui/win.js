@@ -12,7 +12,7 @@ import { nameFor } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
-import { btnMin, rowButtons } from "./btnlayout.js";
+import { rowButtons } from "./btnlayout.js";
 import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
 import { phoneFrame } from "./menu.js";
 import { clipRows, fitLine, fitText, fmtHearts, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, pWrap, titleRows } from "./text.js";
@@ -108,10 +108,10 @@ const pauseActions = () => (G.tutorialGame ? [[L().resume, LOOK.MENU_LOOK.ok, re
 export function pausePhone() {
   const c = cpx, f = phoneFrame(paperUI() && !!art("menu_bg"));         // SPEC-020: бумажный лист (без картинок — как раньше, без листа)
   pLabel(L().pause, UW / 2, UH / 2 - c(56), "title", 44, "#fff");
-  endRow(f.X0, f.X1 - f.X0, UH / 2, c(60), pauseActions().map(a => [...a, c(170)]), c(22));
+  endRow(f.X0, f.X1 - f.X0, UH / 2, c(60), pauseActions().map(a => [...a, c(170)]));
 }
-// the buttons of an end card in one row inside the card's content box [x, x + w]: [label, colour, action, preferred width] each (btnlayout decides the rest); `up`: y is the bottom row's top
-const endRow = (x, w, y, h, acts, size, up = false) => rowButtons({ x, y, w }, acts.map(([text, color, act, pref]) => ({ text, color, act, pref })), { size: Math.max(size, btnMin()), h, up });
+// the buttons of an end card in one row inside the card's content box [x, x + w]: [label, colour, action, preferred width] each, the first one the card's main button (btnlayout decides the rest); `up`: y is the bottom row's top
+const endRow = (x, w, y, h, acts, up = false) => rowButtons({ x, y, w }, acts.map(([text, color, act, pref], i) => ({ text, color, act, pref, role: i ? "normal" : "main" })), { role: "normal", h, up });
 // SPEC-009/017: победа и проигрыш на телефоне
 export function endPhone() {
   const c = cpx;
@@ -153,7 +153,7 @@ export function endPhone() {
     if (sc > 0) pLabel("✨ " + L().starCoins(sc), rx, Y0 + c(90), "main", 16, endInk("gold", "#fde047"), "center", colW);
     acts = endActions("lose").map((a, i) => [...a, c([180, 150, 150][i])]);
   }
-  endRow(X0, X1 - X0, Y1 - bh, bh, acts, c(22), true);
+  endRow(X0, X1 - X0, Y1 - bh, bh, acts, true);
 }
 
 // SPEC-020: на бумаге надписи итогов — чернилами (LOOK.PAPER.ink[key]), без картинок — светлые, как раньше (dark)
@@ -164,7 +164,7 @@ const endPaper = box => drawCard(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30
 export function pauseDesktop() {
   const f = endPaper(LOOK.PAPER.pauseBox);
   label(L().pause, UW / 2, UH / 2 - 70, 56, "#fff");
-  endRow(f.x, f.w, UH / 2, 66, pauseActions().map(a => [...a, 200]), 24);
+  endRow(f.x, f.w, UH / 2, 66, pauseActions().map(a => [...a, 200]));
 }
 export function winDesktop() {
   const f = endPaper(LOOK.PAPER.winBox);
@@ -190,7 +190,7 @@ export function winDesktop() {
   drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
   drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
   const acts = endActions("win");
-  endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]), 24);
+  endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]));
 }
 export function loseDesktop() {
   const f = endPaper(LOOK.PAPER.loseBox);
@@ -199,5 +199,5 @@ export function loseDesktop() {
   const [hugCoins, sc] = loseCoins();
   if (hugCoins > 0) { coinIcon(UW / 2 - 70, UH / 2 - 2, 13); label(L().forHugs(hugCoins), UW / 2 - 50, UH / 2 - 2, 20, endInk("gold", "#fde047"), "left"); }
   if (sc > 0) label("✨ " + L().starCoins(sc), UW / 2, UH / 2 + (hugCoins > 0 ? 22 : 0), 16, endInk("gold", "#fde047"));
-  endRow(f.x, f.w, UH / 2 + 40, 66, endActions("lose").map((a, i) => [...a, i === 1 ? 200 : 240]), 22);
+  endRow(f.x, f.w, UH / 2 + 40, 66, endActions("lose").map((a, i) => [...a, i === 1 ? 200 : 240]));
 }

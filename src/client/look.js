@@ -92,29 +92,32 @@ export const LOOK = {
   // SPEC-064 (Андрей, 2026-11-30): одна раскладка кнопок и карточек (ui/btnlayout.js, карточка — ui/paper.js). BTN: padX — поле у надписи с каждой стороны, gap — между соседними кнопками,
   // minDesk — самый мелкий кегль надписи на компьютере (на телефоне — PHONE_TEXT.main), minIcon — самая узкая кнопка только со значком на компьютере (на телефоне — PHONE_BTN_MIN); телефон: padX и gap в CSS px, компьютер — в UI px. CARD: border — линия бумаги, pad — поле внутри неё
   // (phonePad — на телефоне, CSS px; бумага минус линия минус pad — внутренняя коробка карточки, только в ней строки и кнопки).
-  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44 },
+  // SPEC-074 (Андрей, 2026-12-01: «один размер текста на всех кнопках, не зависящий от длины надписи»; значения придумал Claude из самых частых размеров прежних экранов): text — размер надписи кнопки по её роли, одна надпись в одну строку
+  // и никогда мельче. main — главная кнопка экрана (Играть, Начать, Дальше), normal — остальные, small — значки-кнопки и узкие боковые (◀ ▶, язык), homePlay / homeSub — кнопки главного экрана. phone — CSS px, desk — UI px;
+  // не влезло — экран целиком уменьшает все роли вместе по step (0.5 px: на телефоне CSS px), не ниже minDesk / PHONE_TEXT.main (это ошибка проверки раскладки: надпись сокращают)
+  BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44, step: 0.5,
+    text: { main: { phone: 22, desk: 24 }, normal: { phone: 16, desk: 20 }, small: { phone: 15, desk: 16 }, homePlay: { phone: 26, desk: 34 }, homeSub: { phone: 20, desk: 26 } } },
   CARD: { border: 3, pad: 12, phonePad: 9 },
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
   // SPEC-031 (Андрей: на маленьком экране текст истории мельче; числа — Claude): текст глав «Истории», подписи заставок, слова папы
   // в облачках и заголовок главы на телефоне — кегль × масштаб экрана min(ширина / ref[0], высота / ref[1]) (CSS px; 844×390 —
   // средний телефон лёжа), в пределах min…max; компьютер — ×1 (его холст и так растёт с окном)
   STORY_TEXT_SCALE: { ref: [844, 390], min: 0.72, max: 1.1 },
-  // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, font size
-  // (UI px on a computer, CSS px on a phone), the glow ring of the highlighted button (width, colour, corner radius × button height),
-  // the smallest font on a computer (× size)
-  LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, size: 30, ring: 5, glow: "#facc15", ringR: 0.4, min: 0.6 },
+  // SPEC-032 AC 13 (Claude): the language screen — button width (share of the screen, at most maxW), height, gap, the glow ring of the highlighted button (width, colour, corner radius × button height);
+  // the label is the `main` role (SPEC-074)
+  LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
   // SPEC-062 AC 1 (Claude): the network panel of an online level (ui/netpanel.js, numbers: online/netstats.js) — refresh: seconds between two readings (twice a second); jitterWindow: seconds of snapshot
   // gaps the jitter looks over; font: CSS px (computer / phone); left / top: CSS px from the corner (top is under the ping badge); width: CSS px; bg / ink: colours; copiedFor: seconds "Copied" stays on the button
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
   // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
   // высоты под рисунок, радиус); focus — кольцо кнопки, до которой дошли клавишей или геймпадом; toast — сколько секунд видна плашка («Ссылка скопирована»)
-  ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, btn: 24, phoneBtn: 17, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
+  ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
     cardMinH: 88, preview: 0.9, focus: "#facc15", focusW: 4, focusR: 0.4, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)
     badgeW: 76, phoneBadgeW: 64, badgeH: 22, phoneBadgeH: 18, badgeSize: 14, badgeX: 6, badgeY: 10, phoneBadgeY: 52, badgePad: 8,
-    diceSize: 24, phoneDiceSize: 20, arrowSize: 22, phoneArrowSize: 18, pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
+    pillH: 44, phonePillH: 40, minMainDesk: 12, minHintDesk: 11,
     // SPEC-050 AC 7: the card "{name} started the next level!" on the win screen of a friend (ui/online.js drawNextStarted): width (computer / phone, CSS px on a phone), margin to the screen edge, padding, gap,
     // corner radius, the text and the countdown (computer / phone), the buttons' height (computer / phone: not under the 44 CSS px button size)
     nextCard: { w: 520, phoneW: 520, margin: 16, gap: 10, r: 18, text: 28, phoneText: 20, count: 22, phoneCount: 16, btn: 56, phoneBtn: 46 },
@@ -198,6 +201,7 @@ export const LOOK = {
   // (текст, «да», «нет», монетки, минус, черта итога). Надписи label(): заливка темнее darkInk (яркость 0..1) — не тёмная обводка OUT
   // (тёмное на тёмном — пятно), а тонкий светлый ореол halo толщиной haloW кегля (на светлой плашке его не видно)
   PAPER: { logoH: 132, phoneLogoH: 92, sheet: [0.3, 0.22, 0.45, 0.55], tapeW: 64, tapeH: 20, tape: "rgba(255,255,255,.62)", tapeLine: "rgba(120,120,120,.45)",
+    insetCover: 0.5,   // SPEC-074 AC 6: край наклейки — первый столбец (строка), где она нарисована хотя бы в этой доле строк (столбцов) средней трети; не самый выступающий штрих и не уголок ленты (inset.js)
     insetAlpha: 128,   // SPEC-032 AC 6: пиксель с непрозрачностью больше этой (0–255) — уже нарисованная наклейка (artInset)
     btnCorner: 0.34, offBtn: "#a3a3a3", cache: 3, heart: 1.3, hudIcon: 1.12, stickRing: "rgba(61,43,31,.6)", stickBase: 0.9, knob: 24,
     ink: { text: "#2e2116", good: "#15803d", off: "#64748b", gold: "#b45309", bad: "#b91c1c", line: "rgba(61,43,31,.45)" },
@@ -333,11 +337,11 @@ export const LOOK = {
     locked: "#e5e7eb", lockedInk: "#64748b", lockedVeil: "rgba(226,232,240,.7)", play: "#16a34a", storyBtn: "#ec4899", shop: "#f59e0b", icon: "#cbd5e1", back: "#64748b",
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
-    frame: { w: 880, y: 26, h: 590, r: 30, B: 50, tabsW: 655 },
+    frame: { w: 880, y: 26, h: 590, r: 30, B: 50, edge: 20, coinsW: 96 },   // SPEC-074: на компьютере вкладки магазина берут всё место в верхней строке рамки: от edge слева до плашки монеток (coinsW) у правого edge
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
-      playH: 84, playSize: 34, subH: 62, subSize: 26, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconSize: 18, iconPad: 16,
-      btnIconGap: 0.3, btnIcon: 0.8, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
-    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, playSize: 26, subH: 52, subSize: 20, langW: 88 },
+      playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
+      btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
+    phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 88 },
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
@@ -384,7 +388,8 @@ export const LOOK = {
     // ширина значка в кнопках «Картинки» / «Тренировка» × высота кнопки (запас ширины под значок); бумажная рамка листа A (поле, радиус
     // углов, отступ скотча — px компьютера × cpx), кнопки — не уже btnMinW × высоты (поля
     // надписи — LOOK.BTN); запасное эмодзи правила — emoji × кегль
-    story: { pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
+    // SPEC-074: rulesBtnMax — самая широкая кнопка «Как играть» верхней строки истории (доля строки; была 0.36): заголовок рядом — текст, он уступает
+    story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
       rules: { share: 0.55, phoneShare: 0.64, phoneShareMax: 0.8, icon: 1.6, iconMin: 1.3, iconGap: 0.35, rowGap: 4, phoneRowGap: 1.5, phoneLh: 1.1, ctl: 0.85, ctlGap: 6, btnIcon: 1.4,
         frame: 5, frameR: 6, tapeIn: 6, btnMinW: 2.2, emoji: 1.3 } } },
   BANNER_TIME: 2,            // сек — надпись «Уровень N: тип» в начале уровня появляется и исчезает

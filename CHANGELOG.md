@@ -11,6 +11,7 @@ The version is `package.json` `version` (shown on the "For grown-ups" page); how
 
 - The game now lives at atrapar.bebebegames.com; the old address moves your progress over (SPEC-073).
 - CI checks that the code does not get more complex or more copied (SPEC-065).
+- Buttons have one text size and keep their padding to the painted edge; some long labels are shorter (SPEC-074).
 
 ### Fixed
 

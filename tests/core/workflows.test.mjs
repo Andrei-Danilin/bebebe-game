@@ -309,3 +309,18 @@ test("app-version.js: a plain X.Y.Z or a -dev suffix gives the code; minor or pa
   assert.equal(versionCode("1.0.1-dev"), 10001, "the same code as 1.0.1: why a release refuses a suffix");
   assert.throws(() => versionCode("1.100.0"), /below 100/);
 });
+
+// SPEC-074 AC 11: shots.yml — the screenshot sheet by hand (npm run shots with CI's font), kept 14 days; no secret, read-only.
+test("shots.yml (SPEC-074 AC 11): a hand start (and a push of its own file on a spec branch), read-only, Chromium installed, `npm run shots` with PW_FONT=ci, the sheet uploaded whatever happened and kept 14 days", () => {
+  const y = read("shots.yml"), jobs = jobsOf(y);
+  assert.match(y, /\non:\n {2}workflow_dispatch:\n {4}inputs:\n {6}ref:\n[\s\S]*?\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}paths: \["\.github\/workflows\/shots\.yml"\]\n/, "by hand, and the spec branch that changes this file (like balance.yml); never master, never a pull request");
+  assert.match(y, /\npermissions:\n {2}contents: read\n/);
+  assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission");
+  assert.deepEqual(Object.keys(jobs), ["shots"]);
+  const t = jobs.shots.text;
+  assert.match(t, /ref: \$\{\{ inputs\.ref \|\| github\.ref \}\}/, "the ref input (a branch push uses its own ref)");
+  assert.match(t, /run: npx playwright install(-deps)? (--with-deps )?chromium/, "the browser");
+  assert.match(t, /- name: Draw the screens\n {8}run: npm run shots -- --format jpg\n {8}env:\n {10}PW_FONT: ci\n/, "CI's font, JPEG so the artifact stays small");
+  assert.match(t, /if: \$\{\{ always\(\) \}\}\n {8}with:\n {10}name: shots\n {10}path: reports\/shots\/\n {10}if-no-files-found: ignore\n {10}retention-days: 14/);
+  assert.ok(!/secrets\./.test(t), "the sheet needs no secret");
+});

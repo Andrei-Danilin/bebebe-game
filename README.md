@@ -446,6 +446,7 @@ npm run audio          # audio/src/*.mp3 → assets/audio/ (sounds, loops, jingl
 npm run icons          # art/2_icon.webp → the PNG app icons and the icon.svg favicon
 npm run docs:numbers   # rewrite the generated numbers table in docs/game-design.md from src/core/config.js and src/client/look.js (-- --check: only check)
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
+npm run shots          # a picture of every screen of the layout audit's list in four languages at three sizes + a contact sheet to look at (reports/shots/<date>/index.html, git-ignored; SPEC-074; `--only`, `--sizes`, `--langs`); the same with CI's font: the Shots workflow (gh workflow run shots.yml -f ref=<branch>)
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)
 npm run prepush        # before every push: lint + typecheck + core tests + `npm run checks` (module hashes, shard plan, numbers section) + `npm run quality`, about a minute and a half (SPEC-058, SPEC-065)

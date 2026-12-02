@@ -74,13 +74,13 @@ import { levelPreviewOf } from "./ui/level-preview.js";
 import { gateState, openFullCard, openGrownUps, parentGate } from "./ui/grownups.js";
 import { canHost, entitlement, entitlementInfo, hasFull, helloFields, initEntitlement, setEntitlement, worldOpenNow } from "./entitlement.js";
 import { drawUI } from "./ui/screens.js";
-import { layoutRow } from "./ui/btnlayout.js";
+import { layoutPass, layoutRow, layoutShrunk, noteMisfit, paperGap, roleSize } from "./ui/btnlayout.js";
 import { nameLayout, openOnline, openOnlineLink, onlineView } from "./ui/online.js";
 import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { fmtHearts, storyPx } from "./ui/text.js";
+import { fmtHearts, labelInk, storyPx } from "./ui/text.js";
 import { winTitle, loseTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
@@ -101,7 +101,7 @@ const CFG_ALL = new Proxy({}, {
 });
 // SPEC-023 AC 5: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
-const SIM_DRAWN = ["buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
+const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
@@ -132,7 +132,7 @@ export function installDebug() {
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
     get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, step: lobby.step(), friends: lobby.friends().length, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
-    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
+    onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, layoutPass, noteMisfit, paperGap, roleSize, labelInk, get layoutShrunk() { return layoutShrunk(); }, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
      heroRect: i => heroScreenRect(G.littles[i]), get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
     myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
@@ -274,7 +274,7 @@ export function installDebug() {
         rect: camRect(), zoom: PHONE ? cam.zoom : 1, dist: camDist, ahead: { x: cam.lax, y: cam.lay } };
     },
     isStandalone, get homeInfo() { return ui.homeInfo && JSON.parse(JSON.stringify(ui.homeInfo)); }, get progressInfo() { return ui.progressInfo && JSON.parse(JSON.stringify(ui.progressInfo)); }, clothesCount, get buttonNames() { return ui.buttons.map(b => b.act.name); },
-    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, cut: b.cut, on: b.on })); },
+    get buttonRects() { return ui.buttons.map(b => ({ id: b.id || b.act.name, x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, on: b.on, vis: b.vis, role: b.role, paper: b.paper })); },
     nameTagH,   // SPEC-021: высота точки имени над ногами (px мира)
     updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
     // SPEC-031: textFloors — самый мелкий текст телефона по видам textSizes (CSS px)

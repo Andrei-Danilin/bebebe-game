@@ -5,7 +5,7 @@
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const fs = require("fs");
 const path = require("path");
-const { openGame, openGameHttp, frames, step, reloadGame, HTTP_BASE, ROOT } = require("./helpers");
+const { openGame, openGameHttp, frames, step, reloadGame, nextController, HTTP_BASE, ROOT } = require("./helpers");
 const { makeServer } = require("../scripts/serve");
 
 test.use({ serviceWorkers: "allow" });
@@ -244,8 +244,10 @@ test("a release with the same files downloads only index.html and sw.js", async 
     const next = SW_SRC.replace(/const SW_VERSION\s*=\s*"[^"]+"/, 'const SW_VERSION = "bebebe-9.9.9-b' + SW_BUILD + '"');
     expect(next, "only the version differs").not.toBe(SW_SRC);
     ov.fn = p => { if (p !== "/sw.js") asked.push(p); return p === "/sw.js" ? next : null; };
+    const took = nextController(page);   // (not a poll of the active worker: a busy worker is not taken over, see helpers.js)
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
-    await expect.poll(version, { timeout: 60_000 }).toBe("bebebe-9.9.9-b" + SW_BUILD);   // the new worker took over
+    await took;
+    expect(await version(), "the new worker took over").toBe("bebebe-9.9.9-b" + SW_BUILD);
     expect(await keys(), "the same caches: nothing new, nothing deleted").toEqual(names);
     expect([...new Set(asked)].filter(p => p !== "/" && p !== "/index.html"), "downloaded besides index.html and sw.js").toEqual([]);
   });
@@ -629,7 +631,11 @@ test("after an icon change the page gets the new icon bytes", async ({ page }) =
       const r = await navigator.serviceWorker.getRegistration();
       if (!r.installing && !r.waiting) await r.update().catch(() => {});
     });
-    await expect.poll(async () => { await askAgain(); return bytesOf(page, ICON); }, { timeout: 60_000 }).toBe("REDRAWN-ICON");
+    // wait for the takeover without fetching through the old worker (a busy worker is not taken over: see nextController in helpers.js), then read the icon once
+    let took = false;
+    nextController(page).then(() => { took = true; }, () => {});
+    await expect.poll(async () => { await askAgain(); return took; }, { timeout: 60_000 }).toBe(true);
+    expect(await bytesOf(page, ICON)).toBe("REDRAWN-ICON");
   });
 });
 

@@ -2,18 +2,27 @@
  "shards": 10,
  "entries": [
   [
-   ["fixedstep.spec.js"],
-   ["houses.spec.js"],
-   ["levels.spec.js"],
+   ["env.spec.js"],
+   ["layout-audit.spec.js"],
    ["look3d.spec.js"],
-   ["modules.spec.js"],
-   ["native-phone.spec.js"]
+   ["menus.spec.js"],
+   ["storyfit.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["audio.spec.js"],
+   ["assets.spec.js"],
+   ["back.spec.js"],
+   ["houses.spec.js"],
+   ["modules.spec.js"],
+   ["native-phone.spec.js"],
+   ["online-feel.spec.js"]
+  ],
+  [
    ["gameplay.spec.js"],
-   ["input-surfaces.spec.js"],
+   ["input-safety.spec.js"],
+   ["invariants.spec.js"],
+   ["lifecycle.spec.js"],
+   ["names.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -138,11 +147,13 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["tooling.spec.js"],
+   ["site.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["layout-audit.spec.js"],
+   ["audio.spec.js"],
+   ["native.spec.js"],
+   ["offline.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -185,92 +196,47 @@
    ["online.spec.js","SPEC-072: online is resting, 667×375","any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["saves.spec.js"],
-   ["sw-hardening.spec.js"],
-   ["switches.spec.js"]
+   ["saves.spec.js"]
   ],
   [
    ["errors.spec.js"],
    ["music.spec.js"],
-   ["offline.spec.js"],
    ["perf.spec.js"],
-   ["rain.spec.js"]
+   ["rain.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["assets.spec.js"],
-   ["balance.spec.js"],
-   ["input-safety.spec.js"],
-   ["native.spec.js"],
-   ["phone.spec.js"]
+   ["bosses.spec.js"],
+   ["btnlayout.spec.js"],
+   ["csp.spec.js"],
+   ["phone.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
+   ["balance.spec.js"],
    ["entitlement.spec.js"],
-   ["env.spec.js"],
-   ["lifecycle.spec.js"],
+   ["fixedstep.spec.js"],
+   ["levels.spec.js"],
    ["move.spec.js"],
    ["pwa.spec.js"],
    ["story.spec.js"]
   ],
   [
-   ["back.spec.js"],
-   ["btnlayout.spec.js"],
    ["i18n.spec.js"],
-   ["invariants.spec.js"],
-   ["names.spec.js"],
-   ["smoke.spec.js"],
-   ["tip.spec.js"]
-  ],
-  [
-   ["bosses.spec.js"],
-   ["csp.spec.js"],
-   ["menus.spec.js","a screen change in sim mode leaves the same state as in a rendered page"],
-   ["menus.spec.js","home fits a phone in every language, also with wider fonts"],
-   ["menus.spec.js","home is minimal: the logo, language and sound, Play · Story · Character"],
-   ["menus.spec.js","level stops show number, stars and locks"],
-   ["menus.spec.js","SPEC-026: Character — tabs Progress · Items · Wardrobe · Upgrades; home opens Progress, the end screens Items"],
-   ["menus.spec.js","SPEC-026: home is one centred column with the menu page's doodles on both sides (1280×720)"],
-   ["menus.spec.js","SPEC-026: home is one centred column with the menu page's doodles on both sides (phone 667×375)"],
-   ["menus.spec.js","SPEC-026: the Progress page fits one screen (1280×720), every language, wider fonts"],
-   ["menus.spec.js","SPEC-026: the Progress page fits one screen (phone 667×375), every language, wider fonts"],
-   ["menus.spec.js","SPEC-026: the Progress page shows the save: look and name, stars, worlds, bag, upgrades, clothes"],
-   ["menus.spec.js","SPEC-033: Progress, Items, Upgrades and Wardrobe have no reset control (it is on the grown-ups page)"],
-   ["menus.spec.js","the map fits a phone and swipes between worlds"],
-   ["menus.spec.js","the map switches worlds"],
-   ["menus.spec.js","the shop holds the wardrobe"],
-   ["menus.spec.js","the wardrobe tab works and fits on a phone, also with wider fonts"],
-   ["menus.spec.js","win, lose and pause lead to the map, the shop and home"],
-   ["online-feel.spec.js"],
-   ["storyfit.spec.js"],
-   ["tricks.spec.js"],
-   ["tutorial.spec.js"],
-   ["wardrobe.spec.js"]
-  ],
-  [
-   ["economy.spec.js"],
-   ["menus.spec.js","CFG.MENU_LOOK has no key twice"],
-   ["menus.spec.js","every price button of Items and Upgrades fits in every language, also with wider fonts (desktop)"],
-   ["menus.spec.js","every price shows the coin picture (phone 667×375)"],
-   ["menus.spec.js","every price shows the coin picture: Items, Upgrades, kid looks and Big One looks (desktop)"],
-   ["menus.spec.js","no Shop left: the client never writes L().shop or a 🛒 button, I18N has no shop string"],
-   ["menus.spec.js","opening a level's card twice uses the cached preview; the cache keeps at most LEVEL_PREVIEW_LOOK.cache levels"],
-   ["menus.spec.js","story chapters unlock with progress"],
-   ["menus.spec.js","story, rules and the level card fit a phone, also with wider fonts"],
-   ["menus.spec.js","the card's map is made when it opens, never by drawing; clearLevelCache clears the previews; Play on a closed level does nothing"],
-   ["menus.spec.js","the keep-out areas are measured on the map pictures (their size, two houses per world)"],
-   ["menus.spec.js","the level card draws the preview with both houses; level 20 has the boss face; a closed level is dimmed with the padlock"],
-   ["menus.spec.js","the level card starts the level"],
-   ["menus.spec.js","the level card with its preview fits (desktop 1280×720, fonts ×1 / ×1.15 / ×1.3)"],
-   ["menus.spec.js","the level card with its preview fits (desktop 960×640, fonts ×1 / ×1.15 / ×1.3)"],
-   ["menus.spec.js","the level card with its preview fits (phone 640×360, fonts ×1 / ×1.15)"],
-   ["menus.spec.js","the level card with its preview fits (phone 667×375, fonts ×1 / ×1.15)"],
-   ["menus.spec.js","the level card's preview paints the generated level's map (every world: walls dark, water blue, free ground the place's colour)"],
-   ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (667×375)"],
-   ["menus.spec.js","the level stops and their stars keep off the houses of the map picture, every world (desktop)"],
+   ["input-surfaces.spec.js"],
    ["noflash.spec.js"],
-   ["quality.spec.js"],
-   ["site.spec.js"],
+   ["smoke.spec.js"],
+   ["tip.spec.js"],
    ["worlditems.spec.js"]
+  ],
+  [
+   ["audio-offline.spec.js"],
+   ["economy.spec.js"],
+   ["quality.spec.js"],
+   ["sw-hardening.spec.js"],
+   ["switches.spec.js"],
+   ["tutorial.spec.js"]
   ]
  ]
 }

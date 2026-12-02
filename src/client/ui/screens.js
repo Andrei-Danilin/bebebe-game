@@ -13,7 +13,7 @@ import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
 import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js";
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
-import { fitButton } from "./btnlayout.js";
+import { btnWide, fitButton, layoutPass } from "./btnlayout.js";
 import { drawFx, drawMarkers, drawMood } from "./draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
@@ -25,7 +25,7 @@ import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawScene, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
-import { cpx } from "./layout.js";
+import { btnGap, cpx } from "./layout.js";
 import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
@@ -66,8 +66,9 @@ function drawOverlay() {
     if (mode === "levelCard") overCard(drawLevelCard);   // под карточкой карта не нажимается
   } else if (mode === "shop") {
     menuFrame();
-    shopTabs(UW / 2 - 420, 41, 46, 20, LOOK.MENU_LOOK.frame.tabsW);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре — до монеток)
-    coinPlate(UW / 2 + 250, 46, 150, 38);
+    const F = LOOK.MENU_LOOK.frame, tx = UW / 2 - F.w / 2 + F.edge, coinX = UW / 2 + F.w / 2 - F.edge - F.coinsW;
+    shopTabs(tx, 41, 46, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
+    coinPlate(coinX, 46, F.coinsW, 38);
     if (ui.shopTab === "progress") progressPage();
     else if (ui.shopTab === "upgrades") upgradeCardsDesktop();
     else if (ui.shopTab === "wardrobe") wardrobeDesktop();
@@ -76,18 +77,25 @@ function drawOverlay() {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
       if (!fr) fitText(L().tapToRename, UW / 2 - 265, W.rowY + W.rowH / 2, 14, 290, "center", LOOK.MENU_LOOK.note, 700);
-      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
-      fitButton(UW / 2 + 130, W.rowY, 230, W.rowH, fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, 20);
+      fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
+      const fText = fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends;
+      fitButton(UW / 2 + 130, W.rowY, btnWide(230, fText, "normal", W.rowH), W.rowH, fText, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, "normal");   // (as wide as its words need: SPEC-074)
     } else {
-      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, 22);
+      fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
   } else if (mode === "pause") pauseDesktop();
   else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
   else if (mode === "lose") loseDesktop();
 }
 
+// SPEC-074 AC 5: every screen but the game (the menus, pause, win, lose) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
+// effects, markers and mood only draw, and the lists they fill are emptied at the start of each pass); the game screen is drawn once
 export function drawUI(t) {
   ui.draws++;
+  const wall = rotateWall();   // (the "turn the phone" notice covers everything: the screen under it is not drawn, and does not need to fit)
+  layoutPass(() => drawFrame(t, wall), mode, mode !== "play" && !wall);
+}
+function drawFrame(t, wall) {
   ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
   // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
   ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null;
@@ -98,19 +106,21 @@ export function drawUI(t) {
   if (mode === "play" && ui.banner) drawBanner();
   if (!inMenus()) drawRainBanner();                    // SPEC-051: "Coin rain!" and the countdown (nothing outside the rain)
   if (mode === "play" && ui.onlinePlay) drawOnlineBadge();   // SPEC-013: the ping badge of the online HUD
-  drawOverlay();
+  if (!wall) drawOverlay();
   if (PHONE && nameInput) {                // телефон: поле ввода следует за своей подписью (клавиатура могла поменять высоту экрана)
     const b = ui.buttons.find(q => q.id === "name:" + nameInput.slot);
     if (b) { nameInput.rect = { x: b.x, y: b.y, w: b.w, h: b.h }; placeNameInput(); }
   }
   ui.rotateShown = false;
-  if (rotateWall()) {                      // SPEC-038 AC 2: под заставкой ничего не нажимается — и вне режима телефона
-    ui.buttons = []; ui.rotateShown = true;
-    ctx.fillStyle = "rgba(20,30,25,.92)"; ctx.fillRect(0, 0, UW, UH);
-    if (PHONE) {   // телефон: узкий экран — крупно в несколько строк
-      const h = pWrap(L().rotate, UW / 2, 0, "title", 30, UW - cpx(32), 3, "#fff", 900);   // мерка
-      ctx.fillStyle = "rgba(20,30,25,1)"; ctx.fillRect(0, 0, UW, UH);
-      pWrap(L().rotate, UW / 2, UH / 2 - h / 2, "title", 30, UW - cpx(32), 3, "#fff", 900);
-    } else label(L().rotate, UW / 2, UH / 2, 44, "#fff");
-  }
+  if (wall) drawWall();
+}
+// SPEC-038 AC 2: under the "turn the phone" notice nothing is pressed (and not outside the phone mode either)
+function drawWall() {
+  ui.buttons = []; ui.rotateShown = true;
+  ctx.fillStyle = "rgba(20,30,25,.92)"; ctx.fillRect(0, 0, UW, UH);
+  if (PHONE) {   // телефон: узкий экран — крупно в несколько строк
+    const h = pWrap(L().rotate, UW / 2, 0, "title", 30, UW - cpx(32), 3, "#fff", 900);   // мерка
+    ctx.fillStyle = "rgba(20,30,25,1)"; ctx.fillRect(0, 0, UW, UH);
+    pWrap(L().rotate, UW / 2, UH / 2 - h / 2, "title", 30, UW - cpx(32), 3, "#fff", 900);
+  } else label(L().rotate, UW / 2, UH / 2, 44, "#fff");
 }

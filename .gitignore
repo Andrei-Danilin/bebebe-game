@@ -19,3 +19,6 @@ app-web/
 # SPEC-054 AC 12 / hard rule 9: an upload key is never committed (CI decodes it into RUNNER_TEMP)
 *.jks
 *.keystore
+
+# SPEC-074 AC 11: the screenshot sheets of `npm run shots`
+reports/shots/

@@ -245,7 +245,7 @@ test("Portuguese: the comic bubbles, the thanks card and the game words", { tag:
   expect(r.bubbles).toEqual(["Nossa, que bagunça!", "Ai, as crianças!", "Cadê meu cupcake?!", "Isso é impossível!!"]);   // AC 5; "simplesmente" did not fit the phone Story page
   expect(r.madeBy).toBe("Feito por Kostya e Papai");
   expect(r.big).toBe("Papai");
-  expect(r.words).toEqual(["Personagem", "Progresso", "Itens", "Guarda-roupa", "Melhorias", "Kit de resgate", "Beijinhos", "moedas"]);
+  expect(r.words).toEqual(["Personagem", "Progresso", "Itens", "Roupas", "Melhorias", "Kit de resgate", "Beijinhos", "moedas"]);
   expect(r.worlds).toEqual({ park: "Parque", field: "Campo de futebol", city: "Cidade", school: "Escola", beach: "Praia", winter: "Inverno" });
   expect(r.anger).toContain("Papai");
 });
