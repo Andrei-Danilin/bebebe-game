@@ -30,13 +30,13 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "6ae7ec7204";
+const SRC_HASH = "5fa6258cc0";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=d27f869c7d",
+  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=ec2d6db893",
   "./src/client/art.js?v=6c471c8f5f", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=c91f2ff230",
@@ -113,7 +113,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "ab804966574a";
+const ASSETS_HASH = "b3b458d99b14";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -168,7 +168,21 @@ const PRECACHE_ASSETS = [
   "./assets/ui_timer.webp", "./assets/ui_tiptoe.webp", "./assets/ui_skip.webp", "./assets/ui_music_on.webp",
   "./assets/ui_music_off.webp", "./assets/menu_online.webp", "./assets/ui_crown.webp", "./assets/ui_bot.webp",
   "./assets/ui_reconnect.webp", "./assets/ui_unlock.webp", "./assets/ui_link.webp", "./assets/ui_key.webp",
-  "./assets/ui_plus.webp", "./assets/ui_friends_bonus.webp", "./assets/ui_coin_rain.webp", "./assets/item_boots.webp",
+  "./assets/ui_plus.webp", "./assets/ui_friends_bonus.webp", "./assets/ui_coin_rain.webp",
+  "./assets/sticker_park_3.webp", "./assets/sticker_park_6.webp", "./assets/sticker_park_9.webp",
+  "./assets/sticker_park_12.webp", "./assets/sticker_park_15.webp", "./assets/sticker_park_18.webp",
+  "./assets/sticker_field_3.webp", "./assets/sticker_field_6.webp", "./assets/sticker_field_9.webp",
+  "./assets/sticker_field_12.webp", "./assets/sticker_field_15.webp", "./assets/sticker_field_18.webp",
+  "./assets/sticker_city_3.webp", "./assets/sticker_city_6.webp", "./assets/sticker_city_9.webp",
+  "./assets/sticker_city_12.webp", "./assets/sticker_city_15.webp", "./assets/sticker_city_18.webp",
+  "./assets/sticker_school_3.webp", "./assets/sticker_school_6.webp", "./assets/sticker_school_9.webp",
+  "./assets/sticker_school_12.webp", "./assets/sticker_school_15.webp", "./assets/sticker_school_18.webp",
+  "./assets/sticker_beach_3.webp", "./assets/sticker_beach_6.webp", "./assets/sticker_beach_9.webp",
+  "./assets/sticker_beach_12.webp", "./assets/sticker_beach_15.webp", "./assets/sticker_beach_18.webp",
+  "./assets/sticker_winter_3.webp", "./assets/sticker_winter_6.webp", "./assets/sticker_winter_9.webp",
+  "./assets/sticker_winter_12.webp", "./assets/sticker_winter_15.webp", "./assets/sticker_winter_18.webp",
+  "./assets/ui_album.webp", "./assets/ui_secrets.webp", "./assets/ui_magnifier.webp", "./assets/stamp_complete.webp",
+  "./assets/sticker_tape.webp", "./assets/secret_unknown.webp", "./assets/album_page.webp", "./assets/item_boots.webp",
   "./assets/item_cape.webp", "./assets/item_banana.webp", "./assets/item_mittens.webp",
   "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp",
   "./assets/heart_full.webp", "./assets/heart_half.webp", "./assets/heart_empty.webp"
