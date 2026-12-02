@@ -259,6 +259,15 @@ export function drawMap(t) {
   else if (ui.worldBanner) drawToast("🎉 " + L().worldOpened(ui.worldBanner.world), MG, rects, th, ty, size, minMain, { id: "world-opened", bg: A.openedBg, ink: A.openedInk, center: true });   // SPEC-030
   ui.mapState = { world: w, sel, done, tabs, stops, page: { x: P.x, y: P.y, w: P.w, h: P.h }, keep: keepRects(MG, w) };
 }
+// the card's row of stars with the level's sticker slot beside it (AC 8; none on a level that hides nothing), the two centred as one row `row` ({ find, slot: its side, h: the row's height }) starting at yy
+function starsRow(tx, yy, sr, stars, row) {
+  const gap = LOOK.FINDS_LOOK.cardGap * sr, sx = tx - (row.slot ? (row.slot + gap) / 2 : 0), sy = yy + row.h / 2;
+  for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(sx + (i - 1) * sr * 2.6, sy, sr, i < stars);
+  if (!row.find) return;
+  const fx = sx + 3.6 * sr + gap + row.slot / 2;
+  drawFindSlot(row.find.id, row.find.found, fx, sy, row.slot);
+  ui.hudRects.push({ id: "card:find", x: fx - row.slot / 2, y: sy - row.slot / 2, w: row.slot, h: row.slot });
+}
 // SPEC-017: карточка уровня — «Мир · Уровень n», тип, строка про тип (у 20-го — про босса), звёзды; внизу 📖 (глава мира) и
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
 export function drawLevelCard() {
@@ -272,8 +281,8 @@ export function drawLevelCard() {
   const pw = cw * (PHONE ? PV.phoneFrac : PV.deskFrac), ph = pw * H / W, tw = cw - 3 * pad - pw;
   const f2 = fitLine(type, PHONE ? cpx(17) : 20, minMain, tw);
   const lb = noteRows(line, PHONE ? cpx(16) : 18, minHint, tw, PV.lines), lineH = lb.rows.length * lb.sz * 1.2;
-  const F = LOOK.FINDS_LOOK, find = levelFind(G.world, n), slot = find ? F.cardSlot * sr : 0, rowH = Math.max(2 * sr, slot);   // SPEC-076 AC 8: the sticker's slot beside the stars (none on a level that hides nothing)
-  const textH = f2.sz * 1.2 + g + lineH + g + rowH, bodyH = Math.max(ph + 2 * PV.frame, textH);
+  const find = levelFind(G.world, n), slot = find ? LOOK.FINDS_LOOK.cardSlot * sr : 0, row = { find, slot, h: Math.max(2 * sr, slot) };   // SPEC-076 AC 8: the sticker's slot beside the stars (none on a level that hides nothing)
+  const textH = f2.sz * 1.2 + g + lineH + g + row.h, bodyH = Math.max(ph + 2 * PV.frame, textH);
   const ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["card:close", "card:title"], goBack), tx = x + 2 * pad + pw + tw / 2;
   const pr = drawLevelPreview(G.world, n, x + pad, body + (bodyH - ph) / 2, pw, { boss, locked });
   ui.hudRects.push({ id: "card:preview", x: pr.x - PV.frame, y: pr.y - PV.frame, w: pr.w + 2 * PV.frame, h: pr.h + 2 * PV.frame });
@@ -282,13 +291,7 @@ export function drawLevelCard() {
   yy += f2.sz * 0.6 + g;
   yy += rowsAt("card:line", lb, tx, yy, M.lockedInk, 800, line) + g;
   if (PHONE) noteText("hint", lb.sz);
-  const sx = tx - (slot ? (slot + F.cardGap * sr) / 2 : 0), sy = yy + rowH / 2;   // (the stars and the slot are one row, centred)
-  for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(sx + (i - 1) * sr * 2.6, sy, sr, i < stars);
-  if (find) {
-    const fx = sx + 3.6 * sr + F.cardGap * sr + slot / 2;
-    drawFindSlot(find.id, find.found, fx, sy, slot);
-    ui.hudRects.push({ id: "card:find", x: fx - slot / 2, y: sy - slot / 2, w: slot, h: slot });
-  }
+  starsRow(tx, yy, sr, stars, row);
   // the bottom row: 📖 (the world's chapter) · ? (what is new in this world, SPEC-042 AC 11) · Play (a computer: 1 or 2 players), the Play buttons share what the first two leave
   const by = y + ch - pad - BH, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
   const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { role: "main", h: BH, oneRow: true }).rows[0];

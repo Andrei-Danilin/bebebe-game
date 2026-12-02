@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "8cbf1f5385";
+const SRC_HASH = "3cd82d2224";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -75,14 +75,14 @@ const PRECACHE_SRC = [
   "./src/client/ui/grownups.js?v=388b168737", "./src/client/ui/home.js?v=c4cf0ffd5e",
   "./src/client/ui/hud.js?v=20243cd247", "./src/client/ui/lang.js?v=0499833a8e",
   "./src/client/ui/layout.js?v=f25d90dc2d", "./src/client/ui/level-preview.js?v=0aa1eba1c1",
-  "./src/client/ui/map.js?v=361e5c9758", "./src/client/ui/measure.js?v=097573db6f",
+  "./src/client/ui/map.js?v=a3943f53e4", "./src/client/ui/measure.js?v=097573db6f",
   "./src/client/ui/menu.js?v=baf2829ca7", "./src/client/ui/minimap.js?v=106c5881f3",
   "./src/client/ui/netpanel.js?v=f891fc2ac3", "./src/client/ui/online-map.js?v=6ee7d7ab0f",
-  "./src/client/ui/online-slots.js?v=e171e9e2ad", "./src/client/ui/online.js?v=19c95ca2a5",
+  "./src/client/ui/online-slots.js?v=e171e9e2ad", "./src/client/ui/online.js?v=08587ba8b2",
   "./src/client/ui/panel.js?v=e4eff313c7", "./src/client/ui/paper.js?v=4255c93f58",
   "./src/client/ui/phone.js?v=dcc6150a5f", "./src/client/ui/rain.js?v=8ebe3941d9",
   "./src/client/ui/ring.js?v=17a969958c", "./src/client/ui/screens.js?v=ddb002e7af",
-  "./src/client/ui/settings.js?v=06f801447a", "./src/client/ui/stop.js?v=3867bd5278",
+  "./src/client/ui/settings.js?v=06f801447a", "./src/client/ui/stop.js?v=2dcb174b09",
   "./src/client/ui/story.js?v=a49f6944a1", "./src/client/ui/text.js?v=d5b8209804",
   "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=8b0b0d900b",

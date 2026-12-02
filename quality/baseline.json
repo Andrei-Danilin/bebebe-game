@@ -163,7 +163,7 @@
       },
       "src/client/ui/online.js": {
         "drawChoose": 13,
-        "drawWait": 20,
+        "drawWait": 19,
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
@@ -1133,7 +1133,7 @@
         "drawSlot": 21
       },
       "src/client/ui/online.js": {
-        "drawWait": 38,
+        "drawWait": 36,
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {

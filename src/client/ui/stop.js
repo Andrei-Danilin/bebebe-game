@@ -25,6 +25,12 @@ export function drawStickerShadow(id, x, y, size) {
 /** the sticker slot of a level (AC 8, 7e: the level card and the lobby's chip): the sticker in colour once found, its silhouette while it hides — `size` px wide, centred at (x, y) */
 export const drawFindSlot = (id, found, x, y, size) => (found ? drawStickerPicture : drawStickerShadow)(id, x, y, size);
 
+// SPEC-076 AC 9: the sticker found on this level, tiny in the stop's top left corner (a level still hiding its sticker shows nothing)
+function stickerCorner(id, cx, cy, R, w) {
+  const F = LOOK.FINDS_LOOK;
+  if (id) drawStickerPicture(id, cx - R * F.corner, cy - R * F.corner, w * F.cornerSize);
+}
+
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
 const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
 const STAMP_AT = 0.72;   // the stamp's centre: this part of the radius up and to the right of the stop's centre
@@ -104,7 +110,7 @@ function paintCircle(q, info, look) {
     const sr = starRadius(q.w, k), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
     for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
     if (info.won) stamp(cx + R * STAMP_AT, cy - R * STAMP_AT, q.w * P.stamp, drawn);   // SPEC-020: the "done" stamp
-    if (info.find) drawStickerPicture(info.find, cx - R * LOOK.FINDS_LOOK.corner, cy - R * LOOK.FINDS_LOOK.corner, q.w * LOOK.FINDS_LOOK.cornerSize);   // SPEC-076 AC 9: the sticker found on this level, in the top left corner (a hiding one shows nothing)
+    stickerCorner(info.find, cx, cy, R, q.w);
   }
   return { size: numSz };
 }

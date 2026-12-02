@@ -319,6 +319,7 @@ function codeRow(f, y, h, title, big) {
 }
 // SPEC-076 AC 7e: a level that hides a sticker has its slot at the chip's end — the sticker this device has found, or its silhouette (the same routine as the level card's) — and the chip is wider by it
 const chipSlot = h => h * R().chipPic + c(R().chipPad);
+const chipWidth = h => { const ch = lobby.chosen(); return c(PHONE ? R().phoneChipW : R().chipW) + (levelFind(ch.world, ch.n) ? chipSlot(h) : 0); };
 // the small card of the level the room will play: its world's picture, "Level 3", the share of the coins (the same for the owner and for his friends)
 function levelChip(r) {
   const ch = lobby.chosen(), pct = lobby.sharePct(), pad = c(R().chipPad), pic = r.h * R().chipPic, find = levelFind(ch.world, ch.n), slot = find ? chipSlot(r.h) : 0;
@@ -402,7 +403,7 @@ function drawWait(f) {
   codeRow(f, G.codeY, G.codeH, L().stepWait, PHONE ? R().phoneBigCode : R().bigCode);
   const spot = { x: f.X0, y: G.chipY, w: W, h: G.chipH };
   if (!pillUp()) {
-    const ch = lobby.chosen(), chipW = c(PHONE ? R().phoneChipW : R().chipW) + (levelFind(ch.world, ch.n) ? chipSlot(G.chipH) : 0);
+    const chipW = chipWidth(G.chipH);
     levelChip({ x: f.X0, y: G.chipY, w: chipW, h: G.chipH });
     const hx = f.X0 + chipW + g, hw = f.X1 - hx;
     if (owner) textRows("online:hint", L().tellFriend, hx, G.chipY, hw, G.chipH, c(PHONE ? O().phoneText : O().text - 2), 800, O().soft);
