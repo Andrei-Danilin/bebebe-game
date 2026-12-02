@@ -6,6 +6,7 @@
 //   4. the second load works offline: the service worker installed on the first visit, the network is switched off, a reload shows the menu again — and so does a navigation to index.html
 //      (Cloudflare redirects /index.html to /: the worker has to hand out the shell as a plain copy; sw.js `plain`).
 //   node scripts/live-smoke.js [--url <site address>] [--expect <sha>]
+// A console error that is only the CSP refusing Cloudflare's injected analytics beacon is a `warn` line (SPEC-079); a finished request to cloudflareinsights.com fails.
 // --url: the address to open (default: the live site, scripts/site-url.js); --expect: first checks that its version.txt is this commit's sha.
 // Used by tests/site.spec.js against the built site too (a local http address). Browser: Playwright's Chromium (CHROME_PATH names another one).
 // Exit 0 = healthy. Prints one line per check. Needs `npm ci` (Playwright) and `npx playwright install chromium`.
@@ -13,6 +14,15 @@ const { siteUrl } = require("./site-url.js");
 
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const READY_MS = 90_000;
+
+// SPEC-079: Cloudflare's edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off. Our CSP refuses the script (nothing loads, nothing is sent), and Chromium
+// logs that refusal as a console error. That one text is a warning; every other console error fails, and so does a request to the beacon's host that finishes (the script ran: the CSP no longer blocks it).
+const BLOCKED_BEACON = /^Loading the script 'https:\/\/static\.cloudflareinsights\.com\/[^']*' violates the following Content Security Policy directive[\s\S]*The action has been blocked\.$/;
+const INSIGHTS_URL = /^https?:\/\/([^/:]+\.)?cloudflareinsights\.com(:\d+)?(\/|$)/;
+/** a console error text that is only the CSP's refusal of Cloudflare's injected beacon */
+const isBlockedBeacon = text => BLOCKED_BEACON.test(text);
+/** a URL on cloudflareinsights.com */
+const isInsightsUrl = url => INSIGHTS_URL.test(url);
 
 // flags the game reads before it boots (tests/helpers.js sets the same): no intro comic, no tutorial, no tip cards, the cheap picture tier
 function bootFlags() { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; }
@@ -50,16 +60,16 @@ async function roomStep(page, lines, calls) {
 }
 
 /**
- * Smoke one site address → { problems: string[], lines: string[] }.
+ * Smoke one site address → { problems: string[], lines: string[], warnings: string[] }.
  * @param {{ url: string, expect?: string | null, onlineUrl?: string | null, room?: boolean }} o  url with a trailing slash; room: the room step (default true — the release's live smoke always makes a room; only a test that serves the site on localhost with no online server, tests/site.spec.js, passes false); onlineUrl: the base of the online server to use in place of the page's own choice
  *   (a site served from localhost reads CFG.ONLINE.SERVERS.local; tests/site.spec.js gives it the address of a local wrangler — the live site uses prod and needs none)
  */
 async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) {
   const { chromium } = require("@playwright/test");
-  const problems = [], lines = [];
+  const problems = [], lines = [], warnings = [];
   if (expect) {
     const live = (await (await fetch(`${url}version.txt?smoke=${Date.now()}`, { headers: { "Cache-Control": "no-cache" } })).text()).trim();
-    if (live !== expect) { problems.push(`version.txt is '${live}', not ${expect}`); return { problems, lines }; }
+    if (live !== expect) { problems.push(`version.txt is '${live}', not ${expect}`); return { problems, lines, warnings }; }
     lines.push(`version.txt = ${expect.slice(0, 7)}`);
   }
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -69,11 +79,14 @@ async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) 
     if (onlineUrl) await context.addInitScript(u => { window.__bbOnlineUrl = u; }, onlineUrl);
     const page = await context.newPage();
     const errors = [], thrown = [];   // console errors; uncaught exceptions
+    let beaconBlocked = false;        // the console error of the CSP-blocked Cloudflare beacon was seen (a warning, not an error)
+    const beaconRan = [];             // requests to cloudflareinsights.com that finished: the beacon ran
     const calls = [];                 // the page's requests to the online server (POST /rooms…): "POST <url> → <status>" or "POST <url> failed: <why>"
     page.on("response", r => { if (r.request().method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} → ${r.status()}`); });
     page.on("requestfailed", r => { if (r.method() === "POST" && /\/rooms(\?|$)/.test(r.url())) calls.push(`POST ${r.url()} failed: ${r.failure()?.errorText}`); });
     page.on("pageerror", e => thrown.push(String(e)));
-    page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+    page.on("console", m => { if (m.type() !== "error") return; if (isBlockedBeacon(m.text())) beaconBlocked = true; else errors.push("console: " + m.text()); });
+    page.on("requestfinished", r => { if (isInsightsUrl(r.url())) beaconRan.push(r.url()); });
     // 1. the menu opens
     await page.goto(url, { waitUntil: "load", timeout: READY_MS });
     await page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
@@ -113,19 +126,22 @@ async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) 
     await context.setOffline(false);
     const pageErrors = [...onlineErrors, ...thrown];
     if (pageErrors.length) problems.push(`page errors: ${pageErrors.slice(0, 3).join(" | ")}`);
+    if (beaconRan.length) problems.push(`Cloudflare's analytics beacon ran (the CSP did not block it): ${beaconRan[0]}`);
+    else if (beaconBlocked) warnings.push("Cloudflare injected its analytics beacon; the CSP blocked it");
   } catch (e) { problems.push(`smoke failed: ${e.message}`); }
   finally { await browser.close(); }
-  return { problems, lines };
+  return { problems, lines, warnings };
 }
 
-module.exports = { smokeSite };
+module.exports = { smokeSite, isBlockedBeacon, isInsightsUrl };
 
 if (require.main === module) {
   (async () => {
     const url = arg("--url") ? arg("--url").replace(/\/?$/, "/") : await siteUrl();
     console.log(`live smoke: ${url}`);
-    const { problems, lines } = await smokeSite({ url, expect: arg("--expect") });
+    const { problems, lines, warnings } = await smokeSite({ url, expect: arg("--expect") });
     for (const l of lines) console.log("ok   " + l);
+    for (const w of warnings) console.log("warn " + w);
     for (const p of problems) console.log("FAIL " + p);
     process.exitCode = problems.length ? 1 : 0;   // not process.exit(): a piped stdout on Windows lost lines
     setTimeout(() => process.exit(), 3000).unref();
