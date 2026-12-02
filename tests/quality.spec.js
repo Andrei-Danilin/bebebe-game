@@ -61,8 +61,8 @@ test.describe("the tiers on a screen with twice the pixels", () => {
   });
 });
 
-// auto, the probe's answer given (the tests give it: the tier does not depend on the machine): 5 ms → high, 15 → medium, 60 → low; the tier's MSAA is in the renderer
-for (const [ms, tier] of [[5, "high"], [15, "medium"], [60, "low"]]) {
+// auto, the probe's answer given (the tests give it: the tier does not depend on the machine): 5 ms → high, 15 → medium, 40 → medium and never low (SPEC-075 AC 12); the tier's MSAA is in the renderer
+for (const [ms, tier] of [[5, "high"], [15, "medium"], [40, "medium"]]) {
   test(`the start probe's ${ms} ms picks the ${tier} tier and the renderer follows`, async ({ page }) => {
     await page.addInitScript(([ms]) => { window.__bbQuality = "auto"; window.__bbProbeMs = ms; }, [ms]);
     const errors = await openGame(page, { quality: null });
@@ -72,15 +72,40 @@ for (const [ms, tier] of [[5, "high"], [15, "medium"], [60, "low"]]) {
     // the first level build (Play, or the warm-up behind the card) makes them
     await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
     await frames(page);
-    expect(await look(page)).toMatchObject({ msaa: tier !== "low", shadowSize: SHADOW[tier], canvases: 1, lost: false });
+    expect(await look(page)).toMatchObject({ msaa: true, shadowSize: SHADOW[tier], canvases: 1, lost: false });
     expect(await page.evaluate(() => window.__bb.quality.pending)).toBe(false);
     expect(errors).toEqual([]);
   });
 }
 
+// SPEC-075 AC 13: a medium start is probed once more after the first idle second on the home screen and the better of the two wins; the fakes: __bbProbeMs, __bbProbeMs2
+const retryAt = async (page, first, second) => {
+  await page.addInitScript(([a, b]) => { window.__bbQuality = "auto"; window.__bbProbeMs = a; window.__bbProbeMs2 = b; }, [first, second]);
+  const errors = await openGame(page, { quality: null });
+  expect(errors).toEqual([]);
+};
+for (const [first, second, tier] of [[40, 3, "high"], [40, 15, "medium"], [15, 40, "medium"], [40, 40, "medium"]]) {
+  test(`a start probe of ${first} ms and a retry of ${second} ms end at ${tier}, both numbers on __bb.quality`, async ({ page }) => {
+    await retryAt(page, first, second);
+    await feed(page, "home", 2, 16.7);                                      // the idle second of the home screen (a real one may have passed already: the result is the same)
+    expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier, probeMs: first, probeMs2: second });
+  });
+}
+test("no retry when the start probe said high", async ({ page }) => {
+  await retryAt(page, 3, 40);
+  await feed(page, "home", 3, 16.7);
+  expect(await page.evaluate(() => window.__bb.quality), "high stays, nothing probed again").toMatchObject({ tier: "high", probeMs: 3, probeMs2: null });
+});
+test("a tier chosen by hand is never changed by the retry", async ({ page }) => {
+  await retryAt(page, 40, 3);
+  await page.evaluate(() => { window.__bb.setQuality("low"); });            // (if the real home frames already ran the retry, it came first: the hand choice is last)
+  await feed(page, "home", 3, 16.7);
+  expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "low", tier: "low" });
+});
+
 test("the start probe really measures: auto picks the tier of its own milliseconds", async ({ page }) => {
   await openGame(page, { quality: null });                                  // no pin, no saved choice: auto
-  const r = await page.evaluate(() => { const b = window.__bb, q = b.quality, P = b.CFG.QUALITY.probe; return { q, want: q.probeMs <= P.highMs ? "high" : q.probeMs <= P.mediumMs ? "medium" : "low" }; });
+  const r = await page.evaluate(() => { const b = window.__bb, q = b.quality, P = b.CFG.QUALITY.probe; return { q, want: Math.min(q.probeMs, q.probeMs2 ?? q.probeMs) <= P.highMs ? "high" : "medium" }; });
   expect(r.q.mode).toBe("auto");
   expect(r.q.probeMs, "the probe ran").toBeGreaterThan(0);
   expect(r.q.tier).toBe(r.want);
@@ -95,7 +120,7 @@ test("auto after a lower tier probes at the high tier", async ({ page }) => {
   expect(await look(page)).toMatchObject({ pixelRatio: 1, msaa: false, canvases: 1 });
   await page.evaluate(() => { window.__bb.setQuality("auto"); });
   await frames(page);
-  const q = await page.evaluate(() => { const b = window.__bb, P = b.CFG.QUALITY.probe, q = b.quality; return { q, want: q.probeMs <= P.highMs ? "high" : q.probeMs <= P.mediumMs ? "medium" : "low" }; });
+  const q = await page.evaluate(() => { const b = window.__bb, P = b.CFG.QUALITY.probe, q = b.quality; return { q, want: q.probeMs <= P.highMs ? "high" : "medium" }; });
   expect(q.q, "the probe drew at the high tier").toMatchObject({ mode: "auto", probeTier: "high" });
   expect(q.q.probeMs).toBeGreaterThan(0);
   expect(q.q.tier, "the tier of its own milliseconds").toBe(q.want);

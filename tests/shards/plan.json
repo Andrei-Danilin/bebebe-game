@@ -3,26 +3,22 @@
  "entries": [
   [
    ["env.spec.js"],
+   ["invariants.spec.js"],
    ["layout-audit.spec.js"],
    ["look3d.spec.js"],
    ["menus.spec.js"],
-   ["storyfit.spec.js"],
-   ["wardrobe.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["back.spec.js"],
    ["houses.spec.js"],
-   ["modules.spec.js"],
+   ["input-surfaces.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"]
   ],
   [
-   ["gameplay.spec.js"],
-   ["input-safety.spec.js"],
-   ["invariants.spec.js"],
-   ["lifecycle.spec.js"],
-   ["names.spec.js"],
+   ["grownups.spec.js"],
+   ["music-resilience.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -76,11 +72,14 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["site.spec.js"],
+   ["worlds.spec.js"]
   ],
   [
-   ["grownups.spec.js"],
-   ["music-resilience.spec.js"],
+   ["btnlayout.spec.js"],
+   ["fixedstep.spec.js"],
+   ["modules.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -147,11 +146,12 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["site.spec.js"],
-   ["worlds.spec.js"]
+   ["saves.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["audio.spec.js"],
+   ["music.spec.js"],
    ["native.spec.js"],
    ["offline.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -195,47 +195,47 @@
    ["online.spec.js","SPEC-072: online is resting, 667×375","an unreachable room server with a working site says resting, with no site says check the internet"],
    ["online.spec.js","SPEC-072: online is resting, 667×375","any other failure of POST /rooms that is not 403 / 409 / 426 / 429 is resting too (500, a proxy's page); 429 still says too many tries"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
-   ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["saves.spec.js"]
+   ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"]
   ],
   [
-   ["errors.spec.js"],
-   ["music.spec.js"],
+   ["audio-offline.spec.js"],
+   ["csp.spec.js"],
    ["perf.spec.js"],
+   ["quality.spec.js"],
    ["rain.spec.js"],
-   ["tooling.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["bosses.spec.js"],
-   ["btnlayout.spec.js"],
-   ["csp.spec.js"],
-   ["phone.spec.js"],
-   ["tricks.spec.js"]
+   ["assets.spec.js"],
+   ["balance.spec.js"],
+   ["input-safety.spec.js"],
+   ["lifecycle.spec.js"],
+   ["phone.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["bosses.spec.js"],
    ["entitlement.spec.js"],
-   ["fixedstep.spec.js"],
    ["levels.spec.js"],
    ["move.spec.js"],
+   ["names.spec.js"],
    ["pwa.spec.js"],
    ["story.spec.js"]
   ],
   [
    ["i18n.spec.js"],
-   ["input-surfaces.spec.js"],
    ["noflash.spec.js"],
    ["smoke.spec.js"],
+   ["sw-hardening.spec.js"],
    ["tip.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
    ["economy.spec.js"],
-   ["quality.spec.js"],
-   ["sw-hardening.spec.js"],
+   ["errors.spec.js"],
+   ["gameplay.spec.js"],
    ["switches.spec.js"],
+   ["tooling.spec.js"],
    ["tutorial.spec.js"]
   ]
  ]

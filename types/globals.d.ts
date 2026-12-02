@@ -9,6 +9,7 @@ interface Window {
   __bbOnlineUrl?: string;   // SPEC-013: tests name the address of the wrangler they started (net.js serverChoice)
   __bbForceSig?: string;   // SPEC-060: tests name the level signature one client computes (online/play.js), to be the client whose core disagrees
   __bbProbeMs?: number;   // SPEC-040: the tests give the start probe's answer (ms per frame)
+  __bbProbeMs2?: number;  // SPEC-075 AC 13: the tests give the retry's answer (falls back to __bbProbeMs)
   __bbQuality?: string;   // SPEC-040: the tests pin a quality tier (high / medium / low / auto)
   __bbStrictRng?: boolean;
   __bbNoIntro?: boolean;

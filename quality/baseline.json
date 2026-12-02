@@ -788,8 +788,7 @@
         "checkCompat": 1
       },
       "src/client/quality.js": {
-        "dprCap": 1,
-        "pickTier": 1
+        "dprCap": 1
       },
       "src/client/save.js": {
         "settingsOf": 1,
@@ -987,10 +986,6 @@
         "test(\"after an icon change the page gets the new icon bytes\") > withQuietServer > ov.fn": 1,
         "test(\"an offline launch after a half-installed update starts the old version\") > withQuietServer > ov.fn": 2,
         "test(\"precache lists every module\") > walk > fs.readdirSync().flatMap": 1
-      },
-      "tests/quality.spec.js": {
-        "test(\"auto after a lower tier probes at the high tier\") > page.evaluate #3": 1,
-        "test(\"the start probe really measures: auto picks the tier of its own milliseconds\") > page.evaluate": 1
       },
       "tests/tricks.spec.js": {
         "test(\"the Field's sprays are animated groups, shown while a sprinkler drips or sprays, and never batched\")": 1
@@ -1854,9 +1849,9 @@
   ],
   "duplication": {
     "online/src": 0,
-    "scripts": 0.21,
+    "scripts": 0.18,
     "src": 0.69,
-    "tests": 4.54
+    "tests": 4.52
   },
   "version": 1
 }

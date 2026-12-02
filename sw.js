@@ -30,20 +30,20 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "5af7dd8c9e";
+const SRC_HASH = "ee305dc153";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=5487878407", "./src/client/art-names.js?v=d27f869c7d",
+  "./src/client/adaptive.js?v=aecc14fae0", "./src/client/art-names.js?v=d27f869c7d",
   "./src/client/art.js?v=06760cf9af", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=21b0bdb16f", "./src/client/debug.js?v=8191f0761e",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=0dad852ce4",
   "./src/client/errors.js?v=01febbf41e", "./src/client/flow.js?v=c07af5041c", "./src/client/fx.js?v=1cffc1c5d5",
   "./src/client/input.js?v=2a1d59b73d", "./src/client/inset.js?v=78b114314a", "./src/client/lifecycle.js?v=d2038789c8",
-  "./src/client/look.js?v=b976be2131", "./src/client/main.js?v=2bb39b2add", "./src/client/move.js?v=9883f97726",
+  "./src/client/look.js?v=d9d7191c29", "./src/client/main.js?v=2bb39b2add", "./src/client/move.js?v=9883f97726",
   "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=1f99de454d",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=2d352fb404", "./src/client/online/net.js?v=4897029dc7",
@@ -51,7 +51,7 @@ const PRECACHE_SRC = [
   "./src/client/online/predict.js?v=0be009ccbe", "./src/client/online/predicted.js?v=c61700ef39",
   "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=ca43b6d2ea", "./src/client/ports.js?v=a7f44d9f47",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
-  "./src/client/quality.js?v=1fa1c771b3", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
+  "./src/client/quality.js?v=1667741023", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
   "./src/client/save.js?v=0e287b65f7", "./src/client/screen-art.js?v=ff9c663e71",
   "./src/client/screen.js?v=27704630cf", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=ac36ecdebe", "./src/client/storage.js?v=6816f3175c",

@@ -179,15 +179,15 @@ export const LOOK = {
   // device of the tier; only what is outside the fence). SPEC-069: every tier uses the soft (PCF) shadow type — the type is part of every shader, so a step
   // down in play changes only the map size (a new target on the next frame), never a program. dprCap: a number, or { desktop, touch }. probe: at start the home scene is drawn
   // 'frames' times at the high tier (the first 'skip' compile the shaders), 'maxMs' at most, the median ms per frame (the GPU waited for)
-  // picks the tier: ≤ highMs high, ≤ mediumMs medium, else low (high 10 ms keeps a 60 fps phone's frame under the iPhone 8 row of D-17,
-  // p95 ≤ 25 ms; 22 ms is what a frame may cost on the weakest row, p95 ≤ 45 ms, after the cuts of the lower tiers). stepDown: in auto mode,
+  // picks the tier: ≤ highMs high, else medium — never low (SPEC-075 AC 12; low is a step-down in play or a hand choice). A medium answer is probed once more (SPEC-075 AC 13) after retryIdleS seconds of the home screen (the page load and the shader compiling are over) and the better of the two wins (high 10 ms keeps a 60 fps phone's frame under the iPhone 8 row of D-17,
+  // p95 ≤ 25 ms). stepDown: in auto mode,
   // in play, the p95 frame time of the last windowS seconds (≥ minFrames frames; a frame over ignoreMs is a hitch, not counted) over p95Ms
   // (D-17: the loosest row, the low-end Android's p95 ≤ 45 ms) for afterS seconds drops one tier; never up during a run.
   QUALITY: {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: 2048, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: 1024, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: 512,  grain: false, decor: 0.5 },
-    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, mediumMs: 22 },
+    probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500 }
   },
   // SPEC-020: бумажный вид экранов с картинками: высота логотипа на главном экране (компьютер UI px / телефон CSS px); кусок страницы
