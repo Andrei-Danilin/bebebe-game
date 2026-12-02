@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { CFG } from "../../src/core/config.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { decide, watched, changedSince, headCoreOf, health, waitForCore } = createRequire(import.meta.url)("../../scripts/release-scope.js");
+const { decide, watched, changedSince, headCoreOf, health } = createRequire(import.meta.url)("../../scripts/release-scope.js");
 const { waitHealth, smoke } = createRequire(import.meta.url)("../../scripts/online-smoke.js");
 const CORE = "0123456789", PROTO = CFG.ONLINE.PROTOCOL;
 const head = { headCore: CORE, headProtocol: PROTO };
@@ -118,7 +118,7 @@ test("the guard: the site may go live only when the live server runs this commit
   answer = { ok: true, core: "ffffffffff", protocol: PROTO, sha: shaC };
   const bad = await run("--guard", "--wait-ms", "0");
   assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /still runs core ffffffffff after 0 s but this commit is 0123456789.*server=force/);
+  assert.match(bad.stderr, /after 0 s \(the live server runs core ffffffffff, this commit is 0123456789\).*server=force/);
   answer = { ok: true, protocol: PROTO };
   assert.equal((await run("--guard", "--wait-ms", "0")).status, 1, "an old server with no core");
   answer = null;
@@ -181,17 +181,6 @@ test("smoke: a server that matches only after a few polls goes on to play the ro
   assert.equal(f.calls(), 3);
 });
 
-test("waitForCore (the guard): polls until the live core is the commit's; gives up after the wait and says what it saw", async () => {
-  const t = noWait(), seen = [null, { core: "old" }, { core: "old" }, { core: CORE }];
-  let i = 0;
-  const ok = await waitForCore({ url: "u", headCore: CORE, healthImpl: async () => seen[Math.min(i++, seen.length - 1)], sleep: t.sleep });
-  assert.deepEqual([ok.ok, ok.waited, i, t.slept], [true, 15_000, 4, [5000, 5000, 5000]]);
-  const t2 = noWait(), never = await waitForCore({ url: "u", headCore: CORE, healthImpl: async () => ({ core: "old" }), sleep: t2.sleep });
-  assert.deepEqual([never.ok, never.waited, never.prod.core, t2.slept.length], [false, 60_000, "old", 12]);
-  const none = await waitForCore({ url: "u", headCore: CORE, waitMs: 0, healthImpl: async () => null, sleep: noWait().sleep });
-  assert.deepEqual([none.ok, none.prod], [false, null]);
-});
-
 test("the guard command polls: a server that gets the commit's core a moment later passes", async () => {
   answer = { ok: true, core: "ffffffffff", protocol: PROTO, sha: shaC };
   const flip = setTimeout(() => { answer = { ok: true, core: CORE, protocol: PROTO, sha: shaC }; }, 600);
@@ -199,4 +188,18 @@ test("the guard command polls: a server that gets the commit's core a moment lat
   clearTimeout(flip);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /the site may go live/);
+});
+
+// SPEC-079: a server deploy that changes server code but not the core (deploy.js) reaches the locations one by one: the first answers come from the old Worker version (core matches, commit does not)
+test("the guard waits until the live server's commit runs this commit's server code", async () => {
+  answer = { ok: true, core: CORE, protocol: PROTO, sha: shaB };           // the old Worker version: same core, older server code
+  const flip = setTimeout(() => { answer = { ok: true, core: CORE, protocol: PROTO, sha: shaC }; }, 500);
+  const r = await run("--guard", "--wait-ms", "5000", "--every-ms", "200");
+  clearTimeout(flip);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /the site may go live/);
+  answer = { ok: true, core: CORE, protocol: PROTO, sha: shaB };           // never reaches this location: fails after the wait, with the decision's reason
+  const stuck = await run("--guard", "--wait-ms", "400", "--every-ms", "200");
+  assert.equal(stuck.status, 1);
+  assert.match(stuck.stderr, /still does not run this commit's server code after 0 s \(1 server file changed since the live server's commit.*src\/core\/x\.js\).*server=force/);
 });

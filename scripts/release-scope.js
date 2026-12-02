@@ -66,17 +66,8 @@ async function health(url, fetchImpl = fetch) {
 }
 
 const pause = ms => new Promise(r => setTimeout(r, ms));
-/** the guard: ask /health every `everyMs` for up to `waitMs` until its core is this commit's (a new Worker version needs seconds to reach every location) → { ok, prod, waited } */
-async function waitForCore({ url, headCore, waitMs = 60_000, everyMs = 5000, healthImpl = health, sleep = pause }) {
-  for (let waited = 0; ; waited += everyMs) {
-    const prod = await healthImpl(url);
-    if (prod && prod.core === headCore) return { ok: true, prod, waited };
-    if (waited + everyMs > waitMs) return { ok: false, prod, waited };
-    await sleep(everyMs);
-  }
-}
 
-module.exports = { decide, watched, headCoreOf, changedSince, health, waitForCore };
+module.exports = { decide, watched, headCoreOf, changedSince, health };
 
 if (require.main === module) {
   (async () => {
@@ -88,17 +79,21 @@ if (require.main === module) {
     const { CFG } = await import(pathToFileURL(path.join(ROOT, "src", "core", "config.js")).href);
     const headCore = headCoreOf(cwd), headProtocol = CFG.ONLINE.PROTOCOL;
     if (process.argv.includes("--guard")) {
-      // polled: a new Worker version needs seconds to reach every location (--wait-ms / --every-ms shorten it for tests)
-      const g = await waitForCore({ url, headCore, waitMs: Number(arg("--wait-ms") ?? 60_000), everyMs: Number(arg("--every-ms") ?? 5000) });
-      if (g.ok) {
-        // SPEC-073 review: the same core is not enough — the origins the server accepts are in src/core/deploy.js, so the server must run this commit's server code, by the train's own rule (decide)
-        const d = decide({ prod: g.prod, headCore, headProtocol, changed: g.prod.sha ? changedSince(cwd, g.prod.sha) : null });
-        if (!d.online) { log(`the live server runs this commit's server code (core ${headCore}): the site may go live`); return; }
-        log(`the live server runs this commit's core, but not its server code (${d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.`);
-        process.exit(1);
+      // polled (SPEC-079): a new Worker version needs seconds to reach every location, and its first answers come from the old one — so the train's own rule (decide: core, protocol AND the commit's server code)
+      // is asked on every answer until it says the live server is this commit's (--wait-ms / --every-ms shorten it for tests)
+      const waitMs = Number(arg("--wait-ms") ?? 60_000), everyMs = Number(arg("--every-ms") ?? 5000);
+      let prod, d;
+      for (let waited = 0; ; waited += everyMs) {
+        prod = await health(url);
+        d = prod && decide({ prod, headCore, headProtocol, changed: prod.sha ? changedSince(cwd, prod.sha) : null });
+        if (d && !d.online) { log(`the live server runs this commit's server code (core ${headCore}): the site may go live`); return; }
+        if (waited + everyMs > waitMs) {
+          const s = Math.round(waited / 1000);
+          log(prod ? `the live server still does not run this commit's server code after ${s} s (${d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.` : `the live server did not answer ${url} (${s} s): the site must not go live before its server.`);
+          process.exit(1);
+        }
+        await pause(everyMs);
       }
-      log(g.prod ? `the live server still runs core ${g.prod.core ?? "(none)"} after ${Math.round(g.waited / 1000)} s but this commit is ${headCore}: the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.` : `the live server did not answer ${url} (${Math.round(g.waited / 1000)} s): the site must not go live before its server.`);
-      process.exit(1);
     }
     const prod = await health(url);
     const event = arg("--event") || "push", server = arg("--server") || "auto";
