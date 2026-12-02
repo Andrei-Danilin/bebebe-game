@@ -350,7 +350,7 @@ test.describe("the lobby and the messages a client sends", () => {
     await page.waitForFunction(() => window.__bb.online.state && window.__bb.online.slot === 0);
     await expect.poll(types).toEqual(expect.arrayContaining(["hello", "setName", "setLook", "setGear", "setProgress", "ping"]));
     const by = t => mock.sent.find(m => m.type === t);
-    expect(by("hello")).toEqual({ type: "hello", protocol: 1, core: CORE_BUILD, compat: COMPAT_VERSION, clientVersion: JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version, platform: "web", entitlement: "full", ownerKey: "k".repeat(32), });   // core: the fingerprint of this checkout's core (logs only since SPEC-060), compat: the version the Room compares
+    expect(by("hello")).toEqual({ type: "hello", protocol: 1, core: CORE_BUILD, compat: COMPAT_VERSION, clientVersion: JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version, platform: "web", entitlement: "full", finds: [], ownerKey: "k".repeat(32), });   // finds (SPEC-076): the sticker ids this device owns   // core: the fingerprint of this checkout's core (logs only since SPEC-060), compat: the version the Room compares
     expect(by("setName")).toEqual({ type: "setName", adj: 3, animal: 9 });
     expect(by("setLook").look).toEqual(await page.evaluate(() => { const s = window.__bb.skinSel?.p1 ?? null; return s && { hair: s.hair, hat: s.hat, jacket: s.jacket, pants: s.pants }; }) ?? by("setLook").look);
     expect(by("setGear")).toEqual({ type: "setGear", glove: "mittens", gloveCharges: 3, kisses: 4, kits: 2, upgrades: expect.objectContaining({ fastFeet: 2 }) });
