@@ -46,12 +46,14 @@ function build() {
   scene.add(group);
   return { id: G.find.id, cell: { x: c.x, y: c.y }, group, spin, sticker, sparkle, pic: !!art(stickerName(G.find.id)) };
 }
+// the meshes are of the level's find as it is now: same sticker, same spot (a Retry; none: no find)
+const sameFind = b => !!G.find && b.id === G.find.id && b.cell.x === G.find.cell.x && b.cell.y === G.find.cell.y;
 function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
 // the distance in cells from the nearest player to the find
 const nearest = c => Math.min(...G.littles.filter(l => l.kind === "player").map(l => Math.hypot(l.x - (c.x + 0.5) * CELL, l.y - (c.y + 0.5) * CELL) / CELL));
 /** every frame (three/sync.js syncScene): t — seconds */
 export function syncFind(t) {
-  if (built && (!G.find || built.id !== G.find.id || built.cell.x !== G.find.cell.x || built.cell.y !== G.find.cell.y)) drop();
+  if (built && !sameFind(built)) drop();
   if (!G.find) return;
   built ??= build();
   repaintWhenPictured();
