@@ -1,4 +1,35 @@
 {
   "_about": "SPEC-053 AC 2: the only way to accept an npm advisory of high or critical severity (scripts/audit.js). Each entry: id (a GHSA id or the npm advisory number), reason (why it does not hurt us), expires (YYYY-MM-DD, at most 90 days from today; an expired or too-distant entry fails the job). docs/process/maintenance.md.",
-  "ignore": []
+  "ignore": [
+    {
+      "id": "GHSA-mhqm-9wj8-w7r4",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-jmj2-9c5q-vw73",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-hqgx-p3r3-2cfg",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-gvrf-jx37-rjv5",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-4pf9-5fpx-xmr6",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-3wwj-8j6r-q339",
+      "reason": "tar (dev dependency of @capacitor/cli only; never shipped in the site or the app) extracts only Capacitor’s own bundled templates (cap add / init, spm) — never an untrusted archive; CI runs cap sync, which extracts nothing. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    }
+  ]
 }
