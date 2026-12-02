@@ -30,6 +30,41 @@
       "id": "GHSA-3wwj-8j6r-q339",
       "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
       "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-wpwg-r92p-fjjh",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-rgjp-p5j7-w36x",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-qv2w-fc3h-pm27",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-mpg7-vg3p-wc3m",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-ffhw-4r4q-5cwv",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-7c32-79xj-j3jp",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
+    },
+    {
+      "id": "GHSA-ph3c-p786-j4rp",
+      "reason": "tar is a dev dependency of @capacitor/cli only and is never shipped in the site or the app; it extracts only archives bundled inside @capacitor/cli itself (cap add / migrate / sync, e.g. capacitor-cordova-android-plugins.tar.gz), never an untrusted archive. The fix is tar 8, a major @capacitor/cli does not declare: update when Capacitor does (BACKLOG).",
+      "expires": "2027-02-28"
     }
   ]
 }
