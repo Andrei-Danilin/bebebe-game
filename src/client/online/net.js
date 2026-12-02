@@ -9,6 +9,7 @@ import { serverUrls } from "../../core/deploy.js";
 import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
 import { entitlement, helloFields } from "../entitlement.js";
+import { ownedFindIds } from "../finds.js";
 import { vrand } from "../../core/util.js";
 import { makeDelayLine } from "./delay.js";
 import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
@@ -240,7 +241,7 @@ function open(code) {
   sock.onopen = () => {
     if (ws !== sock) return;
     quiet = 0; steady = 0;
-    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), finds: Object.keys(progress.finds), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
+    send({ type: "hello", protocol: CFG.ONLINE.PROTOCOL, core: CORE_BUILD, compat: COMPAT.version, clientVersion: clientVersion(), platform: "web", ...helloFields(), finds: ownedFindIds(), ...(net.netdebug ? { netdebug: true } : {}), ...(token ? { token } : {}), ...(ownerKey ? { ownerKey } : {}) });
     startPing();
   };
   sock.onmessage = e => { quiet = 0; let m; try { m = JSON.parse(e.data); } catch (x) { return; } later(() => { if (ws === sock) onMessage(m); }, "in"); };

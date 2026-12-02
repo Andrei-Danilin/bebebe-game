@@ -627,7 +627,7 @@ export class Room extends DurableObject {
   found({ slot, id }) {
     const s = this.lobby?.slots[slot];
     if (!s) return;
-    s.finds = [...new Set([...(s.finds ?? []), id])]; s.pendingFind = id;
+    this.mergeFinds(s, [id]); s.pendingFind = id;
     this.shout({ type: "found", id, slot });
     this.tell(this.save());
   }

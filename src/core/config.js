@@ -310,6 +310,7 @@ export const CFG = {
     levels: [3, 6, 9, 12, 15, 18],
     spot: { minFromKids: 8, bush: 3, bushReach: 20, deadEnd: 2, walls: 3, behind: 1 },
     pick: 16,
+    dateSlackDays: 1,   // a date of the save later than now + this is no date (an imported save from a clock set far ahead would keep the album dot on for ever)
     list: [
       { id: "park-3", world: "park", level: 3, name: { en: "Ladybug", es: "Vaquita de San Antonio", pt: "Joaninha", ru: "Божья коровка" } },
       { id: "park-6", world: "park", level: 6, name: { en: "Pond duck", es: "Patito de la laguna", pt: "Patinho do lago", ru: "Утёнок" } },
@@ -429,6 +430,8 @@ export const worldIndex = world => Math.max(0, WORLDS.indexOf(world));
 // индекс сложности мира (CFG.WORLD_DIFFICULTY): скорость и сердечки Большого, монетки, время третьей звезды; неизвестный мир → 0
 export const worldDifficulty = world => CFG.WORLD_DIFFICULTY[world] ?? 0;
 export const levelsPerWorld = () => CFG.WORLD_TYPES.length;
+// SPEC-076: the sticker (CFG.FINDS.list entry) with this id, or null. Here, not in finds.js: the protocol, the save rules and the client read it without the level code
+export const findById = id => CFG.FINDS.list.find(f => f.id === id) ?? null;
 export const levelPos = n => Math.max(1, Math.min(levelsPerWorld(), Math.floor(n) || 1)) - 1;   // = clamp(…, 1, levelsPerWorld()) − 1 (util's clamp, inline: config imports nothing)
 // SPEC-022: боссы — одна таблица (мир → босс последнего уровня): look — образ (BOSS_LOOKS), extraHp — ключ CFG с прибавкой злости,
 // power — особая сила ("wide" — широкий толчок, null — нет), cloud — ключ CFG.MOOD_LOOK с размером тёмного облачка.

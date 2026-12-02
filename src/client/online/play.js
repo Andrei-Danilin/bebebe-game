@@ -11,11 +11,11 @@
 //   "Back to the room". Client module.
 import { G } from "../../core/active.js";
 import { levelSignature } from "../../core/compat.js";
-import { CFG } from "../../core/config.js";
+import { CFG, findById } from "../../core/config.js";
 import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
-import { foundFind } from "../finds.js";
+import { foundFind, ownedFindIds } from "../finds.js";
 import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeStar, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { frameSteps, vrand } from "../../core/util.js";
@@ -54,7 +54,7 @@ export function startOnlinePlay() {
   const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? s.look : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
   slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: BIG_SKINS[DAD_SKIN] }));
   // SPEC-076: this kid's own copy of the level's sticker — only when the Room places stickers (its welcome said so) and his save lacks it; the Room decides the pickup (never this device)
-  const findSlots = net.findsOn ? { ["p" + (me + 1)]: Object.keys(progress.finds) } : undefined;
+  const findSlots = net.findsOn ? { ["p" + (me + 1)]: ownedFindIds() } : undefined;
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true, findSlots });
   // SPEC-060 AC 5: the Room names the level it built; a client whose own build of the same level is not the same one (a shared part changed that the version key did not catch) must not draw it
   if (st.sig && mySignature(game) !== st.sig) { levelMismatch(); return; }
@@ -122,7 +122,7 @@ function leaveNext() { backToRoom(); leaveRoom(); setMode("home"); }
 // SPEC-076 AC 7c: the Room says a kid took the level's sticker. Ours: into the save at once (the "Found it!" plate, the flight), our copy hidden, and the Room is told it has arrived (it resends until then, AC 7d).
 // A friend's: a line "… found a sticker!" in the toast place. An id that is no sticker of the list is nothing (the Room is trusted, the message is not)
 function onFound(m) {
-  if (!CFG.FINDS.list.some(f => f.id === m.id) || !Number.isInteger(m.slot)) return;
+  if (!findById(m.id) || !Number.isInteger(m.slot)) return;
   if (m.slot !== net.slot) { ui.online.toast = { text: L().foundBy(slotNameText(m.slot)), t: ui.T }; return; }
   foundFind(m.id);
   const own = play.game && play.game.find;

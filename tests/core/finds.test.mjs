@@ -157,6 +157,13 @@ test("progress.finds: a fresh one has none, a stored one loads, a broken field o
   assert.deepEqual(loadProgress({}).finds, {});
 });
 
+test("a find or album date later than now + a day is no date (a far-future import must not keep the album dot on for ever)", () => {
+  const at = days => new Date(Date.now() + days * 864e5).toISOString(), soon = at(0.5), past = at(-3);
+  assert.deepEqual(loadProgress({ finds: { "park-3": soon, "park-6": at(2), "park-9": at(400), "park-12": past } }).finds, { "park-3": soon, "park-12": past });
+  assert.equal(loadProgress({ seen: { albumAt: at(400) } }).seen.albumAt, undefined, "the album date too");
+  assert.equal(loadProgress({ seen: { albumAt: soon } }).seen.albumAt, soon);
+});
+
 test("addFind keeps the first date and says whether the sticker is new", () => {
   setProgress(null);
   assert.equal(addFind("park-3", "2026-12-01"), true);

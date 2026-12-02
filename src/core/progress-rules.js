@@ -1,7 +1,7 @@
 // SPEC-011 AC 2b: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
-import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
+import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
@@ -89,8 +89,8 @@ function cleanEquip(v) {
 }
 const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 // SPEC-076: found stickers { id: date } from the save: only the ids of CFG.FINDS.list with a date text; a broken field or entry → nothing found there (the ids a newer version knows are held by save.js)
-const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
-const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && CFG.FINDS.list.some(f => f.id === id))) : {});
+const isDate = d => typeof d === "string" && Date.parse(d) <= Date.now() + CFG.FINDS.dateSlackDays * 864e5;   // (a date later than now + a day is none; NaN fails too)
+const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!findById(id))) : {});
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)

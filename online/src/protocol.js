@@ -1,7 +1,7 @@
 // SPEC-013 AC 4: protocol v1 — what the Room accepts from a client. Every incoming text is parsed here and nothing else reads it:
 // types and ranges are checked, the input vector is clamped to length 1, unknown fields are dropped (the result holds only the
 // fields of the message type), a text over CFG.ONLINE.MAX_MSG bytes is refused. Pure (no Workers API), so Node tests import it.
-import { CFG, GLOVES, UPGRADES, WORLDS, levelsPerWorld, upgTop } from "../../src/core/config.js";
+import { CFG, GLOVES, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop } from "../../src/core/config.js";
 import { COMPAT } from "../../src/core/compat.js";
 import { validShare } from "../../src/core/online-reward.js";
 import { HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
@@ -59,7 +59,7 @@ const count = (v, max) => (typeof v === "number" && Number.isFinite(v) ? Math.ma
 
 const maybe = (key, v) => (v === undefined ? {} : { [key]: v });   // a field of the message only when it was sent
 // SPEC-076: a sticker id (an id of CFG.FINDS.list) or undefined
-const findId = v => (typeof v === "string" && CFG.FINDS.list.some(f => f.id === v) ? v : undefined);
+const findId = v => (typeof v === "string" && findById(v) ? v : undefined);
 // SPEC-076 AC 7b: the sticker ids a client owns, clamped: known ids only, no repeats, at most as many as there are. Anything that is not an array is no field — that kid takes no part in finds
 const findsOf = v => (Array.isArray(v) ? [...new Set(v.map(findId).filter(id => id !== undefined))].slice(0, CFG.FINDS.list.length) : undefined);
 
@@ -119,7 +119,7 @@ const NORMALISE = {
     const netdebug = flag(m.netdebug);   // SPEC-062 AC 2: the client wants its input queue reported in its snapshots (the network panel); absent = no
     const finds = findsOf(m.finds);   // SPEC-076: optional, never refuses the hello (an old client has none)
     if ([clientVersion, platform, entitlement, compat, netdebug].includes(undefined) || token === null || ownerKey === null) return undefined;
-    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...maybe("finds", finds), ...(token === undefined ? {} : { token }), ...(ownerKey === undefined ? {} : { ownerKey }) };
+    return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...maybe("finds", finds), ...maybe("token", token), ...maybe("ownerKey", ownerKey) };
   },
   foundAck(m) { const id = findId(m.id); return id === undefined ? undefined : { id }; },   // SPEC-076 AC 7d: the client has the sticker of a `found` message in its save
   setLook(m) { const l = look(m.look); return l && { look: l }; },

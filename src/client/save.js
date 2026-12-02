@@ -20,7 +20,7 @@
 // Client module.
 
 import { G } from "../core/active.js";
-import { CFG, levelsPerWorld, WORLDS } from "../core/config.js";
+import { CFG, findById, levelsPerWorld, WORLDS } from "../core/config.js";
 import { progress, setProgress, worldProgress } from "../core/economy.js";
 import { validShare } from "../core/online-reward.js";
 import { badProgressFields, loadProgress } from "../core/progress-rules.js";
@@ -144,7 +144,7 @@ function holdProgress(h, pv, fut) {
   h.ownedKeys = unknownOf(pv.owned, Object.keys(OWN_LISTS));
   h.upgrades = unknownOf(pv.upgrades, Object.keys(progress.upgrades));
   h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt"]);
-  h.finds = pickKeys(pv.finds, id => !CFG.FINDS.list.some(f => f.id === id));   // SPEC-076: the finds of a newer version (ids this build does not know) are written back
+  h.finds = pickKeys(pv.finds, id => !findById(id));   // SPEC-076: the finds of a newer version (ids this build does not know) are written back
   for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);
   for (const [k, list] of Object.entries(OWN_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
   if (fut) h.fields = Object.fromEntries(badProgressFields(pv).map(k => [k, pv[k]]));
