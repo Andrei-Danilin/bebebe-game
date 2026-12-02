@@ -37,6 +37,10 @@ function screensOf(b) {
     ["level card open", card("park", 1, false), { mode: "levelCard", id: "card:close" }],
     ["level card boss", card("park", 20, true), { mode: "levelCard", id: "card:close" }],
     ["level card locked", card("school", 8, false), { mode: "levelCard", id: "card:close" }],
+    // SPEC-076 AC 8–9: the card's sticker slot (a missing one: the silhouette; a found one: the sticker) and the map's corners and "🔍 n/6" (the Winter's world title is the longest)
+    ["level card (a sticker hides)", card("park", 3, true), { mode: "levelCard", id: "card:close" }],
+    ["level card (a sticker found)", () => { card("park", 3, true)(); b.progress.finds = { "park-3": new Date(Date.now() - 60_000).toISOString() }; }, { mode: "levelCard", id: "card:close" }],
+    ["map park (stickers found)", () => { openAll(); b.progress.finds = Object.fromEntries(["park-3", "park-6", "park-12"].map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
     ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
     ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
     ["win", win("park", 3, false), { mode: "win", id: "nextLevel" }],
@@ -90,7 +94,9 @@ const onlineStates = (page, mock) => [
   ["online step 1 (alone)", async () => { await tap(page, "online:back"); await tap(page, "home:online"); await tap(page, "online:create"); await waitView(page, "lobby"); }, "online:invite"],
   ["online step 1 (friends)", async () => { mock.set({ slots: [human(0, 0), ...friends.slice(0, 2), BOT, BOT] }); await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:faces")); }, "online:start"],
   ["online step 2 (owner)", async () => { await tap(page, "online:faces"); await page.waitForFunction(() => window.__bb.online.step === "waiting"); await page.waitForFunction(() => window.__bb.slotPictures.length > 0); }, "online:start"],
-  ["online step 2 (owner, locked)", async () => { mock.set({ locked: true }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:slot:0")); await frames(page); }, "online:lock"]
+  ["online step 2 (owner, locked)", async () => { mock.set({ locked: true }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:slot:0")); await frames(page); }, "online:lock"],
+  // SPEC-076 AC 7e: the chip of a level that hides a sticker has its slot (the rest of the run stays on this level)
+  ["online step 2 (a level that hides a sticker)", async () => { mock.set({ locked: false, n: 6 }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:levelCard" && r.n === 6 && r.find)); await frames(page); }, "online:start"]
 ];
 // a run through the online screens of one language: kind "owner" (the states above), "guest" (his waiting screen) or "other" (a room that never answers: connecting; a server that needs a newer game: the error with
 // Update now). `audit(page, name, id)` is called with the page on each screen once it is drawn (the layout audit resizes and measures, scripts/shots.js takes pictures); `view`: { ctxOpts: the browser context, query: "?phone=1" or "", base: the site's address (default: the tests') }
@@ -98,7 +104,7 @@ async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
   const context = await browser.newContext(ctxOpts), page = await context.newPage();
   let hello = "silent";
   try {
-    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
+    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, n: 6, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
     await setUrl(page, MOCK);
     const errors = await openGame(page, { query, lang, base });
     await page.waitForFunction(() => window.__bb.artInfo.done);
