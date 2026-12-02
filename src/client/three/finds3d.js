@@ -5,9 +5,10 @@ import { CELL } from "../../core/config.js";
 import { G } from "../../core/active.js";
 import { findShown } from "../../core/finds.js";
 import { art } from "../art.js";
-import { drawSticker, stickerName } from "../finds.js";
+import { stickerName } from "../finds.js";
 import { LOOK } from "../look.js";
 import { inMenus } from "../state.js";
+import { drawSticker } from "../ui/sticker.js";
 import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
@@ -30,16 +31,16 @@ function quad(draw, size) {
 }
 // the sparkle: the picture fx_sparkle, else a four-pointed star
 function drawSparkle(c) {
-  const img = art("fx_sparkle"), m = TEX / 2;
+  const F = LOOK.FINDS_LOOK, img = art("fx_sparkle"), m = TEX / 2;
   if (img) { c.drawImage(img, 0, 0, TEX, TEX); return; }
   c.beginPath();
   for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, r = k % 2 ? m * 0.2 : m * 0.95; c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r); }
-  c.closePath(); c.fillStyle = "#fff7c2"; c.fill(); c.lineWidth = 4; c.strokeStyle = "#f59e0b"; c.stroke();
+  c.closePath(); c.fillStyle = F.glow; c.fill(); c.lineWidth = 4; c.strokeStyle = F.glowLine; c.stroke();
 }
 function build() {
   const F = LOOK.FINDS_LOOK, c = G.find.cell, group = new THREE.Group(), spin = new THREE.Group();
   const sticker = quad(paintSticker, F.size), sparkle = quad(drawSparkle, F.sparkle);
-  sticker.rotation.x = F.tilt; sparkle.rotation.x = -0.95; sparkle.position.y = F.y;   // the sparkle faces the camera like the bonus star
+  sticker.rotation.x = F.tilt; sparkle.rotation.x = F.sparkleTilt; sparkle.position.y = F.y;   // the sparkle faces the camera like the bonus star
   spin.add(sticker); group.add(spin, sparkle);
   group.position.set(P((c.x + 0.5) * CELL), 0, P((c.y + 0.5) * CELL));
   scene.add(group);
@@ -60,8 +61,8 @@ export function syncFind(t) {
   built.sparkle.visible = d > F.showR && d <= F.glintR && t % F.glintEvery < F.glintOn;
   if (!show) return;
   built.spin.rotation.y = t * F.spin;
-  built.sticker.position.y = F.y + Math.sin(t * 3) * F.bob;
-  built.sparkle.scale.setScalar(0.8 + 0.2 * Math.sin(t * 9));
+  built.sticker.position.y = F.y + Math.sin(t * F.bobSpeed) * F.bob;
+  built.sparkle.scale.setScalar(F.sparklePulse[0] + F.sparklePulse[1] * Math.sin(t * F.sparklePulse[2]));
 }
 /** the probe of the tests (__bb.findMeshes): is the sticker drawn, is the sparkle */
 export const findMeshes = () => ({ sticker: !!built && built.group.visible && built.sticker.visible, sparkle: !!built && built.group.visible && built.sparkle.visible });

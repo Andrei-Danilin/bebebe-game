@@ -25,7 +25,7 @@ export const ui = {
   // SPEC-012 AC 5: the client's timers of the core's hints (who, how long still) and the wide-push rings { x, y, t, r }
   kitHintT: 0, kitHintPi: 0, heardHintT: 0, heardHintPi: 0, waves: [],
   dots: /** @type {string[]} */ ([]), albumInfo: /** @type {any} */ (null),   // SPEC-076: the buttons whose red dot was drawn this frame, and the album page of this frame (the probes)
-  album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: the album tab (ui/character/album.js): the page (an index of WORLDS), the slot shown big, the ring of the slots
+  album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false, shadows: /** @type {Map<string, any>} */ (new Map()) },   // SPEC-076: the album tab (ui/character/album.js): the page (an index of WORLDS), the slot shown big, the ring of the slots, the silhouettes made so far (openAlbum lets them go)
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: the sticker just picked up and the seconds since (the "Found it!" plate and its flight to the corner: finds.js)
   tip: /** @type {null | string} */ (null), tipInfo: null,   // SPEC-042 AC 11: the "New here!" card is open for this world (ui/tip.js; it stands in the level card's place) and what it drew (the probe)
   bigTag: /** @type {null | { x: number, y: number, w: number, h: number, below: boolean, sz: number, blocks: { x: number, y: number, w: number, h: number }[] }} */ (null),   // SPEC-048 AC 8: where Dad's name tag was drawn this frame (above his head, or below his feet when it would sit on the team's chips or the mini-map)

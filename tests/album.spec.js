@@ -1,13 +1,11 @@
 // SPEC-076 AC 10–15 (step 5): the sticker album — a tab of the Character screen with one page per world: the red dot of a new find, paging by keys, pad and swipe, the page of the world played last first, a found sticker and a
 // silhouette, a sticker shown big, the stamp of a full page (and the event albumPageDone once), a page of a world the Full game opens (🎁) and of one the progress keeps shut, the line on the Progress page, the Back paths.
 const { test, expect } = require("./pw");
-const { openGame, frames, padPress, stubPads, storedSave } = require("./helpers");
+const { openGame, frames, padPress, stubPads, storedSave, giveFinds: give } = require("./helpers");
 
-const NOW = () => new Date(Date.now() - 60_000).toISOString();
 const album = page => page.evaluate(() => window.__bb.albumInfo);
 const key = async (page, k) => { await page.keyboard.press(k); await frames(page); };
 const openTab = async (page, tab = "album") => { await page.evaluate(t => { window.__bb.resetMenus(); window.__bb.openShop("home", t); }, tab); await frames(page); };
-const give = (page, ids, at) => page.evaluate(([ids, at]) => { for (const id of ids) window.__bb.progress.finds[id] = at; }, [ids, at ?? NOW()]);
 const tapSlot = async (page, i) => { await page.evaluate(k => window.__bb.tapButton(k), "album:slot:" + i); await frames(page); };
 
 test("the dot shows after a find and goes away when the album opens", async ({ page }) => {
@@ -121,7 +119,7 @@ test("a tap shows a sticker big: a found one with its name, a missing one with w
   expect(await page.evaluate(() => window.__bb.mode)).toBe("shop");
   await tapSlot(page, 1);
   a = await album(page);
-  expect([a.big, a.bigFound, a.bigText]).toEqual([1, false, "Hidden on level 6: Park. Look around!"]);
+  expect([a.big, a.bigFound, a.bigText]).toEqual([1, false, "Hidden on level 6 of Park. Look around!"]);
   await page.evaluate(() => window.__bb.tapButton("album:close")); await frames(page);
   expect((await album(page)).big).toBeNull();
   await page.evaluate(() => window.__bb.goBack()); await frames(page);
@@ -178,6 +176,18 @@ test("a full page gets the stamp 'Complete!' and 'Reward: soon'; the event album
   expect(errors).toEqual([]);
 });
 
+test("a page filled with no pickup (a merge, a code, a restored copy) has the stamp, and fullPages() lists it: the stamp comes from the save, not from an event", async ({ page }) => {
+  const errors = await openGame(page);
+  await give(page, ["park-3", "park-6", "park-9", "park-12", "park-15"]);
+  expect(await page.evaluate(() => window.__bb.finds.full), "five of six").toEqual([]);
+  await give(page, ["park-18"]);
+  expect(await page.evaluate(() => [window.__bb.finds.full, window.__bb.events.filter(e => e.type === "albumPageDone").length]), "the log has no line: nothing was picked up").toEqual([["park"], 0]);
+  await openTab(page);
+  expect((await album(page)).full).toBe(true);
+  expect(await page.evaluate(() => window.__bb.hudRects.filter(r => r.id === "album:done" || r.id === "album:reward").map(r => r.text))).toEqual(["Complete!", "Reward: soon"]);
+  expect(errors).toEqual([]);
+});
+
 test("a world the Full game opens shows silhouettes with the 🎁 and opens the Full game card; a world the progress keeps shut says what to finish", async ({ page }) => {
   const errors = await openGame(page);
   await page.evaluate(() => { window.__bb.setProgress(null); window.__bb.CFG.MONETIZATION.enforce = true; });
@@ -198,7 +208,7 @@ test("a world the Full game opens shows silhouettes with the 🎁 and opens the 
     expect([b.world, b.closed], "the Field is shut by the progress").toEqual(["field", "locked"]);
     expect(await page.evaluate(() => window.__bb.hudRects.find(r => r.id === "album:lock").text)).toBe(await page.evaluate(async () => (await import("./src/client/flow.js")).lockedText("field")));
     await tapSlot(page, 1);
-    expect((await album(page)).bigText, "a tap still says where it hides").toBe("Hidden on level 6: Football field. Look around!");
+    expect((await album(page)).bigText, "a tap still says where it hides").toBe("Hidden on level 6 of Football field. Look around!");
   } finally { await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = false; }); }
   expect(errors).toEqual([]);
 });

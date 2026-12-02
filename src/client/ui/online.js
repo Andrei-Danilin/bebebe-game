@@ -25,7 +25,7 @@ import { ringDraw, ringHides, ringKey, ringList, ringPad } from "./ring.js";
 import { cardInset, menuFrameGeom, minPx, phoneFrameGeom, px as c, textFont } from "./layout.js";
 import { menuFrame, phoneFrame } from "./menu.js";
 import { drawCard } from "./paper.js";
-import { drawFindSlot } from "./stop.js";
+import { drawFindSlot } from "./sticker.js";
 import { fitText, fz, noteRows, noteText, pWrap, rowsAt, scaledW } from "./text.js";
 import { debugSearch, isNative } from "../native.js";
 

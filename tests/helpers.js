@@ -232,6 +232,9 @@ function sharedPage() {
   return { get, close };
 }
 
+// SPEC-076: the stickers found (progress.finds) on the page's device, dated a minute ago unless `at` says so — what a pickup, a merge or an import leaves in the save
+const giveFinds = (page, ids, at = new Date(Date.now() - 60_000).toISOString()) => page.evaluate(([ids, at]) => { for (const id of ids) window.__bb.progress.finds[id] = at; }, [ids, at]);
+
 // SPEC-025 phase 2: storage as a device had it before bebebe-save existed — every bebebe-save* key removed, the given old keys
 // written (an object as JSON, a string as is; null removes the key) — so the next reload migrates them like a first start of the
 // new build. The caller reloads (reloadGame).
@@ -378,4 +381,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

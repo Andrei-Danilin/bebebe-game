@@ -25,15 +25,21 @@ export function drawArt(name, x, y, w, h) {
   fadeOut(ga);
   return true;
 }
-// вписать по центру (cx, cy) в квадрат size, пропорции картинки сохраняются
+// the picture `img` (an image or a canvas) drawn into the context c, fitted into a `size` px square centred at (cx, cy), keeping its shape → the size it was drawn at { w, h }
+export function fitImage(c, img, cx, cy, size) {
+  const iw = img.naturalWidth ?? img.width, ih = img.naturalHeight ?? img.height, k = size / Math.max(iw, ih), w = iw * k, h = ih * k;
+  c.drawImage(img, cx - w / 2, cy - h / 2, w, h);
+  return { w, h };
+}
+// вписать по центру (cx, cy) в квадрат size, пропорции картинки сохраняются → { w, h } нарисованного (SPEC-076: the tape sits on the corners of a sticker) или false, если картинки нет
 export function drawArtFit(name, cx, cy, size) {
   const img = art(name);
   if (!img) return false;
-  const s = size / Math.max(img.naturalWidth, img.naturalHeight), w = img.naturalWidth * s, h = img.naturalHeight * s;
   const ga = fadeIn(name);
-  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h); noteArt(name);
+  const drawn = fitImage(ctx, img, cx, cy, size);
+  noteArt(name);
   fadeOut(ga);
-  return true;
+  return drawn;
 }
 
 function textArt(text, x, y, stroke) {

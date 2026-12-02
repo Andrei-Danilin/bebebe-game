@@ -5,25 +5,14 @@
 // ring on the chosen one. The button of a stop is the caller's. Client module.
 import { CFG } from "../../core/config.js";
 import { L } from "../../i18n.js";
-import { drawFit, drawSticker, silhouette, stickerName } from "../finds.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { artOr, drawArtFit, emojiAt, fillT } from "./artdraw.js";
 import { circle, drawStar, drawStarArt, fillStroke, rr } from "./draw.js";
 import { hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
+import { drawStickerPicture } from "./sticker.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
-
-// SPEC-076: a sticker's picture on the screen (counted as art), or — until it is in — the paper disc with its letter
-export function drawStickerPicture(id, x, y, size) { if (!drawArtFit(stickerName(id), x, y, size)) drawSticker(ctx, id, x, y, size); }
-// a missing sticker: the silhouette of its picture (while the picture is not in: a plain grey disc)
-export function drawStickerShadow(id, x, y, size) {
-  const sh = silhouette(id);
-  if (sh) { drawFit(ctx, sh, x, y, size); return; }
-  ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fillStyle = LOOK.ALBUM_LOOK.silhouette; ctx.fill();
-}
-/** the sticker slot of a level (AC 8, 7e: the level card and the lobby's chip): the sticker in colour once found, its silhouette while it hides — `size` px wide, centred at (x, y) */
-export const drawFindSlot = (id, found, x, y, size) => (found ? drawStickerPicture : drawStickerShadow)(id, x, y, size);
 
 // SPEC-076 AC 9: the sticker found on this level, tiny in the stop's top left corner (a level still hiding its sticker shows nothing)
 function stickerCorner(id, cx, cy, R, w) {
@@ -78,7 +67,7 @@ function paintCircle(q, info, look) {
   // SPEC-020: the stop is a picture from 20_levelmap_parts (the boss one always its own; a locked boss paler, with a padlock)
   const sprite = boss ? "stop_boss" : info.locked ? "stop_locked" : info.next ? "stop_current" : "stop_empty";
   if (boss && info.locked) ctx.globalAlpha = 0.6;
-  const drawn = drawArtFit(sprite, cx, cy, q.w * P.stop * (sprite === "stop_current" ? P.glow : 1));
+  const drawn = !!drawArtFit(sprite, cx, cy, q.w * P.stop * (sprite === "stop_current" ? P.glow : 1));
   ctx.globalAlpha = 1;
   if (!drawn) { circle(cx, cy, R); fillStroke(info.locked ? A.closed : info.next ? A.next : A.open, 3 * k); }
   let numY = cy + 1, numSz = R * 0.85;

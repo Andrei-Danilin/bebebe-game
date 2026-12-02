@@ -1,11 +1,9 @@
 // SPEC-076 AC 8, 9 and 7e (step 6): where the stickers show outside the level — the level card's slot beside the stars (the grey silhouette while it hides, the sticker in colour once found, nothing on a level
 // without one), the map's tiny sticker corner on a found level and the "🔍 n/6" of the world title, and the online lobby's chip of the chosen level with the same slot, from this device's own finds.
 const { test, expect } = require("./pw");
-const { openGame, frames } = require("./helpers");
+const { openGame, frames, giveFinds: give } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, tap } = require("./online-mock");
 
-const NOW = () => new Date(Date.now() - 60_000).toISOString();
-const give = (page, ids) => page.evaluate(([ids, at]) => { for (const id of ids) window.__bb.progress.finds[id] = at; }, [ids, NOW()]);
 const card = async (page, world, n) => { await page.evaluate(([w, n]) => { const b = window.__bb; b.resetMenus(); b.world = w; b.mode = "map"; b.showCard(n); }, [world, n]); await frames(page); return page.evaluate(() => ({ card: window.__bb.levelCard, hud: window.__bb.hudRects.find(h => h.id === "card:find") ?? null, frame: window.__bb.cardRect })); };
 const map = async (page, world) => { await page.evaluate(w => { const b = window.__bb; b.resetMenus(); b.world = w; b.mode = "map"; }, world); await frames(page); return page.evaluate(() => ({ m: window.__bb.mapInfo, title: window.__bb.hudRects.find(h => h.id === "map:title") })); };
 const stickerDrawn = (page, id) => page.waitForFunction(k => window.__bb.artUse[k] > 0, "sticker_" + id.replace("-", "_"), { timeout: 20000 });

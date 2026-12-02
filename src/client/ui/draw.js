@@ -9,7 +9,7 @@ import { inBush } from "../../core/vision.js";
 import { L } from "../../i18n.js";
 import { art, FX_ART, HEART_ART, ITEM_ART, PAPER_BTN, POP_ART } from "../art.js";
 import { activeSticks, stickR } from "../devices.js";
-import { drawSticker, foundFlight } from "../finds.js";
+import { foundFlight } from "../finds.js";
 import { KID_HEAD_R, LOOK } from "../look.js";
 import { nameFor, nameOf } from "../names.js";
 import { P_COLORS } from "../outfits.js";
@@ -22,6 +22,7 @@ import { moodOf } from "../three/sync.js";
 import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
+import { drawSticker } from "./sticker.js";
 import { fitText, fmtTime, fz, label, labelInk, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -307,9 +308,9 @@ const fxA = { x: 0, y: 0 }, fxB = { x: 0, y: 0 };
 function drawFoundFlight() {
   const p = foundFlight(), f = G.find;
   if (p === null || !f) return;
-  const [from, to] = LOOK.FINDS_LOOK.flySize.map(cpx), a = toScreen((f.cell.x + 0.5) * CELL, (f.cell.y + 0.5) * CELL, 20), k = p * p * (3 - 2 * p), m = cpx(12) + to / 2;
+  const F = LOOK.FINDS_LOOK, [from, to] = F.flySize.map(cpx), a = toScreen((f.cell.x + 0.5) * CELL, (f.cell.y + 0.5) * CELL, F.flyHeight), k = p * p * (3 - 2 * p), m = cpx(F.flyEdge) + to / 2;
   ctx.save();
-  ctx.globalAlpha = Math.min(1, (1 - p) / 0.3);
+  ctx.globalAlpha = Math.min(1, (1 - p) / F.flyFade);
   drawSticker(ctx, ui.found.id, a.x + (UW - m - a.x) * k, a.y + (m - a.y) * k, from + (to - from) * k);
   ctx.restore();
 }

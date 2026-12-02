@@ -5,9 +5,9 @@
 import { CFG } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
-import { art, worldArt } from "../../art.js";
+import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumDot, albumPages, findName, stickerName, worldFinds } from "../../finds.js";
+import { albumDot, albumPageFull, albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
 import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
@@ -19,31 +19,30 @@ import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
 import { M, minHint, minMain, num, pick } from "../panel.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
-import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../stop.js";
+import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../sticker.js";
 import { pageDots } from "../story.js";
 import { fitLine, lineAt, noteRows, rowsAt } from "../text.js";
 
 const A = () => LOOK.ALBUM_LOOK, own = key => pick(A(), key), st = () => ui.album;
 const world = () => albumPages()[st().page];
-const slotsOf = w => CFG.FINDS.list.filter(f => f.world === w);
 // a tap hides the ring (the keys put it back); every button of the screen goes through this
 const off = fn => ringHides(st(), fn);
 
 // ---------- the page ----------
 // a piece of tape across the corner at (x, y): one strip of the tape picture (its crossed pair is cut to the one that runs across a corner: dir −1 "/" at the top left, 1 "\\" at the top right), s px long; none yet: a beige strip
 function tape(x, y, s, dir) {
+  const F = LOOK.FINDS_LOOK;
   ctx.save(); ctx.translate(x, y); ctx.rotate(dir * Math.PI / 4);
-  ctx.beginPath(); ctx.rect(-s, -s * 0.2, 2 * s, s * 0.4); ctx.clip();
+  ctx.beginPath(); ctx.rect(-s, -s * F.tapeThick, 2 * s, s * F.tapeThick * 2); ctx.clip();
   ctx.rotate(-dir * Math.PI / 4);
-  if (!drawArtFit("sticker_tape", 0, 0, s * 1.4)) { ctx.rotate(dir * Math.PI / 4); ctx.fillStyle = "rgba(226,205,150,.85)"; ctx.fillRect(-s / 2, -s * 0.12, s, s * 0.24); }
+  if (!drawArtFit("sticker_tape", 0, 0, s * F.tapeFit)) { ctx.rotate(dir * Math.PI / 4); ctx.fillStyle = F.tapeColor; ctx.fillRect(-s / 2, -s * F.tapeStrip / 2, s, s * F.tapeStrip); }
   ctx.restore();
 }
 // a found sticker: its picture a little tilted (each slot its own way), tape at the two top corners
 function drawFound(id, x, y, size, i) {
-  const t = A().tilt, s = size * A().tape, img = art(stickerName(id)), k = img ? size / Math.max(img.naturalWidth, img.naturalHeight) : 1;
-  const w = img ? img.naturalWidth * k : size, h = img ? img.naturalHeight * k : size;   // (the picture's own shape: the tape sits on its corners)
+  const t = A().tilt, s = size * A().tape;
   ctx.save(); ctx.translate(x, y); ctx.rotate(t[i % t.length]);
-  drawStickerPicture(id, 0, 0, size);
+  const { w, h } = drawStickerPicture(id, 0, 0, size);   // (the picture's own shape: the tape sits on its corners)
   for (const d of [-1, 1]) tape(d * w * (0.5 - A().tapeSink), -h * (0.5 - A().tapeSink), s, d);
   ctx.restore();
 }
@@ -70,7 +69,7 @@ function drawStrip(r, w, full, wo) {
   if (full) {
     const s = h * A().stamp;
     ctx.save(); ctx.translate(r.x + s / 2, r.y + r.h - h / 2); ctx.rotate(A().stampTilt);
-    if (!drawArtFit("stamp_complete", 0, 0, s)) { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
+    if (!drawArtFit("stamp_complete", 0, 0, s)) { ctx.fillStyle = A().stampColor; ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
     const left = r.x + s + g, half = (r.x + r.w - left - g) / 2;
     lineAt("album:done", fitLine(L().albumDone, own("label") * 1.3, minMain(), half), left, r.y + r.h - h / 2, M().title, { align: "left" });
@@ -80,7 +79,7 @@ function drawStrip(r, w, full, wo) {
 
 // ---------- the screen ----------
 export function albumPage() {
-  const G = progressGeom(), B = G.B, g = own("gap"), w = world(), list = slotsOf(w), have = worldFinds(w), wo = worldOpenNow(w), gift = wo.reason === "purchase";
+  const G = progressGeom(), B = G.B, g = own("gap"), w = world(), list = worldStickers(w), have = worldFinds(w), wo = worldOpenNow(w), gift = wo.reason === "purchase";
   const area = { x: G.left.x, y: G.left.y, w: G.right.x + G.right.w - G.left.x, h: G.left.h }, nw = PHONE ? B : B * 1.4, icon = B * 0.9, sp = num("sp");
   fitButton(area.x, area.y, nw, B, "◀", M().nav, off(() => albumTurn(-1)), "small").id = "album:prev";
   fitButton(area.x + area.w - nw, area.y, nw, B, "▶", M().nav, off(() => albumTurn(1)), "small").id = "album:next";
@@ -89,7 +88,7 @@ export function albumPage() {
   lineAt("album:title", t, x0 + icon + sp, area.y + B / 2, M().ink, { align: "left", plain: true });
   const dotsH = own("strip") * 0.5, top = area.y + B + own("headGap"), page = { x: area.x, y: top, w: area.w, h: area.y + area.h - dotsH - top - g };
   drawPaper(page);
-  const inner = { x: page.x + own("pad"), y: page.y + own("pad"), w: page.w - 2 * own("pad"), h: page.h - 2 * own("pad") }, full = have === list.length;
+  const inner = { x: page.x + own("pad"), y: page.y + own("pad"), w: page.w - 2 * own("pad"), h: page.h - 2 * own("pad") }, full = albumPageFull(w);
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift));
   drawStrip(inner, w, full, wo);
@@ -101,10 +100,10 @@ export function albumPage() {
 
 // a sticker shown big, over the page (screens.js draws it with the card's dim): the found one with its name, a missing one with where it hides
 export function drawAlbumBig() {
-  const w = world(), f = slotsOf(w)[st().big], found = !!progress.finds[f.id], d = dialogGeom(), cw = Math.min(d.cw, own("bigW") * d.k), ch = Math.min(UH - 8 * d.k, cw * 1.05);
+  const w = world(), f = worldStickers(w)[st().big], found = !!progress.finds[f.id], d = dialogGeom(), cw = Math.min(d.cw, own("bigW") * d.k), ch = Math.min(UH - 8 * d.k, cw * A().bigH);
   const card = dialogCard({ ...d, cw }, ch, found ? findName(f.id) : L().worlds[w], ["album:close", "album:bigTitle"], () => { st().big = null; });
   const text = found ? `${L().worlds[w]} · ${L().albumLevel(f.level)}` : L().albumHint(f.level, L().worlds[w]), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
-  const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big * 1.6), cx = card.x + cw / 2;
+  const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big), cx = card.x + cw / 2;
   drawFindSlot(f.id, found, cx, card.body + size / 2, size);
   rowsAt("album:bigText", rows, cx, card.body + size + d.g, M().ink, 800, text);
   ui.albumInfo = { ...ui.albumInfo, bigText: text, bigFound: found };
@@ -125,7 +124,7 @@ export function albumLine() {
   const G = progressGeom(), at = ui.hudRects.find(r => r.id === "progress:clothes");
   if (!at) return;
   const n = CFG.FINDS.list.filter(f => progress.finds[f.id]).length, text = L().albumCount(n, CFG.FINDS.list.length);
-  iconTab(G.right.x, at.y + at.h + c(8), G.right.w, PHONE ? G.B : G.B * 0.8, { icon: "ui_album", text, full: "📒 " + text, color: M().friends, act: () => setShopTab("album"), id: "progress:album:open" }, "small");
+  iconTab(G.right.x, at.y + at.h + c(A().lineGap), G.right.w, PHONE ? G.B : G.B * A().lineH, { icon: "ui_album", text, full: "📒 " + text, color: M().friends, act: () => setShopTab("album"), id: "progress:album:open" }, "small");
 }
 
 // ---------- keyboard and gamepad ----------
