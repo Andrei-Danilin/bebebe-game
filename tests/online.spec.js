@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap } = require("./online-mock");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
@@ -975,6 +975,28 @@ test.describe("SPEC-063: the room's steps", () => {
     await page.waitForFunction(() => window.__bb.online.step === "waiting");
     await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing", "waiting"]);
     expect(sentOf(mock, "setLevel"), "no level cell was pressed").toEqual([]);
+  });
+
+  test("review: pressing Invite with the ring on it opens step 2 with no ring (the keys, then the pad): the next Enter / A presses step 2's main button, not the button at the old index", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0 });
+    await stubPads(page);
+    await buttonDrawn(page, "online:invite");
+    const ring = () => page.evaluate(() => [window.__bb.online.ring, window.__bb.online.focus]);
+    await page.keyboard.press("ArrowLeft");                                      // the ring appears on the main button: Invite
+    expect((await ring())[0]).toBe(true);
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await buttonDrawn(page, "online:changeLevel");
+    expect(await ring(), "step 2 opens with no ring (keys)").toEqual([false, null]);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => window.__bb.online.step === "choosing" && window.__bb.buttonRects.some(r => r.id === "online:invite"));
+    await padPress(page, 14);                                                    // D-pad ←: the ring on Invite again
+    expect((await ring())[0]).toBe(true);
+    await padPress(page, 0);                                                     // A presses it
+    await page.waitForFunction(() => window.__bb.online.step === "waiting");
+    await buttonDrawn(page, "online:changeLevel");
+    expect(await ring(), "step 2 opens with no ring (pad)").toEqual([false, null]);
+    await expect.poll(() => sentOf(mock, "setStep").map(m => m.step)).toEqual(["waiting", "choosing", "waiting"]);
   });
 
   test("review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again", async ({ page }) => {

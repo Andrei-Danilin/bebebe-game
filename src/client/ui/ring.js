@@ -27,14 +27,14 @@ function ringTarget(s, list) {
   return s.ring && s.focus !== null ? list[Math.min(list.length - 1, s.focus)] : list.find(q => q.main);
 }
 /** Enter / Space / A on a screen whose buttons have the ids `prefix…`: the ringed (or main) button is pressed and the ring stays where it was (the tap that a press is hid it), so a keyboard player goes on to the
- * next choice → whether a button was pressed
+ * next choice — unless the press reset the ring (a new screen) → whether a button was pressed
  * @param {{ focus: number | null, ring: boolean }} s @param {string} prefix */
 function ringPress(s, prefix) {
   const b = ringTarget(s, ringList(prefix));
   if (!b) return false;
   const { focus, ring } = s;
   b.act();
-  Object.assign(s, { focus, ring });
+  if (s.focus === focus) s.ring = ring;   // (an act that moved the ring — another step is another screen — has put it where it wants it: not put back)
   return true;
 }
 /** a key on such a screen: the arrows move the ring, Enter / Space press → whether a button was pressed
