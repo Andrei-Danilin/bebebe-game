@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -45,6 +45,9 @@ export function gearBack(game, lobby) {
   });
 }
 export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, "bot"));
+// SPEC-076 AC 7b: the stickers follow the kids who come and go during a level (the client of a kid who arrives places his own copy when he starts drawing, so the Room must hold the same one)
+export const findJoined = (game, i, s) => withGame(game, () => joinFind(slotName(i), s.finds));
+export const findFreed = (game, i) => withGame(game, () => freeFind(slotName(i)));
 
 // the inputs of one kid (SPEC-013 step 5): a message `input` carries the stick and the presses of the client's steps up to its `seq` — seq counts the kid's
 // steps since the level began, so a message covers (the last seq .. seq] steps (1 when it comes every step, 2 at 30 messages a second). The Room plays them back one

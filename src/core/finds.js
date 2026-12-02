@@ -6,7 +6,7 @@ import { emit, logEcon } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { cellsOf } from "./tricks/kit.js";
 import { dist, mulberry32, noGameRng } from "./util.js";
-import { canAct, los, seeSolidAt } from "./world.js";
+import { canAct, inSafe, los, seeSolidAt } from "./world.js";
 import { G } from "./active.js";
 
 const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
@@ -23,7 +23,7 @@ function markZone(mark, z, pad) {
   const x0 = Math.floor(z.x / CELL) - pad, y0 = Math.floor(z.y / CELL) - pad, x1 = Math.ceil((z.x + z.w) / CELL) + pad, y1 = Math.ceil((z.y + z.h) / CELL) + pad;
   for (let y = Math.max(0, y0); y < Math.min(ROWS, y1); y++) for (let x = Math.max(0, x0); x < Math.min(COLS, x1); x++) mark[y * COLS + x] = 1;
 }
-const insideKidsHouse = i => { const z = G.safeZone, c = center(i % COLS, (i / COLS) | 0); return !!z && c.x > z.x && c.x < z.x + z.w && c.y > z.y && c.y < z.y + z.h; };
+const insideKidsHouse = i => inSafe(center(i % COLS, (i / COLS) | 0));
 // the cells next to cell i that the kids can walk on
 function openNeighbours(i) {
   const x = i % COLS, y = (i / COLS) | 0;
@@ -78,6 +78,20 @@ export function placeFind() {
   const spot = findSpot();
   if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, ...(parts ? { parts } : {}) };
 }
+// online, the active game: a kid takes a slot during the level (a friend who joins, a kid back from away, one in a freed slot). His copy is open exactly when his own list (`owned`, null: no part) lacks the
+// sticker, else he has none. Nobody took part at Start: the level's find is made now (findSpot is the one stream; placeFind would reset the copies the others took)
+export function joinFind(slot, owned) {
+  const f = findOf(G.world, G.level), open = !!owned && !!f && !owned.includes(f.id);
+  if (!CFG.FINDS_ON || !f || G.tutorialGame || (!G.find && !open)) return;
+  if (!G.find) {
+    const spot = findSpot();
+    if (!spot) return;
+    G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, parts: {} };
+  }
+  if (open) G.find.parts[slot] = "open"; else delete G.find.parts[slot];
+}
+/** online, the active game: the kid of the slot is gone for good — his copy goes with him (the next kid in the slot has his own, joinFind) */
+export function freeFind(slot) { if (G.find?.parts) delete G.find.parts[slot]; }
 // update's call, each step of a normal level (never the coin rain: its steps do not come here): a player on his feet within reach takes the sticker. The core only says so (the event "found"): the client keeps it in the save
 export function updateFind() {
   const f = G.find;

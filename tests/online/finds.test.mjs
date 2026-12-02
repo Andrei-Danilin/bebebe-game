@@ -5,7 +5,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame, findOf } from "../../src/core/index.js";
 import { parseClientMessage } from "../../online/src/protocol.js";
-import { foundEvents, makeGame, stepGame, warpToFind } from "../../online/src/sim.js";
+import { findFreed, findJoined, foundEvents, humanJoined, makeGame, stepGame, warpToFind } from "../../online/src/sim.js";
 import { HELLO, INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 const IDS = CFG.FINDS.list.map(f => f.id);
@@ -73,10 +73,63 @@ test("a level without a find (level 1, level 20) places none online either", () 
   assert.equal(makeGame(lobby([human(0, [])], "park", 1), { seed: 5 }).find, null);
 });
 
+// SPEC-076 AC 7b (review fix): every kid who lacks the sticker sees it and can take it, whenever he comes
+test("a kid who joins during the level gets his own copy and can take it; the others' copies stay as they are", () => {
+  const g = makeGame(lobby([human(0, [])]), { seed: 5 });
+  g.find.parts.p1 = "taken";
+  humanJoined(g, 1, human(1, []));
+  findJoined(g, 1, human(1, []));
+  assert.deepEqual(g.find.parts, { p1: "taken", p2: "open" }, "his copy is open; the first kid's taken stays");
+  assert.equal(warpToFind(g, 1), true);
+  stepGame(g);
+  assert.deepEqual(foundEvents(g), [{ slot: 1, id: "park-3" }]);
+});
+
+test("a kid who was away at Start comes back and gets his copy", () => {
+  const away = { ...human(1, []), awayUntil: Date.now() + 9999 };
+  const g = makeGame(lobby([human(0, []), away]), { seed: 5 });
+  assert.deepEqual(g.find.parts, { p1: "open" });
+  findJoined(g, 1, { ...away, awayUntil: null });
+  assert.deepEqual(g.find.parts, { p1: "open", p2: "open" });
+});
+
+test("nobody took part at Start: the first kid who joins and lacks it makes the find, on the client's spot, without wiping anything", () => {
+  const g = makeGame(lobby([human(0, null)]), { seed: 5 });
+  assert.equal(g.find, null);
+  findJoined(g, 1, human(1, ["field-6"]));
+  assert.equal(g.find.parts.p2, "open");
+  const client = createGame({ world: "park", n: 3, mode: "online-a", seed: 1, findSlots: { p2: [] }, fx: false });
+  assert.deepEqual(g.find.cell, client.find.cell);
+  findJoined(g, 2, human(2, []));
+  assert.deepEqual(g.find.parts, { p2: "open", p3: "open" });
+  const none = makeGame(lobby([human(0, null)]), { seed: 5 });
+  findJoined(none, 1, human(1, ["park-3"]));
+  assert.equal(none.find, null, "a kid who owns it: still no find");
+  findJoined(none, 2, human(2, null));
+  assert.equal(none.find, null, "an old client: none");
+});
+
+test("a freed slot: its copy goes; the kid who takes the slot and owns the sticker has none and takes nothing; one who lacks it gets his own", () => {
+  const g = makeGame(lobby([human(0, []), human(1, [])]), { seed: 5 });
+  findFreed(g, 1);
+  assert.deepEqual(g.find.parts, { p1: "open" });
+  findJoined(g, 1, human(1, ["park-3"]));
+  assert.deepEqual(g.find.parts, { p1: "open" }, "the owner of the sticker has no copy");
+  assert.equal(warpToFind(g, 1), false);
+  g.fx.length = 0;
+  const l = g.littles[1];
+  Object.assign(l, { x: (g.find.cell.x + 0.5) * 32, y: (g.find.cell.y + 0.5) * 32 });
+  stepGame(g);
+  assert.deepEqual(foundEvents(g), [], "standing on the spot he gets nothing");
+  g.find.parts.p3 = "taken";
+  findJoined(g, 2, human(2, []));
+  assert.equal(g.find.parts.p3, "open", "a slot that had taken it is a new kid's: open again");
+});
+
 // ---------- the Room ----------
-let server, slow;
-before(async () => { [server, slow] = await Promise.all([startServer(), startServer({ vars: { TEST_REJOIN_TIME: "30" } })]); }, { timeout: 120_000 });
-after(async () => { await Promise.all([server?.stop(), slow?.stop()]); });
+let server, slow, idle;
+before(async () => { [server, slow, idle] = await Promise.all([startServer(), startServer({ vars: { TEST_REJOIN_TIME: "30" } }), startServer({ vars: { TEST_PLAY_IDLE_TTL: "3" } })]); }, { timeout: 120_000 });
+after(async () => { await Promise.all([server?.stop(), slow?.stop(), idle?.stop()]); });
 let n = 40;
 const ip = () => `10.7.${n >> 8}.${n++ & 255}`;
 const OPEN = { type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 20, won: 0, stars: "" } } };
@@ -158,4 +211,39 @@ test("a sticker he took stays owed until he acknowledges: sent again at his rejo
   await sleep(500);
   assert.equal(again.inbox.some(m => m.type === "found"), false, "acknowledged: not sent again");
   again.close(); b.c.close();
+});
+
+// SPEC-076 AC 7b (review fix): the Room holds the copy of a kid who comes during the level, as his client places it
+test("a kid who joins during the level gets his own copy: he stands on it and takes it, and everybody hears", async () => {
+  const { code, who, kids } = await level(server, [{ finds: [] }]);
+  const late = await join(server, code, { ip: who, guest: true, hello: { finds: [] } });
+  here(late, late.welcome.slot);
+  assert.deepEqual(await kids[0].c.recv("found"), { type: "found", id: "park-3", slot: late.welcome.slot });
+  late.c.close(); kids[0].c.close();
+});
+
+test("a kid who owns the sticker and takes a freed slot has no copy; the one who lacks it has his own", async () => {
+  const { code, who, kids } = await level(server, [{ finds: [] }, { finds: [] }]);
+  kids[1].c.send({ type: "leave" });
+  await sleep(300);
+  const owner = await join(server, code, { ip: who, guest: true, hello: { finds: ["park-3"] } });
+  owner.c.send('{"type":"_findHere"}');
+  assert.equal((await owner.c.recv("error")).code, "badFind", "he cannot see it, so he cannot take it");
+  owner.c.send({ type: "leave" });
+  await sleep(300);
+  const lacking = await join(server, code, { ip: who, guest: true, hello: { finds: [] } });
+  here(lacking, lacking.welcome.slot);
+  assert.equal((await kids[0].c.recv("found")).slot, lacking.welcome.slot);
+  lacking.c.close(); kids[0].c.close();
+});
+
+test("a pickup in the last ticks of a level that is not won is still told (the level ends by the alarm, no snapshot comes)", async () => {
+  const { kids } = await level(idle, [{ finds: [] }]), c = kids[0].c;
+  drain(c, "found");
+  c.send('{"type":"_stall"}');                  // no snapshot will ever be sent
+  await sleep(200);
+  c.send('{"type":"_findHere","step":true}');   // he stands on it and the Room steps once: the pickup is in the game's events only
+  await until(c, "roomState", m => m.phase === "lobby", 9000);
+  assert.deepEqual(await c.recv("found"), { type: "found", id: "park-3", slot: 0 });
+  c.close();
 });
