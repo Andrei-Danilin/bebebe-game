@@ -7,7 +7,7 @@ const os = require("os");
 const path = require("path");
 const { openGame, step, frames } = require("./helpers");
 const { startServer } = require("../scripts/serve");
-const { buildSite, SITE, PAGES_ONLY } = require("../scripts/site");
+const { buildSite, SITE } = require("../scripts/site");
 const { headerPolicy } = require("../scripts/csp");
 const { siteUrl } = require("../scripts/site-url");
 
@@ -31,7 +31,9 @@ const swList = (src, name) => {
 };
 
 test("the built site has the listed files and everything sw.js precaches", { tag: "@fast" }, () => {
-  for (const e of [...SITE, ...PAGES_ONLY]) expect(fs.existsSync(path.join(out, e)), e).toBe(true);
+  for (const e of SITE) expect(fs.existsSync(path.join(out, e)), e).toBe(true);
+  // SPEC-079: the old 2D game is not on the game's origin (it had no script-src, and Cloudflare injects its beacon into every HTML page of the domain)
+  expect(fs.existsSync(path.join(out, "v1-2d")), "no v1-2d in the built site").toBe(false);
   expect(fs.readdirSync(out).sort(), "nothing else in the site").toEqual([...entries].sort());
   const sw = fs.readFileSync(path.join(out, "sw.js"), "utf8");
   const local = swList(sw, "PRECACHE_LOCAL"), art = swList(sw, "PRECACHE_ASSETS");
@@ -89,23 +91,24 @@ const parseToml = text => {
 const TEXT_FILES = [".html", ".js", ".mjs", ".json", ".webmanifest", ".css", ".svg", ".txt", ".md"];
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-test("AC 10: _headers gives the files that name the version Cache-Control: no-cache, no-transform (SPEC-079: the shell is served with no-transform); the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, async () => {
+test("AC 10: _headers gives the files that name the version Cache-Control: no-cache (SPEC-079: the shell, / and /index.html, also no-transform); the site Worker config is assets only; a farewell build without its inputs fails loudly", { tag: "@fast" }, async () => {
   const headers = fs.readFileSync(path.join(out, "_headers"), "utf8");
   // SPEC-053 AC 8: the shell document also carries the Content Security Policy (its meta policy without the local sources, plus frame-ancestors: tests/csp.spec.js); a /* block covers every path; the others only Cache-Control
   const meta = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8"))[1];
   const header = headerPolicy(meta);
   for (const p of ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webmanifest"]) {
     const csp = p === "/" || p === "/index.html" ? `\n  Content-Security-Policy: ${header}` : "";
-    expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: no-cache, no-transform${csp}` || block === `${p}\n  Cache-Control: no-cache, no-transform${csp}\n`), p).toBe(true);
+    const cc = csp ? "no-cache, no-transform" : "no-cache";   // SPEC-079: no-transform on the HTML only
+    expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: ${cc}${csp}` || block === `${p}\n  Cache-Control: ${cc}${csp}\n`), p).toBe(true);
   }
-  expect(headers.split("\n\n").some(block => block.trim() === "/*\n  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'\n  X-Frame-Options: DENY"), "the all-paths block (v1-2d/ too)").toBe(true);
+  expect(headers.split("\n\n").some(block => block.trim() === "/*\n  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'\n  X-Frame-Options: DENY"), "the all-paths block").toBe(true);
   expect(headers.match(/Cache-Control/g), "only those five").toHaveLength(5);
   expect(headers, "the hashed modules and sprites keep the default").not.toMatch(/\/src|\/assets/);
   expect(entries).toContain("_headers");
-  // a build without the v1-2d extra has it too, and so does a stamped build
+  // a stamped build
   const out2 = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-site2-"));
   try {
-    const e = buildSite({ out: out2, pages: false, stamp: "abc" });
+    const e = buildSite({ out: out2, stamp: "abc" });
     expect(e).toEqual(expect.arrayContaining(["_headers", "version.txt"]));
     expect(fs.readFileSync(path.join(out2, "version.txt"), "utf8")).toBe("abc\n");
     expect(() => buildSite({ out: out2, farewell: true }), "a farewell build needs its inputs (tests/move.spec.js builds it)").toThrow(/--farewell needs its inputs/);

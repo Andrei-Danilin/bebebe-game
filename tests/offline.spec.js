@@ -1,5 +1,5 @@
 // SPEC-025 AC 1: fully offline. three.js is vendored (vendor/three/), so no request ever leaves the game's own origin:
-// - the shipped files (the site `npm run site` builds, without the Pages-only v1-2d/) name no other host outside comments;
+// - the shipped files (the site `npm run site` builds, no v1-2d/ since SPEC-079) name no other host outside comments;
 // - the tests themselves never name the CDN any more;
 // - a request audit walks the game (page load, the first-run comic, the menus, How to play, one level, the win screen) with every
 //   other host blocked from the start and no service worker (the packaged-app case: offline by packaging), and on the installed
@@ -60,7 +60,7 @@ function remoteUrls(file, text) {
 test("the shipped files name no other host", { tag: "@fast" }, () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-offline-"));
   try {
-    buildSite({ out, pages: false });
+    buildSite({ out });
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
     const files = walk(out).filter(f => TEXT_EXT.includes(path.extname(f)) || path.basename(f) === "LICENSE");
     expect(files.map(f => path.relative(out, f).replace(/\\/g, "/")), "the vendored three.js ships").toEqual(expect.arrayContaining(["vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/LICENSE"]));

@@ -59,9 +59,9 @@ test("PW_FONT=ci: the game's canvas and DOM text use DejaVu Sans, not the machin
   expect(r.loaded).toBe(true);
 });
 test("PW_FONT=ci: off by default; the font folder is test-only (not in the site, not precached) and carries its licence", { tag: "@fast" }, async () => {
-  const { SITE, SITE_LATER, PAGES_ONLY } = require("../scripts/site");
+  const { SITE, SITE_LATER } = require("../scripts/site");
   expect(ciFont, "PW_FONT=ci is on only when asked").toBe(process.env.PW_FONT === "ci");
-  const all = [...SITE, ...SITE_LATER, ...PAGES_ONLY];
+  const all = [...SITE, ...SITE_LATER];
   expect(all.filter(f => /^tests|fonts/.test(f)), "no tests/ or fonts in the site list").toEqual([]);
   const sw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
   expect(sw, "sw.js (the precache) never names the test fonts").not.toMatch(/tests\/fonts|DejaVu/);

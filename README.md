@@ -502,7 +502,7 @@ PowerShell examples: `$env:PW_GPU = "0"; npx playwright test tests/smoke.spec.js
   appears) → `gh run watch <id> --exit-status`; reports: `gh run download <id> -n html-report` (open `index.html`), error
   context + failure screenshots: `-n test-results-<shard>`.
 - **Release** (`.github/workflows/release.yml`, SPEC-014): every push to `master` runs the same sharded tests (skipped when the merge is exactly the tree that the spec branch's full run already tested green: `tested=true`, SPEC-058) and, in parallel, builds the
-  site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `v1-2d/`, `_headers`);
+  site with `npm run site` (`scripts/site.js`: `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `assets/`, `src/`, `vendor/`, `_headers`);
   when both are green it deploys the online server if production does not run this commit's server code (staging, smoke, production, smoke),
   then the site Worker `atrapar` on Cloudflare at `atrapar.bebebegames.com` (two deploy attempts, a check that the live site serves the commit, a Playwright smoke on the live URL), and last the old Worker `play` with the farewell page that carries the saves of the old address over to the new one.
   A rollback redeploys a known-good tag: `gh workflow run release.yml --ref master -f ref=vX.Y.Z` (`docs/release.md`; `-f server=auto|skip|force` for the server).
