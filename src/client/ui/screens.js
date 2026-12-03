@@ -8,7 +8,9 @@ import { nameInput, placeNameInput } from "../devices.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, rotateWall, UH, UW, VIEW } from "../screen.js";
 import { inMenus, mode, ui } from "../state.js";
-import { albumLine, albumPage, drawAlbumBig, drawAlbumDot } from "./character/album.js";
+import { albumDot } from "../finds.js";
+import { rewardDot } from "../rewards.js";
+import { albumLine, albumPage, drawAlbumBig, drawNewDot } from "./character/album.js";
 import { itemsDesktop, itemsPhone } from "./character/items.js";
 import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
@@ -36,7 +38,7 @@ import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./w
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
 
 // the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings, grownups)
-const ONE_CALL = { home: () => { drawHome(); drawAlbumDot("home:shop"); },   // (SPEC-076: a new sticker's red dot on the Character button)
+const ONE_CALL = { home: () => { drawHome(); drawNewDot("home:shop", albumDot() || rewardDot()); },   // (SPEC-076: a new sticker's red dot on the Character button; SPEC-078: and a new accessory's)
    lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawScene };
 
 // the Progress page with its "Album: n / 36" line, and the Album tab (the sticker shown big is a card over the page)
@@ -54,7 +56,7 @@ function drawOverlayPhone() {
     phoneShopBar(f);   // SPEC-017: вкладки (SPEC-026: «Прогресс» · «Вещи» · «Гардероб» · «Улучшения»), монетки, друзья, «Готово»
     const page = { progress: progressWithAlbum, album: albumTab, upgrades: () => upgradeCardsPhone(X0, X1, Y0 + B + c(8), Y1), wardrobe: () => wardrobePhone(f) }[ui.shopTab] ?? (() => itemsPhone(f));
     page();
-    drawAlbumDot("tab:album");
+    drawNewDot("tab:album", albumDot()); drawNewDot("tab:wardrobe", rewardDot());
   } else if (mode === "pause") pausePhone();
   else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
 }
@@ -73,7 +75,7 @@ function drawOverlay() {
     shopTabs(tx, 41, 46, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
     coinPlate(coinX, 46, F.coinsW, 38);
     ({ progress: progressWithAlbum, album: albumTab, upgrades: upgradeCardsDesktop, wardrobe: wardrobeDesktop }[ui.shopTab] ?? itemsDesktop)();
-    drawAlbumDot("tab:album");
+    drawNewDot("tab:album", albumDot()); drawNewDot("tab:wardrobe", rewardDot());
     if (ui.shopTab === "wardrobe") {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";

@@ -86,7 +86,7 @@ export function phoneSkinCols() {
   const pv = cpx(LOOK.MENU_LOOK.wardrobe.preview), py = Y0 + B + g + cpx(6);
   return [
     { key: "p1", x: X0, w: w1, panel: { x: X0, y: py, w: pv, h: pv } },
-    { key: "big", x: X0 + w1 + gap, w: w2, panel: { x: X0 + w1 + gap + (w2 - pv) / 2, y: py, w: pv, h: pv } }
+    { key: "big", x: X0 + w1 + gap, w: w2, panel: { x: X0 + w1 + gap, y: py, w: pv, h: pv * LOOK.MENU_LOOK.wardrobe.bigK } }   // SPEC-078: at the column's left and lower (his two rows and the name need the room), the line about his accessory beside it
   ];
 }
 // раскладка: три колонки под вкладками (компьютер — до ряда «Готово»): слева вид и имя игрока 1, посередине

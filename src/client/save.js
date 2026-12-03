@@ -23,8 +23,8 @@ import { G } from "../core/active.js";
 import { CFG, findById, levelsPerWorld, secretById, WORLDS } from "../core/config.js";
 import { progress, setProgress, worldProgress } from "../core/economy.js";
 import { validShare } from "../core/online-reward.js";
-import { badProgressFields, loadProgress } from "../core/progress-rules.js";
-import { BIG_SKINS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
+import { badProgressFields, grantRewards, loadProgress, OWNED_LISTS } from "../core/progress-rules.js";
+import { BIG_SKINS, DAD_EXTRAS, SLOTS } from "../core/wardrobe.js";
 import { detectLang, HTML_LANG, lang, LANGS, setCurrentLang } from "../i18n.js";
 import { SEEN_IDS } from "../story.js";
 import { BOT_SLOTS, namesFrom, noNames, setNamesTyped, typedNames } from "./names.js";
@@ -40,9 +40,9 @@ import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } fro
 // ever added; unknown fields are kept (AC 3), so the object is open.
 /** @import { Progress } from "../core/progress-rules.js" */
 /**
- * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id (AC 3c)
+ * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, extra?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id (AC 3c)
  * @typedef {{ version: number, progress: Progress,
- *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string }, names: { p1: string, p2: string, big: string, bots: string[] },
+ *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string, dadExtra?: string }, names: { p1: string, p2: string, big: string, bots: string[] },
  *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
@@ -52,7 +52,6 @@ export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-sa
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);
 export const COPY_NAMES = Object.freeze(["backup", "session", "migration", "reset", "reset2", "import", "restore"]);   // backup → session → snapshots (newest first)
 const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "settings", "entitlement", "online", "rev"];
-const OWN_LISTS = { hats: HATS, jackets: JACKETS, pants: PANTS, big: BIG_SKINS };
 const WORLD_FIELDS = ["unlocked", "stars", "won"];
 
 let backend = localBackend;
@@ -141,13 +140,13 @@ function holdWorld(h, w, v) {
 function holdProgress(h, pv, fut) {
   if (!plainObj(pv)) return;
   h.worlds = unknownOf(pv.worlds, WORLDS);
-  h.ownedKeys = unknownOf(pv.owned, Object.keys(OWN_LISTS));
+  h.ownedKeys = unknownOf(pv.owned, Object.keys(OWNED_LISTS));
   h.upgrades = unknownOf(pv.upgrades, Object.keys(progress.upgrades));
-  h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt"]);
+  h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt", "wardrobeAt"]);
   h.finds = pickKeys(pv.finds, id => !findById(id));   // SPEC-076: the finds of a newer version (ids this build does not know) are written back
   h.secrets = pickKeys(pv.secrets, id => !secretById(id));   // SPEC-077: and its secrets
   for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);
-  for (const [k, list] of Object.entries(OWN_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
+  for (const [k, list] of Object.entries(OWNED_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
   if (fut) h.fields = Object.fromEntries(badProgressFields(pv).map(k => [k, pv[k]]));
   // SPEC-066 AC 9: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back until play sets the last world (setLastWorld)
   if (typeof pv.lastWorld === "string" && !WORLDS.includes(pv.lastWorld)) h.lastWorld = pv.lastWorld;
@@ -162,6 +161,7 @@ function holdOutfits(h, v) {
     for (const k of slots) if (typeof mine[k] === "string" && !SLOTS[k].some(q => q.id === mine[k])) h.outfits.push({ pk, k, id: mine[k], idx: o[pk][k] });
   }
   if (typeof stored.big === "string" && !BIG_SKINS.some(q => q.id === stored.big)) h.outfits.push({ pk: "big", id: stored.big, idx: o.big });
+  if (typeof stored.dadExtra === "string" && !DAD_EXTRAS.some(q => q.id === stored.dadExtra)) h.outfits.push({ pk: "dadExtra", id: stored.dadExtra, idx: o.dadExtra });   // SPEC-078
   h.extra.outfits = extra;
 }
 function holdSave(s) {
@@ -196,7 +196,7 @@ function saveObject() {
   if (held.lastWorld !== null) p.lastWorld = held.lastWorld;
   const outfits = outfitsToIds(skinKeep);
   for (const q of held.outfits) {
-    if (q.pk === "big") { if (skinKeep.big === q.idx) outfits.big = q.id; } else if (skinKeep[q.pk][q.k] === q.idx) outfits[q.pk][q.k] = q.id;
+    if (PLAYERS.includes(q.pk)) { if (skinKeep[q.pk][q.k] === q.idx) outfits[q.pk][q.k] = q.id; } else if (skinKeep[q.pk] === q.idx) outfits[q.pk] = q.id;   // big, dadExtra
   }
   const { outfits: xo, names: xn } = held.extra, names = typedNames();
   for (const pk of PLAYERS) outfits[pk] = { ...xo[pk], ...outfits[pk] };
@@ -391,10 +391,11 @@ function mergeStale(old) {
       for (const [n, st] of Object.entries(b.stars)) a.stars[n] = Math.max(a.stars[n] || 0, st);
       for (const n of Object.keys(b.won)) a.won[n] = true;
     }
-    for (const k of Object.keys(OWN_LISTS)) for (const id of o.owned[k]) if (!progress.owned[k].includes(id)) progress.owned[k].push(id);
+    for (const k of Object.keys(OWNED_LISTS)) for (const id of o.owned[k]) if (!progress.owned[k].includes(id)) progress.owned[k].push(id);
     for (const k of Object.keys(progress.seen)) if (o.seen[k] === true) progress.seen[k] = true;
     unionDated(progress.finds, o.finds);
     unionDated(progress.secrets, o.secrets);   // (an old key has none: kept in step with the finds, so a later key that does is merged the same way)
+    grantRewards(progress);   // SPEC-078 AC 4: the merged finds and secrets may fill a page
   }
   for (const k of changed) migrated[k] = fingerprint(old[k]);
   return true;

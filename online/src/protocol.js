@@ -4,7 +4,7 @@
 import { CFG, GLOVES, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop } from "../../src/core/config.js";
 import { COMPAT } from "../../src/core/compat.js";
 import { validShare } from "../../src/core/online-reward.js";
-import { HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
+import { DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
 
 export const PROTOCOL = CFG.ONLINE.PROTOCOL;   // defined once, in CFG.ONLINE (the client reads the same number)
 /**
@@ -69,11 +69,14 @@ export function clampVector(mx, my) {
   return len > 1 ? { mx: mx / len, my: my / len } : { mx, my };
 }
 
+// SPEC-078: an accessory id of ITS list — the kid's `extra` (EXTRAS), the host's Dad's `dadExtra` (DAD_EXTRAS): an id that is not in that list (unknown, or the other slot's) is none, never a refusal (an old client sends no field); none is no field
+const extraId = (v, list) => (typeof v === "string" && v !== "none" && list.some(q => q.id === v) ? v : undefined);
 function look(v) {
   if (!plain(v)) return undefined;
   const hair = whole(v.hair, 0, HAIRS.length - 1), hat = whole(v.hat, 0, HATS.length - 1);
   const jacket = whole(v.jacket, 0, JACKETS.length - 1), pants = whole(v.pants, 0, PANTS.length - 1);
-  return [hair, hat, jacket, pants].includes(undefined) ? undefined : { hair, hat, jacket, pants };
+  if ([hair, hat, jacket, pants].includes(undefined)) return undefined;
+  return { hair, hat, jacket, pants, ...maybe("extra", extraId(v.extra, EXTRAS)), ...maybe("dadExtra", extraId(v.dadExtra, DAD_EXTRAS)) };
 }
 function upgrades(v) {
   if (v === undefined) return Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0]));

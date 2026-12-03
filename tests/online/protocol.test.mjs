@@ -81,6 +81,16 @@ test("setLook: the four outfit indices inside their lists", () => {
   bad({ type: "setLook", look: [1, 2, 3, 4] });
 });
 
+test("setLook (SPEC-078): the accessories by id, each only from its own list — an unknown id or the other list's is none, never a refusal; none is no field", () => {
+  const look = { hair: 1, hat: 4, jacket: 2, pants: 3 };
+  assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "starshades", dadExtra: "partyhat" } }), { type: "setLook", look: { ...look, extra: "starshades", dadExtra: "partyhat" } });
+  // the kid's slot takes a kid's id only, Dad's slot a Dad's id only
+  assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "partyhat", dadExtra: "starshades" } }).look, look, "the other slot's id is none");
+  for (const bad of ["nope", "none", "", 7, null, ["scarf"], { id: "scarf" }, "Scarf", "scarf ", "__proto__", "constructor", "hasOwnProperty", "toString"]) assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: bad, dadExtra: bad } }).look, look, `an id that is ${JSON.stringify(bad)} is none`);
+  assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "scarf" } }).look, { ...look, extra: "scarf" }, "one of them alone");
+  assert.deepEqual(ok({ type: "setLook", look }).look, look, "an old client sends none: no field");
+});
+
 test("setGear: types checked, counts clamped to the shop maximums", () => {
   const big = ok({ type: "setGear", glove: "mega", gloveCharges: 1e12, kisses: 99999, kits: -5, upgrades: { fastFeet: 99, longItems: 2, quickHelp: -1, bogus: 3 }, extra: 1 });
   assert.deepEqual(big, { type: "setGear", glove: "mega", gloveCharges: CFG.SAVE_MAX_CHARGES, kisses: CFG.SAVE_MAX_CHARGES, kits: 0, upgrades: { fastFeet: 3, longItems: 2, quickHelp: 0 } });

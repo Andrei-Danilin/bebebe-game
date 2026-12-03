@@ -106,6 +106,8 @@
  "groundColorAt": "function",
  "grownUps": "value",
  "hat3D": "function",
+ "extra3D": "function",
+ "extrasSheet": "function",
  "heardHint": "getter",
  "heardHintText": "function",
  "heartFill": "function",

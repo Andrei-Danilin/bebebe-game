@@ -1,6 +1,6 @@
 // SPEC-011: the clothes and the Big One's looks (ids, prices, names, colours): data — the core checks owned ids against
 // them, the client draws them. Core module.
-import { tierPrice } from "./config.js";
+import { CFG, tierPrice } from "./config.js";
 
 // =====================================================================
 //  ПЕРСОНАЖИ
@@ -65,7 +65,40 @@ export const PANTS = [
   { id: "overalls", price: tierPrice(2), color: "#4a7ba0", shorts: false, overalls: true, name: Nm("Overalls", "Jardinero", "Macacão", "Комбинезон") },
   { id: "striped", price: tierPrice(1), color: "#d84838", shorts: false, stripes: "#facc15", name: Nm("Striped pants", "Pantalón rayado", "Calça listrada", "Полосатые штаны") }
 ];
-export const SLOTS = Object.freeze({ hair: HAIRS, hat: HATS, jacket: JACKETS, pants: PANTS });
+// SPEC-078: accessories — earned, never sold (no price): `from` is "free", "page:<world>" (a full page of the sticker album) or "secrets:<n>" (n secrets of the Book; the counts are CFG.SECRET_REWARDS).
+// Append only: the save stores the id (none is the first: a missing or unknown id wears none). The kids' look is made by Claude, check with the kids
+const secretsAt = i => "secrets:" + CFG.SECRET_REWARDS[i];
+export const EXTRAS = [
+  { id: "none", from: "free", name: Nm("None", "Nada", "Nada", "Ничего") },
+  { id: "starshades", from: "page:park", name: Nm("Star sunglasses", "Anteojos de estrellas", "Óculos de estrela", "Очки-звёздочки") },
+  { id: "facepaint", from: "page:field", name: Nm("Team face paint", "Pintura de equipo", "Pintura do time", "Боевая раскраска") },
+  { id: "moustache", from: "page:city", name: Nm("Funny moustache", "Bigote gracioso", "Bigode engraçado", "Смешные усы") },
+  { id: "noseglasses", from: "page:school", name: Nm("Nose glasses", "Anteojos con nariz", "Óculos com nariz", "Очки с носом") },
+  { id: "snorkel", from: "page:beach", name: Nm("Snorkel mask", "Máscara con snorkel", "Máscara de snorkel", "Маска с трубкой") },
+  { id: "scarf", from: "page:winter", name: Nm("Winter scarf", "Bufanda abrigada", "Cachecol quentinho", "Тёплый шарф") },
+  { id: "clownnose", from: secretsAt(0), name: Nm("Clown nose", "Nariz de payaso", "Nariz de palhaço", "Нос клоуна") },
+  { id: "cupcakehat", from: secretsAt(2), name: Nm("Mini cupcake", "Mini cupcake", "Mini cupcake", "Мини-пирожное") }
+];
+export const DAD_EXTRAS = [
+  { id: "none", from: "free", name: Nm("None", "Nada", "Nada", "Ничего") },
+  { id: "partyhat", from: "page:park", name: Nm("Party hat", "Gorro de fiesta", "Chapéu de festa", "Праздничный колпак") },
+  { id: "sweatband", from: "page:field", name: Nm("Sweatband", "Vincha deportiva", "Faixa esportiva", "Спортивная повязка") },
+  { id: "chefhat", from: "page:city", name: Nm("Chef's hat", "Gorro de cocinero", "Chapéu de chef", "Поварской колпак") },
+  { id: "gradcap", from: "page:school", name: Nm("Graduation cap", "Birrete de graduado", "Capelo de formatura", "Шапочка выпускника") },
+  { id: "lei", from: "page:beach", name: Nm("Flower necklace", "Collar de flores", "Colar de flores", "Цветочные бусы") },
+  { id: "earmuffs", from: "page:winter", name: Nm("Earmuffs", "Orejeras", "Protetor de orelhas", "Наушники-грелки") },
+  { id: "curlers", from: secretsAt(1), name: Nm("Hair curlers", "Rulos", "Bobes", "Бигуди") },
+  { id: "cupcakecrown", from: secretsAt(2), name: Nm("Cupcake crown", "Corona de cupcakes", "Coroa de cupcakes", "Корона-пирожное") }
+];
+/** the index of the item with the id `id` in a list of items, `fallback` when there is none (an id a save, a Room or a newer build brings that this build does not know) */
+export const indexOfId = (list, id, fallback = 0) => { const i = list.findIndex(q => q.id === id); return i >= 0 ? i : fallback; };
+/** the two accessory slots with their lists: `extra` (the kids') and `dadExtra` (the Big One's) */
+export const EXTRA_SLOTS = Object.freeze({ extra: EXTRAS, dadExtra: DAD_EXTRAS });
+/** the accessories a reward gives: `from` ("page:<world>" or "secrets:<n>") → [{ slot: "extra" | "dadExtra", idx, id }], the kid's first (the album's and the Book's strips draw them, "Try it on" wears them) */
+export const rewardItems = from => Object.entries(EXTRA_SLOTS).flatMap(([slot, list]) => list.flatMap((q, idx) => (q.from === from ? [{ slot, idx, id: q.id }] : [])));
+/** a free item (a hair, a free hat, none): the one with no price and no reward to earn */
+export const isFree = it => !(it.price > 0) && (it.from ?? "free") === "free";
+export const SLOTS = Object.freeze({ hair: HAIRS, hat: HATS, jacket: JACKETS, pants: PANTS, extra: EXTRAS });
 // ---------- Скины Большого ----------
 export const BIG_SKINS = [
   // mood: true — лицо человека: краснеет / розовеет по злости (SPEC-022); у огра, робота и медведя лицо остаётся своим

@@ -30,7 +30,7 @@ export const I18N = {
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "New secret!", secretsTitle: "Book of secrets",
     secretName: { sleepy: "Sleepy dad", dizzy: "Round and round", grouphug: "Group hug!", doublekiss: "Mwah-mwah!", banana2: "Not again!", closecall: "Just in time!", puddles: "Splash party", goal: "GOAL!", icecream: "Ice cream!", statues: "Statues", surf: "Surf's up", snowdad: "Snow dad" },
@@ -150,6 +150,7 @@ export const I18N = {
     upgNote: "Upgrades help players only, not the bots.",
     rw: { firstWin: "First win", replay: "Replay", newStars: "New stars", star: "Bonus stars", hugs: "Hugs", rests: "Rests", total: "Total" },
     starCoins: n => `Bonus stars: +${n}`, thrownOut: "Get out of my house!", friends: "Friends", tapToRename: "Tap a name to change it",
+    extraRow: "Extra", rewardNew: "New in the wardrobe!", rewardTry: "Try it on", extraFromPage: w => `Complete the ${w} page of the album`, extraFromSecrets: n => `Find ${n} secrets`,
     // SPEC-022: сердечки Большого — злость папы; имя по умолчанию — Папа (набранное имя остаётся: «злость <имя>»)
     defaultBig: "Dad", defaultBots: ["Bo", "Mia", "Tom", "Lulu"], anger: "Dad's anger", angerOf: n => `${n}'s anger`,
     kisses: "Air kisses", kissDesc: "Send from afar: ½ heart and he blushes", kissPack: n => `Pack: ${n} air kisses`,
@@ -174,7 +175,7 @@ export const I18N = {
     heardHint: k => `¡Papá te escuchó correr! Cerca de él andá en puntitas: mantené ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!", albumRewardSoon: "Premio: pronto",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "¡Secreto nuevo!", secretsTitle: "Libro de secretos",
     secretName: { sleepy: "Papá dormilón", dizzy: "¡Vueltas y vueltas!", grouphug: "¡Abrazo grupal!", doublekiss: "¡Muac-muac!", banana2: "¡Otra vez!", closecall: "¡Justo a tiempo!", puddles: "Fiesta de charcos", goal: "¡GOL!", icecream: "¡Helado!", statues: "Estatuas", surf: "¡A surfear!", snowdad: "Papá de nieve" },
@@ -281,6 +282,7 @@ export const I18N = {
     upgNote: "Las mejoras ayudan solo a los jugadores, no a los bots.",
     rw: { firstWin: "Primera vez", replay: "Repetición", newStars: "Estrellas nuevas", star: "Estrellitas", hugs: "Abrazos", rests: "Descansos", total: "Total" },
     starCoins: n => `Estrellitas: +${n}`, thrownOut: "¡Fuera de mi casa!", friends: "Amigos", tapToRename: "Tocá un nombre para cambiarlo",
+    extraRow: "Extra", rewardNew: "¡Nuevo en la ropa!", rewardTry: "Probalo", extraFromPage: w => `Completá la página «${w}» del álbum`, extraFromSecrets: n => `Encontrá ${n} secretos`,
     defaultBig: "Papá", defaultBots: ["Tito", "Mora", "Lupe", "Facu"], anger: "Enojo de papá", angerOf: n => `Enojo de ${n}`,
     kisses: "Besitos voladores", kissDesc: "Mandalo de lejos: ½ corazón y se pone colorado", kissPack: n => `Paquete: ${n} besitos voladores`,
     kissHave: n => `Tenés: ${n} ${n === 1 ? "besito" : "besitos"}`, kissHit: "¡Muak!", noKissHome: "¡Desde la casita no!", blush: "¡Qué vergüenza!",
@@ -307,7 +309,7 @@ export const I18N = {
     heardHint: k => `O Papai ouviu você correr! Perto dele, ande na ponta dos pés: segure ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (;)",
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!", albumRewardSoon: "Prêmio: em breve",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Segredo novo!", secretsTitle: "Livro de segredos",
     secretName: { sleepy: "Papai sonolento", dizzy: "Roda e roda", grouphug: "Abraço em grupo!", doublekiss: "Muá-muá!", banana2: "De novo!", closecall: "Em cima da hora!", puddles: "Festa de poças", goal: "GOL!", icecream: "Sorvete!", statues: "Estátuas", surf: "Hora do surfe", snowdad: "Papai de neve" },
@@ -416,6 +418,7 @@ export const I18N = {
     upgNote: "As melhorias ajudam só os jogadores, não os bots.",
     rw: { firstWin: "Primeira vitória", replay: "Jogou de novo", newStars: "Estrelas novas", star: "Estrelinhas", hugs: "Abraços", rests: "Descansos", total: "Total" },
     starCoins: n => `Estrelinhas: +${n}`, thrownOut: "Fora da minha casa!", friends: "Amigos", tapToRename: "Toque num nome para mudar",
+    extraRow: "Extra", rewardNew: "Novo nas roupas!", rewardTry: "Provar", extraFromPage: w => `Complete a página «${w}» do álbum`, extraFromSecrets: n => `Encontre ${n} segredos`,
     defaultBig: "Papai", defaultBots: ["Léo", "Bia", "Davi", "Lulu"], anger: "Papai bravo", angerOf: n => `${n} bravo`,
     kisses: "Beijinhos", kissDesc: "Mande de longe: ½ coração e ele fica vermelho", kissPack: n => `Pacote: ${n} ${ptPlural(n, "beijinho", "beijinhos")}`,
     kissHave: n => `Você tem: ${n} ${ptPlural(n, "beijinho", "beijinhos")}`, kissHit: "Muá!", noKissHome: "Da casinha não!", blush: "Que vergonha!",
@@ -439,7 +442,7 @@ export const I18N = {
     heardHint: k => `Папа услышал топот! Рядом с ним иди на цыпочках: держи ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (.)",
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!", albumRewardSoon: "Награда: скоро",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Новый секрет!", secretsTitle: "Книга секретов",
     secretName: { sleepy: "Сонный папа", dizzy: "Кругом-кругом", grouphug: "Групповые обнимашки!", doublekiss: "Чмок-чмок!", banana2: "Опять?!", closecall: "Еле успел!", puddles: "Плюх-вечеринка", goal: "ГОЛ!", icecream: "Мороженое!", statues: "Замри-статуя", surf: "На волне", snowdad: "Снежный папа" },
@@ -548,6 +551,7 @@ export const I18N = {
     upgNote: "Улучшения помогают только игрокам, а не ботам.",
     rw: { firstWin: "Первая победа", replay: "Повтор", newStars: "Новые звёзды", star: "Звёздочки", hugs: "Обнимашки", rests: "Отдых", total: "Итого" },
     starCoins: n => `Звёздочки: +${n}`, thrownOut: "Вон из моего дома!", friends: "Друзья", tapToRename: "Нажми на имя, чтобы поменять",
+    extraRow: "Аксессуар", rewardNew: "Новое в гардеробе!", rewardTry: "Примерить", extraFromPage: w => `Собери страницу «${w}» в альбоме`, extraFromSecrets: n => `Найди секретов: ${n}`,
     defaultBig: "Папа", defaultBots: ["Тёма", "Маша", "Вася", "Соня"], anger: "Злость папы", angerOf: n => `${n} злится`,
     kisses: "Воздушные поцелуи", kissDesc: "Издалека: ½ сердечка, и он краснеет", kissPack: n => `В наборе: ${n} ${ruPlural(n, ["поцелуй", "поцелуя", "поцелуев"])}`,
     kissHave: n => `У вас: ${n} ${ruPlural(n, ["поцелуй", "поцелуя", "поцелуев"])}`, kissHit: "Чмок!", noKissHome: "Из домика нельзя!", blush: "Ой, смущён!",

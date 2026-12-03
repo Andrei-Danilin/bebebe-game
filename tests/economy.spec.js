@@ -296,7 +296,7 @@ test("SPEC-026: an old save keeps its kits, upgrade levels and clothes; nothing 
   expect(r.p.coins, "coins as saved").toBe(want.coins);
   expect(r.p.inv, "kits and items as saved").toEqual(want.inv);
   expect(r.p.upgrades, "upgrade levels as saved").toEqual(want.upgrades);
-  expect(r.p.owned, "clothes as saved").toEqual(want.owned);
+  expect(r.p.owned, "clothes as saved").toEqual({ ...want.owned, extra: [], dadExtra: [] });
   expect(r.spent, "the next level costs today's price").toBe(300);
   expect(r.longItems).toBe(2);
   expect(r.fastFeet, "a maxed upgrade stays maxed, no charge").toEqual([3, 3]);
@@ -605,11 +605,12 @@ test("old saves keep their outfits", async ({ page }) => {
   await page.waitForFunction(() => window.__bbReady === true);
   const r = await page.evaluate(() => ({ owned: window.__bb.progress.owned, o: window.__bb.outfits, coins: window.__bb.progress.coins, inv: window.__bb.progress.inv,
     stored: JSON.parse(localStorage.getItem("bebebe-save")).progress, storedOutfits: window.__bb.save.outfitsFromIds(JSON.parse(localStorage.getItem("bebebe-save")).outfits) }));
-  expect(r.owned).toEqual({ hats: ["crown"], jackets: ["cape"], pants: [], big: ["bear"] });
+  expect(r.owned).toEqual({ hats: ["crown"], jackets: ["cape"], pants: [], big: ["bear"], extra: [], dadExtra: [] });
   expect(r.stored.owned, "written once (SPEC-025: into bebebe-save)").toEqual(r.owned);
-  expect(r.o.shown).toEqual(outfits);
-  expect(r.o.saved).toEqual(outfits);
-  expect(r.storedOutfits).toEqual(outfits);
+  const now = { ...outfits, p1: { ...outfits.p1, extra: 0 }, p2: { ...outfits.p2, extra: 0 }, dadExtra: 0 };   // SPEC-078: no accessory worn
+  expect(r.o.shown).toEqual(now);
+  expect(r.o.saved).toEqual(now);
+  expect(r.storedOutfits).toEqual(now);
   expect(r.coins).toBe(f.expect.progress.coins);
   expect(r.inv).toEqual(f.expect.progress.inv);
   // owned is cleaned on load: only paid ids of the right list, no duplicates; broken → empty, never throws
@@ -617,8 +618,8 @@ test("old saves keep their outfits", async ({ page }) => {
     const L = s => JSON.parse(JSON.stringify(window.__bb.loadProgress(s).owned));
     return [L({ owned: { hats: ["crown", "crown", "cap", "moon", 7], jackets: "junk", pants: ["green"], big: ["robot", "classic"] } }), L({ owned: "junk" }), L({ owned: null }), L({})];
   });
-  expect(c[0]).toEqual({ hats: ["crown"], jackets: [], pants: ["green"], big: ["robot"] });
-  for (const e of c.slice(1)) expect(e).toEqual({ hats: [], jackets: [], pants: [], big: [] });
+  expect(c[0]).toEqual({ hats: ["crown"], jackets: [], pants: ["green"], big: ["robot"], extra: [], dadExtra: [] });
+  for (const e of c.slice(1)) expect(e).toEqual({ hats: [], jackets: [], pants: [], big: [], extra: [], dadExtra: [] });
   // a progress reset takes the bought clothes away and puts free ones on (so a reload does not give them back)
   const reset = await page.evaluate(() => { const b = window.__bb; b.resetProgress(); return { o: b.outfits.saved, W: b.wardrobe() }; });
   for (const pk of ["p1", "p2"]) for (const k of ["hat", "jacket", "pants"]) expect(reset.W[k][reset.o[pk][k]].price, `${pk} ${k} free after a reset`).toBe(0);

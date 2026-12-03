@@ -85,7 +85,7 @@ test("an old save wears the same clothes after the new ones are added", async ({
     const ids = pk => ({ hat: W.hat[o[pk].hat].id, jacket: W.jacket[o[pk].jacket].id, pants: W.pants[o[pk].pants].id });
     return { p1: ids("p1"), p2: ids("p2"), big: W.big[o.big].id, owned: JSON.parse(JSON.stringify(owned)) };
   }, [f.keys["bebebe-outfits"], f.keys["bebebe-progress"]]);
-  expect(r).toEqual(f.expect);
+  expect(r).toEqual({ ...f.expect, owned: { ...f.expect.owned, extra: [], dadExtra: [] } });   // SPEC-078: no accessory owned
 });
 
 // AC 6: bots pick by index modulo the list length, so the new clothes turn up on bots too
@@ -118,8 +118,8 @@ test("the wardrobe pages through the new clothes and the Progress count includes
     return { W, pages, before, after };
   });
   for (const sl of ["jacket", "pants"]) expect([...r.pages[sl]].sort()).toEqual(r.W[sl].map(q => q.id).sort());
-  const all = r.W.hat.length + r.W.jacket.length + r.W.pants.length + r.W.big.length;
-  expect(all).toBe(12 + 15 + 10 + 6);
+  const all = r.W.hat.length + r.W.jacket.length + r.W.pants.length + r.W.big.length + 18;   // SPEC-078: + the nine accessories of the kids and of Dad
+  expect(all).toBe(12 + 15 + 10 + 6 + 18);
   expect(r.before[1]).toBe(all);
   expect(r.after).toEqual([r.before[0] + 2, all]);
 });

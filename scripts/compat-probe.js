@@ -202,7 +202,7 @@ function effectFields(core) {
 // own sections, the rest is additive and the Room's and the client's tests hold it (docs/architecture.md "Online compatibility").
 const EXAMPLES = {
   hello: P => ({ protocol: P.PROTOCOL, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "0123456789", compat: 1, token: "A".repeat(32), ownerKey: "B".repeat(32), netdebug: true, finds: ["park-3"] }),
-  setLook: () => ({ look: { hair: 0, hat: 0, jacket: 0, pants: 0 } }), setName: () => ({ adj: 0, animal: 0 }),
+  setLook: () => ({ look: { hair: 0, hat: 0, jacket: 0, pants: 0, extra: "starshades", dadExtra: "partyhat" } }), setName: () => ({ adj: 0, animal: 0 }),
   setGear: () => ({ glove: "none", gloveCharges: 1, kisses: 1, kits: 1, upgrades: {} }),
   setProgress: () => ({ worlds: { park: { open: true, reason: "start", unlocked: 1, won: 0, stars: "" } } }), setLevel: () => ({ world: "park", n: 1 }), setShare: () => ({ pct: 50 }),
   setStep: () => ({ step: "choosing" }), lock: () => ({ on: true }), remove: () => ({ slot: 0 }), start: () => ({}),

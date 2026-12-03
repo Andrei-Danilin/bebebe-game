@@ -374,6 +374,8 @@ export const CFG = {
     surf: { waves: 3 },
     snowdad: { hits: 3 }
   },
+  // SPEC-078: how many secrets of the Book give a reward (the accessories `from: "secrets:<n>"` of wardrobe.js): the three slots of the Book page — 4: a kid's item, 8: Dad's, 12: one of each
+  SECRET_REWARDS: [4, 8, 12],
   // правила честности уровня
   DOOR_APRON: 2,             // клеток свободно перед каждой дверью домиков
   HOUSE_PATH: [18, 70],      // клеток — путь Большого от его двери до клетки перед дверью маленьких (A*)
@@ -456,6 +458,8 @@ export const worldDifficulty = world => CFG.WORLD_DIFFICULTY[world] ?? 0;
 export const levelsPerWorld = () => CFG.WORLD_TYPES.length;
 // SPEC-076: the sticker (CFG.FINDS.list entry) with this id, or null. Here, not in finds.js: the protocol, the save rules and the client read it without the level code
 export const findById = id => CFG.FINDS.list.find(f => f.id === id) ?? null;
+/** the stickers of a world's album page (CFG.FINDS.list entries): the one filter of a world's list (the page's stamp, its reward and the client's album all read it) */
+export const worldFindList = world => CFG.FINDS.list.filter(f => f.world === world);
 // SPEC-077: the secret (CFG.SECRETS.list entry) with this id, or null — here for the same reason
 export const secretById = id => CFG.SECRETS.list.find(s => s.id === id) ?? null;
 export const levelPos = n => Math.max(1, Math.min(levelsPerWorld(), Math.floor(n) || 1)) - 1;   // = clamp(…, 1, levelsPerWorld()) − 1 (util's clamp, inline: config imports nothing)

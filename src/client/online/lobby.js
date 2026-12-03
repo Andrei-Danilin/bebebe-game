@@ -9,6 +9,7 @@ import { onlineNameField, setOnlineNameField, setOnlineShareField } from "../sav
 import { validShare } from "../../core/online-reward.js";
 import { freshProgress, levelOpenOnMap, mapOfProgress, progressOfMap } from "../../core/progress-rules.js";
 import { entitlement } from "../entitlement.js";
+import { netLook } from "../outfits.js";
 import { ui } from "../state.js";
 import { ensureName, net, nameMsg, removedByMe, send, shareMsg } from "./net.js";
 
@@ -32,7 +33,7 @@ export function diceName() { store(Math.floor(vrand() * PARTS()), Math.floor(vra
 export function slotsView() {
   const s = net.state;
   if (!s) return [];
-  return s.slots.map((q, i) => ({ i, kind: q.kind, name: q.kind === "human" ? nameText(q.name) : L().botName, look: q.look ?? null, owner: s.owner === i, you: net.slot === i, away: q.kind === "human" && q.connected === false }));
+  return s.slots.map((q, i) => ({ i, kind: q.kind, name: q.kind === "human" ? nameText(q.name) : L().botName, look: q.look ? netLook(q.look) : null, owner: s.owner === i, you: net.slot === i, away: q.kind === "human" && q.connected === false }));
 }
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };

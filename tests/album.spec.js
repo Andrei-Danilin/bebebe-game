@@ -158,7 +158,7 @@ test("keyboard and pad: ↑ ↓ move the ring over the six slots, Enter / A show
   expect(errors).toEqual([]);
 });
 
-test("a full page gets the stamp 'Complete!' and 'Reward: soon'; the event albumPageDone is logged once per world", async ({ page }) => {
+test("a full page gets the stamp 'Complete!' and 'New in the wardrobe!'; the event albumPageDone is logged once per world", async ({ page }) => {
   const errors = await openGame(page);
   await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
   const found = async ids => page.evaluate(async ids => { const m = await import("./src/client/finds.js"); for (const id of ids) m.foundFind(id); }, ids);
@@ -173,8 +173,8 @@ test("a full page gets the stamp 'Complete!' and 'Reward: soon'; the event album
   await openTab(page);
   const a = await album(page);
   expect([a.full, a.count]).toEqual([true, 6]);
-  const texts = await page.evaluate(() => window.__bb.hudRects.filter(r => r.id === "album:done" || r.id === "album:reward").map(r => r.text));
-  expect(texts).toEqual(["Complete!", "Reward: soon"]);
+  const texts = await page.evaluate(() => window.__bb.hudRects.filter(r => r.id === "album:done" || r.id === "album:new").map(r => r.text));
+  expect(texts).toEqual(["New in the wardrobe!", "Complete!"]);
   expect(errors).toEqual([]);
 });
 
@@ -186,7 +186,7 @@ test("a page filled with no pickup (a merge, a code, a restored copy) has the st
   expect(await page.evaluate(() => [window.__bb.finds.full, window.__bb.events.filter(e => e.type === "albumPageDone").length]), "the log has no line: nothing was picked up").toEqual([["park"], 0]);
   await openTab(page);
   expect((await album(page)).full).toBe(true);
-  expect(await page.evaluate(() => window.__bb.hudRects.filter(r => r.id === "album:done" || r.id === "album:reward").map(r => r.text))).toEqual(["Complete!", "Reward: soon"]);
+  expect(await page.evaluate(() => window.__bb.hudRects.filter(r => r.id === "album:done" || r.id === "album:new").map(r => r.text))).toEqual(["New in the wardrobe!", "Complete!"]);
   expect(errors).toEqual([]);
 });
 
