@@ -1,6 +1,6 @@
 {
   "sizes": { "icon": 256, "button": 512, "buttonSticker": 192, "logo": 1024, "background": 1600, "tip": 1000 },
-  "budget": { "totalKB": 5500, "backgroundKB": 250 },
+  "budget": { "totalKB": 5700, "backgroundKB": 250 },
   "encode": { "quality": 86, "alphaQuality": 100, "paperQuality": 80, "effort": 4 },
   "pad": 4,
   "sources": [
