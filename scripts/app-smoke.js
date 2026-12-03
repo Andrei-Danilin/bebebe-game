@@ -76,6 +76,27 @@ async function relaunch(ctx) {
   await startApp(ctx.device);
   await attachReady(ctx, () => quietly(ctx));
 }
+// The emulator's system can kill the app under a step (runs 47094795696 and 47097455769: "Killing ... depends on provider com.google.android.gms ... in dying proc", a few seconds after a start). A dead app
+// is started again and attached again; `api` = { sh, startApp, attach } (a test gives fakes). Returns whether it had to.
+async function ensureAlive(ctx, api = { sh, startApp, attach }) {
+  const alive = (await api.sh(ctx.device, `pidof ${APP_ID}`).catch(() => "")).toString().trim();
+  if (alive) return false;
+  ctx.say("the app process is gone (the system killed it): starting it again");
+  await api.startApp(ctx.device);
+  ctx.page = await api.attach(ctx.device).catch(() => ctx.page);
+  return true;
+}
+/** runs `step`; when it fails because the system killed the app, the app is started again (the quiet start) and the step runs once more — `tries` in all. A step that fails with the app alive fails as it did */
+async function survivingKill(ctx, step, { tries = 3, api = { sh, relaunch } } = {}) {
+  for (let n = 1; ; n++) {
+    try { return await step(); } catch (e) {
+      const gone = !(await api.sh(ctx.device, `pidof ${APP_ID}`).catch(() => "")).toString().trim();
+      if (!gone || n >= tries) throw e;
+      ctx.say("the app process is gone (the system killed it): starting it again");
+      await api.relaunch(ctx);
+    }
+  }
+}
 // once, before the first start: the emulator has booted, the launcher has the focus (the system is done with its own start-up), and it has had SETTLE_MS of quiet (a configuration change
 // right after boot recycles the app's process under a test that has just attached)
 async function settleDevice(device, say) {
@@ -133,13 +154,13 @@ const CHECKS = [
     } },
   // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
   { id: "update", what: "installing the APK over the installed app (an update) and starting it again keeps the save: the coins are still there",
-    run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await savedCoins(ctx.page); } },
+    run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await survivingKill(ctx, () => savedCoins(ctx.page)); } },
   { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache) and starting it again keeps the save: the coins are still there",
     run: async ctx => {
       await sh(ctx.device, `am force-stop ${APP_ID}`);
       await sh(ctx.device, `run-as ${APP_ID} sh -c "rm -rf cache code_cache"`);
       await relaunch(ctx);
-      await savedCoins(ctx.page);
+      await survivingKill(ctx, () => savedCoins(ctx.page));
     } },
   { id: "version", what: "the installed versionCode (dumpsys package) is package.json's (major * 10000 + minor * 100 + patch)",
     run: async ({ device }) => {
@@ -212,4 +233,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attach, attachReady, waitReady, relaunch, runChecks, execute, bounded, sh, savedCoins };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, runChecks, execute, bounded, sh, savedCoins };

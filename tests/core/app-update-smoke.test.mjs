@@ -11,6 +11,7 @@ import { readZip } from "./zip-reader.mjs";
 
 const require = createRequire(import.meta.url);
 const smoke = require("../../scripts/app-update-smoke.js");
+const base = require("../../scripts/app-smoke.js");
 const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 
 const ANDREI_KEY = /PUBLIC_KEY: "([^"]+)"/.exec(fs.readFileSync(new URL("../../src/core/deploy.js", import.meta.url), "utf8"))[1];   // the committed public key, read from the one place that holds it
@@ -109,15 +110,32 @@ test("an app the system killed under a check is started again and attached again
     attach: async () => { calls.push("attach"); return "new page"; }
   };
   const ctx = { device: "d", page: "old page", say: line => say.push(line) };
-  assert.equal(await smoke.ensureAlive(ctx, api), true);
+  assert.equal(await base.ensureAlive(ctx, api), true);
   assert.deepEqual(calls, ["pidof com.bebebegames.atrapar", "start", "attach"]);
   assert.equal(ctx.page, "new page");
   assert.match(say[0], /process is gone/);
-  assert.equal(await smoke.ensureAlive(ctx, api), false, "a running app is left alone");
+  assert.equal(await base.ensureAlive(ctx, api), false, "a running app is left alone");
   assert.deepEqual(calls.slice(3), ["pidof com.bebebegames.atrapar"]);
   // `until` keeps waiting through the restart: the test is false until the new process has done its work
   alive = false; calls.length = 0;
   let asked = 0;
   assert.equal(await smoke.until(ctx, 20_000, async () => ++asked >= 2, api), true);
   assert.ok(calls.includes("start"));
+});
+
+test("a step the system killed the app under is run again after a quiet restart — and a step that fails with the app alive fails as before (run 47097455769, clear-cache)", async () => {
+  const say = [], restarts = [];
+  let alive = false;
+  const api = { sh: async () => (alive ? "4321\n" : ""), relaunch: async ctx => { restarts.push(ctx.page); alive = true; } };
+  const ctx = { device: "d", page: "p", say: line => say.push(line) };
+  let tries = 0;
+  const step = async () => { tries++; if (!alive) throw new Error("Target page, context or browser has been closed"); return "coins kept"; };
+  assert.equal(await base.survivingKill(ctx, step, { api }), "coins kept");
+  assert.deepEqual([tries, restarts.length], [2, 1]);
+  assert.match(say[0], /process is gone/);
+  const wrong = async () => { throw new Error("the coins are 5"); };
+  await assert.rejects(base.survivingKill(ctx, wrong, { api }), /the coins are 5/, "the save check is not softened: a live app that has lost the coins fails");
+  alive = false; restarts.length = 0;
+  await assert.rejects(base.survivingKill(ctx, async () => { throw new Error("dead again"); }, { api: { ...api, relaunch: async () => { restarts.push(1); } }, tries: 3 }), /dead again/);
+  assert.equal(restarts.length, 2, "tries are limited");
 });

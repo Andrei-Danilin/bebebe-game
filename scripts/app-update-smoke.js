@@ -17,7 +17,6 @@ const { makeBundle } = require("./app-bundle");
 const { buildAppWeb } = require("./app-web");
 const { buildSite } = require("./site");
 const smoke = require("./app-smoke");
-const { APP_ID } = require("./app-permissions");
 
 const ROOT = path.resolve(__dirname, "..");
 const PORT = 8099;
@@ -95,23 +94,11 @@ function startServer(root, port = PORT) {
 // ---------- on the emulator ----------
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FAIL_MS = 150_000;
-/**
- * The app must be running for a check to mean anything. The emulator's system can kill it under a check (run 47094795696: "Killing ... depends on provider com.google.android.gms ... in dying proc", a few
- * seconds into the manifest check of the `switch` case): then it is started again and attached again, and the check goes on in the new process (it asks the manifest at its start). `api` = app-smoke's.
- */
-async function ensureAlive(ctx, api = smoke) {
-  const alive = (await api.sh(ctx.device, `pidof ${APP_ID}`).catch(() => "")).toString().trim();
-  if (alive) return false;
-  ctx.say("the app process is gone (the system killed it): starting it again");
-  await api.startApp(ctx.device);
-  ctx.page = await api.attach(ctx.device).catch(() => ctx.page);
-  return true;
-}
-/** polls `test(page)` until it is truthy; a page that went away (the WebView reloads into a bundle) is attached again, an app the system killed is started again */
+/** polls `test(page)` until it is truthy; a page that went away (the WebView reloads into a bundle) is attached again, an app the system killed is started again (app-smoke's ensureAlive) */
 async function until(ctx, ms, test, api = smoke) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(3000)) {
     try { const v = await test(ctx.page); if (v) return v; } catch (e) { ctx.page = await api.attach(ctx.device).catch(() => ctx.page); }
-    await ensureAlive(ctx, api);
+    await smoke.ensureAlive(ctx, api);
   }
   throw new Error(`not true within ${Math.round(ms / 1000)} s`);
 }
@@ -197,4 +184,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, updaterLines, ensureAlive, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
+module.exports = { PORT, VERSIONS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
