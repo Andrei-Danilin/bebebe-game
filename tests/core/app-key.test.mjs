@@ -25,14 +25,10 @@ test("the pair is a PKCS8 P-256 private key and an SPKI public key that belong t
   assert.equal(await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, imported, der, data), false, "a DER signature (Node's default) does not verify in WebCrypto: the form matters");
 });
 
-test("the generator is injectable and two calls make two pairs", () => {
-  const fake = { export: ({ type }) => Buffer.from(type === "pkcs8" ? "private" : "public") };
-  const asked = [];
-  const out = newKeyPair((...args) => { asked.push(args); return { privateKey: fake, publicKey: fake }; });
-  assert.deepEqual(asked, [["ec", { namedCurve: "P-256" }]]);
-  assert.equal(b64(out.privateKey).toString(), "private");
-  assert.equal(b64(out.publicKey).toString(), "public");
-  assert.notEqual(newKeyPair().publicKey, newKeyPair().publicKey);
+test("two calls make two P-256 pairs", () => {
+  const a = newKeyPair(), b = newKeyPair();
+  assert.notEqual(a.publicKey, b.publicKey);
+  assert.equal(crypto.createPrivateKey({ key: b64(b.privateKey), format: "der", type: "pkcs8" }).asymmetricKeyDetails.namedCurve, "prime256v1");
 });
 
 test("the printed text names the secret, the password manager, the public key's place, and carries both halves", () => {

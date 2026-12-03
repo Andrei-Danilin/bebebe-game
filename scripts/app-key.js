@@ -5,9 +5,9 @@
 // The private key is never in the repository, a test or a log (hard rule 9): tests only call newKeyPair() in memory. Node built-ins only.
 const crypto = require("crypto");
 
-/** a fresh pair as base64 text: { privateKey: PKCS8 DER, publicKey: SPKI DER }; `generate` is injectable for the tests */
-function newKeyPair(generate = crypto.generateKeyPairSync) {
-  const { privateKey, publicKey } = generate("ec", { namedCurve: "P-256" });
+/** a fresh pair as base64 text: { privateKey: PKCS8 DER, publicKey: SPKI DER } */
+function newKeyPair() {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
   return {
     privateKey: privateKey.export({ type: "pkcs8", format: "der" }).toString("base64"),
     publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64")
