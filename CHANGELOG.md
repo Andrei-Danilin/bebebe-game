@@ -23,6 +23,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Fixed
 
+- The Album's OK button works again (a tap on it did nothing since the album got page swipes) (SPEC-080).
 - The release waits for the new server everywhere and is not stopped by Cloudflare's injected analytics script (which the site blocks) (SPEC-079).
 - Buttons fit their text and stay inside their cards on every screen; the online heroes are centred (SPEC-064).
 - Online rooms close levels nobody is playing, and the game says "online is resting" when the server is busy (SPEC-072).
