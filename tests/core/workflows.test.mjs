@@ -176,9 +176,9 @@ test("android.yml triggers: spec branches (the Android files and the game's file
   assert.match(y, /\npermissions:\n {2}contents: read\n/, "the workflow default is contents: read");
   assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
   assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'workflow_dispatch' \}\}/);
-  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "tour", "release", "sign"]);
+  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "update-smoke", "tour", "release", "sign"]);
   // a pull request builds the debug APK and nothing else: no secret, no release, no emulator
-  for (const j of ["smoke", "release", "sign"]) assert.ok(/github\.event_name != 'pull_request'|github\.ref_type == 'tag'/.test(jobs[j].if), `${j} does not run on a pull request`);
+  for (const j of ["smoke", "update-smoke", "release", "sign"]) assert.ok(/github\.event_name != 'pull_request'|github\.ref_type == 'tag'/.test(jobs[j].if), `${j} does not run on a pull request`);
   assert.equal(jobs.debug.if, "", "debug runs on every trigger of the workflow");
 });
 
@@ -202,12 +202,28 @@ test("android.yml scope (AC 13): the emulator runs on tags, by hand and when the
   assert.match(scope, /BEFORE: \$\{\{ github\.event\.before \}\}/);
   assert.match(scope, /android=true\n/, "the default is: changed");
   assert.match(scope, /\[ "\$EVENT" = push \] && \[ "\$REF_TYPE" = branch \] && git cat-file -e "\$BEFORE\^\{commit\}"/, "only a branch push with a known `before` is compared; all zeros (a new branch) has no such commit, so it runs");
-  assert.match(scope, /git diff --name-only "\$BEFORE" "\$GITHUB_SHA" \| grep -Eq '\^\(android\/\|capacitor\\\.config\\\.json\$\|package\(-lock\)\?\\\.json\$\|scripts\/app-\|\\\.github\/workflows\/android\\\.yml\$\)' \|\| android=false/);
+  assert.match(scope, /git diff --name-only "\$BEFORE" "\$GITHUB_SHA" \| grep -Eq '\^\(android\/\|capacitor\\\.config\\\.json\$\|package\(-lock\)\?\\\.json\$\|scripts\/app-\|src\/client\/app-\(update\|manifest\)\\\.js\$\|\\\.github\/workflows\/android\\\.yml\$\)' \|\| android=false/);
   // the pattern is what the comment says: Android files match, the game's files do not
-  const re = /^(android\/|capacitor\.config\.json$|package(-lock)?\.json$|scripts\/app-|\.github\/workflows\/android\.yml$)/;
-  for (const f of ["android/app/build.gradle", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-smoke.js", ".github/workflows/android.yml"]) assert.ok(re.test(f), f);
-  for (const f of ["src/client/main.js", "index.html", "scripts/site.js", "tests/native.spec.js"]) assert.ok(!re.test(f), f);
+  const re = /^(android\/|capacitor\.config\.json$|package(-lock)?\.json$|scripts\/app-|src\/client\/app-(update|manifest)\.js$|\.github\/workflows\/android\.yml$)/;
+  for (const f of ["android/app/build.gradle", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-smoke.js", "scripts/app-update-smoke.js", "src/client/app-update.js", "src/client/app-manifest.js", ".github/workflows/android.yml"]) assert.ok(re.test(f), f);
+  for (const f of ["src/client/main.js", "src/client/ui/online.js", "index.html", "scripts/site.js", "tests/native.spec.js"]) assert.ok(!re.test(f), f);
   assert.equal(jobs.smoke.if, "${{ github.event_name != 'pull_request' && needs.debug.outputs.android == 'true' }}");
+  assert.equal(jobs["update-smoke"].if, jobs.smoke.if, "the update smoke has the emulator's scope");
+});
+
+test("android.yml update-smoke (SPEC-061 AC 12): its own test build with a throwaway key, the test-only settings, gradle, the emulator, scripts/app-update-smoke.js; no secret, nothing of it committed", () => {
+  const { jobs } = android(), u = jobs["update-smoke"].text;
+  assert.deepEqual(jobs["update-smoke"].needs, ["debug"]);
+  const order = ["npm ci", "app-update-smoke.js prepare", "npx cap sync android", "app-update-smoke.js configure", "./gradlew assembleDebug", "Enable KVM", "android-emulator-runner", "app-update-smoke.js run"];
+  const at = order.map(c => u.indexOf(c));
+  assert.ok(at.every((p, i) => p >= 0 && (i === 0 || p > at[i - 1])), `the steps run in order: ${order.join(" → ")}`);
+  assert.match(u, /prepare "\$RUNNER_TEMP\/update-smoke"/, "the test build and its key live outside the repository");
+  assert.match(u, /script: node scripts\/app-update-smoke\.js run "\$\{\{ runner\.temp \}\}\/update-smoke"\n/);
+  assert.match(u, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
+  assert.match(u, /if: \$\{\{ failure\(\) \}\}\n {8}with:\n {10}name: update-smoke-out\n {10}path: smoke-out\n/);
+  assert.ok(!/secrets\./.test(u), "the job holds no secret: its key is generated in it");
+  assert.ok(!/upload-artifact[\s\S]*app-web|path: app-web|debug-apk/.test(u), "its APK (a test build with a test key) is never uploaded for anyone to install");
+  assert.ok(jobs.sign.needs.includes("update-smoke"), "a release is signed only after the app's update path worked on an emulator (tags always run it)");
 });
 
 test("android.yml smoke (AC 13): the debug APK on an API 34 Google APIs x86_64 emulator with software GL and KVM, driven by scripts/app-smoke.js; a failure uploads smoke-out/", () => {
@@ -260,7 +276,7 @@ test("android.yml release (AC 12): UNSIGNED, no secret, no cache, no daemon; the
 
 test("android.yml sign (AC 12): the only job with the upload key — one step; no checkout, npm or gradle; passwords by variable name; the keystore in RUNNER_TEMP and removed; only master's commits; the AAB kept 90 days", () => {
   const { y, jobs } = android(), s = jobs.sign;
-  assert.deepEqual(s.needs, ["release", "smoke"], "the bundle is signed only after it was built and the app played on an emulator");
+  assert.deepEqual(s.needs, ["release", "smoke", "update-smoke"], "the bundle is signed only after it was built, the app played on an emulator and its game updates worked there (SPEC-061)");
   assert.equal(s.if, "${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}", "tags, and a hand start of master — never a branch");
   assert.match(s.text, /\n {4}environment: play-upload\n/, "Andrei's environment: its rule limits the key to the version tags");
   assert.deepEqual(Object.keys(jobs).filter(j => /secrets\./.test(jobs[j].text)), ["sign"], "no other job reads a secret");

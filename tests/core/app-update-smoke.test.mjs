@@ -1,0 +1,94 @@
+// SPEC-061 AC 12: everything of the emulator smoke that needs no emulator — the test build (key, loopback address, CSP, settings), the bundles B / C / D, and the manifest server. The key pair of the test build is made
+// inside prepare() and never leaves it but as the public key, so nothing here can print a private key.
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { parseManifest, verifyManifest } from "../../src/client/app-manifest.js";
+import { readZip } from "./zip-reader.mjs";
+
+const require = createRequire(import.meta.url);
+const smoke = require("../../scripts/app-update-smoke.js");
+const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "update-smoke-test-"));
+const PORT = 18099, webDir = path.join(tmp, "web");
+let made, manifests;
+const servers = [];
+
+before(async () => {
+  made = await smoke.prepare(path.join(tmp, "out"), { webDir, port: PORT });
+  manifests = Object.fromEntries(Object.keys(smoke.VERSIONS).map(id => [id, JSON.parse(fs.readFileSync(path.join(made.serve, id, "app-update.json"), "utf8"))]));
+});
+after(async () => { for (const s of servers) await s.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test("the test build: A carries the throwaway public key and the loopback manifest address; the committed deploy.js still has no key", () => {
+  const deploy = fs.readFileSync(path.join(webDir, "src", "core", "deploy.js"), "utf8");
+  assert.ok(deploy.includes(`PUBLIC_KEY: "${made.publicKey}"`));
+  assert.ok(deploy.includes(`MANIFEST_URL: "http://10.0.2.2:${PORT}/app/app-update.json"`));
+  assert.match(read("src/core/deploy.js"), /PUBLIC_KEY: ""/, "the repository's deploy.js is untouched: the test key lives in the test build only");
+  assert.ok(!read("src/core/deploy.js").includes("localhost:" + PORT));
+  const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(webDir, "index.html"), "utf8"))[1];
+  assert.match(csp, new RegExp(`connect-src 'self' http://10.0.2.2:${PORT}`), "the page may ask the server");
+});
+
+test("B is signed by the test key, C by another key, D by the test key with a main module that throws; each is newer than the one before", async () => {
+  assert.equal(await verifyManifest(manifests.B, made.publicKey), true);
+  assert.equal(await verifyManifest(manifests.C, made.publicKey), false, "a bad signature: the app must refuse it");
+  assert.equal(await verifyManifest(manifests.D, made.publicKey), true);
+  for (const m of Object.values(manifests)) assert.ok(parseManifest(JSON.stringify(m)), "the app's parser takes the loopback address");
+  assert.ok(manifests.B.built < manifests.C.built && manifests.C.built < manifests.D.built);
+  assert.deepEqual(Object.keys(manifests).map(id => manifests[id].version), Object.values(smoke.VERSIONS));
+  const files = id => readZip(fs.readFileSync(path.join(made.serve, id, `app-bundle-${smoke.VERSIONS[id]}.zip`)));
+  assert.match(files("D")["src/client/main.js"].toString(), /^throw new Error/);
+  assert.equal(files("B")["src/client/main.js"].toString(), read("src/client/main.js"), "B is the game");
+  assert.ok(files("B")["src/core/deploy.js"].toString().includes(made.publicKey), "B has the same key as A");
+  for (const id of ["B", "C", "D"]) assert.match(files(id)["index.html"].toString(), new RegExp(`connect-src 'self' http://10.0.2.2:${PORT}`), `${id}: a running bundle can ask the server for the next one`);
+});
+
+test("no private key is in anything the preparation wrote", () => {
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const files = [...walk(path.join(tmp, "out")), ...walk(webDir)];
+  for (const f of files) {
+    const parts = f.endsWith(".zip") ? Object.values(readZip(fs.readFileSync(f))) : [fs.readFileSync(f)];
+    assert.ok(parts.every(p => !p.includes("PRIVATE KEY") && !p.includes("MC4CAQAwBQYDK2Vw")), `a private key in ${path.basename(f)}`);
+  }
+});
+
+test("the server answers the manifest of the current phase and the zips, for the app's origin only, and keeps the order of the requests", async () => {
+  const server = await smoke.startServer(made.serve, PORT);
+  servers.push(server);
+  const get = async p => fetch(`http://localhost:${PORT}${p}`);
+  server.setPhase("B");
+  const m = await get("/app/app-update.json?x=1");
+  assert.equal(m.headers.get("access-control-allow-origin"), "https://localhost");
+  assert.equal((await m.json()).version, smoke.VERSIONS.B);
+  server.setPhase("D");
+  assert.equal((await (await get("/app/app-update.json")).json()).version, smoke.VERSIONS.D);
+  const zip = await get(`/app/app-bundle-${smoke.VERSIONS.D}.zip`);
+  assert.equal(zip.status, 200);
+  assert.equal(zip.headers.get("content-type"), "application/zip");
+  assert.equal((await get("/app/nothing.zip")).status, 404);
+  assert.deepEqual(server.requests, ["B /app/app-update.json", "D /app/app-update.json", `D /app/app-bundle-${smoke.VERSIONS.D}.zip`, "D /app/nothing.zip"]);
+});
+
+test("the test-only settings: cleartext to localhost, mixed content, the updater's httpsOnly off — and each patch refuses a file it does not recognise", () => {
+  const cfg = JSON.parse(smoke.patchAssetsConfig(read("capacitor.config.json")));
+  assert.equal(cfg.android.allowMixedContent, true);
+  assert.equal(cfg.plugins.CapacitorUpdater.httpsOnly, false);
+  assert.equal(cfg.plugins.CapacitorUpdater.autoUpdate, false, "the rest of the updater's settings stay");
+  assert.deepEqual(cfg.server, { androidScheme: "https", hostname: "localhost" });
+  assert.match(smoke.patchManifestXml(read("android/app/src/main/AndroidManifest.xml")), /<application android:usesCleartextTraffic="true"/);
+  for (const bad of [() => smoke.patchDeploy("nothing", { publicKey: "k", manifestUrl: "u" }), () => smoke.patchCsp("nothing", "o"), () => smoke.patchManifestXml("nothing")]) assert.throws(bad, /not found/);
+  const committed = JSON.parse(read("capacitor.config.json"));
+  assert.equal(committed.android, undefined, "the committed config has no mixed-content switch (tests/core/app.test.mjs)");
+  assert.equal(committed.plugins.CapacitorUpdater.httpsOnly, undefined);
+  assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("usesCleartextTraffic"));
+});
+
+test("the checks: bad signature, switch, rollback, after the shared start (bridge, ready, home, native save)", () => {
+  assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "bad-signature", "switch", "rollback"]);
+  for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
+});

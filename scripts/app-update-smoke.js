@@ -1,0 +1,171 @@
+// SPEC-061 AC 12: the emulator smoke of the app's game updates (.github/workflows/android.yml, job `update-smoke`). The job builds ITS OWN debug APK from a test build of the game (never the committed settings):
+//   node scripts/app-update-smoke.js prepare <dir>   a throwaway Ed25519 pair made here (only the public key goes into the test build; the private keys stay in this process and sign the bundles, and nothing
+//                                                    is printed), the game's files with that key and a manifest address on the emulator's host (app-web/ for `cap sync`), and the bundles B (good), C (signed by ANOTHER key)
+//                                                    and D (its boot throws) with their manifests under <dir>/serve/
+//   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
+//                                                    mixed content allowed, the updater's httpsOnly off — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
+//   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
+// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
+// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
+/* global window, document, location */   // the checks run in the page (page.evaluate)
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+const { newKeyPair } = require("./app-key");
+const { makeBundle } = require("./app-bundle");
+const { buildAppWeb } = require("./app-web");
+const { buildSite } = require("./site");
+const smoke = require("./app-smoke");
+
+const ROOT = path.resolve(__dirname, "..");
+const PORT = 8099;
+const HOST = "10.0.2.2";   // the emulator's alias of its host's loopback; it is not `localhost`, so the app's CSP keeps it (csp.stripLocal drops only local hosts)
+const VERSIONS = { B: "smokeb0001", C: "smokec0002", D: "smoked0003" };   // B < C < D by build time: each is newer than the one before
+const APP_ORIGIN = "https://localhost";
+const MANIFEST_PATH = "/app/app-update.json";
+
+// ---------- the test build (pure text patches, each refuses to run when its target text is gone) ----------
+function replaceOnce(text, from, to, what) {
+  if (!text.includes(from)) throw new Error(`app-update-smoke: ${what} not found: the test build needs updating`);
+  return text.replace(from, () => to);
+}
+/** deploy.js with the test key and the loopback manifest address */
+const patchDeploy = (text, { publicKey, manifestUrl }) => replaceOnce(replaceOnce(text, `PUBLIC_KEY: ""`, `PUBLIC_KEY: "${publicKey}"`, "PUBLIC_KEY"), `MANIFEST_URL: SHARE_BASE + "app/app-update.json"`, `MANIFEST_URL: "${manifestUrl}"`, "MANIFEST_URL");
+/** the app page's CSP with the loopback server in connect-src */
+const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `connect-src 'self' ${origin}`, "connect-src");
+/** the synced capacitor.config.json: mixed content allowed (an https page asks http://10.0.2.2), the updater's httpsOnly off (it downloads from there) */
+const patchAssetsConfig = text => {
+  const c = JSON.parse(text);
+  c.android = { ...c.android, allowMixedContent: true };
+  c.plugins.CapacitorUpdater = { ...c.plugins.CapacitorUpdater, httpsOnly: false };
+  return JSON.stringify(c, null, 2) + "\n";
+};
+/** the app's AndroidManifest.xml with cleartext allowed (Android blocks http from a targetSdk 28+ app) */
+const patchManifestXml = xml => replaceOnce(xml, "<application", `<application android:usesCleartextTraffic="true"`, "<application");
+
+const copyOf = (from, to) => { fs.cpSync(from, to, { recursive: true }); return to; };
+
+/**
+ * Builds the test game, the web folder of the APK and the bundles. `out` is a folder outside the repo; `webDir` the app's web folder (default app-web/, what `npx cap sync android` copies).
+ * Returns the public key (the only key text that leaves this function) and the manifests' folders.
+ */
+async function prepare(out, { webDir, port = PORT } = {}) {
+  const site = path.join(out, "site"), origin = `http://${HOST}:${port}`;
+  buildSite({ out: site, stamp: "update-smoke" });
+  const good = newKeyPair(), other = newKeyPair();
+  const deploy = path.join(site, "src", "core", "deploy.js");
+  fs.writeFileSync(deploy, patchDeploy(fs.readFileSync(deploy, "utf8"), { publicKey: good.publicKey, manifestUrl: origin + MANIFEST_PATH }));
+  const shell = path.join(site, "index.html");   // the page's policy lets it ask the server: A and every bundle (made from this site) carry it
+  fs.writeFileSync(shell, patchCsp(fs.readFileSync(shell, "utf8"), origin));
+  buildAppWeb(webDir, site);   // A: the web folder of the APK
+  // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
+  const broken = copyOf(site, path.join(out, "site-broken"));
+  fs.writeFileSync(path.join(broken, "src", "client", "main.js"), 'throw new Error("update smoke: this bundle does not start");\n');
+  const built = Math.floor(Date.now() / 1000), serve = path.join(out, "serve");
+  const plan = [["B", site, good, 0], ["C", site, other, 1], ["D", broken, good, 2]];
+  for (const [id, siteDir, key, later] of plan) await makeBundle({ siteDir, out: path.join(serve, id), version: VERSIONS[id], built: built + later, urlBase: `${origin}/app/`, key: key.privateKey });
+  return { publicKey: good.publicKey, serve };
+}
+
+// ---------- the manifest server the emulator reaches at 10.0.2.2 (its alias of this runner's loopback) ----------
+/** serves <root>/<phase>/app-update.json for the current phase and every zip under <root>; `requests` = "<phase> <path>" in order */
+function startServer(root, port = PORT) {
+  let phase = "C";
+  const requests = [], zips = {};
+  for (const id of Object.keys(VERSIONS)) for (const f of fs.readdirSync(path.join(root, id)).filter(n => n.endsWith(".zip"))) zips[f] = path.join(root, id, f);
+  const server = http.createServer((req, res) => {
+    const name = path.posix.basename(new URL(req.url, "http://x").pathname), isManifest = req.url.split("?")[0] === MANIFEST_PATH;
+    requests.push(`${phase} ${req.url.split("?")[0]}`);
+    const file = isManifest ? path.join(root, phase, "app-update.json") : zips[name];
+    res.setHeader("Access-Control-Allow-Origin", APP_ORIGIN);
+    res.setHeader("Cache-Control", "no-cache");
+    if (!file) { res.statusCode = 404; res.end(); return; }
+    res.setHeader("Content-Type", isManifest ? "application/json" : "application/zip");
+    fs.createReadStream(file).pipe(res);
+  });
+  return new Promise(resolve => server.listen(port, "127.0.0.1", () => resolve({ setPhase: p => { phase = p; }, requests, close: () => new Promise(done => server.close(done)) })));
+}
+
+// ---------- on the emulator ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const FAIL_MS = 150_000;
+/** polls `test(page)` until it is truthy; a page that went away (the WebView reloads into a bundle) is attached again */
+async function until(ctx, ms, test) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(3000)) {
+    try { const v = await test(ctx.page); if (v) return v; } catch (e) { ctx.page = await smoke.attach(ctx.device).catch(() => ctx.page); }
+  }
+  throw new Error(`not true within ${Math.round(ms / 1000)} s`);
+}
+const current = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle);
+const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
+const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
+const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
+const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`${phase} `) && r.endsWith(".zip"));
+
+const checksOf = server => [
+  ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
+  { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
+    run: async ctx => {
+      server.setPhase("C");
+      await smoke.relaunch(ctx);
+      await until(ctx, FAIL_MS, () => manifestAsked(server, "C"));
+      await sleep(10_000);
+      smoke.must(zipsAsked(server, "C").length === 0, "the bundle of a refused manifest was downloaded");
+      smoke.must((await current(ctx.page)).id === "builtin", "the app left its built-in files");
+      await until(ctx, 30_000, async page => /signature was refused/.test(await errorLog(page)));
+    } },
+  { id: "switch", what: "a signed bundle B is downloaded in the background and switched to at the home screen; the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
+    run: async ctx => {
+      server.setPhase("B");
+      await smoke.relaunch(ctx);
+      await until(ctx, FAIL_MS, async page => (await current(page)).version?.endsWith(`-${VERSIONS.B}`));
+      await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true && window.__bb.mode === "home"));
+      smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
+      await smoke.savedCoins(ctx.page);
+      await sleep(15_000);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
+      smoke.must((await current(ctx.page)).version?.endsWith(`-${VERSIONS.B}`), "bundle B was rolled back although the home screen drew");
+    } },
+  { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
+    run: async ctx => {
+      server.setPhase("D");
+      await smoke.relaunch(ctx);   // starts bundle B; its check finds D, downloads it and switches at the home screen
+      await until(ctx, FAIL_MS, async page => (await failedBundles(page)).some(v => v.endsWith(`-${VERSIONS.D}`)));
+      await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true));
+      smoke.must(!(await current(ctx.page)).version?.endsWith(`-${VERSIONS.D}`), "the broken bundle is still the running one");
+      await smoke.savedCoins(ctx.page);
+      await until(ctx, 30_000, async page => /rolled back/.test(await errorLog(page)));
+      const asked = zipsAsked(server, "D").length;
+      await smoke.relaunch(ctx);
+      await until(ctx, FAIL_MS, () => server.requests.filter(r => r === `D ${MANIFEST_PATH}`).length >= 2);
+      await sleep(10_000);
+      smoke.must(zipsAsked(server, "D").length === asked, "the rolled-back bundle was downloaded again");
+    } }
+];
+
+async function main(dir) {
+  const server = await startServer(path.join(dir, "serve"));
+  const setup = async ctx => {
+    await smoke.startApp(ctx.device);
+    await smoke.attachReady(ctx, page => page.waitForFunction(() => document.readyState === "complete", null, { timeout: smoke.STEP_MS }));
+  };
+  try { await smoke.execute({ name: "app-update-smoke", checks: checksOf(server), setup, out: path.join(ROOT, "smoke-out") }); } finally { await server.close(); }
+}
+
+if (require.main === module) {
+  const [cmd, dir] = process.argv.slice(2);
+  const run = async () => {
+    if (cmd === "prepare") { if (!dir) throw new Error("usage: app-update-smoke.js prepare <dir outside the repo>"); await prepare(path.resolve(dir)); console.log("app-update-smoke: test build, bundles B C D prepared"); return; }
+    if (cmd === "configure") {
+      const assets = path.join(ROOT, "android", "app", "src", "main", "assets", "capacitor.config.json"), manifest = path.join(ROOT, "android", "app", "src", "main", "AndroidManifest.xml");
+      fs.writeFileSync(assets, patchAssetsConfig(fs.readFileSync(assets, "utf8")));
+      fs.writeFileSync(manifest, patchManifestXml(fs.readFileSync(manifest, "utf8")));
+      console.log("app-update-smoke: test settings written into the synced Android project");
+      return;
+    }
+    if (cmd !== "run" || !dir) throw new Error("usage: app-update-smoke.js prepare <dir> | configure | run <dir>");
+    await main(path.resolve(dir));
+  };
+  run().catch(e => { console.error(e.message); process.exit(1); });
+}
+
+module.exports = { PORT, VERSIONS, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
