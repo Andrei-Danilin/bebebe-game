@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { CELL, COLS, ROWS, W } from "../../core/config.js";
-import { BIG_SKINS, EXTRAS } from "../../core/wardrobe.js";
+import { BIG_SKINS, EXTRAS, indexOfId } from "../../core/wardrobe.js";
 import { makeLook } from "../outfits.js";
 import { buildBigModel, buildLittleModel, charGroup, modelOf } from "./characters.js";
 import { fadeState } from "./batch.js";
@@ -143,7 +143,7 @@ export function look3D(only) {
 export function extraProbe(kind, id, opt = {}) {
   const dad = kind === "dad";
   const m = dad ? buildBigModel({ ...BIG_SKINS.find(s => s.id === opt.skin), extra: id })
-    : buildLittleModel(makeLook({ hair: 0, hat: opt.hat ?? 0, jacket: 0, pants: 0, extra: EXTRAS.findIndex(q => q.id === id) }), false);
+    : buildLittleModel(makeLook({ hair: 0, hat: opt.hat ?? 0, jacket: 0, pants: 0, extra: indexOfId(EXTRAS, id) }), false);
   try {
     if (!m.extra) return null;
     m.root.updateMatrixWorld(true);

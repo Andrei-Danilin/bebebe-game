@@ -90,6 +90,8 @@ export const DAD_EXTRAS = [
   { id: "curlers", from: secretsAt(1), name: Nm("Hair curlers", "Rulos", "Bobes", "Бигуди") },
   { id: "cupcakecrown", from: secretsAt(2), name: Nm("Cupcake crown", "Corona de cupcakes", "Coroa de cupcakes", "Корона-пирожное") }
 ];
+/** the index of the item with the id `id` in a list of items, `fallback` when there is none (an id a save, a Room or a newer build brings that this build does not know) */
+export const indexOfId = (list, id, fallback = 0) => { const i = list.findIndex(q => q.id === id); return i >= 0 ? i : fallback; };
 /** the two accessory slots with their lists: `extra` (the kids') and `dadExtra` (the Big One's) */
 export const EXTRA_SLOTS = Object.freeze({ extra: EXTRAS, dadExtra: DAD_EXTRAS });
 /** the accessories a reward gives: `from` ("page:<world>" or "secrets:<n>") → [{ slot: "extra" | "dadExtra", idx, id }], the kid's first (the album's and the Book's strips draw them, "Try it on" wears them) */

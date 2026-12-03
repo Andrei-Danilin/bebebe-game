@@ -3,7 +3,7 @@
 
 import { progress, spendCoins } from "../core/economy.js";
 import { clamp, vrand } from "../core/util.js";
-import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, isFree } from "../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, indexOfId, isFree } from "../core/wardrobe.js";
 import { saveProgress, writeOutfits } from "./progress.js";
 import { playSound } from "./sound.js";
 import { screenChanged } from "./state.js";
@@ -18,9 +18,9 @@ export function makeLook(o) {
     extra: (EXTRAS[o.extra ?? 0] ?? EXTRAS[0]).id };   // SPEC-078: the accessory (a bot's: none)
 }
 /** a look as the Room holds it ({ hair, hat, jacket, pants } picks, and the ids `extra` / `dadExtra` when an accessory is worn; an id this build does not know is none) → the picks makeLook and the previews read (the accessory as an index) */
-export const netLook = v => ({ ...v, extra: Math.max(0, EXTRAS.findIndex(q => q.id === v.extra)) });
+export const netLook = v => ({ ...v, extra: indexOfId(EXTRAS, v.extra) });
 /** the id of Dad's accessory in the look of the host as the Room holds it (none when it says none or an id this build does not know) */
-export const netDadExtra = v => (DAD_EXTRAS.some(q => q.id === v?.dadExtra) ? v.dadExtra : "none");
+export const netDadExtra = v => DAD_EXTRAS[indexOfId(DAD_EXTRAS, v?.dadExtra)].id;
 /** the Big One as the wardrobe shows him: his look (BIG_SKINS) and Dad's accessory (SPEC-078) */
 export const bigSkin = () => ({ ...BIG_SKINS[skinSel.big], extra: DAD_EXTRAS[skinSel.dadExtra].id });
 // SPEC-022: образы боссов (Андрей: свой образ у каждого; вид придумал Claude по art/4_papas_bosses, 4_papas_bosses_new,
@@ -57,11 +57,11 @@ const BIG_SLOT = BIG_SKINS;
 export const outfitsToIds = o => ({ p1: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p1[k]].id])),
   p2: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p2[k]].id])), big: BIG_SLOT[o.big].id, dadExtra: DAD_EXTRAS[o.dadExtra].id });
 export function outfitsFromIds(v) {
-  const out = cloneSkins(DEFAULT_SKINS), at = (list, id, d) => { const i = list.findIndex(q => q.id === id); return i >= 0 ? i : d; };
+  const out = cloneSkins(DEFAULT_SKINS);
   if (!v || typeof v !== "object") return out;
-  for (const pk of ["p1", "p2"]) if (v[pk] && typeof v[pk] === "object") for (const k of Object.keys(SLOTS)) out[pk][k] = at(SLOTS[k], v[pk][k], out[pk][k]);
-  out.big = at(BIG_SLOT, v.big, out.big);
-  out.dadExtra = at(DAD_EXTRAS, v.dadExtra, out.dadExtra);
+  for (const pk of ["p1", "p2"]) if (v[pk] && typeof v[pk] === "object") for (const k of Object.keys(SLOTS)) out[pk][k] = indexOfId(SLOTS[k], v[pk][k], out[pk][k]);
+  out.big = indexOfId(BIG_SLOT, v.big, out.big);
+  out.dadExtra = indexOfId(DAD_EXTRAS, v.dadExtra, out.dadExtra);
   return out;
 }
 export let skinSel = cloneSkins(DEFAULT_SKINS);   // из сохранения — loadSave (save.js)
