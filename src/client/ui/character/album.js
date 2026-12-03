@@ -134,7 +134,7 @@ export function albumPage() {
   drawPaper(sheet);
   const inner = { x: sheet.x + own("pad"), y: sheet.y + own("pad"), w: sheet.w - 2 * own("pad"), h: sheet.h - 2 * own("pad") };
   const info = p.kind === "secrets" ? bookBody(inner, g) : worldBody(inner, g, p.world), n = albumPages().length;
-  const dots = pageDots(n, st().page, area.x + area.w / 2, sheet.y + sheet.h + g + dotsH / 2, i => (i === st().page ? M().title : M().panel), { [n - 1]: "ui_secrets" });
+  const dots = pageDots({ n, cur: st().page, cx: area.x + area.w / 2, cy: sheet.y + sheet.h + g + dotsH / 2, colourOf: i => (i === st().page ? M().title : M().panel), pics: { [n - 1]: "ui_secrets" } });
   ui.hudRects.push({ id: "album:dots", ...dots });
   ringDraw(st(), ringList("album:slot:"));
   ui.albumInfo = { page: st().page, kind: p.kind, ...info, big: st().big, ring: st().ring, focus: st().focus };

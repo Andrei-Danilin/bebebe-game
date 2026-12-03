@@ -52,7 +52,7 @@ function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false 
   lineAt("story:soon", f, cx, ty, LOOK.MENU_LOOK.lockedInk, { plain: true });
 }
 // a row of n page dots centred at (cx, cy), the current one bigger, colourOf(i) the fill of each; pics[i]: the picture of an art name drawn instead of dot i (once it is in) → the row's rectangle
-export function pageDots(n, cur, cx, cy, colourOf, pics = {}) {
+export function pageDots({ n, cur, cx, cy, colourOf, pics = {} }) {
   const k = px(1), dr = LOOK.MENU_LOOK.story.dot * k, step = dr * 3.4, x0 = cx - step * (n - 1) / 2;
   for (let i = 0; i < n; i++) {
     if (pics[i] && drawArtFit(pics[i], x0 + i * step, cy, dr * (i === cur ? 3.6 : 2.8))) continue;
@@ -84,7 +84,7 @@ export function drawStory() {
   const nw = PHONE ? B : B * 1.4;
   fitButton(X0, by, nw, B, "◀", M.nav, () => storyStep(-1), "small").id = "story:prev";
   fitButton(X1 - nw, by, nw, B, "▶", M.nav, () => storyStep(1), "small").id = "story:next";
-  ui.hudRects.push({ id: "story:dots", ...pageDots(STORY.length, storyCh, (X0 + X1) / 2, by + B / 2, i => (i === storyCh ? M.title : chapterOpen(STORY[i]) ? M.panel : M.locked)) });
+  ui.hudRects.push({ id: "story:dots", ...pageDots({ n: STORY.length, cur: storyCh, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === storyCh ? M.title : chapterOpen(STORY[i]) ? M.panel : M.locked) }) });
   // посередине: картинка слева, текст справа (закрытая глава — 🔒 и что для неё надо пройти).
   // SPEC-031: сначала текст — кегль × масштаб экрана, мельче до самого мелкого, потом картинка уже (sideFit); картинка — на остальном
   const text = open ? c.text[lang] : WORLDS.includes(c.id) ? lockedText(c.id) : L().endedLocked;
@@ -308,7 +308,7 @@ export function drawScene() {
   // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
   // налезает на «Пропустить» (промежуток g); остальные страницы — как были
   sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip, pg.card ? S.card.btnGrow : 1);
-  if (n > 1) pageDots(n, ui.storyScene.page, (X0 + X1) / 2, by + B / 2, i => (i === ui.storyScene.page ? M.title : M.panel));
+  if (n > 1) pageDots({ n, cur: ui.storyScene.page, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === ui.storyScene.page ? M.title : M.panel) });
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
   if (pg.thanks) {                                            // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
     const cs = area.h * S.cupcake, cy = area.y + cs / 2;

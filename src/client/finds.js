@@ -15,8 +15,12 @@ import { ui } from "./state.js";
 export const findName = id => findById(id).name[lang];
 /** the art name of a sticker ("sticker_park_3" for the id "park-3") */
 export const stickerName = id => "sticker_" + id.replace("-", "_");
-/** the pages of the album: one per world, then the Book of secrets (SPEC-077) — { kind: "world", world } | { kind: "secrets" } */
-export const albumPages = () => [...WORLDS.map(world => ({ kind: "world", world })), { kind: "secrets" }];
+/**
+ * the pages of the album: one per world, then the Book of secrets (SPEC-077)
+ * @typedef {{ kind: "world", world: string } | { kind: "secrets" }} AlbumPage
+ * @returns {AlbumPage[]}
+ */
+export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets" })];
 /** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
 export function levelFind(world, n) {
   const f = CFG.FINDS_ON ? findOf(world, n) : null;
@@ -46,7 +50,11 @@ export function openAlbum() {
   if (albumDot()) { progress.seen.albumAt = new Date().toISOString(); saveProgress(); }
 }
 // the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
-const pageArt = i => { const p = albumPages()[i]; return !p ? [] : p.kind === "secrets" ? bookArt() : worldStickerArt(p.world); };
+function pageArt(i) {
+  const p = albumPages()[i];
+  if (!p) return [];
+  return p.kind === "secrets" ? bookArt() : worldStickerArt(p.world);
+}
 export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", "ui_secrets", ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
 /** the stickers this device has (the ids): the core places no find of these again */
 export const ownedFindIds = () => Object.keys(progress.finds);

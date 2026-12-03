@@ -63,4 +63,4 @@ export function secretsInfo() {
 /** how many of the twelve this device has */
 export const secretsFound = () => CFG.SECRETS.list.filter(q => progress.secrets[q.id]).length;
 /** the pictures the Book's page draws: the cards found, the "?" card, and for a secret still missing its world's picture and the 🎁 (the cards of the others are not asked for: they are lazy) */
-export const bookArt = () => ["secret_unknown", "ui_gift", ...CFG.SECRETS.list.flatMap(q => (progress.secrets[q.id] ? [secretArt(q.id)] : q.world ? [worldArt(q.world)] : []))];
+export const bookArt = () => ["secret_unknown", "ui_gift", ...CFG.SECRETS.list.map(q => (progress.secrets[q.id] ? secretArt(q.id) : q.world && worldArt(q.world))).filter(Boolean)];
