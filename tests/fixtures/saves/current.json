@@ -241,7 +241,8 @@
         "trick_winter": false,
         "tutorial": true
       },
-      "finds": {}
+      "finds": {},
+      "secrets": {}
     },
     "outfits": {
       "p1": {
