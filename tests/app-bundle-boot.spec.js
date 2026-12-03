@@ -6,28 +6,33 @@ const { test, expect } = require("./pw");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { fakeBridge, fakePreferences, noIntro, noTutorial, noTips, pinQuality, softly } = require("./helpers");
+const { fakeBridge, fakePreferences, firstRunSkips, softly } = require("./helpers");
 const { buildSite } = require("../scripts/site");
 const { buildBundle } = require("../scripts/app-bundle");
 const { readZip } = require("../scripts/zip-read");
 const { metaPolicy, inlineParts, cspHash } = require("../scripts/csp");
 const { TYPES } = require("../scripts/serve");
+const { ciFont } = require("./ci-font");
+const { pathToFileURL } = require("url");
 
 // the config bypasses the policy for the other tests; the app has the one of its index.html
 test.use({ bypassCSP: false });
 
 const ORIGIN = "https://localhost";
 const VERSION = "0123456789abcdef0123456789abcdef01234567", BUILT = 1780000000;
-const HOME_WAIT_MS = 30_000, SETTLE_MS = 1500;   // far under READY_WAIT; a quiet second after home shows a late violation or a second notifyAppReady
-let tmp, files;
+const SETTLE_MS = 1500;   // a quiet moment after home shows a late violation or a second notifyAppReady
+let tmp, files, readyWaitMs;
 
 test.beforeAll(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-boot-"));
   buildSite({ out: path.join(tmp, "site"), stamp: VERSION });
   const { zip } = await buildBundle({ siteDir: path.join(tmp, "site"), out: path.join(tmp, "bundle"), version: VERSION, built: BUILT });
   files = readZip(fs.readFileSync(zip));
+  readyWaitMs = (await import(pathToFileURL(path.join(__dirname, "..", "src", "core", "config.js")).href)).CFG.APP_UPDATE.READY_WAIT * 1000;   // what the plugin gives a bundle before it rolls it back
 });
 test.afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+// PW_FONT=ci puts the CI font in a page as an inline style, which the app's CSP refuses (that is what is enforced here)
+test.skip(ciFont, "the CI font is an inline style the app's CSP refuses");
 
 // page side, before any script of the page: the bridge's plugins the game calls (Preferences: fakePreferences), and what the test reads back
 function fakeApp() {
@@ -50,7 +55,8 @@ function fakeApp() {
 }
 
 const outsideHost = url => /^(https?|wss?):/.test(url) && new URL(url).origin !== ORIGIN;
-const homeAndReady = page => page.evaluate(() => window.__bbReady === true && window.__bb?.mode === "home" && window.__app.ready > 0).catch(() => false);
+// the page's state: on the home screen, how often the plugin was told the game is ready, the CSP violations so far (a page that is gone or has not started: nothing yet)
+const appState = page => page.evaluate(() => ({ home: window.__bbReady === true && window.__bb?.mode === "home", ready: window.__app.ready, violations: window.__app.violations })).catch(() => ({ home: false, ready: 0, violations: [] }));
 
 /**
  * Opens https://localhost/index.html in `page` with every request answered from `served` ({ name → bytes }; 404 for anything else), then waits for home (or a failure) and reads what happened.
@@ -69,25 +75,25 @@ async function bootApp(page, served) {
     if (!body) { seen.missing.push(url.pathname); return route.fulfill({ status: 404, body: "not found" }); }
     return route.fulfill({ body, contentType: TYPES[path.extname(name).toLowerCase()] ?? "application/octet-stream" });
   });
-  for (const init of [noIntro, noTutorial, noTips]) await page.addInitScript(init);
-  await page.addInitScript(pinQuality, "low");
+  await firstRunSkips(page, { quality: "low" });
   await fakeBridge(page, [fakePreferences, { dead: false }], fakeApp);
   const started = Date.now();
   await page.goto(`${ORIGIN}/index.html`);
-  while (Date.now() - started < HOME_WAIT_MS && !(await homeAndReady(page)) && !seen.errors.length && !seen.missing.length) await page.waitForTimeout(200);
+  // a poll, not waitForFunction: it also stops at the first error or missing file, so a broken bundle fails at once and not after the whole wait
+  let state = await appState(page);
+  while (Date.now() - started < readyWaitMs && !(state.home && state.ready > 0) && !seen.errors.length && !seen.missing.length) { await page.waitForTimeout(200); state = await appState(page); }
   const ms = Date.now() - started;
   await page.waitForTimeout(SETTLE_MS);
-  const app = await page.evaluate(() => ({ home: window.__bbReady === true && window.__bb?.mode === "home", ...window.__app })).catch(() => ({ home: false, ready: 0, violations: [] }));
-  return { ...seen, ...app, outside: [...seen.outside], ms, allowed: allowedOrigins(served["index.html"]) };
+  return { ...seen, ...(await appState(page)), outside: [...seen.outside], ms, allowed: allowedOrigins(served["index.html"]) };
 }
 
-// the hosts the app's CSP lets the page connect to besides itself: the online servers and the site's update manifest
-const allowedOrigins = html => (/connect-src ([^;]*)/.exec(metaPolicy(html.toString()))?.[1] ?? "").split(" ").filter(v => v.startsWith("https://"));
+// the origins the app's CSP lets the page connect to besides itself (wss:// sockets and https:// requests of the online servers, the site's update manifest)
+const allowedOrigins = html => (/connect-src ([^;]*)/.exec(metaPolicy(html.toString()))?.[1] ?? "").split(" ").filter(v => /^(https|wss):/.test(v)).map(v => new URL(v).origin);
 
 /** what is wrong with a boot, in words ([] = the bundle starts) */
 function problems(boot) {
   const out = [];
-  if (!boot.home) out.push("the game did not reach the home screen (waiting at most " + HOME_WAIT_MS / 1000 + " s, and no longer once something failed)");
+  if (!boot.home) out.push(`the game did not reach the home screen (waiting at most ${readyWaitMs / 1000} s, and no longer once something failed)`);
   if (boot.ready !== 1) out.push(`notifyAppReady was called ${boot.ready} times, once is right (the plugin rolls the bundle back without it)`);
   for (const v of boot.violations) out.push(`the app's CSP blocked: ${v}`);
   for (const e of boot.errors) out.push(`error: ${e}`);

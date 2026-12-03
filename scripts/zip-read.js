@@ -1,5 +1,6 @@
-// SPEC-085: reads the zip that scripts/app-bundle.js writes (plain store / deflate entries, no zip64, no comment): { name → bytes }, each entry checked against its crc.
-// For the tests of the bundle (tests/core/app-bundle.test.mjs, tests/app-bundle-boot.spec.js); no dependency.
+// SPEC-085: reads the zip that scripts/app-bundle.js writes, and only that: no zip64, no archive comment, entries stored (0) or deflated (8), names in UTF-8. Returns { name → bytes } and throws when an entry's crc
+// does not match or there is no end-of-central-directory record; any other zip (another method, a comment, an encrypted entry) is not guaranteed to read. Used by the tests of the bundle
+// (tests/core/app-bundle.test.mjs, tests/app-bundle-boot.spec.js); no dependency.
 const zlib = require("zlib");
 
 const END_SIGNATURE = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
