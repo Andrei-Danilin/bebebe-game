@@ -3,9 +3,10 @@
  "entries": [
   [
    ["economy.spec.js"],
-   ["errors.spec.js"],
+   ["entitlement.spec.js"],
+   ["env.spec.js"],
+   ["finds.spec.js"],
    ["music.spec.js"],
-   ["online-compat.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -62,8 +63,8 @@
   ],
   [
    ["assets.spec.js"],
-   ["finds.spec.js"],
    ["gameplay.spec.js"],
+   ["names.spec.js"],
    ["native.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
@@ -127,10 +128,10 @@
    ["worlds.spec.js"]
   ],
   [
+   ["accessories.spec.js"],
    ["art.spec.js"],
    ["audio-offline.spec.js"],
-   ["balance.spec.js"],
-   ["entitlement.spec.js"],
+   ["errors.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -138,7 +139,7 @@
    ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["look3d.spec.js"],
-   ["names.spec.js"]
+   ["modules.spec.js"]
   ],
   [
    ["back.spec.js"],
@@ -201,7 +202,7 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["fixedstep.spec.js"],
+   ["invariants.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -250,17 +251,16 @@
   ],
   [
    ["album.spec.js"],
-   ["env.spec.js"],
+   ["balance.spec.js"],
+   ["csp.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
-   ["modules.spec.js"],
    ["tip.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["csp.spec.js"],
+   ["bosses.spec.js"],
    ["i18n.spec.js"],
-   ["invariants.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.5)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1)"],
@@ -274,11 +274,13 @@
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["lifecycle.spec.js"],
    ["music-resilience.spec.js"],
-   ["storyfit.spec.js"]
+   ["online-compat.spec.js"],
+   ["storyfit.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["finds-slots.spec.js"],
+   ["fixedstep.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 2)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
@@ -302,8 +304,7 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["wardrobe.spec.js"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
   ],
   [
    ["audio.spec.js"],
