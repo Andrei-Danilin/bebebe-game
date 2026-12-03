@@ -81,7 +81,6 @@
  "closeShop": "function",
  "clothesCount": "function",
  "cycleBig": "function",
- "cycleDadExtra": "function",
  "cycleOutfit": "function",
  "dangerZone": "getter",
  "detectLang": "function",

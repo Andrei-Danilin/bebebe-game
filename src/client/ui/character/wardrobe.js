@@ -10,7 +10,7 @@ import { paperUI } from "../paper.js";
 import { openNameInput } from "../../devices.js";
 import { LOOK } from "../../look.js";
 import { BOT_SLOTS, nameFor } from "../../names.js";
-import { botOutfit, buyArmed, buyLook, cycleBig, cycleDadExtra, cycleOutfit, lockedItems, lockedPrice, makeLook, ownsItem, P_COLORS, randomOutfit, skinSel } from "../../outfits.js";
+import { botOutfit, buyArmed, buyLook, cycleBig, cycleOutfit, lockedItems, lockedPrice, makeLook, ownsItem, P_COLORS, randomOutfit, skinSel } from "../../outfits.js";
 import { ctx, OUT, PHONE, UW } from "../../screen.js";
 import { ui } from "../../state.js";
 import { skinCx, skinPanels } from "../../three/previews.js";
@@ -100,7 +100,7 @@ function cycleButtons(key, sl, act, x, y, w, h, rightX) {
   fitButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), "small").id = `cycle:${key}:${sl}:-1`;
   fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), "small").id = `cycle:${key}:${sl}:1`;
 }
-const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)], ["dadExtra", DAD_EXTRAS, skinSel.dadExtra, d => cycleDadExtra(d)]]
+const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)], ["dadExtra", DAD_EXTRAS, skinSel.dadExtra, d => cycleBig(d, "dadExtra")]]
   : ["hair", "hat", "jacket", "pants", "extra"].map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
 const THUMB_SLOTS = ["hat", "jacket", "pants"];
 // рисунки надетых вещей столбиком у правого края окошка 3D-превью (у Большого — нет)

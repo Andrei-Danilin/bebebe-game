@@ -112,7 +112,7 @@ test.describe("against the real Worker", () => {
       old.c.send({ type: "setLevel", world: "park", n: 3 });
       await setUrl(page, server.ws);
       const errors = await openGame(page, { quality: "low" });
-      await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("scarf"); b.progress.owned.dadExtra.push("lei"); b.cycleOutfit("p1", "extra", 6); b.cycleDadExtra(5); });
+      await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("scarf"); b.progress.owned.dadExtra.push("lei"); b.cycleOutfit("p1", "extra", 6); b.cycleBig(5, "dadExtra"); });
       await tap(page, "home:online");
       await page.evaluate(c => window.__bb.joinOnline(c), code);
       await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.slot === 1, null, { timeout: 60000 });

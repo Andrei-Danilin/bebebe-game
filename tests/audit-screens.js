@@ -37,7 +37,7 @@ function screensOf(b) {
   // SPEC-078: the wardrobe with every kid and Dad trying on accessory number `n` of their lists (`own`: the first ones are owned, so they are worn); `after` — the state the screen is in
   const wardrobeExtras = (own, n, after) => () => {
     openAll(); b.progress.owned.extra = own ? ["starshades", "moustache"] : []; b.progress.owned.dadExtra = own ? ["partyhat", "chefhat"] : [];
-    b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", n); b.cycleOutfit("p2", "extra", n); b.cycleDadExtra(n);
+    b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", n); b.cycleOutfit("p2", "extra", n); b.cycleBig(n, "dadExtra");
     if (after) after();
   };
   const SCREENS = [

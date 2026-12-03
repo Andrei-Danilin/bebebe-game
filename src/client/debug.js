@@ -38,7 +38,7 @@ import { resetPads, toGame } from "./input.js";
 import { nameInput, openNameInput, stickR, sticks } from "./devices.js";
 import { KID_HEAD_R, LOOK } from "./look.js";
 import { allNames, nameOf, setName } from "./names.js";
-import { BOSS_LOOKS, botOutfit, buyLook, cloneSkins, cycleBig, cycleDadExtra, cycleOutfit, loadOutfits, LOOK_SLOTS, randomOutfit, resetOutfits, skinKeep, skinSel } from "./outfits.js";
+import { BOSS_LOOKS, botOutfit, buyLook, cloneSkins, cycleBig, cycleOutfit, loadOutfits, LOOK_SLOTS, randomOutfit, resetOutfits, skinKeep, skinSel } from "./outfits.js";
 import { setLang } from "./progress.js";
 import { resetProgress } from "./reset.js";
 import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, setOnlineNameField, setOnlineShareField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, saveState, validSave } from "./save.js";
@@ -212,7 +212,7 @@ export function installDebug() {
     openShop, openFriends, chooseStop, tapWorldTab, openNameInput: slot => openNameInput({ x: 0, y: 0, w: 100, h: 30 }, slot),
     tapButton(id) { const q = ui.buttons.find(r => (r.id || r.act.name) === id); if (q) { clickSound(q); q.act(); } return !!q; },
     LANGS, detectLang, get lang() { return lang; },   // SPEC-028: языки по порядку значка 🌐, язык при запуске (чистая), текущий язык
-    update: stepGame, frame: runFrame, inSafe, I18N, startGame, resetWorld, cycleOutfit, randomOutfit, cycleBig, cycleDadExtra, setLang, toScreen,
+    update: stepGame, frame: runFrame, inSafe, I18N, startGame, resetWorld, cycleOutfit, randomOutfit, cycleBig, setLang, toScreen,
     get items() { return G.items; }, get progress() { return progress; }, buyGloves, setEquip, get lastReward() { return lastReward; }, spawnItem,
     UPGRADES, upgBonus, buyUpgrade, get upgrades() { return { ...progress.upgrades }; }, get shopTab() { return ui.shopTab; }, set shopTab(v) { setShopTab(v); },   // SPEC-009 (SPEC-017: + «wardrobe»)
     WARDROBE_TIERS, buyLook, resetOutfits, loadOutfits,   // SPEC-021: loadOutfits(save) — чистое «сохранение → наряды»

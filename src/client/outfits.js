@@ -107,21 +107,18 @@ export function randomOutfit(pk) {
   }
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
-// SPEC-078: Dad's accessory, the same listing and try-on (an accessory is never bought: a locked one is only tried on)
-export function cycleDadExtra(d) {
-  skinSel.dadExtra = (skinSel.dadExtra + d + DAD_EXTRAS.length) % DAD_EXTRAS.length;
-  if (ownsItem("dadExtra", skinSel.dadExtra)) skinKeep.dadExtra = skinSel.dadExtra;
-  setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
-}
+const at = (skins, slot) => (slot === "dadExtra" ? skins : skins.p1);   // where an accessory's pick lives: Dad's on the skins, a kid's in player 1's look (SPEC-078)
 // SPEC-078 "Try it on": the accessory `idx` of `slot` ("extra": player 1's, "dadExtra": Dad's) worn now — an earned one is the look that is kept
 export function wearExtra(slot, idx) {
-  if (slot === "dadExtra") skinSel.dadExtra = idx; else skinSel.p1.extra = idx;
-  if (ownsItem(slot, idx)) { if (slot === "dadExtra") skinKeep.dadExtra = idx; else skinKeep.p1.extra = idx; }
+  at(skinSel, slot)[slot] = idx;
+  if (ownsItem(slot, idx)) at(skinKeep, slot)[slot] = idx;
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
-export function cycleBig(d) {
-  skinSel.big = (skinSel.big + d + BIG_SKINS.length) % BIG_SKINS.length;
-  if (ownsItem("big", skinSel.big)) skinKeep.big = skinSel.big;
+// the Big One's look ("big") or, SPEC-078, his accessory ("dadExtra"): the next or the previous of its list — an earned one is kept, any other is only tried on
+export function cycleBig(d, slot = "big") {
+  const n = LISTS[slot].length;
+  skinSel[slot] = (skinSel[slot] + d + n) % n;
+  if (ownsItem(slot, skinSel[slot])) skinKeep[slot] = skinSel[slot];
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
 // кнопка «Купить N» колонки: не хватает монеток — звук «нет»; первое нажатие только спрашивает, второе покупает всё примеренное

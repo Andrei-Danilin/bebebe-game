@@ -83,7 +83,7 @@ test("an owned accessory is worn in the game: the kid's and Dad's, not a bot's, 
   const r = await page.evaluate(() => {
     const b = window.__bb;
     b.progress.owned.extra.push("clownnose"); b.progress.owned.dadExtra.push("curlers");
-    b.cycleOutfit("p1", "extra", 7); b.cycleDadExtra(7);
+    b.cycleOutfit("p1", "extra", 7); b.cycleBig(7, "dadExtra");
     const tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; };
     b.world = "park"; b.level = 3; b.startGame(1);
     const level = { kid: tag(0), bot: tag(1), dad: tag("big") };
@@ -248,7 +248,7 @@ test("the win and the lose screens: the kid's accessory and Dad's are still worn
   const r = await page.evaluate(() => {
     const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, out = {};
     b.progress.owned.extra.push("scarf"); b.progress.owned.dadExtra.push("lei");
-    b.cycleOutfit("p1", "extra", 6); b.cycleDadExtra(5);
+    b.cycleOutfit("p1", "extra", 6); b.cycleBig(5, "dadExtra");
     b.world = "park"; b.level = 3; b.startGame(1);
     b.giveReward(true); b.mode = "win"; b.drawNow(); out.win = [tag(0), tag("big")];
     b.startGame(1); b.giveReward(false); b.mode = "lose"; b.drawNow(); out.lose = [tag(0), tag("big")];
@@ -265,7 +265,7 @@ test("a locked accessory tried on is taken off when a level starts and when the 
     const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, look = (await import("./src/client/online/net.js")).lookMsg().look;
     return { shown: [b.outfits.shown.p1.extra, b.outfits.shown.dadExtra], models: [tag(0), tag("big")], sent: [look.extra, look.dadExtra] };
   });
-  const tryOn = () => page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 2); b.cycleDadExtra(2); });
+  const tryOn = () => page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 2); b.cycleBig(2, "dadExtra"); });
   await tryOn();
   expect(await state(), "tried on: shown and worn in the preview game, not yet told").toEqual({ shown: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
   await page.evaluate(() => { const b = window.__bb; b.startGame(1); });
