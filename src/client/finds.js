@@ -55,7 +55,7 @@ export function albumDot() {
 /** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last — on the Book when the newest thing the album has not shown is a secret — nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
   const pages = albumPages(), book = albumDot() && newestEntry().secret, last = pages.findIndex(p => p.world === progress.lastWorld);
-  Object.assign(ui.album, { page: book ? pages.length - 1 : Math.max(0, last), big: null, focus: null, ring: false, shadows: new Map() });
+  Object.assign(ui.album, { page: book ? pages.length - 1 : Math.max(0, last), big: null, focus: null, ring: false });
   if (albumDot()) { progress.seen.albumAt = new Date().toISOString(); saveProgress(); }
 }
 // the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)

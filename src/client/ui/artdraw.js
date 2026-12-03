@@ -31,6 +31,36 @@ export function fitImage(c, img, cx, cy, size) {
   c.drawImage(img, cx - w / 2, cy - h / 2, w, h);
   return { w, h };
 }
+// the silhouette of a picture: its shape in the one flat grey (LOOK.ALBUM_LOOK.silhouette), made once per image — a WeakMap, so it goes with the image when a lazy picture is let go
+const shadows = new WeakMap();
+function silhouetteOf(img) {
+  let cv = shadows.get(img);
+  if (!cv) {
+    cv = document.createElement("canvas");
+    const x = cv.getContext("2d");
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = "source-in"; x.fillStyle = LOOK.ALBUM_LOOK.silhouette; x.fillRect(0, 0, cv.width, cv.height);
+    shadows.set(img, cv);
+  }
+  return cv;
+}
+/** the silhouette of the picture `name` (a missing sticker, a locked accessory) centred at (cx, cy) in a `size` px square; the picture not in yet: a plain grey disc */
+export function drawSilhouette(name, cx, cy, size) {
+  const img = art(name);
+  if (img) { fitImage(ctx, silhouetteOf(img), cx, cy, size); return; }
+  ctx.beginPath(); ctx.arc(cx, cy, size / 2, 0, Math.PI * 2); ctx.fillStyle = LOOK.ALBUM_LOOK.silhouette; ctx.fill();
+}
+/** the picture a thing has until its own is in: a white paper edge round a disc of `color` with `letter` on it, drawn into the context c centred at (x, y), `size` px wide (LOOK.FINDS_LOOK) */
+export function letterDisc(c, x, y, size, color, letter) {
+  const F = LOOK.FINDS_LOOK, r = size / 2;
+  c.save();
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = F.paper; c.fill(); c.lineWidth = Math.max(1, size * F.outlineW); c.strokeStyle = F.outline; c.stroke();
+  c.beginPath(); c.arc(x, y, r * (1 - F.edge * 2), 0, Math.PI * 2); c.fillStyle = color; c.fill();
+  c.fillStyle = F.ink; c.font = `900 ${Math.round(size * F.letter)}px system-ui, "Segoe UI", sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
+  c.fillText(letter, x, y + size * F.letterDrop);
+  c.restore();
+}
 // вписать по центру (cx, cy) в квадрат size, пропорции картинки сохраняются → { w, h } нарисованного (SPEC-076: the tape sits on the corners of a sticker) или false, если картинки нет
 export function drawArtFit(name, cx, cy, size) {
   const img = art(name);

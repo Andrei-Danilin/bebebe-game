@@ -290,8 +290,8 @@ export const LOOK = {
   // hat — scale of the hats (the bear's ears leave less room), lei — the flower necklace on the torso (y, how far the front dips, flowers)
   // SPEC-078: the picture of every accessory on a kid and on each of Dad's looks (renderExtrasSheet): the turn of the model (rad), the camera of a kid and of Dad (height, distance, the height it looks at), the label column, colours, label size
   EXTRAS_SHEET_LOOK: { turn: 0.35, kid: { y: 1.0, z: 2.45, look: 0.98 }, dad: { y: 2.3, z: 4.4, look: 2.15 }, labelW: 80, bg: "#bfe8a0", ink: "#1f2937", font: 14 },
-  // SPEC-078: the code-drawn picture of an accessory until its sprite is in (and a locked one's silhouette): a disc per slot with the first letter, the grey of a locked one, the line and letter sizes (× the picture)
-  EXTRA_LOOK: { extra: "#f9a8d4", dadExtra: "#93c5fd", shadow: "#9ca3af", outline: "#1f2937", ink: "#1f2937", outlineW: 0.05, letter: 0.5, letterDrop: 0.03 },
+  // SPEC-078: the paper disc of an accessory until its sprite is in: the colour of each slot (its look is the sticker's: FINDS_LOOK)
+  EXTRA_LOOK: { extra: "#f9a8d4", dadExtra: "#93c5fd" },
   KID_EXTRA_LOOK: { cupcake: { angle: 0.7, bare: 0.28, dome: { beanie: 0.315, viking: 0.315, pirate: 0.3, cap: 0.31 } } },
   DAD_EXTRA_LOOK: { base: { top: 0.5, band: { y: 0.36, rx: 0.385, rz: 0.385 }, ears: 0.5, hat: 1, lei: { y: 0.52, dip: 0.15, n: 12 } },
     classic: {}, ogre: {}, dad: {},
