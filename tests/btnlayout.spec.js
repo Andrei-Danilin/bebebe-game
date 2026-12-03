@@ -322,12 +322,15 @@ test("noteRows breaks after a hyphen and reports a word longer than the row", as
   await openGame(page);
   const r = await page.evaluate(async () => {
     const { noteRows } = await import("./src/client/ui/text.js"), b = window.__bb, size = 20;
-    const whole = noteRows("Mwah-mwah-mwah", size, size, 1e4, 1).w, long = noteRows("Antidisestablishmentarianism", size, size, 1e4, 1).w;   // (the measure of this machine's font)
-    const hyphen = noteRows("Mwah-mwah-mwah", size, size, whole * 0.7, 3);
+    const width = text => noteRows(text, size, size, 1e4, 1).w;   // (the measure of this machine's font)
+    const whole = width("Mwah-mwah-mwah"), first = width("Mwah-mwah-"), long = width("Antidisestablishmentarianism");
+    const hyphen = noteRows("Mwah-mwah-mwah", size, size, first + 1, 3), fits = noteRows("Ask a grown-up.", size, size, width("Ask a grown-up.") - 1, 3);
     b.drawNow();   // (a new frame: the list of misfits starts empty)
     const word = noteRows("Antidisestablishmentarianism", size, size, long * 0.5, 3);
-    return { hyphen, word, over: b.textOverflows.map(q => q.text) };
+    return { whole, first, hyphen, fits, word, over: b.textOverflows.map(q => q.text) };
   });
+  expect(r.first + 1, "the row is narrower than the whole word").toBeLessThan(r.whole);
+  expect(r.fits.rows, "a word that fits a row of its own is not broken at its hyphen").toEqual(["Ask a", "grown-up."]);
   expect(r.hyphen.rows, "the long hyphenated word breaks after a hyphen").toEqual(["Mwah-mwah-", "mwah"]);
   expect(r.hyphen.fit, "and so it fits").toBe(true);
   expect([r.word.rows.length, r.word.fit], "a single word wider than the row is a misfit").toEqual([1, false]);

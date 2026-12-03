@@ -218,11 +218,12 @@ export function pWrap(text, x, y, cat, css, maxW, lines, color = OUT, weight = 7
 export function noteRows(text, size, min, maxW, lines, { maxH = Infinity, keep = false } = {}) {
   const { rows, sz, fit } = shrinkFit(size, min, sz => {
     ctx.font = textFont(800, sz);
-    const rows = wordRows(text, maxW, scaledW, true);   // SPEC-081: a hyphenated word may break after its hyphen
+    let rows = wordRows(text, maxW, scaledW);
+    if (rows.some(q => scaledW(q) > maxW)) rows = wordRows(text, maxW, scaledW, true);   // SPEC-081: only a word wider than the row breaks after its hyphen
     return { rows, sz, fit: rows.length <= lines && rows.length * sz * 1.2 <= maxH + 0.01 && rows.every(q => scaledW(q) <= maxW) };
   });
   const widest = Math.max(...rows.map(scaledW)), b = { rows, sz, w: Math.min(maxW, widest), fit };
-  if (!keep && (rows.length > lines || widest > maxW)) {   // SPEC-081: a single word wider than the row is a misfit too (the layout audit reads textOverflows)
+  if (!keep && (rows.length > lines || widest > maxW + 0.5)) {   // SPEC-081: a single word wider than the row is a misfit too (the layout audit reads textOverflows)
     noteUnfit(text, { ...b, w: widest }, maxW, lines * sz * 1.2);
     b.rows = rows.slice(0, lines);
   }

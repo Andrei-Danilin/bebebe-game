@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "8d6f55a95f";
+const SRC_HASH = "ab3ca3a060";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -73,7 +73,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/btnlayout.js?v=658006011e", "./src/client/ui/canvas.js?v=697f7d0db5",
   "./src/client/ui/character/album.js?v=46f587184c", "./src/client/ui/character/items.js?v=ac6a98afe7",
   "./src/client/ui/character/progress.js?v=4fca4b0ea2", "./src/client/ui/character/tabs.js?v=0926e84bdf",
-  "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=3aeccc32d2",
+  "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=78195356e2",
   "./src/client/ui/draw.js?v=72cdb68806", "./src/client/ui/extra-picture.js?v=b1b95b9291",
   "./src/client/ui/grownups-screen.js?v=c555baf79d", "./src/client/ui/grownups.js?v=388b168737",
   "./src/client/ui/home.js?v=c4cf0ffd5e", "./src/client/ui/hud.js?v=0f1b1e8e95",
@@ -88,7 +88,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/screens.js?v=a67517a5b7", "./src/client/ui/secrets-draw.js?v=a67cc87509",
   "./src/client/ui/settings.js?v=06f801447a", "./src/client/ui/sticker.js?v=fec4330182",
   "./src/client/ui/stop.js?v=44e266c14a", "./src/client/ui/story.js?v=70db8e92e7",
-  "./src/client/ui/text.js?v=57d1c4dbf1", "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30",
+  "./src/client/ui/text.js?v=218e2b37c2", "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30",
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b",
   "./src/core/build.js?v=28b5def3e3", "./src/core/compat.js?v=5b526a0ce0", "./src/core/config.js?v=6b80cc6af5",

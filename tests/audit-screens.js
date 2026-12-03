@@ -19,7 +19,7 @@ function screensOf(b) {
   };
   const win = (world, n, lose) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); if (lose) { b.giveReward(false); b.mode = "lose"; } else { b.big.hp = 0; b.giveReward(true); b.mode = "win"; } };
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
-  // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen), fits: no text of the screen is wider than its room (__bb.textOverflows; SPEC-081: the Book's cards are texts under one button) }]
+  // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
   // SPEC-076: the Album tab on the page of `world` with the finds `ids` (`after` — the state the screen is in)
@@ -44,8 +44,11 @@ function screensOf(b) {
   const wardrobeBuy = armed => () => {
     wardrobeExtras(false, 0)();
     const set = (slot, i) => b.cycleOutfit("p1", slot, i - b.outfits.shown.p1[slot]);   // (the choices stay between screens: an absolute pick)
-    set("extra", 2); set("hat", b.wardrobe().hat.findIndex(q => q.price > 0)); b.progress.coins = armed ? 200 : 0;
-    if (armed) { b.drawNow(); b.tapButton("buy-look:p1"); }
+    const hat = b.wardrobe().hat.findIndex(q => q.price > 0);
+    set("extra", 2); set("hat", hat); b.progress.coins = armed ? b.wardrobe().hat[hat].price : 0;   // (just enough: a long coin number would squeeze the tabs)
+    if (!armed) return;
+    b.drawNow(); b.tapButton("buy-look:p1"); b.drawNow();
+    if (!b.buttonRects.find(q => q.id === "buy-look:p1")?.text.startsWith("✔")) throw new Error("the Buy button is not armed");   // (never silently "Not enough coins")
   };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
