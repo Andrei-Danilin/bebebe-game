@@ -31,7 +31,8 @@ function extraLock(sl, sel) {
   const it = EXTRA_SLOTS[sl]?.[sel];
   if (!it || ownsItem(sl, sel)) return null;
   const [kind, what] = it.from.split(":");
-  return kind === "page" ? { mark: worldOpenNow(what).reason === "purchase" ? "🎁" : "🔒", text: L().extraFromPage(L().worlds[what]) } : { mark: "🔒", text: L().extraFromSecrets(Number(what)) };
+  if (kind !== "page") return { mark: "🔒", text: L().extraFromSecrets(Number(what)) };
+  return { mark: worldOpenNow(what).reason === "purchase" ? "🎁" : "🔒", text: L().extraFromPage(L().worlds[what]) };
 }
 function slotText(sl, lock, ex) {
   if (ex) return `${ex.mark} ${slotName(sl)}`;
@@ -103,7 +104,7 @@ function cycleButtons(key, sl, act, x, y, w, h, rightX) {
   fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), "small").id = `cycle:${key}:${sl}:1`;
 }
 const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)], ["dadExtra", DAD_EXTRAS, skinSel.dadExtra, d => cycleBig(d, "dadExtra")]]
-  : ["hair", "hat", "jacket", "pants", "extra"].map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
+  : Object.keys(SLOTS).map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
 const THUMB_SLOTS = ["hat", "jacket", "pants"];
 // рисунки надетых вещей столбиком у правого края окошка 3D-превью (у Большого — нет)
 // SPEC-078: and the accessory's (a locked one as its silhouette; none has no picture); the Big One shows only his accessory

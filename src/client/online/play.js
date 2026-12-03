@@ -52,7 +52,7 @@ export function startOnlinePlay() {
   const st = net.state, me = net.slot;
   if (!st || me < 0) return;
   const slots = st.slots.map((s, i) => ({ slot: "p" + (i + 1), kind: i === me ? "player" : "bot", look: makeLook(s.kind === "human" && s.look ? netLook(s.look) : botOutfit(i)), glove: i === me ? progress.equip[0] ?? "none" : "none", upgrades: i === me ? { ...progress.upgrades } : undefined }));
-  slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: { ...BIG_SKINS[DAD_SKIN], extra: netDadExtra(st.owner === null ? null : st.slots[st.owner]?.look) } }));   // SPEC-078: the host's Dad wears the host's accessory
+  slots.push(/** @type {any} */ ({ slot: "big", kind: "bot", skin: { ...BIG_SKINS[DAD_SKIN], extra: netDadExtra(st.slots[st.owner]?.look) } }));   // SPEC-078: the host's Dad wears the host's accessory
   // SPEC-076: this kid's own copy of the level's sticker — only when the Room places stickers (its welcome said so) and his save lacks it; the Room decides the pickup (never this device)
   const findSlots = net.findsOn ? { ["p" + (me + 1)]: ownedFindIds() } : undefined;
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true, findSlots });

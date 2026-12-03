@@ -138,7 +138,7 @@ for (const [name, query] of [["desktop", ""], ["phone 667", "?phone=1"]]) {
 }
 
 test("🎲 picks accessories from the owned ones and none; Dad's dice changes only his accessory; the Progress count has the accessories", async ({ page }) => {
-  const errors = await openGame(page);
+  const errors = await openGame(page, { sim: true });   // (logic only: no frame is drawn)
   await WARDROBE(page);
   const r = await page.evaluate(() => {
     const b = window.__bb, before = b.clothesCount();

@@ -92,8 +92,8 @@ function newLine(id, x, cy, maxW) {
 }
 // the strip at the bottom of a world's page, from the right: its two accessories (silhouettes until the page is full) and, once it is, "New in the wardrobe!" and "Try it on" beside them; at the left the gold stamp and
 // "Complete!" (a full page), or what to finish (a world the progress keeps shut)
-function drawStrip(r, w, full, wo) {
-  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, { items, earned } = rewardOf("page:" + w), pw = rewardWidth(items, pic);
+function drawStrip(r, w, full, wo, reward) {
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, { items, earned } = reward, pw = rewardWidth(items, pic);
   let right = r.x + r.w;
   if (earned) {
     const bw = tryWidth(h);
@@ -166,11 +166,11 @@ function bookBody(inner, g) {
 
 // ---------- a world's page ----------
 function worldBody(inner, g, w) {
-  const list = worldFindList(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = pageFull(progress, w);
+  const list = worldFindList(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = pageFull(progress, w), reward = rewardOf("page:" + w);
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift, w));
-  drawStrip(inner, w, full, wo);
-  return { world: w, count: worldFinds(w), total: list.length, full, reward: { items: rewardOf("page:" + w).items.map(q => q.id), earned: rewardOf("page:" + w).earned }, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
+  drawStrip(inner, w, full, wo, reward);
+  return { world: w, count: worldFinds(w), total: list.length, full, reward: { items: reward.items.map(q => q.id), earned: reward.earned }, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
 }
 
 // ---------- the screen ----------
@@ -222,7 +222,7 @@ export function drawAlbumBig() {
 }
 
 // the red dot on a button (its id) while `on` — a find is new (the Album tab), an accessory is (the Wardrobe tab), either (the Character button of the home screen)
-export function drawAlbumDot(id, on) {
+export function drawNewDot(id, on) {
   const b = ui.buttons.find(q => q.id === id);
   if (!b || !on) return;
   const D = PHONE ? A().phone.dot : A().dot, r = c(D.r);
