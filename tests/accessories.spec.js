@@ -257,3 +257,21 @@ test("the win and the lose screens: the kid's accessory and Dad's are still worn
   expect(r, "the scarf and the garland on both").toEqual({ win: ["scarf", "lei"], lose: ["scarf", "lei"] });
   expect(errors).toEqual([]);
 });
+
+// a locked accessory is only tried on: starting a level or leaving the wardrobe takes it off — never played, never told to the Room
+test("a locked accessory tried on is taken off when a level starts and when the wardrobe is left", async ({ page }) => {
+  const errors = await openGame(page);
+  const state = () => page.evaluate(async () => {
+    const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, look = (await import("./src/client/online/net.js")).lookMsg().look;
+    return { shown: [b.outfits.shown.p1.extra, b.outfits.shown.dadExtra], models: [tag(0), tag("big")], sent: [look.extra, look.dadExtra] };
+  });
+  const tryOn = () => page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 2); b.cycleDadExtra(2); });
+  await tryOn();
+  expect(await state(), "tried on: shown and worn in the preview game, not yet told").toEqual({ shown: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  await page.evaluate(() => { const b = window.__bb; b.startGame(1); });
+  expect(await state(), "a level starts: both are off").toEqual({ shown: [0, 0], models: [null, null], sent: ["none", "none"] });
+  await tryOn();
+  await page.evaluate(() => { window.__bb.mode = "home"; }); await frames(page); await frames(page);
+  expect(await state(), "the wardrobe is left: both are off").toEqual({ shown: [0, 0], models: [null, null], sent: ["none", "none"] });
+  expect(errors).toEqual([]);
+});

@@ -79,7 +79,9 @@ export const ownsItem = (slot, idx) => {
   return isFree(it) || progress.owned[OWN_KEY[slot]].includes(it.id);   // SPEC-078: an accessory is earned (owned.extra), never bought
 };
 let tryingOn = false;  // на экране нарядов примерено некупленное (skinSel ≠ skinKeep)
-const updateTryOn = () => { tryingOn = ["p1", "p2", "big"].some(k => lockedItems(k).length > 0); };
+// SPEC-078: an accessory worn that is not earned is a try-on too (lockedItems is what the Buy button sells, and an accessory is never sold: it is not in it)
+const wornUnearned = () => ["p1", "p2"].some(k => !ownsItem("extra", skinSel[k].extra)) || !ownsItem("dadExtra", skinSel.dadExtra);
+const updateTryOn = () => { tryingOn = ["p1", "p2", "big"].some(k => lockedItems(k).length > 0) || wornUnearned(); };
 // SPEC-025 AC 7d: arming or disarming «Купить» makes it another button — the screen changed (setBuyArmed)
 function setBuyArmed(v) { if (v !== buyArmed) { buyArmed = v; screenChanged(); } }
 export let buyArmed = null;   // колонка («p1» | «p2» | «big»), где кнопку «Купить» уже нажали раз: второе нажатие покупает
@@ -109,7 +111,7 @@ export function randomOutfit(pk) {
 export function cycleDadExtra(d) {
   skinSel.dadExtra = (skinSel.dadExtra + d + DAD_EXTRAS.length) % DAD_EXTRAS.length;
   if (ownsItem("dadExtra", skinSel.dadExtra)) skinKeep.dadExtra = skinSel.dadExtra;
-  setBuyArmed(null); saveSkins(); ports.redress();
+  setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
 // SPEC-078 "Try it on": the accessory `idx` of `slot` ("extra": player 1's, "dadExtra": Dad's) worn now — an earned one is the look that is kept
 export function wearExtra(slot, idx) {
