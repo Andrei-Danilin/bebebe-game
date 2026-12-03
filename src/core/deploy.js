@@ -39,7 +39,7 @@ export const DEPLOY = {
     PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }]
   },
   // SPEC-061: the Android app's game updates. BUNDLE_BASE — where the release train publishes the signed bundles on the site Worker (/app/); MANIFEST_URL — the file the app asks;
-  // PUBLIC_KEY — the Ed25519 key the manifests are verified with (the raw 32 bytes, base64; `node scripts/app-key.js --new` makes the pair, the private half is the repository secret APP_BUNDLE_SIGNING_KEY).
+  // PUBLIC_KEY — the ECDSA P-256 key the manifests are verified with (SPKI DER, base64; `node scripts/app-key.js --new` makes the pair, the private half is the repository secret APP_BUNDLE_SIGNING_KEY).
   // EMPTY until Andrei gives it: the app then refuses every manifest (it never downloads or activates an unsigned bundle). Public, not a secret; a changed key reaches an app only by a store release
   APP_UPDATE: { BUNDLE_BASE: SHARE_BASE + "app/", MANIFEST_URL: SHARE_BASE + "app/app-update.json", PUBLIC_KEY: "" },
   // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014 AC 13); FAREWELL_DAYS — how many days the old address

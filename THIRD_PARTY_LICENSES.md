@@ -27,7 +27,7 @@ game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not 
 ## @capgo/capacitor-updater (SPEC-061)
 
 - **What:** the Android app's game updates and Google Play's in-app update, in one Capacitor plugin. **Manual mode** with our own server: `capacitor.config.json` turns the plugin's automatic updates off and empties the three addresses it would
-  otherwise talk to (`updateUrl`, `statsUrl`, `channelUrl`: its default is Capgo's cloud), so it sends nothing anywhere; the app downloads from our own site and the page verifies the Ed25519 signature before it asks the plugin to
+  otherwise talk to (`updateUrl`, `statsUrl`, `channelUrl`: its default is Capgo's cloud), so it sends nothing anywhere; the app downloads from our own site and the page verifies the ECDSA P-256 signature before it asks the plugin to
   download (`src/client/app-update.js`, `scripts/app-bundle.js`). No Capgo account, channel or statistics. Play's in-app update calls (`com.google.android.play:app-update`, Google's library, pulled in by the plugin) are part of it.
 - **Licence:** MPL-2.0. We use the files unmodified, so the obligation is to keep the licence notice (this file) and to not hide the source: it is public at the link above. Pinned to an exact version in `package.json`; Dependabot
   proposes its updates with the other dev dependencies, and a change of the plugin or of our Java code moves `android/native-version.json` (`node scripts/native-version.js --update`).

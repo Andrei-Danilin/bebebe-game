@@ -27,7 +27,7 @@
 # Workers Routes Edit and DNS Edit for the zone bebebegames.com — docs/release.md). `build` also makes the farewell site (artifact `farewell`), `deploy-farewell` deploys it with wrangler.farewell.toml.
 # AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
 # the `farewell` job (the train above is skipped; its page points straight to the new address). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
-# SPEC-061: the Android app gets the game by itself. `build` also makes the app's signed game bundle into _site/app/ (scripts/app-bundle.js: app-bundle-<sha>.zip + app-update.json, Ed25519 by the repository secret
+# SPEC-061: the Android app gets the game by itself. `build` also makes the app's signed game bundle into _site/app/ (scripts/app-bundle.js: app-bundle-<sha>.zip + app-update.json, ECDSA P-256 by the repository secret
 # APP_BUNDLE_SIGNING_KEY, which only that one step sees); a missing secret fails `build`, so no server or site deploy runs. `deploy-site` publishes it with the rest of _site/, the live smoke checks the manifest
 # and the zip. `-f app_manifest=hold` / `-f app_manifest=rollback:vX.Y.Z` publish a signed hold or rollback manifest (docs/release-android.md).
 name: Release
@@ -172,7 +172,7 @@ jobs:
         if: ${{ needs.resolve.outputs.app_mode == 'rollback' }}
         run: node _rollback/scripts/site.js --out _rollback_site --stamp "${{ needs.resolve.outputs.rollback_sha }}"
       # SPEC-061 AC 1 / 2 / 10: the Android app's signed game bundle into _site/app/ (the manifest and the zip named by the commit sha; scripts/app-bundle.js zips _site without app/ itself, sw.js and the other PWA-only files).
-      # The ONE step that sees APP_BUNDLE_SIGNING_KEY (Ed25519, PKCS8 base64: node scripts/app-key.js --new, docs/release-android.md); no echo, no set -x. --release: a missing secret fails THIS job, before any
+      # The ONE step that sees APP_BUNDLE_SIGNING_KEY (ECDSA P-256, PKCS8 base64: node scripts/app-key.js --new, docs/release-android.md); no echo, no set -x. --release: a missing secret fails THIS job, before any
       # server or site deploy (they all need `build`). A ref from before SPEC-061 has no script: no bundle, the site builds as it did (a rollback of the site to such a tag leaves the apps on the bundle they run).
       # app_mode: "" = this commit's manifest · hold = the same, signed with hold · rollback = the tag's bundle (version, build time and minNative of that tag), signed with rollback
       - name: Build and sign the app's game bundle (_site/app/)

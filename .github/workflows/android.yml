@@ -135,7 +135,7 @@ jobs:
           retention-days: 14
 
   # SPEC-061 AC 12: the app's game updates on the emulator, with a manifest server on this runner. A job of its own because it needs its OWN APK: a test build of the game (scripts/app-update-smoke.js prepare — a
-  # throwaway Ed25519 key made in the job, its public half in the test build only, never in the committed deploy.js; the bundles B good, C signed by another key, D whose boot throws) with the test-only settings that let the
+  # throwaway ECDSA P-256 key made in the job, its public half in the test build only, never in the committed deploy.js; the bundles B good, C signed by another key, D whose boot throws) with the test-only settings that let the
   # app reach the runner over http (never committed). Checks: C is refused, B is switched to at the home screen and the save is kept, D is rolled back and not tried again. No secret. Same scope as `smoke` (the Android
   # files, scripts/app-*, src/client/app-update.js and app-manifest.js, tags, a hand start). About 25 minutes (the gradle build, the emulator's boot, three app restarts on software GL), in parallel with `smoke`.
   update-smoke:

@@ -1,7 +1,7 @@
 // SPEC-061 AC 1 / 2: the Android app's signed game bundle. From a built site folder (`npm run site`, the one build the release train deploys) it writes, into --out,
 //   app-bundle-<version>.zip — the app's files (the list of scripts/app-web.js: the site's files without sw.js, the CSP without localhost) and
 //   app-update.json          — the manifest { version, srcHash, compat, minNative, built, url, sha256, sig } (src/client/app-manifest.js: the format, the one definition of the signed text).
-// The Ed25519 signing key is only ever read from the environment (APP_BUNDLE_SIGNING_KEY: PKCS8, base64; scripts/app-key.js makes it): never a file, never an argument, never printed.
+// The ECDSA P-256 signing key is only ever read from the environment (APP_BUNDLE_SIGNING_KEY: PKCS8, base64; scripts/app-key.js makes it): never a file, never an argument, never printed.
 // Without a key the manifest is unsigned (sig "": the app refuses it) — for tests; with --release (a master or tag deploy) a missing key is an error.
 //   node scripts/app-bundle.js --site _site --out <dir> --version <commit sha> --built <commit time, epoch seconds> [--url-base https://…/app/] [--release]
 // AC 10: --hold signs "hold": true (the app keeps what it runs); --rollback signs "rollback": true (the manifest names an OLDER bundle: version / built of that tag, --site its built site, --native-version its android/native-version.json).
@@ -40,10 +40,14 @@ function zipDir(dir) {
   return Buffer.concat([...local, directory, u32(0x06054b50), u16(0), u16(0), u16(names.length), u16(names.length), u32(directory.length), u32(offset), u16(0)]);
 }
 
-/** the signature (base64) of `text` by the base64 PKCS8 Ed25519 key; the key is never part of an error message */
+/** the signature (base64, r||s: the IEEE P1363 form WebCrypto verifies, not DER) of `text` by the base64 PKCS8 P-256 key, SHA-256; the key is never part of an error message */
 function sign(text, key) {
-  try { return crypto.sign(null, Buffer.from(text), crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" })).toString("base64"); } catch (e) {
-    throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not an Ed25519 PKCS8 key in base64 (node scripts/app-key.js --new makes one)", { cause: e });   // the OpenSSL text names no key; only e.message is ever printed
+  try {
+    const priv = crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" });
+    if (priv.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("not P-256");
+    return crypto.sign("sha256", Buffer.from(text), { key: priv, dsaEncoding: "ieee-p1363" }).toString("base64");
+  } catch (e) {
+    throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not an ECDSA P-256 PKCS8 key in base64 (node scripts/app-key.js --new makes one)", { cause: e });   // the OpenSSL text names no key; only e.message is ever printed
   }
 }
 

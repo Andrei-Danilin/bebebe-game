@@ -1,5 +1,5 @@
 // SPEC-061 AC 4 / 6 / 7 / 8 / 9 / 10: the Android app gets the game's files by itself, like the site, and Google Play's in-app updates. Native only (isNative(): the web does nothing here).
-// On start and on resume — at most once per CFG.APP_UPDATE.CHECK_EVERY — the app GETs the manifest (app-manifest.js: parsed, the Ed25519 signature verified against CFG.APP_UPDATE.PUBLIC_KEY BEFORE anything is
+// On start and on resume — at most once per CFG.APP_UPDATE.CHECK_EVERY — the app GETs the manifest (app-manifest.js: parsed, the ECDSA P-256 signature verified against CFG.APP_UPDATE.PUBLIC_KEY BEFORE anything is
 // downloaded, then the rules: hold, minNative, the running version, a version that was rolled back, an older build only as a signed rollback), downloads a newer bundle in the background (the plugin checks the zip's SHA-256,
 // which the signed manifest names, natively) and switches to it at the next safe moment: the home screen or the map, never a level, the story or an online room, the saves flushed first. The built-in files stay
 // the last fallback and the plugin rolls a bundle back when the home screen does not call notifyAppReady() within CFG.APP_UPDATE.READY_WAIT (capacitor.config.json appReadyTimeout, a test pins the two together).
@@ -8,7 +8,7 @@
 // onto it, the tests give a fake. Nothing here sends an identifier: the check is a plain GET. Client module (main.js calls initAppUpdate once and appUpdateTick every frame).
 
 import { CFG } from "../core/config.js";
-import { ed25519Supported, manifestVerdict, parseManifest, verifyManifest } from "./app-manifest.js";
+import { manifestVerdict, parseManifest, verifyManifest } from "./app-manifest.js";
 import { isNative, nativePlugin } from "./native.js";
 import { inMenus, mode, ui } from "./state.js";
 
@@ -78,7 +78,7 @@ export function createUpdater({ adapter, versionCode, get, flush, log = () => {}
   const dropPending = () => { if (pending) quietly(adapter.drop(pending.id)); pending = null; };
   async function run() {
     const { m, verdict } = await latest();
-    if (verdict === "badSignature") logOnce((await ed25519Supported()) ? "app update: a manifest signature was refused" : "app update: this WebView has no Ed25519, game updates are off");
+    if (verdict === "badSignature") logOnce("app update: a manifest signature was refused (or this page has no WebCrypto)");
     if (verdict !== "switch") { dropPending(); return verdict; }
     if (pending?.version !== m.version) { dropPending(); pending = { version: m.version, id: await adapter.download(m, () => {}) }; }
     return verdict;

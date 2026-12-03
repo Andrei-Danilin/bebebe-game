@@ -60,7 +60,7 @@ const ZIP = Buffer.from("zip bytes");
 const sha256 = b => crypto.createHash("sha256").update(b).digest("hex");
 const manifest = (extra = {}, key = pair.privateKey) => {
   const f = { version: SHA, srcHash: "abc", compat: 1, minNative: 1, built: 5, url: `${URL_BASE}app/app-bundle-${SHA}.zip`, sha256: sha256(ZIP), ...extra };
-  const sig = crypto.sign(null, Buffer.from(signedText(f)), crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" })).toString("base64");
+  const sig = crypto.sign("sha256", Buffer.from(signedText(f)), { key: crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" }), dsaEncoding: "ieee-p1363" }).toString("base64");
   return { ...f, sig };
 };
 const ok = { "cache-control": "no-cache", "access-control-allow-origin": "https://localhost" }, zipHeaders = { "cache-control": "public, max-age=31536000, immutable" };

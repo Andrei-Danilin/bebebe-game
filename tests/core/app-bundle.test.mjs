@@ -70,16 +70,18 @@ test("AC 2: without a key the manifest is unsigned (the app refuses it); a maste
   assert.equal(bare.manifest.sig, "");
   assert.equal(parseManifest(JSON.stringify(bare.manifest)), null, "the app's parser refuses an unsigned manifest");
   await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "d"), version: VERSION, built: BUILT, release: true }), /APP_BUNDLE_SIGNING_KEY is not set/);
+  const other = crypto.generateKeyPairSync("ec", { namedCurve: "P-384" }).privateKey.export({ type: "pkcs8", format: "der" }).toString("base64");
+  await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "e2"), version: VERSION, built: BUILT, key: other }), e => /not an ECDSA P-256 PKCS8 key/.test(e.message) && !e.message.includes(other), "another curve would sign what the app cannot verify");
   const bad = "not-a-key-" + "x".repeat(20);
-  await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "e"), version: VERSION, built: BUILT, key: bad }), e => /not an Ed25519 PKCS8 key/.test(e.message) && !e.message.includes(bad));
+  await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "e"), version: VERSION, built: BUILT, key: bad }), e => /not an ECDSA P-256 PKCS8 key/.test(e.message) && !e.message.includes(bad));
 });
 
 test("AC 2: nothing that looks like a private key is in the zip's files, the zip, or the manifest", () => {
   const zip = fs.readFileSync(signed.zip), parts = [zip, fs.readFileSync(signed.manifestFile), ...Object.values(readZip(zip))];
-  const marks = [Buffer.from("PRIVATE KEY"), Buffer.from(pair.privateKey), Buffer.from("MC4CAQAwBQYDK2VwBCIEI"), Buffer.from("302e020100300506032b657004220420", "hex")];   // PEM text, this run's key, PKCS8 base64 and DER heads
+  const marks = [Buffer.from("PRIVATE KEY"), Buffer.from(pair.privateKey), Buffer.from("MIGHAgEAMBMGByqGSM49AgEG"), Buffer.from("308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420", "hex")];   // PEM text, this run's key, the P-256 PKCS8 head in base64 and as DERs
   assert.ok(marks.every(mark => parts.every(p => !p.includes(mark))), "no private-key text or bytes");
   const sources = ["scripts/app-bundle.js", "scripts/app-key.js", "src/client/app-update.js", "src/client/app-manifest.js", "src/core/deploy.js"].map(f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8"));
-  assert.ok(sources.every(s => !/MC4CAQAwBQYDK2Vw|BEGIN [A-Z ]*PRIVATE KEY/.test(s)), "no key in the code that handles keys");
+  assert.ok(sources.every(s => !/MIGHAgEAMBMGByqGSM49AgEG|BEGIN [A-Z ]*PRIVATE KEY/.test(s)), "no key in the code that handles keys");
 });
 
 test("the bundle needs a version name the manifest accepts (a path or a space in it is refused before anything is written)", async () => {

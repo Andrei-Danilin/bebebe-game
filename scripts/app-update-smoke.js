@@ -1,12 +1,12 @@
 // SPEC-061 AC 12: the emulator smoke of the app's game updates (.github/workflows/android.yml, job `update-smoke`). The job builds ITS OWN debug APK from a test build of the game (never the committed settings):
-//   node scripts/app-update-smoke.js prepare <dir>   a throwaway Ed25519 pair made here (only the public key goes into the test build; the private keys stay in this process and sign the bundles, and nothing
+//   node scripts/app-update-smoke.js prepare <dir>   a throwaway ECDSA P-256 pair made here (only the public key goes into the test build; the private keys stay in this process and sign the bundles, and nothing
 //                                                    is printed), the game's files with that key and a manifest address on the emulator's host (app-web/ for `cap sync`), and the bundles B (good), C (signed by ANOTHER key)
 //                                                    and D (its boot throws) with their manifests under <dir>/serve/
 //   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
 //                                                    mixed content allowed, the updater's httpsOnly off — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
 // The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
-// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again. A first check says whether the emulator's WebView has Ed25519 at all (a failure names the Chrome version).
+// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
 // The run keeps smoke-out/app-update-evidence.txt: the manifest server's requests and the updater's logcat lines. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
 /* global window, document, location */   // the checks run in the page (page.evaluate)
 const fs = require("fs");
@@ -103,22 +103,11 @@ const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugi
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
 const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`${phase} `) && r.endsWith(".zip"));
 
-// the page's WebView, and whether its WebCrypto knows Ed25519 (Chrome 137 and newer): the CI emulator's API 34 image ships Chrome 113, which does not (run 47090947264: every manifest was refused, "no Ed25519")
-const webviewOf = page => page.evaluate(async () => ({
-  chrome: /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? "?",
-  ed25519: await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]).then(() => true, () => false)
-}));
 /** the lines of a logcat that tell what the updater did: the plugin, the page's console, the WebView's own refusals */
 const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|AndroidRuntime|FATAL/.test(l)).join("\n");
 
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
-  { id: "ed25519", fatal: true, what: "the emulator's WebView can verify Ed25519 signatures (WebCrypto, Chrome 137 or newer): without it the app refuses every manifest, so the updates cannot be tested here",
-    run: async ctx => {
-      const w = await webviewOf(ctx.page);
-      ctx.say(`WebView Chrome ${w.chrome}, WebCrypto Ed25519: ${w.ed25519}`);
-      smoke.must(w.ed25519, `this WebView is Chrome ${w.chrome}: no Ed25519 in WebCrypto (it came in Chrome 137)`);
-    } },
   { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
     run: async ctx => {
       server.setPhase("C");

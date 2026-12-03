@@ -30,14 +30,14 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "d6510e49f5";
+const SRC_HASH = "248364733d";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=1375b9c285", "./src/client/app-manifest.js?v=3041c23880",
-  "./src/client/app-update.js?v=d84f2f5450", "./src/client/art-names.js?v=64f0c4830a",
+  "./src/client/adaptive.js?v=1375b9c285", "./src/client/app-manifest.js?v=3951f1bf28",
+  "./src/client/app-update.js?v=17cc3065f5", "./src/client/art-names.js?v=64f0c4830a",
   "./src/client/art.js?v=79e1a923d5", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=2def0b0cea",
@@ -90,7 +90,7 @@ const PRECACHE_SRC = [
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b",
   "./src/core/build.js?v=2905dab4bc", "./src/core/compat.js?v=e62741b6e6", "./src/core/config.js?v=ca8ae94c67",
-  "./src/core/deploy.js?v=791d3c4757", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=373d33e68b",
+  "./src/core/deploy.js?v=b2c41851a7", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=373d33e68b",
   "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=30898101b1", "./src/core/game.js?v=862e8c57b4",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
   "./src/core/index.js?v=6cee2ab8a5", "./src/core/kindwalk.js?v=53c9bab37b", "./src/core/level/build.js?v=3d663d2628",

@@ -1,16 +1,16 @@
-// SPEC-061 AC 4 / 6 / 10 / 11: the app's update rules without a device — the manifest (parse, signed text, Ed25519 verification), what a verified manifest asks (hold, minNative, current, older, rollback),
+// SPEC-061 AC 4 / 6 / 10 / 11: the app's update rules without a device — the manifest (parse, signed text, ECDSA P-256 verification), what a verified manifest asks (hold, minNative, current, older, rollback),
 // and the checker (interval, download, the safe moment, hold and rollback) with a fake plugin. Manifests are signed by the real scripts/app-bundle.js signing rule with a throwaway key made in memory.
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
-import { ed25519Supported, manifestVerdict, parseManifest, signedText, verifyManifest } from "../../src/client/app-manifest.js";
+import { manifestVerdict, parseManifest, signedText, verifyManifest } from "../../src/client/app-manifest.js";
 import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, startAppUpdate } from "../../src/client/app-update.js";
 import { mode, setModeValue, ui } from "../../src/client/state.js";
 
 const { newKeyPair } = createRequire(import.meta.url)("../../scripts/app-key.js");
 const pair = newKeyPair();
-const sign = (fields, key = pair.privateKey) => crypto.sign(null, Buffer.from(signedText(fields)), crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" })).toString("base64");
+const sign = (fields, key = pair.privateKey) => crypto.sign("sha256", Buffer.from(signedText(fields)), { key: crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" }), dsaEncoding: "ieee-p1363" }).toString("base64");
 const FIELDS = { version: "aaaa1111", srcHash: "bbbb2222", compat: 1, minNative: 10001, built: 1000, url: "https://example.test/app/app-bundle-aaaa1111.zip", sha256: "ab".repeat(32) };
 /** a signed manifest: `extra` fields are signed with the rest; `key` signs */
 const manifest = (extra = {}, key) => { const f = { ...FIELDS, ...extra }; return { ...f, sig: sign(f, key) }; };
@@ -39,7 +39,7 @@ test("parseManifest takes the format and nothing else: every field is typed, the
   for (const text of ["", "null", "[]", "7", "{", "x".repeat(5000), undefined]) assert.equal(parseManifest(text), null, `not a manifest: ${String(text).slice(0, 10)}`);
 });
 
-test("signature: good verifies; a changed field, another key, no signature, an empty or broken public key and a missing WebCrypto Ed25519 all fail closed", async () => {
+test("signature: good verifies; a changed field, another key, no signature, an empty or broken public key and a page with no WebCrypto all fail closed", async () => {
   const m = manifest();
   assert.equal(await verifyManifest(m, pair.publicKey), true);
   assert.equal(await verifyManifest({ ...m, version: "cccc3333" }, pair.publicKey), false, "a changed field");
@@ -50,9 +50,18 @@ test("signature: good verifies; a changed field, another key, no signature, an e
   assert.equal(await verifyManifest(m, undefined), false);
   assert.equal(await verifyManifest(m, "not base64 !"), false, "a broken key");
   const real = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-  Object.defineProperty(globalThis, "crypto", { value: { subtle: { importKey: () => Promise.reject(new Error("Ed25519 is not supported")) } }, configurable: true });
-  try { assert.equal(await verifyManifest(m, pair.publicKey), false, "a WebView without Ed25519"); } finally { Object.defineProperty(globalThis, "crypto", real); }
+  Object.defineProperty(globalThis, "crypto", { value: { subtle: { importKey: () => Promise.reject(new Error("no WebCrypto here")) } }, configurable: true });
+  try { assert.equal(await verifyManifest(m, pair.publicKey), false, "a page with no WebCrypto"); } finally { Object.defineProperty(globalThis, "crypto", real); }
   assert.equal(await verifyManifest(m, pair.publicKey), true, "and it works again");
+});
+
+test("the signature is r||s (IEEE P1363), the form WebCrypto verifies: the same signature in DER (Node's default) is refused, and so is a signature over another message", async () => {
+  const f = { ...FIELDS }, data = Buffer.from(signedText(f)), key = crypto.createPrivateKey({ key: Buffer.from(pair.privateKey, "base64"), format: "der", type: "pkcs8" });
+  const der = crypto.sign("sha256", data, key).toString("base64"), p1363 = sign(f);
+  assert.equal(Buffer.from(p1363, "base64").length, 64);
+  assert.equal(await verifyManifest({ ...f, sig: p1363 }, pair.publicKey), true, "a Node signature verifies in WebCrypto");
+  assert.equal(await verifyManifest({ ...f, sig: der }, pair.publicKey), false);
+  assert.equal(await verifyManifest({ ...f, sig: sign({ ...f, built: 1 }) }, pair.publicKey), false);
 });
 
 test("the signed flags: hold and rollback are covered by the signature (taking one off, or adding one, breaks it)", async () => {
@@ -238,7 +247,7 @@ test("notifyAppReady: sent once, when the home screen has been drawn — not bef
   assert.deepEqual(more.filter(m => m === "ready"), ["ready"], "once");
 });
 
-test("a rollback is written to the error log once, with the bundle's version and numbers only; a signature that is refused too, told apart from a WebView with no Ed25519", async () => {
+test("a rollback is written to the error log once, with the bundle's version and numbers only; a signature that is refused is logged once too", async () => {
   const one = rig({ rolledBack: "1000-aaaa1111" });
   await one.u.start(); await one.u.start();
   assert.deepEqual(one.lines.filter(l => /rolled back/.test(l)), ["app update: bundle 1000-aaaa1111 did not start and was rolled back"]);
@@ -248,16 +257,7 @@ test("a rollback is written to the error log once, with the bundle's version and
   assert.deepEqual(none.lines, []);
   const refused = rig({ answer: JSON.stringify(manifest({}, newKeyPair().privateKey)) });
   await refused.u.check();
-  assert.deepEqual(refused.lines, ["app update: a manifest signature was refused"]);
-  const real = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-  const old = rig({ answer: JSON.stringify(manifest()) });
-  Object.defineProperty(globalThis, "crypto", { value: { subtle: { importKey: () => Promise.reject(new Error("no")), generateKey: () => Promise.reject(new Error("no")) } }, configurable: true });
-  try {
-    assert.equal(await ed25519Supported(), false);
-    await old.u.check();
-  } finally { Object.defineProperty(globalThis, "crypto", real); }
-  assert.deepEqual(old.lines, ["app update: this WebView has no Ed25519, game updates are off"]);
-  assert.equal(await ed25519Supported(), true);
+  assert.deepEqual(refused.lines, ["app update: a manifest signature was refused (or this page has no WebCrypto)"]);
 });
 
 test("hold drops the bundle that waits (the plugin's own copy goes too), and nothing switches", async () => {

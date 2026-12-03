@@ -2,8 +2,8 @@
 // app-update.js verifies and decides with them, the tests run both ends.
 //   { version, srcHash, compat, minNative, built, url, sha256, sig [, hold] [, rollback] }
 // `version` is the build's commit sha, `built` its commit time (epoch seconds: a sha has no order, so "older than the running bundle" is decided by `built`), `minNative` the lowest app versionCode
-// that can run it (android/native-version.json bundleNeeds), `sha256` the zip's hash, `sig` the Ed25519 signature (base64) over canonicalJson of every OTHER field — so hold and rollback are signed too.
-// The public key is CFG.APP_UPDATE.PUBLIC_KEY (the raw 32 bytes, base64); an empty key refuses every manifest (fail closed). Client module, depth 0.
+// that can run it (android/native-version.json bundleNeeds), `sha256` the zip's hash, `sig` the ECDSA P-256 / SHA-256 signature (base64 of r||s, 64 bytes: the form WebCrypto verifies) over canonicalJson of every OTHER field — so hold and rollback are signed too.
+// The public key is CFG.APP_UPDATE.PUBLIC_KEY (SPKI DER, base64); an empty key refuses every manifest (fail closed). Client module, depth 0.
 
 const NAME = /^[0-9A-Za-z._-]{1,64}$/;
 const uint = v => Number.isSafeInteger(v) && v >= 0;
@@ -35,19 +35,14 @@ export function parseManifest(text) {
 
 const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
-/** is `m.sig` the public key's signature over signedText(m); false for an empty key, a missing WebCrypto Ed25519 (an old WebView) or any error: nothing unsigned is ever activated */
+/** is `m.sig` the public key's ECDSA P-256 / SHA-256 signature over signedText(m); false for an empty key, no WebCrypto or any error: nothing unsigned is ever activated */
 export async function verifyManifest(m, publicKey) {
   try {
     if (!publicKey) return false;
     const subtle = globalThis.crypto.subtle;
-    const key = await subtle.importKey("raw", bytes(publicKey), { name: "Ed25519" }, false, ["verify"]);
-    return await subtle.verify({ name: "Ed25519" }, key, bytes(m.sig), new TextEncoder().encode(signedText(m)));
+    const key = await subtle.importKey("spki", bytes(publicKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    return await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, bytes(m.sig), new TextEncoder().encode(signedText(m)));
   } catch (e) { return false; }
-}
-
-/** does this WebView's WebCrypto know Ed25519 (Chrome 137 and newer do): false is why every manifest is refused there */
-export async function ed25519Supported() {
-  try { await globalThis.crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]); return true; } catch (e) { return false; }
 }
 
 /**

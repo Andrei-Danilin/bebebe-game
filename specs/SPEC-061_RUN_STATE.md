@@ -5,7 +5,9 @@
 - The public key lives in one place: `DEPLOY.APP_UPDATE.PUBLIC_KEY` of `src/core/deploy.js` (merged into `CFG.APP_UPDATE`; outside `CORE_BUILD`).
 - Notes for later steps:
   - Step 3: the app's page is `https://localhost`, the manifest is on the site origin, so the app's CSP `connect-src` needs the site origin (`scripts/csp.js`) and the `/app/*` files need `Access-Control-Allow-Origin` (`_headers`). The zip is fetched by the plugin natively (no CORS / CSP).
-  - Step 4: the plugin may not verify Ed25519 before `set`; `app-update.js` verifies the zip itself first (SHA-256 + signature) — the native fingerprint (`android/native-version.json`) must be updated in the same commit that adds the plugin (`node scripts/native-version.js --update`).
+  - Step 4: the plugin may not verify the signature before `set`; `app-update.js` verifies the zip itself first (SHA-256 + signature) — the native fingerprint (`android/native-version.json`) must be updated in the same commit that adds the plugin (`node scripts/native-version.js --update`).
+
+- **Spec deviation (2026-12-03, coordinator and Andrei's open key): the bundle signature is ECDSA P-256 with SHA-256, not Ed25519 (AC 2).** WebCrypto has ECDSA P-256 on every WebView; Ed25519 only from Chrome 137, and the CI emulator's WebView is Chrome 113 (run 47090947264: "no Ed25519", every manifest refused). So no vendored crypto, no native code, no new dependency. Formats: private key PKCS8 DER base64 (`crypto.generateKeyPairSync("ec", { namedCurve: "P-256" })`), public key SPKI DER base64 (`importKey("spki", …)`), signature base64 of r||s (IEEE P1363, 64 bytes: `crypto.sign("sha256", data, { key, dsaEncoding: "ieee-p1363" })`; Node's default DER does not verify in WebCrypto, a test pins it). The secret is still `APP_BUNDLE_SIGNING_KEY`.
 
 ## Plan
 1. Key script: `scripts/app-key.js --new` (prints the pair, writes no file).
