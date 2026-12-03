@@ -746,11 +746,17 @@ test("after an erase and a reload the first write is stored", async ({ page }) =
 test("an old erase marker does not empty a window that wrote since", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   const [b] = await secondWindow(page);
+  await spyWrites(page, "^bebebe-save$"); await spyWrites(b, "^bebebe-save$");
+  const revs = w => w.evaluate(() => window.__writes.map(t => JSON.parse(t).rev));
   await winLevel(page, "park", 3);
   await writeOne(page);
-  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, await storedRev(page));
+  // the marker is stamped with the rev A itself wrote last (not whatever the storage holds when it is read: a write of any other window in between would make the marker "newer" than what A has seen — which is
+  // what AC 5 rightly empties); a failure says every rev written, by each window
+  const mine = (await revs(page)).at(-1);
+  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, mine);
   await settle(page);
-  expect(await parkStars(page, 3) > 0, "A keeps its game (the marker is not newer than A's save)").toBe(true);
+  const seen = `marker ${mine}, A wrote ${JSON.stringify(await revs(page).catch(() => "reloaded"))}, B wrote ${JSON.stringify(await revs(b).catch(() => "reloaded"))}`;
+  expect(await parkStars(page, 3) > 0, `A keeps its game (the marker is not newer than A's save): ${seen}`).toBe(true);
   await writeOne(page);
   expect([(await storedSave(page)).progress.worlds.park.stars["3"] > 0, await rawKey(page, "bebebe-save-erased")], "A's write is stored and honours the marker").toEqual([true, null]);
   await b.close();
