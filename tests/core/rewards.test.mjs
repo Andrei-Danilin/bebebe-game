@@ -1,7 +1,7 @@
 // SPEC-078 AC 4: the accessories a progress has earned — from its finds (a full album page) and its secrets (4, 8, 12) — are worked out from the state, never from an event; the load grants them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, DAD_EXTRAS, EXTRAS, WORLDS, freshProgress, grantRewards, loadProgress, newestReward, pageFull, rewardEarned, rewardItems, rewardsOwed } from "../../src/core/index.js";
+import { CFG, DAD_EXTRAS, EXTRAS, FREE, FULL, WORLDS, freshProgress, grantRewards, loadProgress, newestReward, pageFull, rewardEarned, rewardGift, rewardItems, rewardUsable, rewardsOwed } from "../../src/core/index.js";
 
 const AT = "2026-12-01T10:00:00.000Z";
 const stickersOf = w => CFG.FINDS.list.filter(f => f.world === w).map(f => f.id);
@@ -91,4 +91,56 @@ test("seen.wardrobeAt loads like seen.albumAt: a real date is kept, a broken one
   assert.equal(loadProgress({ seen: { wardrobeAt: at } }).seen.wardrobeAt, at);
   for (const bad of [5, "soon", null, [1], {}]) assert.equal(loadProgress({ seen: { wardrobeAt: bad } }).seen.wardrobeAt, undefined);
   assert.equal(freshProgress().seen.wardrobeAt, undefined);
+});
+
+// SPEC-083 AC 1: with the purchase enforced a free device wears only what it earned from the worlds it may play
+const worldOfSecret = id => CFG.SECRETS.list.find(q => q.id === id).world;
+const FREE_SECRETS = CFG.SECRETS.list.filter(q => !q.world || CFG.MONETIZATION.freeWorlds.includes(q.world));
+const secretsOf = list => Object.assign(freshProgress(), { secrets: Object.fromEntries(list.map(q => [q.id, AT])) });
+
+test("a paid world's accessory is usable only with the Full game", () => {
+  const p = withFinds("park", "field");
+  assert.equal(rewardEarned(p, "page:field"), true);
+  assert.equal(rewardUsable(p, "page:park", FREE), true, "the Park's page is free");
+  assert.equal(rewardUsable(p, "page:field", FREE), false, "earned, but the Football field is a paid world");
+  assert.equal(rewardUsable(p, "page:field", FULL), true);
+  assert.equal(rewardUsable(freshProgress(), "page:park", FREE), false, "not earned is not usable either");
+  assert.equal(rewardUsable(p, "free", FREE), true, "none is always usable");
+});
+
+test("the Book counts only the secrets of worlds this device may play", () => {
+  assert.equal(FREE_SECRETS.length, 7, "six of no world and the Park's");
+  const all = secretsOf(CFG.SECRETS.list);
+  assert.equal(rewardUsable(all, "secrets:4", FREE), true);
+  assert.equal(rewardUsable(all, "secrets:8", FREE), false, "all twelve found, but only seven count here");
+  assert.equal(rewardUsable(all, "secrets:12", FREE), false);
+  assert.equal(rewardUsable(all, "secrets:8", FULL), true);
+  const paidFirst = secretsOf(CFG.SECRETS.list.filter(q => worldOfSecret(q.id) && !FREE_SECRETS.includes(q)).concat(FREE_SECRETS.slice(0, 3)));
+  assert.equal(rewardEarned(paidFirst, "secrets:4"), true, "earned by the count of all");
+  assert.equal(rewardUsable(paidFirst, "secrets:4", FREE), false, "only three of them count on a free device");
+  assert.equal(rewardUsable(secretsOf(FREE_SECRETS), "secrets:4", FREE), true);
+  assert.equal(rewardUsable(secretsOf(FREE_SECRETS), "secrets:8", FREE), false, "seven is all a free device can find");
+});
+
+test("FULL: usable = earned (and the default entitlement is FULL)", () => {
+  const p = Object.assign(withFinds(...WORLDS), { secrets: withSecrets(12).secrets }), none = freshProgress();
+  for (const q of [...EXTRAS, ...DAD_EXTRAS].filter(q => q.from !== "free")) {
+    assert.equal(rewardUsable(p, q.from, FULL), rewardEarned(p, q.from), q.id);
+    assert.equal(rewardUsable(none, q.from), rewardEarned(none, q.from), q.id + " (fresh)");
+  }
+  assert.equal(rewardUsable(withFinds("city"), "page:city"), true);
+});
+
+test("rewardGift: the Full game opens a paid world's page and the Book's counts above the free secrets; never with FULL", () => {
+  assert.deepEqual(["page:park", "page:field", "secrets:4", "secrets:8", "secrets:12", "free"].map(f => rewardGift(f, FREE)), [false, true, false, true, true, false]);
+  assert.deepEqual(["page:field", "secrets:12"].map(f => rewardGift(f, FULL)), [false, false]);
+});
+
+test("the new-reward date counts only what the device can wear, and the save still grants everything earned", () => {
+  const p = Object.assign(withFinds("park", "field"), { finds: { ...withFinds("park").finds, ...Object.fromEntries(stickersOf("field").map(id => [id, "2026-12-02T10:00:00.000Z"])) } });
+  assert.equal(newestReward(p), Date.parse("2026-12-02T10:00:00.000Z"));
+  assert.equal(newestReward(p, FREE), Date.parse(AT), "the Football field's accessories are not wearable: only the Park's date");
+  assert.equal(newestReward(freshProgress(), FREE), 0);
+  grantRewards(p);
+  assert.deepEqual(p.owned.extra, ["starshades", "facepaint"], "nothing is taken from the save");
 });
