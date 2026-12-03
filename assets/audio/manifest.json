@@ -89,6 +89,17 @@
       "rms": -22.7
     },
     {
+      "name": "cheer",
+      "kind": "sfx",
+      "file": "cheer.mp3",
+      "dur": 1.029,
+      "bytes": 13165,
+      "loop": false,
+      "srcHash": "cf9ef54ec297a393",
+      "peak": -3.3,
+      "rms": -14.8
+    },
+    {
       "name": "cloak",
       "kind": "sfx",
       "file": "cloak.mp3",
@@ -428,6 +439,17 @@
       "srcHash": "4d4aec567ca8c721",
       "peak": -3.3,
       "rms": -14.3
+    },
+    {
+      "name": "snore",
+      "kind": "sfx",
+      "file": "snore.mp3",
+      "dur": 2.156,
+      "bytes": 26644,
+      "loop": false,
+      "srcHash": "b76f66712c14a322",
+      "peak": -3.3,
+      "rms": -19.1
     },
     {
       "name": "splash",

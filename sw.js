@@ -206,22 +206,22 @@ const PRECACHE_ASSETS = [
 // assets:end
 // SPEC-047: written by npm run audio (scripts/audio.js) — do not edit by hand
 // audio:start
-const AUDIO_HASH = "8e80bb058ec6";
+const AUDIO_HASH = "dc05da1c4876";
 const TRACKS_HASH = "e0fe325a3773";
 const PRECACHE_AUDIO = [
   "./assets/audio/manifest.json", "./assets/audio/alert.mp3", "./assets/audio/back.mp3", "./assets/audio/bell.mp3",
   "./assets/audio/bonk.mp3", "./assets/audio/boots.mp3", "./assets/audio/boss_sting.mp3", "./assets/audio/buy.mp3",
-  "./assets/audio/cloak.mp3", "./assets/audio/coin.mp3", "./assets/audio/coin_rain.mp3", "./assets/audio/crunch.mp3",
-  "./assets/audio/danger_tick.mp3", "./assets/audio/dizzy.mp3", "./assets/audio/fall.mp3", "./assets/audio/freeze.mp3",
-  "./assets/audio/growl.mp3", "./assets/audio/heard.mp3", "./assets/audio/hug.mp3", "./assets/audio/hug_mega.mp3",
-  "./assets/audio/join.mp3", "./assets/audio/kick.mp3", "./assets/audio/kind.mp3", "./assets/audio/kiss.mp3",
-  "./assets/audio/kiss_hit.mp3", "./assets/audio/kit.mp3", "./assets/audio/leave.mp3", "./assets/audio/lose.mp3",
-  "./assets/audio/munch.mp3", "./assets/audio/nope.mp3", "./assets/audio/out.mp3", "./assets/audio/page.mp3",
-  "./assets/audio/pickup.mp3", "./assets/audio/push.mp3", "./assets/audio/rescue.mp3",
+  "./assets/audio/cheer.mp3", "./assets/audio/cloak.mp3", "./assets/audio/coin.mp3", "./assets/audio/coin_rain.mp3",
+  "./assets/audio/crunch.mp3", "./assets/audio/danger_tick.mp3", "./assets/audio/dizzy.mp3", "./assets/audio/fall.mp3",
+  "./assets/audio/freeze.mp3", "./assets/audio/growl.mp3", "./assets/audio/heard.mp3", "./assets/audio/hug.mp3",
+  "./assets/audio/hug_mega.mp3", "./assets/audio/join.mp3", "./assets/audio/kick.mp3", "./assets/audio/kind.mp3",
+  "./assets/audio/kiss.mp3", "./assets/audio/kiss_hit.mp3", "./assets/audio/kit.mp3", "./assets/audio/leave.mp3",
+  "./assets/audio/lose.mp3", "./assets/audio/munch.mp3", "./assets/audio/nope.mp3", "./assets/audio/out.mp3",
+  "./assets/audio/page.mp3", "./assets/audio/pickup.mp3", "./assets/audio/push.mp3", "./assets/audio/rescue.mp3",
   "./assets/audio/rescue_loop.mp3", "./assets/audio/run_steps.mp3", "./assets/audio/shield.mp3",
-  "./assets/audio/slip.mp3", "./assets/audio/splash.mp3", "./assets/audio/sprinkler.mp3", "./assets/audio/star.mp3",
-  "./assets/audio/star_1.mp3", "./assets/audio/star_2.mp3", "./assets/audio/star_3.mp3", "./assets/audio/story.mp3",
-  "./assets/audio/tap.mp3", "./assets/audio/theme.mp3", "./assets/audio/thrown_out.mp3",
+  "./assets/audio/slip.mp3", "./assets/audio/snore.mp3", "./assets/audio/splash.mp3", "./assets/audio/sprinkler.mp3",
+  "./assets/audio/star.mp3", "./assets/audio/star_1.mp3", "./assets/audio/star_2.mp3", "./assets/audio/star_3.mp3",
+  "./assets/audio/story.mp3", "./assets/audio/tap.mp3", "./assets/audio/theme.mp3", "./assets/audio/thrown_out.mp3",
   "./assets/audio/tiptoe_steps.mp3", "./assets/audio/truck.mp3", "./assets/audio/unlock.mp3",
   "./assets/audio/wave.mp3", "./assets/audio/whee.mp3", "./assets/audio/wide_push.mp3", "./assets/audio/win.mp3",
   "./assets/audio/world_open.mp3"
