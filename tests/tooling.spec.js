@@ -449,3 +449,49 @@ test("SPEC-065 AC 2 / 3 / 4 / 6 / 7: knip and jscpd are configured, `npm run qua
     /\n {2}quality:\n {4}name: [^\n]*\n {4}if: \$\{\{ github\.workflow == 'Tests' \}\}\n[\s\S]*?fetch-depth: 0\n[\s\S]*?- run: npm ci\n[\s\S]*?- run: node --test "tests\/core\/quality-\*\.test\.mjs"\n[\s\S]*?- run: npm run quality --if-present\n\n/);
   expect(quality.parseBaseline(read("quality/baseline.json")).knip.length, "the first baseline holds the accepted knip findings").toBeGreaterThan(0);
 });
+
+// ---------- SPEC-061 step 3: the app's game bundle in the release train (AC 1, 2, 10) ----------
+// the steps of a job and the lines of a file without their comment lines (a comment above a step is the previous step's tail in the text)
+const codeLines = text => text.split("\n").filter(l => !/^\s*#/.test(l)).join("\n");
+const stepsOf = job => job.text.split(/\n {6}- /).slice(1).map(t => "- " + codeLines(t));
+
+test("SPEC-061 AC 2: the signing key reaches ONE step — the bundle step of `build` — as env only: never echoed or expanded, no set -x; a missing secret fails `build` before any deploy", { tag: "@fast" }, () => {
+  const y = read(".github/workflows/release.yml"), jobs = jobsOf(y), steps = stepsOf(jobs.build);
+  expect(y.match(/secrets\.APP_BUNDLE_SIGNING_KEY/g), "the secret is read once in the whole workflow").toHaveLength(1);
+  const keyed = steps.filter(s => s.includes("secrets.APP_BUNDLE_SIGNING_KEY"));
+  expect(keyed, "in one step").toHaveLength(1);
+  expect(keyed[0], "the step of the build job that names the bundle").toMatch(/name: Build and sign the app's game bundle/);
+  expect(keyed[0], "the key is an environment variable, passed to the script by the process environment").toMatch(/env:\n\s+APP_BUNDLE_SIGNING_KEY: \$\{\{ secrets\.APP_BUNDLE_SIGNING_KEY \}\}/);
+  expect(keyed[0].slice(keyed[0].indexOf("run: |")), "the shell never expands or prints the key").not.toMatch(/APP_BUNDLE_SIGNING_KEY|echo|printf|cat |env\b/);
+  expect(codeLines(y), "no shell tracing anywhere in the train").not.toMatch(/set -x|xtrace|ACTIONS_STEP_DEBUG/);
+  expect(keyed[0], "a missing secret must fail the job: --release, and the step cannot be forgiven").toMatch(/app-bundle\.js --release/);
+  expect(keyed[0]).not.toMatch(/continue-on-error|\|\| true|\|\| echo/);
+  // a ref from before SPEC-061 has no script: the step is skipped by the file's absence, nothing else
+  expect(keyed[0]).toMatch(/if: \$\{\{ hashFiles\('scripts\/app-bundle\.js'\) != '' \}\}/);
+  // in the build job: after the site is built, before it is uploaded; the bundle goes into _site/app/ (never the farewell build)
+  expect(jobs.build.text.indexOf("npm run site -- --stamp")).toBeLessThan(jobs.build.text.indexOf("Build and sign the app's game bundle"));
+  expect(jobs.build.text.indexOf("Build and sign the app's game bundle")).toBeLessThan(jobs.build.text.indexOf("name: site\n"));
+  expect(keyed[0]).toMatch(/--out _site\/app/);
+  expect(keyed[0]).not.toMatch(/_farewell/);
+  // the train's order: every deploy waits for `build`, so the red step stops them all
+  for (const j of ["staging", "production", "deploy-site"]) expect(jobs[j].needs, j).toContain("build");
+  expect(jobs["deploy-site"].if).toContain("needs.build.result == 'success'");
+  // no other workflow sees the key (tests.yml and android.yml run code of branches)
+  for (const f of ["tests.yml", "android.yml", "balance.yml", "security.yml"]) if (exists(".github/workflows/" + f)) expect(read(".github/workflows/" + f), f).not.toMatch(/APP_BUNDLE_SIGNING_KEY/);
+});
+
+test("SPEC-061 AC 10: the app_manifest input — empty, hold, rollback:vX.Y.Z; checked once in `resolve`; a rollback builds the tag's own site in a step that has no key", { tag: "@fast" }, () => {
+  const y = read(".github/workflows/release.yml"), jobs = jobsOf(y), resolve = jobs.resolve.text, steps = stepsOf(jobs.build);
+  expect(y, "a string input, empty by default, beside ref / server / farewell").toMatch(/\n {6}app_manifest:\n {8}description: "[^"]*hold[^"]*rollback:vX\.Y\.Z[^"]*"\n {8}type: string\n {8}required: false\n {8}default: ""\n/);
+  expect(resolve, "resolve reads it through env, never in the command line").toMatch(/- id: app\n {8}env:\n {10}APP_MANIFEST: \$\{\{ inputs\.app_manifest \}\}/);
+  expect(resolve).toMatch(/\[ "\$APP_MANIFEST" = "hold" \]/);
+  expect(resolve, "only a release-shaped tag").toMatch(/\^rollback:v\[0-9\]\+\\.\[0-9\]\+\\.\[0-9\]\+\$/);
+  expect(resolve, "the tag must have the updater (an older app could never update again)").toMatch(/git cat-file -e "\$\{rollback_sha\}:scripts\/app-bundle\.js"/);
+  expect(resolve).toMatch(/app_mode: \$\{\{ steps\.app\.outputs\.mode \}\}\n\s+rollback_sha: \$\{\{ steps\.app\.outputs\.rollback_sha \}\}/);
+  const side = steps.find(s => s.includes("_rollback/scripts/site.js")), bundle = steps.find(s => s.includes("app-bundle.js"));
+  expect(side, "the tag's site is built by the tag's own script").toMatch(/if: \$\{\{ needs\.resolve\.outputs\.app_mode == 'rollback' \}\}/);
+  expect(side, "in a step without the key").not.toMatch(/secrets\./);
+  expect(bundle, "the rollback bundle: that tag's version, build time and native requirement, signed with rollback").toMatch(/--rollback --site _rollback_site --out _site\/app --version "\$ROLLBACK_SHA" --built "\$\(git -C _rollback log -1 --format=%ct\)" --native-version _rollback\/android\/native-version\.json/);
+  expect(bundle, "hold: the flag of the mode, the same bundle").toMatch(/\$\{MODE:\+--\$MODE\}/);
+  expect(jobs.build.text.indexOf("_rollback/scripts/site.js")).toBeLessThan(jobs.build.text.indexOf("app-bundle.js"));
+});

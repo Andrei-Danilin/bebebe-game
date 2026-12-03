@@ -27,6 +27,9 @@
 # Workers Routes Edit and DNS Edit for the zone bebebegames.com — docs/release.md). `build` also makes the farewell site (artifact `farewell`), `deploy-farewell` deploys it with wrangler.farewell.toml.
 # AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
 # the `farewell` job (the train above is skipped; its page points straight to the new address). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
+# SPEC-061: the Android app gets the game by itself. `build` also makes the app's signed game bundle into _site/app/ (scripts/app-bundle.js: app-bundle-<sha>.zip + app-update.json, Ed25519 by the repository secret
+# APP_BUNDLE_SIGNING_KEY, which only that one step sees); a missing secret fails `build`, so no server or site deploy runs. `deploy-site` publishes it with the rest of _site/, the live smoke checks the manifest
+# and the zip. `-f app_manifest=hold` / `-f app_manifest=rollback:vX.Y.Z` publish a signed hold or rollback manifest (docs/release-android.md).
 name: Release
 
 on:
@@ -50,6 +53,11 @@ on:
         type: boolean
         required: false
         default: false
+      app_manifest:
+        description: "The Android app's game manifest (SPEC-061 AC 10; docs/release-android.md): empty = this commit's bundle, hold = the app keeps the bundle it runs (this commit's manifest, signed with hold), rollback:vX.Y.Z = the app goes back to that tag's bundle (rebuilt in this run, signed with rollback)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -76,6 +84,8 @@ jobs:
       sha: ${{ steps.sha.outputs.sha }}
       online: ${{ steps.scope.outputs.online }}
       tested: ${{ steps.tested.outputs.tested }}
+      app_mode: ${{ steps.app.outputs.mode }}
+      rollback_sha: ${{ steps.app.outputs.rollback_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,6 +102,24 @@ jobs:
           test -f wrangler.farewell.toml || { echo "::error::this ref is from before SPEC-073 (the game on atrapar.bebebegames.com): deploying it would put the old game on the old address and leave the new domain as it is. The oldest ref this workflow can deploy is the SPEC-073 merge or a later tag; SPEC-073 itself is fixed forward, never reverted."; exit 1; }
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # SPEC-061 AC 10: the app_manifest input — empty (this commit's bundle), hold, or rollback:vX.Y.Z (a release tag that has the updater: its tree has scripts/app-bundle.js; an older tag's app could never update again).
+      # The tag is resolved to its commit here, once, like the ref; the value is only ever used through env, never put into a command line
+      - id: app
+        env:
+          APP_MANIFEST: ${{ inputs.app_manifest }}
+        run: |
+          mode=""; rollback_sha=""
+          if [ -z "$APP_MANIFEST" ]; then :
+          elif [ "$APP_MANIFEST" = "hold" ]; then mode=hold
+          elif [[ "$APP_MANIFEST" =~ ^rollback:v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag="${APP_MANIFEST#rollback:}"
+            rollback_sha=$(git rev-parse --verify --quiet "refs/tags/${tag}^{commit}") || { echo "::error::app_manifest: there is no tag $tag"; exit 1; }
+            git cat-file -e "${rollback_sha}:scripts/app-bundle.js" 2>/dev/null || { echo "::error::app_manifest: $tag is from before the app's game updates (SPEC-061): its app could never update again. Name a later tag."; exit 1; }
+            mode=rollback
+          else echo "::error::app_manifest must be empty, hold or rollback:vX.Y.Z (docs/release-android.md)"; exit 1
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "rollback_sha=$rollback_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -134,6 +162,32 @@ jobs:
           node-version: "24"
       - name: Build the site (npm run site → _site/, version.txt = the commit sha, _headers)
         run: npm run site -- --stamp "${{ needs.resolve.outputs.sha }}"
+      # SPEC-061 AC 10, rollback:<tag>: the tag's tree beside this one (data only), its site built by ITS OWN scripts — in a step without the signing key, so no old code ever runs next to it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.resolve.outputs.app_mode == 'rollback' }}
+        with:
+          ref: ${{ needs.resolve.outputs.rollback_sha }}
+          path: _rollback
+      - name: Build the rollback tag's site (its own scripts/site.js → _rollback_site/)
+        if: ${{ needs.resolve.outputs.app_mode == 'rollback' }}
+        run: node _rollback/scripts/site.js --out _rollback_site --stamp "${{ needs.resolve.outputs.rollback_sha }}"
+      # SPEC-061 AC 1 / 2 / 10: the Android app's signed game bundle into _site/app/ (the manifest and the zip named by the commit sha; scripts/app-bundle.js zips _site without app/ itself, sw.js and the other PWA-only files).
+      # The ONE step that sees APP_BUNDLE_SIGNING_KEY (Ed25519, PKCS8 base64: node scripts/app-key.js --new, docs/release-android.md); no echo, no set -x. --release: a missing secret fails THIS job, before any
+      # server or site deploy (they all need `build`). A ref from before SPEC-061 has no script: no bundle, the site builds as it did (a rollback of the site to such a tag leaves the apps on the bundle they run).
+      # app_mode: "" = this commit's manifest · hold = the same, signed with hold · rollback = the tag's bundle (version, build time and minNative of that tag), signed with rollback
+      - name: Build and sign the app's game bundle (_site/app/)
+        if: ${{ hashFiles('scripts/app-bundle.js') != '' }}
+        env:
+          APP_BUNDLE_SIGNING_KEY: ${{ secrets.APP_BUNDLE_SIGNING_KEY }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          MODE: ${{ needs.resolve.outputs.app_mode }}
+          ROLLBACK_SHA: ${{ needs.resolve.outputs.rollback_sha }}
+        run: |
+          if [ "$MODE" = "rollback" ]; then
+            node scripts/app-bundle.js --release --rollback --site _rollback_site --out _site/app --version "$ROLLBACK_SHA" --built "$(git -C _rollback log -1 --format=%ct)" --native-version _rollback/android/native-version.json
+          else
+            node scripts/app-bundle.js --release ${MODE:+--$MODE} --site _site --out _site/app --version "$SHA" --built "$(git log -1 --format=%ct)"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site

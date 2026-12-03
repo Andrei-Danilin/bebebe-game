@@ -4,6 +4,7 @@
 // The Ed25519 signing key is only ever read from the environment (APP_BUNDLE_SIGNING_KEY: PKCS8, base64; scripts/app-key.js makes it): never a file, never an argument, never printed.
 // Without a key the manifest is unsigned (sig "": the app refuses it) — for tests; with --release (a master or tag deploy) a missing key is an error.
 //   node scripts/app-bundle.js --site _site --out <dir> --version <commit sha> --built <commit time, epoch seconds> [--url-base https://…/app/] [--release]
+// AC 10: --hold signs "hold": true (the app keeps what it runs); --rollback signs "rollback": true (the manifest names an OLDER bundle: version / built of that tag, --site its built site, --native-version its android/native-version.json).
 // The zip is plain deflate, sorted names, fixed times, written by the function below: no dependency. Node built-ins only.
 const crypto = require("crypto");
 const fs = require("fs");
@@ -46,14 +47,19 @@ function sign(text, key) {
   }
 }
 
+// Workers static assets: one file may be 25 MiB (wrangler refuses the deploy); the zip is checked before it is written
+const MAX_ZIP = 25 * 1024 * 1024;
+// the compat version is read as text, not imported: the process that holds the signing key never runs the code of the tree it bundles (a rollback bundles an old tag)
+const compatOf = siteDir => Number(/COMPAT = Object\.freeze\(\{ version: (\d+),/.exec(fs.readFileSync(path.join(siteDir, "src", "core", "compat.js"), "utf8"))?.[1]);
+
 /**
  * Writes the bundle and its manifest into `out`; returns { zip, manifestFile, manifest }.
- * @param {{ siteDir: string, out: string, version: string, built: number, urlBase?: string, key?: string, release?: boolean }} o
+ * hold / rollback (SPEC-061 AC 10) are signed flags of the manifest; `nativeFile` = the android/native-version.json of the tree being bundled (a rollback names an older tag's: its own minNative).
+ * @param {{ siteDir: string, out: string, version: string, built: number, urlBase?: string, key?: string, release?: boolean, hold?: boolean, rollback?: boolean, nativeFile?: string }} o
  */
-async function makeBundle({ siteDir, out, version, built, urlBase, key, release = false }) {
-  if (!key && release) throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not set, and a master or tag deploy must sign the bundle (repository secret; node scripts/app-key.js --new makes the key)");
+async function makeBundle({ siteDir, out, version, built, urlBase, key, release = false, hold = false, rollback = false, nativeFile }) {
+  if (!key && release) throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not set, and a master or tag deploy must sign the bundle. Add the repository secret (node scripts/app-key.js --new makes the key; docs/release-android.md)");
   const { signedText, parseManifest } = await load(path.join(ROOT, "src", "client", "app-manifest.js"));
-  const { COMPAT } = await load(path.join(siteDir, "src", "core", "compat.js"));
   urlBase ??= (await load(path.join(ROOT, "src", "core", "config.js"))).CFG.APP_UPDATE.BUNDLE_BASE;
   const files = fs.mkdtempSync(path.join(os.tmpdir(), "app-bundle-"));
   try {
@@ -61,11 +67,13 @@ async function makeBundle({ siteDir, out, version, built, urlBase, key, release 
     const srcHash = /<meta name="src-hash" content="([^"]+)"/.exec(fs.readFileSync(path.join(files, "index.html"), "utf8"))?.[1];
     if (!srcHash) throw new Error("app-bundle: index.html has no src-hash meta (run npm run precache)");
     const zip = path.join(out, `app-bundle-${version}.zip`);
-    const fields = { version, srcHash, compat: COMPAT.version, minNative: nativeVersion.read().bundleNeeds, built, url: urlBase.replace(/\/?$/, "/") + path.basename(zip), sha256: "0".repeat(64) };
+    const flags = { ...(hold && { hold: true }), ...(rollback && { rollback: true }) };
+    const fields = { version, srcHash, compat: compatOf(siteDir), minNative: nativeVersion.read(nativeFile).bundleNeeds, built, url: urlBase.replace(/\/?$/, "/") + path.basename(zip), sha256: "0".repeat(64), ...flags };
     // everything that can be wrong is found before the zip is made: the manifest must pass the app's own parser, the key must be a key
     if (!parseManifest(JSON.stringify({ ...fields, sig: "A".repeat(86) + "==" }))) throw new Error("app-bundle: the manifest does not pass the app's own check (version, urlBase and the numbers: see src/client/app-manifest.js)");
     if (key) sign("", key);
     const bytes = zipDir(files);
+    if (bytes.length > MAX_ZIP) throw new Error(`app-bundle: the zip is ${bytes.length} bytes; a Workers static asset may be ${MAX_ZIP} (25 MiB): the site Worker could not publish it`);
     fields.sha256 = crypto.createHash("sha256").update(bytes).digest("hex");
     const manifest = { ...fields, sig: key ? sign(signedText(fields), key) : "" };
     fs.mkdirSync(out, { recursive: true });
@@ -78,8 +86,9 @@ async function makeBundle({ siteDir, out, version, built, urlBase, key, release 
 
 if (require.main === module) {
   const opt = name => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
-  if (!opt("--out") || !opt("--version") || !opt("--built")) { console.error("usage: node scripts/app-bundle.js --out <dir> --version <commit sha> --built <epoch seconds> [--site _site] [--url-base https://…/app/] [--release]"); process.exit(2); }
-  makeBundle({ siteDir: path.resolve(opt("--site") ?? "_site"), out: path.resolve(opt("--out")), version: opt("--version"), built: Number(opt("--built")), urlBase: opt("--url-base"), key: process.env.APP_BUNDLE_SIGNING_KEY, release: process.argv.includes("--release") })
+  if (!opt("--out") || !opt("--version") || !opt("--built")) { console.error("usage: node scripts/app-bundle.js --out <dir> --version <commit sha> --built <epoch seconds> [--site _site] [--url-base https://…/app/] [--release] [--hold | --rollback --native-version <file>]"); process.exit(2); }
+  makeBundle({ siteDir: path.resolve(opt("--site") ?? "_site"), out: path.resolve(opt("--out")), version: opt("--version"), built: Number(opt("--built")), urlBase: opt("--url-base"), key: process.env.APP_BUNDLE_SIGNING_KEY, release: process.argv.includes("--release"),
+    hold: process.argv.includes("--hold"), rollback: process.argv.includes("--rollback"), nativeFile: opt("--native-version") })
     .then(r => console.log(`app-bundle: ${path.basename(r.zip)} (${fs.statSync(r.zip).size} bytes), ${r.manifest.sig ? "signed" : "UNSIGNED"} manifest for ${r.manifest.version}`))
     .catch(e => { console.error(e.message); process.exit(1); });
 }

@@ -39,6 +39,8 @@ function readZip(buf) {
 before(async () => {
   site = path.join(tmp, "site");
   buildSite({ out: site, stamp: VERSION });
+  fs.mkdirSync(path.join(site, "app"));   // an earlier bundle on the site (SPEC-061 step 3: the train builds into _site/app): never part of the next one
+  fs.writeFileSync(path.join(site, "app", "app-bundle-earlier.zip"), "earlier");
   signed = await makeBundle({ siteDir: site, out: path.join(tmp, "a"), version: VERSION, built: BUILT, key: pair.privateKey, release: true });
   again = await makeBundle({ siteDir: site, out: path.join(tmp, "b"), version: VERSION, built: BUILT, key: pair.privateKey });
 });
@@ -98,4 +100,21 @@ test("the bundle needs a version name the manifest accepts (a path or a space in
   await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "f"), version: "../evil", built: BUILT, key: pair.privateKey }), /does not pass the app's own check/);
   await assert.rejects(makeBundle({ siteDir: site, out: path.join(tmp, "g"), version: VERSION, built: NaN, key: pair.privateKey }), /does not pass the app's own check/);
   assert.ok(!fs.existsSync(path.join(tmp, "f")) && !fs.existsSync(path.join(tmp, "g")));
+});
+
+test("AC 10: hold and rollback are signed flags; a rollback takes the older tree's own minNative; the compat version is read from the bundled tree", async () => {
+  const held = await makeBundle({ siteDir: site, out: path.join(tmp, "h"), version: VERSION, built: BUILT, key: pair.privateKey, hold: true });
+  assert.equal(held.manifest.hold, true);
+  assert.equal(await verifyManifest(held.manifest, pair.publicKey), true);
+  assert.equal(held.manifest.sha256, signed.manifest.sha256, "a hold names the same bundle");
+  const older = path.join(tmp, "older-native.json");
+  fs.writeFileSync(older, JSON.stringify({ bundleNeeds: 10000, nativeFingerprint: "x" }));
+  const back = await makeBundle({ siteDir: site, out: path.join(tmp, "r"), version: "oldsha1", built: BUILT - 1000, key: pair.privateKey, rollback: true, nativeFile: older });
+  assert.equal(back.manifest.rollback, true);
+  assert.equal(back.manifest.minNative, 10000);
+  assert.equal(back.manifest.version, "oldsha1");
+  assert.equal(await verifyManifest(back.manifest, pair.publicKey), true);
+  assert.equal(await verifyManifest({ ...back.manifest, rollback: undefined }, pair.publicKey), false);
+  assert.equal(signed.manifest.hold, undefined);
+  assert.equal(signed.manifest.rollback, undefined);
 });

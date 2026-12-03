@@ -25,7 +25,7 @@ function nativeFingerprint(root = ANDROID) {
   return hash.digest("hex");
 }
 
-const read = () => JSON.parse(fs.readFileSync(FILE, "utf8"));
+const read = (file = FILE) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 function update() {
   const v = { bundleNeeds: current(), nativeFingerprint: nativeFingerprint() };
