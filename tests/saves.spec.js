@@ -628,9 +628,10 @@ test("an unknown last world is written back", async ({ page }) => {
 // a second window of the same device: another page of the context, the same storage, nothing cleared → [page, its page errors]
 // Its start never asks the browser for persistent storage: the answer comes at any moment (CI: after the test's next steps) and is a save of this window that A has not seen yet —
 // a test that reads A's stored rev for an erase marker would then name a rev above what A knows, which is a real erase (CI run 46568178029)
-async function secondWindow(page, { sim = true } = {}) {
+async function secondWindow(page, { sim = true, init = null } = {}) {
   const b = await page.context().newPage();
   await b.addInitScript(() => { Object.defineProperty(navigator, "storage", { value: undefined }); });
+  if (init) await b.addInitScript(init);
   const errors = await openGame(b, { sim, clearStorage: false });
   return [b, errors];
 }
@@ -745,17 +746,23 @@ test("after an erase and a reload the first write is stored", async ({ page }) =
 
 test("an old erase marker does not empty a window that wrote since", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
-  const [b] = await secondWindow(page);
-  await spyWrites(page, "^bebebe-save$"); await spyWrites(b, "^bebebe-save$");
+  // B's writes of the main key are kept in sessionStorage by an init script, so they survive a reload of B (a failure says who wrote what)
+  const [b] = await secondWindow(page, { init: () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "bebebe-save") sessionStorage.setItem("w", JSON.stringify([...JSON.parse(sessionStorage.getItem("w") ?? "[]"), JSON.parse(v).rev])); return set.call(this, k, v); };
+  } });
+  await spyWrites(page, "^bebebe-save$");
   const revs = w => w.evaluate(() => window.__writes.map(t => JSON.parse(t).rev));
   await winLevel(page, "park", 3);
   await writeOne(page);
-  // the marker is stamped with the rev A itself wrote last (not whatever the storage holds when it is read: a write of any other window in between would make the marker "newer" than what A has seen — which is
-  // what AC 5 rightly empties); a failure says every rev written, by each window
-  const mine = (await revs(page)).at(-1);
+  const coins = await page.evaluate(() => window.__bb.progress.coins), mine = (await revs(page)).at(-1);
+  expect(typeof mine, "A's last written rev").toBe("number");
+  // B must have A's last save before the marker is set: a marker above the rev B has seen, with the main key gone, empties B (it reloads and writes a fresh game, which A then rightly adopts — the same
+  // two lines of AC 5 that A is tested for here). A's last change raised its coins: B has the save when its coins say so. The marker is stamped with the rev A itself wrote last, not what the storage holds when it is read
+  await b.waitForFunction(c => window.__bb.progress.coins === c, coins);
   await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, mine);
   await settle(page);
-  const seen = `marker ${mine}, A wrote ${JSON.stringify(await revs(page).catch(() => "reloaded"))}, B wrote ${JSON.stringify(await revs(b).catch(() => "reloaded"))}`;
+  const seen = `marker ${mine}, A wrote ${JSON.stringify(await revs(page).catch(() => "reloaded"))} notes ${JSON.stringify(await notes(page).catch(() => "reloaded"))}, B wrote ${JSON.stringify(await b.evaluate(() => JSON.parse(sessionStorage.getItem("w") ?? "[]")).catch(() => "?"))}`;
   expect(await parkStars(page, 3) > 0, `A keeps its game (the marker is not newer than A's save): ${seen}`).toBe(true);
   await writeOne(page);
   expect([(await storedSave(page)).progress.worlds.park.stars["3"] > 0, await rawKey(page, "bebebe-save-erased")], "A's write is stored and honours the marker").toEqual([true, null]);
