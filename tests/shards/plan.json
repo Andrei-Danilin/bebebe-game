@@ -129,8 +129,8 @@
   [
    ["art.spec.js"],
    ["audio-offline.spec.js"],
+   ["balance.spec.js"],
    ["entitlement.spec.js"],
-   ["env.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -201,7 +201,6 @@
    ["worlditems.spec.js"]
   ],
   [
-   ["balance.spec.js"],
    ["fixedstep.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
@@ -246,13 +245,14 @@
    ["pwa.spec.js"],
    ["secrets.spec.js"],
    ["switches.spec.js"],
+   ["tooling.spec.js"],
    ["tricks.spec.js"]
   ],
   [
    ["album.spec.js"],
+   ["env.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
-   ["invariants.spec.js"],
    ["modules.spec.js"],
    ["tip.spec.js"],
    ["tutorial.spec.js"]
@@ -260,6 +260,7 @@
   [
    ["csp.spec.js"],
    ["i18n.spec.js"],
+   ["invariants.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.5)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1)"],
@@ -273,8 +274,7 @@
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["lifecycle.spec.js"],
    ["music-resilience.spec.js"],
-   ["storyfit.spec.js"],
-   ["tooling.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
    ["bosses.spec.js"],

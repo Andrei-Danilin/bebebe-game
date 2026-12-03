@@ -275,12 +275,13 @@ jobs:
           for f in /etc/apt/sources.list.d/*; do
             case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
           done
-          # CI 46742156200, 46709264327: the runner's own apt-get held the dpkg lock at start-up and install-deps failed (code 100) at once: apt waits for the lock instead
-          echo 'DPkg::Lock::Timeout "180";' | sudo tee /etc/apt/apt.conf.d/99-wait-for-lock > /dev/null
+          # CI 46742156200, 46709264327: the runner's own apt-get held the dpkg lock at start-up and install-deps failed (code 100) at once: apt waits for the lock instead;
+          # CI 47027447551: the runner's apt-get held it longer than 3 minutes, so the wait is 7 minutes
+          echo 'DPkg::Lock::Timeout "420";' | sudo tee /etc/apt/apt.conf.d/99-wait-for-lock > /dev/null
           true
-      - name: Install the system libraries for Chromium (apt, 4 min limit)
+      - name: Install the system libraries for Chromium (apt, 8 min limit, up to 7 waiting for the runner's own apt)
         id: deps
-        timeout-minutes: 4
+        timeout-minutes: 8
         continue-on-error: true
         run: npx playwright install-deps chromium
       - name: Install the system libraries for Chromium (apt, retry after a hang or an error)
