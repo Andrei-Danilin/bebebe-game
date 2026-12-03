@@ -1,67 +1,69 @@
 // SPEC-077: the secrets on the 2D layer, over the 3D — Dad's Zzz cloud and heart eyes while their jokes last, and the "New secret!" note (the first time a secret fires on this device: its card, the words,
 // at the top in the place of the level banner; on a phone where the banner's search finds room, never over the hero or the buttons). Client module.
-import { CELL } from "../../core/config.js";
 import { G } from "../../core/active.js";
 import { L } from "../../i18n.js";
 import { LOOK } from "../look.js";
 import { jokeOn, noteSlide, secretArt, secretName } from "../secrets.js";
 import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
-import { toScreenTo } from "../three/camera.js";
-import { bossScale, modelOf } from "../three/characters.js";
-import { BIG_SCALE } from "../three/setup.js";
-import { drawArtFit } from "./artdraw.js";
-import { circle, drawHeart, fillStroke, rr } from "./draw.js";
+import { modelOf } from "../three/characters.js";
+import { artOr, drawArtFit } from "./artdraw.js";
+import { bigHeadAt, drawHeart, fillStroke, rr } from "./draw.js";
 import { placePhoneBanner } from "./hud.js";
 import { hudFont, minPx, px } from "./layout.js";
 import { textW } from "./measure.js";
+import { M } from "./panel.js";
 import { fitText, label } from "./text.js";
 
-const S = LOOK.SECRET_LOOK, A = { x: 0, y: 0 }, B = { x: 0, y: 0 };
+const S = LOOK.SECRET_LOOK;
 let drawn = { cloud: false, eyes: false, note: null };   // what this frame drew (the probe of the tests)
 /** what the last frame drew of the secrets: the Zzz cloud, the heart eyes, the note's rect */
 export const secretDrawn = () => drawn;
 
-// Dad's head on the screen (his feet at (x, y) game px, the point `at` of his height, 0 … 1 of the top of his head) and the width of a cell there
-function bigHead(at, m) {
-  const h = m.topH * BIG_SCALE * bossScale(G.big) * CELL * at;
-  toScreenTo(A, G.big.x, G.big.y, h); toScreenTo(B, G.big.x + CELL, G.big.y, h);
-  return { x: A.x, y: A.y, c: Math.hypot(B.x - A.x, B.y - A.y) };
-}
 /** every frame in play, after drawMood */
 export function drawSecretJokes(t) {
   const m = modelOf(G.big), sleepy = jokeOn("sleepy", "big"), kiss = jokeOn("doublekiss", "big");
   drawn = { cloud: !!sleepy && !!m, eyes: !!kiss && !!m, note: drawn.note };
   if (!m || G.big.inside) return;
   if (sleepy) {
-    const C = S.cloud, p = bigHead(1, m);
-    ctx.globalAlpha = Math.min(1, (S.jokes.sleepy.time - sleepy.t) / 0.4);
-    if (!drawArtFit("ui_sleep", p.x, p.y - p.c * (C.y + Math.sin(t * C.speed) * C.bob), p.c * C.size)) label("Zzz", p.x, p.y - p.c * C.y, p.c * C.size * 0.5, "#e0e7ff");
+    const C = S.cloud, p = bigHeadAt(m, 1);
+    ctx.globalAlpha = Math.min(1, (S.jokes.sleepy.time - sleepy.t) / C.fade);
+    artOr("ui_sleep", p.x, p.y - p.c * (C.y + Math.sin(t * C.speed) * C.bob), p.c * C.size, "💤", M().ink);
     ctx.globalAlpha = 1;
   }
   if (kiss) {
-    const E = S.eyes, p = bigHead(E.y, m);
-    for (const k of [-1, 1]) drawHeart(p.x + k * p.c * E.gap, p.y, p.c * E.size, "#ff3b5c");
+    const E = S.eyes, p = bigHeadAt(m, E.y);
+    for (const k of [-1, 1]) drawHeart(p.x + k * p.c * E.gap, p.y, p.c * E.size, E.color);
   }
 }
 
-// a secret's card picture (the note, the Book): the card, until it is in the grey card with its "?", else a gold disc with a star
+// the "?" card of a secret not found: its picture on lined paper — until the picture is in, a paper card with ruled lines drawn by code (ALBUM_LOOK.book…)
+export function drawUnknownCard(x, y, size) {
+  if (drawArtFit("secret_unknown", x, y, size)) return;
+  const B = LOOK.ALBUM_LOOK, x0 = x - size / 2, y0 = y - size / 2;
+  ctx.save();
+  rr(x0, y0, size, size, size * B.bookCardR); fillStroke(B.bookCard, 2, B.bookEdge);
+  ctx.clip();
+  ctx.strokeStyle = B.bookLine; ctx.lineWidth = 1;
+  for (let ly = y0 + size * B.bookGap; ly < y0 + size; ly += size * B.bookGap) { ctx.beginPath(); ctx.moveTo(x0, ly); ctx.lineTo(x0 + size, ly); ctx.stroke(); }
+  ctx.restore();
+  label("?", x, y + 1, size * B.bookMark, B.bookEdge);
+}
+// a secret's card picture (the note, the Book): the card, until it is in the "?" card
 export function secretPicture(id, x, y, size) {
-  if (drawArtFit(secretArt(id), x, y, size) || drawArtFit("secret_unknown", x, y, size)) return;
-  circle(x, y, size / 2); fillStroke("#facc15", 3);
-  label("★", x, y + 1, size * 0.6, "#fff");
+  if (!drawArtFit(secretArt(id), x, y, size)) drawUnknownCard(x, y, size);
 }
 // the plate's size: its picture, the two lines and the room between; the lines at their sizes on this screen (a phone: the smallest text of its role)
 function noteSize() {
-  const n = ui.secretNote, s1 = PHONE ? minPx("hint") : 18, s2 = PHONE ? minPx("title") : 28, h = px(S.noteH), pad = px(S.notePad);
+  const n = ui.secretNote, s1 = PHONE ? minPx("hint") : S.noteSize[0], s2 = PHONE ? minPx("title") : S.noteSize[1], h = px(S.noteH), pad = px(S.notePad);
   ctx.font = hudFont(s1); const w1 = textW(L().secretNew);
   ctx.font = hudFont(s2); const w2 = textW(secretName(n.id)), pic = h - 2 * pad;
-  const k = PHONE ? LOOK.TEXT_TEST_SCALE : 1, textMax = Math.min(Math.max(w1, w2) * k, PHONE ? UW * 0.55 : 520);
+  const k = PHONE ? LOOK.TEXT_TEST_SCALE : 1, textMax = Math.min(Math.max(w1, w2) * k, PHONE ? UW * S.notePhoneMax : S.noteMax);
   return { s1, s2, h, pad, pic, textMax, fit: textMax / k, w: 3 * pad + pic + textMax };
 }
 // where the plate stands: desktop — the level banner's place, top centre; phone — the free spot the banner's search finds (once for this note and screen; none: not shown)
 function notePlace(z) {
-  if (!PHONE) return { x: UW / 2 - z.w / 2, y: 96 };
+  if (!PHONE) return { x: UW / 2 - z.w / 2, y: LOOK.DESK_BANNER.y };
   const key = `${UW}x${z.w}`, n = ui.secretNote;
   if (!n.place || n.place.key !== key) n.place = { key, spot: placePhoneBanner([[{ text: secretName(n.id), variant: "full", w: z.w }]], z.h) };
   return n.place.spot;

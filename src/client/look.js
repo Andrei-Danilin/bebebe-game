@@ -220,7 +220,7 @@ export const LOOK = {
     insetAlpha: 128,   // SPEC-032 AC 6: пиксель с непрозрачностью больше этой (0–255) — уже нарисованная наклейка (artInset)
     btnCorner: 0.34, offBtn: "#a3a3a3", cache: 3, heart: 1.3, hudIcon: 1.12, stickRing: "rgba(61,43,31,.6)", stickBase: 0.9, knob: 24,
     ink: { text: "#2e2116", good: "#15803d", off: "#64748b", gold: "#b45309", bad: "#b91c1c", line: "rgba(61,43,31,.45)" },
-    fxHeart: 0.55, fxStar: 0.45, fxDust: 0.6, popBurst: 1.7, popH: 2.4, winBox: [800, 34, 500], loseBox: [780, 160, 290], pauseBox: [700, 190, 220], stop: 1.12, glow: 1.25, stamp: 0.62, pen: "rgba(40,60,160,.85)", coinLeft: 0.36, coinRight: 0.08,
+    fxHeart: 0.55, fxStar: 0.45, fxDust: 0.6, fxConfetti: 0.45, popBurst: 1.7, popH: 2.4, winBox: [800, 34, 500], loseBox: [780, 160, 290], pauseBox: [700, 190, 220], stop: 1.12, glow: 1.25, stamp: 0.62, pen: "rgba(40,60,160,.85)", coinLeft: 0.36, coinRight: 0.08,
     darkInk: 0.35, halo: "rgba(255,250,235,.9)", haloW: 0.12,
     emojiArt: 1.15, iconOnly: 0.78 },   // SPEC-027: картинка вместо эмодзи в надписи (× размера шрифта, не шире места эмодзи); значок на кнопке без надписи (× высоты)
   // SPEC-021: 3D как рисунок фломастером. Контур 3D (свой цвет — OUT остаётся у 2D): цвет, во сколько раз толще, чем просила
@@ -404,7 +404,7 @@ export const LOOK = {
     // углов, отступ скотча — px компьютера × cpx), кнопки — не уже btnMinW × высоты (поля
     // надписи — LOOK.BTN); запасное эмодзи правила — emoji × кегль
     // SPEC-074: rulesBtnMax — самая широкая кнопка «Как играть» верхней строки истории (доля строки; была 0.36): заголовок рядом — текст, он уступает
-    story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
+    story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, dotPic: [3.6, 2.8], paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
       rules: { share: 0.55, phoneShare: 0.64, phoneShareMax: 0.8, icon: 1.6, iconMin: 1.3, iconGap: 0.35, rowGap: 4, phoneRowGap: 1.5, phoneLh: 1.1, ctl: 0.85, ctlGap: 6, btnIcon: 1.4,
         frame: 5, frameR: 6, tapeIn: 6, btnMinW: 2.2, emoji: 1.3 } } },
   BANNER_TIME: 2,            // сек — надпись «Уровень N: тип» в начале уровня появляется и исчезает
@@ -422,7 +422,7 @@ export const LOOK = {
   // at both top corners (tapeSink: how far in from the corner), gift — the 🎁 picture as a share of the text's height, paperCut — the part of the page picture the page shows (fx, fy, fw, fh); silhouette — the missing sticker's colour; label — the size of the text under a slot; stamp — the "Complete!" stamp as a share of the page's height; dot — the red dot of a new sticker (radius, ring); big — the card of
   // a sticker shown big (big — the picture as a share of the card's width, bigH — the card's height as a share of its width); stampColor — the stamp's colour while its picture is not in; lineGap / lineH — the gap above the "Album: n / 36" line of the Progress page and its height as a share of the button's; phone: the numbers a phone changes
   ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 30, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 1.5, stampTilt: -0.2, stampColor: "#facc15", dotsMin: 6, lineGap: 8, lineH: 0.8,
-    bookCols: 4, bookRows: 3, bookPic: 0.38, bookCorner: 0.5, bookLines: 4, bookGap: 6, bookCardR: 10, bookCard: "#fffdf5", bookLine: "#bfdbfe", bookEdge: "#7c2d12",
+    bookCols: 4, bookRows: 3, bookPic: 0.38, bookCorner: 0.5, bookLines: 4, bookGap: 0.14, bookMark: 0.6, bookCardR: 0.12, bookCard: "#fffdf5", bookLine: "#bfdbfe", bookEdge: "#7c2d12",
     page: "#fffdf5", pageR: 16, pageLine: 3, dot: { r: 9, fill: "#ef4444", ring: "#ffffff", w: 2 }, big: 0.8, bigH: 1.05, bigW: 520,
     phone: { gap: 6, pad: 6, headGap: 4, strip: 22, label: 12, dot: { r: 6, fill: "#ef4444", ring: "#ffffff", w: 1.5 }, bigW: 440 } },
   // the level card's slot (cardSlot — its side and cardGap — the gap to the stars, both in star radii) and the map's corner (corner — the sticker's centre, in stop radii up and to the left; cornerSize — its side as a share of the stop): SPEC-076 AC 8–9
@@ -433,19 +433,21 @@ export const LOOK = {
   // jokes: per secret id — at ("big" Dad, "kid" the player, "net" the goal), up (px above the spot the comic word starts), color (of the word), time (seconds a pose or a picture lasts; 0 — only the one-off word), burst [kind, n, colour or colours], sfx (an audio name: none in assets/audio → silent), keep ("cone" | "cap": till the level's end);
   // pose — Dad's yawn (yawnTime, the head back, the arms stretched), the Zzz cloud and the heart eyes (in cells over his feet: y; gap, size across), wobble of a dizzy head, drip — the boots' drops (every s, n of them), props — the cap, the cone and the board (units of the model)
   SECRET_LOOK: {
-    noteTime: 2.5, noteSlide: 0.3, noteH: 64, notePad: 12, noteRadius: 18, noteColor: "#fde68a", noteEdge: "#92400e", noteInk: "#92400e", nameInk: "#7c2d12",
+    noteTime: 2.5, noteSlide: 0.3, noteH: 64, notePad: 12, noteRadius: 18, noteColor: "#fde68a", noteEdge: "#92400e", noteInk: "#92400e", nameInk: "#7c2d12", noteSize: [18, 28], noteMax: 520, notePhoneMax: 0.55,
     jokes: {
-      sleepy: { at: "big", up: 90, time: 3, sfx: "snore" }, dizzy: { at: "kid", up: 50, time: 1.5 },
+      sleepy: { at: "big", time: 3, sfx: "snore" }, dizzy: { at: "kid", time: 1.5 },
       grouphug: { at: "big", up: 90, color: "#ff6fa8", burst: ["heart", 16, "#ff4d8d"] }, doublekiss: { at: "big", up: 90, time: 1, color: "#ff6fa8", sfx: "kiss" },
       banana2: { at: "big", up: 90, color: "#fde047" }, closecall: { at: "kid", up: 50, color: "#86efac" },
       puddles: { at: "kid", up: 50, time: 3, color: "#4cc9f0", sfx: "splash" }, goal: { at: "net", up: 40, color: "#facc15", burst: ["confetti", 12, ["#f472b6", "#fde047", "#60a5fa", "#4ade80"]], sfx: "cheer" },
-      icecream: { at: "kid", up: 50, keep: "cone" }, statues: { at: "kid", up: 50, color: "#fde047", burst: ["star", 18, "#fde047"], sfx: "star" },
+      icecream: { at: "kid", keep: "cone" }, statues: { at: "kid", up: 50, color: "#fde047", burst: ["star", 18, "#fde047"], sfx: "star" },
       surf: { at: "kid", up: 50, time: 3, color: "#38bdf8" }, snowdad: { at: "big", up: 90, color: "#7dd3fc", keep: "cap" }
     },
-    yawnTime: 1, yawnHead: -0.45, yawnArms: 1.3, cloud: { y: 0.5, size: 0.9, bob: 0.08, speed: 3 }, eyes: { y: 0.84, gap: 0.1, size: 0.2 }, wobble: 0.25, wobbleSpeed: 9, spin: 6, drip: { every: 0.3, n: 4, color: "#4cc9f0" },
+    yawnTime: 1, yawnHead: -0.45, yawnArms: 1.3, cloud: { y: 0.5, size: 0.9, bob: 0.08, speed: 3, fade: 0.4 }, eyes: { y: 0.84, gap: 0.1, size: 0.2, color: "#ff3b5c" }, drip: { every: 0.3, n: 4, color: "#4cc9f0" },
     cap: { r: 0.54, y: 0.05, arc: 0.27, tilt: -0.3, bandR: 0.5, bandY: 0.62, pom: 0.1, color: "#f8fafc", band: "#38bdf8" }, cone: { y: -0.27, z: 0.06, arm: -1.2, cone: "#d9a45b", scoop: "#f9a8d4" }, board: { w: 0.3, l: 0.85, lift: 0.06, color: "#38bdf8", stripe: "#ffffff" }
   },
   RAIN_LOOK: { banner: 1, bannerSize: 60, countSize: 110, phoneBanner: 30, phoneCount: 52, fall: 0.6, sky: 6, coin: 0.38, y: 0.46, spin: 1.2, glint: 2.5, plateH: 34, gold: "#fde047", ink: "#b45309", plate: "rgba(255,250,235,.93)", pop: "#ff6fa8", thick: 0.09, face: 0.047, seg: 24, bounce: [2.2, 0.35], rise: 2.5, tilt: -0.8, ringPulse: [0.35, 0.2, 5], deskY: 96, deskMin: 20, swell: { banner: [0.25, 0.7], count: 0.18 } },
+  // SPEC-077: where the level banner stands on a desktop (its top edge, UI px) — the "New secret!" note takes its place
+  DESK_BANNER: { y: 96 },
   // надпись уровня на телефоне (SPEC-006 AC 13), CSS px: высота, поля по бокам текста, отступ текста от края, скругление,
   // шаг поиска места; прямоугольник героя на экране: полуширина тела в радиусах героя, полувысота имени в его кеглях,
   // запас под ногами в полуширинах тела

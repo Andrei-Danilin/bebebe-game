@@ -394,7 +394,7 @@ function mergeStale(old) {
     for (const k of Object.keys(OWN_LISTS)) for (const id of o.owned[k]) if (!progress.owned[k].includes(id)) progress.owned[k].push(id);
     for (const k of Object.keys(progress.seen)) if (o.seen[k] === true) progress.seen[k] = true;
     unionDated(progress.finds, o.finds);
-    unionDated(progress.secrets, o.secrets);
+    unionDated(progress.secrets, o.secrets);   // (an old key has none: kept in step with the finds, so a later key that does is merged the same way)
   }
   for (const k of changed) migrated[k] = fingerprint(old[k]);
   return true;
@@ -579,7 +579,9 @@ export async function restoreCopy(name) {
 // what a save holds, to compare two copies: the stars, the owned items and the finds and secrets, the coins
 function holding(save) {
   const p = loadProgress(save && save.progress);
-  return [Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0), Object.values(p.owned).reduce((a, l) => a + l.length, 0) + Object.keys(p.finds).length + Object.keys(p.secrets).length, p.coins];
+  const stars = Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0);
+  const items = Object.values(p.owned).reduce((a, l) => a + l.length, 0) + Object.keys(p.finds).length + Object.keys(p.secrets).length;
+  return [stars, items, p.coins];
 }
 // a holds less than b: fewer stars, or as many and fewer owned items, or as many of both and fewer coins (Claude's order)
 const holdsLess = (a, b) => { const x = holding(a), y = holding(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };

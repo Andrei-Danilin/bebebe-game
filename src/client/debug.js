@@ -3,7 +3,7 @@
 
 import { Vector3 } from "three";
 import { autopilot } from "../core/autopilot.js";
-import { BONUS_WORLDS, BOSSES, CELL, CFG, COLS, GLOVES, KISSES, levelsPerWorld, MAIN_WORLDS, RESCUE_KIT, REWARD, ROWS, UPGRADES, upgBonus, WARDROBE_TIERS, WORLD_SEED, worldDifficulty, WORLDS } from "../core/config.js";
+import { BONUS_WORLDS, BOSSES, CELL, CFG, COLS, GLOVES, KISSES, levelsPerWorld, MAIN_WORLDS, RESCUE_KIT, REWARD, ROWS, secretById, UPGRADES, upgBonus, WARDROBE_TIERS, WORLD_SEED, worldDifficulty, WORLDS } from "../core/config.js";
 import { bigBoost, bigSpeeds, difficulty } from "../core/difficulty.js";
 import { ledger, progress, setProgress } from "../core/economy.js";
 import { readInputs, simRun } from "../core/game.js";
@@ -104,6 +104,12 @@ const CFG_ALL = new Proxy({}, {
     return d;
   }
 });
+// SPEC-077: the core's event "secret" for the tests (slot: the kid's, Dad's own for "big" jokes; the goal's net at Dad) through the same pipeline a trigger takes — nothing for an id that is no secret
+function secretFire(id, slot) {
+  if (!secretById(id)) return;
+  const own = LOOK.SECRET_LOOK.jokes[id].at === "big" ? "big" : G.littles[0].slot;
+  runCore(() => logEcon("secret", { id, slot: slot ?? own, x: G.big.x, y: G.big.y }));
+}
 // SPEC-023 AC 5: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
@@ -313,7 +319,7 @@ export function installDebug() {
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
     levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); },   // SPEC-041: the card previews live with the level cache
-     CFG: CFG_ALL, THEMES, look3D, disposeCheck, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire: (id, slot) => runCore(() => logEcon("secret", { id, slot: slot ?? (LOOK.SECRET_LOOK.jokes[id].at === "big" ? "big" : G.littles[0].slot), x: G.big.x, y: G.big.y })), get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
+     CFG: CFG_ALL, THEMES, look3D, disposeCheck, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },

@@ -47,7 +47,12 @@ export function viewTick(dt) {
 // надпись уровня гаснет, пока уровень идёт (каждый шаг игры)
 export function bannerTick(dt) { if (ui.banner && (ui.banner.t += dt) >= LOOK.BANNER_TIME) ui.banner = null; }
 // подсказки «Нажми 🩹» и «Папа услышал топот!» гаснут, пока уровень идёт (каждый шаг игры)
-export function hintTick(dt) { ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt); foundTick(dt); for (const at of secretTick(dt)) burst(at.x, at.y, "splash", LOOK.SECRET_LOOK.drip.color, LOOK.SECRET_LOOK.drip.n); }
+export function hintTick(dt) {
+  ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt);
+  foundTick(dt);
+  const D = LOOK.SECRET_LOOK.drip;
+  for (const at of secretTick(dt)) burst(at.x, at.y, "splash", D.color, D.n);   // SPEC-077: the boots of a kid who splashed drip
+}
 
 // ---------- SPEC-012 AC 5: the core's effect events ----------
 // the text of a pop: an I18N key in the player's language (a function gets the args; a table gets args[0]); key null — args[0] itself
@@ -88,7 +93,11 @@ export function drainEvents() {
   const list = g.fx;
   g.fx = [];
   for (const e of list) {
-    if (e.type === "game") { if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e); if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e)); }   // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in flow.js)
+    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in flow.js)
+      if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e);
+      // a secret has two handlers: applyGameEvent records it (the save, the note, the long part), and the one-off part (word, burst, sound) is drawn here, in the client's visual randomness
+      if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e));
+    }
     else noGameRng("fx", () => playEvent(e));
   }
 }

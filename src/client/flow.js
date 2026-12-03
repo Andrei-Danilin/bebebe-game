@@ -20,7 +20,7 @@ import { STORY_ART } from "./art.js";
 import { closeNameInput, nameInput, sticks } from "./devices.js";
 import { entitlement, isOpenNow, worldOpenNow } from "./entitlement.js";
 import { albumPages, foundFind, openAlbum, ownedFindIds } from "./finds.js";
-import { foundSecret } from "./secrets.js";
+import { foundSecret, newSecretsView } from "./secrets.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
@@ -212,13 +212,14 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.found = null; }
+export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.found = null; ui.secretNote = null; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
   ui.frameLock = newFrameLock();
   ui.acc = CFG.STEP_PHASE * CFG.STEP;   // SPEC-034: a new game — the accumulator starts a quarter step in (away from the step boundary: no stalls at 60 Hz)
   ui.tiptoe = [false, false];        // SPEC-032 AC 1: кнопка 👣 — выключена в начале каждого уровня
+  ui.secrets = newSecretsView();     // SPEC-077: the jokes that last (cone, cap, poses) start from nothing with every game
   const keep = Object.fromEntries(KEEP.map(k => [k, G[k]]));
   lastReward = null;
   useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), finds: ownedFindIds(), practice: practiceStep, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
@@ -486,7 +487,7 @@ export function pauseGame() { if (!onlineHolds()) setMode("pause"); }
 export function openOnlineLevel(game) {
   ui.warm = null; applyPendingTier(false); endTryOn();
   clearView();
-  ui.frameLock = newFrameLock(); ui.acc = CFG.STEP_PHASE * CFG.STEP; ui.tiptoe = [false, false];
+  ui.frameLock = newFrameLock(); ui.acc = CFG.STEP_PHASE * CFG.STEP; ui.tiptoe = [false, false]; ui.secrets = newSecretsView();
   lastReward = null;
   useGame(game);
   game.rewardDue = false;

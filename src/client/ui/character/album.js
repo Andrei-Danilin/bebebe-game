@@ -21,10 +21,11 @@ import { dialogCard, dialogGeom } from "../menu.js";
 import { M, minHint, minMain, num, pick } from "../panel.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
 import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../sticker.js";
-import { secretPicture } from "../secrets-draw.js";
+import { drawUnknownCard, secretPicture } from "../secrets-draw.js";
 import { pageDots } from "../story.js";
 import { fitLine, lineAt, noteRows, rowsAt } from "../text.js";
 
+const LINE_H = 1.2;   // (the line height rowsAt uses, in sizes of the text)
 const A = () => LOOK.ALBUM_LOOK, own = key => pick(A(), key), st = () => ui.album;
 const page = () => albumPages()[st().page];
 // a tap hides the ring (the keys put it back); every button of the screen goes through this
@@ -80,12 +81,6 @@ function drawStrip(r, w, full, wo) {
 }
 
 // ---------- the Book of secrets (SPEC-077): the last page — twelve cards in a 4 × 3 grid, each a picture on the left and its name (found) or its hint (missing) on the right ----------
-// the "?" card of a secret not found yet: its picture on lined paper, until it is in a paper card drawn by code
-function drawUnknownCard(x, y, size) {
-  if (drawArtFit("secret_unknown", x, y, size)) return;
-  rr(x - size / 2, y - size / 2, size, size, c(A().bookCardR)); fillStroke(A().bookCard, 2, A().bookEdge);
-  lineAt("album:unknown", { text: "?", sz: size * 0.6, w: size * 0.4 }, x, y + 1, A().bookEdge, { plain: true });
-}
 // the world's small picture in the card's corner: a world the Full game opens shows the 🎁 instead
 function drawCorner(s, x, y, size) {
   if (secretGift(s)) artOr("ui_gift", x, y, size, "🎁", M().ink); else drawArtFit(worldArt(s.world), x, y, size);
@@ -99,7 +94,7 @@ function drawSecret(s, i, cell) {
   if (!found && s.world) { const k = pic * A().bookCorner; drawCorner(s, cx + pic / 2 - k / 2, cy + pic / 2 - k / 2, k); }
   const text = found ? secretName(s.id) : L().secretHint[s.id], gap = own("gap"), x = cell.x + pic + gap, tw = cell.w - pic - gap;
   const rows = noteRows(text, own("label"), minHint(), tw, found ? 2 : A().bookLines, { maxH: cell.h });
-  rowsAt(`album:label:${i}`, { ...rows, align: "left" }, x, cy - rows.rows.length * rows.sz * 0.6, M().ink, 800, text);
+  rowsAt(`album:label:${i}`, { ...rows, align: "left" }, x, cy - rows.rows.length * rows.sz * LINE_H / 2, M().ink, 800, text);
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
   Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, text, off(act), "album:slot:" + i, cell.w), { main: i === 0 });
 }
@@ -121,7 +116,10 @@ function worldBody(inner, g, w) {
 
 // ---------- the screen ----------
 // the title of a page: its picture and "name  n / total"
-const headOf = p => (p.kind === "secrets" ? { art: "ui_secrets", text: `${L().secretsTitle}  ${secretsFound()} / ${CFG.SECRETS.list.length}` } : { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldStickers(p.world).length}` });
+function headOf(p) {
+  if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${secretsFound()} / ${CFG.SECRETS.list.length}` };
+  return { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldStickers(p.world).length}` };
+}
 export function albumPage() {
   const G = progressGeom(), B = G.B, g = own("gap"), p = page(), head = headOf(p);
   const area = { x: G.left.x, y: G.left.y, w: G.right.x + G.right.w - G.left.x, h: G.left.h }, nw = PHONE ? B : B * 1.4, icon = B * 0.9, sp = num("sp");
@@ -134,32 +132,30 @@ export function albumPage() {
   drawPaper(sheet);
   const inner = { x: sheet.x + own("pad"), y: sheet.y + own("pad"), w: sheet.w - 2 * own("pad"), h: sheet.h - 2 * own("pad") };
   const info = p.kind === "secrets" ? bookBody(inner, g) : worldBody(inner, g, p.world), n = albumPages().length;
-  const dots = pageDots({ n, cur: st().page, cx: area.x + area.w / 2, cy: sheet.y + sheet.h + g + dotsH / 2, colourOf: i => (i === st().page ? M().title : M().panel), pics: { [n - 1]: "ui_secrets" } });
+  const dots = pageDots({ n, cur: st().page, cx: area.x + area.w / 2, cy: sheet.y + sheet.h + g + dotsH / 2, colourOf: i => (i === st().page ? M().title : M().panel), pics: albumPages().map(q => q.dot) });
   ui.hudRects.push({ id: "album:dots", ...dots });
   ringDraw(st(), ringList("album:slot:"));
   ui.albumInfo = { page: st().page, kind: p.kind, ...info, big: st().big, ring: st().ring, focus: st().focus };
 }
 
 // a card shown big, over the page (screens.js draws it with the card's dim): the title, the picture drawn by draw(cx, cy, size) and the text under it
-function bigCard(title, text, draw) {
+function bigCard(title, text, found, draw) {
   const d = dialogGeom(), cw = Math.min(d.cw, own("bigW") * d.k), ch = Math.min(UH - 8 * d.k, cw * A().bigH);
   const card = dialogCard({ ...d, cw }, ch, title, ["album:close", "album:bigTitle"], () => { st().big = null; }), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
   const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big), cx = card.x + cw / 2;
   draw(cx, card.body + size / 2, size);
   rowsAt("album:bigText", rows, cx, card.body + size + d.g, M().ink, 800, text);
-  ui.albumInfo = { ...ui.albumInfo, bigText: text };
+  ui.albumInfo = { ...ui.albumInfo, bigText: text, bigFound: found };
 }
 // a sticker shown big: the found one with its name, a missing one with where it hides
 function drawFindBig(w) {
   const f = worldStickers(w)[st().big], found = !!progress.finds[f.id];
-  bigCard(found ? findName(f.id) : L().worlds[w], found ? `${L().worlds[w]} · ${L().albumLevel(f.level)}` : L().albumHint(f.level, L().worlds[w]), (x, y, size) => drawFindSlot(f.id, found, x, y, size));
-  ui.albumInfo.bigFound = found;
+  bigCard(found ? findName(f.id) : L().worlds[w], found ? `${L().worlds[w]} · ${L().albumLevel(f.level)}` : L().albumHint(f.level, L().worlds[w]), found, (x, y, size) => drawFindSlot(f.id, found, x, y, size));
 }
 // a secret shown big: the found one with its name and what happened, a missing one as its "?" card with the hint
 function drawSecretBig() {
   const s = CFG.SECRETS.list[st().big], found = !!progress.secrets[s.id];
-  bigCard(found ? secretName(s.id) : L().secretsTitle, found ? L().secretLine[s.id] : L().secretHint[s.id], (x, y, size) => (found ? secretPicture(s.id, x, y, size) : drawUnknownCard(x, y, size)));
-  ui.albumInfo.bigFound = found;
+  bigCard(found ? secretName(s.id) : L().secretsTitle, found ? L().secretLine[s.id] : L().secretHint[s.id], found, (x, y, size) => (found ? secretPicture(s.id, x, y, size) : drawUnknownCard(x, y, size)));
 }
 export function drawAlbumBig() {
   const p = page();

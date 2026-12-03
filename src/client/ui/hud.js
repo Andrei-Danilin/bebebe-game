@@ -330,7 +330,7 @@ export function drawBanner() {
   }
   ctx.font = `900 34px system-ui, "Segoe UI", sans-serif`;
   const w = Math.min(640, textW(ui.banner.text)) + 60;
-  rr(UW / 2 - w / 2, 96, w, 62, 26); fillStroke("rgba(255,250,235,.93)", 4);
+  rr(UW / 2 - w / 2, LOOK.DESK_BANNER.y, w, 62, 26); fillStroke("rgba(255,250,235,.93)", 4);
   fitText(ui.banner.text, UW / 2, 128, 34, 640, "center", "#ff6fa8", 900);
   ctx.restore();
 }

@@ -250,7 +250,9 @@ test("a secret of a world the Full game opens shows the 🎁 and its tap opens t
   const a = await book(page, []);
   expect(a.slots.filter(s => s.gift).map(s => s.id), "the world secrets of the closed worlds").toEqual(["goal", "icecream", "statues", "surf", "snowdad"]);
   await tapSlot(page, 7);
-  expect((await album(page)).big, "the tap did not open the card big").toBeNull();
+  expect(await page.evaluate(() => !!document.getElementById("fullgame")), "the Full game card").toBe(true);
+  expect((await album(page)).big, "and no card big").toBeNull();
+  await page.click("#fullgame [data-act=close]");
   await tapSlot(page, 0);
   expect((await album(page)).big, "an any-world secret opens its card").toBe(0);
   expect(errors).toEqual([]);

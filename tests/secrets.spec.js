@@ -122,6 +122,28 @@ test("the first time on a device: the 'New secret!' note for 2.5 s; the second t
   expect(errors).toEqual([]);
 });
 
+test("the red dot after a secret: the Character button shows it, the album opens on the Book and the dot goes; a find newer than the secret opens the album on the world", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); b.secretFire("sleepy"); b.resetMenus(); b.mode = "home"; });
+  await frames(page);
+  expect((await page.evaluate(() => window.__bb.albumInfo.dots)), "the Character button shows it").toEqual(["home:shop"]);
+  await page.evaluate(() => { window.__bb.resetMenus(); window.__bb.openShop("home", "album"); });
+  await frames(page);
+  const a = await page.evaluate(() => window.__bb.albumInfo);
+  expect([a.kind, a.count, a.dots], "the Book opens, the secret is seen").toEqual(["secrets", 1, []]);
+  await page.evaluate(() => { const b = window.__bb; b.progress.finds["park-3"] = new Date(Date.now() + 5000).toISOString(); b.resetMenus(); b.openShop("home", "album"); });
+  await frames(page);
+  expect((await page.evaluate(() => window.__bb.albumInfo.kind)), "a newer find: the world's page").toBe("world");
+  expect(errors).toEqual([]);
+});
+
+test("an id that is no secret records nothing and breaks nothing (the probe and the event alike)", { tag: "@fast" }, async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); b.secretFire("nope"); });
+  expect(await page.evaluate(() => [Object.keys(window.__bb.secrets.found), window.__bb.secrets.note, window.__bb.events.filter(e => e.type === "secret").length])).toEqual([[], null, 0]);
+  expect(errors).toEqual([]);
+});
+
 test("a broken or missing secrets field in a save loads as none; known ids keep their date", { tag: "@fast" }, async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   const load = save => page.evaluate(s => Object.keys(window.__bb.loadProgress(s).secrets), save);
@@ -140,6 +162,34 @@ const startDrawn = async (page, world = "park") => {
 };
 const fire = (page, id) => page.evaluate(i => window.__bb.secretFire(i), id);
 const drawn = page => page.evaluate(() => ({ ...window.__bb.secretDrawn, meshes: window.__bb.secretMeshes(), jokes: window.__bb.secrets.jokes.map(j => j.id) }));
+
+test("every secret's effect is drawn: its word, its particles, its pose or prop", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await startDrawn(page);
+  const WORD = { grouphug: "Group hug!", doublekiss: "MWAH-MWAH!", banana2: "Not again?!", closecall: "Phew! Just in time!", puddles: "Splish-splash!", goal: "GOAL!", statues: "Best statue!", surf: "Surf's up!", snowdad: "Brrr!" };
+  const PARTICLES = { grouphug: "heart", goal: "confetti", statues: "star", puddles: "splash" };
+  const TIMED = ["sleepy", "dizzy", "doublekiss", "puddles", "surf"];
+  const seen = {};
+  for (const id of await page.evaluate(() => window.__bb.secrets.list)) {
+    await fire(page, id);
+    await step(page, 0.1); await frames(page);
+    const r = await page.evaluate(() => ({ texts: window.__bb.texts.map(t => t.text), kinds: window.__bb.particles.map(p => p.kind), ...window.__bb.secretDrawn, meshes: window.__bb.secretMeshes(), jokes: window.__bb.secrets.jokes.map(j => j.id), cone: window.__bb.secrets.cone, cap: window.__bb.secrets.cap }));
+    seen[id] = r;
+    if (WORD[id]) expect(r.texts, `${id}: the word`).toContain(WORD[id]);
+    else expect(r.texts, `${id}: no word`).toEqual([]);
+    if (PARTICLES[id]) expect(r.kinds, `${id}: its particles`).toContain(PARTICLES[id]);
+    expect(r.jokes.includes(id), `${id}: a timed joke`).toBe(TIMED.includes(id));
+    if (id === "dizzy") {                                    // the stars over the head and a head that wobbles (the look of a kid thrown out of Dad's house, the kid goes on)
+      expect(r.meshes.dizzy.map(d => d.slot)).toEqual(["p1"]);
+      const tilts = [];
+      for (let i = 0; i < 6; i++) { await step(page, 0.07); await frames(page); tilts.push(...(await page.evaluate(() => window.__bb.secretMeshes().dizzy.map(d => d.tilt)))); }
+      expect(tilts.some(t => Math.abs(t) > 0.01), "the head wobbles").toBe(true);
+    }
+    await step(page, 3.2); await frames(page);               // (the word, the particles and the timed jokes are over; the cone and the cap stay)
+  }
+  expect([seen.sleepy.cloud, seen.doublekiss.eyes, seen.icecream.cone, seen.snowdad.cap, seen.surf.meshes.boards]).toEqual([true, true, ["p1"], true, ["p1"]]);
+  expect(errors).toEqual([]);
+});
 
 test("sleepy: the Zzz cloud over Dad for 3 s; doublekiss: heart eyes for 1 s", async ({ page }) => {
   const errors = await startDrawn(page);

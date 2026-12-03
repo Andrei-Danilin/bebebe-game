@@ -35,15 +35,12 @@ function want(m, key, on, parent, make) {
   if (!p[key] && on) parent.add(p[key] = make());
   if (p[key]) p[key].visible = on;
 }
-function kidParts(m, l, t) {
+function kidParts(m, l) {
   const cone = coneOn(l.slot), board = !!jokeOn("surf", l.slot);
   want(m, "cone", cone, m.arms[1], makeCone);
   want(m, "board", board, m.root, makeBoard);
   if (cone) m.arms[1].rotation.x = S.cone.arm;
   if (board) m.rig.position.y += S.board.lift;
-  if (!jokeOn("dizzy", l.slot)) return;
-  m.dizzyStars.visible = true; m.dizzyStars.rotation.y = t * S.spin;                  // stars over the head and a wobbling head, the same as when a kid is thrown out of Dad's house — but the kid goes on
-  m.head.rotation.z = Math.sin(t * S.wobbleSpeed) * S.wobble;
 }
 function dadParts(m) {
   want(m, "cap", capOn(), m.head, makeCap);
@@ -52,14 +49,15 @@ function dadParts(m) {
   m.head.rotation.x = S.yawnHead;                                                     // the head back and the arms out wide
   m.arms[0].rotation.z = -S.yawnArms; m.arms[1].rotation.z = S.yawnArms;
 }
-/** every frame (three/sync.js syncScene, after the poses): t — seconds */
-export function syncSecrets3D(t) {
-  for (const l of G.littles) { const m = modelOf(l); if (m) kidParts(m, l, t); }
+/** every frame (three/sync.js syncScene, after the poses) */
+export function syncSecrets3D() {
+  for (const l of G.littles) { const m = modelOf(l); if (m) kidParts(m, l); }
   const b = modelOf(G.big);
   if (b) dadParts(b);
 }
-/** the probe of the tests (__bb.secretMeshes): which props are shown — Dad's cap, the slots with a cone, the slots on a board */
+/** the probe of the tests (__bb.secretMeshes): which props are shown — Dad's cap, the slots with a cone, the slots on a board — and the kids whose dizzy stars are up with the tilt of their heads */
 export function secretMeshes() {
   const on = (e, key) => !!props.get(modelOf(e))?.[key]?.visible;
-  return { cap: on(G.big, "cap"), cones: G.littles.filter(l => on(l, "cone")).map(l => l.slot), boards: G.littles.filter(l => on(l, "board")).map(l => l.slot) };
+  return { cap: on(G.big, "cap"), cones: G.littles.filter(l => on(l, "cone")).map(l => l.slot), boards: G.littles.filter(l => on(l, "board")).map(l => l.slot),
+    dizzy: G.littles.filter(l => modelOf(l)?.dizzyStars.visible).map(l => ({ slot: l.slot, tilt: modelOf(l).head.rotation.z })) };
 }

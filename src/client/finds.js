@@ -16,11 +16,11 @@ export const findName = id => findById(id).name[lang];
 /** the art name of a sticker ("sticker_park_3" for the id "park-3") */
 export const stickerName = id => "sticker_" + id.replace("-", "_");
 /**
- * the pages of the album: one per world, then the Book of secrets (SPEC-077)
- * @typedef {{ kind: "world", world: string } | { kind: "secrets" }} AlbumPage
+ * the pages of the album: one per world, then the Book of secrets (SPEC-077); `dot`: the picture the page has in the row of page dots (and as its title's picture), none: the world's own
+ * @typedef {{ kind: "world", world: string, dot?: undefined } | { kind: "secrets", dot: string, world?: undefined }} AlbumPage
  * @returns {AlbumPage[]}
  */
-export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets" })];
+export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets", dot: "ui_secrets" })];
 /** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
 export function levelFind(world, n) {
   const f = CFG.FINDS_ON ? findOf(world, n) : null;
@@ -39,14 +39,23 @@ export const worldFinds = w => worldStickers(w).filter(f => progress.finds[f.id]
 export const albumPageFull = w => worldFinds(w) === worldStickers(w).length;
 /** the worlds whose page is full (`__bb.finds.full`); SPEC-078 grants its rewards from this, never from an event, and exports it then */
 const fullPages = () => WORLDS.filter(albumPageFull);
+// the newest dated find or secret: its date (ms; 0 when the device has none) and whether it is a secret
+function newestEntry() {
+  const newest = { at: 0, secret: false };
+  for (const [dated, secret] of [[progress.finds, false], [progress.secrets, true]]) {
+    for (const d of Object.values(dated)) if (Date.parse(d) > newest.at) Object.assign(newest, { at: Date.parse(d), secret });
+  }
+  return newest;
+}
 /** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the tab) */
 export function albumDot() {
-  const newest = Math.max(0, ...[...Object.values(progress.finds), ...Object.values(progress.secrets)].map(d => Date.parse(d))), seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
-  return newest > seen;
+  const seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
+  return newestEntry().at > seen;
 }
-/** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last, nothing shown big, the new finds seen (saved) */
+/** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last — on the Book when the newest thing the album has not shown is a secret — nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
-  Object.assign(ui.album, { page: Math.max(0, WORLDS.indexOf(progress.lastWorld)), big: null, focus: null, ring: false, shadows: new Map() });
+  const pages = albumPages(), book = albumDot() && newestEntry().secret, last = pages.findIndex(p => p.world === progress.lastWorld);
+  Object.assign(ui.album, { page: book ? pages.length - 1 : Math.max(0, last), big: null, focus: null, ring: false, shadows: new Map() });
   if (albumDot()) { progress.seen.albumAt = new Date().toISOString(); saveProgress(); }
 }
 // the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
@@ -55,7 +64,7 @@ function pageArt(i) {
   if (!p) return [];
   return p.kind === "secrets" ? bookArt() : worldStickerArt(p.world);
 }
-export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", "ui_secrets", ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
+export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...albumPages().map(p => p.dot).filter(Boolean), ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
 /** the stickers this device has (the ids): the core places no find of these again */
 export const ownedFindIds = () => Object.keys(progress.finds);
 /** the core's event "found": into the save at once (a lost level, the map or a closed tab keep it), then the banner and the flight to the corner */

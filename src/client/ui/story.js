@@ -55,7 +55,7 @@ function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false 
 export function pageDots({ n, cur, cx, cy, colourOf, pics = {} }) {
   const k = px(1), dr = LOOK.MENU_LOOK.story.dot * k, step = dr * 3.4, x0 = cx - step * (n - 1) / 2;
   for (let i = 0; i < n; i++) {
-    if (pics[i] && drawArtFit(pics[i], x0 + i * step, cy, dr * (i === cur ? 3.6 : 2.8))) continue;
+    if (pics[i] && drawArtFit(pics[i], x0 + i * step, cy, dr * LOOK.MENU_LOOK.story.dotPic[i === cur ? 0 : 1])) continue;
     circle(x0 + i * step, cy, i === cur ? dr * 1.5 : dr); fillStroke(colourOf(i), 2 * k);
   }
   return { x: x0 - dr * 1.5, y: cy - dr * 1.5, w: step * (n - 1) + dr * 3, h: dr * 3 };
