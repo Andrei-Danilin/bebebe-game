@@ -3,7 +3,7 @@
 //                                                    is printed), the game's files with that key and a manifest address on the emulator's host (app-web/ for `cap sync`), and the bundles B (good), C (signed by ANOTHER key)
 //                                                    and D (its boot throws) with their manifests under <dir>/serve/
 //   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
-//                                                    mixed content allowed, the updater's httpsOnly off — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
+//                                                    mixed content allowed, the updater's httpsOnly off and its logging on — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
 // The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
 // D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
@@ -43,7 +43,7 @@ const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `conn
 const patchAssetsConfig = text => {
   const c = JSON.parse(text);
   c.android = { ...c.android, allowMixedContent: true };
-  c.plugins.CapacitorUpdater = { ...c.plugins.CapacitorUpdater, httpsOnly: false };
+  c.plugins.CapacitorUpdater = { ...c.plugins.CapacitorUpdater, httpsOnly: false, osLogging: true };   // osLogging: the plugin's own lines reach logcat, so the no-cloud check and the evidence file mean something (the shipped config is silent)
   return JSON.stringify(c, null, 2) + "\n";
 };
 /** the app's AndroidManifest.xml with cleartext allowed (Android blocks http from a targetSdk 28+ app) */

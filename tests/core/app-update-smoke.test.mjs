@@ -83,6 +83,8 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   const cfg = JSON.parse(smoke.patchAssetsConfig(read("capacitor.config.json")));
   assert.equal(cfg.android.allowMixedContent, true);
   assert.equal(cfg.plugins.CapacitorUpdater.httpsOnly, false);
+  assert.equal(cfg.plugins.CapacitorUpdater.osLogging, true, "the test build only: the plugin's lines reach logcat, so the no-cloud check reads something");
+  assert.equal(JSON.parse(read("capacitor.config.json")).plugins.CapacitorUpdater.osLogging, false, "the shipped config stays silent");
   assert.equal(cfg.plugins.CapacitorUpdater.autoUpdate, false, "the rest of the updater's settings stay");
   assert.deepEqual(cfg.server, { androidScheme: "https", hostname: "localhost" });
   assert.match(smoke.patchManifestXml(read("android/app/src/main/AndroidManifest.xml")), /<application android:usesCleartextTraffic="true"/);
@@ -122,11 +124,11 @@ test("appGone: a dead app is restarted only for the Google-services kill, each k
   dev.alive = true;
   assert.equal(await base.appGone(ctx, dev), false, "it runs");
   dev.alive = false;
-  await assert.rejects(base.appGone(ctx, dev), /no Google-services kill/, "gone, and logcat explains nothing");
+  await assert.rejects(base.appGone(ctx, dev), /no new Google-services kill/, "gone, and logcat explains nothing");
   dev.log = GMS_KILL(5688);
   assert.equal(await base.appGone(ctx, dev), true);
   assert.match(say[0], /restart 1: the system killed the app/);
-  await assert.rejects(base.appGone(ctx, dev), /no Google-services kill/, "the same kill line is not a second reason");
+  await assert.rejects(base.appGone(ctx, dev), /no new Google-services kill/, "the same kill line is not a second reason");
   dev.log += "\n" + GMS_KILL(6001, "11:30:00.000");
   assert.equal(await base.appGone(ctx, dev), true);
   assert.equal(ctx.restarts, 2);
@@ -164,7 +166,7 @@ test("a step the system killed the app under is run again after a quiet restart 
   dev.alive = false; dev.log = CRASH; restarts.length = 0;
   await assert.rejects(base.survivingKill(ctx, async () => { throw new Error("page closed"); }, { api }), /the app crashed/);
   assert.equal(restarts.length, 0, "a crash is not restarted");
-  dev.alive = false; dev.log = GMS_KILL(1); ctx.kills = 0; restarts.length = 0;
+  dev.alive = false; dev.log = GMS_KILL(1); delete ctx.killed; restarts.length = 0;
   const killedAgain = { ...api, relaunch: async () => { restarts.push(1); dev.log += "\n" + GMS_KILL(10 + restarts.length, "11:3" + restarts.length + ":00.000"); } };   // the app is killed again after every start
   await assert.rejects(base.survivingKill(ctx, async () => { throw new Error("dead again"); }, { api: killedAgain, tries: 3 }), /dead again/);
   assert.equal(restarts.length, 2, "tries are limited");
@@ -172,4 +174,14 @@ test("a step the system killed the app under is run again after a quiet restart 
 
 test("the bundle B must stay longer than the plugin waits for notifyAppReady", () => {
   assert.ok(smoke.STAYS_MS > CFG.APP_UPDATE.READY_WAIT * 1000);
+});
+
+test("appGone remembers the pid of a kill, not how many kill lines logcat has: when the ring buffer has dropped the old line, a new kill is still new", async () => {
+  const dev = device({ log: GMS_KILL(5688) }), ctx = { device: "d", say() {} };
+  assert.equal(await base.appGone(ctx, dev), true);
+  dev.log = GMS_KILL(6001, "11:50:00.000");   // one line again, but another process
+  assert.equal(await base.appGone(ctx, dev), true, "the count of lines is the same (1), the pid is new");
+  dev.log = GMS_KILL(6001, "11:50:00.000");
+  await assert.rejects(base.appGone(ctx, dev), /no new Google-services kill/);
+  assert.deepEqual([...ctx.killed].sort(), ["5688", "6001"]);
 });

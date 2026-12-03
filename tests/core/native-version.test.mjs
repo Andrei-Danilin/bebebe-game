@@ -11,9 +11,10 @@ const require = createRequire(import.meta.url);
 const { nativeFingerprint, read } = require("../../scripts/native-version.js");
 const { current } = require("../../scripts/app-version.js");
 
-const SETTINGS = "include ':capacitor-app'\nproject(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')\ninclude ':capgo-x'\nproject(':capgo-x').projectDir = new File('../node_modules/@capgo/x/android')\n";
+const CORE = "include ':capacitor-android'\nproject(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')\n";
+const SETTINGS = CORE + "include ':capacitor-app'\nproject(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')\ninclude ':capgo-x'\nproject(':capgo-x').projectDir = new File('../node_modules/@capgo/x/android')\n";
 const GRADLE = "android {\n  defaultConfig { versionCode 1 }\n}\n\ndependencies {\n    implementation project(':capacitor-android')\n    implementation \"androidx.appcompat:appcompat:$v\"\n}\n\napply from: 'capacitor.build.gradle'\n";
-const LOCK = { packages: { "node_modules/@capacitor/app": { version: "8.1.2" }, "node_modules/@capgo/x": { version: "8.54.2" } } };
+const LOCK = { packages: { "node_modules/@capacitor/android": { version: "8.6.3" }, "node_modules/@capacitor/app": { version: "8.1.2" }, "node_modules/@capgo/x": { version: "8.54.2" } } };
 
 /** a small android/ folder; `o` overrides its parts */
 function folder(o = {}) {
@@ -51,7 +52,7 @@ test("the fingerprint moves with a plugin, a native source, or a plugin removed;
   assert.notEqual(fp({ java: { "app/src/main/java/A.java": "class A {}", "app/src/main/java/B.java": "class B {}" } }), base, "native code added");
   assert.notEqual(fp({ java: { "app/src/main/java/A.java": "class A {}", "app/src/main/kotlin/K.kt": "class K" } }), base, "Kotlin code too");
   assert.equal(fp({ settings: SETTINGS.split("\n").join("\r\n") }), base, "CRLF checkout");
-  const swapped = "include ':capgo-x'\nproject(':capgo-x').projectDir = new File('../node_modules/@capgo/x/android')\ninclude ':capacitor-app'\nproject(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')\n";
+  const swapped = CORE + "include ':capgo-x'\nproject(':capgo-x').projectDir = new File('../node_modules/@capgo/x/android')\ninclude ':capacitor-app'\nproject(':capacitor-app').projectDir = new File('../node_modules/@capacitor/app/android')\n";
   assert.equal(fp({ settings: swapped }), base, "plugin order");
 });
 
@@ -61,6 +62,14 @@ test("a plugin's patch release does not trip it, its minor or major does", () =>
   assert.notEqual(fp({ lock: bump("8.55.0") }), base, "a minor");
   assert.notEqual(fp({ lock: bump("9.0.0") }), base, "a major");
   assert.notEqual(fp({ lock: { packages: { ...LOCK.packages, "node_modules/@capacitor/app": { version: "8.2.0" } } } }), base, "a Capacitor plugin's minor");
+});
+
+test("the core bridge is counted too: @capacitor/android's minor moves the fingerprint, its patch does not", () => {
+  const base = fp();
+  const core = v => ({ packages: { ...LOCK.packages, "node_modules/@capacitor/android": { version: v } } });
+  assert.equal(fp({ lock: core("8.6.9") }), base, "a patch");
+  assert.notEqual(fp({ lock: core("8.7.0") }), base, "a minor of the bridge a bundle talks through");
+  assert.notEqual(fp({ lock: core("9.0.0") }), base, "a major");
 });
 
 test("the app's gradle dependencies and variables move it; the rest of build.gradle does not", () => {

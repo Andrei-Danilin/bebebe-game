@@ -78,19 +78,19 @@ async function relaunch(ctx) {
 }
 // The emulator's system can kill the app under a step (runs 47094795696 and 47097455769: "Killing ... depends on provider com.google.android.gms ... in dying proc", a few seconds after a start). That one kill — and
 // only that one — is no fault of the app: it is started again and attached again. A crash of the app (a FATAL EXCEPTION of its package) or a death logcat does not explain is a failure, never a restart.
-const killedByGms = new RegExp(`Killing \\d+:${APP_ID}[^\\n]*depends on provider[^\\n]*in dying proc`, "g");
+const killedByGms = new RegExp(`Killing (\\d+):${APP_ID}[^\\n]*depends on provider[^\\n]*in dying proc`, "g");
 const crashed = new RegExp(`FATAL EXCEPTION[^\\n]*\\n[^\\n]*Process: ${APP_ID}`);
 /**
  * Is the app gone because the system killed it for the Google-services reason? false = it runs. Throws when it is gone for any other reason (a crash, an unexplained death). Each new kill line of the log counts once
- * (ctx.kills), the restarts are counted in ctx.restarts and printed. `api` = { sh } (a test gives a fake).
+ * (the pid of a kill it handled is remembered in ctx.killed: the log is a ring buffer, a count of its lines would drift), the restarts are counted in ctx.restarts and printed. `api` = { sh } (a test gives a fake).
  */
 async function appGone(ctx, api = { sh }) {
   if ((await api.sh(ctx.device, `pidof ${APP_ID}`).catch(() => "")).toString().trim()) return false;
   const log = (await api.sh(ctx.device, "logcat -d", 60_000).catch(() => "")).toString();
   if (crashed.test(log)) throw new Error(`the app crashed (FATAL EXCEPTION in ${APP_ID}): it is not started again`);
-  const kills = (log.match(killedByGms) ?? []).length;
-  if (kills <= (ctx.kills ?? 0)) throw new Error("the app is gone and logcat shows no Google-services kill: it is not started again");
-  ctx.kills = kills;
+  const pids = [...log.matchAll(killedByGms)].map(m => m[1]), handled = (ctx.killed ??= new Set());
+  if (!pids.some(pid => !handled.has(pid))) throw new Error("the app is gone and logcat shows no new Google-services kill: it is not started again");
+  for (const pid of pids) handled.add(pid);
   ctx.restarts = (ctx.restarts ?? 0) + 1;
   ctx.say(`restart ${ctx.restarts}: the system killed the app (Google's services died), starting it again`);
   return true;

@@ -36,7 +36,7 @@ const majorMinor = (lock, name) => (/^(\d+\.\d+)\./.exec(lock.packages?.[`node_m
 /** the Capacitor plugins of capacitor.settings.gradle as "<gradle project>@<major.minor>", sorted (a sync may reorder them) */
 function pluginsOf(settings, lock) {
   return [...settings.matchAll(/^include ':([^']+)'/gm)].map(m => {
-    const dir = new RegExp(`^project\\(':${m[1]}'\\)\\.projectDir = new File\\('[^']*node_modules/([^']+?)/android'\\)`, "m").exec(settings)?.[1];
+    const dir = new RegExp(`^project\\(':${m[1]}'\\)\\.projectDir = new File\\('[^']*node_modules/([^']+?)/(?:android|capacitor)'\\)`, "m").exec(settings)?.[1];
     return `${m[1]}@${dir ? majorMinor(lock, dir) : "-"}`;
   }).sort();
 }
