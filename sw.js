@@ -30,13 +30,13 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "0dce2a98fb";
+const SRC_HASH = "65ee13837f";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
-  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=ec2d6db893",
+  "./src/client/adaptive.js?v=1375b9c285", "./src/client/art-names.js?v=983eb54d62",
   "./src/client/art.js?v=2159283c7e", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=4ef16456b7",
@@ -52,7 +52,7 @@ const PRECACHE_SRC = [
   "./src/client/outfits.js?v=892a6a1d6e", "./src/client/perf.js?v=ca43b6d2ea", "./src/client/ports.js?v=a7f44d9f47",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=38515d7fe6",
   "./src/client/quality.js?v=1667741023", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
-  "./src/client/save.js?v=4187fae433", "./src/client/screen-art.js?v=6a2ba23f8d",
+  "./src/client/save.js?v=4187fae433", "./src/client/screen-art.js?v=aae787f8f1",
   "./src/client/screen.js?v=27704630cf", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=6e5f3dc99b", "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
@@ -114,7 +114,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "b3b458d99b14";
+const ASSETS_HASH = "bb26752d2c79";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -182,7 +182,7 @@ const PRECACHE_ASSETS = [
   "./assets/sticker_beach_12.webp", "./assets/sticker_beach_15.webp", "./assets/sticker_beach_18.webp",
   "./assets/sticker_winter_3.webp", "./assets/sticker_winter_6.webp", "./assets/sticker_winter_9.webp",
   "./assets/sticker_winter_12.webp", "./assets/sticker_winter_15.webp", "./assets/sticker_winter_18.webp",
-  "./assets/ui_album.webp", "./assets/ui_secrets.webp", "./assets/ui_magnifier.webp", "./assets/stamp_complete.webp",
+  "./assets/ui_album.webp", "./assets/ui_magnifier.webp", "./assets/ui_secrets.webp", "./assets/stamp_complete.webp",
   "./assets/sticker_tape.webp", "./assets/secret_unknown.webp", "./assets/album_page.webp", "./assets/item_boots.webp",
   "./assets/item_cape.webp", "./assets/item_banana.webp", "./assets/item_mittens.webp",
   "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp",

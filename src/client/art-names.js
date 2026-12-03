@@ -34,7 +34,7 @@ export const ART_NAMES = [
   "sticker_school_9", "sticker_school_12", "sticker_school_15", "sticker_school_18", "sticker_beach_3",
   "sticker_beach_6", "sticker_beach_9", "sticker_beach_12", "sticker_beach_15", "sticker_beach_18", "sticker_winter_3",
   "sticker_winter_6", "sticker_winter_9", "sticker_winter_12", "sticker_winter_15", "sticker_winter_18", "ui_album",
-  "ui_secrets", "ui_magnifier", "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "item_boots",
+  "ui_magnifier", "ui_secrets", "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "item_boots",
   "item_cape", "item_banana", "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full",
   "heart_half", "heart_empty"
 ];
@@ -52,7 +52,7 @@ export const ART_RESIDENT = [
   "phone_stick_base", "phone_pause", "phone_stick_knob", "menu_play", "menu_story", "menu_character", "tab_progress",
   "ui_friends", "ui_dice", "ui_question", "ui_pencil", "ui_pack", "ui_ear", "ui_map", "ui_check", "ui_cross", "ui_hug",
   "ui_sleep", "ui_alert", "ui_flag", "ui_eyes", "ui_timer", "ui_tiptoe", "ui_skip", "ui_music_on", "ui_music_off",
-  "menu_online", "ui_album", "item_boots", "item_cape", "item_banana", "item_mittens", "item_mega_mittens",
-  "item_kiss", "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"
+  "menu_online", "ui_album", "ui_magnifier", "item_boots", "item_cape", "item_banana", "item_mittens",
+  "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"
 ];
 // art:end
