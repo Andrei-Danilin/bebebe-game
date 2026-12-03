@@ -34,7 +34,7 @@ test("two calls make two P-256 pairs", () => {
 test("the printed text names the secret, the password manager, the public key's place, and carries both halves", () => {
   const text = instructions({ privateKey: "PRIV-X", publicKey: "PUB-X" });
   assert.ok(text.includes("PRIV-X") && text.includes("PUB-X"));
-  for (const word of ["gh secret set APP_BUNDLE_SIGNING_KEY", "password manager", "DEPLOY.APP_UPDATE.PUBLIC_KEY"]) assert.ok(text.includes(word), `the text says ${word}`);
+  for (const word of ["gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game", "gh secret delete APP_BUNDLE_SIGNING_KEY --repo Andrei-Danilin/bebebe-game", "password manager", "DEPLOY.APP_UPDATE.PUBLIC_KEY"]) assert.ok(text.includes(word), `the text says ${word}`);
 });
 
 test("the script writes no file and takes only --new (no key is made without it)", () => {

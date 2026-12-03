@@ -98,7 +98,7 @@ async function buildBundle({ siteDir, out, version, built, urlBase, suffix = "",
  * @param {{ dir: string, out: string, key?: string, release?: boolean, issued?: number, bundleBase?: string }} o
  */
 async function signBundle({ dir, out, key, release = false, issued = Math.floor(Date.now() / 1000), bundleBase }) {
-  if (!key && release) throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not set, and a master or tag deploy must sign the bundle. Add the repository secret (node scripts/app-key.js --new makes the key; docs/release-android.md)");
+  if (!key && release) throw new Error("app-bundle: APP_BUNDLE_SIGNING_KEY is not set, and a master or tag deploy must sign the bundle. Add it as a secret of the environment app-signing (node scripts/app-key.js --new makes the key; `gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game`; then `gh secret delete APP_BUNDLE_SIGNING_KEY --repo Andrei-Danilin/bebebe-game` for any repository-level copy; docs/release-android.md)");
   const { signedText, parseManifest } = await load(path.join(ROOT, "src", "client", "app-manifest.js"));
   const { CFG } = await load(path.join(ROOT, "src", "core", "config.js"));
   const fields = JSON.parse(fs.readFileSync(path.join(dir, FIELDS_NAME), "utf8"));

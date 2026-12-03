@@ -497,6 +497,7 @@ test("SPEC-061 AC 1 / 2: build makes the bundle without a key (the zip into _sit
   const gate = jobs.resolve.text;
   expect(gate, "master's history or a release tag, by git itself").toMatch(/merge-base --is-ancestor "\$sha" origin\/master/);
   expect(gate).toMatch(/git tag --points-at "\$sha"/);
+  expect(gate, "a commit dated more than 60 s ahead of the runner is refused: the replay floor (issued ≥ built) would refuse a quick rollback").toMatch(/git log -1 --format=%ct\)" -le "\$\(\( \$\(date \+%s\) \+ 60 \)\)"[\s\S]*exit 1/);
   expect(gate, "only when there is a bundle to sign").toMatch(/\[ -f scripts\/app-bundle\.js \] \|\| exit 0/);
   expect(jobs["sign-bundle"].if, "the key is reachable from master only: a dispatch of another ref, a tag or a branch skips the job").toContain("github.ref == 'refs/heads/master'");
   expect(gate, "and such a run is refused up front, before any deploy, instead of deploying a site that has no manifest").toMatch(/\[ "\$GITHUB_REF" = refs\/heads\/master \] \|\| \{[^}]*exit 1; \}/);

@@ -27,8 +27,8 @@
 # Workers Routes Edit and DNS Edit for the zone bebebegames.com — docs/release.md). `build` also makes the farewell site (artifact `farewell`), `deploy-farewell` deploys it with wrangler.farewell.toml.
 # AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
 # the `farewell` job (the train above is skipped; its page points straight to the new address). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
-# SPEC-061: the Android app gets the game by itself. `build` (no key) makes the app's game bundle (scripts/app-bundle.js build: the zip into _site/app/, app-fields.json beside it); `sign-bundle` (environment `app-signing`, the
-# repository secret APP_BUNDLE_SIGNING_KEY, the workflow's own master code, never the ref's) signs the manifest (ECDSA P-256). Every deploy job needs it: a missing secret or a failed signature stops the train before
+# SPEC-061: the Android app gets the game by itself. `build` (no key) makes the app's game bundle (scripts/app-bundle.js build: the zip into _site/app/, app-fields.json beside it); `sign-bundle` (environment `app-signing`, whose
+# secret APP_BUNDLE_SIGNING_KEY — set with `gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game`, any repository-level copy deleted — the workflow's own master code, never the ref's) signs the manifest (ECDSA P-256). Every deploy job needs it: a missing secret or a failed signature stops the train before
 # anything goes live. `deploy-site` publishes the zip and the signed manifest with the rest of _site/, the live smoke checks them. `-f app_manifest=hold` / `-f app_manifest=rollback:vX.Y.Z` publish a signed hold
 # or rollback manifest (docs/release-android.md). A bundle is signed only for a commit of master's history or a v* tag (`resolve`).
 name: Release
@@ -128,6 +128,8 @@ jobs:
       - name: The commit may be signed for (master's history, or a v* tag)
         run: |
           [ -f scripts/app-bundle.js ] || exit 0
+          # the app's replay floor compares the commit time with the signing time (a manifest issued before the files' commit time is refused): a commit dated ahead of this clock would refuse a quick rollback
+          [ "$(git log -1 --format=%ct)" -le "$(( $(date +%s) + 60 ))" ] || { echo "::error::the commit time is more than 60 s in the future of this runner's clock: the app would take a manifest signed now for a replay. Fix the commit date, or wait."; exit 1; }
           [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::release.yml is started from master (push, or gh workflow run release.yml --ref master): the app's signing key is reachable from master only, and a rollback is -f ref=vX from master"; exit 1; }
           sha=$(git rev-parse HEAD)
           if git merge-base --is-ancestor "$sha" origin/master; then echo "$sha is on master"

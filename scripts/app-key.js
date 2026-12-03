@@ -1,5 +1,5 @@
 // SPEC-061 AC 2: `node scripts/app-key.js --new` makes the ECDSA P-256 key pair that signs the Android app's game bundles and PRINTS it (writes no file). Andrei runs it once, in his own terminal:
-//   - the private key (PKCS8, base64) goes into the GitHub secret APP_BUNDLE_SIGNING_KEY (`gh secret set APP_BUNDLE_SIGNING_KEY`, typed or pasted by him) and into his password manager + an offline backup;
+//   - the private key (PKCS8, base64) goes into the secret APP_BUNDLE_SIGNING_KEY of the GitHub ENVIRONMENT app-signing (`gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game`, typed or pasted by him; then any repository-level copy is deleted: `gh secret delete APP_BUNDLE_SIGNING_KEY --repo Andrei-Danilin/bebebe-game`) and into his password manager + an offline backup;
 //   - the public key (SPKI DER, base64: what the app's WebCrypto verifier imports with importKey("spki", …)) goes to DEPLOY.APP_UPDATE.PUBLIC_KEY of src/core/deploy.js (the run does it from the printed text).
 // Why P-256 and not Ed25519 (SPEC-061 deviation, 2026-12-03): WebCrypto has ECDSA P-256 on every WebView, Ed25519 only from Chrome 137 (the CI emulator's WebView is Chrome 113): no vendored crypto, no native code.
 // The private key is never in the repository, a test or a log (hard rule 9): tests only call newKeyPair() in memory. Node built-ins only.
@@ -23,7 +23,8 @@ function instructions({ privateKey, publicKey }) {
     "PUBLIC KEY (not a secret; goes into the app):",
     publicKey,
     "",
-    "1. Save the private key now: `gh secret set APP_BUNDLE_SIGNING_KEY` (paste it when asked), and in your password manager plus an offline backup (D-6).",
+    "1. Save the private key now, as a secret of the environment app-signing (paste it when asked): `gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game`",
+    "   then delete any repository-level copy: `gh secret delete APP_BUNDLE_SIGNING_KEY --repo Andrei-Danilin/bebebe-game`. Also keep it in your password manager plus an offline backup (D-6).",
     "2. Give the public key to the run: it becomes DEPLOY.APP_UPDATE.PUBLIC_KEY in src/core/deploy.js.",
     "3. Close this terminal window or clear its history: the private key was printed here."
   ].join("\n");
