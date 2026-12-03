@@ -281,16 +281,19 @@ test("the win and the lose screens: the kid's accessory and Dad's are still worn
   expect(errors).toEqual([]);
 });
 
+// what is worn right now: the shown picks, the 3D models of the game on screen (the preview game of the menus or the level) and the look the Room would be told
+const wornState = page => page.evaluate(async () => {
+  const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, look = (await import("./src/client/online/net.js")).lookMsg().look;
+  return { shown: [b.outfits.shown.p1.extra, b.outfits.shown.dadExtra], saved: [b.outfits.saved.p1.extra, b.outfits.saved.dadExtra], models: [tag(0), tag("big")], sent: [look.extra, look.dadExtra] };
+});
+
 // a locked accessory is only tried on: starting a level or leaving the wardrobe takes it off — never played, never told to the Room
 test("a locked accessory tried on is taken off when a level starts and when the wardrobe is left", async ({ page }) => {
   const errors = await openGame(page);
-  const state = () => page.evaluate(async () => {
-    const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, look = (await import("./src/client/online/net.js")).lookMsg().look;
-    return { shown: [b.outfits.shown.p1.extra, b.outfits.shown.dadExtra], models: [tag(0), tag("big")], sent: [look.extra, look.dadExtra] };
-  });
+  const state = async () => { const { shown, models, sent } = await wornState(page); return { shown, models, sent }; };
   const tryOn = () => page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 2); b.cycleBig(2, "dadExtra"); });
   await tryOn();
-  expect(await state(), "tried on: shown and worn in the preview game, not yet told").toEqual({ shown: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  expect(await state(), "tried on: shown and worn in the preview game, not told (SPEC-083: the Room is told the kept look)").toEqual({ shown: [2, 2], models: ["facepaint", "sweatband"], sent: ["none", "none"] });
   await page.evaluate(() => { const b = window.__bb; b.startGame(1); });
   expect(await state(), "a level starts: both are off").toEqual({ shown: [0, 0], models: [null, null], sent: ["none", "none"] });
   await tryOn();
@@ -349,3 +352,103 @@ for (const [name, query, sizes] of [["phone", "?phone=1", [[640, 360], [667, 375
     expect(errors).toEqual([]);
   });
 }
+
+// ---------- SPEC-083: the accessories of the paid worlds come with the Full game ----------
+const FIELD = ["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"];
+const datedAll = (ids, n = 10) => ids.map((id, i) => [id, ago(n + i)]);
+const FIELD_LOCK = "🎁 Complete the Football field page of the album";
+// the Park's and the Field's pages full and every secret found, wearing the Field's face paint and sweatband (kept), then the purchase enforced on a free device
+async function freeDevice(page, enforce = true) {
+  await load(page, [...datedAll(PARK), ...datedAll(FIELD)], datedAll(SECRET_IDS));
+  await page.evaluate(on => { const b = window.__bb; b.cycleOutfit("p1", "extra", 2); b.cycleBig(2, "dadExtra"); b.CFG.MONETIZATION.enforce = on; b.resetMenus(); }, enforce);
+}
+const startPark = page => page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
+const pick = (page, slot, idx) => page.evaluate(([s, i]) => { const b = window.__bb; if (s === "extra") b.cycleOutfit("p1", "extra", i - b.outfits.shown.p1.extra); else b.cycleBig(i - b.outfits.shown.dadExtra, "dadExtra"); }, [slot, idx]);
+
+test("enforce on, free device: a paid world's worn accessory is not drawn and not sent online; buying the Full game wears it again", async ({ page }) => {
+  const errors = await openGame(page);
+  await freeDevice(page, false);
+  await startPark(page);
+  expect(await wornState(page), "enforce off (the web beta): the Field's accessories are worn and sent, as in SPEC-078").toEqual({ shown: [2, 2], saved: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; });
+  await startPark(page);
+  expect(await wornState(page), "a free device: drawn and sent as none, the save's choice kept").toEqual({ shown: [2, 2], saved: [2, 2], models: [null, null], sent: ["none", "none"] });
+  await page.evaluate(() => window.__bb.resetMenus()); await frames(page);
+  expect((await wornState(page)).models, "the menus' showcase too").toEqual([null, null]);
+  await pick(page, "extra", 1); await pick(page, "dadExtra", 1);   // the Park's page: free on every device
+  await startPark(page);
+  expect(await wornState(page), "the Park's star sunglasses and party hat are worn and sent").toEqual({ shown: [1, 1], saved: [1, 1], models: ["starshades", "partyhat"], sent: ["starshades", "partyhat"] });
+  expect(await page.evaluate(() => window.__bb.entitlement.set("full", "test")), "the Full game is bought").toBe(true);
+  await pick(page, "extra", 2); await pick(page, "dadExtra", 2);
+  await startPark(page);
+  expect(await wornState(page), "bought: what was earned is worn at once, with no new find").toEqual({ shown: [2, 2], saved: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  expect(errors).toEqual([]);
+});
+
+test("enforce on, free device: the wardrobe shows an earned paid accessory locked with 🎁 (a try-on, never kept), and the dice skip the locked ones", async ({ page }) => {
+  const errors = await openGame(page);
+  await freeDevice(page);
+  await page.evaluate(() => window.__bb.openShop("home", "wardrobe")); await frames(page);
+  expect([await plate(page, "p1"), await plate(page, "big")], "the Field's accessories are kept but locked: the Full game opens them").toEqual([FIELD_LOCK, FIELD_LOCK]);
+  await pick(page, "extra", 1); await frames(page);
+  expect([await plate(page, "p1"), (await worn(page)).saved[0]], "the Park's star sunglasses: worn and kept, no line").toEqual([null, 1]);
+  await pick(page, "extra", 2); await frames(page);
+  expect([await plate(page, "p1"), (await worn(page)).saved[0]], "the face paint again: locked, only tried on").toEqual([FIELD_LOCK, 1]);
+  await pick(page, "extra", 7); await frames(page);
+  expect([await plate(page, "p1"), (await worn(page)).saved[0]], "4 secrets of the seven a free device can find: the clown nose is its own").toEqual([null, 7]);
+  await pick(page, "extra", 8); await frames(page);
+  expect([await plate(page, "p1"), (await worn(page)).saved[0]], "12 secrets need worlds it cannot play: 🎁").toEqual(["🎁 Find 12 secrets", 7]);
+  const seen = await page.evaluate(() => { const b = window.__bb, kid = new Set(), dad = new Set(); for (let i = 0; i < 80; i++) { b.randomOutfit("p1"); b.randomOutfit("big"); kid.add(b.outfits.saved.p1.extra); dad.add(b.outfits.saved.dadExtra); } return { kid: [...kid].sort(), dad: [...dad].sort() }; });
+  expect(seen, "the dice pick only none, the Park's and the clown nose; Dad's none and party hat").toEqual({ kid: [0, 1, 7], dad: [0, 1] });
+  expect(errors).toEqual([]);
+});
+
+test("enforce on, free device: a full paid page's rewards show 🎁 and open the Full game card", async ({ page }) => {
+  const errors = await openGame(page);
+  await freeDevice(page);
+  const card = async () => { const there = await page.evaluate(() => !!document.getElementById("fullgame")); if (there) await page.click("#fullgame [data-act=close]"); return there; };
+  await open(page, "album", 1);
+  expect((await info(page)).reward, "the Field's page is full: both items are earned").toEqual({ items: ["facepaint", "sweatband"], earned: true });
+  expect([(await info(page)).gift, await hud(page, "album:new"), await hasButton(page, "album:try"), await hasButton(page, "album:gift")], "🎁 in place of 'New in the wardrobe!' and 'Try it on'").toEqual([true, null, false, true]);
+  await page.evaluate(() => window.__bb.tapButton("album:gift")); await frames(page);
+  expect(await card(), "a tap opens the Full game card").toBe(true);
+  await open(page, "album", 0);
+  expect([(await info(page)).gift, await hud(page, "album:new"), await hasButton(page, "album:try")], "the Park's page: as before").toEqual([false, "New in the wardrobe!", true]);
+  await open(page, "album", 6);
+  const book = await info(page);
+  expect(book.rewards.map(q => q.earned), "all twelve secrets: the three rewards are earned").toEqual([true, true, true]);
+  expect([book.giftSlots, await hasButton(page, "album:try:0"), await hasButton(page, "album:try:1"), await hasButton(page, "album:gift:1"), await hasButton(page, "album:gift:2")], "4 is the device's own; 8 and 12 come with the Full game").toEqual([[8, 12], true, false, true, true]);
+  await page.evaluate(() => window.__bb.tapButton("album:gift:2")); await frames(page);
+  expect(await card(), "a tap on a 🎁 slot opens the card").toBe(true);
+  // 4 secrets earned, but four of them are of paid worlds: only three count here — not a gift (finding more of the free ones earns it), the need line stays
+  await load(page, [], ["goal", "icecream", "statues", "surf", "sleepy", "dizzy", "grouphug"].map((id, i) => [id, ago(20 - i)]));
+  await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; window.__bb.resetMenus(); });
+  await open(page, "album", 6);
+  expect([(await info(page)).giftSlots, await hasButton(page, "album:try:0"), await hud(page, "album:need:0")], "7 found, 3 of them count: not earned for the Book's 8, the 4 waits for a free one").toEqual([[], false, "Find 4 secrets"]);
+  expect(errors).toEqual([]);
+});
+
+test("the new-reward dot ignores accessories the device cannot wear", async ({ page }) => {
+  const errors = await openGame(page);
+  const dots = async () => { await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "home"; }); await frames(page); return (await info(page)).dots; };
+  await load(page, datedAll(FIELD, 1), []);
+  expect(await dots(), "enforce off: the Field's page is a new reward").toEqual(["home:shop"]);
+  await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; });
+  expect(await dots(), "a free device cannot wear it: no dot").toEqual([]);
+  await load(page, [...datedAll(FIELD, 1), ...datedAll(PARK, 1)], []);
+  await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; });
+  expect(await dots(), "the Park's page is its own: the dot").toEqual(["home:shop"]);
+  expect(errors).toEqual([]);
+});
+
+test("enforce off: no accessory is locked by the purchase — usable is earned", async ({ page }) => {
+  const errors = await openGame(page);
+  await freeDevice(page, false);
+  await page.evaluate(() => window.__bb.openShop("home", "wardrobe")); await frames(page);
+  expect([await plate(page, "p1"), await plate(page, "big")], "the Field's accessories are worn: no locked line").toEqual([null, null]);
+  await open(page, "album", 1);
+  expect([(await info(page)).gift, await hasButton(page, "album:try"), await hasButton(page, "album:gift")]).toEqual([false, true, false]);
+  await open(page, "album", 6);
+  expect([(await info(page)).giftSlots, await hasButton(page, "album:gift:1")]).toEqual([[], false]);
+  expect(errors).toEqual([]);
+});

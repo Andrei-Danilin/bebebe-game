@@ -18,7 +18,7 @@ import { adoptErrorLog, cardOpen, failStart, initErrors, logError, reportError }
 import { mapTick, openScene, redress, resetWorld, seedRandom, syncStock } from "./flow.js";
 import { drainEvents, runFrame, viewTick } from "./fx.js";
 import { audioTick } from "./sound.js";
-import { initEntitlement, isOpenNow } from "./entitlement.js";
+import { entitlement, initEntitlement, isOpenNow } from "./entitlement.js";
 import { initInput, pollPads } from "./input.js";
 import { appUpdateTick, initAppUpdate } from "./app-update.js";
 import { initBack } from "./back.js";
@@ -57,7 +57,7 @@ import { hideSplash, isNative } from "./native.js";
 
 let langDue = false, tutorialDue = false, resumeDue = false, last = 0;
 async function boot() {
-  setPorts({ redress, queueSave, progressReplaced, logError, openFullCard });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
+  setPorts({ redress, queueSave, progressReplaced, logError, openFullCard, entitlement });             // SPEC-039: the calls the wardrobe and the save make up the stack (ports.js) — before anything can call them
   // SPEC-025 AC 7: errors are logged (and, once ready, shown) from here on
   initErrors();
   // SPEC-045: ?full=0|1 (debug)

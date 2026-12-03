@@ -23,7 +23,7 @@ import { foundSecret, newSecretsView } from "./secrets.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
-import { bigSkin, botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
+import { botOutfit, endTryOn, makeLook, playBigSkin, playLook } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
 import { openedWardrobe } from "./rewards.js";
 import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
@@ -202,7 +202,7 @@ export function seedRandom(n) { seedStream(n, localRng); }
 export const rngDraws = () => localRng.draws;
 const KEEP = Object.freeze(["events", "eventsHead", "rewardDue", "itemSeq", "starSeq", "kissSeq", "autoOn", "autoStyle"]);
 // the looks of n players, the bots and the Big One from the wardrobe (the game only carries them)
-const looksFor = (n, practice = G.practice) => ({ players: [makeLook(skinSel.p1), makeLook(skinSel.p2)], bots: Array.from({ length: teamSize(practice) - n }, (_, bi) => makeLook(botOutfit(bi))), big: bigSkin() });
+const looksFor = (n, practice = G.practice) => ({ players: [playLook("p1"), playLook("p2")], bots: Array.from({ length: teamSize(practice) - n }, (_, bi) => makeLook(botOutfit(bi))), big: playBigSkin() });
 // SPEC-012 AC 2: the slots of a local game — n players p1…pn (look, glove, upgrades from the saves), the bots with their looks,
 // the Big One (a bot) in the wardrobe's look; the shared stock of local play (one pool for p1/p2)
 function localSlots(n) {
