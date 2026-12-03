@@ -157,6 +157,15 @@ test("the farewell page shows the saved language (four languages), the browser's
   } finally { await ctx.close(); }
 });
 
+// SPEC-087 AC 7: the farewell worker clears the old game's caches at activate; the page does it on load too (a device whose old worker never gets replaced still loses them); another app's cache stays
+test("the farewell page removes stray bebebe caches", async ({ page }) => {
+  await page.goto(farewell.base + "sw.js");   // (a neutral document of the old address: it can fill the caches without running the farewell page)
+  await page.evaluate(async () => { for (const k of ["bebebe-b1-src-old", "bebebe-three-0", "other-app-cache"]) await caches.open(k); });
+  expect(await page.evaluate(async () => (await caches.keys()).length), "three caches planted").toBe(3);
+  await page.goto(farewell.base + "index.html");
+  await expect.poll(() => page.evaluate(async () => await caches.keys()), { message: "the bebebe-… caches are gone, the other app's is not" }).toEqual(["other-app-cache"]);
+});
+
 test("the farewell page works at the old sub-path /bebebe-game/ (relative paths)", async ({ page }) => {
   const sub = await startServer({ root: dirs[1], prefix: "/bebebe-game/" });
   try {

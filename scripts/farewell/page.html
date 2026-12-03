@@ -92,6 +92,8 @@
       const l = String(saved).slice(0, 2).toLowerCase();
       return TEXTS[l] ? l : "en";
     }
+    // SPEC-087: the old game's caches (the keys the game names: "bebebe-…", as scripts/farewell/sw.js; another app's are left alone) go on load too, besides the worker's cleanup at activate
+    try { if (window.caches) caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("bebebe-")).map(k => caches.delete(k)))).catch(() => { /* no cache access */ }); } catch (e) { /* no cache access */ }
     let standalone = false;
     try { standalone = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { /* a plain tab */ }
     const l = pickLang(), t = TEXTS[l], el = id => document.getElementById(id);
