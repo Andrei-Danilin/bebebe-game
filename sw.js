@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "1317d92fa3";
+const SRC_HASH = "4fbaddd184";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -43,7 +43,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=01febbf41e", "./src/client/finds.js?v=869de8d23b", "./src/client/flow.js?v=cb13c6a232",
   "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=87e78d471a", "./src/client/inset.js?v=78b114314a",
-  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=de46524f43", "./src/client/main.js?v=2bb39b2add",
+  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=4950753bd0", "./src/client/main.js?v=2bb39b2add",
   "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=1f99de454d",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=fb14bc1cea",
@@ -63,14 +63,14 @@ const PRECACHE_SRC = [
   "./src/client/three/houses.js?v=5d21b8a0b2", "./src/client/three/look3d.js?v=8af4af5500",
   "./src/client/three/map3d.js?v=8960f8dde0", "./src/client/three/mapstate.js?v=df23bf049c",
   "./src/client/three/materials.js?v=b97d638913", "./src/client/three/pools.js?v=18abe8ca73",
-  "./src/client/three/previews.js?v=a32307b82e", "./src/client/three/rain3d.js?v=3f703d5bd8",
+  "./src/client/three/previews.js?v=7b27d41a24", "./src/client/three/rain3d.js?v=3f703d5bd8",
   "./src/client/three/secrets3d.js?v=275719657b", "./src/client/three/setup.js?v=763f52dd88",
   "./src/client/three/sync.js?v=1bf1cbfffe", "./src/client/three/themes.js?v=4b130c3f66",
   "./src/client/three/tier.js?v=62e247438e", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=af543736b2",
   "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=5f9dab5aa2",
   "./src/client/ui/btnlayout.js?v=658006011e", "./src/client/ui/canvas.js?v=697f7d0db5",
-  "./src/client/ui/character/album.js?v=50b45c874f", "./src/client/ui/character/items.js?v=ac6a98afe7",
+  "./src/client/ui/character/album.js?v=a268419271", "./src/client/ui/character/items.js?v=ac6a98afe7",
   "./src/client/ui/character/progress.js?v=4fca4b0ea2", "./src/client/ui/character/tabs.js?v=0926e84bdf",
   "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=641e76603d",
   "./src/client/ui/draw.js?v=72cdb68806", "./src/client/ui/extra-picture.js?v=b1b95b9291",

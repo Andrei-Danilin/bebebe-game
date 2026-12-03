@@ -137,7 +137,7 @@ export function renderExtrasSheet(cw, ch) {
   previewCache.forEach(pm => { pm.root.visible = false; });
   try {
     rows.forEach((row, r) => {
-      cx.textAlign = "left"; cx.fillText(row.name, 8, r * ch + ch / 2);   // (the cell labels sit at the top: Dad's body fills the bottom)
+      cx.textAlign = "left"; cx.fillText(row.name, S.labelX, r * ch + ch / 2);   // (the cell labels sit at the top: Dad's body fills the bottom)
       for (let i = 0; i < n; i++) {
         const item = (row.sk ? DAD_EXTRAS : EXTRAS)[i], cam = row.sk ? S.dad : S.kid;
         const m = row.sk ? buildBigModel({ ...row.sk, extra: item.id }) : buildLittleModel(makeLook({ hair: 0, hat: 0, jacket: 0, pants: 0, extra: i }), false);
@@ -145,7 +145,7 @@ export function renderExtrasSheet(cw, ch) {
         previewCam.position.set(0, cam.y, cam.z); previewCam.lookAt(0, cam.look, 0); previewCam.aspect = cw / ch; previewCam.updateProjectionMatrix();
         cx.drawImage(sceneToCanvas(cw, ch), lw + i * cw, r * ch);
         previewScene.remove(m.root); disposeTree(m.root);
-        cx.textAlign = "center"; cx.fillText(item.name.en, lw + (i + 0.5) * cw, r * ch + S.font + 4);
+        cx.textAlign = "center"; cx.fillText(item.name.en, lw + (i + 0.5) * cw, r * ch + S.font + S.pad);
       }
     });
   } finally { previewScene.background = bg; pGround.visible = ground; }

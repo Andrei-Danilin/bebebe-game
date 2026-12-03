@@ -71,11 +71,10 @@ function drawPaper(r) {
   rr(r.x, r.y, r.w, r.h, c(A().pageR)); fillStroke("rgba(0,0,0,0)", c(A().pageLine), M().ink);
 }
 // ---------- the rewards (SPEC-078): the accessories a page or a count of secrets gives ----------
-const PIC_GAP = 4;
-const rewardWidth = (items, pic) => items.length * pic + (items.length - 1) * PIC_GAP;
+const rewardWidth = (items, pic) => items.length * pic + (items.length - 1) * own("picGap");
 // the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; until it is earned their silhouettes
 function rewardPictures(items, earned, x, cy, pic) {
-  items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + PIC_GAP), y: cy, size: pic, locked: !earned }));
+  items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + own("picGap")), y: cy, size: pic, locked: !earned }));
 }
 const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
 // "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row; `icon`: only the wardrobe's picture (the Book's three slots, when their words do not all fit)
