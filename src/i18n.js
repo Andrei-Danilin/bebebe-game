@@ -1,6 +1,7 @@
 // SPEC-011: every text a player sees, in four languages (en, es, pt-BR, ru), the plural helpers, the language list and the
 // current language (L()). Shared by the core (flying texts) and the client. The client detects and saves the language.
 import { CFG } from "./core/config.js";
+import { DEPLOY } from "./core/deploy.js";
 
 // Русское множественное число: ruPlural(n, ["поцелуй", "поцелуя", "поцелуев"])
 const ruPlural = (n, f) => f[n % 10 === 1 && n % 100 !== 11 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 1 : 2];
@@ -60,6 +61,42 @@ export const I18N = {
     fullGameTerms: "One purchase, no ads, no subscriptions", fullGameFriends: "Friends with the free version can still join your online games.", fullGameOwned: "✓ This device has the Full game",
     getFull: "Get the full game", restorePurchase: "Restore purchase", soonInApp: "Available in the app soon",
     forGrownUps: "For grown-ups", codeCopied: "Code copied",
+    // SPEC-086: the privacy policy — ONE text: the web page (scripts/privacy.js), the grown-ups card and the facts table (docs/store/play-console.md, a test checks a row for every paragraph "<id>.<n>") are copies of it. Say only what the code does.
+    privacyTitle: "Privacy policy", privacyBtn: "Privacy", privacyWeb: u => `Also on the web: ${u}`,
+    privacyText: ({ publisher: who, contact, date }) => [
+      { id: "summary", h: "In short", p: [
+        `${who} makes BeBeBe Atrapar, a game for children and families to play together. This page says what the game keeps, what it sends, and who runs the parts that need the internet.`,
+        "The game runs on your device. It talks only to our own website and online server: when you play online with friends, and to check for a new version. You do not need an account, and there are no ads, no analytics and no tracking."] },
+      { id: "device", h: "What stays on the device", p: [
+        "Progress (levels, stars, coins, things from the shop, outfits), the names typed for the players and for Dad, the language and the settings are saved on your own device: in the browser's storage or, in the Android app, in the app's storage. We do not receive them, except for the few things listed under \"Playing online with friends\".",
+        "A few safety copies of the save and a short list of the latest technical errors stay on the device too. The list holds no names and is never sent.",
+        "On Android, if the phone's backup is on, Android may copy the save, with the names typed in it, to the family's own Google account. That copy goes from the phone to your Google account only: we never receive it.",
+        "If you played at an older address of the game, moving to the new address carries the save, with the typed names, in the part of the web address after the # sign. A browser never sends that part to a server, so we do not receive it."] },
+      { id: "online", h: "Playing online with friends", p: [
+        "Only when a child opens the online game, our server keeps the choices made in the room, for as long as the room lasts: a name picked from the game's lists (two words, never a typed name), the outfit with up to two funny accessories, the items, gear counts and upgrade levels taken to the level, whether the free or the full game is played, the levels the room's owner opened and the one chosen, the coin share the owner set for friends, the buttons pressed during a level, and which hidden stickers the child already has (so the room does not hide one the child owns). From the room's owner the room also gets which levels are opened and won and the stars on each, so that everybody sees the same map. When a level ends, the coins, hugs and stars of a child who dropped out are kept for him until he comes back or the room closes, and the room keeps scrambled codes (hashes) of children the owner removed. All of it is deleted with the room. The game's version is sent too, so that games that do not match are told to update.",
+        "From a worn accessory the room can tell that the child finished a page of the album or found 4, 8 or 12 secrets. The room never sees the rest of the save or the other accessories the child has.",
+        "If the connection drops for a moment, a random code that lives only for the visit lets the child come back to the same place. The server stores only a scrambled version of it (a hash); the code itself is held only by the open connection.",
+        "The room is deleted 2 minutes after everybody has left, or after 15 minutes without activity, and everything it kept goes with it. Nothing of a level is stored while it is played.",
+        "To stop abuse, the server counts how many rooms and joins come from the same network. For that it uses a scrambled code that changes every day and is made from the network address; the address itself is not stored or written in any log, and the code is forgotten about half an hour after the last room closes.",
+        "The server's logs hold only event names and numbers: no names, codes or addresses. We also count, with no personal information, how many rooms and players are online, how many rooms were made today, and how many connections were turned away or sent something the game could not read."] },
+      { id: "never", h: "What we never collect", p: [
+        "We do not collect an account, e-mail address, location, photos, microphone recordings or contacts. We do not use ads, analytics, tracking or cookies, and the game shows nothing from other companies.",
+        "Names a child types in the game stay on that device: they are not sent to our server. Online, children appear under names picked from the game's lists. The game has no chat, no free text between players and no friend lists, and rooms are private: you get in with the code."] },
+      { id: "provider", h: "Who runs it", p: [
+        "The website and the online server run on Cloudflare, which works for us as a service provider. Like any network provider, it sees the connections that reach it (such as the internet address, the size and the time) to deliver and protect the service. We do not receive that information.",
+        "A room runs in the Cloudflare location nearest to the child who made it, which can be in another country."] },
+      { id: "updates", h: "Game updates in the Android app", p: [
+        "From time to time the app asks our website whether there is a newer version of the game, and downloads it when there is. The request carries nothing that identifies the child or the phone, only what any app download carries, such as the app's name and the Android version."] },
+      { id: "erase", h: "Erasing the data", p: [
+        "A grown-up can erase the progress, the names and the settings the game keeps on this device: on the \"For grown-ups\" screen (opened from Settings), tap \"Erase all\" (\"Erase all data on this device\"). Uninstalling the app or clearing the browser's data does it too.",
+        "A copy that Android made in the family's Google account is managed in that account's own settings. Nothing about a child stays on our server after a room closes, so there is nothing else to ask us to delete."] },
+      { id: "children", h: "Children", p: [
+        "The game is made for children and for families to play together. Grown-ups decide what stays on the device. We do not knowingly collect personal information from children, and the game does not ask for any."] },
+      { id: "changes", h: "Changes to this policy", p: [
+        `When the game changes what it keeps or sends, we change this text in the same update. This text was last changed on ${date}.`] },
+      { id: "contact", h: "Contact", p: [
+        `Published by: ${who}. For questions or requests about privacy, write to ${contact}.`] }
+    ],
     importConfirm: "Replace the progress on this device with the code?", codeTooNew: "This code is from a newer version of the game", codeBad: "This code doesn't work. Check it and try again",
     resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
@@ -205,6 +242,42 @@ export const I18N = {
     fullGameTerms: "Una sola compra, sin anuncios ni suscripciones", fullGameFriends: "Tus amigos con la versión gratis igual pueden unirse a tus partidas en línea.", fullGameOwned: "✓ Este dispositivo tiene el Juego completo",
     getFull: "Conseguir el juego completo", restorePurchase: "Restaurar compra", soonInApp: "Pronto disponible en la app",
     forGrownUps: "Para adultos", codeCopied: "Código copiado",
+    // SPEC-086: la política de privacidad — UN texto (ver en); voseo
+    privacyTitle: "Política de privacidad", privacyBtn: "Privacidad", privacyWeb: u => `También en la web: ${u}`,
+    privacyText: ({ publisher: who, contact, date }) => [
+      { id: "summary", h: "En pocas palabras", p: [
+        `${who} hace BeBeBe Atrapar, un juego para que los chicos y las familias jueguen juntos. Acá contamos qué guarda el juego, qué envía y quién se ocupa de las partes que necesitan internet.`,
+        "El juego funciona en tu dispositivo. Solo habla con nuestro sitio web y nuestro servidor en línea: cuando jugás en línea con amigos y para ver si hay una versión nueva. No hace falta una cuenta, y no hay publicidad, análisis ni seguimiento."] },
+      { id: "device", h: "Lo que queda en el dispositivo", p: [
+        "El progreso (niveles, estrellas, monedas, cosas de la tienda, looks), los nombres que se escriben para los jugadores y para Papá, el idioma y los ajustes se guardan en tu propio dispositivo: en el almacenamiento del navegador o, en la app de Android, en el de la app. Nosotros no los recibimos, salvo las pocas cosas que se detallan en \"Jugar en línea con amigos\".",
+        "En el dispositivo también quedan algunas copias de seguridad de la partida y una lista corta de los últimos errores técnicos. La lista no tiene nombres y nunca se envía.",
+        "En Android, si la copia de seguridad del teléfono está activada, Android puede copiar la partida, con los nombres escritos, en la cuenta de Google de la familia. Esa copia va solo del teléfono a tu cuenta de Google: nosotros nunca la recibimos.",
+        "Si jugaste en una dirección anterior del juego, al pasar a la dirección nueva la partida viaja, con los nombres escritos, en la parte de la dirección web que va después del signo #. El navegador nunca envía esa parte a un servidor, así que no la recibimos."] },
+      { id: "online", h: "Jugar en línea con amigos", p: [
+        "Solo cuando un chico abre el juego en línea, nuestro servidor guarda las elecciones hechas en la sala, mientras la sala siga abierta: un nombre elegido de las listas del juego (dos palabras, nunca un nombre escrito), el look con hasta dos accesorios divertidos, los objetos, las cantidades de equipo y las mejoras que lleva al nivel, si juega el juego gratis o el completo, los niveles que abrió el dueño de la sala y el elegido, el porcentaje de monedas que el dueño reparte a los amigos, los botones que aprieta durante un nivel y qué figuritas escondidas ya tiene (para que la sala no esconda una que ya es suya). Del dueño de la sala, la sala también recibe qué niveles están abiertos y ganados y las estrellas de cada uno, para que todos vean el mismo mapa. Cuando termina un nivel, las monedas, abrazos y estrellas de un chico que se desconectó se guardan para él hasta que vuelva o se cierre la sala, y la sala guarda códigos mezclados (hashes) de los chicos que el dueño sacó. Todo se borra junto con la sala. También se envía la versión del juego, para que a los juegos que no coinciden se les pida actualizar.",
+        "Con un accesorio puesto, la sala puede saber que el chico completó una página del álbum o encontró 4, 8 o 12 secretos. La sala nunca ve el resto de la partida ni los otros accesorios que tiene el chico.",
+        "Si la conexión se corta un momento, un código al azar que vive solo durante la visita le permite al chico volver a su lugar. El servidor guarda solamente una versión mezclada de ese código (un hash); el código en sí lo tiene solo la conexión abierta.",
+        "La sala se borra 2 minutos después de que se fueron todos, o después de 15 minutos sin actividad, y con ella se va todo lo que guardaba. De un nivel no se guarda nada mientras se juega.",
+        "Para frenar abusos, el servidor cuenta cuántas salas y entradas vienen de la misma red. Para eso usa un código mezclado que cambia todos los días y se arma con la dirección de la red; la dirección en sí no se guarda ni se escribe en ningún registro, y el código se olvida media hora después de que se cierra la última sala.",
+        "Los registros del servidor solo tienen nombres de eventos y números: ni nombres, ni códigos, ni direcciones. También contamos, sin ningún dato personal, cuántas salas y jugadores hay en línea, cuántas salas se crearon hoy y cuántas conexiones se rechazaron o mandaron algo que el juego no pudo leer."] },
+      { id: "never", h: "Lo que nunca recolectamos", p: [
+        "No recolectamos cuenta, correo electrónico, ubicación, fotos, grabaciones del micrófono ni contactos. No usamos publicidad, análisis, seguimiento ni cookies, y el juego no muestra nada de otras empresas.",
+        "Los nombres que un chico escribe en el juego quedan en ese dispositivo: no se envían a nuestro servidor. En línea, los chicos aparecen con nombres elegidos de las listas del juego. El juego no tiene chat, ni texto libre entre jugadores, ni listas de amigos, y las salas son privadas: se entra con el código."] },
+      { id: "provider", h: "Quién lo hace funcionar", p: [
+        "El sitio web y el servidor en línea funcionan en Cloudflare, que trabaja para nosotros como proveedor de servicios. Como cualquier proveedor de red, ve las conexiones que le llegan (por ejemplo la dirección de internet, el tamaño y la hora) para entregar y proteger el servicio. Nosotros no recibimos esa información.",
+        "Una sala funciona en la ubicación de Cloudflare más cercana al chico que la creó, que puede estar en otro país."] },
+      { id: "updates", h: "Actualizaciones del juego en la app de Android", p: [
+        "De vez en cuando la app le pregunta a nuestro sitio web si hay una versión nueva del juego y la descarga si la hay. El pedido no lleva nada que identifique al chico ni al teléfono, solo lo que lleva cualquier descarga de una app, como el nombre de la app y la versión de Android."] },
+      { id: "erase", h: "Borrar los datos", p: [
+        "Un adulto puede borrar el progreso, los nombres y los ajustes que el juego guarda en este dispositivo: en la pantalla \"Para adultos\" (se abre desde Ajustes), tocá \"Borrar todo\" (\"Borrar todos los datos de este dispositivo\"). Desinstalar la app o borrar los datos del navegador también lo hace.",
+        "Una copia que Android hizo en la cuenta de Google de la familia se administra en los ajustes de esa cuenta. En nuestro servidor no queda nada de un chico cuando se cierra la sala, así que no hay nada más para pedirnos que borremos."] },
+      { id: "children", h: "Los chicos", p: [
+        "El juego está hecho para chicos y para que jueguen en familia. Los adultos deciden qué queda en el dispositivo. No recolectamos a sabiendas información personal de chicos, y el juego no pide ninguna."] },
+      { id: "changes", h: "Cambios en esta política", p: [
+        `Cuando el juego cambie lo que guarda o envía, cambiamos este texto en la misma actualización. Este texto se cambió por última vez el ${date}.`] },
+      { id: "contact", h: "Contacto", p: [
+        `Publicado por: ${who}. Para consultas o pedidos sobre privacidad, escribí a ${contact}.`] }
+    ],
     importConfirm: "¿Reemplazar el progreso de este dispositivo con el código?", codeTooNew: "Este código es de una versión más nueva del juego", codeBad: "Este código no funciona. Revisalo y probá de nuevo",
     resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
@@ -339,6 +412,42 @@ export const I18N = {
     fullGameTerms: "Uma única compra, sem anúncios nem assinaturas", fullGameFriends: "Amigos com a versão grátis ainda podem entrar nas suas partidas online.", fullGameOwned: "✓ Este dispositivo tem o Jogo completo",
     getFull: "Obter o jogo completo", restorePurchase: "Restaurar compra", soonInApp: "Em breve disponível no app",
     forGrownUps: "Para adultos", codeCopied: "Código copiado",
+    // SPEC-086: a política de privacidade — UM texto (veja en); pt-BR, você
+    privacyTitle: "Política de privacidade", privacyBtn: "Privacidade", privacyWeb: u => `Também na web: ${u}`,
+    privacyText: ({ publisher: who, contact, date }) => [
+      { id: "summary", h: "Resumindo", p: [
+        `${who} faz o BeBeBe Atrapar, um jogo para crianças e famílias jogarem juntas. Aqui você lê o que o jogo guarda, o que ele envia e quem cuida das partes que precisam de internet.`,
+        "O jogo funciona no seu aparelho. Ele só conversa com o nosso site e o nosso servidor online: quando você joga online com amigos e para ver se há uma versão nova. Não precisa de conta, e não há anúncios, análise de uso nem rastreamento."] },
+      { id: "device", h: "O que fica no aparelho", p: [
+        "O progresso (fases, estrelas, moedas, itens da loja, visuais), os nomes digitados para os jogadores e para o Papai, o idioma e os ajustes ficam guardados no seu próprio aparelho: no armazenamento do navegador ou, no app para Android, no armazenamento do app. Nós não recebemos nada disso, exceto as poucas coisas listadas em \"Jogar online com amigos\".",
+        "Também ficam no aparelho algumas cópias de segurança do jogo salvo e uma lista curta dos últimos erros técnicos. A lista não tem nomes e nunca é enviada.",
+        "No Android, se o backup do telefone estiver ligado, o Android pode copiar o jogo salvo, com os nomes digitados, para a conta Google da família. Essa cópia vai só do telefone para a sua conta Google: nós nunca a recebemos.",
+        "Se você jogou em um endereço antigo do jogo, a mudança para o endereço novo leva o jogo salvo, com os nomes digitados, na parte do endereço web que vem depois do sinal #. O navegador nunca envia essa parte a um servidor, então nós não a recebemos."] },
+      { id: "online", h: "Jogar online com amigos", p: [
+        "Só quando uma criança abre o jogo online, o nosso servidor guarda as escolhas feitas na sala, enquanto a sala existir: um nome escolhido nas listas do jogo (duas palavras, nunca um nome digitado), o visual com até dois acessórios engraçados, os itens, as quantidades de equipamento e as melhorias levados para a fase, se joga o jogo grátis ou o completo, as fases que o dono da sala abriu e a escolhida, a parte das moedas que o dono dá aos amigos, os botões apertados durante uma fase e quais figurinhas escondidas a criança já tem (para a sala não esconder uma que já é dela). Do dono da sala, a sala também recebe quais fases estão abertas e vencidas e as estrelas de cada uma, para que todos vejam o mesmo mapa. Quando uma fase termina, as moedas, abraços e estrelas de uma criança que saiu são guardados para ela até ela voltar ou a sala fechar, e a sala guarda códigos embaralhados (hashes) das crianças que o dono removeu. Tudo isso é apagado junto com a sala. A versão do jogo também é enviada, para avisar os jogos que não combinam que precisam atualizar.",
+        "Com um acessório vestido, a sala consegue saber que a criança completou uma página do álbum ou achou 4, 8 ou 12 segredos. A sala nunca vê o resto do jogo salvo nem os outros acessórios da criança.",
+        "Se a conexão cair por um instante, um código aleatório que vive só durante a visita deixa a criança voltar ao mesmo lugar. O servidor guarda apenas uma versão embaralhada desse código (um hash); o código em si fica só com a conexão aberta.",
+        "A sala é apagada 2 minutos depois que todos saem, ou depois de 15 minutos sem atividade, e tudo o que ela guardava vai junto. Nada de uma fase é guardado enquanto ela é jogada.",
+        "Para barrar abusos, o servidor conta quantas salas e entradas vêm da mesma rede. Para isso usa um código embaralhado que muda todo dia e é feito com o endereço da rede; o endereço em si não é guardado nem escrito em nenhum registro, e o código é esquecido cerca de meia hora depois que a última sala fecha.",
+        "Os registros do servidor têm só nomes de eventos e números: nada de nomes, códigos ou endereços. Também contamos, sem nenhum dado pessoal, quantas salas e jogadores estão online, quantas salas foram criadas hoje e quantas conexões foram recusadas ou mandaram algo que o jogo não conseguiu ler."] },
+      { id: "never", h: "O que nunca coletamos", p: [
+        "Não coletamos conta, e-mail, localização, fotos, gravações do microfone nem contatos. Não usamos anúncios, análise de uso, rastreamento nem cookies, e o jogo não mostra nada de outras empresas.",
+        "Os nomes que uma criança digita no jogo ficam naquele aparelho: não são enviados ao nosso servidor. Online, as crianças aparecem com nomes escolhidos nas listas do jogo. O jogo não tem chat, nem texto livre entre jogadores, nem lista de amigos, e as salas são privadas: só entra quem tem o código."] },
+      { id: "provider", h: "Quem faz funcionar", p: [
+        "O site e o servidor online funcionam na Cloudflare, que trabalha para nós como prestadora de serviço. Como qualquer provedor de rede, ela vê as conexões que chegam até ela (por exemplo o endereço de internet, o tamanho e a hora) para entregar e proteger o serviço. Nós não recebemos essa informação.",
+        "Uma sala funciona no local da Cloudflare mais próximo da criança que a criou, que pode ficar em outro país."] },
+      { id: "updates", h: "Atualizações do jogo no app para Android", p: [
+        "De vez em quando o app pergunta ao nosso site se há uma versão nova do jogo e a baixa quando há. O pedido não leva nada que identifique a criança nem o telefone, só o que qualquer download de app leva, como o nome do app e a versão do Android."] },
+      { id: "erase", h: "Apagar os dados", p: [
+        "Um adulto pode apagar o progresso, os nomes e os ajustes que o jogo guarda neste aparelho: na tela \"Para adultos\" (ela abre em Ajustes), toque em \"Apagar tudo\" (\"Apagar todos os dados deste aparelho\"). Desinstalar o app ou limpar os dados do navegador também faz isso.",
+        "Uma cópia que o Android fez na conta Google da família é gerenciada nos ajustes dessa conta. No nosso servidor não fica nada sobre uma criança depois que a sala fecha, então não há mais nada para pedir que a gente apague."] },
+      { id: "children", h: "Crianças", p: [
+        "O jogo é feito para crianças e para a família jogar junta. Os adultos decidem o que fica no aparelho. Não coletamos de propósito informações pessoais de crianças, e o jogo não pede nenhuma."] },
+      { id: "changes", h: "Mudanças nesta política", p: [
+        `Quando o jogo mudar o que guarda ou envia, mudamos este texto na mesma atualização. Este texto foi alterado pela última vez em ${date}.`] },
+      { id: "contact", h: "Contato", p: [
+        `Publicado por: ${who}. Para dúvidas ou pedidos sobre privacidade, escreva para ${contact}.`] }
+    ],
     importConfirm: "Substituir o progresso deste aparelho pelo do código?", codeTooNew: "Este código é de uma versão mais nova do jogo", codeBad: "Este código não funciona. Confira e tente de novo",
     resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", errorLog: "Erros", copy: "Copiar", version: "Versão",
     // SPEC-049: the card after a quit first-launch tutorial
@@ -472,6 +581,42 @@ export const I18N = {
     fullGameTerms: "Одна покупка, без рекламы и подписок", fullGameFriends: "Друзья с бесплатной версией всё равно смогут зайти в ваши онлайн-игры.", fullGameOwned: "✓ На этом устройстве есть Полная игра",
     getFull: "Получить полную игру", restorePurchase: "Восстановить покупку", soonInApp: "Скоро будет в приложении",
     forGrownUps: "Для взрослых", codeCopied: "Код скопирован",
+    // SPEC-086: политика конфиденциальности — ОДИН текст (см. en)
+    privacyTitle: "Политика конфиденциальности", privacyBtn: "Приватность", privacyWeb: u => `Также в интернете: ${u}`,
+    privacyText: ({ publisher: who, contact, date }) => [
+      { id: "summary", h: "Коротко", p: [
+        `${who} делает BeBeBe Atrapar — игру, в которую дети и семьи играют вместе. Здесь написано, что игра хранит, что она отправляет и кто отвечает за части, которым нужен интернет.`,
+        "Игра работает на вашем устройстве. Она общается только с нашим сайтом и нашим сервером для игры по сети: когда вы играете по сети с друзьями и чтобы проверить, нет ли новой версии. Аккаунт не нужен, рекламы, аналитики и слежки нет."] },
+      { id: "device", h: "Что остаётся на устройстве", p: [
+        "Прогресс (уровни, звёзды, монеты, вещи из магазина, наряды), имена, которые вводят для игроков и для Папы, язык и настройки сохраняются на вашем устройстве: в хранилище браузера или, в приложении для Android, в хранилище приложения. Мы их не получаем, кроме немногого, что перечислено в разделе «Игра по сети с друзьями».",
+        "На устройстве также остаются несколько запасных копий сохранения и короткий список последних технических ошибок. В списке нет имён, и он никогда не отправляется.",
+        "На Android, если включено резервное копирование телефона, Android может скопировать сохранение вместе с введёнными именами в Google-аккаунт семьи. Эта копия идёт только с телефона в ваш Google-аккаунт: мы её никогда не получаем.",
+        "Если вы играли по старому адресу игры, при переходе на новый адрес сохранение вместе с введёнными именами переносится в части веб-адреса после знака #. Браузер никогда не отправляет эту часть на сервер, поэтому мы её не получаем."] },
+      { id: "online", h: "Игра по сети с друзьями", p: [
+        "Только когда ребёнок открывает игру по сети, наш сервер хранит выбор, сделанный в комнате, пока комната существует: имя, выбранное из списков игры (два слова, никогда не введённое имя), наряд с двумя смешными аксессуарами или меньше, предметы, количество снаряжения и улучшения, которые берут на уровень, бесплатная или полная игра, какие уровни открыл хозяин комнаты и какой выбран, какую долю монет хозяин отдаёт друзьям, нажатия кнопок во время уровня и какие спрятанные наклейки у ребёнка уже есть (чтобы комната не прятала ту, что у него уже есть). От хозяина комнаты комната получает ещё, какие уровни открыты и пройдены и сколько звёзд на каждом, чтобы все видели одну и ту же карту. Когда уровень заканчивается, монеты, обнимашки и звёзды ребёнка, который отключился, хранятся для него, пока он не вернётся или комната не закроется, а ещё комната хранит перемешанные коды (хеши) детей, которых хозяин убрал. Всё это удаляется вместе с комнатой. Версия игры тоже отправляется, чтобы несовпадающим играм сказать обновиться.",
+        "По надетому аксессуару комната может понять, что ребёнок собрал страницу альбома или нашёл 4, 8 или 12 секретов. Комната никогда не видит остальное сохранение и другие аксессуары ребёнка.",
+        "Если связь ненадолго пропадёт, случайный код, который живёт только во время этого визита, позволяет ребёнку вернуться на своё место. Сервер хранит только перемешанную версию этого кода (хеш); сам код есть только у открытого соединения.",
+        "Комната удаляется через 2 минуты после того, как вышли все, или через 15 минут без действий, и вместе с ней уходит всё, что она хранила. Во время уровня ничего о нём не сохраняется.",
+        "Чтобы защититься от злоупотреблений, сервер считает, сколько комнат и входов приходит из одной сети. Для этого он использует перемешанный код, который меняется каждый день и делается из сетевого адреса; сам адрес не хранится и не пишется ни в какие журналы, а код забывается примерно через полчаса после закрытия последней комнаты.",
+        "В журналах сервера есть только названия событий и числа: ни имён, ни кодов, ни адресов. Мы также считаем, без каких-либо личных данных, сколько комнат и игроков сейчас в сети, сколько комнат создано сегодня и сколько соединений отклонено или прислало то, что игра не смогла прочитать."] },
+      { id: "never", h: "Что мы никогда не собираем", p: [
+        "Мы не собираем аккаунты, адреса электронной почты, местоположение, фотографии, записи с микрофона и контакты. Мы не используем рекламу, аналитику, слежку и куки, и игра не показывает ничего от других компаний.",
+        "Имена, которые ребёнок вводит в игре, остаются на этом устройстве: на наш сервер они не отправляются. По сети детей показывают под именами, выбранными из списков игры. В игре нет чата, свободного текста между игроками и списков друзей, а комнаты закрытые: входят по коду."] },
+      { id: "provider", h: "Кто всё это запускает", p: [
+        "Сайт и сервер для игры по сети работают на Cloudflare, которая выполняет для нас роль поставщика услуг. Как любой сетевой провайдер, она видит соединения, которые до неё доходят (например, интернет-адрес, размер и время), чтобы доставлять и защищать сервис. Эту информацию мы не получаем.",
+        "Комната работает в ближайшем к создавшему её ребёнку центре Cloudflare, который может быть в другой стране."] },
+      { id: "updates", h: "Обновления игры в приложении для Android", p: [
+        "Время от времени приложение спрашивает наш сайт, есть ли новая версия игры, и скачивает её, если есть. В запросе нет ничего, что называет ребёнка или телефон, только то, что есть при любой загрузке приложения, например название приложения и версия Android."] },
+      { id: "erase", h: "Как стереть данные", p: [
+        "Взрослый может стереть прогресс, имена и настройки, которые игра хранит на этом устройстве: на экране «Для взрослых» (он открывается из настроек) нажмите «Стереть всё» («Стереть все данные на этом устройстве»). Удаление приложения или очистка данных браузера тоже это делает.",
+        "Копия, которую Android сделал в Google-аккаунте семьи, управляется в настройках этого аккаунта. На нашем сервере ничего о ребёнке не остаётся после закрытия комнаты, так что нам больше нечего просить удалить."] },
+      { id: "children", h: "Дети", p: [
+        "Игра сделана для детей и для того, чтобы вся семья играла вместе. Взрослые решают, что хранится на устройстве. Мы сознательно не собираем личную информацию о детях, и игра её не запрашивает."] },
+      { id: "changes", h: "Изменения этой политики", p: [
+        `Когда игра начнёт хранить или отправлять что-то другое, мы изменим этот текст в том же обновлении. Этот текст последний раз менялся ${date}.`] },
+      { id: "contact", h: "Контакты", p: [
+        `Издатель: ${who}. По вопросам и просьбам о конфиденциальности пишите на ${contact}.`] }
+    ],
     importConfirm: "Заменить прогресс на этом устройстве прогрессом из кода?", codeTooNew: "Этот код из более новой версии игры", codeBad: "Этот код не подходит. Проверьте его и попробуйте ещё раз",
     resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", errorLog: "Ошибки", copy: "Копировать", version: "Версия",
     // SPEC-049: the card after a quit first-launch tutorial
@@ -566,6 +711,11 @@ export const I18N = {
 export const LANG_NAMES = Object.freeze({ en: "English", es: "Español", pt: "Português", ru: "Русский" });
 export const LANGS = ["en", "es", "pt", "ru"];   // SPEC-028: + português (Brasil); порядок — как переключает значок 🌐
 export const HTML_LANG = { pt: "pt-BR" };        // <html lang>: португальский — бразильский
+// SPEC-086: the privacy policy of a language, written with the publisher and the contact of deploy.js: { title, sections: [{ id, h, p: [paragraphs] }], web: the page's address }. The one place the page (scripts/privacy.js) and the grown-ups card (ui/grownups.js) read it from
+export function privacyDoc(l) {
+  const { PUBLISHER, CONTACT, DATE, URL: web } = DEPLOY.PRIVACY, t = I18N[l];
+  return { title: t.privacyTitle, sections: t.privacyText({ publisher: PUBLISHER, contact: CONTACT, date: DATE }), web };
+}
 // SPEC-028: язык при запуске — сохранённый (bebebe-lang: старые en/es/ru, новый pt); если его нет и это самый первый запуск
 // (нет и bebebe-progress) — первый язык браузера из наших (pt-BR, pt-PT → pt; es-AR → es; ru-RU → ru), иначе английский.
 // У игрока с прогрессом, но без сохранённого языка, — английский, как раньше. Чистая функция (тест: __bb.detectLang); не бросает.

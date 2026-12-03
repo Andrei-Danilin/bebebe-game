@@ -7,7 +7,7 @@ import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
 import { canvas, PHONE, rotateWall, setAfterFit, UH, UW } from "./screen.js";
-import { cardCancel, cardOpen, moveCardFocus, pressCard } from "./errors.js";
+import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./errors.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
 import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
@@ -169,7 +169,7 @@ function padLost(pi) {
 function onPadButton(b, pad = 0) {
   if (nameInput || artHolding()) return;   // SPEC-048 AC 3: nothing while a screen change waits for its pictures
   if (cardOpen()) {                         // SPEC-025: a card over the game — D-pad ←/→ pick its button, A / Start press it, nothing else
-    if (b === 14 || b === 15) moveCardFocus(b === 14 ? -1 : 1);
+    if (cardStep(b)) { /* a D-pad direction: the highlight moves, a long text scrolls */ }
     else if (b === 0 || b === 9) pressCard();
     else if (b === 1) cardCancel();       // SPEC-033: B on the Leave dialog = No; SPEC-050: one cancel for every card (its [data-back] button)
     return;
@@ -285,7 +285,7 @@ export function initInput() {
     if (nameInput) return;                     // печатают имя: игровые клавиши (WASD, M, L, Esc…) не трогаем
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card
       if (e.code === "Escape" && !e.repeat && cardCancel()) { keys.add(e.code); return; }   // SPEC-033: Escape on the Leave dialog = No (holding it must not close what it just opened); SPEC-050: any card with a [data-back] button
-      if (e.code === "ArrowLeft" || e.code === "ArrowRight") { e.preventDefault(); moveCardFocus(e.code === "ArrowLeft" ? -1 : 1); }
+      if (cardStep(e.code)) e.preventDefault();
       else if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") { e.preventDefault(); if (!keys.has(e.code)) pressCard(); }   // the highlighted (or Tab-focused) button
       keys.add(e.code);
       return;

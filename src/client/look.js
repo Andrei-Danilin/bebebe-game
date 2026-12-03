@@ -474,6 +474,7 @@ export const LOOK = {
   // (верх головы с шапкой по CFG.KID_LOOK). SPEC-048 AC 8: below — имя Большого под его ногами (× кегль), box — высота его рамки (× кегль), beside — зазор,
   // когда имя мешает и сверху и снизу и встаёт сбоку от кружков команды (px)
   NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4, maxW: 135, minDesk: 11, lineK: 1.15 },   // SPEC-063 AC 8a: maxW — the widest a name over a head is (UI px; a phone: CSS px); a longer one goes on two lines (the first word above the rest), minDesk — the smallest it shrinks to on a computer
+  CARD_SCROLL: 28,           // SPEC-086: px — a step of ↑/↓ and the D-pad on a card with a long text (the Privacy card: input.js, errors.js scrollCard); about a line
   BANNER_SAVE_NOTE: 6,       // SPEC-025 phase 2: сек — заметка о сохранении (восстановили / новая игра / не сохраняет) внизу меню
   PERF_LOOK: { frames: 300, overlayMs: 500 },   // SPEC-025 AC 15b: __bb.perf() — кадров в окне; ?perf=1 — обновление панели (мс)
   // SPEC-047 (sound and music; the numbers are Claude's, the kids tune the volumes after listening): the audio engine and the audio

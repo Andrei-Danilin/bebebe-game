@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-FazB/z3+wYXKN5OIytjBJtjDH3PXm7Z2tYJwxmRQs7E='; style-src 'self' 'sha256-bLfPNEd1THlXfZHAkQHwgN+wa45X24oIishVaFBWQfc='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-gfvvd+HrLPcG5DuB+TFIAE0q78vC8000hRWEyY/Dwb8='; style-src 'self' 'sha256-EQpYYP04NfjJOEbPynMq5R4G0bapLx3mlOqrqEAVTbY='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="d91bb06b10">
+<meta name="src-hash" content="0e6cf10345">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -47,6 +47,9 @@
     text-shadow: 2px 0 #2e2116, -2px 0 #2e2116, 0 2px #2e2116, 0 -2px #2e2116, 1.5px 1.5px #2e2116, -1.5px -1.5px #2e2116, 1.5px -1.5px #2e2116, -1.5px 1.5px #2e2116; }
   .bb-card.page button[data-back] { border-image-source: url(assets/btn_grey.webp); }
   body.phone .bb-card.page button { min-width: 64px; min-height: 44px; border-width: 12px; border-image-width: 12px; font-size: 16px; }
+  .bb-card.legal > div { overflow: hidden; box-sizing: border-box; width: min(90%, 720px); gap: 6px; }   /* SPEC-086: the Privacy card: the title and the button stay, the policy scrolls between them */
+  .bb-card .legal-text { display: flex; flex-direction: column; gap: .3em; align-self: stretch; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 8px; text-align: left; font: 600 16px/1.4 system-ui, sans-serif; color: #2b2b2b; }
+  .bb-card .legal-text .h { margin-top: .6em; font-weight: 800; color: #2f3f8f; }
   .bb-card .title { font-size: 26px; } .bb-card .small { font-size: 15px; font-weight: 600; } .bb-card .note { color: #b45309; }
   .bb-card.tight button:disabled { opacity: .5; cursor: default; }   /* SPEC-045: the Full game section: the store buttons until the app */
   .bb-card .worlds { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .bb-card .worlds img { height: 56px; width: auto; } .bb-card .worlds span { font-size: 40px; }   /* SPEC-045: the Full game card's world pictures */
@@ -126,14 +129,14 @@
   "./src/client/debug.js": "./src/client/debug.js?v=dbc55ea3e0",
   "./src/client/devices.js": "./src/client/devices.js?v=bd7db9213b",
   "./src/client/entitlement.js": "./src/client/entitlement.js?v=882beb7023",
-  "./src/client/errors.js": "./src/client/errors.js?v=01febbf41e",
+  "./src/client/errors.js": "./src/client/errors.js?v=c9e070e509",
   "./src/client/finds.js": "./src/client/finds.js?v=869de8d23b",
   "./src/client/flow.js": "./src/client/flow.js?v=7832de43ab",
   "./src/client/fx.js": "./src/client/fx.js?v=97a0693d1c",
-  "./src/client/input.js": "./src/client/input.js?v=62a7c2ba1f",
+  "./src/client/input.js": "./src/client/input.js?v=7776bc581f",
   "./src/client/inset.js": "./src/client/inset.js?v=78b114314a",
   "./src/client/lifecycle.js": "./src/client/lifecycle.js?v=d2038789c8",
-  "./src/client/look.js": "./src/client/look.js?v=3f80f5239e",
+  "./src/client/look.js": "./src/client/look.js?v=ce00a3afc3",
   "./src/client/main.js": "./src/client/main.js?v=4d47344abe",
   "./src/client/move.js": "./src/client/move.js?v=9883f97726",
   "./src/client/names.js": "./src/client/names.js?v=600f088d5b",
@@ -199,8 +202,8 @@
   "./src/client/ui/character/wardrobe.js": "./src/client/ui/character/wardrobe.js?v=07738e3415",
   "./src/client/ui/draw.js": "./src/client/ui/draw.js?v=72cdb68806",
   "./src/client/ui/extra-picture.js": "./src/client/ui/extra-picture.js?v=b1b95b9291",
-  "./src/client/ui/grownups-screen.js": "./src/client/ui/grownups-screen.js?v=c555baf79d",
-  "./src/client/ui/grownups.js": "./src/client/ui/grownups.js?v=388b168737",
+  "./src/client/ui/grownups-screen.js": "./src/client/ui/grownups-screen.js?v=40aa833597",
+  "./src/client/ui/grownups.js": "./src/client/ui/grownups.js?v=ff35c9b462",
   "./src/client/ui/home.js": "./src/client/ui/home.js?v=c4cf0ffd5e",
   "./src/client/ui/hud.js": "./src/client/ui/hud.js?v=0f1b1e8e95",
   "./src/client/ui/lang.js": "./src/client/ui/lang.js?v=0499833a8e",
@@ -234,10 +237,10 @@
   "./src/core/autopilot.js": "./src/core/autopilot.js?v=8b0b0d900b",
   "./src/core/big.js": "./src/core/big.js?v=7397a6ce8f",
   "./src/core/bots.js": "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js": "./src/core/build.js?v=b8e3bfd7dd",
+  "./src/core/build.js": "./src/core/build.js?v=3a8fe65f8d",
   "./src/core/compat.js": "./src/core/compat.js?v=5b526a0ce0",
   "./src/core/config.js": "./src/core/config.js?v=6b80cc6af5",
-  "./src/core/deploy.js": "./src/core/deploy.js?v=a60b5a75ff",
+  "./src/core/deploy.js": "./src/core/deploy.js?v=5a6e9aad9d",
   "./src/core/difficulty.js": "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js": "./src/core/economy.js?v=bb1ce3aa67",
   "./src/core/events.js": "./src/core/events.js?v=53a9302cd7",
@@ -280,7 +283,7 @@
   "./src/core/wardrobe.js": "./src/core/wardrobe.js?v=dd97682e07",
   "./src/core/world.js": "./src/core/world.js?v=7ffe232fac",
   "./src/core/worlditems.js": "./src/core/worlditems.js?v=01167a7381",
-  "./src/i18n.js": "./src/i18n.js?v=5e4beb7b9e",
+  "./src/i18n.js": "./src/i18n.js?v=d358555e4f",
   "./src/story.js": "./src/story.js?v=12dba020cc"
 } }
 </script>
