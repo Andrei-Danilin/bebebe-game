@@ -117,7 +117,8 @@ test.describe("against the real Worker", () => {
       await page.evaluate(c => window.__bb.joinOnline(c), code);
       await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.slot === 1, null, { timeout: 60000 });
       const seen = await until(old.c, "roomState", m => m.slots[1] && m.slots[1].look && m.slots[1].look.extra === "scarf");
-      expect(seen.slots[1].look, "the new client's accessories as the Room tells everybody").toMatchObject({ extra: "scarf", dadExtra: "lei" });
+      expect(seen.slots[1].look, "the new client's accessory as the Room tells everybody (his Dad's is for the owner's slot only: he is a guest)").toMatchObject({ extra: "scarf" });
+      expect(seen.slots[1].look.dadExtra).toBeUndefined();
       expect(seen.slots[0].look, "the old client's look: none").toEqual({ hair: 1, hat: 2, jacket: 3, pants: 4 });
       old.c.send({ type: "start" });
       await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });

@@ -23,3 +23,16 @@ test("the roomState carries each kid's accessory and the host's Dad's; an unknow
   assert.deepEqual(state.slots[1].look, LOOK, "the other list's id and an unknown id are none: no field");
   assert.deepEqual(state.slots[2].look, LOOK, "an old client's look as it was");
 });
+
+test("Dad's accessory is told of the owner's slot only; when the crown passes, the new owner's shows", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
+  a.c.send({ type: "setLook", look: { ...LOOK, dadExtra: "partyhat" } });
+  b.c.send({ type: "setLook", look: { ...LOOK, extra: "scarf", dadExtra: "lei" } });
+  const state = await until(b.c, "roomState", m => m.slots[0].look?.dadExtra === "partyhat" && m.slots[1].look?.extra === "scarf");
+  assert.equal(state.owner, 0);
+  assert.deepEqual(state.slots[1].look, { ...LOOK, extra: "scarf" }, "a guest's dadExtra is not told; his own accessory is");
+  a.c.send({ type: "leave" });
+  const next = await until(b.c, "roomState", m => m.owner === 1 && m.slots[1].look?.dadExtra === "lei");
+  assert.deepEqual(next.slots[1].look, { ...LOOK, extra: "scarf", dadExtra: "lei" }, "the crown passed: the new owner's Dad's accessory is told, kept in the Room all along");
+});
