@@ -658,7 +658,7 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-061) Multi-file delta updates: Capgo 8.47+ `download({ manifest })` with content-addressed files under `/app/files/`, so a release downloads only what changed (today the whole zip, about 18 MB, every release).
 - ~~(SPEC-061, Andrei's call) Background downloads on Wi-Fi only: today a bundle downloads on any network; Update now stays immediate.~~ — done in SPEC-082
 - (SPEC-082 review, LOW) A background download that started on Wi-Fi is not cancelled when the phone drops to mobile data (up to ~18 MB); cancel it if it ever matters.
-- (SPEC-061) A Playwright boot of the unzipped bundle under the app's CSP at `https://localhost` (the emulator smoke is the only check of that today).
+- ~~(SPEC-061) A Playwright boot of the unzipped bundle under the app's CSP at `https://localhost` (the emulator smoke is the only check of that today).~~ — done in SPEC-085.
 - (SPEC-061) Remove `survivingKill` / `appGone` from `scripts/app-smoke.js` once runs on the default emulator image show no kills of the app.
 - (SPEC-061, LOW, simplicity) The old recursive directory walks in `scripts/lint.js`, `scripts/precache.js` and `scripts/compat-probe.js` become `fs.readdirSync(dir, { recursive: true })` (`app-bundle.js` and `native-version.js` use it).
 - (SPEC-061, LOW, simplicity) One shared CLI argument reader for the scripts (`opt(name)` / `flag(name)` are written again in `app-bundle.js` and several others).
@@ -683,3 +683,5 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-083, wording question for Andrei) With four or more secrets found but fewer than four from playable worlds, the Book of a free device shows "Find 4 secrets" next to a counter of 7 or more: the counter counts all found secrets, the reward counts only those of free worlds and of no world. Should the Book's counter show the same number as the rewards?
 - (SPEC-083, LOW) The layout audit never shows the Book's unfound-secret hint cards on a phone with `fits: true`: in es at 640×360 and 667×375 "Quedate como estatua…" and "Quedate en el agua…" misfit their cards. Add a Book audit line with those secrets unfound and shorten the texts.
 - (SPEC-083 check, LOW) `bookSlots` (`ui/character/album.js`): compare `width(words) > r.w + 0.5` (the `noteRows` tolerance) so a float error does not switch Try-it-on to the small picture; keep the slot's base width once instead of summing it twice.
+- (SPEC-085 review, LOW, tests) `openGame` and `openGameHttp` in `tests/helpers.js` are near-copies; `openGameHttp` could be `openGame` with a base option.
+- (SPEC-085 review, LOW, tests) One `directive(policy, name)` parser exported from `scripts/csp.js` for `tests/csp.spec.js` and `tests/app-bundle-boot.spec.js`.

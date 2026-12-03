@@ -8,11 +8,11 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { parseManifest, verifyManifest } from "../../src/client/app-manifest.js";
 import { CFG } from "../../src/core/config.js";
-import { readZip } from "./zip-reader.mjs";
 
 const require = createRequire(import.meta.url);
 const smoke = require("../../scripts/app-update-smoke.js");
 const base = require("../../scripts/app-smoke.js");
+const { readZip } = require("../../scripts/zip-read.js");
 const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 
 const ANDREI_KEY = /PUBLIC_KEY: "([^"]+)"/.exec(fs.readFileSync(new URL("../../src/core/deploy.js", import.meta.url), "utf8"))[1];   // the committed public key, read from the one place that holds it

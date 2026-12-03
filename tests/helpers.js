@@ -54,6 +54,14 @@ function noTutorial() { window.__bbNoTutorial = true; }
 function noTips() { window.__bbNoTips = true; }
 // SPEC-040 AC 7: every test draws with the high tier (today's picture) unless it asks for another: on CI (SwiftShader) the start probe would pick low
 function pinQuality(q) { window.__bbQuality = q; }
+// what a game page skips so a test starts on the home screen: the start comic (`intro`), the first-launch tutorial, the "New here!" cards (`tips`) — each skipped unless the test is about it — and the picture tier pinned
+// to `quality` (null: no pin, the saved choice or the start probe decides). openGame, openGameHttp and the app bundle's boot test all start a page this way.
+async function firstRunSkips(page, { intro = false, tutorial = false, tips = false, quality = "high" } = {}) {
+  if (!intro) await page.addInitScript(noIntro);
+  if (!tutorial) await page.addInitScript(noTutorial);
+  if (!tips) await page.addInitScript(noTips);
+  if (quality) await page.addInitScript(pinQuality, quality);
+}
 
 // SPEC-011 AC 8d: every test game is seeded before it starts. The seed is a stable hash (FNV-1a) of the test's file name and
 // title path, so a test plays the same game on every run and machine; openGame / openGameHttp / resetGame / reloadGame seed
@@ -92,10 +100,7 @@ async function openGame(page, { lang = "en", clearStorage = true, query = "", si
   await page.addInitScript(strictRng);
   await installCiFont(page);   // SPEC-033 AC 14: PW_FONT=ci — the CI runner's font
   if (testSeed() != null) await page.addInitScript(bootSeed, testSeed());
-  if (!intro) await page.addInitScript(noIntro);
-  if (!tutorial) await page.addInitScript(noTutorial);
-  if (!tips) await page.addInitScript(noTips);
-  if (quality) await page.addInitScript(pinQuality, quality);   // quality: null — no pin: the saved choice or the start probe decides
+  await firstRunSkips(page, { intro, tutorial, tips, quality });
   if (clearStorage) {
     await page.addInitScript(clearOnce, lang);
   }
@@ -113,6 +118,19 @@ function bridge() { window.Capacitor = window.Capacitor || { isNativePlatform: (
 async function fakeBridge(page, ...plugins) {
   await page.addInitScript(bridge);
   for (const p of plugins) await page.addInitScript(...[].concat(p));
+}
+
+// A Preferences plugin like Capacitor's ({ key, value } calls; a write reaches the store inside the call, the answer comes after a delay, as the bridge's do). Its store is kept in sessionStorage so it outlives
+// a reload, as the app's SharedPreferences outlive the page; `dead`: it never answers.
+function fakePreferences({ dead }) {
+  const store = () => JSON.parse(sessionStorage.getItem("prefs") || "{}"), put = o => sessionStorage.setItem("prefs", JSON.stringify(o));
+  const later = v => (dead ? new Promise(() => {}) : new Promise(r => setTimeout(() => r(v), window.__prefsDelay ?? 20)));   // a test slows the answers down: the page is gone before any
+  window.Capacitor.Plugins.Preferences = {
+    get: ({ key }) => later({ value: key in store() ? store()[key] : null }),
+    set: ({ key, value }) => { const o = store(); o[key] = value; put(o); return later(); },
+    remove: ({ key }) => { const o = store(); delete o[key]; put(o); return later(); },
+    keys: () => later({ keys: Object.keys(store()) })
+  };
 }
 
 // SPEC-008: the game in sim mode — the balance tests and scripts/balance.js open it the same way (SPEC-023: = sim: true)
@@ -134,10 +152,7 @@ async function openGameHttp(page, { lang = "en", query = "", clearStorage = true
   await page.addInitScript(strictRng);
   await installCiFont(page);   // SPEC-033 AC 14
   if (testSeed() != null) await page.addInitScript(bootSeed, testSeed());
-  if (!intro) await page.addInitScript(noIntro);
-  if (!tutorial) await page.addInitScript(noTutorial);
-  if (!tips) await page.addInitScript(noTips);
-  if (quality) await page.addInitScript(pinQuality, quality);   // quality: null — no pin: the saved choice or the start probe decides
+  await firstRunSkips(page, { intro, tutorial, tips, quality });
   if (clearStorage) {
     await page.addInitScript(clearOnce, lang);
   }
@@ -381,4 +396,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

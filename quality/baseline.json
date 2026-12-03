@@ -314,8 +314,7 @@
         "test(\"stars spawn only in fair places\") > page.evaluate": 25
       },
       "tests/helpers.js": {
-        "openGame": 18,
-        "openGameHttp": 15
+        "openGame": 14
       },
       "tests/i18n.spec.js": {
         "test(\"es, pt and ru have every key that en has, with the same type and function shape\") > page.evaluate > walk": 18,
@@ -1842,7 +1841,7 @@
     "online/src": 0,
     "scripts": 0.16,
     "src": 0.65,
-    "tests": 4.2
+    "tests": 4.16
   },
   "version": 1
 }
