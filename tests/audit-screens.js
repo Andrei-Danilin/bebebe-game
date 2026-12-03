@@ -79,6 +79,10 @@ function screensOf(b) {
     ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras: a world the Full game opens)", wardrobeExtras(false, 2, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],
+    // SPEC-083: owned, but the Full game opens it (🎁); the Field's page full on a free device (🎁 in place of "Try it on"); all twelve secrets on a free device (🎁 for the 8 and the 12)
+    ["shop wardrobe (extras: owned, the Full game opens)", wardrobeExtras(true, 3, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],
+    ["album (the Field full, the Full game opens)", albumOf(["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift" }],
+    ["book (twelve secrets, free device)", bookOf(b.CFG.SECRETS.list.map(s => s.id), () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift:1", fits: true }],
     ["shop wardrobe (extras: a locked accessory and a Buy note)", wardrobeBuy(false), { mode: "shop", id: "buy-look:p1" }],
     ["shop wardrobe (extras: a locked accessory and the Buy button armed)", wardrobeBuy(true), { mode: "shop", id: "buy-look:p1" }],
     // SPEC-076: the album — a page empty, half full, full, a world the Full game opens (🎁), a sticker shown big (found and missing)
