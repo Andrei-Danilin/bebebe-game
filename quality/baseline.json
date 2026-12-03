@@ -40,7 +40,6 @@
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 31,
-        "initInput > canvas.addEventListener(\"pointerup\")": 17,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 88,
         "onPadButton": 102,
@@ -533,7 +532,7 @@
         "installDebug": 160
       },
       "src/client/input.js": {
-        "initInput": 83,
+        "initInput": 80,
         "onPadButton": 67
       },
       "src/client/three/characters.js": {
@@ -1008,7 +1007,7 @@
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 34,
-        "initInput > canvas.addEventListener(\"pointerup\")": 19,
+        "initInput > canvas.addEventListener(\"pointerup\")": 16,
         "initInput > window.addEventListener(\"keydown\")": 19,
         "onKey": 106,
         "onPadButton": 142,
@@ -1841,7 +1840,7 @@
     "online/src": 0,
     "scripts": 0.16,
     "src": 0.65,
-    "tests": 4.16
+    "tests": 4.14
   },
   "version": 1
 }

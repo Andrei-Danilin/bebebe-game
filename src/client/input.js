@@ -278,6 +278,13 @@ export function fillInputs() {
   }
 }
 
+// a button that waits for its release (`onUp`): pressed by the same gesture, over the same button; a press with no key presses nothing (SPEC-087)
+function pressOnRelease(e, stale) {
+  const pu = pendingUp; pendingUp = null;
+  if (!pu || !pu.id || pu.pointerId !== e.pointerId || stale) return;
+  const hit = hitButton(toGame(e));
+  if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
+}
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
   setAfterFit(afterFit);                       // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
@@ -357,10 +364,7 @@ export function initInput() {
       if (h && sw.hit && buttonKey(h) === sw.hit) press(h);
       return;
     }
-    const pu = pendingUp; pendingUp = null;
-    if (!pu || pu.pointerId !== e.pointerId || stale) return;
-    const hit = hitButton(toGame(e));
-    if (hit && pu.id && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
+    pressOnRelease(e, stale);
   });
   canvas.addEventListener("pointercancel", e => { endStick(e); ui.mapSwipe = null; });
   canvas.addEventListener("lostpointercapture", endStick);   // SPEC-038 AC 1: a pointer the browser no longer follows leaves the stack
