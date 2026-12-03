@@ -285,6 +285,19 @@ export const LOOK = {
     cloudBoss: 1.7, hearts: 0.95, heartsY: 0.1, puff: 1.6, bob: 0.08,
     wave: 2.5, waveAmp: 0.35, waveSpeed: 9 },   // подобрел и идёт домой: рука вверх (рад), машет ± waveAmp с частотой waveSpeed
   KID_LOOK: { head: 1.25, headY: 1.04, eye: 0.11, cheek: "#ff8aa5", cheekR: 0.16, smile: 0.15, smileW: 0.035, tagTop: 0.42, bubblePad: 0.1 },
+  // SPEC-078: where the accessories sit (model units, head-local). KID_EXTRA_LOOK.cupcake: the mini cupcake leans out at `angle` rad from the top of the head, its base `bare` from the head's centre with no hat and `dome` with a hat that has a dome (so it sits beside the hat, not inside it).
+  // DAD_EXTRA_LOOK: per look of the Big One (BIG_SKINS ids; `base` under all of them, a look overrides keys): top — y of the top of the head (where a hat stands), band — the head's half-width `rx` and half-depth `rz` at height `y` (sweatband), ears — half-width at the ears (earmuffs, and their band's reach),
+  // hat — scale of the hats (the bear's ears leave less room), lei — the flower necklace on the torso (y, how far the front dips, flowers)
+  // SPEC-078: the picture of every accessory on a kid and on each of Dad's looks (renderExtrasSheet): the turn of the model (rad), the camera of a kid and of Dad (height, distance, the height it looks at), the label column, colours, label size
+  EXTRAS_SHEET_LOOK: { turn: 0.35, kid: { y: 1.0, z: 2.45, look: 0.98 }, dad: { y: 2.3, z: 4.4, look: 2.15 }, labelW: 80, bg: "#bfe8a0", ink: "#1f2937", font: 14 },
+  // SPEC-078: the code-drawn picture of an accessory until its sprite is in (and a locked one's silhouette): a disc per slot with the first letter, the grey of a locked one, the line and letter sizes (× the picture)
+  EXTRA_LOOK: { extra: "#f9a8d4", dadExtra: "#93c5fd", shadow: "#9ca3af", outline: "#1f2937", ink: "#1f2937", outlineW: 0.05, letter: 0.5, letterDrop: 0.03 },
+  KID_EXTRA_LOOK: { cupcake: { angle: 0.7, bare: 0.28, dome: { beanie: 0.315, viking: 0.315, pirate: 0.3, cap: 0.31 } } },
+  DAD_EXTRA_LOOK: { base: { top: 0.5, band: { y: 0.36, rx: 0.385, rz: 0.385 }, ears: 0.5, hat: 1, lei: { y: 0.52, dip: 0.15, n: 12 } },
+    classic: {}, ogre: {}, dad: {},
+    robot: { top: 0.42, band: { y: 0.32, rx: 0.47, rz: 0.43 }, ears: 0.46 },
+    captain: { top: 0.8, band: { y: 0.33, rx: 0.4, rz: 0.4 } },
+    bear: { hat: 0.8 } },
   // SPEC-021: домики (art/15_houses). У домика маленьких крыша, пока не погасла, светится зелёным (glow, сила glowK) — как пол
   // безопасного дома: его всегда видно. Крыша: высота конька, свес, боковые скаты темнее (доля цвета), сугробиков на крыше (Зима);
   // прозрачность «кто-то внутри», ниже какой не рисуется совсем, за сколько сек гаснет / проявляется,
@@ -357,7 +370,8 @@ export const LOOK = {
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82 },
-    wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
+    // SPEC-078: the computer's five rows — the 3D window is deskPanelH tall (UI px), the rows start at rowTop, a row is rowPitch tall, the plate that says what earns a locked accessory is plateH tall (instead of the name label); on a phone the Big One's 3D window is bigK of the square
+    wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46, deskPanelH: 110, plateH: 44, rowTop: 310, rowPitch: 46, bigK: 0.8 },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
     // высоты: имя, строка итога (звёзды, миры), строка мира, заголовок, клетка вещи / улучшения; кегли: текст, заголовок; самый мелкий

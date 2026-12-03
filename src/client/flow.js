@@ -13,7 +13,6 @@ import { applyGain, computeReward, worldComplete } from "../core/progress-rules.
 import { trickOf } from "../core/tricks/index.js";
 import { canUseKit, levelResult } from "../core/rules.js";
 import { clamp, newFrameLock, newRng, seedRandom as seedStream } from "../core/util.js";
-import { BIG_SKINS } from "../core/wardrobe.js";
 import { L, lang, LANGS } from "../i18n.js";
 import { SCENE_IDS, STORY, TUTORIAL_SCENES } from "../story.js";
 import { STORY_ART } from "./art.js";
@@ -24,7 +23,7 @@ import { foundSecret, newSecretsView } from "./secrets.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
-import { botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
+import { bigSkin, botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
 import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
@@ -202,7 +201,7 @@ export function seedRandom(n) { seedStream(n, localRng); }
 export const rngDraws = () => localRng.draws;
 const KEEP = Object.freeze(["events", "eventsHead", "rewardDue", "itemSeq", "starSeq", "kissSeq", "autoOn", "autoStyle"]);
 // the looks of n players, the bots and the Big One from the wardrobe (the game only carries them)
-const looksFor = (n, practice = G.practice) => ({ players: [makeLook(skinSel.p1), makeLook(skinSel.p2)], bots: Array.from({ length: teamSize(practice) - n }, (_, bi) => makeLook(botOutfit(bi))), big: BIG_SKINS[skinSel.big] });
+const looksFor = (n, practice = G.practice) => ({ players: [makeLook(skinSel.p1), makeLook(skinSel.p2)], bots: Array.from({ length: teamSize(practice) - n }, (_, bi) => makeLook(botOutfit(bi))), big: bigSkin() });
 // SPEC-012 AC 2: the slots of a local game — n players p1…pn (look, glove, upgrades from the saves), the bots with their looks,
 // the Big One (a bot) in the wardrobe's look; the shared stock of local play (one pool for p1/p2)
 function localSlots(n) {

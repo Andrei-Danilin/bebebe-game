@@ -2,8 +2,8 @@
 // index.html in Phase C).
 
 import * as THREE from "three";
-import { BIG_SKINS } from "../../core/wardrobe.js";
-import { makeLook, skinSel } from "../outfits.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRAS } from "../../core/wardrobe.js";
+import { bigSkin, makeLook, skinSel } from "../outfits.js";
 import { CSS_H, CSS_W, PHONE, UH, UW } from "../screen.js";
 import { inWardrobe, mode, ui } from "../state.js";
 import { buildBigModel, buildLittleModel, modelOf } from "./characters.js";
@@ -16,8 +16,10 @@ import { LOOK } from "../look.js";
 // SPEC-027 (тесты): модель маленького — номер в littles или «p1» / «p2» (превью гардероба, из кэша)
 // SPEC-040 AC 10: a look is a pure function of the four picks (makeLook), so the cache key is made from the picks — nothing is stringified or
 // built per frame; the look itself is made only when its model is (a cache miss)
-const lookKey = o => `L${o.hair}|${o.hat}|${o.jacket}|${o.pants}`;
-export const outfitModel = who => (typeof who === "number" ? modelOf(G.littles[who]) : previewCache.get(lookKey(skinSel[who])));
+// SPEC-078: + the accessory (a look with none: 0 — the lobby's look has no such field before step 5)
+const lookKey = o => `L${o.hair}|${o.hat}|${o.jacket}|${o.pants}|${o.extra | 0}`;
+const bigKey = () => `B${skinSel.big}|${skinSel.dadExtra}`;
+export const outfitModel = who => (typeof who === "number" ? modelOf(G.littles[who]) : previewCache.get(who === "big" ? bigKey() : lookKey(skinSel[who])));
 // ---------- Превью нарядов (рисуется в «окошки» UI-слоя) ----------
 const previewScene = new THREE.Scene();
 
@@ -42,12 +44,12 @@ export const progressTab = () => mode === "shop" && ui.shopTab === "progress";
 export const previewsShown = () => (inWardrobe() && ui.wardrobePage === "looks") || progressTab();
 export const skinPanels = () => progressTab() ? [{ key: "p1", ...progressGeom().preview }]
   : PHONE ? phoneSkinCols().map(col => ({ key: col.key, ...col.panel }))
-  : SKIN_KEYS.map((key, i) => ({ key, x: skinCx(i) - 95, y: 136, w: 190, h: 140 }));
+  : SKIN_KEYS.map((key, i) => ({ key, x: skinCx(i) - 95, y: 136, w: 190, h: LOOK.MENU_LOOK.wardrobe.deskPanelH }));
 export function renderPreviews(t) {
   const defs = {
     p1: [lookKey(skinSel.p1), () => buildLittleModel(makeLook(skinSel.p1), false)],
     p2: [lookKey(skinSel.p2), () => buildLittleModel(makeLook(skinSel.p2), false)],
-    big: ["B" + skinSel.big, () => buildBigModel(BIG_SKINS[skinSel.big])]
+    big: [bigKey(), () => buildBigModel(bigSkin())]
   };
   const s = CSS_W / UW;
   renderer.setScissorTest(true);
@@ -77,7 +79,7 @@ export function renderPreviews(t) {
 // Null: no renderer (no WebGL, sim mode) or the render failed (a lost context) — the caller draws the flat figure.
 let heroTarget = null, heroOwner = null;   // one render target for all of them: reused while the renderer and the size are the same
 export const heroKey = look => lookKey(look);
-/** @param {{ hair: number, hat: number, jacket: number, pants: number }} look @param {number} w @param {number} h px (the picture's own size) @returns {HTMLCanvasElement | null} */
+/** @param {{ hair: number, hat: number, jacket: number, pants: number, extra?: number }} look @param {number} w @param {number} h px (the picture's own size) @returns {HTMLCanvasElement | null} */
 export function renderHeroPicture(look, w, h) {
   if (!renderer || w < 1 || h < 1) return null;
   const H = LOOK.HERO_PIC;
@@ -92,27 +94,63 @@ export function renderHeroPicture(look, w, h) {
     previewScene.background = null; pGround.visible = false;
     previewCam.position.set(0, H.camY, H.camZ); previewCam.lookAt(0, H.lookY, 0);
     previewCam.aspect = w / h; previewCam.updateProjectionMatrix();
-    if (!heroTarget || heroOwner !== renderer || heroTarget.width !== w || heroTarget.height !== h) {
-      if (heroTarget) heroTarget.dispose();
-      heroTarget = new THREE.WebGLRenderTarget(w, h, { samples: H.samples, colorSpace: THREE.SRGBColorSpace });   // an sRGB target: the card gets the colours of the screen
-      heroOwner = renderer;
-    }
-    const was = { color: renderer.getClearColor(new THREE.Color()).getHex(), alpha: renderer.getClearAlpha(), target: renderer.getRenderTarget() };
-    renderer.setRenderTarget(heroTarget); renderer.setClearColor(0x000000, 0); renderer.clear();
-    renderer.render(previewScene, previewCam);
-    const px = new Uint8Array(w * h * 4);
-    renderer.readRenderTargetPixels(heroTarget, 0, 0, w, h, px);
-    renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
+    const cv = sceneToCanvas(w, h);
     previewScene.background = bg; pGround.visible = ground; m.root.visible = false;
-    const cv = document.createElement("canvas"), cx = cv.getContext("2d"), img = cx.createImageData(w, h), row = w * 4;
-    for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);   // rows come bottom-up
-    cv.width = w; cv.height = h;
-    cx.putImageData(img, 0, 0);
     return cv;
   } catch (e) { return null; }
 }
+// the preview scene as the caller has set it (a model shown, the camera placed, background and ground off) drawn ONCE into the shared render target and read back into a new canvas of w × h
+function sceneToCanvas(w, h) {
+  const H = LOOK.HERO_PIC;
+  if (!heroTarget || heroOwner !== renderer || heroTarget.width !== w || heroTarget.height !== h) {
+    if (heroTarget) heroTarget.dispose();
+    heroTarget = new THREE.WebGLRenderTarget(w, h, { samples: H.samples, colorSpace: THREE.SRGBColorSpace });   // an sRGB target: the card gets the colours of the screen
+    heroOwner = renderer;
+  }
+  const was = { color: renderer.getClearColor(new THREE.Color()).getHex(), alpha: renderer.getClearAlpha(), target: renderer.getRenderTarget() };
+  renderer.setRenderTarget(heroTarget); renderer.setClearColor(0x000000, 0); renderer.clear();
+  renderer.render(previewScene, previewCam);
+  const px = new Uint8Array(w * h * 4);
+  renderer.readRenderTargetPixels(heroTarget, 0, 0, w, h, px);
+  renderer.setRenderTarget(was.target); renderer.setClearColor(was.color, was.alpha);
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d"), img = cx.createImageData(w, h), row = w * 4;
+  for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);   // rows come bottom-up
+  cv.width = w; cv.height = h;
+  cx.putImageData(img, 0, 0);
+  return cv;
+}
 // the render target is the one big thing a lobby holds besides the pictures: let it go when the lobby is left
 export function freeHeroTarget() { if (heroTarget) { heroTarget.dispose(); heroTarget = null; heroOwner = null; } }
+
+// ---------- SPEC-078 AC 11: the accessories' fit, one picture (`npm run shots`; __bb.extrasSheet) ----------
+// A row per look — a kid, then each of the Big One's looks (BIG_SKINS) — and a column per accessory of the list (none first), each cell a model built, drawn once and let go (the cache and its cap are not touched), the
+// accessory's name under it. Null: no renderer (sim mode, no WebGL).
+export function renderExtrasSheet(cw, ch) {
+  if (!renderer) return null;
+  const S = LOOK.EXTRAS_SHEET_LOOK, rows = [{ name: "kid", sk: null }, ...BIG_SKINS.map(sk => ({ name: sk.id, sk }))], n = EXTRAS.length;
+  const sheet = document.createElement("canvas"), cx = sheet.getContext("2d"), lw = S.labelW;
+  sheet.width = lw + n * cw; sheet.height = rows.length * ch;
+  cx.fillStyle = S.bg; cx.fillRect(0, 0, sheet.width, sheet.height);
+  cx.font = `700 ${S.font}px system-ui, sans-serif`; cx.fillStyle = S.ink; cx.textAlign = "center";
+  const bg = previewScene.background, ground = pGround.visible;
+  previewScene.background = null; pGround.visible = false;
+  previewCache.forEach(pm => { pm.root.visible = false; });
+  try {
+    rows.forEach((row, r) => {
+      cx.textAlign = "left"; cx.fillText(row.name, 8, r * ch + ch / 2);   // (the cell labels sit at the top: Dad's body fills the bottom)
+      for (let i = 0; i < n; i++) {
+        const item = (row.sk ? DAD_EXTRAS : EXTRAS)[i], cam = row.sk ? S.dad : S.kid;
+        const m = row.sk ? buildBigModel({ ...row.sk, extra: item.id }) : buildLittleModel(makeLook({ hair: 0, hat: 0, jacket: 0, pants: 0, extra: i }), false);
+        previewScene.add(m.root); m.root.rotation.y = S.turn;
+        previewCam.position.set(0, cam.y, cam.z); previewCam.lookAt(0, cam.look, 0); previewCam.aspect = cw / ch; previewCam.updateProjectionMatrix();
+        cx.drawImage(sceneToCanvas(cw, ch), lw + i * cw, r * ch);
+        previewScene.remove(m.root); disposeTree(m.root);
+        cx.textAlign = "center"; cx.fillText(item.name.en, lw + (i + 0.5) * cw, r * ch + S.font + 4);
+      }
+    });
+  } finally { previewScene.background = bg; pGround.visible = ground; }
+  return sheet;
+}
 
 // ---------- SPEC-040 AC 3: the previews without the world ----------
 // The Character pages cover the 3D, so the world is not drawn there; but the previews are drawn into the same canvas, and a canvas

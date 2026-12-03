@@ -3,7 +3,9 @@
 
 import * as THREE from "three";
 import { CELL, COLS, ROWS, W } from "../../core/config.js";
-import { charGroup, modelOf } from "./characters.js";
+import { BIG_SKINS, EXTRAS } from "../../core/wardrobe.js";
+import { makeLook } from "../outfits.js";
+import { buildBigModel, buildLittleModel, charGroup, modelOf } from "./characters.js";
 import { fadeState } from "./batch.js";
 import { HOUSE_BUILDS, houseInfo, houseRoofs } from "./houses.js";
 import { fadeBushes, fadeTrees } from "./map3d.js";
@@ -134,4 +136,21 @@ export function disposeCheck() {
 export function look3D(only) {
   if (only) return LOOK_PARTS[only] ? LOOK_PARTS[only]() : null;
   return Object.assign({}, ...Object.values(LOOK_PARTS).map(f => f()));
+}
+
+// SPEC-078 (tests): a fresh model with the accessory `id` — a kid (`opt.hat`: the hat's index) or Dad (`opt.skin`: his look's id) — measured and let go: { id (the group's tag), meshes (the parts, outline hulls not counted),
+// min / max (the accessory's box in the head's own units: x right, y up, z forward) }; null when the model has none
+export function extraProbe(kind, id, opt = {}) {
+  const dad = kind === "dad";
+  const m = dad ? buildBigModel({ ...BIG_SKINS.find(s => s.id === opt.skin), extra: id })
+    : buildLittleModel(makeLook({ hair: 0, hat: opt.hat ?? 0, jacket: 0, pants: 0, extra: EXTRAS.findIndex(q => q.id === id) }), false);
+  try {
+    if (!m.extra) return null;
+    m.root.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m.extra), at = new THREE.Vector3().setFromMatrixPosition(m.head.matrixWorld), k = m.head.scale.x;
+    const rel = v => [v.x - at.x, v.y - at.y, v.z - at.z].map(n => +(n / k).toFixed(3));
+    let meshes = 0;
+    m.extra.traverse(o => { if (o.isMesh && !o.userData.hull) meshes++; });
+    return { id: m.extra.userData.extra, meshes, min: rel(box.min), max: rel(box.max) };
+  } finally { disposeTree(m.root); }
 }

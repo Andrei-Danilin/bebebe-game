@@ -3,7 +3,7 @@
 
 import { progress, spendCoins } from "../core/economy.js";
 import { clamp, vrand } from "../core/util.js";
-import { BIG_SKINS, DAD_EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, isFree } from "../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, isFree } from "../core/wardrobe.js";
 import { saveProgress, writeOutfits } from "./progress.js";
 import { playSound } from "./sound.js";
 import { screenChanged } from "./state.js";
@@ -14,8 +14,11 @@ export const P_COLORS = ["#3b82f6", "#22c55e"];        // цвет меток и
 export function makeLook(o) {
   const h = HAIRS[o.hair], hat = HATS[o.hat], j = JACKETS[o.jacket], pn = PANTS[o.pants];
   return { skin: h.skin, hair: h.hair, style: h.style, acc: hat.id, shirt: j.color, pattern: j.pattern, trim: j.trim, pants: pn.color, shorts: pn.shorts,
-    bands: j.bands || null, long: !!j.long, overalls: !!pn.overalls, pantStripes: pn.stripes || null };   // SPEC-027: радуга, полы плаща, комбинезон, полоски
+    bands: j.bands || null, long: !!j.long, overalls: !!pn.overalls, pantStripes: pn.stripes || null,   // SPEC-027: радуга, полы плаща, комбинезон, полоски
+    extra: EXTRAS[o.extra ?? 0].id };   // SPEC-078: the accessory (a bot's and an online friend's before step 5: none)
 }
+/** the Big One as the wardrobe shows him: his look (BIG_SKINS) and Dad's accessory (SPEC-078) */
+export const bigSkin = () => ({ ...BIG_SKINS[skinSel.big], extra: DAD_EXTRAS[skinSel.dadExtra].id });
 // SPEC-022: образы боссов (Андрей: свой образ у каждого; вид придумал Claude по art/4_papas_bosses, 4_papas_bosses_new,
 // 5_papas_main_boss). Строятся на папе (образ "dad", точки m.anchors и свои материалы m.mats): цвета футболки, штанов, обуви
 // (legs: "skin" — голые ноги, шорты отдельной деталью) и список деталей (BOSS_PARTS); крупнее на LOOK.BOSS_SCALE (bossScale).
@@ -63,7 +66,8 @@ export let skinKeep = cloneSkins(skinSel);
 const saveSkins = () => writeOutfits();
 // гардероб (SPEC-009): купленное — в progress.owned по id; ключ списка для слота; бесплатное (price 0, причёски) — всегда своё
 const OWN_KEY = { hat: "hats", jacket: "jackets", pants: "pants", big: "big", extra: "extra", dadExtra: "dadExtra" };
-const LISTS = { ...SLOTS, big: BIG_SKINS, dadExtra: DAD_EXTRAS };
+/** the items of every slot of the wardrobe (the kids' four and the accessory, the Big One's look and his accessory) */
+export const LISTS = { ...SLOTS, big: BIG_SKINS, dadExtra: DAD_EXTRAS };
 const itemOf = (slot, idx) => LISTS[slot][idx];
 export const LOOK_SLOTS = ["hat", "jacket", "pants"];   // платные слоты маленьких (причёски бесплатные)
 export const ownsItem = (slot, idx) => {
@@ -88,13 +92,20 @@ export function cycleOutfit(pk, slot, d) {
   if (ownsItem(slot, skinSel[pk][slot])) skinKeep[pk][slot] = skinSel[pk][slot];   // своё — сразу запоминается; чужое — только примерка
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
-// случайный вид — только из своего
+// случайный вид — только из своего (SPEC-078: и аксессуар — из заработанных и «ничего»; у папы кубик меняет только аксессуар, образ он выбирает сам)
 export function randomOutfit(pk) {
-  for (const k of Object.keys(SLOTS)) {
-    const mine = SLOTS[k].map((_, i) => i).filter(i => ownsItem(k, i));
-    skinSel[pk][k] = skinKeep[pk][k] = mine[Math.floor(vrand() * mine.length)];
+  const big = pk === "big", sel = big ? skinSel : skinSel[pk], keep = big ? skinKeep : skinKeep[pk];
+  for (const k of big ? ["dadExtra"] : Object.keys(SLOTS)) {
+    const mine = LISTS[k].map((_, i) => i).filter(i => ownsItem(k, i));
+    sel[k] = keep[k] = mine[Math.floor(vrand() * mine.length)];
   }
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
+}
+// SPEC-078: Dad's accessory, the same listing and try-on (an accessory is never bought: a locked one is only tried on)
+export function cycleDadExtra(d) {
+  skinSel.dadExtra = (skinSel.dadExtra + d + DAD_EXTRAS.length) % DAD_EXTRAS.length;
+  if (ownsItem("dadExtra", skinSel.dadExtra)) skinKeep.dadExtra = skinSel.dadExtra;
+  setBuyArmed(null); saveSkins(); ports.redress();
 }
 export function cycleBig(d) {
   skinSel.big = (skinSel.big + d + BIG_SKINS.length) % BIG_SKINS.length;

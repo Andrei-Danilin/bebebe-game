@@ -9,6 +9,7 @@ import { KID_HEAD_R, LOOK } from "../look.js";
 import { P_COLORS } from "../outfits.js";
 import { simMode } from "../screen.js";
 import { dressBoss } from "./bosses.js";
+import { addDadExtra, addKidExtra } from "./extras.js";
 import { mergeModel } from "./batch.js";
 import { buildMap3D, builtKey, forgetMap, mapKey } from "./map3d.js";
 import { mapGroup } from "./mapstate.js";
@@ -223,7 +224,7 @@ export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   ghost.add(part(capsule(0.25, 0.3), "", 0.02, gm));
   for (const k of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.02), toon("#555555")); e.position.set(k * 0.1, 0.12, 0.25); e.rotation.z = 0.7; ghost.add(e); const e2 = e.clone(); e2.rotation.z = -0.7; ghost.add(e2); }
   ghost.visible = false;
-  return { root, rig, legs, arms, head, body, cast, face, ghost, ring, boots, bubble, cape, gloveParts, dizzyStars, outfit, cloaked: false };
+  return { root, rig, legs, arms, head, body, cast, face, ghost, ring, boots, bubble, cape, gloveParts, dizzyStars, outfit, extra: addKidExtra(head, rig, look), cloaked: false };   // SPEC-078: extra — the accessory (null: none)
 }
 export function setCloak(m, on) {
   if (m.cloaked === on) return;
@@ -333,7 +334,7 @@ export function buildBigModel(sk) {
   root.traverse(o => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
   return { root, rig, legs, arms, head, body, bodyMat, headMat, cheeks, face, sweat, stars, blink,
     look: sk.id, faceMats, faceBase: sk.skin, moodFace: !!sk.mood, topH: top.position.y, stubbleMat, stubbleK: sk.stubble || 1, anchors, headTop: top, outfitAnchor: torso,
-    mats: { shirt: bodyMat, pants: pantsMat, shoes: shoeMat, face: headMat, stubble: stubbleMat }, dad };
+    mats: { shirt: bodyMat, pants: pantsMat, shoes: shoeMat, face: headMat, stubble: stubbleMat }, dad, extra: addDadExtra(head, body, sk.id, sk.extra) };   // SPEC-078: extra — Dad's accessory (null: none; a boss is built without one)
 }
 // SPEC-021 (для SPEC-022): цвет лица Большого — color (строка/число), null — цвет образа; щетина остаётся на тон темнее
 export function setBigFace(m, color) {
@@ -380,7 +381,7 @@ export function rebuildMap3D() {
   return true;
 }
 let charsBuilt = "";
-const charsKey = () => G.littles.map(l => l.id + ":" + l.kind + ":" + JSON.stringify(l.look) + ":" + (l.kind === "player" ? gloveOf(l.id) : "")).join("|") + "|" + (G.big.boss || "") + ":" + (G.big.skin && G.big.skin.id);
+const charsKey = () => G.littles.map(l => l.id + ":" + l.kind + ":" + JSON.stringify(l.look) + ":" + (l.kind === "player" ? gloveOf(l.id) : "")).join("|") + "|" + (G.big.boss || "") + ":" + (G.big.skin && G.big.skin.id + "+" + G.big.skin.extra);
 export function rebuildChars3D() {
   const key = charsKey(), did = key !== charsBuilt || !models.size;
   noGameRng("rebuild3D", () => {
