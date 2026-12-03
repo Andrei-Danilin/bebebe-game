@@ -1,5 +1,5 @@
 // SPEC-076: the hidden sticker of the level in 3D — an upright paper sticker that turns slowly, drawn only when a player is within LOOK.FINDS_LOOK.showR cells of it;
-// farther out (up to glintR) only a sparkle blinks over the spot. One find per game: its meshes are made when a new game has one and freed with that game. Client module.
+// farther out (up to glintR) only a sparkle blinks over the spot. One find per game: its meshes are made when a new game has one; a new game with the same find (a Retry) keeps them (nothing is freed and made again, so a Retry builds nothing — the perf test), another find or none frees them. Client module.
 import * as THREE from "three";
 import { CELL } from "../../core/config.js";
 import { G } from "../../core/active.js";
@@ -13,7 +13,7 @@ import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
 const TEX = 128;
-/** @type {null | { game: any, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
+/** @type {null | { id: string, cell: { x: number, y: number }, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
 let built = null;
 function canvasTex(draw) {
   const cv = document.createElement("canvas"); cv.width = cv.height = TEX;
@@ -44,14 +44,16 @@ function build() {
   spin.add(sticker); group.add(spin, sparkle);
   group.position.set(P((c.x + 0.5) * CELL), 0, P((c.y + 0.5) * CELL));
   scene.add(group);
-  return { game: G, group, spin, sticker, sparkle, pic: !!art(stickerName(G.find.id)) };
+  return { id: G.find.id, cell: { x: c.x, y: c.y }, group, spin, sticker, sparkle, pic: !!art(stickerName(G.find.id)) };
 }
+// the meshes are of the level's find as it is now: same sticker, same spot (a Retry; none: no find)
+const sameFind = b => !!G.find && b.id === G.find.id && b.cell.x === G.find.cell.x && b.cell.y === G.find.cell.y;
 function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
 // the distance in cells from the nearest player to the find
 const nearest = c => Math.min(...G.littles.filter(l => l.kind === "player").map(l => Math.hypot(l.x - (c.x + 0.5) * CELL, l.y - (c.y + 0.5) * CELL) / CELL));
 /** every frame (three/sync.js syncScene): t — seconds */
 export function syncFind(t) {
-  if (built && (built.game !== G || !G.find)) drop();
+  if (built && !sameFind(built)) drop();
   if (!G.find) return;
   built ??= build();
   repaintWhenPictured();

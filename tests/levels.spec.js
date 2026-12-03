@@ -157,7 +157,7 @@ test("the map shows six worlds and switches between them", async ({ page }) => {
   expect(d.m.tabs.map(t => t.locked)).toEqual([false, true, true, false, true, false]);
   expect(d.rects.find(q => q.id === "maptab:beach").text).toBe("🔒");
   expect(d.names).not.toContain("cyclePlace");                                      // the old place button is gone
-  expect(await title()).toBe("🌳 Park  ⭐ 5/60");                                    // the world's stars in its title
+  expect(await title()).toBe("🌳 Park  ⭐ 5/60  🔍 0/6");                                    // the world's stars and its stickers in its title
   // the tabs: one row, left to right, not on each other, inside the screen card
   const tr = WORLDS.map(w => d.rects.find(q => q.id === "maptab:" + w)), layout = [];
   if (new Set(tr.map(q => q.y)).size !== 1) layout.push("tabs not in one row");
@@ -174,7 +174,7 @@ test("the map shows six worlds and switches between them", async ({ page }) => {
   const after = await page.evaluate(() => ({ world: window.__bb.world, level: window.__bb.level, mode: window.__bb.mode, last: JSON.parse(localStorage.getItem("bebebe-save")).progress.lastWorld,
     selected: window.__bb.mapInfo.tabs.map(c => c.selected), built: window.__bb.levelInfo.world }));
   expect(after).toEqual({ world: "school", level: 4, mode: "map", last: "school", selected: [false, false, false, true, false, false], built: "school" });
-  expect(await title()).toBe("🏫 School  ⭐ 1/60");
+  expect(await title()).toBe("🏫 School  ⭐ 1/60  🔍 0/6");
   // the keyboard: → next world, ← previous world in the story order (wraps around), the locked Field, City and Beach skipped
   const seq = [];
   for (const k of ["ArrowRight", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"]) { await page.keyboard.press(k); seq.push(await page.evaluate(() => window.__bb.world)); }
@@ -183,7 +183,7 @@ test("the map shows six worlds and switches between them", async ({ page }) => {
   const I = await page.evaluate(() => window.__bb.LANGS.map(l => window.__bb.I18N[l].worldStars(7, 60)));
   expect(I).toEqual(LANGS.map(() => "⭐ 7/60"));
   await page.evaluate(() => { window.__bb.world = "field"; });   // the debug setter (the Field is locked here)
-  for (const [lang, want] of [["es", "⚽ Cancha  ⭐ 0/60"], ["pt", "⚽ Campo de futebol  ⭐ 0/60"], ["ru", "⚽ Футбольное поле  ⭐ 0/60"]]) {
+  for (const [lang, want] of [["es", "⚽ Cancha  ⭐ 0/60  🔍 0/6"], ["pt", "⚽ Campo de futebol  ⭐ 0/60  🔍 0/6"], ["ru", "⚽ Футбольное поле  ⭐ 0/60  🔍 0/6"]]) {
     await page.evaluate(l => window.__bb.setLang(l), lang);
     await frames(page);
     expect(await title()).toBe(want);

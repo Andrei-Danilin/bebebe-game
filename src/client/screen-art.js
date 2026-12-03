@@ -58,7 +58,7 @@ export function screenArt() {
     return { sig: `levelCard:${G.world}:${cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, cardLevel)], next: [...levelArt(G.world), ...(cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
-  if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world)] };   // the next level's card
+  if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the stickers the map draws in its corners (lazy pictures: asked for here so the map does not wait for them)
   if (SIMPLE_ART[mode]) return SIMPLE_ART[mode]();
   return { sig: mode, now: [], next: [] };
 }
