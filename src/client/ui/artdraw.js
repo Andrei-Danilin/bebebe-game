@@ -51,8 +51,9 @@ export function drawSilhouette(name, cx, cy, size) {
   if (img) { fitImage(ctx, silhouetteOf(img), cx, cy, size); return; }
   ctx.beginPath(); ctx.arc(cx, cy, size / 2, 0, Math.PI * 2); ctx.fillStyle = LOOK.ALBUM_LOOK.silhouette; ctx.fill();
 }
-/** the picture a thing has until its own is in: a white paper edge round a disc of `color` with `letter` on it, drawn into the context c centred at (x, y), `size` px wide (LOOK.FINDS_LOOK) */
-export function letterDisc(c, x, y, size, color, letter) {
+/** the picture a thing has until its own is in: a white paper edge round a disc of `color` with `letter` on it, drawn into the context c centred at (x, y), `size` px wide (LOOK.FINDS_LOOK)
+ * @param {CanvasRenderingContext2D} c @param {{ x: number, y: number, size: number }} at @param {string} color @param {string} letter */
+export function letterDisc(c, { x, y, size }, color, letter) {
   const F = LOOK.FINDS_LOOK, r = size / 2;
   c.save();
   c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = F.paper; c.fill(); c.lineWidth = Math.max(1, size * F.outlineW); c.strokeStyle = F.outline; c.stroke();

@@ -12,5 +12,5 @@ import { drawArtFit, drawSilhouette, letterDisc } from "./artdraw.js";
 export function drawExtraPicture(slot, idx, { x, y, size, locked }) {
   const it = EXTRA_SLOTS[slot][idx], name = extraArtName(it.id);
   if (locked) drawSilhouette(name, x, y, size);
-  else if (!drawArtFit(name, x, y, size)) letterDisc(ctx, x, y, size, LOOK.EXTRA_LOOK[slot], it.name[lang].charAt(0).toUpperCase());
+  else if (!drawArtFit(name, x, y, size)) letterDisc(ctx, { x, y, size }, LOOK.EXTRA_LOOK[slot], it.name[lang].charAt(0).toUpperCase());
 }

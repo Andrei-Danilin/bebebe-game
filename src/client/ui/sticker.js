@@ -12,7 +12,7 @@ import { drawArtFit, drawSilhouette, fitImage, letterDisc } from "./artdraw.js";
 export function drawSticker(c, id, x, y, size) {
   const img = art(stickerName(id));
   if (img) { fitImage(c, img, x, y, size); return; }
-  letterDisc(c, x, y, size, LOOK.FINDS_LOOK.colors[findById(id).world], findName(id).charAt(0).toUpperCase());
+  letterDisc(c, { x, y, size }, LOOK.FINDS_LOOK.colors[findById(id).world], findName(id).charAt(0).toUpperCase());
 }
 /** a sticker's picture on the screen (counted as art), or — until it is in — the paper disc → the size it was drawn at { w, h } */
 export function drawStickerPicture(id, x, y, size) {

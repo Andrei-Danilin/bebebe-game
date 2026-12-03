@@ -205,7 +205,7 @@ export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   const head = new THREE.Group(); head.position.y = LOOK.KID_LOOK.headY; head.scale.setScalar(LOOK.KID_LOOK.head); rig.add(head);   // SPEC-021: голова больше
   head.add(part(sphere(KID_HEAD_R, 18, 14), look.skin, 0.03));
   const face = addFace(head, KID_HEAD_R);
-  addHair(head, look);
+  addHair(head, look); const extra = addKidExtra(head, rig, look);   // SPEC-078: the accessory (null: none), made before the shadows are set like the hat
   let ring = null;
   if (isPlayer) {
     ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), new THREE.MeshBasicMaterial({ color: P_COLORS[pid], transparent: true, opacity: 0.9, depthWrite: false }));
@@ -224,7 +224,7 @@ export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   ghost.add(part(capsule(0.25, 0.3), "", 0.02, gm));
   for (const k of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.02), toon("#555555")); e.position.set(k * 0.1, 0.12, 0.25); e.rotation.z = 0.7; ghost.add(e); const e2 = e.clone(); e2.rotation.z = -0.7; ghost.add(e2); }
   ghost.visible = false;
-  return { root, rig, legs, arms, head, body, cast, face, ghost, ring, boots, bubble, cape, gloveParts, dizzyStars, outfit, extra: addKidExtra(head, rig, look), cloaked: false };   // SPEC-078: extra — the accessory (null: none)
+  return { root, rig, legs, arms, head, body, cast, face, ghost, ring, boots, bubble, cape, gloveParts, dizzyStars, outfit, extra, cloaked: false };
 }
 export function setCloak(m, on) {
   if (m.cloaked === on) return;
@@ -322,7 +322,7 @@ export function buildBigModel(sk) {
     const nose = new THREE.Mesh(sphere(0.07), toon("#2b1a10")); nose.position.set(0, -0.06, 0.58); head.add(nose);
     face.mouth.position.y = -0.24; face.mouth.position.z = 0.55;
   }
-  const sweat = new THREE.Mesh(sphere(0.09, 10, 8), toon("#7dd3fc")); sweat.scale.y = 1.4; sweat.position.set(0.45, 0.35, 0.35); sweat.visible = false; head.add(sweat);
+  const extra = addDadExtra(head, body, sk.id, sk.extra); /* SPEC-078: Dad's accessory (null: none; a boss is built without one), before the shadows are set */ const sweat = new THREE.Mesh(sphere(0.09, 10, 8), toon("#7dd3fc")); sweat.scale.y = 1.4; sweat.position.set(0.45, 0.35, 0.35); sweat.visible = false; head.add(sweat);
   const stars = new THREE.Group(); stars.position.y = 2.75; stars.visible = false; rig.add(stars);
   for (let i = 0; i < 3; i++) { const s = part(new THREE.OctahedronGeometry(0.12), "#fde047", 0.02); s.position.set(Math.cos(i * TAU / 3) * 0.55, 0, Math.sin(i * TAU / 3) * 0.55); stars.add(s); }
   // SPEC-022 точки: head — на макушке (шапки; наклоняется с головой), top — над головой в rig (пар, сердечки, облачко; голова
@@ -334,7 +334,7 @@ export function buildBigModel(sk) {
   root.traverse(o => { if (o.isMesh && !o.userData.noShadow) o.castShadow = true; });
   return { root, rig, legs, arms, head, body, bodyMat, headMat, cheeks, face, sweat, stars, blink,
     look: sk.id, faceMats, faceBase: sk.skin, moodFace: !!sk.mood, topH: top.position.y, stubbleMat, stubbleK: sk.stubble || 1, anchors, headTop: top, outfitAnchor: torso,
-    mats: { shirt: bodyMat, pants: pantsMat, shoes: shoeMat, face: headMat, stubble: stubbleMat }, dad, extra: addDadExtra(head, body, sk.id, sk.extra) };   // SPEC-078: extra — Dad's accessory (null: none; a boss is built without one)
+    mats: { shirt: bodyMat, pants: pantsMat, shoes: shoeMat, face: headMat, stubble: stubbleMat }, dad, extra };
 }
 // SPEC-021 (для SPEC-022): цвет лица Большого — color (строка/число), null — цвет образа; щетина остаётся на тон темнее
 export function setBigFace(m, color) {
