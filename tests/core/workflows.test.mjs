@@ -202,9 +202,9 @@ test("android.yml scope (AC 13): the emulator runs on tags, by hand and when the
   assert.match(scope, /BEFORE: \$\{\{ github\.event\.before \}\}/);
   assert.match(scope, /android=true\n/, "the default is: changed");
   assert.match(scope, /\[ "\$EVENT" = push \] && \[ "\$REF_TYPE" = branch \] && git cat-file -e "\$BEFORE\^\{commit\}"/, "only a branch push with a known `before` is compared; all zeros (a new branch) has no such commit, so it runs");
-  assert.match(scope, /git diff --name-only "\$BEFORE" "\$GITHUB_SHA" \| grep -Eq '\^\(android\/\|capacitor\\\.config\\\.json\$\|package\(-lock\)\?\\\.json\$\|scripts\/app-\|src\/client\/app-\(update\|manifest\)\\\.js\$\|\\\.github\/workflows\/android\\\.yml\$\)' \|\| android=false/);
+  assert.match(scope, /git diff --name-only "\$BEFORE" "\$GITHUB_SHA" \| grep -Eq '[^']+' \|\| android=false/, "the changed files of the push are matched against one pattern");
   // the pattern is what the comment says: Android files match, the game's files do not
-  const re = /^(android\/|capacitor\.config\.json$|package(-lock)?\.json$|scripts\/app-|src\/client\/app-(update|manifest)\.js$|\.github\/workflows\/android\.yml$)/;
+  const re = new RegExp(/git diff --name-only [^|]*\| grep -Eq '([^']+)'/.exec(scope)[1]);   // the pattern is the workflow's own, read back: what the comment says is what the step does
   for (const f of ["android/app/build.gradle", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-smoke.js", "scripts/app-update-smoke.js", "src/client/app-update.js", "src/client/app-manifest.js", ".github/workflows/android.yml"]) assert.ok(re.test(f), f);
   for (const f of ["src/client/main.js", "src/client/ui/online.js", "index.html", "scripts/site.js", "tests/native.spec.js"]) assert.ok(!re.test(f), f);
   assert.equal(jobs.smoke.if, "${{ github.event_name != 'pull_request' && needs.debug.outputs.android == 'true' }}");
