@@ -1,6 +1,6 @@
 # SPEC-080 — The Album's OK button works again
 
-Status: ready
+Status: done (merged by "Merge SPEC-080", see git log)
 Complexity: S
 Branch: SPEC-080-album-ok
 Decided by: Andrei (2026-12-03, from the live game: "the button OK doesn't work on the Album page — click does nothing — other pages are okay — check it and fix")
