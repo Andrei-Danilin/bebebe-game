@@ -56,7 +56,7 @@ The installed Android app asks our site (`https://atrapar.bebebegames.com/app/`,
   A kid in another region connects to that location.
 - Cloudflare, like any network provider, sees the connections that reach it (addresses, request sizes and times) to deliver them and protect the service. We do not receive,
   store or log those addresses; the Worker reads the address only to name the Limiter object above, and discards it.
-- The site (`https://play.bebebe-atrapar.workers.dev/`) is static files. It sets no cookie. The save stays in the browser's own storage.
+- The site (`https://atrapar.bebebegames.com/`, SPEC-073) is static files. It sets no cookie. The save stays in the browser's own storage.
 
 ## Retention in short
 
@@ -75,31 +75,8 @@ The installed Android app asks our site (`https://atrapar.bebebegames.com/app/`,
 `IP_SALT` (per environment) keys the daily address hash; `METRICS_KEY` (production) opens `/metrics`. Both are Cloudflare secrets (`wrangler secret put … --env <name>`),
 never in the repository. The deploy token lives only in the repository's secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
 
-## Text for the future privacy policy (D-13)
+## The privacy policy (SPEC-086)
 
-*Draft in plain English; the Spanish, Portuguese and Russian versions follow it when the policy is written. Change "we" to the publisher's name there.*
+The text a parent reads is `privacyText` of `src/i18n.js` (en, es, pt, ru), filled with the publisher, contact and date of `DEPLOY.PRIVACY` (`src/core/deploy.js`) by `privacyDoc()`. It is the one source: the page `https://atrapar.bebebegames.com/privacy` (`scripts/privacy.js`, written into the site by `npm run site`) and the Privacy card of the grown-ups screen show it, and every paragraph (`<section id>.<n>`) has a row in the facts table of `docs/store/play-console.md` that names the code or the test that makes it true (`tests/core/privacy.test.mjs` checks the rows). This file is the detail behind it: **when the server changes what it keeps or logs, change this file, `privacyText` and `DEPLOY.PRIVACY.DATE` in the same spec.**
 
-> **Playing together online**
-> You can play with friends in a room. To make that work, our server keeps, for the time of the room only, the choices you make in it: the name you picked from the lists in the game
-> (we never ask for a name you type), your outfit (including a funny accessory you wear; the room can tell from it that you completed a page of the album or found 4, 8 or 12 secrets), the items you bring to the level, which level you are playing, and which of the game's hidden stickers you already have (so the room does not hide one you own again). The room is deleted when everybody has left or after
-> 15 minutes without activity. If you lose your connection for a short time, a random code kept only for your visit lets you come back to your place; the server keeps a scrambled
-> version of it, not the code itself.
->
-> **What we do not collect**
-> We do not ask for your name, e-mail, location or any account. We do not store your internet address and we do not write it in any log. We do not use cookies, advertising or analytics,
-> and the game shows no third-party content. Your progress, coins, stars and clothes stay on your own device; they are not sent to the server. The only parts of your progress the room sees are which hidden stickers you already have and which accessory you wear (a worn accessory shows that you completed an album page or found 4, 8 or 12 secrets; the room never sees the list of what you own), and it keeps that only while the room is open.
->
-> **Who runs it**
-> The online server and this website run on Cloudflare, which acts for us as a service provider. Cloudflare sees the connections that reach its network in order to deliver and
-> protect the service; we do not receive that information. A room runs in the Cloudflare location nearest to the person who made it.
->
-> **Game updates in the Android app**
-> The app checks our server for game updates. It sends nothing that identifies you or your child. (The download carries what any app download carries, such as the app's name and the Android version.)
->
-> **Counts**
-> To keep the service healthy we count, without any personal information, how many rooms and players are online, how many rooms were made today, and how many times a connection was
-> turned away or sent something the game could not read.
->
-> **Children**
-> The game is made for children and for families to play together. Grown-ups decide what is stored on the device (the progress code, the copies and "Erase all data" are on the
-> grown-ups' page), and nothing a child types is sent to the server.
+What the text says about names, so no copy drifts back to the old draft: the game has a name field, and a name a child **types** stays on his device (it is in the save, and so in the Android backup into the family's own Google account, and in the `#move=` fragment of the one-time move from the old address — a fragment no browser sends to a server); the server never receives it. Online a kid is shown under a **picked** name (two list indices).
