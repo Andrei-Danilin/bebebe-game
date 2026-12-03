@@ -9,7 +9,8 @@ const NAME = /^[0-9A-Za-z._-]{1,64}$/;
 const uint = v => Number.isSafeInteger(v) && v >= 0;
 const FIELDS = {
   version: v => NAME.test(v), srcHash: v => NAME.test(v), compat: uint, minNative: uint, built: uint,
-  url: v => typeof v === "string" && /^https:\/\/[^\s"<>]{1,500}$/.test(v), sha256: v => /^[0-9a-f]{64}$/.test(v), sig: v => /^[A-Za-z0-9+/]{86}==$/.test(v)   // a 64-byte signature is 88 base64 characters
+  url: v => typeof v === "string" && /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2):\d+\/)[^\s"<>]{1,500}$/.test(v),   // https, or the emulator smoke's own server (loopback, or the emulator's alias of its host: the manifest is signed, the address cannot change on the way)
+  sha256: v => /^[0-9a-f]{64}$/.test(v), sig: v => /^[A-Za-z0-9+/]{86}==$/.test(v)   // a 64-byte signature is 88 base64 characters
 };
 const FLAGS = ["hold", "rollback"];
 const MAX_TEXT = 4096;
@@ -44,16 +45,22 @@ export async function verifyManifest(m, publicKey) {
   } catch (e) { return false; }
 }
 
+/** does this WebView's WebCrypto know Ed25519 (Chrome 137 and newer do): false is why every manifest is refused there */
+export async function ed25519Supported() {
+  try { await globalThis.crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]); return true; } catch (e) { return false; }
+}
+
 /**
  * What a verified manifest asks of this app: "hold" (keep what runs) · "needsNative" (the bundle needs a newer app: the store's update) · "current" (this is the running bundle) ·
- * "older" (its build is older than the running bundle's and it is no signed rollback) · "switch" (download it and switch at a safe moment).
- * `running` = { version, built }: null for the app's built-in files (every bundle is newer than them).
- * @param {any} m @param {{ versionCode: number, running: null | { version: string, built: number } }} app
+ * "bad" (this version did not start here and was rolled back: never tried again) · "older" (its build is older than the running bundle's and it is no signed rollback) · "switch" (download it and switch at a safe moment).
+ * `running` = { version, built }: null for the app's built-in files (every bundle is newer than them); `bad` = the versions that were rolled back.
+ * @param {any} m @param {{ versionCode: number, running: null | { version: string, built: number }, bad?: string[] }} app
  */
-export function manifestVerdict(m, { versionCode, running }) {
+export function manifestVerdict(m, { versionCode, running, bad = [] }) {
   if (m.hold === true) return "hold";
   if (m.minNative > versionCode) return "needsNative";
   if (running && m.version === running.version) return "current";
+  if (bad.includes(m.version)) return "bad";
   if (running && m.built < running.built && m.rollback !== true) return "older";
   return "switch";
 }

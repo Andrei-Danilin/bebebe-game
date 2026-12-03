@@ -211,9 +211,18 @@ test("AC 11: the app's manifest and every Capacitor plugin's and core's manifest
     const dir = pkg === "android" ? path.join(cap, pkg) : path.join(cap, pkg, "android");
     if (fs.existsSync(dir)) walk(dir);
   }
-  expect(manifests.length, "the app, @capacitor/android, @capacitor/app, @capacitor/preferences").toBeGreaterThanOrEqual(4);
+  walk(path.join(ROOT, "node_modules", "@capgo", "capacitor-updater", "android"));   // SPEC-061: the updater plugin (its Play in-app update library's own manifest is merged by gradle: android.yml checks the merged one)
+  expect(manifests.length, "the app, @capacitor/android, @capacitor/app, @capacitor/preferences, @capgo/capacitor-updater").toBeGreaterThanOrEqual(5);
   for (const m of manifests) expect(disallowed(fs.readFileSync(m, "utf8")), path.relative(ROOT, m)).toEqual([]);
   expect(permissionsOf(fs.readFileSync(manifests[0], "utf8"))).toEqual(["android.permission.INTERNET"]);
+});
+
+// SPEC-061 AC 4: the updater plugin's licence is the one THIRD_PARTY_LICENSES.md says (MPL-2.0: its files stay as they are, built into the app unchanged), and node_modules has the pinned version
+test("SPEC-061 AC 4: @capgo/capacitor-updater in node_modules is the pinned version under MPL-2.0", async () => {
+  const fs = require("fs"), path = require("path"), { ROOT } = require("./helpers");
+  const installed = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/@capgo/capacitor-updater/package.json"), "utf8"));
+  expect(installed.license).toBe("MPL-2.0");
+  expect(installed.version).toBe(JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).devDependencies["@capgo/capacitor-updater"]);
 });
 
 // ---------- the debug door of the Full game (SPEC-045's "test" source) is shut in the store app ----------

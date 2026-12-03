@@ -13,6 +13,16 @@
     "SplashScreen": {
       "launchAutoHide": true,
       "launchShowDuration": 20000
+    },
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "updateUrl": "",
+      "statsUrl": "",
+      "channelUrl": "",
+      "allowModifyUrl": false,
+      "allowSetDefaultChannel": false,
+      "appReadyTimeout": 10000,
+      "autoDeleteFailed": false
     }
   }
 }

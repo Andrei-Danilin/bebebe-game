@@ -260,6 +260,7 @@
  "tutorialSkip": "function",
  "uiSize": "getter",
  "updateChecks": "getter",
+ "appUpdateNow": "getter",
  "updateReady": "getter",
  "update": "function",
  "updateCamera": "function",

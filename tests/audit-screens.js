@@ -111,15 +111,24 @@ const onlineStates = (page, mock) => [
   // SPEC-076 AC 7e: the chip of a level that hides a sticker has its slot (the rest of the run stays on this level)
   ["online step 2 (a level that hides a sticker)", async () => { mock.set({ locked: false, n: 6 }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:levelCard" && r.n === 6 && r.find)); await frames(page); }, "online:start"]
 ];
-// a run through the online screens of one language: kind "owner" (the states above), "guest" (his waiting screen) or "other" (a room that never answers: connecting; a server that needs a newer game: the error with
+// the installed app's update-required screen (SPEC-061): Update now, then what it says after a failure, when Google Play has to do it, and the progress bar
+async function appScreens(page, at) {
+  await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "error");
+  await at("online update required (app)", "online:update");
+  for (const phase of ["failed", "store", "working"]) {
+    await page.evaluate(p => Object.assign(window.__bb.appUpdateNow, { phase: p, percent: 60 }), phase);
+    await at(`online update required (app, ${phase})`, phase === "working" ? "online:back" : "online:update");
+  }
+}
+// a run through the online screens of one language: kind "owner" (the states above), "guest" (his waiting screen), "app" (the update-required screen of the installed app, SPEC-061) or "other" (a room that never answers: connecting; a server that needs a newer game: the error with
 // Update now). `audit(page, name, id)` is called with the page on each screen once it is drawn (the layout audit resizes and measures, scripts/shots.js takes pictures); `view`: { ctxOpts: the browser context, query: "?phone=1" or "", base: the site's address (default: the tests') }
 async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
   const context = await browser.newContext(ctxOpts), page = await context.newPage();
   let hello = "silent";
   try {
-    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, n: 6, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
+    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, n: 6, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" || kind === "app" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
     await setUrl(page, MOCK);
-    const errors = await openGame(page, { query, lang, base });
+    const errors = await openGame(page, { query: kind === "app" ? `${query}${query ? "&" : "?"}app=1` : query, lang, base });   // "app": the installed app's test door (SPEC-061: its Update now, with its states)
     await page.waitForFunction(() => window.__bb.artInfo.done);
     const at = async (name, id) => { await drawnOnline(page); await frames(page); await audit(page, name, id); };
     if (kind === "guest") {
@@ -132,6 +141,9 @@ async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
       hello = "update";
       await tap(page, "online:back"); await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "error");
       await at("online update required", "online:update");
+    } else if (kind === "app") {
+      hello = "update";
+      await appScreens(page, at);
     } else {
       const names = await longNames(page, lang);
       for (const [name, go, id] of onlineStates(page, mock)) { await go(); await at(name, id); }
@@ -143,4 +155,4 @@ async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
   } finally { await context.close(); }
 }
 
-module.exports = { screensOf, installScreens, onlineRun, ONLINE_KINDS: ["owner", "guest", "other"] };
+module.exports = { screensOf, installScreens, onlineRun, ONLINE_KINDS: ["owner", "guest", "other", "app"] };
