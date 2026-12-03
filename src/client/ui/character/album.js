@@ -125,7 +125,7 @@ function drawCorner(s, x, y, size) {
 const secretGift = s => !!s.world && !progress.secrets[s.id] && worldOpenNow(s.world).reason === "purchase";
 // one card in its cell, and the button over the whole cell (a tap shows it big; a 🎁 one opens the Full game card, as on the map)
 function drawSecret(s, i, cell) {
-  const found = !!progress.secrets[s.id], gift = secretGift(s), pic = Math.min(cell.h, cell.w * A().bookPic), cx = cell.x + pic / 2, cy = cell.y + cell.h / 2;
+  const found = !!progress.secrets[s.id], gift = secretGift(s), pic = Math.min(cell.h, cell.w * (PHONE ? A().phone : A()).bookPic), cx = cell.x + pic / 2, cy = cell.y + cell.h / 2;
   if (found) secretPicture(s.id, cx, cy, pic); else drawUnknownCard(cx, cy, pic);
   if (!found && s.world) { const k = pic * A().bookCorner; drawCorner(s, cx + pic / 2 - k / 2, cy + pic / 2 - k / 2, k); }
   const text = found ? secretName(s.id) : L().secretHint[s.id], gap = own("gap"), x = cell.x + pic + gap, tw = cell.w - pic - gap;

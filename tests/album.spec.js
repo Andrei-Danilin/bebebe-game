@@ -295,3 +295,17 @@ for (const [name, size, query] of [["desktop", { width: 1400, height: 930 }, ""]
     expect(errors).toEqual([]);
   });
 }
+
+// SPEC-081 AC 2: the ru "Плюх-вечеринка" is one long hyphenated word and ran past its card; the notes now break after a hyphen
+test("the Book's card names fit their cells on a phone (667×375, ru)", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  const errors = await openGame(page, { query: "?phone=1" });
+  try {
+    await page.evaluate(() => { window.__bb.setLang("ru"); window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });   // (CI's wider fonts: the margin every fit test keeps)
+    await book(page, await page.evaluate(() => window.__bb.CFG.SECRETS.list.map(s => s.id)));
+    const r = await page.evaluate(() => { const b = window.__bb, i = b.CFG.SECRETS.list.findIndex(s => s.id === "puddles"); return { over: b.textOverflows, puddles: b.hudRects.find(h => h.id === `album:label:${i}`).rows }; });
+    expect(r.over, "no card name is wider than its cell").toEqual([]);
+    expect(r.puddles, "the long word breaks after its hyphen").toEqual(["Плюх-", "вечеринка"]);
+  } finally { await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.setLang("en"); }); }
+  expect(errors).toEqual([]);
+});
