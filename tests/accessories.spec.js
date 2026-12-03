@@ -294,3 +294,35 @@ test("the other tabs of the Character screen load the sprites of the page the Al
   await page.waitForFunction(() => !!window.__bb.art("extra_partyhat") && !!window.__bb.art("extra_starshades") && !!window.__bb.art("sticker_park_3"), null, { timeout: 20000 });
   expect(errors).toEqual([]);
 });
+
+// the Book with all twelve secrets has three Try-it-on buttons side by side: each size and language shows their words; with the text ×1.3 (a wide font) the phone's buttons turn into the wardrobe's picture
+const SECRETS_ALL = SECRET_IDS.map((id, i) => [id, ago(20 - i)]);
+const tryTexts = page => page.evaluate(() => window.__bb.buttonRects.filter(r => /^album:try:/.test(r.id)).map(r => r.text));
+const bookAll = async (page, lang, scale = 1) => {
+  await page.evaluate(([l, k]) => { window.__bb.setLang(l); window.__bb.CFG.TEXT_TEST_SCALE = k; }, [lang, scale]);
+  await load(page, [], SECRETS_ALL);
+  await open(page, "album", 6);
+  await frames(page);
+  return tryTexts(page);
+};
+for (const [name, query, sizes] of [["phone", "?phone=1", [[640, 360], [667, 375], [844, 390]]], ["desktop", "", [[1280, 720], [1920, 1080]]]]) {
+  test(`the Book, all twelve secrets (${name}): every size and language has the words on its three buttons; a wide font (×1.3) gives the phone the picture`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await openGame(page, { query });
+    const lacking = [];
+    for (const [w, h] of sizes) {
+      await page.setViewportSize({ width: w, height: h });
+      for (const lang of ["en", "es", "pt", "ru"]) {
+        const texts = await bookAll(page, lang);
+        if (texts.length !== 3 || !texts.every(t => /\p{L}{3}/u.test(t))) lacking.push(`${w}×${h} ${lang}: ${JSON.stringify(texts)}`);
+      }
+    }
+    expect(lacking, "a size and a language whose three buttons are not all words").toEqual([]);
+    if (name === "phone") {
+      await page.setViewportSize({ width: 640, height: 360 });
+      expect(await bookAll(page, "ru", 1.3), "a wide font: the wardrobe's picture instead of the words").toEqual(["👕", "👕", "👕"]);
+    }
+    await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; });
+    expect(errors).toEqual([]);
+  });
+}
