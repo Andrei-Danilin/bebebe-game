@@ -210,12 +210,12 @@ test("the props: the cone in a kid's hand and Dad's snow cap stay for the level,
   const errors = await startDrawn(page);
   await fire(page, "icecream"); await fire(page, "snowdad"); await fire(page, "surf");
   await step(page, 0.3); await frames(page);
-  expect((await drawn(page)).meshes).toEqual({ cap: true, cones: ["p1"], boards: ["p1"] });
+  expect((await drawn(page)).meshes).toEqual({ cap: true, cones: ["p1"], boards: ["p1"], dizzy: [] });
   await step(page, 3.2); await frames(page);
-  expect((await drawn(page)).meshes, "the board is gone").toEqual({ cap: true, cones: ["p1"], boards: [] });
+  expect((await drawn(page)).meshes, "the board is gone").toEqual({ cap: true, cones: ["p1"], boards: [], dizzy: [] });
   await page.evaluate(() => { const b = window.__bb; b.startGame(1); });
   await step(page, 0.1); await frames(page);
-  expect((await drawn(page)).meshes, "a new level starts without them").toEqual({ cap: false, cones: [], boards: [] });
+  expect((await drawn(page)).meshes, "a new level starts without them").toEqual({ cap: false, cones: [], boards: [], dizzy: [] });
   expect(errors).toEqual([]);
 });
 

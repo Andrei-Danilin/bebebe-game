@@ -63,7 +63,7 @@ function noteSize() {
 }
 // where the plate stands: desktop — the level banner's place, top centre; phone — the free spot the banner's search finds (once for this note and screen; none: not shown)
 function notePlace(z) {
-  if (!PHONE) return { x: UW / 2 - z.w / 2, y: LOOK.DESK_BANNER.y };
+  if (!PHONE) return { x: UW / 2 - z.w / 2, y: LOOK.BANNER_DESK.y };
   const key = `${UW}x${z.w}`, n = ui.secretNote;
   if (!n.place || n.place.key !== key) n.place = { key, spot: placePhoneBanner([[{ text: secretName(n.id), variant: "full", w: z.w }]], z.h) };
   return n.place.spot;
