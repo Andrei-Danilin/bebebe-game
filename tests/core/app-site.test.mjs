@@ -91,10 +91,10 @@ test("checkBundle: another commit, a wrong zip hash, a missing manifest or zip, 
   assert.match((await run(site(manifest({}), { "/app/app-update.json": { body: "<html>", headers: ok } }))).problems[0], /not a manifest/);
 });
 
-test("checkBundle: an empty public key skips the signature check with a printed note, never the sha checks; a signed rollback names the older tag", async () => {
+test("checkBundle: an empty public key is a problem (the app would refuse every manifest), and the hash is still checked; a signed rollback names the older tag", async () => {
   const noKey = await run(site(), { publicKey: "" });
-  assert.deepEqual(noKey.problems, []);
-  assert.match(noKey.warnings[0], /signature not checked: CFG\.APP_UPDATE\.PUBLIC_KEY is empty/);
+  assert.deepEqual(noKey.problems, ["CFG.APP_UPDATE.PUBLIC_KEY is empty: the app would refuse every manifest"]);
+  assert.deepEqual(noKey.warnings, [], "nothing is skipped with a note any more");
   assert.match((await run(site(manifest({ sha256: sha256("other") })), { publicKey: "" })).problems.join(), /sha256/, "the hash is still checked");
   const back = manifest({ version: "a".repeat(40), rollback: true });
   const r = await run({ ...site(back) });

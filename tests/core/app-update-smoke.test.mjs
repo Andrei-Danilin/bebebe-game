@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const smoke = require("../../scripts/app-update-smoke.js");
 const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 
+const ANDREI_KEY = /PUBLIC_KEY: "([^"]+)"/.exec(fs.readFileSync(new URL("../../src/core/deploy.js", import.meta.url), "utf8"))[1];   // the committed public key, read from the one place that holds it
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "update-smoke-test-"));
 const PORT = 18099, webDir = path.join(tmp, "web");
 let made, manifests;
@@ -24,11 +25,11 @@ before(async () => {
 });
 after(async () => { for (const s of servers) await s.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
-test("the test build: A carries the throwaway public key and the loopback manifest address; the committed deploy.js still has no key", () => {
+test("the test build: A carries the throwaway public key and the loopback manifest address; the committed deploy.js keeps Andrei's key", () => {
   const deploy = fs.readFileSync(path.join(webDir, "src", "core", "deploy.js"), "utf8");
   assert.ok(deploy.includes(`PUBLIC_KEY: "${made.publicKey}"`));
   assert.ok(deploy.includes(`MANIFEST_URL: "http://10.0.2.2:${PORT}/app/app-update.json"`));
-  assert.match(read("src/core/deploy.js"), /PUBLIC_KEY: ""/, "the repository's deploy.js is untouched: the test key lives in the test build only");
+  assert.ok(!deploy.includes(ANDREI_KEY), "Andrei's key is not in the test build: it could not verify the test bundles");
   assert.ok(!read("src/core/deploy.js").includes("localhost:" + PORT));
   const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(webDir, "index.html"), "utf8"))[1];
   assert.match(csp, new RegExp(`connect-src 'self' http://10.0.2.2:${PORT}`), "the page may ask the server");
@@ -81,6 +82,7 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   assert.equal(cfg.plugins.CapacitorUpdater.autoUpdate, false, "the rest of the updater's settings stay");
   assert.deepEqual(cfg.server, { androidScheme: "https", hostname: "localhost" });
   assert.match(smoke.patchManifestXml(read("android/app/src/main/AndroidManifest.xml")), /<application android:usesCleartextTraffic="true"/);
+  assert.ok(!smoke.patchDeploy(read("src/core/deploy.js"), { publicKey: "TESTKEY", manifestUrl: "http://x:1/m" }).includes(ANDREI_KEY), "the patch replaces the committed key whatever it is");
   for (const bad of [() => smoke.patchDeploy("nothing", { publicKey: "k", manifestUrl: "u" }), () => smoke.patchCsp("nothing", "o"), () => smoke.patchManifestXml("nothing")]) assert.throws(bad, /not found/);
   const committed = JSON.parse(read("capacitor.config.json"));
   assert.equal(committed.android, undefined, "the committed config has no mixed-content switch (tests/core/app.test.mjs)");

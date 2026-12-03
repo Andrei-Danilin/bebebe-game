@@ -31,8 +31,12 @@ function replaceOnce(text, from, to, what) {
   if (!text.includes(from)) throw new Error(`app-update-smoke: ${what} not found: the test build needs updating`);
   return text.replace(from, () => to);
 }
-/** deploy.js with the test key and the loopback manifest address */
-const patchDeploy = (text, { publicKey, manifestUrl }) => replaceOnce(replaceOnce(text, `PUBLIC_KEY: ""`, `PUBLIC_KEY: "${publicKey}"`, "PUBLIC_KEY"), `MANIFEST_URL: SHARE_BASE + "app/app-update.json"`, `MANIFEST_URL: "${manifestUrl}"`, "MANIFEST_URL");
+/** deploy.js with the test key (in place of whatever key is committed) and the loopback manifest address */
+const patchDeploy = (text, { publicKey, manifestUrl }) => {
+  const keyed = /PUBLIC_KEY: "[^"]*"/;
+  if (!keyed.test(text)) throw new Error("app-update-smoke: PUBLIC_KEY not found: the test build needs updating");
+  return replaceOnce(text.replace(keyed, () => `PUBLIC_KEY: "${publicKey}"`), `MANIFEST_URL: SHARE_BASE + "app/app-update.json"`, `MANIFEST_URL: "${manifestUrl}"`, "MANIFEST_URL");
+};
 /** the app page's CSP with the loopback server in connect-src */
 const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `connect-src 'self' ${origin}`, "connect-src");
 /** the synced capacitor.config.json: mixed content allowed (an https page asks http://10.0.2.2), the updater's httpsOnly off (it downloads from there) */

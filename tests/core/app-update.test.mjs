@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { manifestVerdict, parseManifest, signedText, verifyManifest } from "../../src/client/app-manifest.js";
 import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, startAppUpdate } from "../../src/client/app-update.js";
 import { mode, setModeValue, ui } from "../../src/client/state.js";
+import { CFG as SHIPPED } from "../../src/core/config.js";
 
 const { newKeyPair } = createRequire(import.meta.url)("../../scripts/app-key.js");
 const pair = newKeyPair();
@@ -174,7 +175,12 @@ test("an unsigned, wrongly signed, damaged or empty-key manifest is never downlo
   }
 });
 
-test("the shipped config refuses a manifest signed by a key of its own making (whatever public key it holds, even none)", async () => {
+test("the shipped key is a P-256 SPKI public key, and the shipped config refuses a manifest signed by a key of its own making", async () => {
+  const key = SHIPPED.APP_UPDATE.PUBLIC_KEY;
+  const spki = crypto.createPublicKey({ key: Buffer.from(key, "base64"), format: "der", type: "spki" });
+  assert.equal(spki.asymmetricKeyType, "ec");
+  assert.equal(spki.asymmetricKeyDetails.namedCurve, "prime256v1");
+  assert.ok(await globalThis.crypto.subtle.importKey("spki", Buffer.from(key, "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]), "the page can import it");
   const { u, log } = rig({ shipped: true });
   await u.check(); u.tick();
   assert.ok(!log.some(l => /^(download|set)/.test(l)));

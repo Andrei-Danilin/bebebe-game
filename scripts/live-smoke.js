@@ -9,7 +9,7 @@
 // A console error that is only the CSP refusing Cloudflare's injected analytics beacon is a `warn` line (SPEC-079); a finished request to cloudflareinsights.com fails.
 // SPEC-061 AC 1 / 2: with --expect the Android app's game bundle is checked too (checkBundle): the live /app/app-update.json names this commit (a signed rollback names the older tag it was published for),
 // its zip's sha256 is the manifest's, the headers are the app's (the manifest revalidated, the zip immutable, CORS for the app's origin only) and the signature verifies with CFG.APP_UPDATE.PUBLIC_KEY
-// (while that key is empty the signature check is skipped, said on a line; the other checks are not).
+// (an empty key is a problem: the app would refuse every manifest).
 // --url: the address to open (default: the live site, scripts/site-url.js); --expect: first checks that its version.txt is this commit's sha.
 // Used by tests/site.spec.js against the built site too (a local http address). Browser: Playwright's Chromium (CHROME_PATH names another one).
 // Exit 0 = healthy. Prints one line per check. Needs `npm ci` (Playwright) and `npx playwright install chromium`.
@@ -175,7 +175,7 @@ async function checkBundle({ url, expect, fetchFn = fetch, publicKey }) {
     else lines.push("the bundle's sha256 is the manifest's");
     if (!/immutable/.test(header(zip, "cache-control"))) problems.push(`the bundle is not immutable: Cache-Control "${header(zip, "cache-control")}"`);
   }
-  if (!publicKey) warnings.push("signature not checked: CFG.APP_UPDATE.PUBLIC_KEY is empty (the app refuses every manifest until it is set)");
+  if (!publicKey) problems.push("CFG.APP_UPDATE.PUBLIC_KEY is empty: the app would refuse every manifest");
   else if (await verifyManifest(m, publicKey)) lines.push("the manifest's signature verifies");
   else problems.push("the manifest's signature does not verify with CFG.APP_UPDATE.PUBLIC_KEY");
   return { problems, lines, warnings };
