@@ -1,6 +1,6 @@
 // SPEC-076: the hidden stickers on the client — the state of the album and the art lists of its screens, what a pick-up does (kept in the save at once, the banner, the flight to the corner) and what the tests read
 // (`__bb.finds`). The drawing is ui/sticker.js (a coloured paper circle with the first letter of the name is the code-drawn fallback while a picture is not in). Client module.
-import { CFG, findById, WORLDS } from "../core/config.js";
+import { CFG, findById, WORLDS, worldFindList } from "../core/config.js";
 import { G } from "../core/active.js";
 import { findOf, findShown } from "../core/finds.js";
 import { addFind, progress } from "../core/economy.js";
@@ -28,15 +28,13 @@ export function levelFind(world, n) {
   const f = CFG.FINDS_ON ? findOf(world, n) : null;
   return f && { id: f.id, found: !!progress.finds[f.id] };
 }
-/** the stickers of a world (CFG.FINDS.list entries) */
-export const worldStickers = w => CFG.FINDS.list.filter(f => f.world === w);
 /** the picture a level's sticker slot draws, found or not (the silhouette is made of it): the screens list it in screen-art.js */
 export const levelFindArt = (world, n) => { const f = levelFind(world, n); return f ? [stickerName(f.id)] : []; };
 /** the pictures of a world's map page now: the magnifier of the counter and the stickers found (their corners) — and, to have ready for the level cards, all its stickers */
-export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...worldStickers(world).filter(f => progress.finds[f.id]).map(f => stickerName(f.id))] : []);
-export const worldStickerArt = world => (CFG.FINDS_ON ? worldStickers(world).map(f => stickerName(f.id)) : []);
+export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...worldFindList(world).filter(f => progress.finds[f.id]).map(f => stickerName(f.id))] : []);
+export const worldStickerArt = world => (CFG.FINDS_ON ? worldFindList(world).map(f => stickerName(f.id)) : []);
 /** how many of the world's stickers the device has */
-export const worldFinds = w => worldStickers(w).filter(f => progress.finds[f.id]).length;
+export const worldFinds = w => worldFindList(w).filter(f => progress.finds[f.id]).length;
 /** the worlds whose page is full (`__bb.finds.full`): from the save, whatever way the stickers came (a pickup, a merge, a code, a restored copy) — SPEC-078 grants the accessories from the same state (`grantRewards`, in `addFind` and at every load) */
 const fullPages = () => WORLDS.filter(w => pageFull(progress, w));
 // the newest dated find or secret: its date (ms; 0 when the device has none) and whether it is a secret

@@ -1,7 +1,7 @@
 // SPEC-011 AC 2b: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
-import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty } from "./config.js";
+import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty, worldFindList } from "./config.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, EXTRA_SLOTS, HATS, JACKETS, PANTS, isFree } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
@@ -142,13 +142,13 @@ export function loadProgress(pv) {
 export const secretsCount = p => CFG.SECRETS.list.filter(q => p?.secrets?.[q.id]).length;
 // SPEC-078 (SPEC-077 review): the album page of a world is full — the progress has every sticker of the world (the one definition: the album's stamp and the reward come from it)
 export function pageFull(p, world) {
-  const list = CFG.FINDS.list.filter(f => f.world === world);
+  const list = worldFindList(world);
   return list.length > 0 && list.every(f => p?.finds?.[f.id]);
 }
 // SPEC-078: when the progress p earned the reward `from` of an accessory ("page:<world>" | "secrets:<n>" | "free"): the date (ms) of the find that filled the page, or of the n-th secret; null — not earned
 function earnedAt(p, from) {
   const [kind, what] = from.split(":"), ms = d => Date.parse(String(d));
-  if (kind === "page") return pageFull(p, what) ? Math.max(...CFG.FINDS.list.filter(f => f.world === what).map(f => ms(p.finds[f.id]))) : null;
+  if (kind === "page") return pageFull(p, what) ? Math.max(...worldFindList(what).map(f => ms(p.finds[f.id]))) : null;
   if (kind !== "secrets" || secretsCount(p) < Number(what)) return null;
   return CFG.SECRETS.list.filter(q => p.secrets[q.id]).map(q => ms(p.secrets[q.id])).sort((a, b) => a - b)[Number(what) - 1];
 }

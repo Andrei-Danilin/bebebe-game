@@ -2,7 +2,7 @@
 // corners; a missing one is its silhouette with "Level 6" under it (a world the Full game opens: the 🎁 picture instead); a tap shows a sticker big, with its name or where it hides. A full page gets the gold stamp "Complete!" and
 // "Reward: soon" (SPEC-078). ◀ ▶, ← →, a swipe, LB / RB and the D-pad turn the pages (the first and last page hand ← → on to the next tab), ↑ ↓ move the ring over the six slots, Enter / A show one big, Escape / B close it, then
 // go back (flow.js closeShop). The dot: a red dot on the Character button and on the tab while a find is newer than seen.albumAt. Client module.
-import { CFG } from "../../../core/config.js";
+import { CFG, worldFindList } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { pageFull } from "../../../core/progress-rules.js";
 import { wearExtra } from "../../outfits.js";
@@ -11,7 +11,7 @@ import { drawExtraPicture } from "../extra-picture.js";
 import { L } from "../../../i18n.js";
 import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
+import { albumPages, findName, worldFinds } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
 import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
@@ -167,7 +167,7 @@ function bookBody(inner, g) {
 
 // ---------- a world's page ----------
 function worldBody(inner, g, w) {
-  const list = worldStickers(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = pageFull(progress, w);
+  const list = worldFindList(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = pageFull(progress, w);
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift, w));
   drawStrip(inner, w, full, wo);
@@ -178,7 +178,7 @@ function worldBody(inner, g, w) {
 // the title of a page: its picture and "name  n / total"
 function headOf(p) {
   if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${secretsFound()} / ${CFG.SECRETS.list.length}` };
-  return { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldStickers(p.world).length}` };
+  return { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldFindList(p.world).length}` };
 }
 export function albumPage() {
   const G = progressGeom(), B = G.B, g = own("gap"), p = page(), head = headOf(p);
@@ -209,7 +209,7 @@ function bigCard(title, text, found, draw) {
 }
 // a sticker shown big: the found one with its name, a missing one with where it hides
 function drawFindBig(w) {
-  const f = worldStickers(w)[st().big], found = !!progress.finds[f.id];
+  const f = worldFindList(w)[st().big], found = !!progress.finds[f.id];
   bigCard(found ? findName(f.id) : L().worlds[w], found ? `${L().worlds[w]} · ${L().albumLevel(f.level)}` : L().albumHint(f.level, L().worlds[w]), found, (x, y, size) => drawFindSlot(f.id, found, x, y, size));
 }
 // a secret shown big: the found one with its name and what happened, a missing one as its "?" card with the hint
