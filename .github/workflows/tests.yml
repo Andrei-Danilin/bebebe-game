@@ -228,7 +228,8 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.full != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # about 13 min of tests plus the apt steps (8 + a 4 minute retry) when a mirror is slow: 26 still fails a stall
+    timeout-minutes: 26
     strategy:
       fail-fast: false
       matrix:
@@ -265,7 +266,7 @@ jobs:
       - name: Download Chromium (not in the cache)
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install chromium
-      # SPEC-039 AC 2: the apt step once hung for 7m48s on a shard (SPEC-023): it is its own step with a 4 minute limit and one retry,
+      # SPEC-039 AC 2: the apt step once hung for 7m48s on a shard (SPEC-023): it is its own step with an 8 minute limit and one 4 minute retry,
       # so a hang fails (or is retried) fast and says which step it was
       # CI 45957040604: `apt-get update` failed on the runner's packages.microsoft.com source (403, "no longer signed") — the browser's
       # libraries come from Ubuntu's own archive, so every other source list is removed first (never fails when there is none)
@@ -275,11 +276,11 @@ jobs:
           for f in /etc/apt/sources.list.d/*; do
             case "$(basename "$f")" in ubuntu*) ;; *) sudo rm -f "$f" ;; esac
           done
-          # CI 46742156200, 46709264327: the runner's own apt-get held the dpkg lock at start-up and install-deps failed (code 100) at once: apt waits for the lock instead;
-          # CI 47027447551: the runner's apt-get held it longer than 3 minutes, so the wait is 7 minutes
+          # CI 46709264327, 46742156200, 47027447551: a slow mirror made the first install pass its step limit; the limit killed npx but left its
+          # `sudo apt-get` downloading, and that held the dpkg lock — the retry waits for it (up to 7 minutes) instead of failing with code 100 at once
           echo 'DPkg::Lock::Timeout "420";' | sudo tee /etc/apt/apt.conf.d/99-wait-for-lock > /dev/null
           true
-      - name: Install the system libraries for Chromium (apt, 8 min limit, up to 7 waiting for the runner's own apt)
+      - name: Install the system libraries for Chromium (apt, 8 min limit for a slow mirror)
         id: deps
         timeout-minutes: 8
         continue-on-error: true
