@@ -73,9 +73,10 @@ function drawPaper(r) {
 }
 // ---------- the rewards (SPEC-078): the accessories a page or a count of secrets gives ----------
 const rewardWidth = (items, pic) => items.length * pic + (items.length - 1) * own("picGap");
-// the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; until it is earned their silhouettes
-function rewardPictures(items, earned, x, cy, pic) {
-  items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + own("picGap")), y: cy, size: pic, locked: !earned }));
+// the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; in colour once this device may wear it or only the Full game keeps it from the kid (SPEC-083: earned, 🎁), else their silhouettes
+function rewardPictures(reward, x, cy, pic) {
+  const locked = !(reward.usable || (reward.earned && reward.gift));
+  reward.items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + own("picGap")), y: cy, size: pic, locked }));
 }
 const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
 // "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row; `icon`: only the wardrobe's picture (the Book's three slots, when their words do not all fit)
@@ -108,9 +109,9 @@ function rewardEnd(reward, right, cy, maxW) {
 // the strip at the bottom of a world's page, from the right: its two accessories (silhouettes until the page is full and the device may wear them) and "New in the wardrobe!" and "Try it on" beside them (🎁 when only the Full game opens them); at the left the gold stamp and
 // "Complete!" (a full page), or what to finish (a world the progress keeps shut)
 function drawStrip(r, w, full, wo, reward) {
-  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, { items, usable } = reward, pw = rewardWidth(items, pic);
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, pw = rewardWidth(reward.items, pic);
   const picsAt = rewardEnd(reward, r.x + r.w, cy, r.w * A().newW) - pw;
-  rewardPictures(items, usable, picsAt, cy, pic);
+  rewardPictures(reward, picsAt, cy, pic);
   const left = full ? r.x + h * A().stamp + g : r.x, room = picsAt - g - left;
   if (full) {
     const s = h * A().stamp;
@@ -142,29 +143,31 @@ function drawSecret(s, i, cell) {
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
   Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, secretName(s.id), off(act), "album:slot:" + i, cell.w), { main: i === 0 });   // (the button's name is the secret's, hint or not: the hint is drawn text, and ends with "…" in one language)
 }
-// the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is (SPEC-083: 🎁 when only the Full game opens it),
-// else what it takes; the slots share the width by what they hold → what the probe reads
+// the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is (SPEC-083: 🎁 when only the Full game opens
+// it, with what it takes while it is not earned), else what it takes; the slots share the width by what they hold → what the probe reads
 function bookRewards(r) {
   const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic;
   const make = btn => CFG.SECRET_REWARDS.map(n => {
-    const { items, earned, usable, gift } = rewardOf("secrets:" + n), need = usable || gift ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
-    return { n, items, earned, usable, gift, need, w: rewardWidth(items, pic) + g + (need?.w ?? (usable ? btn : h)) };   // (the need line, else the Try-it-on button or the 🎁)
+    const reward = rewardOf("secrets:" + n), { usable, gift } = reward;
+    const need = usable || (reward.earned && gift) ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
+    const lead = usable ? btn : h * Number(gift);   // (the Try-it-on button or the 🎁, then the need line)
+    return { n, reward, need, lead, w: rewardWidth(reward.items, pic) + g + lead + (need ? (lead ? g : 0) + need.w : 0) };
   });
   const width = list => list.reduce((a, s) => a + s.w, 0) + 2 * g;
   const words = make(tryWidth(h)), icon = width(words) > r.w, slots = icon ? make(h) : words;   // (all three earned in a long language: the buttons shrink to the wardrobe's picture)
   let x = r.x + Math.max(0, (r.w - width(slots)) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)
   slots.forEach((s, i) => {
-    rewardPictures(s.items, s.usable, x, cy, pic);
-    const bx = x + rewardWidth(s.items, pic) + g;
-    if (s.usable) tryButton(s.items, { x: bx, y: cy - h / 2, w: s.w - (bx - x), h }, "album:try:" + i, icon);
-    else if (s.gift) giftButton({ x: bx, y: cy - h / 2, w: h, h }, "album:gift:" + i);
-    else {
+    const { items, usable, gift } = s.reward, bx = x + rewardWidth(items, pic) + g;
+    rewardPictures(s.reward, x, cy, pic);
+    if (usable) tryButton(items, { x: bx, y: cy - h / 2, w: s.lead, h }, "album:try:" + i, icon);
+    else if (gift) giftButton({ x: bx, y: cy - h / 2, w: h, h }, "album:gift:" + i);
+    if (s.need) {
       if (PHONE) noteText("hint", s.need.sz);
-      rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx, cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));
+      rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx + (s.lead ? s.lead + g : 0), cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));
     }
     x += s.w + g;
   });
-  return { rewards: slots.map(s => ({ n: s.n, items: s.items.map(q => q.id), earned: s.earned })), giftSlots: slots.filter(s => s.gift).map(s => s.n) };
+  return { rewards: slots.map(s => ({ n: s.n, items: s.reward.items.map(q => q.id), earned: s.reward.earned })), giftSlots: slots.filter(s => s.reward.gift).map(s => s.n) };
 }
 // the Book's body: the grid, then the strip of the rewards → what the probe reads
 function bookBody(inner, g) {

@@ -82,8 +82,9 @@ const savedItem = (slot, idx) => {
 };
 // SPEC-083: an accessory the purchase keeps from this device — a paid world's reward waits for the Full game (the save keeps it: buying opens it); nothing is held with the Full game (the web beta has it)
 const heldByPurchase = (slot, idx) => {
+  if (!EXTRA_SLOTS[slot]) return false;
   const ent = ports.entitlement();
-  return ent !== FULL && !!EXTRA_SLOTS[slot] && !rewardUsable(progress, itemOf(slot, idx).from, ent);
+  return ent !== FULL && !rewardUsable(progress, itemOf(slot, idx).from, ent);
 };
 // the item is this device's to wear: the save has it and the purchase does not hold it
 export const ownsItem = (slot, idx) => savedItem(slot, idx) && !heldByPurchase(slot, idx);
@@ -119,14 +120,16 @@ export function randomOutfit(pk) {
 const at = (skins, slot) => (slot === "dadExtra" ? skins : skins.p1);   // where an accessory's pick lives: Dad's on the skins, a kid's in player 1's look (SPEC-078)
 // SPEC-083: the accessory pick as it is drawn in play and sent online: one the save holds that this device may not wear is none (a try-on is not in the save: the menus' showcase shows it)
 const wornExtra = (slot, idx) => (savedItem(slot, idx) && heldByPurchase(slot, idx) ? 0 : idx);
+/** player `pk`'s picks in the showcase, in play and on the Progress page: the shown ones, a held accessory as none */
+export const playPicks = pk => ({ ...skinSel[pk], extra: wornExtra("extra", skinSel[pk].extra) });
 /** player `pk`'s look in the showcase and in play */
-export const playLook = pk => makeLook({ ...skinSel[pk], extra: wornExtra("extra", skinSel[pk].extra) });
+export const playLook = pk => makeLook(playPicks(pk));
 /** the Big One in the showcase and in play */
 export const playBigSkin = () => bigSkin(wornExtra("dadExtra", skinSel.dadExtra));
-/** the look the Room is told: the kept one (never a try-on), the accessories this device may wear, by id */
+/** the look the Room is told: the kept one (never a try-on), and of the accessories only those this device owns, by id */
 export const keptLook = () => {
-  const { hair, hat, jacket, pants, extra } = skinKeep.p1;
-  return { hair, hat, jacket, pants, extra: EXTRAS[wornExtra("extra", extra)].id, dadExtra: DAD_EXTRAS[wornExtra("dadExtra", skinKeep.dadExtra)].id };
+  const { hair, hat, jacket, pants, extra } = skinKeep.p1, sent = (slot, idx) => LISTS[slot][ownsItem(slot, idx) ? idx : 0].id;
+  return { hair, hat, jacket, pants, extra: sent("extra", extra), dadExtra: sent("dadExtra", skinKeep.dadExtra) };
 };
 // SPEC-078 "Try it on": the accessory `idx` of `slot` ("extra": player 1's, "dadExtra": Dad's) worn now — an earned one is the look that is kept
 export function wearExtra(slot, idx) {

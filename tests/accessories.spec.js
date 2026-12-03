@@ -375,13 +375,41 @@ test("enforce on, free device: a paid world's worn accessory is not drawn and no
   expect(await wornState(page), "a free device: drawn and sent as none, the save's choice kept").toEqual({ shown: [2, 2], saved: [2, 2], models: [null, null], sent: ["none", "none"] });
   await page.evaluate(() => window.__bb.resetMenus()); await frames(page);
   expect((await wornState(page)).models, "the menus' showcase too").toEqual([null, null]);
+  expect(await page.evaluate(() => window.__bb.entitlement.set("full", "test")), "the Full game is bought").toBe(true);
+  await startPark(page);
+  expect(await wornState(page), "bought: the kept accessories are worn and sent at once — no new pick, no new find").toEqual({ shown: [2, 2], saved: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  await page.evaluate(() => window.__bb.entitlement.set("free", "test"));
   await pick(page, "extra", 1); await pick(page, "dadExtra", 1);   // the Park's page: free on every device
   await startPark(page);
   expect(await wornState(page), "the Park's star sunglasses and party hat are worn and sent").toEqual({ shown: [1, 1], saved: [1, 1], models: ["starshades", "partyhat"], sent: ["starshades", "partyhat"] });
-  expect(await page.evaluate(() => window.__bb.entitlement.set("full", "test")), "the Full game is bought").toBe(true);
-  await pick(page, "extra", 2); await pick(page, "dadExtra", 2);
+  expect(errors).toEqual([]);
+});
+
+// a parents' code of a device with the Full game's accessories, read on a free one: the load fits the outfits to what the save owns — the accessories are owned, so the choice stays
+test("enforce on, free device: loading a save (a parents' code) keeps the worn paid accessory in the save and still draws and sends none", async ({ page }) => {
+  const errors = await openGame(page);
+  await freeDevice(page);
+  const imported = await page.evaluate(async () => {
+    const b = window.__bb, save = await import("./src/client/save.js"), r = save.readCode(b.save.code());
+    return r.ok && save.importSave(r.save);
+  });
+  expect(imported, "the code is read and loaded").toBe(true);
   await startPark(page);
-  expect(await wornState(page), "bought: what was earned is worn at once, with no new find").toEqual({ shown: [2, 2], saved: [2, 2], models: ["facepaint", "sweatband"], sent: ["facepaint", "sweatband"] });
+  expect(await wornState(page), "after the load (the purchase enforced): the choice is kept, nothing is drawn or sent").toEqual({ shown: [2, 2], saved: [2, 2], models: [null, null], sent: ["none", "none"] });
+  expect(await page.evaluate(() => window.__bb.progress.owned.extra), "the save still owns it").toContain("facepaint");
+  expect(errors).toEqual([]);
+});
+
+// the Progress page draws the kid as he plays; the wardrobe's preview shows a try-on of what is kept
+test("enforce on, free device: the Progress page's hero does not wear a held accessory (the wardrobe's preview shows it as a try-on)", async ({ page }) => {
+  const errors = await openGame(page);
+  const heroExtra = () => page.evaluate(async () => (await import("./src/client/three/previews.js")).outfitModel("p1")?.extra?.userData.extra ?? null);
+  const at = async tab => { await page.evaluate(t => { const b = window.__bb; b.resetMenus(); b.openShop("home", t); }, tab); await frames(page); await frames(page); return heroExtra(); };
+  await freeDevice(page);
+  expect(await at("progress"), "held: none on the Progress page").toBeNull();
+  expect(await at("wardrobe"), "the wardrobe's preview shows what is kept, as a try-on").toBe("facepaint");
+  await page.evaluate(() => { window.__bb.entitlement.set("full", "test"); });
+  expect(await at("progress"), "bought: worn").toBe("facepaint");
   expect(errors).toEqual([]);
 });
 
@@ -424,7 +452,10 @@ test("enforce on, free device: a full paid page's rewards show 🎁 and open the
   await load(page, [], ["goal", "icecream", "statues", "surf", "sleepy", "dizzy", "grouphug"].map((id, i) => [id, ago(20 - i)]));
   await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; window.__bb.resetMenus(); });
   await open(page, "album", 6);
-  expect([(await info(page)).giftSlots, await hasButton(page, "album:try:0"), await hud(page, "album:need:0")], "7 found, 3 of them count: not earned for the Book's 8, the 4 waits for a free one").toEqual([[], false, "Find 4 secrets"]);
+  expect([(await info(page)).giftSlots, await hasButton(page, "album:try:0"), await hud(page, "album:need:0")], "7 found, 3 of them count: the 4 waits for a free one, and the Book's 8 and 12 are 🎁 with their need line").toEqual([[8, 12], false, "Find 4 secrets"]);
+  expect([await hasButton(page, "album:gift:1"), await hud(page, "album:need:1"), await hud(page, "album:need:2")], "not earned: the 🎁 and what it takes, like the wardrobe").toEqual([true, "Find 8 secrets", "Find 12 secrets"]);
+  await open(page, "album", 1);
+  expect([(await info(page)).reward.earned, (await info(page)).gift, await hasButton(page, "album:gift")], "a paid page not full yet: the 🎁 too").toEqual([false, true, true]);
   expect(errors).toEqual([]);
 });
 

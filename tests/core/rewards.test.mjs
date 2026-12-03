@@ -144,3 +144,10 @@ test("the new-reward date counts only what the device can wear, and the save sti
   grantRewards(p);
   assert.deepEqual(p.owned.extra, ["starshades", "facepaint"], "nothing is taken from the save");
 });
+
+test("the new-reward date of a secrets reward is the n-th of the secrets that count on this device", () => {
+  const at = (ids, day) => ids.map((id, i) => [id, `2026-12-0${day}T0${i + 1}:00:00.000Z`]);
+  const p = Object.assign(freshProgress(), { secrets: Object.fromEntries([...at(["goal", "icecream", "statues"], 1), ...at(["sleepy", "dizzy", "grouphug", "doublekiss"], 2)]) });
+  assert.equal(newestReward(p, FULL), Date.parse("2026-12-02T01:00:00.000Z"), "all seven count: the 4th is the first free one");
+  assert.equal(newestReward(p, FREE), Date.parse("2026-12-02T04:00:00.000Z"), "only the four free ones count: the 4th of them");
+});

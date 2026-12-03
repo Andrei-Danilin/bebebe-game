@@ -9,10 +9,10 @@ import { entitlement } from "./entitlement.js";
 import { markSeen, seenAt } from "./progress.js";
 
 /** the items a reward `from` ("page:<world>" | "secrets:<n>") gives; `earned`: this progress has earned it (from its finds and secrets: the same state the grant works from); `usable`: this device may wear it
- * (SPEC-083: not an accessory of a paid world without the Full game); `gift`: earned, but only the Full game opens it (the strips draw 🎁) */
+ * (SPEC-083: not an accessory of a paid world without the Full game); `gift`: only the Full game opens it, earned or not (the strips draw 🎁, as the wardrobe does) */
 export function rewardOf(from) {
-  const earned = rewardEarned(progress, from), usable = rewardUsable(progress, from, entitlement());
-  return { items: rewardItems(from), earned, usable, gift: earned && !usable && rewardGift(from, entitlement()) };
+  const ent = entitlement();
+  return { items: rewardItems(from), earned: rewardEarned(progress, from), usable: rewardUsable(progress, from, ent), gift: rewardGift(from, ent) };
 }
 /** the sprites the wardrobe shows now: what each kid and Dad wear or try on (asked a screen ahead, so no picture pops in) */
 export const wardrobeArt = () => [...["p1", "p2"].map(k => EXTRAS[skinSel[k].extra]), DAD_EXTRAS[skinSel.dadExtra]].filter(q => q.from !== "free").map(q => extraArtName(q.id));
