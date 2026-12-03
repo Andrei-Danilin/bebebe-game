@@ -88,10 +88,10 @@ export function moveCardFocus(d) {
   const el = document.querySelector(".bb-card"), n = el ? cardButtons(el).length : 0;
   if (n) setHighlight(el, (highlighted(el) + d + n) % n);
 }
-// SPEC-086: ↑ / ↓ and the D-pad up / down scroll the long text of a card (the Privacy card's .legal-text) by about a line; no such text → nothing
+// SPEC-086: ↑ / ↓ and the D-pad up / down scroll the long text of a card (the Privacy card's .legal-text, else a page card's own scroll box) by about a line
 function scrollCard(dir) {
-  const text = document.querySelector(".bb-card .legal-text");
-  if (text) text.scrollTop += dir * LOOK.CARD_SCROLL;
+  const box = document.querySelector(".bb-card .legal-text") || document.querySelector(".bb-card.page > div");
+  if (box) box.scrollTop += dir * LOOK.CARD_SCROLL;
 }
 // a direction on an open card — a key (ArrowLeft…) or a D-pad button (14 left, 15 right, 12 up, 13 down): ← / → move the highlight, ↑ / ↓ scroll; false for anything else
 const CARD_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] };
