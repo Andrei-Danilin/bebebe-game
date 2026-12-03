@@ -41,7 +41,7 @@ export const DEPLOY = {
   },
   // SPEC-061: the Android app's game updates (the release train publishes the signed bundles on the site Worker under /app/; scripts/app-bundle.js, src/client/app-update.js). Here, not in config.js, so tuning one
   // does not move CORE_BUILD. BUNDLE_BASE — the address of the bundles (a manifest's `url` must start with it) and MANIFEST_URL — the file the app asks, both under APP_PATH; PUBLIC_KEY — the ECDSA P-256 key the manifests
-  // are verified with (SPKI DER, base64; Andrei's, 2026-12-03: `node scripts/app-key.js --new` made the pair, the private half is the repository secret APP_BUNDLE_SIGNING_KEY; an empty key would make the app refuse every
+  // are verified with (SPKI DER, base64; Andrei's, 2026-12-03: `node scripts/app-key.js --new` made the pair, the private half is the secret APP_BUNDLE_SIGNING_KEY of the environment `app-signing`, which only master reaches; an empty key would make the app refuse every
   // manifest). CHECK_EVERY — seconds: at most one check of the manifest per that long (on start and on return to the app); READY_WAIT — seconds a new bundle has to say notifyAppReady() once the game is ready (capacitor.config.json
   // appReadyTimeout = READY_WAIT x 1000, a test pins it; not less than LOOK.SPLASH_MAX_S: the game may take that long to start); PLAY_HIGH_PRIORITY — the Google Play update priority (0-5) from which it is installed at
   // once, not offered; FLUSH_WAIT — seconds the app waits for its saves to be written before it switches bundle or installs an update; SWITCH_RECHECK — seconds: a bundle that waited longer than this for a safe moment is checked

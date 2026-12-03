@@ -128,6 +128,7 @@ jobs:
       - name: The commit may be signed for (master's history, or a v* tag)
         run: |
           [ -f scripts/app-bundle.js ] || exit 0
+          [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::release.yml is started from master (push, or gh workflow run release.yml --ref master): the app's signing key is reachable from master only, and a rollback is -f ref=vX from master"; exit 1; }
           sha=$(git rev-parse HEAD)
           if git merge-base --is-ancestor "$sha" origin/master; then echo "$sha is on master"
           elif git tag --points-at "$sha" | grep -q '^v[0-9]'; then echo "$sha carries a release tag"
@@ -231,11 +232,12 @@ jobs:
 
   # SPEC-061 AC 2: the ONLY job with the app bundle's signing key, and it runs no code of the ref being deployed: it checks out the workflow's own commit (master's, the one that holds this file), takes the
   # zip and the fields `build` made, checks that the zip is the one the fields name (sha256), signs the manifest with master's scripts/app-bundle.js and uploads only app-update.json. `environment: app-signing`
-  # is Andrei's gate (the deployment branch and tag policy; docs/release-android.md). Every deploy job needs this one, so a missing secret or a failed signature stops them all before anything goes live.
+  # is Andrei's gate (its deployment policy: the master branch only, no tag policy: release.yml never runs on a tag, and a rollback is -f ref=vX from master; docs/release-android.md). The job runs master's code: on a push that is the
+  # deployed commit, which is part of master's history, on a dispatch it is master's head. Every deploy job needs this one, so a missing secret or a failed signature stops them all before anything goes live.
   # The last command only exits non-zero: it looks for the key itself in the unpacked zip and the manifest (no output, never an echo).
   sign-bundle:
     needs: [resolve, build]
-    if: ${{ needs.build.outputs.bundle == 'true' }}
+    if: ${{ needs.build.outputs.bundle == 'true' && github.ref == 'refs/heads/master' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: app-signing
