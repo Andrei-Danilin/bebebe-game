@@ -10,6 +10,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 ### Added
 
 - Hidden stickers on levels and a sticker album (SPEC-076).
+- Twelve hidden jokes and a Book of secrets: Dad snores, kids get dizzy, a group hug, a goal and more (SPEC-077).
 
 ### Changed
 
