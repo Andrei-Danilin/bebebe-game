@@ -128,7 +128,6 @@
   ],
   [
    ["back.spec.js"],
-   ["btnlayout.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -137,11 +136,14 @@
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["look3d.spec.js"],
    ["noflash.spec.js"],
+   ["sw-hardening.spec.js"],
    ["worlditems.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
+   ["invariants.spec.js"],
    ["levels.spec.js"],
+   ["native-phone.spec.js"],
+   ["online-compat.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -197,12 +199,11 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["quality.spec.js"],
-   ["site.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["quality.spec.js"]
   ],
   [
    ["errors.spec.js"],
+   ["fixedstep.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -246,13 +247,12 @@
    ["pwa.spec.js"],
    ["secrets.spec.js"],
    ["switches.spec.js"],
-   ["tooling.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
-   ["album.spec.js"],
-   ["balance.spec.js"],
+   ["env.spec.js"],
    ["grownups.spec.js"],
+   ["lifecycle.spec.js"],
    ["names.spec.js"],
    ["tip.spec.js"],
    ["tutorial.spec.js"],
@@ -260,7 +260,7 @@
   ],
   [
    ["audio-offline.spec.js"],
-   ["env.spec.js"],
+   ["balance.spec.js"],
    ["finds-slots.spec.js"],
    ["i18n.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
@@ -279,15 +279,14 @@
   ],
   [
    ["accessories.spec.js"],
+   ["album.spec.js"],
    ["art.spec.js"],
-   ["invariants.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 2)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone)"],
-   ["lifecycle.spec.js"],
    ["modules.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -306,8 +305,8 @@
    ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
   ],
   [
+   ["assets.spec.js"],
    ["audio.spec.js"],
-   ["fixedstep.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -318,13 +317,14 @@
    ["tricks.spec.js"]
   ],
   [
-   ["assets.spec.js"],
-   ["native-phone.spec.js"],
-   ["online-compat.spec.js"],
+   ["bosses.spec.js"],
+   ["btnlayout.spec.js"],
    ["perf.spec.js"],
    ["rain.spec.js"],
    ["settings.spec.js"],
-   ["story.spec.js"]
+   ["site.spec.js"],
+   ["story.spec.js"],
+   ["wardrobe.spec.js"]
   ]
  ]
 }
