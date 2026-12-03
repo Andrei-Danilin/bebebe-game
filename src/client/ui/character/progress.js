@@ -2,13 +2,12 @@
 
 import { BONUS_WORLDS, CFG, levelsPerWorld, MAIN_WORLDS, UPGRADES, upgTop, WORLDS } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
-import { BIG_SKINS, SLOTS } from "../../../core/wardrobe.js";
 import { L } from "../../../i18n.js";
 import { UPG_ART, worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
 import { LOOK } from "../../look.js";
 import { nameFor } from "../../names.js";
-import { LOOK_SLOTS, ownsItem, P_COLORS } from "../../outfits.js";
+import { LISTS, LOOK_SLOTS, ownsItem, P_COLORS } from "../../outfits.js";
 import { ctx, OUT, PHONE } from "../../screen.js";
 import { upgLevel } from "../../shop.js";
 import { ui } from "../../state.js";
@@ -23,10 +22,10 @@ import { minPx, progressGeom } from "../layout.js";
 
 // ---------- SPEC-026: персонаж — страница «Прогресс» (только смотреть; раскладка — Claude): вид и имя игрока 1, звёзды и пройденные
 // миры, по строке на мир (значок, звёзды, уровни, «Пройдено» или замок), рюкзак, улучшения, гардероб ----------
-// одежда своя / всего: шапки, куртки, штаны, Большие (бесплатное — своё; причёски не в счёт — они все бесплатные)
+// одежда своя / всего: шапки, куртки, штаны, Большие (бесплатное — своё; причёски не в счёт — они все бесплатные); SPEC-078: и аксессуары малышей и папы
 export function clothesCount() {
   let n = 0, m = 0;
-  for (const sl of [...LOOK_SLOTS, "big"]) (sl === "big" ? BIG_SKINS : SLOTS[sl]).forEach((_, i) => { m++; if (ownsItem(sl, i)) n++; });
+  for (const sl of [...LOOK_SLOTS, "extra", "big", "dadExtra"]) LISTS[sl].forEach((_, i) => { m++; if (ownsItem(sl, i)) n++; });
   return [n, m];
 }
 // уровни мира: пройдено (won) из levelsPerWorld()

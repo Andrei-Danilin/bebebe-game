@@ -342,10 +342,11 @@ test("SPEC-026: the Progress page shows the save: look and name, stars, worlds, 
   await page.evaluate(save => { const b = window.__bb; b.setProgress(save); b.mode = "home"; }, MIXED);
   await click(page, "home:shop");
   const d = await page.evaluate(() => {
-    const b = window.__bb, W = b.wardrobe(), p = b.progress, own = { hat: "hats", jacket: "jackets", pants: "pants", big: "big" };
-    // clothes counted here from the wardrobe lists, not by the game's clothesCount
-    const lists = [["hat", W.hat], ["jacket", W.jacket], ["pants", W.pants], ["big", W.big]];
-    const clothes = [lists.reduce((a, [k, l]) => a + l.filter(q => !q.price || p.owned[own[k]].includes(q.id)).length, 0), lists.reduce((a, [, l]) => a + l.length, 0)];
+    const b = window.__bb, W = b.wardrobe(), p = b.progress, own = { hat: "hats", jacket: "jackets", pants: "pants", big: "big", extra: "extra", dadExtra: "dadExtra" };
+    // clothes counted here from the wardrobe lists, not by the game's clothesCount (SPEC-078: the accessories too — free when nothing earns them, `from` "free")
+    const lists = [["hat", W.hat], ["jacket", W.jacket], ["pants", W.pants], ["big", W.big], ["extra", W.extra], ["dadExtra", W.dadExtra]];
+    const free = q => (q.from ? q.from === "free" : !q.price);
+    const clothes = [lists.reduce((a, [k, l]) => a + l.filter(q => free(q) || p.owned[own[k]].includes(q.id)).length, 0), lists.reduce((a, [, l]) => a + l.length, 0)];
     const I = b.I18N.en;
     return { info: b.progressInfo, hud: b.hudRects, buttons: b.buttonRects, clothes, previews: b.skinPanels(), I: { lockedBonus: I.lockedBonus, clothes: I.clothes(...clothes) } };
   });
