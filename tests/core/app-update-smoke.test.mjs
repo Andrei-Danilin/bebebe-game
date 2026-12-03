@@ -97,3 +97,25 @@ test("the evidence keeps the updater's lines of a logcat — the plugin, the pag
   const log = ["01 I CapgoUpdater: Auto update is disabled", "02 I SystemServer: boot", "03 E Capacitor/Console: app update: a manifest signature was refused", "04 D chromium: [INFO:CONSOLE] x", "05 V ActivityManager: Start proc"].join("\n");
   assert.deepEqual(smoke.updaterLines(log).split("\n").map(l => l.slice(0, 2)), ["01", "03", "04"]);
 });
+
+test("an app the system killed under a check is started again and attached again (run 47094795696: Android killed it when Google's services died)", async () => {
+  const calls = [], say = [];
+  let alive = false;
+  const api = {
+    sh: async (_d, cmd) => { calls.push(cmd); return alive ? "4321\n" : ""; },
+    startApp: async () => { calls.push("start"); alive = true; },
+    attach: async () => { calls.push("attach"); return "new page"; }
+  };
+  const ctx = { device: "d", page: "old page", say: line => say.push(line) };
+  assert.equal(await smoke.ensureAlive(ctx, api), true);
+  assert.deepEqual(calls, ["pidof com.bebebegames.atrapar", "start", "attach"]);
+  assert.equal(ctx.page, "new page");
+  assert.match(say[0], /process is gone/);
+  assert.equal(await smoke.ensureAlive(ctx, api), false, "a running app is left alone");
+  assert.deepEqual(calls.slice(3), ["pidof com.bebebegames.atrapar"]);
+  // `until` keeps waiting through the restart: the test is false until the new process has done its work
+  alive = false; calls.length = 0;
+  let asked = 0;
+  assert.equal(await smoke.until(ctx, 20_000, async () => ++asked >= 2, api), true);
+  assert.ok(calls.includes("start"));
+});
