@@ -143,16 +143,25 @@ function drawSecret(s, i, cell) {
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
   Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, secretName(s.id), off(act), "album:slot:" + i, cell.w), { main: i === 0 });   // (the button's name is the secret's, hint or not: the hint is drawn text, and ends with "…" in one language)
 }
+// the three slots of the Book's strip with the Try-it-on button of width `btn`: each its reward, what leads (the button or the 🎁) and, unless earned, its need line — which shares what the other parts leave of the strip's width (never less than
+// LOOK.ALBUM_LOOK.needW of it), so a long language's line takes one row or two, not three
+function bookSlots(r, btn, pic) {
+  const h = own("strip"), g = own("gap");
+  const slots = CFG.SECRET_REWARDS.map(n => {
+    const reward = rewardOf("secrets:" + n), lead = reward.usable ? btn : h * Number(reward.gift);
+    return { n, reward, lead, needed: !(reward.usable || (reward.earned && reward.gift)) };
+  });
+  const fixed = slots.reduce((a, s) => a + rewardWidth(s.reward.items, pic) + g + s.lead + (s.needed && s.lead ? g : 0), 0), needers = slots.filter(s => s.needed).length;
+  const room = Math.max(r.w * A().needW, (r.w - 2 * g - fixed) / Math.max(1, needers));
+  return slots.map(s => {
+    const need = s.needed ? noteRows(L().extraFromSecrets(s.n), own("label"), minHint(), room, 2) : null;
+    return { ...s, need, w: rewardWidth(s.reward.items, pic) + g + s.lead + (need ? (s.lead ? g : 0) + need.w : 0) };
+  });
+}
 // the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is (SPEC-083: 🎁 when only the Full game opens
 // it, with what it takes while it is not earned), else what it takes; the slots share the width by what they hold → what the probe reads
 function bookRewards(r) {
-  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic;
-  const make = btn => CFG.SECRET_REWARDS.map(n => {
-    const reward = rewardOf("secrets:" + n), { usable, gift } = reward;
-    const need = usable || (reward.earned && gift) ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
-    const lead = usable ? btn : h * Number(gift);   // (the Try-it-on button or the 🎁, then the need line)
-    return { n, reward, need, lead, w: rewardWidth(reward.items, pic) + g + lead + (need ? (lead ? g : 0) + need.w : 0) };
-  });
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, make = btn => bookSlots(r, btn, pic);
   const width = list => list.reduce((a, s) => a + s.w, 0) + 2 * g;
   const words = make(tryWidth(h)), icon = width(words) > r.w, slots = icon ? make(h) : words;   // (all three earned in a long language: the buttons shrink to the wardrobe's picture)
   let x = r.x + Math.max(0, (r.w - width(slots)) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)

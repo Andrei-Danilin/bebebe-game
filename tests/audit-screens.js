@@ -82,6 +82,9 @@ function screensOf(b) {
     // SPEC-083: owned, but the Full game opens it (🎁); the Field's page full on a free device (🎁 in place of "Try it on"); all twelve secrets on a free device (🎁 for the 8 and the 12)
     ["shop wardrobe (extras: owned, the Full game opens)", wardrobeExtras(true, 3, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],
     ["album (the Field full, the Full game opens)", albumOf(["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift" }],
+    // SPEC-083: not earned, the Full game opens it — 🎁 and what it takes: the Book's 8 and 12 with paid-world secrets found (the 4 waits for a free one), a paid page not full yet
+    ["book (gift slots with their need line, free device)", bookOf(["sleepy", "dizzy", "grouphug", "statues", "surf"], () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift:1", fits: true }],
+    ["album (a paid page not full, the Full game opens)", albumOf(["field-3", "field-6"], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift" }],
     ["book (twelve secrets, free device)", bookOf(b.CFG.SECRETS.list.map(s => s.id), () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:gift:1", fits: true }],
     ["shop wardrobe (extras: a locked accessory and a Buy note)", wardrobeBuy(false), { mode: "shop", id: "buy-look:p1" }],
     ["shop wardrobe (extras: a locked accessory and the Buy button armed)", wardrobeBuy(true), { mode: "shop", id: "buy-look:p1" }],
