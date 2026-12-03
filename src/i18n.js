@@ -714,7 +714,7 @@ export const HTML_LANG = { pt: "pt-BR" };        // <html lang>: португа�
 // SPEC-086: the privacy policy of a language, written with the publisher and the contact of deploy.js: { title, sections: [{ id, h, p: [paragraphs] }], web: the page's address }. The one place the page (scripts/privacy.js) and the grown-ups card (ui/grownups.js) read it from
 export function privacyDoc(l) {
   const { PUBLISHER, CONTACT, DATE, PATH } = DEPLOY.PRIVACY, t = I18N[l];
-  return { title: t.privacyTitle, sections: t.privacyText({ publisher: PUBLISHER, contact: CONTACT, date: DATE }), web: new URL(PATH, DEPLOY.ONLINE.SHARE_BASE).href };
+  return { title: t.privacyTitle, sections: t.privacyText({ publisher: PUBLISHER, contact: CONTACT, date: DATE }), web: DEPLOY.ONLINE.SHARE_BASE.replace(/[/]*$/, "/") + PATH };
 }
 // SPEC-028: язык при запуске — сохранённый (bebebe-lang: старые en/es/ru, новый pt); если его нет и это самый первый запуск
 // (нет и bebebe-progress) — первый язык браузера из наших (pt-BR, pt-PT → pt; es-AR → es; ru-RU → ru), иначе английский.
