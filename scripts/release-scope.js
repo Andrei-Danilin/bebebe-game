@@ -98,7 +98,7 @@ if (require.main === module) {
       const waitMs = num("--wait-ms", 0), everyMs = num("--every-ms", 1);
       const g = await waitForServer({ url, decideFor, waitMs, everyMs });
       if (g.ok) { log(`the live server runs this commit's server code (core ${headCore}): the site may go live`); return; }
-      log(`the live server still does not run this commit's server code after ${Math.round(g.waited / 1000)} s (${g.d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.`);
+      log(`the live server still does not run this commit's server code after ${Math.round(g.waited / 1000)} s (${g.d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.${g.prod ? "" : ` Asked ${url}: no answer — is production up, is the address right, does the runner's network reach it?`}`);
       process.exit(1);
     }
     const event = arg("--event") || "push", server = arg("--server") || "auto";
