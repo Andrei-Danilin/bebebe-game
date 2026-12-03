@@ -5,7 +5,7 @@ Complexity: S
 Branch: SPEC-087-tidy-ups
 Decided by:
 - Andrei (2026-12-03, the run scope): backlog tidy-ups and small findings; the missing snore and cheer sounds (he generates them from Claude's prompts).
-- Andrei (2026-12-03, asked for Claude's recommendation; Claude recommended and wrote it here, Andrei can still say otherwise before the run): **the save-version rule**: `SAVE_VERSION` stays at 3 and is not raised for an added field.
+- Andrei (2026-12-03, accepted Claude's recommendation in the project thread): **the save-version rule**: `SAVE_VERSION` stays at 3 and is not raised for an added field.
 - Claude: the list below, each item from a BACKLOG row.
 
 ## Description
