@@ -1,6 +1,6 @@
 # SPEC-081 — Two layout faults: "Плюх-вечеринка" on the phone's Book page, and the phone wardrobe's Buy note with a locked accessory
 
-Status: ready
+Status: done (merged by "Merge SPEC-081", see git log)
 Complexity: S
 Branch: SPEC-081-layout-fixes
 Decided by:
