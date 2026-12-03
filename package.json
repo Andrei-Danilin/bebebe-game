@@ -52,7 +52,7 @@
     "@capgo/capacitor-updater": "8.54.2",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
-    "eslint": "10.14.0",
+    "eslint": "10.16.0",
     "eslint-plugin-sonarjs": "4.2.3",
     "globals": "17.14.0",
     "jscpd": "5.4.3",
