@@ -360,7 +360,7 @@ export function initInput() {
     const pu = pendingUp; pendingUp = null;
     if (!pu || pu.pointerId !== e.pointerId || stale) return;
     const hit = hitButton(toGame(e));
-    if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
+    if (hit && pu.id && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
   });
   canvas.addEventListener("pointercancel", e => { endStick(e); ui.mapSwipe = null; });
   canvas.addEventListener("lostpointercapture", endStick);   // SPEC-038 AC 1: a pointer the browser no longer follows leaves the stack
