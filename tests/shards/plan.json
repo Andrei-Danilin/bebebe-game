@@ -2,11 +2,11 @@
  "shards": 10,
  "entries": [
   [
-   ["balance.spec.js"],
+   ["csp.spec.js"],
    ["economy.spec.js"],
+   ["finds.spec.js"],
    ["input-safety.spec.js"],
    ["music.spec.js"],
-   ["names.spec.js"],
    ["native.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -250,18 +250,18 @@
    ["wardrobe.spec.js"]
   ],
   [
-   ["accessories.spec.js"],
    ["album.spec.js"],
+   ["balance.spec.js"],
    ["grownups.spec.js"],
-   ["invariants.spec.js"],
-   ["modules.spec.js"],
+   ["names.spec.js"],
    ["tip.spec.js"],
-   ["tutorial.spec.js"]
+   ["tutorial.spec.js"],
+   ["worlds.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
-   ["csp.spec.js"],
-   ["finds.spec.js"],
+   ["env.spec.js"],
+   ["finds-slots.spec.js"],
    ["i18n.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.5)"],
@@ -278,9 +278,9 @@
    ["storyfit.spec.js"]
   ],
   [
+   ["accessories.spec.js"],
    ["art.spec.js"],
-   ["env.spec.js"],
-   ["finds-slots.spec.js"],
+   ["invariants.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 2)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
@@ -288,6 +288,7 @@
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone)"],
    ["lifecycle.spec.js"],
+   ["modules.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
@@ -302,8 +303,7 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["worlds.spec.js"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
   ],
   [
    ["audio.spec.js"],

@@ -117,6 +117,7 @@ export function toGame(e) {
 // screenChanged) — a pointer then does nothing until the next frame draws the screen shown now
 const staleButtons = () => ui.buttonsGen !== ui.screenSeq;
 const hitButton = p => ui.buttons.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+export const buttonKey = b => b.id || b.act.name;   // the one name of a button: its id, else its action's (OK, Done have no id) — a press that waits for its release, `__bb.tapButton` and `buttonRects` all use it
 // SPEC-047: a key (Enter, Space, a letter) or the pad's A pressing a menu button sounds like a pointer press
 const tap = () => playSound("tap");
 // SPEC-047: a button press — its click sound (tap / back / page), then its action
@@ -311,13 +312,13 @@ export function initInput() {
     const hit = stale ? null : hitButton(p);
     // SPEC-017: на карте и в главах истории кнопки срабатывают на отпускании — палец, сдвинутый вбок, листает миры / главы
     if (swipes()) {
-      ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? hit.id : null, mode };
+      ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? buttonKey(hit) : null, mode };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }   // отпускание за краем холста — тоже наше
       return;
     }
     if (stale && mode !== "play") return;
     if (mode === "levelCard" && !hit && ui.cardRect && !(p.x >= ui.cardRect.x && p.x <= ui.cardRect.x + ui.cardRect.w && p.y >= ui.cardRect.y && p.y <= ui.cardRect.y + ui.cardRect.h)) { if (ui.tip) closeTip(); else closeCard(); return; }   // SPEC-042: a tap beside the "New here!" card closes only it
-    if (hit && hit.onUp) { pendingUp = { id: hit.id, pointerId: e.pointerId }; return; }
+    if (hit && hit.onUp) { pendingUp = { id: buttonKey(hit), pointerId: e.pointerId }; return; }
     if (hit) { press(hit); return; }
     if (mode === "scene") { sceneNext(); return; }      // SPEC-022: тап по заставке — дальше
     if (mode === "play" && e.pointerType !== "mouse") {
@@ -353,13 +354,13 @@ export function initInput() {
         return;
       }
       const h = stale ? null : hitButton(p);
-      if (h && sw.hit && h.id === sw.hit) press(h);
+      if (h && sw.hit && buttonKey(h) === sw.hit) press(h);
       return;
     }
     const pu = pendingUp; pendingUp = null;
     if (!pu || pu.pointerId !== e.pointerId || stale) return;
     const hit = hitButton(toGame(e));
-    if (hit && hit.id === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
+    if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
   });
   canvas.addEventListener("pointercancel", e => { endStick(e); ui.mapSwipe = null; });
   canvas.addEventListener("lostpointercapture", endStick);   // SPEC-038 AC 1: a pointer the browser no longer follows leaves the stack
