@@ -374,6 +374,8 @@ export const CFG = {
     surf: { waves: 3 },
     snowdad: { hits: 3 }
   },
+  // SPEC-078: how many secrets of the Book give a reward (the accessories `from: "secrets:<n>"` of wardrobe.js): the three slots of the Book page — 4: a kid's item, 8: Dad's, 12: one of each
+  SECRET_REWARDS: [4, 8, 12],
   // правила честности уровня
   DOOR_APRON: 2,             // клеток свободно перед каждой дверью домиков
   HOUSE_PATH: [18, 70],      // клеток — путь Большого от его двери до клетки перед дверью маленьких (A*)
