@@ -165,9 +165,7 @@ export const CFG = {
   SAVE_MAX_CHARGES: 9999,    // зарядов каждой вещи запаса (inv.*) не больше
   SAVE_HELD_DEPTH: 32,       // SPEC-066: самое глубокое неизвестное значение сохранения, которое хранится и пишется обратно (известные — не глубже 4); глубже — отбрасывается
   SAVE_SESSION_DAYS: 1,      // копия начала сессии (bebebe-save-session) обновляется не чаще, чем раз в столько дней
-  // SPEC-061 (Андрей, 2026-11-29): приложение Android само подтягивает файлы игры, как сайт. CHECK_EVERY — сек: не чаще одной проверки манифеста за столько (при запуске и при возврате в приложение); READY_WAIT — сек, за которые
-  // новая сборка должна сказать notifyAppReady() после показа главного экрана, иначе плагин вернёт прежнюю (capacitor.config.json appReadyTimeout = READY_WAIT × 1000, тест следит); PLAY_HIGH_PRIORITY — приоритет обновления в Google Play (0–5), с которого оно ставится сразу, а не по желанию; BUNDLE_BASE, MANIFEST_URL, PUBLIC_KEY — адреса и ключ проверки подписи (deploy.js)
-  APP_UPDATE: { CHECK_EVERY: 3600, READY_WAIT: 10, PLAY_HIGH_PRIORITY: 4, ...DEPLOY.APP_UPDATE },
+  APP_UPDATE: { ...DEPLOY.APP_UPDATE },   // SPEC-061 (Андрей, 2026-11-29): приложение Android само подтягивает файлы игры, как сайт; числа, адрес и ключ — в deploy.js (вне CORE_BUILD)
   MOVE_MAX: DEPLOY.MOVE_MAX,           // SPEC-014 AC 13: самый большой перенос сохранения на новый адрес (#move=…), байт JSON; больше — игнорируется (задаётся в deploy.js)
   FAREWELL_DAYS: DEPLOY.FAREWELL_DAYS, // SPEC-014 AC 14: сколько дней старый адрес (GitHub Pages) держит страницу переезда, прежде чем репозиторий закроют (deploy.js; для docs)
   RESET_CONFIRM_DELAY: 0.8,  // сек: отдельная кнопка «Да, стереть всё» после первого нажатия не слушает касания

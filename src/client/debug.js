@@ -43,7 +43,7 @@ import { setLang } from "./progress.js";
 import { resetProgress } from "./reset.js";
 import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, setOnlineNameField, setOnlineShareField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, saveState, validSave } from "./save.js";
 import { updateChecks, updateReady } from "./update.js";
-import { appUpdateNow } from "./app-update.js";
+import { appUpdateNow, setAppUpdateNow } from "./app-update.js";
 import { CSS_H, CSS_W, fitCount, isStandalone, PHONE, rotateWall, setSimMode, simMode, UH, UW } from "./screen.js";
 import { buyGloves, buyKisses, buyRescueKit, buyUpgrade, setEquip } from "./shop.js";
 import { mode, MODES, screenChanged, ui } from "./state.js";
@@ -298,7 +298,7 @@ export function installDebug() {
     get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
-    get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow; },   // SPEC-061: the app's Update now state (phase and percent, app-update.js); SPEC-038: how many times fit() rebuilt the canvases; the "turn your device" test
+    get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow(); }, setAppUpdateNow,   // SPEC-061: the app's Update now state (phase and percent, app-update.js); SPEC-038: how many times fit() rebuilt the canvases; the "turn your device" test
     get uiSize() { return { w: UW, h: UH, cssW: CSS_W, cssH: CSS_H, scale: CSS_W / UW }; }, toGame,
     get names() { return allNames(); }, setName, nameOf, inDanger, get stars() { return G.bonusStars; }, spawnStar, giveReward,
     get dangerZone() { return G.dangerZone; }, get safeZone() { return G.safeZone; }, get texts() { return ui.texts; }, generateLevel,

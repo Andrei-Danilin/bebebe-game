@@ -253,30 +253,39 @@ function updateNow() {
   const reload = () => location.reload();
   try { Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(r => r && r.update()).catch(() => { /* no worker: the reload is the update */ }).finally(reload); } catch (e) { reload(); }
 }
-// the words of updateRequired: the web's; in the app they follow what Update now did (app-update.js appUpdateNow: failed = no internet or a failed download, store = Google Play has to do it)
+// the words of updateRequired: the web's; in the app they follow what Update now did (app-update.js appUpdateNow: store = Google Play has to do it, failed = it did not work now) and whether the device is offline,
+// said before the first tap too (navigator.onLine)
 const updateText = (old, app) => {
-  const E = L().onlineErr;
+  const E = L().onlineErr, phase = appUpdateNow().phase;
   if (!old || !app) return E[net.error];
-  return { failed: L().updateFailedNote, store: E.updateRequiredApp }[appUpdateNow.phase] || E.updateRequired;
+  if (phase === "store") return E.updateRequiredApp;
+  if (navigator.onLine === false) return L().updateNeedsInternet;
+  return phase === "failed" ? L().updateFailedNote : E.updateRequired;
 };
-// the download's progress while Update now works (the app): a bar in the button's place, its percent in the rect's text (the probe)
-function drawProgress(f, h) {
-  const w = Math.min(c(PHONE ? 260 : 280), f.X1 - f.X0), x = (f.X0 + f.X1) / 2 - w / 2, y = f.Y1 - h * 2 - c(PHONE ? 8 : 16), bh = c(PHONE ? O().barH.phone : O().barH.desk);
-  rr(x, y, w, bh, bh / 2); fillStroke(O().pill, c(2), M().ink);
-  if (appUpdateNow.percent > 0) { rr(x, y, Math.max(bh, w * Math.min(1, appUpdateNow.percent / 100)), bh, bh / 2); fillStroke(M().ok, c(2), M().ink); }
-  rect("online:progress", x, y, w, bh, String(Math.round(appUpdateNow.percent)));
+// where the update button stands, and the download's bar in its place while Update now works: the centre x, the top y and the room of the slot (one place for both)
+function updateSlot(f) {
+  const w = Math.min(c(PHONE ? O().phoneUpdateW : O().updateW), f.X1 - f.X0), h = f.B;
+  return { x: (f.X0 + f.X1) / 2 - w / 2, y: f.Y1 - h * 2 - c(PHONE ? O().phoneUpdateGap : O().updateGap), w, h };
+}
+// the bar, its percent in the rect's text (the probe)
+function drawProgress(slot) {
+  const bh = c(PHONE ? O().phoneBarH : O().barH), y = slot.y + (slot.h - bh) / 2, { percent } = appUpdateNow();
+  rr(slot.x, y, slot.w, bh, bh / 2); fillStroke(O().pill, c(2), M().ink);
+  if (percent > 0) { rr(slot.x, y, Math.max(bh, slot.w * Math.min(1, percent / 100)), bh, bh / 2); fillStroke(M().ok, c(2), M().ink); }
+  rect("online:progress", slot.x, y, slot.w, bh, String(Math.round(percent)));
 }
 function drawError() {
   // updateRequired: the Update now button, on the web and in the app (the same words); while the app downloads, the progress bar in its place
-  const app = nativeApp(), old = net.error === "updateRequired", working = old && app && appUpdateNow.phase === "working";
+  const app = nativeApp(), old = net.error === "updateRequired", working = old && app && appUpdateNow().phase === "working";
   const text = updateText(old, app) || L().onlineErr.other, update = old && (app || webPage());
-  const f = frame(), th = title(f, L().online);
+  const f = frame(), th = title(f, L().online), slot = updateSlot(f);
   const mh = message(f, f.Y0 + th + c(PHONE ? 8 : 40), text, "online:error");
   backButton(f, L().backToMenu, !update);
-  if (working) drawProgress(f, f.B);
+  if (working) drawProgress(slot);
   else if (update) {
-    const h = f.B, label = "🔄 " + L().updateNow, w = Math.min(btnWide(c(PHONE ? 260 : 280), label, "main", h), f.X1 - f.X0);   // (as wide as its words need: SPEC-074)
-    mk("online:update", (f.X0 + f.X1) / 2 - w / 2, f.Y1 - h * 2 - c(PHONE ? 8 : 16), w, h, label, M().play, app ? startAppUpdate : updateNow, { role: "main", main: true });
+    const label = "🔄 " + L().updateNow, w = Math.min(btnWide(slot.w, label, "main", slot.h), f.X1 - f.X0);   // (as wide as its words need: SPEC-074)
+    const here = () => mode === "online" && net.error === "updateRequired";   // the kid is still on this screen: the app may switch bundles under it (it has gone elsewhere: the bundle waits for a safe moment)
+    mk("online:update", slot.x + slot.w / 2 - w / 2, slot.y, w, slot.h, label, M().play, app ? () => startAppUpdate(here) : updateNow, { role: "main", main: true });
   }
   return mh;
 }

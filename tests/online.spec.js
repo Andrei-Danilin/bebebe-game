@@ -2584,16 +2584,20 @@ test.describe("SPEC-060: online compatibility on the screens", () => {
     expect(await hudText(page, "online:error"), "the web's words: the button does the rest").toBe("The game needs an update to play online");
     expect(await buttonIds(page)).toEqual(expect.arrayContaining(["online:back", "online:update"]));
     expect(await page.evaluate(() => window.__bb.buttonRects.find(b => b.id === "online:update").text), "the same button and text as the web").toBe("🔄 Update now");
+    await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value: false, configurable: true }));
+    await frames(page);
+    expect(await hudText(page, "online:error"), "offline: said before the tap, on the same screen").toBe("Updating needs the internet. Check it and try again.");
+    await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value: true, configurable: true }));
     await tap(page, "online:update");   // (no updater in a page: the plain failure)
     await frames(page);
     expect(await page.evaluate(() => window.__bb.appUpdateNow.phase)).toBe("failed");
-    expect(await hudText(page, "online:error")).toBe("Couldn't get the update. Check the internet and try again.");
+    expect(await hudText(page, "online:error")).toBe("The update isn't ready right now. Try again a little later.");
     expect(await buttonIds(page), "it can be tried again").toContain("online:update");
-    await page.evaluate(() => Object.assign(window.__bb.appUpdateNow, { phase: "working", percent: 40 }));
+    await page.evaluate(() => window.__bb.setAppUpdateNow("working", 40));
     await frames(page);
     expect(await page.evaluate(() => window.__bb.hudRects.find(r => r.id === "online:progress").text), "the bar shows the percent").toBe("40");
     expect(await buttonIds(page), "while it downloads there is no button to press twice").not.toContain("online:update");
-    await page.evaluate(() => { window.__bb.appUpdateNow.phase = "store"; });
+    await page.evaluate(() => window.__bb.setAppUpdateNow("store"));
     await frames(page);
     expect(await hudText(page, "online:error"), "Google Play has to do it").toBe("Update the game in Google Play to play online");
   });
@@ -2617,12 +2621,13 @@ test.describe("SPEC-060: online compatibility on the screens", () => {
           expect(await hudText(page, "online:error"), lang).toBe(await errorText(page, key));
           if (compat === null) continue;
           // SPEC-061: what Update now says afterwards (failed: the new text; store: Google Play's) and its progress bar fit as well
-          for (const phase of ["failed", "store", "working"]) {
-            await page.evaluate(p => Object.assign(window.__bb.appUpdateNow, { phase: p, percent: 70 }), phase);
+          for (const phase of ["failed", "store", "working", "offline"]) {
+            await page.evaluate(p => { Object.defineProperty(navigator, "onLine", { value: p !== "offline", configurable: true }); window.__bb.setAppUpdateNow(p === "offline" ? "idle" : p, 70); }, phase);
             await frames(page);
             expect((await screen(page)).overflows, `${lang} ${phase}`).toEqual([]);
           }
-          await page.evaluate(() => { window.__bb.appUpdateNow.phase = "idle"; });
+          await page.evaluate(() => Object.defineProperty(navigator, "onLine", { value: true, configurable: true }));
+          await page.evaluate(() => window.__bb.setAppUpdateNow("idle"));
         }
       } finally { await ctx.close(); }
     });

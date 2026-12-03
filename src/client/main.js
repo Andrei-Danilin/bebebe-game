@@ -28,7 +28,7 @@ import { LOOK } from "./look.js";
 import { initPerf, noteFrame } from "./perf.js";
 import { setPorts } from "./ports.js";
 import { progressReplaced } from "./reset.js";
-import { adoptStale, flushSaves, langPending, loadSave, queueSave, readErrorLog, useNativeStorage } from "./save.js";
+import { acceptedIssued, adoptStale, langPending, loadSave, queueSave, readErrorLog, savesSettled, setAcceptedIssued, useNativeStorage } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
 import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
@@ -118,7 +118,7 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
-  initAppUpdate({ flush: flushSaves, log: logError });       // SPEC-061: the app (only) asks for newer game files, now and on every return
+  initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });       // SPEC-061: the app (only) asks for newer game files, now and on every return
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b

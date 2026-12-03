@@ -115,8 +115,8 @@ const onlineStates = (page, mock) => [
 async function appScreens(page, at) {
   await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "error");
   await at("online update required (app)", "online:update");
-  for (const phase of ["failed", "store", "working"]) {
-    await page.evaluate(p => Object.assign(window.__bb.appUpdateNow, { phase: p, percent: 60 }), phase);
+  for (const phase of ["failed", "store", "working", "offline"]) {
+    await page.evaluate(p => { Object.defineProperty(navigator, "onLine", { value: p !== "offline", configurable: true }); window.__bb.setAppUpdateNow(p === "offline" ? "idle" : p, 60); }, phase);
     await at(`online update required (app, ${phase})`, phase === "working" ? "online:back" : "online:update");
   }
 }

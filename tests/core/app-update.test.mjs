@@ -1,177 +1,137 @@
-// SPEC-061 AC 4 / 6 / 10 / 11: the app's update rules without a device — the manifest (parse, signed text, ECDSA P-256 verification), what a verified manifest asks (hold, minNative, current, older, rollback),
-// and the checker (interval, download, the safe moment, hold and rollback) with a fake plugin. Manifests are signed by the real scripts/app-bundle.js signing rule with a throwaway key made in memory.
+// SPEC-061 AC 4 / 6 / 7 / 8 / 9 / 10 / 11: the app's game updates without a device — the checker (interval, signature before download, one download, the safe moment, the saves written first, replay, hold,
+// rollback, the built-in files' identity, orphaned bundles), Update now, Google Play's rules and the plugin adapter, all with a fake plugin. Manifests are signed by the real signer with a throwaway key.
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { createRequire } from "node:module";
-import { manifestVerdict, parseManifest, signedText, verifyManifest } from "../../src/client/app-manifest.js";
-import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, startAppUpdate } from "../../src/client/app-update.js";
-import { mode, setModeValue, ui } from "../../src/client/state.js";
+import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
+import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
+import { LOOK } from "../../src/client/look.js";
+import { BASE, FIELDS, manifest, newKeyPair, pair } from "./app-fixtures.mjs";
 
-const { newKeyPair } = createRequire(import.meta.url)("../../scripts/app-key.js");
-const pair = newKeyPair();
-const sign = (fields, key = pair.privateKey) => crypto.sign("sha256", Buffer.from(signedText(fields)), { key: crypto.createPrivateKey({ key: Buffer.from(key, "base64"), format: "der", type: "pkcs8" }), dsaEncoding: "ieee-p1363" }).toString("base64");
-const FIELDS = { version: "aaaa1111", srcHash: "bbbb2222", compat: 1, minNative: 10001, built: 1000, url: "https://example.test/app/app-bundle-aaaa1111.zip", sha256: "ab".repeat(32) };
-/** a signed manifest: `extra` fields are signed with the rest; `key` signs */
-const manifest = (extra = {}, key) => { const f = { ...FIELDS, ...extra }; return { ...f, sig: sign(f, key) }; };
-const CFG = { MANIFEST_URL: "https://example.test/app/app-update.json", CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, PUBLIC_KEY: pair.publicKey };
-const APP = { versionCode: 10001, running: null };
+const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, SWITCH_RECHECK: 300, PUBLIC_KEY: pair.publicKey };
+const later = (ms = 15) => new Promise(r => setTimeout(r, ms));
+const CURRENT = { version: "aaaa1111", built: 1000 };   // the bundle (or the built-in files) that runs, in the plugin's terms
 
-afterEach(() => { setModeValue("home"); ui.onlinePlay = false; });
+afterEach(() => { setModeValue("home"); ui.onlinePlay = false; ui.purchasing = false; setAppUpdateNow("idle"); });
 
-test("the signed text is the manifest without sig, keys sorted, no spaces: the key order of the file does not matter", () => {
-  const m = manifest({ hold: true });
-  assert.equal(signedText(m), `{"built":1000,"compat":1,"hold":true,"minNative":10001,"sha256":"${FIELDS.sha256}","srcHash":"bbbb2222","url":"${FIELDS.url}","version":"aaaa1111"}`);
-  assert.equal(signedText({ version: "x", sig: "s", built: 1 }), signedText({ built: 1, version: "x" }));
-});
-
-test("parseManifest takes the format and nothing else: every field is typed, the flags are booleans, the url is https, extra fields pass", () => {
-  const good = manifest({ rollback: true, note: "kept" }), text = JSON.stringify(good);
-  assert.deepEqual(parseManifest(text), good);
-  const bad = o => parseManifest(JSON.stringify(o));
-  for (const [what, o] of [["no sig", { ...good, sig: undefined }], ["sig of the wrong length", { ...good, sig: "AAAA" }], ["http url", { ...good, url: "http://example.test/a.zip" }],
-    ["http url of another host", { ...good, url: "http://example.test:80/a.zip" }], ["url with a space", { ...good, url: "https://example.test/a b.zip" }], ["sha256 in capitals", { ...good, sha256: "AB".repeat(32) }], ["minNative as text", { ...good, minNative: "10001" }],
-    ["negative built", { ...good, built: -1 }], ["a path as the version", { ...good, version: "../x" }], ["hold as text", { ...good, hold: "yes" }], ["missing compat", { ...good, compat: undefined }]]) {
-    assert.equal(bad(o), null, what);
-  }
-  for (const host of ["localhost", "127.0.0.1", "10.0.2.2"]) assert.ok(parseManifest(JSON.stringify(manifest({ url: `http://${host}:8099/app/a.zip` }))), `the emulator smoke's server at ${host}`);
-  assert.equal(parseManifest(JSON.stringify(manifest({ url: "http://localhost.evil.test:80/a.zip" }))), null, "only the loopback itself");
-  for (const text of ["", "null", "[]", "7", "{", "x".repeat(5000), undefined]) assert.equal(parseManifest(text), null, `not a manifest: ${String(text).slice(0, 10)}`);
-});
-
-test("signature: good verifies; a changed field, another key, no signature, an empty or broken public key and a page with no WebCrypto all fail closed", async () => {
-  const m = manifest();
-  assert.equal(await verifyManifest(m, pair.publicKey), true);
-  assert.equal(await verifyManifest({ ...m, version: "cccc3333" }, pair.publicKey), false, "a changed field");
-  assert.equal(await verifyManifest(manifest({}, newKeyPair().privateKey), pair.publicKey), false, "signed by another key");
-  assert.equal(await verifyManifest({ ...m, sig: "" }, pair.publicKey), false, "unsigned");
-  assert.equal(await verifyManifest({ ...m, sig: undefined }, pair.publicKey), false, "no sig field");
-  assert.equal(await verifyManifest(m, ""), false, "an empty public key refuses even a good signature");
-  assert.equal(await verifyManifest(m, undefined), false);
-  assert.equal(await verifyManifest(m, "not base64 !"), false, "a broken key");
-  const real = Object.getOwnPropertyDescriptor(globalThis, "crypto");
-  Object.defineProperty(globalThis, "crypto", { value: { subtle: { importKey: () => Promise.reject(new Error("no WebCrypto here")) } }, configurable: true });
-  try { assert.equal(await verifyManifest(m, pair.publicKey), false, "a page with no WebCrypto"); } finally { Object.defineProperty(globalThis, "crypto", real); }
-  assert.equal(await verifyManifest(m, pair.publicKey), true, "and it works again");
-});
-
-test("the signature is r||s (IEEE P1363), the form WebCrypto verifies: the same signature in DER (Node's default) is refused, and so is a signature over another message", async () => {
-  const f = { ...FIELDS }, data = Buffer.from(signedText(f)), key = crypto.createPrivateKey({ key: Buffer.from(pair.privateKey, "base64"), format: "der", type: "pkcs8" });
-  const der = crypto.sign("sha256", data, key).toString("base64"), p1363 = sign(f);
-  assert.equal(Buffer.from(p1363, "base64").length, 64);
-  assert.equal(await verifyManifest({ ...f, sig: p1363 }, pair.publicKey), true, "a Node signature verifies in WebCrypto");
-  assert.equal(await verifyManifest({ ...f, sig: der }, pair.publicKey), false);
-  assert.equal(await verifyManifest({ ...f, sig: sign({ ...f, built: 1 }) }, pair.publicKey), false);
-});
-
-test("the signed flags: hold and rollback are covered by the signature (taking one off, or adding one, breaks it)", async () => {
-  const held = manifest({ hold: true }), { hold, ...stripped } = held;
-  assert.equal(hold, true);
-  assert.equal(await verifyManifest(held, pair.publicKey), true);
-  assert.equal(await verifyManifest(stripped, pair.publicKey), false, "a hold that a middleman removed");
-  assert.equal(await verifyManifest({ ...manifest(), rollback: true }, pair.publicKey), false, "a rollback that a middleman added");
-});
-
-test("manifestVerdict: minNative above the app → needsNative; the running version → current; hold keeps what runs; the built-in files take any bundle", () => {
-  assert.equal(manifestVerdict(manifest(), APP), "switch");
-  assert.equal(manifestVerdict(manifest({ minNative: 10001 }), { ...APP, versionCode: 10001 }), "switch", "equal is enough");
-  assert.equal(manifestVerdict(manifest({ minNative: 10002 }), APP), "needsNative");
-  assert.equal(manifestVerdict(manifest(), { ...APP, running: { version: "aaaa1111", built: 1000 } }), "current");
-  assert.equal(manifestVerdict(manifest({ hold: true }), APP), "hold");
-  assert.equal(manifestVerdict(manifest({ hold: true, rollback: true }), { ...APP, running: { version: "old", built: 5000 } }), "hold", "hold wins");
-  assert.equal(manifestVerdict(manifest({ hold: false }), APP), "switch", "hold:false holds nothing");
-});
-
-test("an older build is a rollback only when the manifest says so (signed): otherwise it is refused", () => {
-  const running = { version: "newer", built: 2000 };
-  assert.equal(manifestVerdict(manifest({ built: 1000 }), { ...APP, running }), "older");
-  assert.equal(manifestVerdict(manifest({ built: 1000, rollback: true }), { ...APP, running }), "switch");
-  assert.equal(manifestVerdict(manifest({ built: 3000 }), { ...APP, running }), "switch", "a newer build");
-  assert.equal(manifestVerdict(manifest({ built: 1000, rollback: false }), { ...APP, running }), "older");
-});
-
-// ----- the checker, with a fake plugin -----
-// log = the calls that decide what the app runs (get, download, set, flush); more = the plugin's other calls (ready, drop, Play), kept apart so those assertions stay short
-const unavailable = { available: false, priority: 0, flexible: false, immediate: false, downloaded: false };
-const fakeAdapter = (log, more, { running, failDownload, failSet, bad, rolledBack, store }) => {
+// log = the calls that decide what the app runs (get, download, set, flush, complete); more = the plugin's other calls (ready, drop, Play), kept apart so those assertions stay short
+const UNAVAILABLE = { available: false, priority: 0, flexible: false, immediate: false, downloaded: false };
+function fakePlugin(log, more, o) {
   const adapter = {
-    current: async () => running,
-    download: async (m, onPercent) => { log.push(`download ${m.version}`); onPercent(40); if (failDownload) throw failDownload; return `id-${m.version}`; },
-    set: async id => { log.push(`set ${id}`); if (failSet) throw new Error("no"); },
+    current: async () => o.running,
+    bundles: async () => o.bundles,
+    download: async (m, onPercent) => {
+      log.push(`download ${m.version}`);
+      onPercent(40);
+      await o.gate;
+      onPercent(80);
+      if (o.failDownload) throw o.failDownload;
+      return `id-${m.version}`;
+    },
+    set: async id => { log.push(`set ${id}`); if (o.failSet) throw new Error("no"); },
     drop: async id => { more.push(`drop ${id}`); },
     ready: async () => { more.push("ready"); },
-    bad: async () => bad,
-    rolledBack: async () => rolledBack,
+    rolledBack: async () => o.rolledBack,
     store: {
-      info: async () => ({ ...unavailable, ...store }),
-      flexible: async () => { more.push("flexible"); }, immediate: async () => { more.push("immediate"); }, complete: async () => { log.push("complete"); },
+      info: async () => ({ ...UNAVAILABLE, ...o.store }),
+      flexible: async () => { more.push("flexible"); },
+      immediate: async () => { more.push("immediate"); },
+      complete: async () => { log.push("complete"); },
       onDownloaded: async cb => { more.push("listen"); adapter.store.downloaded = cb; }
     }
   };
   return adapter;
-};
-const RIG = { cfg: CFG, shipped: false, drawn: () => true, running: null, failDownload: null, failSet: false, bad: [], rolledBack: null, store: {} };
-const rig = (options = {}) => {
-  const { answer = JSON.stringify(manifest()), cfg, shipped, drawn, lines = [], ...plugin } = { ...RIG, ...options };
-  const log = [], more = [], clock = { t: 0 }, texts = [answer];
-  const adapter = fakeAdapter(log, more, plugin);
-  const get = async url => { log.push(`get ${url}`); const t = texts[Math.min(log.filter(l => l.startsWith("get")).length - 1, texts.length - 1)]; if (t instanceof Error) throw t; return t; };
-  const u = createUpdater({ adapter, versionCode: async () => 10001, get, flush: () => log.push("flush"), log: t => lines.push(t), drawn, now: () => clock.t, cfg: shipped ? undefined : cfg });
-  return { u, log, more, clock, texts, adapter, lines };
-};
+}
+const DEFAULTS = { running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
+function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, ...plugin } = {}) {
+  const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0 };
+  const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
+  const get = async url => {
+    log.push(`get ${url}`);
+    const t = texts[Math.min(log.filter(l => l.startsWith("get")).length - 1, texts.length - 1)];
+    if (t instanceof Error) throw t;
+    return t;
+  };
+  const issued = { get: async () => seen.n, set: n => { seen.n = n; } };
+  const u = createUpdater({ adapter, versionCode: async () => 10001, get, settled: settled ?? (async () => { log.push("flush"); }), issued, log: t => lines.push(t), booted, now: () => clock.t, cfg: shipped ? undefined : cfg });
+  return { u, log, more, clock, texts, adapter, lines, seen };
+}
 const sets = log => log.filter(l => l.startsWith("set"));
+const downloads = log => log.filter(l => l.startsWith("download"));
+const nothingRan = log => !log.some(l => /^(download|set|flush)/.test(l));
 
-test("a good manifest: downloaded once in the background, switched to at the home screen after the saves were flushed", async () => {
+test("a good manifest: downloaded once in the background, then, ready and at the home screen, the saves are written and the bundle is switched to", async () => {
   const { u, log } = rig();
   await u.check();
   assert.deepEqual(log, [`get ${CFG.MANIFEST_URL}`, "download aaaa1111"]);
-  assert.deepEqual(u.status(), { result: "switch", pending: "aaaa1111" });
-  u.tick();
-  assert.deepEqual(log.slice(2), ["flush", "set id-aaaa1111"], "flush first, then the switch");
-  u.tick(); u.tick();
+  u.tick(); await later();
+  assert.deepEqual(log.slice(2), ["flush", "set id-aaaa1111"], "the saves first, then the switch");
+  u.tick(); u.tick(); await later();
   assert.equal(sets(log).length, 1, "once");
 });
 
-test("nothing is switched in a level, paused, the story, a scene, the shop, an online room or the lobby; the map and the home screen are the safe moments", async () => {
-  const { u, log } = rig();
+test("nothing is switched in a level, paused, the story, a scene, the shop, a purchase, an online room or the lobby, nor before the game is ready; the map and the home screen are the safe moments", async () => {
+  let up = false;
+  const { u, log } = rig({ booted: () => up });
   await u.check();
+  u.tick(); await later();
+  assert.deepEqual(sets(log), [], "the game has not said it is ready: its bundle is not known to start yet");
+  up = true;
   for (const m of ["play", "pause", "win", "lose", "story", "scene", "shop", "levelCard", "online", "settings", "grownups", "lang"]) { setModeValue(m); u.tick(); assert.equal(safeMoment(), false, m); }
   setModeValue("home"); ui.onlinePlay = true; u.tick();
-  assert.equal(safeMoment(), false, "an online level on the home screen's mode");
+  assert.equal(safeMoment(), false, "an online level");
+  ui.onlinePlay = false; ui.purchasing = true; u.tick();
+  assert.equal(safeMoment(), false, "a purchase (SPEC-055 sets the flag)");
+  await later();
   assert.deepEqual(sets(log), [], "no switch so far");
-  ui.onlinePlay = false; setModeValue("map");
-  u.tick();
+  ui.purchasing = false; setModeValue("map");
+  u.tick(); await later();
   assert.equal(sets(log).length, 1, "the map");
-  assert.equal(mode, "map");
+});
+
+test("the saves are written before the switch, whatever the write takes: set waits for a slow write, and goes on after FLUSH_WAIT when the write never answers", async () => {
+  let release;
+  const slow = rig({ settled: () => new Promise(r => { release = r; }), cfg: { ...CFG, FLUSH_WAIT: 5 } });
+  await slow.u.check();
+  slow.u.tick(); await later();
+  assert.deepEqual(sets(slow.log), [], "the write has not answered: the switch waits");
+  release(); await later();
+  assert.equal(sets(slow.log).length, 1, "it answered: the switch goes");
+  const never = rig({ settled: () => new Promise(() => {}), cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
+  await never.u.check();
+  never.u.tick(); await later(80);
+  assert.equal(sets(never.log).length, 1, "a write that never answers does not hold the update back for ever");
+  const failing = rig({ settled: () => Promise.reject(new Error("disk full")) });
+  await failing.u.check();
+  failing.u.tick(); await later();
+  assert.equal(sets(failing.log).length, 1, "a failed write is logged by the save module, not held against the update");
 });
 
 test("the check runs at most once per CHECK_EVERY, a failed GET counts, two checks at once make one", async () => {
   const { u, log, clock, texts } = rig({ answer: new Error("offline") });
   await Promise.all([u.check(), u.check()]);
   assert.equal(log.length, 1, "one GET");
-  assert.equal(u.status().result, "failed", "offline is not an error the kid sees");
   clock.t = 3599 * 1000; await u.check();
   assert.equal(log.length, 1, "inside the hour");
   texts.push(JSON.stringify(manifest()));
   clock.t = 3600 * 1000; await u.check();
   assert.equal(log.filter(l => l.startsWith("get")).length, 2, "an hour later");
-  assert.equal(u.status().result, "switch");
   clock.t = 2 * 3600 * 1000; await u.check();
-  assert.equal(log.filter(l => l.startsWith("download")).length, 1, "the same bundle is not downloaded twice");
+  assert.equal(downloads(log).length, 1, "the same bundle is not downloaded twice");
 });
 
-test("an unsigned, wrongly signed, damaged or empty-key manifest is never downloaded or activated", async () => {
+test("an unsigned, wrongly signed, damaged, empty-key or off-base manifest is never downloaded or activated", async () => {
   for (const [what, answer, cfg] of [
     ["unsigned", JSON.stringify({ ...manifest(), sig: "A".repeat(86) + "==" })],
     ["another key", JSON.stringify(manifest({}, newKeyPair().privateKey))],
     ["not json", "<html>"],
     ["a changed field", JSON.stringify({ ...manifest(), minNative: 1 })],
-    ["the right signature, an empty public key (the state until the key is given)", JSON.stringify(manifest()), { ...CFG, PUBLIC_KEY: "" }]]) {
+    ["a url on another host, signed (a leaked key or not, the app takes bundles from its own site only)", JSON.stringify(manifest({ url: "https://evil.test/app/app-bundle-aaaa1111.zip" }))],
+    ["the right signature, an empty public key", JSON.stringify(manifest()), { ...CFG, PUBLIC_KEY: "" }]]) {
     const { u, log } = rig({ answer, cfg });
-    await u.check(); u.tick();
-    assert.ok(!log.some(l => /^(download|set|flush)/.test(l)), what);
-    assert.ok(["badSignature", "badManifest"].includes(u.status().result), what);
+    await u.check(); u.tick(); await later();
+    assert.ok(nothingRan(log), what);
   }
 });
 
@@ -181,73 +141,100 @@ test("the shipped key is a P-256 SPKI public key, and the shipped config refuses
   assert.equal(spki.asymmetricKeyType, "ec");
   assert.equal(spki.asymmetricKeyDetails.namedCurve, "prime256v1");
   assert.ok(await globalThis.crypto.subtle.importKey("spki", Buffer.from(key, "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]), "the page can import it");
-  const { u, log } = rig({ shipped: true });
-  await u.check(); u.tick();
-  assert.ok(!log.some(l => /^(download|set)/.test(l)));
-  assert.equal(u.status().result, "badSignature");
+  const { u, log } = rig({ shipped: true, answer: JSON.stringify(manifest({ url: `${SHIPPED.APP_UPDATE.BUNDLE_BASE}app-bundle-aaaa1111.zip` })) });
+  await u.check(); u.tick(); await later();
+  assert.ok(nothingRan(log));
 });
 
-test("the manifest of a newer app: no download, and the checker says so (the store's update, step 4)", async () => {
+test("the update numbers: READY_WAIT is what the plugin waits for notifyAppReady, and not less than the splash the game may need to start; the bundle base is under the site's address", () => {
+  assert.ok(SHIPPED.APP_UPDATE.READY_WAIT >= LOOK.SPLASH_MAX_S, "a game that starts as slowly as the splash allows is not rolled back for it");
+  assert.ok(SHIPPED.APP_UPDATE.BUNDLE_BASE.startsWith(SHIPPED.ONLINE.SHARE_BASE) && SHIPPED.APP_UPDATE.BUNDLE_BASE.endsWith(`/${SHIPPED.APP_UPDATE.APP_PATH}`));
+  assert.ok(SHIPPED.APP_UPDATE.MANIFEST_URL.startsWith(SHIPPED.APP_UPDATE.BUNDLE_BASE));
+});
+
+test("the manifest of a newer app: no download (the store's update is for Update now and Play)", async () => {
   const { u, log } = rig({ answer: JSON.stringify(manifest({ minNative: 10002 })) });
-  await u.check(); u.tick();
-  assert.equal(u.status().result, "needsNative");
-  assert.ok(!log.some(l => /^(download|set)/.test(l)));
+  await u.check(); u.tick(); await later();
+  assert.ok(nothingRan(log));
 });
 
 test("hold: a held app downloads nothing and, with a bundle already waiting, drops it instead of switching", async () => {
   const { u, log } = rig({ answer: JSON.stringify(manifest({ hold: true })) });
-  await u.check(); u.tick();
-  assert.equal(u.status().result, "hold");
-  assert.ok(!log.some(l => /^(download|set)/.test(l)));
+  await u.check(); u.tick(); await later();
+  assert.ok(nothingRan(log));
   const waiting = rig();
   await waiting.u.check();
-  assert.equal(waiting.u.status().pending, "aaaa1111");
-  waiting.texts.push(JSON.stringify(manifest({ hold: true })));
-  waiting.clock.t = 3600 * 1000; await waiting.u.check(); waiting.u.tick();
-  assert.deepEqual(waiting.u.status(), { result: "hold", pending: null });
+  waiting.texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  waiting.clock.t = 3600 * 1000; await waiting.u.check(); waiting.u.tick(); await later();
+  assert.deepEqual(waiting.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
   assert.deepEqual(sets(waiting.log), []);
 });
 
-test("rollback: an older build is refused unless the signed manifest says rollback; the same version again is current", async () => {
+test("rollback: an older build is refused unless the signed manifest says rollback and is newer than anything seen; the same version again is current", async () => {
   const running = { version: "newer", built: 2000 };
   const refused = rig({ running, answer: JSON.stringify(manifest({ built: 1000 })) });
-  await refused.u.check(); refused.u.tick();
-  assert.equal(refused.u.status().result, "older");
-  assert.ok(!refused.log.some(l => /^(download|set)/.test(l)));
+  await refused.u.check(); refused.u.tick(); await later();
+  assert.ok(nothingRan(refused.log));
   const back = rig({ running, answer: JSON.stringify(manifest({ built: 1000, rollback: true })) });
-  await back.u.check(); back.u.tick();
+  await back.u.check(); back.u.tick(); await later();
   assert.deepEqual(back.log.slice(1), ["download aaaa1111", "flush", "set id-aaaa1111"]);
-  const same = rig({ running: { version: "aaaa1111", built: 1000 } });
-  await same.u.check();
-  assert.equal(same.u.status().result, "current");
+  const same = rig({ running: CURRENT });
+  await same.u.check(); await later();
+  assert.deepEqual(downloads(same.log), []);
 });
 
-test("a download the plugin refuses (the zip's sha256 is not the manifest's) or a switch that fails activates nothing and the checker goes on", async () => {
+test("anti-replay: the highest issued is kept, a manifest issued earlier is refused (a hold, a rollback and a plain update alike), a later one is the way back", async () => {
+  const run = rig({ running: { version: "newer", built: 2000 }, answer: JSON.stringify(manifest({ issued: 7000, hold: true })) });
+  await run.u.check(); await later();
+  assert.equal(run.seen.n, 7000, "a verified hold raises it too");
+  for (const [what, m] of [["an old update", manifest({ issued: 6999, built: 3000 })], ["an old rollback", manifest({ issued: 6999, rollback: true, built: 1 })], ["an old hold", manifest({ issued: 6999, hold: true })]]) {
+    const r = rig({ running: { version: "newer", built: 2000 }, answer: JSON.stringify(m) });
+    r.seen.n = 7000;
+    await r.u.check(); r.u.tick(); await later();
+    assert.ok(nothingRan(r.log), what);
+    assert.equal(r.seen.n, 7000, "and it does not lower it");
+  }
+  const back = rig({ running: { version: "newer", built: 2000 }, answer: JSON.stringify(manifest({ issued: 7001, rollback: true, built: 1 })) });
+  back.seen.n = 7000;
+  await back.u.check(); await later();
+  assert.equal(back.seen.n, 7001);
+  assert.equal(downloads(back.log).length, 1, "a rollback is a newer issued naming an older bundle");
+});
+
+test("the built-in files have an identity: the bundle they are is not downloaded, an older manifest is refused, a signed newer-issued rollback is taken", async () => {
+  const same = rig({ running: CURRENT });   // the plugin says builtin: the adapter hands the stamp of the page
+  await same.u.check(); await later();
+  assert.deepEqual(downloads(same.log), [], "built-in = the manifest's version");
+  const newer = rig({ running: { version: "builtin-sha", built: 2000 } });
+  await newer.u.check(); await later();
+  assert.deepEqual(downloads(newer.log), [], "built-in is newer (built 2000 > 1000) and the manifest is no rollback");
+  const back = rig({ running: { version: "builtin-sha", built: 2000 }, answer: JSON.stringify(manifest({ rollback: true, issued: 6000 })) });
+  await back.u.check(); await later();
+  assert.equal(downloads(back.log).length, 1);
+});
+
+test("a download the plugin refuses (the zip's sha256 is not the manifest's) activates nothing, and a switch that fails drops the bundle", async () => {
   const bad = rig({ failDownload: new Error("checksum") });
-  await bad.u.check(); bad.u.tick();
-  assert.deepEqual(bad.u.status(), { result: "failed", pending: null });
+  await bad.u.check(); bad.u.tick(); await later();
   assert.deepEqual(sets(bad.log), []);
   const broken = rig({ failSet: true });
-  await broken.u.check(); broken.u.tick();
-  await new Promise(r => setTimeout(r, 5));
-  assert.deepEqual(broken.u.status(), { result: "failed", pending: null });
+  await broken.u.check(); broken.u.tick(); await later();
+  assert.deepEqual(broken.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"], "a bundle that could not be switched to is not left on the disk");
+  broken.u.tick(); await later();
+  assert.deepEqual(sets(broken.log).length, 1, "and it is not tried again by every frame");
 });
 
-test("a version that was rolled back is never tried again: the verdict is bad, nothing is downloaded, even for a signed rollback", async () => {
-  assert.equal(manifestVerdict(manifest(), { ...APP, bad: ["aaaa1111"] }), "bad");
-  assert.equal(manifestVerdict(manifest({ rollback: true }), { ...APP, bad: ["aaaa1111"] }), "bad");
-  assert.equal(manifestVerdict(manifest(), { ...APP, bad: ["other"] }), "switch");
-  const { u, log } = rig({ bad: ["aaaa1111"] });
-  await u.check(); u.tick();
-  assert.equal(u.status().result, "bad");
-  assert.ok(!log.some(l => /^(download|set)/.test(l)));
+test("a version that was rolled back is never tried again: nothing is downloaded, even for a signed rollback", async () => {
+  const { u, log } = rig({ bundles: [{ id: "x", version: "aaaa1111", status: "error", current: false }] });
+  await u.check(); u.tick(); await later();
+  assert.ok(nothingRan(log));
 });
 
-test("notifyAppReady: sent once, when the home screen has been drawn — not before, and whether or not any check works", async () => {
+test("notifyAppReady: sent once, when the game is ready — not before, and whether or not any check works", async () => {
   let up = false;
-  const { u, more } = rig({ drawn: () => up, answer: new Error("offline") });
+  const { u, more } = rig({ booted: () => up, answer: new Error("offline") });
   u.tick(); u.tick();
-  assert.deepEqual(more.filter(m => m === "ready"), [], "the loading screen is still up");
+  assert.deepEqual(more.filter(m => m === "ready"), [], "the game is still starting");
   await u.check();
   up = true; u.tick(); u.tick(); u.tick();
   assert.deepEqual(more.filter(m => m === "ready"), ["ready"], "once");
@@ -266,118 +253,188 @@ test("a rollback is written to the error log once, with the bundle's version and
   assert.deepEqual(refused.lines, ["app update: a manifest signature was refused (or this page has no WebCrypto)"]);
 });
 
-test("hold drops the bundle that waits (the plugin's own copy goes too), and nothing switches", async () => {
-  const { u, more, texts, clock } = rig();
+test("orphaned bundles: a listed one of the manifest's version is reused, the others of no use are deleted once a run — the running one and the rolled-back ones stay", async () => {
+  const bundles = [
+    { id: "cur", version: "oldoldold", status: "success", current: true }, { id: "mine", version: "aaaa1111", status: "pending", current: false },
+    { id: "stale", version: "stale111", status: "success", current: false }, { id: "bad", version: "bad00001", status: "error", current: false }];
+  const { u, log, more } = rig({ bundles });
   await u.check();
-  texts.push(JSON.stringify(manifest({ hold: true })));
-  clock.t = 3600 * 1000; await u.check();
-  assert.deepEqual(more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
-  assert.equal(u.status().pending, null);
+  assert.deepEqual(downloads(log), [], "the bundle of an earlier run is used, not downloaded again");
+  assert.deepEqual(more.filter(m => m.startsWith("drop")), ["drop stale"], "only the one nobody uses");
+  u.tick(); await later();
+  assert.deepEqual(sets(log), ["set mine"]);
 });
 
-// ----- Update now (AC 7) -----
-const view = () => ({ phase: "idle", percent: 0 });
+test("one download per version: a check and Update now at the same time share it, and Update now takes over the percent", async () => {
+  let open;
+  const gate = new Promise(r => { open = r; });
+  const { u, log } = rig({ gate });
+  const view = { phase: "idle", percent: 0 };
+  const check = u.check();
+  await later();
+  const now = u.updateNow(view, () => true);
+  await later();
+  assert.equal(downloads(log).length, 1, "the same download");
+  assert.equal(view.phase, "working");
+  open();
+  await check; await now;
+  assert.equal(downloads(log).length, 1);
+  assert.equal(view.percent, 80, "the progress of that one download reached the screen (a joiner gets what comes after it joined)");
+  assert.deepEqual(sets(log), ["set id-aaaa1111"]);
+});
 
-test("Update now: the signature is checked first, then the bundle comes down with its progress, the saves are flushed, then the switch", async () => {
-  const { u, log } = rig(), v = view();
-  await u.updateNow(v);
+test("Update now: the signature is checked first, then the bundle comes down with its progress, the saves are written, then the switch", async () => {
+  const { u, log } = rig(), v = { phase: "idle", percent: 0 };
+  await u.updateNow(v, () => true);
   assert.deepEqual(log.slice(1), ["download aaaa1111", "flush", "set id-aaaa1111"]);
-  assert.equal(v.percent, 40, "the progress the plugin reported");
+  assert.equal(v.percent, 80);
   assert.equal(v.phase, "working", "the page reloads: nothing more to show");
-  const refused = rig({ answer: JSON.stringify(manifest({}, newKeyPair().privateKey)) }), w = view();
-  await refused.u.updateNow(w);
+  const refused = rig({ answer: JSON.stringify(manifest({}, newKeyPair().privateKey)) }), w = { phase: "idle", percent: 0 };
+  await refused.u.updateNow(w, () => true);
   assert.equal(w.phase, "failed");
-  assert.ok(!refused.log.some(l => /^(download|set)/.test(l)), "an unsigned bundle is never downloaded");
+  assert.ok(nothingRan(refused.log), "an unsigned bundle is never downloaded");
 });
 
-test("Update now: a bundle this app cannot run opens Google Play's immediate update; no internet, a refused download or a held app is failed; a second tap while it works does nothing", async () => {
-  const needs = rig({ answer: JSON.stringify(manifest({ minNative: 10002 })) }), v = view();
+test("Update now never switches under a kid who has gone to a level: the bundle waits, and the next safe moment switches it", async () => {
+  let open;
+  const gate = new Promise(r => { open = r; });
+  const { u, log } = rig({ gate }), v = { phase: "idle", percent: 0 };
+  let here = true;
+  const pending = u.updateNow(v, () => here);
+  await later();
+  here = false; setModeValue("play");   // the download is still coming; the kid leaves the error screen and starts a level
+  open();
+  await pending;
+  assert.deepEqual(sets(log), [], "not in the middle of a level");
+  assert.equal(v.phase, "idle");
+  u.tick(); await later();
+  assert.deepEqual(sets(log), [], "still in the level");
+  setModeValue("home");
+  u.tick(); await later();
+  assert.deepEqual(sets(log), ["set id-aaaa1111"], "at home, tick() switches the bundle that waited");
+});
+
+test("Update now: a bundle this app cannot run opens Google Play's immediate update; no internet, a refused download, a replayed or held manifest is failed (try later); a second tap while it works does nothing", async () => {
+  const needs = rig({ answer: JSON.stringify(manifest({ minNative: 10002 })) }), v = { phase: "idle", percent: 0 };
   await needs.u.updateNow(v);
   assert.deepEqual(needs.more, ["immediate"]);
   assert.equal(v.phase, "store");
-  assert.ok(!needs.log.some(l => /^(download|set)/.test(l)));
-  const offline = rig({ answer: new Error("offline") }), o = view();
-  await offline.u.updateNow(o);
-  assert.equal(o.phase, "failed");
-  const bad = rig({ failDownload: new Error("checksum") }), b = view();
-  await bad.u.updateNow(b);
-  assert.deepEqual([b.phase, bad.log.filter(l => l.startsWith("set"))], ["failed", []]);
-  const held = rig({ answer: JSON.stringify(manifest({ hold: true })) }), h = view();
-  await held.u.updateNow(h);
-  assert.equal(h.phase, "failed");
+  assert.ok(nothingRan(needs.log));
+  for (const [what, o] of [["offline", { answer: new Error("offline") }], ["a refused download", { failDownload: new Error("checksum") }], ["a hold", { answer: JSON.stringify(manifest({ hold: true })) }], ["the running bundle", { running: CURRENT }]]) {
+    const r = rig(o), out = { phase: "idle", percent: 0 };
+    await r.u.updateNow(out, () => true);
+    assert.deepEqual([what, out.phase, out.why], [what, "failed", "later"]);
+    assert.deepEqual(sets(r.log), [], what);
+  }
   const busy = rig(), w = { phase: "working", percent: 10 };
   await busy.u.updateNow(w);
   assert.deepEqual(busy.log, [], "already working");
 });
 
 test("Update now after a failure can be tried again", async () => {
-  const { u, texts, log } = rig({ answer: new Error("offline") }), v = view();
-  await u.updateNow(v);
+  const { u, texts, log } = rig({ answer: new Error("offline") }), v = { phase: "idle", percent: 0 };
+  await u.updateNow(v, () => true);
   assert.equal(v.phase, "failed");
   texts.push(JSON.stringify(manifest()));
-  await u.updateNow(v);
+  await u.updateNow(v, () => true);
   assert.ok(log.some(l => l.startsWith("set")));
 });
 
-// ----- Play in-app updates (AC 9) -----
+test("a bundle that waited long is checked again before the switch: a hold published meanwhile drops it; no answer (offline) keeps it and tries later; still good → it switches", async () => {
+  const hold = rig();
+  await hold.u.check();
+  hold.texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  hold.clock.t = 400 * 1000;
+  hold.u.tick(); await later();
+  assert.deepEqual(sets(hold.log), []);
+  assert.deepEqual(hold.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
+  const offline = rig();
+  await offline.u.check();
+  offline.texts.push(new Error("offline"));
+  offline.clock.t = 400 * 1000;
+  offline.u.tick(); await later();
+  assert.deepEqual(sets(offline.log), [], "it cannot be confirmed now");
+  assert.deepEqual(offline.more.filter(m => m.startsWith("drop")), [], "and it is not thrown away");
+  offline.u.tick(); await later();
+  assert.equal(offline.log.filter(l => l.startsWith("get")).length, 2, "no asking again at every frame");
+  offline.texts.push(JSON.stringify(manifest({ issued: 5002 })));
+  offline.clock.t = 800 * 1000;
+  offline.u.tick(); await later();
+  assert.deepEqual(sets(offline.log), ["set id-aaaa1111"]);
+  const fresh = rig();
+  await fresh.u.check();
+  fresh.clock.t = 100 * 1000;
+  fresh.u.tick(); await later();
+  assert.equal(fresh.log.filter(l => l.startsWith("get")).length, 1, "a bundle checked a minute ago is not asked about again");
+  assert.deepEqual(sets(fresh.log), ["set id-aaaa1111"]);
+});
+
+// ----- Google Play (AC 9) -----
 const PLAY = { available: true, flexible: true, immediate: true, priority: 0 };
 // the game files are the newest (no bundle waits), so only Play has something to say
-const playRig = o => rig({ running: { version: "aaaa1111", built: 1000 }, ...o });
+const playRig = o => rig({ running: CURRENT, ...o });
 
 test("Play: a newer app in Play is a flexible update, asked once, when the bundle is fine and the kid is at the home screen or the map", async () => {
   const { u, more } = playRig({ store: PLAY });
   await u.check();
-  setModeValue("play"); u.tick();
+  setModeValue("play"); u.tick(); await later();
   assert.ok(!more.includes("flexible"), "never in a level");
-  setModeValue("home"); u.tick(); u.tick();
+  setModeValue("home"); u.tick(); u.tick(); await later();
   assert.deepEqual(more.filter(m => m === "flexible" || m === "immediate"), ["flexible"], "once");
-  const early = playRig({ store: PLAY, drawn: () => false });
-  await early.u.check(); early.u.tick();
-  assert.ok(!early.more.includes("flexible"), "not before the home screen was drawn (the bundle is not known to be fine)");
+  const early = playRig({ store: PLAY, booted: () => false });
+  await early.u.check(); early.u.tick(); await later();
+  assert.ok(!early.more.includes("flexible"), "not before the game is ready (the bundle is not known to be fine)");
 });
 
 test("Play: immediate when Play marks the update high priority; nothing when there is none or the update is not allowed; an online room blocks it", async () => {
   const high = playRig({ store: { ...PLAY, priority: 5 } });
-  await high.u.check(); high.u.tick();
+  await high.u.check(); high.u.tick(); await later();
   assert.deepEqual(high.more.filter(m => m === "flexible" || m === "immediate"), ["immediate"]);
   const mid = playRig({ store: { ...PLAY, priority: 3 } });
-  await mid.u.check(); mid.u.tick();
+  await mid.u.check(); mid.u.tick(); await later();
   assert.ok(mid.more.includes("flexible") && !mid.more.includes("immediate"), "below CFG.APP_UPDATE.PLAY_HIGH_PRIORITY it is flexible");
-  const none = playRig({ store: { ...PLAY, available: false } });
-  await none.u.check(); none.u.tick();
-  assert.ok(!none.more.some(m => m === "flexible" || m === "immediate"));
-  const denied = playRig({ store: { available: true, flexible: false, immediate: false, priority: 5 } });
-  await denied.u.check(); denied.u.tick();
-  assert.ok(!denied.more.some(m => m === "flexible" || m === "immediate"));
+  for (const store of [{ ...PLAY, available: false }, { available: true, flexible: false, immediate: false, priority: 5 }]) {
+    const none = playRig({ store });
+    await none.u.check(); none.u.tick(); await later();
+    assert.ok(!none.more.some(m => m === "flexible" || m === "immediate"));
+  }
   const room = playRig({ store: PLAY });
-  await room.u.check(); ui.onlinePlay = true; room.u.tick();
+  await room.u.check(); ui.onlinePlay = true; room.u.tick(); await later();
   assert.ok(!room.more.includes("flexible"), "not in an online room");
 });
 
-test("Play: a flexible update that came down is installed at the next safe moment, after the saves are flushed", async () => {
+test("Play: a flexible update that came down is installed at the next safe moment, after the saves were written (and the app waits for a slow write)", async () => {
   const { u, log, adapter } = playRig({ store: PLAY });
   await u.start();
   adapter.store.downloaded();
-  setModeValue("shop"); u.tick();
+  setModeValue("shop"); u.tick(); await later();
   assert.ok(!log.includes("complete"));
-  setModeValue("map"); u.tick(); u.tick();
+  setModeValue("map"); u.tick(); u.tick(); await later();
   assert.deepEqual(log.slice(-2), ["flush", "complete"]);
   assert.equal(log.filter(l => l === "complete").length, 1);
   const kept = playRig({ store: { ...PLAY, downloaded: true } });
-  await kept.u.check(); kept.u.tick();
+  await kept.u.check(); kept.u.tick(); await later();
   assert.ok(kept.log.includes("complete"), "a download Play kept from an earlier run");
+  let release;
+  const slow = playRig({ store: { ...PLAY, downloaded: true }, settled: () => new Promise(r => { release = r; }), cfg: { ...CFG, FLUSH_WAIT: 5 } });
+  await slow.u.check(); slow.u.tick(); await later();
+  assert.ok(!slow.log.includes("complete"), "the write has not answered");
+  release(); await later();
+  assert.ok(slow.log.includes("complete"));
 });
 
 test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", () => {
   assert.equal(globalThis.Capacitor, undefined);
-  initAppUpdate({ flush() { throw new Error("never"); }, log() { throw new Error("never"); } });
+  initAppUpdate({ settled() { throw new Error("never"); }, issued: {} });
   appUpdateTick();
-  startAppUpdate();
-  assert.equal(appUpdateNow.phase, "failed");
-  appUpdateNow.phase = "idle";
+  startAppUpdate(() => true);
+  assert.deepEqual(appUpdateNow(), { phase: "failed", percent: 0, why: "later" });
+  const copy = appUpdateNow();
+  copy.phase = "idle";
+  assert.equal(appUpdateNow().phase, "failed", "the state is read-only from outside");
 });
 
-test("capgoAdapter: the plugin's calls — checksum, the build time in the version, progress through a listener that is removed, the failed bundles, Play", async () => {
+test("capgoAdapter: the plugin's calls — checksum, the build time in the version, progress through a listener that is removed, the bundles, the built-in files' stamp, Play", async () => {
   const calls = [], removed = [];
   let onProgress;
   const raw = {
@@ -387,22 +444,22 @@ test("capgoAdapter: the plugin's calls — checksum, the build time in the versi
     delete: async o => { calls.push(["delete", o]); },
     notifyAppReady: async () => { calls.push(["ready"]); },
     current: async () => ({ bundle: { id: "b1", version: "1000-aaaa1111" } }),
-    list: async () => ({ bundles: [{ version: "900-bad00001", status: "error" }, { version: "1000-aaaa1111", status: "success" }, { version: "junk", status: "error" }] }),
+    list: async () => ({ bundles: [{ id: "e", version: "900-bad00001", status: "error" }, { id: "b1", version: "1000-aaaa1111", status: "success" }, { id: "j", version: "junk", status: "error" }] }),
     getFailedUpdate: async () => ({ bundle: { version: "900-bad00001" } }),
     getAppUpdateInfo: async () => ({ updateAvailability: 2, updatePriority: 5, flexibleUpdateAllowed: true, immediateUpdateAllowed: false, installStatus: 11 }),
     startFlexibleUpdate: async () => { calls.push(["flexible"]); }, performImmediateUpdate: async () => { calls.push(["immediate"]); }, completeFlexibleUpdate: async () => { calls.push(["complete"]); }
   };
-  const a = capgoAdapter(raw), m = manifest(), seen = [];
+  const a = capgoAdapter(raw, { version: "built-in", built: 5 }), m = manifest(), seen = [];
   assert.equal(await a.download(m, p => seen.push(p)), "b1");
   assert.deepEqual(calls.find(c => c[0] === "download"), ["download", { url: FIELDS.url, version: "1000-aaaa1111", checksum: FIELDS.sha256 }]);
   assert.deepEqual([seen, removed], [[55], ["download"]], "the listener is taken off");
   await a.set("b1"); await a.drop("b1"); await a.ready();
   assert.deepEqual(calls.filter(c => ["set", "delete", "ready"].includes(c[0])), [["set", { id: "b1" }], ["delete", { id: "b1" }], ["ready"]]);
   assert.deepEqual(await a.current(), { built: 1000, version: "aaaa1111" });
-  assert.deepEqual(await a.bad(), ["bad00001"], "only the rolled-back bundles of our own naming");
+  assert.deepEqual(await a.bundles(), [{ id: "e", version: "bad00001", status: "error", current: false }, { id: "b1", version: "aaaa1111", status: "success", current: true }, { id: "j", version: null, status: "error", current: false }]);
   assert.equal(await a.rolledBack(), "900-bad00001");
   assert.deepEqual(await a.store.info(), { available: true, priority: 5, flexible: true, immediate: false, downloaded: true });
   await a.store.flexible(); await a.store.immediate(); await a.store.complete();
   assert.deepEqual(calls.slice(-3), [["flexible"], ["immediate"], ["complete"]]);
-  for (const bundle of [{ id: "builtin", version: "builtin" }, undefined, { version: "" }]) assert.equal(await capgoAdapter({ current: async () => ({ bundle }) }).current(), null);
+  for (const bundle of [{ id: "builtin", version: "builtin" }, undefined, { version: "" }]) assert.deepEqual(await capgoAdapter({ current: async () => ({ bundle }) }, { version: "built-in", built: 5 }).current(), { version: "built-in", built: 5 }, "the built-in files: their own stamp");
 });

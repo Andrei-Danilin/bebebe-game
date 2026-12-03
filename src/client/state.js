@@ -56,6 +56,7 @@ export const ui = {
   online: { joining: false, step: /** @type {"choosing" | "waiting"} */ ("choosing"), mapInfo: /** @type {any} */ (null), focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
   onlineBack: /** @type {null | (() => void)} */ (null),
   // SPEC-013 step 5 (online/play.js): an online level is on this device (the view game: nothing pauses, the 💋 / 🩹 presses go to the Room), its result screen is up, and what the buttons do
+  purchasing: false,   // SPEC-061: a store purchase is under way (SPEC-055 sets it): the app's game update does not switch bundles meanwhile (app-update.js safeMoment)
   onlinePlay: false, onlineSlot: -1, onlineResult: false, onlineNote: /** @type {null | string} */ (null), onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),
   // SPEC-050 AC 7: the host started the next level while this friend is on his win screen: { at (performance.now), join, leave } — the card with the countdown (ui/online.js drawNextStarted)
   onlineNext: /** @type {null | { at: number, join: () => void, leave: () => void }} */ (null),

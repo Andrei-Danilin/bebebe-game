@@ -177,6 +177,35 @@ test("AC 5: Erase all data in the app removes every bebebe-* key and every old k
   expect(await coins(page), "a fresh game: the erased save does not come back").not.toBe(555);
 });
 
+// SPEC-061 AC 4: the highest `issued` of a game-update manifest the app accepted is kept in the native store under a key with no bebebe-* name, so "Erase all data" keeps it and an erase can never reopen a replay
+test("SPEC-061: the accepted issued of the game updates is kept in Preferences outside the bebebe-* keys — Erase all data keeps it, and a reload reads it back", async ({ page }) => {
+  await withPreferences(page);
+  await openGame(page);
+  const save = fn => page.evaluate(async f => { const m = await import("./src/client/save.js"); return { set: () => m.setAcceptedIssued(7000), get: () => m.acceptedIssued(), erase: () => m.eraseAll() }[f](); }, fn);
+  expect(await save("get"), "nothing accepted yet").toBe(0);
+  await save("set");
+  expect((await prefs(page))["native-update-issued"]).toBe("7000");
+  expect(await save("get")).toBe(7000);
+  await save("erase");
+  expect(Object.keys(await prefs(page)).sort(), "the erase removed every bebebe-* key and left this one").toEqual(["bebebe-save-erased", "native-save-moved", "native-update-issued"]);
+  await reloadGame(page);
+  expect(await save("get"), "after a reload").toBe(7000);
+});
+
+// SPEC-061 AC 6: the app waits for savesSettled() before it switches bundle or installs an update: it is the backend's answer to the last write (the bridge's calls answer late), not the flush's return
+test("SPEC-061: savesSettled() resolves when the plugin has answered the last write, not when the write was only handed over", async ({ page }) => {
+  await withPreferences(page);
+  await openGame(page);
+  const waited = await page.evaluate(async () => {
+    window.__prefsDelay = 300;
+    window.__bb.progress.coins += 1; window.__bb.save.queue();
+    const t0 = performance.now();
+    await (await import("./src/client/save.js")).savesSettled();
+    return performance.now() - t0;
+  });
+  expect(waited, "it waited for the plugin's answer (300 ms)").toBeGreaterThan(250);
+});
+
 // ---------- AC 5: Android Auto Backup carries the Preferences file ----------
 // The file's name is read from the plugin's own source (a plugin that renames its SharedPreferences group fails this test: the backup would miss the save)
 test("AC 5: Auto Backup is on and both rule files name exactly the SharedPreferences file @capacitor/preferences writes", async () => {

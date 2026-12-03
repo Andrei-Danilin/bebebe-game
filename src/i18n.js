@@ -68,7 +68,7 @@ export const I18N = {
     siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again",
     moveTitle: "Which progress do we keep?", keepThis: "Keep this one", useMoved: "Use the moved one",
     // SPEC-014 review fix: the farewell page also shows the parents' code (iOS keeps a home-screen app's storage apart from Safari's: the move by link cannot reach it); updateNow: the web's answer to updateRequired
-    moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!", updateNow: "Update now", updateFailedNote: "Couldn't get the update. Check the internet and try again.",
+    moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!", updateNow: "Update now", updateNeedsInternet: "Updating needs the internet. Check it and try again.", updateFailedNote: "The update isn't ready right now. Try again a little later.",
     win: "YOU WIN!", winSub: "You hugged him lots of times, and he went home!", next: n => `Level ${n} ▶`,
     // SPEC-022: заголовок победы — папа (босс, набранное имя) снова добрый; «Ура!» друзей, пока он идёт домой; имена боссов
     kindAgain: n => `${n} is kind again!`, coinRain: "Coin rain!", rLineRain: "Coin rain", cheer: "Yay!", whoosh: "WHOOSH!", splash: "SPLASH!", freeze: "Freeze!", bonk: "Bonk!", yum: "Yum!", brr: "Brrr!", whee: "Whee!",
@@ -210,7 +210,7 @@ export const I18N = {
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
     siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio",
     moveTitle: "¿Qué progreso guardamos?", keepThis: "Quedarme con este", useMoved: "Usar el que llegó",
-    moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!", updateNow: "Actualizar ahora", updateFailedNote: "No se pudo bajar la actualización. Revisá internet y probá de nuevo.",
+    moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!", updateNow: "Actualizar ahora", updateNeedsInternet: "Para actualizar hace falta internet. Revisalo y probá de nuevo.", updateFailedNote: "La actualización no está lista ahora. Probá de nuevo en un rato.",
     win: "¡GANARON!", winSub: "¡Lo abrazaron muchas veces y se fue a su casa!", next: n => `Nivel ${n} ▶`,
     kindAgain: n => `¡${n} volvió a ser bueno!`, coinRain: "¡Lluvia de monedas!", rLineRain: "Lluvia de monedas", cheer: "¡Bien!", whoosh: "¡FIUUU!", splash: "¡CHAPA!", freeze: "¡Quietos!", bonk: "¡Toc!", yum: "¡Ñam!", brr: "¡Brrr!", whee: "¡Wiii!",
     bossNames: { park: "El jefe del parque", field: "El entrenador", city: "El albañil", school: "El papá más enojado" },
@@ -343,7 +343,7 @@ export const I18N = {
     tutorialResume: "Vamos terminar de aprender a jogar?", tutorialResumeYes: "Sim!", tutorialResumeLater: "Depois",
     siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial",
     moveTitle: "Qual progresso vamos manter?", keepThis: "Ficar com este", useMoved: "Usar o que veio",
-    moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!", updateNow: "Atualizar agora", updateFailedNote: "Não foi possível baixar a atualização. Confira a internet e tente de novo.",
+    moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!", updateNow: "Atualizar agora", updateNeedsInternet: "Para atualizar é preciso internet. Confira a conexão e tente de novo.", updateFailedNote: "A atualização não está pronta agora. Tente de novo daqui a pouco.",
     win: "VOCÊS GANHARAM!", winSub: "Vocês deram muitos abraços nele, e ele foi para casa!", next: n => `Fase ${n} ▶`,
     kindAgain: n => `${n} ficou bonzinho!`, coinRain: "Chuva de moedas!", rLineRain: "Chuva de moedas", cheer: "Eba!", whoosh: "VUUUSH!", splash: "PLOFT!", freeze: "Parados!", bonk: "Toc!", yum: "Nham!", brr: "Brrr!", whee: "Uhuu!",   // SPEC-028: kindAgain без «de novo» — длинное имя босса не влезало (шрифты CI)
     bossNames: { park: "O chefe do parque", field: "O treinador", city: "O construtor", school: "O papai mais bravo" },
@@ -475,7 +475,7 @@ export const I18N = {
     tutorialResume: "Доучимся играть?", tutorialResumeYes: "Да!", tutorialResumeLater: "Потом",
     siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран",
     moveTitle: "Какой прогресс оставим?", keepThis: "Оставить этот", useMoved: "Взять перенесённый",
-    moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!", updateNow: "Обновить сейчас", updateFailedNote: "Не получилось скачать обновление. Проверь интернет и попробуй ещё раз.",
+    moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!", updateNow: "Обновить сейчас", updateNeedsInternet: "Для обновления нужен интернет. Проверь его и попробуй ещё раз.", updateFailedNote: "Обновление сейчас не готово. Попробуй ещё раз чуть позже.",
     win: "ПОБЕДА!", winSub: "Его обняли много раз, и он ушёл домой!", next: n => `Уровень ${n} ▶`,
     kindAgain: n => `${n} снова добрый!`, coinRain: "Монетный дождь!", rLineRain: "Монетный дождь", cheer: "Ура!", whoosh: "ВЖУХ!", splash: "ПЛЮХ!", freeze: "Замри!", bonk: "Бом!", yum: "Ням!", brr: "Брр!", whee: "Уиии!",
     bossNames: { park: "Босс парка", field: "Тренер", city: "Строитель", school: "Самый злой папа" },
