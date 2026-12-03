@@ -175,12 +175,12 @@ function phoneBigColumn(K) {
 // player 1: the right column has the name with the dice and the four rows of clothes; the Extra row has no room there — it stands under the preview: its label, the two arrows, and below them its name, or what earns it
 function phoneKidColumn(K) {
   const { col, pnl, B, g, Y1, color } = K, c = cpx, x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w: w - B - g, h: B };
-  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), by = ey + (!ex || noted ? c(15) : 0);   // (a locked one says all in its plate: no label above the arrows, more room for the plate — unless a note of the Buy button takes the plate's place)
+  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), by = ey + (ex ? 0 : c(15));   // (a locked one: no label above the arrows, SPEC-081)
   const area = { x: pnl.x, y: by + B + g / 2, w: pnl.w, h: Y1 - (by + B + g / 2) - c(2) };
   phoneDice(K, x + w - B, pnl.y, "p1");
   if (lockedItems("p1").length) lookBuy("p1", nr, { x: area.x, y: area.y, w: area.w, lines: 3 }); else nameLabel(nr, "p1", color);
   lookRows("p1").slice(0, 4).forEach((r, i) => phoneRow(K, x, pnl.y + (i + 1) * (B + g), w, r));
-  if (!ex || noted) pText(slotText(sl, 0, ex), cx, ey + c(7), "hint", 13, pnl.w, "center", ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
+  if (!ex) pText(slotName(sl), cx, ey + c(7), "hint", 13, pnl.w, "center", LOOK.MENU_LOOK.nav, 800);
   cycleButtons("p1", sl, act, pnl.x, by, B, B, pnl.x + pnl.w - B);
   if (!noted && !extraPlate("p1", area)) pWrap(list[sel].name[lang], cx, area.y + c(2), "main", 15, pnl.w, 2, OUT, 900);
 }

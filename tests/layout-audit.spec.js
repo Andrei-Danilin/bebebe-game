@@ -86,6 +86,7 @@ function auditAll([langs, current]) {
     if (!opt.cardless && !b.cards.length) fail("-", "no paper card on a screen that has one");
     if (opt.id && !list.some(q => q.id === opt.id)) fail(opt.id, `the screen's own button is missing (has ${list.map(q => q.id).slice(0, 12).join(", ")})`);
     checkNet(list, fail);
+    if (opt.fits) for (const q of b.textOverflows) fail("-", `the text "${q.text}" is ${q.w} wide, its room ${q.maxW}`);   // SPEC-081
     for (const q of list) checkButton(q, opt, fail);
     list.forEach((p, i) => list.slice(i + 1).forEach(q => { if (ov(p, q)) fail(p.id + " + " + q.id, "overlap"); }));
   }

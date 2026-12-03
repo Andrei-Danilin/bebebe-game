@@ -137,6 +137,29 @@ for (const [name, query] of [["desktop", ""], ["phone 667", "?phone=1"]]) {
   });
 }
 
+// SPEC-081 AC 3: a Buy note up (not enough coins, then "Tap again") while a locked accessory is tried on: the Extra row's arrows stay where they were, and no label of the row takes the note's place
+test("the phone wardrobe's Extra arrows stay put with a Buy note up", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  const errors = await openGame(page, { query: "?phone=1" });
+  await WARDROBE(page);
+  const state = () => page.evaluate(() => { const b = window.__bb, q = b.buttonRects.find(r => r.id === "cycle:p1:extra:1"); return { y: q.y, note: b.hudRects.some(r => r.id === "look-note:p1"), lock: b.hudRects.some(r => r.id === "extra-lock:p1") }; });
+  await page.evaluate(() => { const b = window.__bb; b.cycleOutfit("p1", "extra", 1); });   // the star sunglasses: locked
+  await frames(page);
+  const before = await state();
+  expect([before.note, before.lock], "a locked accessory alone: its plate").toEqual([false, true]);
+  await page.evaluate(() => { const b = window.__bb; b.progress.coins = 0; b.cycleOutfit("p1", "hat", b.wardrobe().hat.findIndex(q => q.price > 0 && !b.progress.owned.hats.includes(q.id)) - b.outfits.shown.p1.hat); });   // a hat to buy: "Not enough coins"
+  await frames(page);
+  const poor = await state();
+  expect(poor.note, "the Buy note is up").toBe(true);
+  expect(poor.y, "the arrows did not move").toBe(before.y);
+  await page.evaluate(() => { window.__bb.progress.coins = 500; });
+  await frames(page);
+  await tap(page, "buy-look:p1");   // the first tap only asks: "Tap again"
+  const armed = await state();
+  expect([armed.note, armed.y], "the Buy button armed: the note, the arrows in place").toEqual([true, before.y]);
+  expect(errors).toEqual([]);
+});
+
 test("🎲 picks accessories from the owned ones and none; Dad's dice changes only his accessory; the Progress count has the accessories", async ({ page }) => {
   const errors = await openGame(page, { sim: true });   // (logic only: no frame is drawn)
   await WARDROBE(page);

@@ -5,7 +5,7 @@ const { openGame, frames } = require("./helpers");
 
 /**
  * Runs IN THE PAGE (so: no closure, nothing from this file; installScreens sends its source): the canvas screens → [name, how to get there, { mode: the mode the screen must be in, id: a button it must have,
- * cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
+ * cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen), fits: no text of the screen is wider than its room (__bb.textOverflows; SPEC-081: the Book's cards are texts under one button) }]
  * @param {any} b window.__bb
  */
 function screensOf(b) {
@@ -40,6 +40,16 @@ function screensOf(b) {
     b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", n); b.cycleOutfit("p2", "extra", n); b.cycleBig(n, "dadExtra");
     if (after) after();
   };
+  // SPEC-081: the same with a hat the kid does not own tried on too, so the Buy note is up ("Not enough coins"; armed: "Tap again" after the first tap on the Buy button)
+  const wardrobeBuy = armed => () => {
+    wardrobeExtras(false, 0)();
+    const set = (slot, i) => b.cycleOutfit("p1", slot, i - b.outfits.shown.p1[slot]);   // (the choices stay between screens: an absolute pick)
+    const hat = b.wardrobe().hat.findIndex(q => q.price > 0);
+    set("extra", 2); set("hat", hat); b.progress.coins = armed ? b.wardrobe().hat[hat].price : 0;   // (just enough: a long coin number would squeeze the tabs)
+    if (!armed) return;
+    b.drawNow(); b.tapButton("buy-look:p1"); b.drawNow();
+    if (!b.buttonRects.find(q => q.id === "buy-look:p1")?.text.startsWith("✔")) throw new Error("the Buy button is not armed");   // (never silently "Not enough coins")
+  };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -69,6 +79,8 @@ function screensOf(b) {
     ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras: a world the Full game opens)", wardrobeExtras(false, 2, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],
+    ["shop wardrobe (extras: a locked accessory and a Buy note)", wardrobeBuy(false), { mode: "shop", id: "buy-look:p1" }],
+    ["shop wardrobe (extras: a locked accessory and the Buy button armed)", wardrobeBuy(true), { mode: "shop", id: "buy-look:p1" }],
     // SPEC-076: the album — a page empty, half full, full, a world the Full game opens (🎁), a sticker shown big (found and missing)
     ["album (empty)", albumOf([], "park"), { mode: "shop", id: "album:slot:0" }],
     ["album (half full)", albumOf(["park-3", "park-12", "park-15"], "park"), { mode: "shop", id: "album:slot:0" }],
@@ -81,7 +93,7 @@ function screensOf(b) {
     ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],
     ["book (empty)", bookOf([]), { mode: "shop", id: "album:slot:0" }],
     ["book (half full)", bookOf(["sleepy", "grouphug", "banana2", "puddles", "icecream", "surf"]), { mode: "shop", id: "album:slot:0" }],
-    ["book (full)", bookOf(b.CFG.SECRETS.list.map(s => s.id)), { mode: "shop", id: "album:slot:0" }],
+    ["book (full)", bookOf(b.CFG.SECRETS.list.map(s => s.id)), { mode: "shop", id: "album:slot:0", fits: true }],
     ["book (worlds the Full game opens)", bookOf(["sleepy"], () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
     ["book (a found secret big)", bookOf(["goal"], () => b.showAlbumSlot(7)), { mode: "shop", id: "album:close" }],
     ["book (a missing secret big)", bookOf(["goal"], () => b.showAlbumSlot(6)), { mode: "shop", id: "album:close" }],

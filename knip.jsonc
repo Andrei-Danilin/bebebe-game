@@ -29,7 +29,9 @@
         // jscpd is a command run by scripts/quality.js (node node_modules/jscpd/run-jscpd.js), not an import
         "jscpd",
         // the Capacitor CLI is the `cap` command (`npx cap sync android`, SPEC-054: .github/workflows/android.yml, docs/android.md), not an import
-        "@capacitor/cli"
+        "@capacitor/cli",
+        // the update plugin (SPEC-061) is native: Capacitor's gradle sync links it from package.json, and the page reaches it through the bridge (native.js nativePlugin), never by an import
+        "@capgo/capacitor-updater"
       ]
     },
     "online": {
