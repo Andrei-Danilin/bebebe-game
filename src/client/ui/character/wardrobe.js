@@ -18,7 +18,7 @@ import { fitButton, iconOnlyButton, priceButton } from "../btnlayout.js";
 import { circle, drawCoin, fillStroke, rr } from "../draw.js";
 import { drawExtraPicture } from "../extra-picture.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
-import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, pText, pWrap } from "../text.js";
+import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, pText, pWrap, rowsAt } from "../text.js";
 import { cpx, phoneSkinCols } from "../layout.js";
 import { textW } from "../measure.js";
 
@@ -72,24 +72,27 @@ function previewNote(key, box, text, color) {
   ui.hudRects.push({ id: "look-note:" + key, x, y, w, h });
 }
 // на месте подписи с именем, пока в колонке примерено некупленное: «🔒 Купить за N» (второе нажатие — «✔ …», красная)
+// the note of a column's Buy button while it is up (SPEC-009: not enough coins; tapped once: tap again), or null
+const buyNote = key => {
+  if (!lockedItems(key).length) return null;
+  if (progress.coins < lockedPrice(key)) return { text: L().notEnough, color: "#fecaca" };
+  return buyArmed === key ? { text: L().tapAgain, color: "#fde047" } : null;
+};
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
   priceButton(r, total, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), armed ? "✔ " : "🔒 ").id = "buy-look:" + key;   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  if (poor) previewNote(key, note, L().notEnough, "#fecaca");
-  else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
-  return poor || armed;                                                  // a note is up
+  const n = buyNote(key);
+  if (n) previewNote(key, note, n.text, n.color);
 }
-// SPEC-078: instead of the name label (the Big One on a phone: under his rows) — what earns the accessory that is tried on, in the box r (no buy button: it is only earned) → true when drawn
+// SPEC-078: instead of the name label (the Big One on a phone: beside his preview) — a plate that says what earns the accessory that is tried on, in the box r (no buy button: it is only earned) → true when drawn
 function extraPlate(key, r) {
-  const ex = lockedExtra(key);
+  const ex = lockedExtra(key), P = LOOK.MENU_LOOK.wardrobe.plate;
   if (!ex) return false;
-  const pad = PHONE ? cpx(4) : 4, min = PHONE ? cpx(LOOK.PHONE_TEXT.hint) : 11, b = noteRows(`${ex.mark} ${ex.text}`, PHONE ? min : 13, min, r.w - 2 * pad, 6, { maxH: r.h - pad });
-  const lh = b.sz * 1.2;
-  rr(r.x, r.y, r.w, r.h, 12); fillStroke("#f8fafc", 3);
-  ctx.font = `800 ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = LOOK.MENU_LOOK.lockNote;
-  b.rows.forEach((q, i) => fillT(q, r.x + r.w / 2, r.y + r.h / 2 + (i - (b.rows.length - 1) / 2) * lh));
+  const pad = PHONE ? cpx(P.pad) : P.pad, min = PHONE ? cpx(LOOK.PHONE_TEXT.hint) : P.min, text = `${ex.mark} ${ex.text}`;
+  const b = noteRows(text, PHONE ? min : P.size, min, r.w - 2 * pad, P.rows, { maxH: r.h - pad });
+  rr(r.x, r.y, r.w, r.h, P.radius); fillStroke(P.fill, P.line);
   if (PHONE) noteText("hint", b.sz);
-  ui.hudRects.push({ id: "extra-lock:" + key, x: r.x, y: r.y, w: r.w, h: r.h, text: `${ex.mark} ${ex.text}` });
+  rowsAt("extra-lock:" + key, b, r.x + r.w / 2, r.y + (r.h - b.rows.length * b.sz * 1.2) / 2, LOOK.MENU_LOOK.lockNote, 800, text);
   return true;
 }
 // ---------- SPEC-017: вкладка «Гардероб» магазина — бывший экран нарядов (SPEC-003/009) и имена друзей ----------
@@ -163,19 +166,20 @@ function phoneBigColumn(K) {
   const { col, pnl, B, g, color } = K, c = cpx, R = { x: pnl.x + pnl.w + c(12), y: pnl.y, w: col.x + col.w - pnl.x - pnl.w - c(12), h: pnl.h };
   const ny = pnl.y + pnl.h + g, nr = { x: col.x, y: ny, w: col.w - B - g, h: B };
   phoneDice(K, col.x + col.w - B, ny, "big");
-  const noted = lockedItems("big").length ? lookBuy("big", nr, { x: R.x, y: R.y, w: R.w, lines: 4 }) : (nameLabel(nr, "big", color), false);
+  if (lockedItems("big").length) lookBuy("big", nr, { x: R.x, y: R.y, w: R.w, lines: 4 }); else nameLabel(nr, "big", color);
+  const noted = !!buyNote("big");
   lookRows("big").forEach((r, i) => phoneRow(K, col.x, ny + (i + 1) * (B + g), col.w, r));
   if (!noted && !extraPlate("big", R)) pWrap(L().tapToRename, R.x + R.w / 2, R.y + c(4), "hint", 13, R.w, 4, LOOK.MENU_LOOK.note, 700);
 }
 // player 1: the right column has the name with the dice and the four rows of clothes; the Extra row has no room there — it stands under the preview: its label, the two arrows, and below them its name, or what earns it
 function phoneKidColumn(K) {
   const { col, pnl, B, g, Y1, color } = K, c = cpx, x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w: w - B - g, h: B };
-  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, by = ey + (ex ? 0 : c(15));   // (a locked one says all in its plate: no label above the arrows, more room for the plate)
+  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), by = ey + (!ex || noted ? c(15) : 0);   // (a locked one says all in its plate: no label above the arrows, more room for the plate — unless a note of the Buy button takes the plate's place)
   const area = { x: pnl.x, y: by + B + g / 2, w: pnl.w, h: Y1 - (by + B + g / 2) - c(2) };
   phoneDice(K, x + w - B, pnl.y, "p1");
-  const noted = lockedItems("p1").length ? lookBuy("p1", nr, { x: area.x, y: area.y, w: area.w, lines: 3 }) : (nameLabel(nr, "p1", color), false);
+  if (lockedItems("p1").length) lookBuy("p1", nr, { x: area.x, y: area.y, w: area.w, lines: 3 }); else nameLabel(nr, "p1", color);
   lookRows("p1").slice(0, 4).forEach((r, i) => phoneRow(K, x, pnl.y + (i + 1) * (B + g), w, r));
-  if (!ex) pText(slotText(sl, 0, ex), cx, ey + c(7), "hint", 13, pnl.w, "center", LOOK.MENU_LOOK.nav, 800);
+  if (!ex || noted) pText(slotText(sl, 0, ex), cx, ey + c(7), "hint", 13, pnl.w, "center", ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
   cycleButtons("p1", sl, act, pnl.x, by, B, B, pnl.x + pnl.w - B);
   if (!noted && !extraPlate("p1", area)) pWrap(list[sel].name[lang], cx, area.y + c(2), "main", 15, pnl.w, 2, OUT, 900);
 }
