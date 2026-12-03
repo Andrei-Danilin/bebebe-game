@@ -18,7 +18,7 @@ import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
 import { ui } from "../../state.js";
 import { artOr, drawArtCover, drawArtFit } from "../artdraw.js";
-import { btnWide, fitButton, iconTab } from "../btnlayout.js";
+import { btnWide, fitButton, iconOnlyButton, iconTab } from "../btnlayout.js";
 import { fillStroke, regButton, rr } from "../draw.js";
 import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
@@ -78,10 +78,11 @@ function rewardPictures(items, earned, x, cy, pic) {
   items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + PIC_GAP), y: cy, size: pic, locked: !earned }));
 }
 const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
-// "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row
-function tryButton(items, box, id) {
-  const [it] = items;
-  return Object.assign(fitButton(box.x, box.y, box.w, box.h, L().rewardTry, M().friends, off(() => { wearExtra(it.slot, it.idx); setShopTab("wardrobe"); }), "small"), { id });
+// "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row; `icon`: only the wardrobe's picture (the Book's three slots, when their words do not all fit)
+function tryButton(items, box, id, icon = false) {
+  const [it] = items, act = off(() => { wearExtra(it.slot, it.idx); setShopTab("wardrobe"); });
+  if (icon) return iconOnlyButton(box.x, box.y, box.w, box.h, "shop_wardrobe", "👕", M().friends, act, "small", id);
+  return Object.assign(fitButton(box.x, box.y, box.w, box.h, L().rewardTry, M().friends, act, "small"), { id });
 }
 // "New in the wardrobe!" in up to two rows, its right edge at x, centred on the line cy → its width
 function newLine(id, x, cy, maxW) {
@@ -138,15 +139,17 @@ function drawSecret(s, i, cell) {
 // what they hold → what the probe reads
 function bookRewards(r) {
   const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic;
-  const slots = CFG.SECRET_REWARDS.map(n => {
+  const make = btn => CFG.SECRET_REWARDS.map(n => {
     const { items, earned } = rewardOf("secrets:" + n), need = earned ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
-    return { n, items, earned, need, w: rewardWidth(items, pic) + g + (earned ? tryWidth(h) : need.w) };
+    return { n, items, earned, need, w: rewardWidth(items, pic) + g + (earned ? btn : need.w) };
   });
-  let x = r.x + Math.max(0, (r.w - slots.reduce((a, s) => a + s.w, 0) - 2 * g) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)
+  const width = list => list.reduce((a, s) => a + s.w, 0) + 2 * g;
+  const words = make(tryWidth(h)), icon = width(words) > r.w, slots = icon ? make(h) : words;   // (all three earned in a long language: the buttons shrink to the wardrobe's picture)
+  let x = r.x + Math.max(0, (r.w - width(slots)) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)
   slots.forEach((s, i) => {
     rewardPictures(s.items, s.earned, x, cy, pic);
     const bx = x + rewardWidth(s.items, pic) + g;
-    if (s.earned) tryButton(s.items, { x: bx, y: cy - h / 2, w: s.w - (bx - x), h }, "album:try:" + i);
+    if (s.earned) tryButton(s.items, { x: bx, y: cy - h / 2, w: s.w - (bx - x), h }, "album:try:" + i, icon);
     else {
       if (PHONE) noteText("hint", s.need.sz);
       rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx, cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));

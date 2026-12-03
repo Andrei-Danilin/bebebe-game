@@ -73,6 +73,9 @@ function screensOf(b) {
     ["album (empty)", albumOf([], "park"), { mode: "shop", id: "album:slot:0" }],
     ["album (half full)", albumOf(["park-3", "park-12", "park-15"], "park"), { mode: "shop", id: "album:slot:0" }],
     ["album (full)", albumOf(["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], "park"), { mode: "shop", id: "album:slot:0" }],
+    // SPEC-078: the reward strip — a full page shows its two accessories, "New in the wardrobe!" and "Try it on" (the Football field: the longest world name); the Book's three slots, two of them earned (8 secrets)
+    ["album (the Field full: the reward)", albumOf(["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"], "field"), { mode: "shop", id: "album:try" }],
+    ["book (eight secrets: two rewards)", bookOf(["sleepy", "dizzy", "grouphug", "doublekiss", "banana2", "closecall", "puddles", "goal"]), { mode: "shop", id: "album:try:1" }],
     ["album (a world the Full game opens)", albumOf([], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
     ["album (a world the progress keeps shut)", () => { fresh(); b.progress.lastWorld = "field"; b.resetMenus(); b.openShop("home", "album"); }, { mode: "shop", id: "album:slot:0" }],
     ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],

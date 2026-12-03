@@ -418,7 +418,7 @@ export const I18N = {
     upgNote: "As melhorias ajudam só os jogadores, não os bots.",
     rw: { firstWin: "Primeira vitória", replay: "Jogou de novo", newStars: "Estrelas novas", star: "Estrelinhas", hugs: "Abraços", rests: "Descansos", total: "Total" },
     starCoins: n => `Estrelinhas: +${n}`, thrownOut: "Fora da minha casa!", friends: "Amigos", tapToRename: "Toque num nome para mudar",
-    extraRow: "Extra", rewardNew: "Novo nas roupas!", rewardTry: "Experimentar", extraFromPage: w => `Complete a página «${w}» do álbum`, extraFromSecrets: n => `Encontre ${n} segredos`,
+    extraRow: "Extra", rewardNew: "Novo nas roupas!", rewardTry: "Provar", extraFromPage: w => `Complete a página «${w}» do álbum`, extraFromSecrets: n => `Encontre ${n} segredos`,
     defaultBig: "Papai", defaultBots: ["Léo", "Bia", "Davi", "Lulu"], anger: "Papai bravo", angerOf: n => `${n} bravo`,
     kisses: "Beijinhos", kissDesc: "Mande de longe: ½ coração e ele fica vermelho", kissPack: n => `Pacote: ${n} ${ptPlural(n, "beijinho", "beijinhos")}`,
     kissHave: n => `Você tem: ${n} ${ptPlural(n, "beijinho", "beijinhos")}`, kissHit: "Muá!", noKissHome: "Da casinha não!", blush: "Que vergonha!",
