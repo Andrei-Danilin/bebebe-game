@@ -5,17 +5,20 @@
 import { CFG } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { pageFull } from "../../../core/progress-rules.js";
+import { wearExtra } from "../../outfits.js";
+import { rewardOf } from "../../rewards.js";
+import { drawExtraPicture } from "../extra-picture.js";
 import { L } from "../../../i18n.js";
 import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumDot, albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
+import { albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
 import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
 import { ui } from "../../state.js";
 import { artOr, drawArtCover, drawArtFit } from "../artdraw.js";
-import { fitButton, iconTab } from "../btnlayout.js";
+import { btnWide, fitButton, iconTab } from "../btnlayout.js";
 import { fillStroke, regButton, rr } from "../draw.js";
 import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
@@ -24,7 +27,7 @@ import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
 import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../sticker.js";
 import { drawUnknownCard, secretPicture } from "../secrets-draw.js";
 import { pageDots } from "../story.js";
-import { fitLine, lineAt, noteRows, rowsAt } from "../text.js";
+import { fitLine, lineAt, noteRows, noteText, rowsAt } from "../text.js";
 
 const LINE_H = 1.2;   // (the line height rowsAt uses, in sizes of the text)
 const A = () => LOOK.ALBUM_LOOK, own = key => pick(A(), key), st = () => ui.album;
@@ -67,18 +70,50 @@ function drawPaper(r) {
   ctx.restore();
   rr(r.x, r.y, r.w, r.h, c(A().pageR)); fillStroke("rgba(0,0,0,0)", c(A().pageLine), M().ink);
 }
-// the strip at the bottom of the page: a full page — the gold stamp, "Complete!" and "Reward: soon"; a world the progress keeps shut — what to finish
+// ---------- the rewards (SPEC-078): the accessories a page or a count of secrets gives ----------
+const PIC_GAP = 4;
+const rewardWidth = (items, pic) => items.length * pic + (items.length - 1) * PIC_GAP;
+// the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; until it is earned their silhouettes
+function rewardPictures(items, earned, x, cy, pic) {
+  items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + PIC_GAP), y: cy, size: pic, locked: !earned }));
+}
+const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
+// "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row
+function tryButton(items, box, id) {
+  const [it] = items;
+  return Object.assign(fitButton(box.x, box.y, box.w, box.h, L().rewardTry, M().friends, off(() => { wearExtra(it.slot, it.idx); setShopTab("wardrobe"); }), "small"), { id });
+}
+// "New in the wardrobe!" in up to two rows, its right edge at x, centred on the line cy → its width
+function newLine(id, x, cy, maxW) {
+  const rows = noteRows(L().rewardNew, own("label"), minHint(), maxW, 2);
+  if (PHONE) noteText("hint", rows.sz);
+  rowsAt(id, { ...rows, align: "right" }, x, cy - rows.rows.length * rows.sz * LINE_H / 2, M().ink, 800);
+  return rows.w;
+}
+// the strip at the bottom of a world's page, from the right: its two accessories (silhouettes until the page is full) and, once it is, "New in the wardrobe!" and "Try it on" beside them; at the left the gold stamp and
+// "Complete!" (a full page), or what to finish (a world the progress keeps shut)
 function drawStrip(r, w, full, wo) {
-  const h = own("strip"), g = own("gap");
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, { items, earned } = rewardOf("page:" + w), pw = rewardWidth(items, pic);
+  let right = r.x + r.w;
+  if (earned) {
+    const bw = tryWidth(h);
+    tryButton(items, { x: right - bw, y: cy - h / 2, w: bw, h }, "album:try");
+    right -= bw + g;
+    right -= newLine("album:new", right, cy, r.w * A().newW) + g;
+  }
+  const picsAt = right - pw;
+  rewardPictures(items, earned, picsAt, cy, pic);
+  const left = full ? r.x + h * A().stamp + g : r.x, room = picsAt - g - left;
   if (full) {
     const s = h * A().stamp;
-    ctx.save(); ctx.translate(r.x + s / 2, r.y + r.h - h / 2); ctx.rotate(A().stampTilt);
+    ctx.save(); ctx.translate(r.x + s / 2, cy); ctx.rotate(A().stampTilt);
     if (!drawArtFit("stamp_complete", 0, 0, s)) { ctx.fillStyle = A().stampColor; ctx.beginPath(); ctx.arc(0, 0, s / 2, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore();
-    const left = r.x + s + g, half = (r.x + r.w - left - g) / 2;
-    lineAt("album:done", fitLine(L().albumDone, own("label") * 1.3, minMain(), half), left, r.y + r.h - h / 2, M().title, { align: "left" });
-    lineAt("album:reward", fitLine(L().albumRewardSoon, own("label"), minHint(), half), r.x + r.w, r.y + r.h - h / 2, M().note, { align: "right", plain: true, cat: "hint" });
-  } else if (!wo.open && wo.reason !== "purchase") rowsAt("album:lock", { ...noteRows(lockedText(w), own("label"), minHint(), r.w, 2), align: "center" }, r.x + r.w / 2, r.y + r.h - h, M().lockedInk, 700, lockedText(w));
+    lineAt("album:done", fitLine(L().albumDone, own("label") * 1.3, minMain(), room), left, cy, M().title, { align: "left" });
+  } else if (!wo.open && wo.reason !== "purchase") {
+    const rows = noteRows(lockedText(w), own("label"), minHint(), room, 2);
+    rowsAt("album:lock", { ...rows, align: "center" }, left + room / 2, cy - rows.rows.length * rows.sz * LINE_H / 2, M().lockedInk, 700, lockedText(w));
+  }
 }
 
 // ---------- the Book of secrets (SPEC-077): the last page — twelve cards in a 4 × 3 grid, each a picture on the left and its name (found) or its hint (missing) on the right ----------
@@ -99,11 +134,32 @@ function drawSecret(s, i, cell) {
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
   Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, secretName(s.id), off(act), "album:slot:" + i, cell.w), { main: i === 0 });   // (the button's name is the secret's, hint or not: the hint is drawn text, and ends with "…" in one language)
 }
-// the Book's body: the grid (the strip's room at the bottom stays free: SPEC-078 puts the three secret rewards there) → what the probe reads
+// the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is, else what it takes; the slots share the width by
+// what they hold → what the probe reads
+function bookRewards(r) {
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic;
+  const slots = CFG.SECRET_REWARDS.map(n => {
+    const { items, earned } = rewardOf("secrets:" + n), need = earned ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
+    return { n, items, earned, need, w: rewardWidth(items, pic) + g + (earned ? tryWidth(h) : need.w) };
+  });
+  let x = r.x + Math.max(0, (r.w - slots.reduce((a, s) => a + s.w, 0) - 2 * g) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)
+  slots.forEach((s, i) => {
+    rewardPictures(s.items, s.earned, x, cy, pic);
+    const bx = x + rewardWidth(s.items, pic) + g;
+    if (s.earned) tryButton(s.items, { x: bx, y: cy - h / 2, w: s.w - (bx - x), h }, "album:try:" + i);
+    else {
+      if (PHONE) noteText("hint", s.need.sz);
+      rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx, cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));
+    }
+    x += s.w + g;
+  });
+  return slots.map(s => ({ n: s.n, items: s.items.map(q => q.id), earned: s.earned }));
+}
+// the Book's body: the grid, then the strip of the rewards → what the probe reads
 function bookBody(inner, g) {
   const list = CFG.SECRETS.list, cols = A().bookCols, rows = A().bookRows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((s, i) => drawSecret(s, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }));
-  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
+  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, rewards: bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
 }
 
 // ---------- a world's page ----------
@@ -112,7 +168,7 @@ function worldBody(inner, g, w) {
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift, w));
   drawStrip(inner, w, full, wo);
-  return { world: w, count: worldFinds(w), total: list.length, full, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
+  return { world: w, count: worldFinds(w), total: list.length, full, reward: { items: rewardOf("page:" + w).items.map(q => q.id), earned: rewardOf("page:" + w).earned }, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
 }
 
 // ---------- the screen ----------
@@ -129,7 +185,7 @@ export function albumPage() {
   const t = fitLine(head.text, num("head"), minMain(), area.w - 2 * (nw + g) - icon - sp), x0 = area.x + area.w / 2 - (icon + sp + t.w) / 2;
   drawArtFit(head.art, x0 + icon / 2, area.y + B / 2, icon);
   lineAt("album:title", t, x0 + icon + sp, area.y + B / 2, M().ink, { align: "left", plain: true });
-  const dotsH = own("strip") * 0.5, top = area.y + B + own("headGap"), sheet = { x: area.x, y: top, w: area.w, h: area.y + area.h - dotsH - top - g };
+  const dotsH = own("dots"), top = area.y + B + own("headGap"), sheet = { x: area.x, y: top, w: area.w, h: area.y + area.h - dotsH - top - g };
   drawPaper(sheet);
   const inner = { x: sheet.x + own("pad"), y: sheet.y + own("pad"), w: sheet.w - 2 * own("pad"), h: sheet.h - 2 * own("pad") };
   const info = p.kind === "secrets" ? bookBody(inner, g) : worldBody(inner, g, p.world), n = albumPages().length;
@@ -163,10 +219,10 @@ export function drawAlbumBig() {
   if (p.kind === "secrets") drawSecretBig(); else drawFindBig(p.world);
 }
 
-// the red dot on a button (its id) while a find is new: the Character button of the home screen and the Album tab
-export function drawAlbumDot(id) {
+// the red dot on a button (its id) while `on` — a find is new (the Album tab), an accessory is (the Wardrobe tab), either (the Character button of the home screen)
+export function drawAlbumDot(id, on) {
   const b = ui.buttons.find(q => q.id === id);
-  if (!b || !albumDot()) return;
+  if (!b || !on) return;
   const D = PHONE ? A().phone.dot : A().dot, r = c(D.r);
   ctx.beginPath(); ctx.arc(b.x + b.w - r * 0.7, b.y + r * 0.7, r, 0, Math.PI * 2); ctx.fillStyle = D.fill; ctx.fill();
   ctx.lineWidth = c(D.w); ctx.strokeStyle = D.ring; ctx.stroke();

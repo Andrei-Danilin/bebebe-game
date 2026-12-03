@@ -25,6 +25,7 @@ import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
 import { bigSkin, botOutfit, endTryOn, makeLook, skinSel } from "./outfits.js";
 import { saveProgress, setLang } from "./progress.js";
+import { openedWardrobe } from "./rewards.js";
 import { adoptStale, answerLang, setLastWorld, setSoundSetting } from "./save.js";
 import { PHONE } from "./screen.js";
 import { cancelPending, playSound, winCountSounds } from "./sound.js";
@@ -264,7 +265,7 @@ let shopBack = "home";
 export function setShopTab(k) {
   if (!SHOP_TABS.includes(k)) return;
   closeNameInput(true); screenChanged(); ui.shopTab = k; ui.wardrobePage = "looks"; ui.resetArmed = false; ui.album.big = null;
-  if (k === "album") openAlbum();
+  if (k === "album") openAlbum(); else if (k === "wardrobe") openedWardrobe();   // (SPEC-078: a new reward is seen)
 }
 // SPEC-076 AC 11: the album's page turns by d (one page per world): → false at the first / last page (a key then moves on to the next tab)
 export function albumTurn(d) {
@@ -276,7 +277,7 @@ export function albumTurn(d) {
 // ←/→ и крестовина: вкладки по кругу
 export const switchShopTab = (d = 1) => setShopTab(SHOP_TABS[(SHOP_TABS.indexOf(ui.shopTab) + d + SHOP_TABS.length) % SHOP_TABS.length]);
 // SPEC-026: tab — с какой вкладки: с главного (кнопка «Персонаж») — «Прогресс»; отовсюду ещё (победа, проигрыш) — «Вещи», как раньше
-export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); }
+export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); else if (ui.shopTab === "wardrobe") openedWardrobe(); }
 export function closeShop() { if (ui.album.big !== null) { ui.album.big = null; screenChanged(); return; }   // (a sticker shown big closes first: Back, Escape, B)
   closeNameInput(true); if (shopBack === "map") { mapSel = null; setMode("map"); showOpenedWorld(); } else setMode("home"); }
 export function openFriends() { closeNameInput(true); ui.wardrobePage = "friends"; screenChanged(); }

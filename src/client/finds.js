@@ -10,6 +10,7 @@ import { L, lang } from "../i18n.js";
 import { LOOK } from "./look.js";
 import { saveProgress } from "./progress.js";
 import { bookArt } from "./secrets.js";
+import { rewardArt, rewardOf } from "./rewards.js";
 import { ui } from "./state.js";
 
 /** the sticker's name in the language of the game */
@@ -61,7 +62,7 @@ export function openAlbum() {
 function pageArt(i) {
   const p = albumPages()[i];
   if (!p) return [];
-  return p.kind === "secrets" ? bookArt() : worldStickerArt(p.world);
+  return p.kind === "secrets" ? [...bookArt(), ...CFG.SECRET_REWARDS.flatMap(n => rewardArt(rewardOf("secrets:" + n).items))] : [...worldStickerArt(p.world), ...rewardArt(rewardOf("page:" + p.world).items)];   // (SPEC-078: and the sprites of its rewards)
 }
 export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...albumPages().map(p => p.dot).filter(Boolean), ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
 /** the stickers this device has (the ids): the core places no find of these again */

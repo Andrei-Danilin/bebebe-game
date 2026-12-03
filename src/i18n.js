@@ -30,7 +30,7 @@ export const I18N = {
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!", albumRewardSoon: "Reward: soon",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Album", albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "New secret!", secretsTitle: "Book of secrets",
     secretName: { sleepy: "Sleepy dad", dizzy: "Round and round", grouphug: "Group hug!", doublekiss: "Mwah-mwah!", banana2: "Not again!", closecall: "Just in time!", puddles: "Splash party", goal: "GOAL!", icecream: "Ice cream!", statues: "Statues", surf: "Surf's up", snowdad: "Snow dad" },
@@ -175,7 +175,7 @@ export const I18N = {
     heardHint: k => `¡Papá te escuchó correr! Cerca de él andá en puntitas: mantené ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!", albumRewardSoon: "Premio: pronto",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "¡Secreto nuevo!", secretsTitle: "Libro de secretos",
     secretName: { sleepy: "Papá dormilón", dizzy: "¡Vueltas y vueltas!", grouphug: "¡Abrazo grupal!", doublekiss: "¡Muac-muac!", banana2: "¡Otra vez!", closecall: "¡Justo a tiempo!", puddles: "Fiesta de charcos", goal: "¡GOL!", icecream: "¡Helado!", statues: "Estatuas", surf: "¡A surfear!", snowdad: "Papá de nieve" },
@@ -309,7 +309,7 @@ export const I18N = {
     heardHint: k => `O Papai ouviu você correr! Perto dele, ande na ponta dos pés: segure ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (;)",
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!", albumRewardSoon: "Prêmio: em breve",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Álbum", albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Segredo novo!", secretsTitle: "Livro de segredos",
     secretName: { sleepy: "Papai sonolento", dizzy: "Roda e roda", grouphug: "Abraço em grupo!", doublekiss: "Muá-muá!", banana2: "De novo!", closecall: "Em cima da hora!", puddles: "Festa de poças", goal: "GOL!", icecream: "Sorvete!", statues: "Estátuas", surf: "Hora do surfe", snowdad: "Papai de neve" },
@@ -442,7 +442,7 @@ export const I18N = {
     heardHint: k => `Папа услышал топот! Рядом с ним иди на цыпочках: держи ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (.)",
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
     foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
-    albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!", albumRewardSoon: "Награда: скоро",   // SPEC-076: the album tab, its page lines and the texts of a slot
+    albumTab: "Альбом", albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!",   // SPEC-076: the album tab, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Новый секрет!", secretsTitle: "Книга секретов",
     secretName: { sleepy: "Сонный папа", dizzy: "Кругом-кругом", grouphug: "Групповые обнимашки!", doublekiss: "Чмок-чмок!", banana2: "Опять?!", closecall: "Еле успел!", puddles: "Плюх-вечеринка", goal: "ГОЛ!", icecream: "Мороженое!", statues: "Замри-статуя", surf: "На волне", snowdad: "Снежный папа" },

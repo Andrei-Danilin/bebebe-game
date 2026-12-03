@@ -142,7 +142,7 @@ function holdProgress(h, pv, fut) {
   h.worlds = unknownOf(pv.worlds, WORLDS);
   h.ownedKeys = unknownOf(pv.owned, Object.keys(OWNED_LISTS));
   h.upgrades = unknownOf(pv.upgrades, Object.keys(progress.upgrades));
-  h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt"]);
+  h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt", "wardrobeAt"]);
   h.finds = pickKeys(pv.finds, id => !findById(id));   // SPEC-076: the finds of a newer version (ids this build does not know) are written back
   h.secrets = pickKeys(pv.secrets, id => !secretById(id));   // SPEC-077: and its secrets
   for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);

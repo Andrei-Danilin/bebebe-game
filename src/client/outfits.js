@@ -107,6 +107,12 @@ export function cycleDadExtra(d) {
   if (ownsItem("dadExtra", skinSel.dadExtra)) skinKeep.dadExtra = skinSel.dadExtra;
   setBuyArmed(null); saveSkins(); ports.redress();
 }
+// SPEC-078 "Try it on": the accessory `idx` of `slot` ("extra": player 1's, "dadExtra": Dad's) worn now — an earned one is the look that is kept
+export function wearExtra(slot, idx) {
+  if (slot === "dadExtra") skinSel.dadExtra = idx; else skinSel.p1.extra = idx;
+  if (ownsItem(slot, idx)) { if (slot === "dadExtra") skinKeep.dadExtra = idx; else skinKeep.p1.extra = idx; }
+  setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
+}
 export function cycleBig(d) {
   skinSel.big = (skinSel.big + d + BIG_SKINS.length) % BIG_SKINS.length;
   if (ownsItem("big", skinSel.big)) skinKeep.big = skinSel.big;

@@ -3,7 +3,7 @@
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { test, expect } = require("./pw");
-const { openGame, frames, softly } = require("./helpers");
+const { openGame, frames, softly, storedSave, reloadGame } = require("./helpers");
 
 const core = () => import(pathToFileURL(path.join(__dirname, "..", "src", "core", "index.js")).href);
 // AC 1–2: [id, from, en, ru]
@@ -152,5 +152,108 @@ test("🎲 picks accessories from the owned ones and none; Dad's dice changes on
   expect(r.look.length, "his look stays as it was").toBe(1);
   expect(r.before[1], "m counts the nine of each list").toBe(12 + 15 + 10 + 6 + 9 + 9);
   expect(r.after, "n counts the owned ones").toEqual([r.before[0] + 3, r.before[1]]);
+  expect(errors).toEqual([]);
+});
+
+// ---------- AC 3, 5, 8: the rewards on the album and the Book pages, "Try it on", the red dot, the sprites ----------
+const MIN = 60_000, ago = n => new Date(Date.now() - n * MIN).toISOString();
+const PARK = ["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"];
+const SECRET_IDS = ["sleepy", "dizzy", "grouphug", "doublekiss", "banana2", "closecall", "puddles", "goal", "icecream", "statues", "surf", "snowdad"];
+// the progress as a load makes it (the grant included): the finds / secrets given, the album seen a minute ago
+const load = (page, finds, secrets, extra = {}) => page.evaluate(([f, s, e]) => {
+  const b = window.__bb;
+  b.setProgress({ finds: Object.fromEntries(f.map(([id, at]) => [id, at])), secrets: Object.fromEntries(s.map(([id, at]) => [id, at])), seen: { albumAt: new Date().toISOString(), ...e }, lastWorld: "park", worlds: Object.fromEntries(b.MAIN_WORLDS.map(w => [w, { unlocked: 20, stars: {}, won: {} }])) });
+  b.CFG.MONETIZATION.enforce = false; b.resetMenus();
+}, [finds, secrets, extra]);
+const open = async (page, tab, pageNo) => { await page.evaluate(([t, n]) => { const b = window.__bb; b.openShop("home", t); if (n !== undefined) b.showAlbumPage(n); }, [tab, pageNo]); await frames(page); };
+const info = page => page.evaluate(() => window.__bb.albumInfo);
+const hud = (page, id) => page.evaluate(i => (window.__bb.hudRects.find(r => r.id === i) || {}).text ?? null, id);
+const hasButton = (page, id) => page.evaluate(i => window.__bb.buttonRects.some(r => r.id === i), id);
+const wornNow = page => page.evaluate(() => { const o = window.__bb.outfits; return { tab: window.__bb.shopTab, mode: window.__bb.mode, shown: [o.shown.p1.extra, o.shown.dadExtra], saved: [o.saved.p1.extra, o.saved.dadExtra] }; });
+
+test("a world's page: silhouettes of its two accessories until the page is full, then 'New in the wardrobe!' and 'Try it on', which wears the kid's one in the wardrobe", async ({ page }) => {
+  const errors = await openGame(page);
+  await load(page, PARK.slice(0, 5).map(id => [id, ago(5)]), []);
+  await open(page, "album");
+  expect((await info(page)).reward, "five of six: the two, not earned").toEqual({ items: ["starshades", "partyhat"], earned: false });
+  expect([await hud(page, "album:new"), await hasButton(page, "album:try"), await hud(page, "album:done")], "no line, no button, no stamp").toEqual([null, false, null]);
+  await load(page, PARK.map(id => [id, ago(1)]), []);
+  await open(page, "album");
+  expect((await info(page)).reward).toEqual({ items: ["starshades", "partyhat"], earned: true });
+  expect([await hud(page, "album:done"), await hud(page, "album:new"), await hasButton(page, "album:try")]).toEqual(["Complete!", "New in the wardrobe!", true]);
+  expect(await page.evaluate(() => window.__bb.buttonRects.find(r => r.id === "album:try").text), "the button says it").toBe("Try it on");
+  await page.evaluate(() => window.__bb.tapButton("album:try")); await frames(page);
+  expect(await wornNow(page), "the wardrobe, player 1 wears the star sunglasses (index 1), Dad nothing").toEqual({ tab: "wardrobe", mode: "shop", shown: [1, 0], saved: [1, 0] });
+  expect(await hud(page, "extra-lock:p1"), "worn, not a locked line").toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test("the Book's three slots (4, 8, 12 secrets): silhouettes until earned, then 'Try it on' on the row of the item — Dad's curlers for 8, the kid's cupcake for 12", async ({ page }) => {
+  const errors = await openGame(page);
+  const secrets = n => SECRET_IDS.slice(0, n).map((id, i) => [id, ago(20 - i)]);
+  await load(page, [], secrets(5));
+  await open(page, "album", 6);
+  expect((await info(page)).rewards, "five secrets: the first slot only").toEqual([{ n: 4, items: ["clownnose"], earned: true }, { n: 8, items: ["curlers"], earned: false }, { n: 12, items: ["cupcakehat", "cupcakecrown"], earned: false }]);
+  expect([await hasButton(page, "album:try:0"), await hasButton(page, "album:try:1"), await hud(page, "album:need:1"), await hud(page, "album:need:2")]).toEqual([true, false, "Find 8 secrets", "Find 12 secrets"]);
+  await page.evaluate(() => window.__bb.tapButton("album:try:0")); await frames(page);
+  expect((await wornNow(page)).shown, "the clown nose (7) on player 1").toEqual([7, 0]);
+  await load(page, [], secrets(8)); await open(page, "album", 6);
+  expect(await hasButton(page, "album:try:1")).toBe(true);
+  await page.evaluate(() => window.__bb.tapButton("album:try:1")); await frames(page);
+  expect(await wornNow(page), "8 secrets: Dad's curlers (7) on his row (the kid still wears the clown nose, also 7)").toEqual({ tab: "wardrobe", mode: "shop", shown: [7, 7], saved: [7, 7] });
+  await load(page, [], secrets(12)); await open(page, "album", 6);
+  await page.evaluate(() => window.__bb.tapButton("album:try:2")); await frames(page);
+  expect((await wornNow(page)).shown[0], "12 secrets: the kid's cupcake (8) — both are given, the kid's is tried").toBe(8);
+  expect(errors).toEqual([]);
+});
+
+test("the red dot: a new accessory shows it on the Character button and the Wardrobe tab until the wardrobe is opened; a load does not bring it back; a later reward does", async ({ page }) => {
+  const errors = await openGame(page);
+  const dots = async mode => { await page.evaluate(m => { const b = window.__bb; b.resetMenus(); if (m === "home") b.mode = "home"; else b.openShop("home", m); }, mode); await frames(page); return (await info(page)).dots; };
+  await load(page, PARK.map(id => [id, ago(1)]), []);
+  expect(await dots("home"), "a page full a minute ago, the wardrobe never opened (the album was seen)").toEqual(["home:shop"]);
+  expect(await dots("items"), "the Wardrobe tab too").toEqual(["tab:wardrobe"]);
+  expect(await dots("wardrobe"), "opening the wardrobe clears it").toEqual([]);
+  expect(await dots("home")).toEqual([]);
+  expect((await storedSave(page)).progress.seen.wardrobeAt, "seen, and saved").toMatch(/^\d{4}-\d\d-\d\dT/);
+  await reloadGame(page);
+  await page.evaluate(() => { window.__bb.mode = "home"; }); await frames(page);
+  expect((await info(page)).dots, "a load recomputes the grant but the reward is not new").toEqual([]);
+  // a reward earned after the wardrobe was seen: the Field's page now
+  await page.evaluate(() => { const b = window.__bb, at = new Date().toISOString(); for (const id of ["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"]) b.progress.finds[id] = at; b.progress.seen.albumAt = new Date(Date.now() + 5000).toISOString(); });
+  await page.evaluate(() => { window.__bb.progress.finds["field-3"] = new Date(Date.now() + 1000).toISOString(); window.__bb.save.queue(); });
+  await frames(page);
+  expect((await info(page)).dots, "the newest reward is later than the wardrobe was seen").toEqual(["home:shop"]);
+  expect(errors).toEqual([]);
+});
+
+test("the sixteen sprites are lazy: none resident, all named, and the album page and the wardrobe ask for the ones they draw", async ({ page }) => {
+  const errors = await openGame(page);
+  const { EXTRAS, DAD_EXTRAS } = await core();
+  const ids = [...EXTRAS, ...DAD_EXTRAS].filter(q => q.id !== "none").map(q => "extra_" + q.id);
+  expect(ids.length).toBe(16);
+  const r = await page.evaluate(n => ({ missing: n.filter(i => !window.__bb.ART_NAMES.includes(i)), resident: n.filter(i => window.__bb.ART_RESIDENT.includes(i)) }), ids);
+  expect(r, "all in the list, none resident").toEqual({ missing: [], resident: [] });
+  await load(page, PARK.map(id => [id, ago(1)]), []);
+  await open(page, "album");
+  await page.waitForFunction(() => window.__bb.artUse.extra_starshades > 0 && window.__bb.artUse.extra_partyhat > 0, null, { timeout: 20000 });
+  await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("moustache"); b.cycleOutfit("p1", "extra", 3); b.resetMenus(); b.openShop("home", "wardrobe"); });
+  await page.waitForFunction(() => window.__bb.artUse.extra_moustache > 0, null, { timeout: 20000 });
+  expect(errors).toEqual([]);
+});
+
+// AC 8: the end screens show the game's own models — the kid's accessory and Dad's stay on them (a boss level has none)
+test("the win and the lose screens: the kid's accessory and Dad's are still worn", async ({ page }) => {
+  const errors = await openGame(page);
+  const r = await page.evaluate(() => {
+    const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, out = {};
+    b.progress.owned.extra.push("scarf"); b.progress.owned.dadExtra.push("lei");
+    b.cycleOutfit("p1", "extra", 6); b.cycleDadExtra(5);
+    b.world = "park"; b.level = 3; b.startGame(1);
+    b.giveReward(true); b.mode = "win"; b.drawNow(); out.win = [tag(0), tag("big")];
+    b.startGame(1); b.giveReward(false); b.mode = "lose"; b.drawNow(); out.lose = [tag(0), tag("big")];
+    return out;
+  });
+  expect(r, "the scarf and the garland on both").toEqual({ win: ["scarf", "lei"], lose: ["scarf", "lei"] });
   expect(errors).toEqual([]);
 });

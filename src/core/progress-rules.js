@@ -33,7 +33,8 @@ function cleanSeen(v) {
   // SPEC-049: tutorialPending is the step the first-launch tutorial stopped at (a string of TUTORIAL_STOPS) — present only while there is one (every other id is always true or false)
   if (ok && typeof v.tutorialPending === "string" && TUTORIAL_STOPS.includes(v.tutorialPending)) out.tutorialPending = v.tutorialPending;
   // SPEC-076: seen.albumAt — when the album was last opened (a date text; absent until it is): the dot on the Character button shows while a find is newer
-  if (ok && isDate(v.albumAt) && !tooLate(v.albumAt)) out.albumAt = v.albumAt;
+  // SPEC-078: seen.wardrobeAt — when the wardrobe was last opened, the same way: the dot shows while an accessory was earned later
+  for (const k of ["albumAt", "wardrobeAt"]) if (ok && isDate(v[k]) && !tooLate(v[k])) out[k] = v[k];
   return out;
 }
 // SPEC-009: уровни улучшений { fastFeet, longItems, quickHelp } — целые 0…последний; нет или испорчено → 0
@@ -144,14 +145,19 @@ export function pageFull(p, world) {
   const list = CFG.FINDS.list.filter(f => f.world === world);
   return list.length > 0 && list.every(f => p?.finds?.[f.id]);
 }
-// SPEC-078: the reward `from` of an accessory ("page:<world>" | "secrets:<n>" | "free") is earned by this progress
-function earned(p, from) {
-  const [kind, what] = from.split(":");
-  if (kind === "page") return pageFull(p, what);
-  return kind === "secrets" && secretsCount(p) >= Number(what);
+// SPEC-078: when the progress p earned the reward `from` of an accessory ("page:<world>" | "secrets:<n>" | "free"): the date (ms) of the find that filled the page, or of the n-th secret; null — not earned
+function earnedAt(p, from) {
+  const [kind, what] = from.split(":"), ms = d => Date.parse(String(d));
+  if (kind === "page") return pageFull(p, what) ? Math.max(...CFG.FINDS.list.filter(f => f.world === what).map(f => ms(p.finds[f.id]))) : null;
+  if (kind !== "secrets" || secretsCount(p) < Number(what)) return null;
+  return CFG.SECRETS.list.filter(q => p.secrets[q.id]).map(q => ms(p.secrets[q.id])).sort((a, b) => a - b)[Number(what) - 1];
 }
+/** SPEC-078: the progress p has earned the reward `from` of an accessory (from its finds or secrets) */
+export const rewardEarned = (p, from) => earnedAt(p, from) !== null;
 /** SPEC-078: the accessories the progress p has earned, worked out from its finds and secrets (never from an event): { extra: [id], dadExtra: [id] } */
-export const rewardsOwed = p => ({ extra: EXTRAS.filter(q => earned(p, q.from)).map(q => q.id), dadExtra: DAD_EXTRAS.filter(q => earned(p, q.from)).map(q => q.id) });
+export const rewardsOwed = p => ({ extra: EXTRAS.filter(q => rewardEarned(p, q.from)).map(q => q.id), dadExtra: DAD_EXTRAS.filter(q => rewardEarned(p, q.from)).map(q => q.id) });
+/** SPEC-078 AC 5: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt */
+export const newestReward = p => Math.max(0, ...[...EXTRAS, ...DAD_EXTRAS].map(q => earnedAt(p, q.from)).filter(t => t !== null));
 /** SPEC-078 AC 4: puts the earned accessories missing from p.owned into it (never takes one away) → what it added, same shape as rewardsOwed */
 export function grantRewards(p) {
   const owed = rewardsOwed(p), added = { extra: [], dadExtra: [] };
