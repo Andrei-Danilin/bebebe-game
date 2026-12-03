@@ -58,7 +58,7 @@ The online servers allow this origin (`CFG.ONLINE.ORIGINS`). Room links point at
 
 ## Permissions
 
-`INTERNET` only (`com.android.vending.BILLING` comes with SPEC-055). No location, camera, microphone, contacts or notifications. `scripts/app-permissions.js` holds the one allow-list; `tests/native.spec.js` reads the app's and every plugin's manifest, and CI runs the script on gradle's **merged** manifest of the debug and the release build (a library can add a permission of its own). No FileProvider, no `google-services`, no signing in gradle.
+`INTERNET`, plus `ACCESS_NETWORK_STATE` and `WAKE_LOCK`, which the update plugin's WorkManager needs for its downloads (SPEC-061, Andrei 2026-12-03); the `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` it also asks for are removed in the app's manifest (`tools:node="remove"`): the app downloads only while the game is open, never at boot or in the background. WorkManager's `RescheduleReceiver` (boot) is disabled by default and stays off on API 24+, and nothing in the plugin starts a foreground service, so no component was removed (`com.android.vending.BILLING` comes with SPEC-055). No location, camera, microphone, contacts or notifications. `scripts/app-permissions.js` holds the one allow-list; `tests/native.spec.js` reads the app's and every plugin's manifest, and CI runs the script on gradle's **merged** manifest of the debug and the release build (a library can add a permission of its own). No FileProvider, no `google-services`, no signing in gradle.
 
 ## Icons
 
