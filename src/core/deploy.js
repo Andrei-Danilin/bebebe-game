@@ -7,6 +7,8 @@
 // until their farewell windows end: the old site `play` on workers.dev (wrangler.farewell.toml serves only the farewell build; old installed apps that have not updated yet still play online;
 // scripts/site-url.js --old gives it to the release train's live check) and the old GitHub Pages origin
 const SHARE_BASE = "https://atrapar.bebebegames.com/";
+// SPEC-082: the network types (navigator.connection.type) that may carry a background download of the app's game files while APP_UPDATE.WIFI_ONLY is on; src/client/app-update.js and the emulator smoke read it
+export const BACKGROUND_NETWORKS = ["wifi", "ethernet"];
 export const OLD_SITE_ORIGIN = "https://play.bebebe-atrapar.workers.dev";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
 const APP_PATH = "app/";   // SPEC-061: where the site publishes the app's game bundles (scripts/app-bundle.js, the site's _headers)

@@ -9,6 +9,7 @@
 // onto it, the tests give a fake. Nothing here sends an identifier: the check is a plain GET. Client module (main.js calls initAppUpdate once and appUpdateTick every frame).
 
 import { CFG } from "../core/config.js";
+import { BACKGROUND_NETWORKS } from "../core/deploy.js";
 import { bundleTag, manifestVerdict, parseManifest, parseTag, verifyManifest } from "./app-manifest.js";
 import { isNative, nativePlugin } from "./native.js";
 import { ports } from "./ports.js";
@@ -24,7 +25,7 @@ export const appUpdateNow = () => ({ ...view });
 export function setAppUpdateNow(phase, percent = 0, why = "") { Object.assign(view, { phase, percent, why }); }
 
 /** SPEC-082: this network may carry a background download — Wi-Fi or a wired network; cellular, unknown, none or no Network Information API means no (CFG.APP_UPDATE.WIFI_ONLY off: any network) */
-export const backgroundNetworkOk = (cfg = CFG.APP_UPDATE, connection = globalThis.navigator?.connection) => !cfg.WIFI_ONLY || ["wifi", "ethernet"].includes(connection?.type);
+export const backgroundNetworkOk = (cfg = CFG.APP_UPDATE, connection = globalThis.navigator?.connection) => !cfg.WIFI_ONLY || BACKGROUND_NETWORKS.includes(connection?.type);
 
 const PLAY_UPDATE_AVAILABLE = 2, PLAY_DOWNLOADED = 11;   // the numbers of Play Core's UpdateAvailability.UPDATE_AVAILABLE and InstallStatus.DOWNLOADED, as the plugin returns them
 
@@ -199,19 +200,18 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
  * @param {{ adapter: any, versionCode: () => Promise<number>, get: (url: string) => Promise<string>, settled: () => Promise<any>, issued?: { get: () => Promise<number>, set: (n: number) => any }, log?: (text: string) => void, booted?: () => boolean, now?: () => number, network?: () => boolean, cfg?: any }} deps
  */
 export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
-  let last = null, busy = false, applying = false, ready = false;
+  let last = null, busy = false, applying = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
   const flushed = () => within(settled(), cfg.FLUSH_WAIT);
   const reader = createManifestReader({ adapter, versionCode, get, issued, now, cfg });
   const bundles = createBundles({ adapter, reader, cfg, settle: flushed, now });
   const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
 
-  /** → true when a newer bundle waits for Wi-Fi (the manifest was read, nothing was downloaded) */
-  async function run() {
+  async function run() {   // → true when a newer bundle waits for Wi-Fi (the manifest was read, nothing was downloaded)
     const { m, verdict, listed } = await reader.latest();
     if (verdict === "badSignature") logOnce("app update: a manifest signature was refused (or this page has no WebCrypto)");
     if (listed) await bundles.tidy(listed, verdict === "switch" ? m.version : null);
-    if (verdict !== "switch") return bundles.drop();
+    if (verdict !== "switch") { bundles.drop(); return false; }
     return !(await bundles.ensureDownloaded(m, () => {}, listed, network()));
   }
   /** runs `job` as the one thing the updater does now; `applying` stays set when the app is going away (job → true) */
@@ -229,13 +229,13 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       quietly(play.listen());
       return this.check();
     },
-    async check() {
-      if (busy || (last !== null && now() - last < cfg.CHECK_EVERY * 1000)) return;
-      busy = true;
-      last = now();
-      try { if (await run()) last = null; } catch { /* offline, a bad answer or a failed download: the next check is the next time */ } finally { busy = false; }   // run() true = it only waited for Wi-Fi: the next start, resume or network change asks again
+    async check({ force = false } = {}) {
+      if (busy || (!force && last !== null && now() - last < cfg.CHECK_EVERY * 1000)) return;
+      busy = true; last = now(); waiting = false;
+      try { waiting = await run(); } catch { /* offline, a bad answer or a failed download: the next check is the next time */ } finally { busy = false; }
       await quietly(play.ask());
     },
+    networkChanged() { return waiting && network() ? this.check({ force: true }) : undefined; },   // SPEC-082: a bundle that waited for Wi-Fi is fetched now, whatever CHECK_EVERY says (the only way round it)
     tick() {
       if (!ready && booted()) { ready = true; quietly(adapter.ready()); }
       if (applying || !ready || !safeMoment() || bundles.waiting()) return;
@@ -272,6 +272,9 @@ const memoryIssued = () => {
   return { get: async () => n, set: v => { n = v; } };
 };
 
+/** SPEC-082: a download that waited for Wi-Fi starts when the network changes to one that may carry it (`connection` = navigator.connection; none: nothing to listen to) */
+export const onNetworkChange = (updater, connection) => connection?.addEventListener("change", () => updater.networkChanged());
+
 let active = null;
 // called once by main.js (the game is ready): settled = save.js savesSettled, issued = save.js's acceptedIssued / setAcceptedIssued. In the app with the updater plugin: the first check now and one on every return to the app
 export function initAppUpdate({ settled, issued }) {
@@ -285,7 +288,7 @@ export function initAppUpdate({ settled, issued }) {
   });
   active.start();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") active.check(); });
-  globalThis.navigator?.connection?.addEventListener("change", () => { if (backgroundNetworkOk()) active.check(); });   // SPEC-082: the phone joined Wi-Fi
+  onNetworkChange(active, globalThis.navigator?.connection);
 }
 // called every frame by main.js: notifyAppReady once the game is ready, a downloaded bundle switched to at the first safe moment, Play's update at the first safe moment
 export const appUpdateTick = () => active?.tick();

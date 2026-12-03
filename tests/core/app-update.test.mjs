@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
+import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
@@ -591,19 +591,35 @@ test("on cellular the manifest is read but nothing downloads; the bundle waits f
   assert.deepEqual(log, [`get ${CFG.MANIFEST_URL}`], "the signed manifest is read, no download, nothing switched");
 });
 
-test("joining Wi-Fi runs a check and downloads: a check skipped only for the network does not count toward CHECK_EVERY", async () => {
+test("joining Wi-Fi runs a check and downloads: only the network change bypasses CHECK_EVERY, a resume on cellular does not re-fetch the manifest", async () => {
   const { u, log, net, clock } = rig({ wifi: false });
   await u.check();
-  clock.t = 60 * 1000;   // a minute later, far inside CHECK_EVERY: the phone joins Wi-Fi
-  net.ok = true;
+  clock.t = 60 * 1000;   // a minute later, far inside CHECK_EVERY
   await u.check();
-  assert.deepEqual(downloads(log), ["download aaaa1111"]);
+  assert.equal(log.filter(l => l.startsWith("get")).length, 1, "a resume on cellular inside CHECK_EVERY: no second fetch");
+  await u.networkChanged();
+  assert.deepEqual(downloads(log), [], "a change to another network that may not download does nothing");
+  net.ok = true;
+  await u.networkChanged();
+  assert.deepEqual(downloads(log), ["download aaaa1111"], "the phone joined Wi-Fi: the check runs now");
   assert.equal(log.filter(l => l.startsWith("get")).length, 2);
   u.tick(); await later();
   assert.deepEqual(sets(log), ["set id-aaaa1111"]);
-  clock.t = 120 * 1000; net.ok = false;
+  await u.networkChanged();
+  assert.equal(log.filter(l => l.startsWith("get")).length, 2, "nothing waits for Wi-Fi any more: a change is no reason to ask");
+});
+
+test("the network change handler: a change to Wi-Fi checks, a change on cellular does not", async () => {
+  const { u, log, net } = rig({ wifi: false });
   await u.check();
-  assert.equal(log.filter(l => l.startsWith("get")).length, 2, "a check that did run counts: no second one inside the hour");
+  const connection = new EventTarget();
+  onNetworkChange(u, connection);
+  connection.dispatchEvent(new Event("change")); await later();
+  assert.deepEqual(downloads(log), [], "still cellular");
+  net.ok = true;
+  connection.dispatchEvent(new Event("change")); await later();
+  assert.deepEqual(downloads(log), ["download aaaa1111"]);
+  assert.doesNotThrow(() => onNetworkChange(u, undefined), "no Network Information API: nothing to listen to");
 });
 
 test("a hold on cellular still drops the waiting bundle; a bundle that is already downloaded still switches on cellular", async () => {
@@ -629,7 +645,7 @@ test("the flexible Play offer waits for Wi-Fi; the immediate one does not", asyn
   const flex = playRig({ store: PLAY, wifi: false });
   await flex.u.check(); flex.u.tick(); await later();
   assert.ok(!flex.more.includes("flexible"), "not on cellular");
-  flex.net.ok = true; flex.clock.t = 60 * 1000; await flex.u.check(); flex.u.tick(); await later();
+  flex.net.ok = true; flex.u.tick(); await later();
   assert.deepEqual(flex.more.filter(m => m === "flexible" || m === "immediate"), ["flexible"], "on Wi-Fi");
   const high = playRig({ store: { ...PLAY, priority: 5 }, wifi: false });
   await high.u.check(); high.u.tick(); await later();

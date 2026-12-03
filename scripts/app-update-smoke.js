@@ -12,6 +12,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { newKeyPair } = require("./app-key");
 const { MANIFEST_NAME, makeBundle } = require("./app-bundle");
 const { buildAppWeb } = require("./app-web");
@@ -113,12 +114,17 @@ const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`$
 /** the lines of a logcat that tell what the updater did: the plugin, the page's console, the WebView's own refusals */
 const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|cr_WebViewApkApp|AndroidRuntime|FATAL/.test(l)).join("\n");
 
+/** the type says the Network Information API does not work (a working one reports wifi, ethernet, cellular, ...) */
+const networkBroken = type => !type || ["unknown", "none"].includes(type);
+
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
-  { id: "network-type", what: "SPEC-082: the network type the emulator's WebView reports is printed (the test build has WIFI_ONLY off whatever it says; the shipped bundle downloads on wifi or ethernet only)",
+  { id: "network-type", what: "SPEC-082: the emulator's WebView reports a network type (navigator.connection.type), so the Network Information API works on the device; it is printed, with a note that this test build has WIFI_ONLY off",
     run: async ctx => {
-      const type = await ctx.page.evaluate(() => navigator.connection?.type ?? "no navigator.connection");
-      console.log(`app-update-smoke: navigator.connection.type = ${type}${["wifi", "ethernet"].includes(type) ? "" : " (not an allowed type: the test build's WIFI_ONLY is off)"}`);
+      const type = await ctx.page.evaluate(() => navigator.connection?.type);
+      const { BACKGROUND_NETWORKS } = await import(pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href);
+      console.log(`app-update-smoke: navigator.connection.type = ${type ?? "missing"}; test build: WIFI_ONLY off (the shipped app downloads on ${BACKGROUND_NETWORKS.join(" or ")} only)`);
+      smoke.must(!networkBroken(type), `navigator.connection.type is ${type ?? "missing"}: the API does not work on this device, the shipped rule could never allow a download`);
     } },
   { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
     run: async ctx => {
@@ -199,4 +205,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
+module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };

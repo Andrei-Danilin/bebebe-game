@@ -98,6 +98,11 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("usesCleartextTraffic"));
 });
 
+test("the network-type check fails when the Network Information API is broken (missing, unknown, none) and passes for wifi, ethernet, cellular", () => {
+  for (const type of [undefined, "", "unknown", "none"]) assert.equal(smoke.networkBroken(type), true, String(type));
+  for (const type of ["wifi", "ethernet", "cellular"]) assert.equal(smoke.networkBroken(type), false, type);
+});
+
 test("the checks: bad signature, switch, rollback, after the shared start (bridge, ready, home, native save)", () => {
   assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "network-type", "bad-signature", "switch", "rollback", "no-crash", "no-cloud"]);
   for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
