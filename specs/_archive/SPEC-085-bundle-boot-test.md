@@ -1,6 +1,6 @@
 # SPEC-085 — A test that boots the app's update bundle the way the app does
 
-Status: ready
+Status: done (merged by "Merge SPEC-085", see git log)
 Complexity: M
 Branch: SPEC-085-bundle-boot-test
 Decided by:
