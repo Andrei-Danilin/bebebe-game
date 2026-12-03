@@ -5,7 +5,7 @@
    ["economy.spec.js"],
    ["entitlement.spec.js"],
    ["env.spec.js"],
-   ["finds.spec.js"],
+   ["modules.spec.js"],
    ["music.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -62,9 +62,9 @@
    ["saves.spec.js"]
   ],
   [
-   ["assets.spec.js"],
+   ["balance.spec.js"],
+   ["csp.spec.js"],
    ["gameplay.spec.js"],
-   ["names.spec.js"],
    ["native.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
@@ -128,7 +128,6 @@
    ["worlds.spec.js"]
   ],
   [
-   ["accessories.spec.js"],
    ["art.spec.js"],
    ["audio-offline.spec.js"],
    ["errors.spec.js"],
@@ -139,7 +138,8 @@
    ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["look3d.spec.js"],
-   ["modules.spec.js"]
+   ["names.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["back.spec.js"],
@@ -202,6 +202,7 @@
    ["worlditems.spec.js"]
   ],
   [
+   ["finds.spec.js"],
    ["invariants.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
@@ -246,20 +247,21 @@
    ["pwa.spec.js"],
    ["secrets.spec.js"],
    ["switches.spec.js"],
-   ["tooling.spec.js"],
    ["tricks.spec.js"]
   ],
   [
    ["album.spec.js"],
-   ["balance.spec.js"],
-   ["csp.spec.js"],
+   ["bosses.spec.js"],
+   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["input-safety.spec.js"],
+   ["online-compat.spec.js"],
    ["tip.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
+   ["assets.spec.js"],
+   ["finds-slots.spec.js"],
    ["i18n.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.5)"],
@@ -274,13 +276,10 @@
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["lifecycle.spec.js"],
    ["music-resilience.spec.js"],
-   ["online-compat.spec.js"],
-   ["storyfit.spec.js"],
-   ["wardrobe.spec.js"]
+   ["storyfit.spec.js"]
   ],
   [
-   ["finds-slots.spec.js"],
-   ["fixedstep.spec.js"],
+   ["accessories.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 2)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
@@ -304,7 +303,8 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
+   ["wardrobe.spec.js"]
   ],
   [
    ["audio.spec.js"],
