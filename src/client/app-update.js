@@ -167,11 +167,11 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
     waiting: () => now() < retryAt,
     drop,
     /** the bundles of earlier runs that no one uses go (not running, not rolled back, not a finished one of the version the manifest names — a half-downloaded one of that version goes too); once a run, awaited */
-    async tidy(listed, keep) {
+    async tidy(listed, keep) {   // (bounded: a plugin that never answers a delete must not hold a check, and its busy flag, for ever)
       if (tidied) return;
       tidied = true;
       const useless = listed.filter(x => !x.current && x.status !== "error" && !(x.version === keep && usable(x)));
-      await Promise.all(useless.map(b => quietly(adapter.drop(b.id))));
+      await within(Promise.all(useless.map(b => quietly(adapter.drop(b.id)))), cfg.FLUSH_WAIT);
     },
     /** the bundle of manifest `m` as { version, id }: the one that waits, a listed one that was downloaded earlier, or ONE download */
     ensureDownloaded(m, onPercent, listed = []) {

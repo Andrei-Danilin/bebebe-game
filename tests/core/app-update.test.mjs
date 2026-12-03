@@ -37,7 +37,7 @@ function fakePlugin(log, more, o) {
       return `id-${m.version}`;
     },
     set: async id => { log.push(`set ${id}`); if (o.failSet) throw new Error("no"); },
-    drop: async id => { more.push(`drop ${id}`); },
+    drop: async id => { more.push(`drop ${id}`); if (o.dropHangs) await new Promise(() => {}); },
     ready: async () => { more.push("ready"); },
     rolledBack: async () => o.rolledBack,
     store: {
@@ -50,7 +50,7 @@ function fakePlugin(log, more, o) {
   };
   return adapter;
 }
-const DEFAULTS = { running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
+const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
 function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, ...plugin } = {}) {
   const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 };
   const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
@@ -232,6 +232,33 @@ test("a hold is not bypassed through Update now: the verdict of the hold drops t
   setModeValue("home");
   u.tick(); await later();
   assert.deepEqual(sets(log), [], "and nothing is switched to");
+});
+
+test("a hold seen while the download is still coming is not forgotten when it lands: the bundle that arrives after the hold is not switched to", async () => {
+  let open;
+  const gate = new Promise(r => { open = r; });
+  const { u, log, texts } = rig({ gate });
+  setModeValue("online");
+  texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  const check = u.check();   // the download starts and stays open
+  await later();
+  const v = { phase: "idle", percent: 0 };
+  await u.updateNow(v, () => true);   // the kid taps Update now: the manifest now says hold
+  assert.equal(v.phase, "failed");
+  open();   // the download lands now, after the hold, and becomes the pending bundle
+  await check; await later();
+  setModeValue("home");
+  u.tick(); await later(); u.tick(); await later();
+  assert.deepEqual(sets(log), [], "the last word was a hold: the switch asks the manifest again, which still says hold");
+});
+
+test("a plugin that never answers a delete does not hold the check: tidy is bounded, and the next check can run", async () => {
+  const { u, log, clock } = rig({ dropHangs: true, bundles: [{ id: "stale", version: "stale111", status: "success", current: false }] });
+  await u.check();   // would never return if the delete had to answer
+  assert.deepEqual(downloads(log), ["download aaaa1111"], "the check went on to its download");
+  clock.t = 3600 * 1000;
+  await u.check();
+  assert.equal(log.filter(l => l.startsWith("get")).length, 2, "and busy was released: an hour later it asks again");
 });
 
 test("a recent hold is no 'verified': the check before the switch is skipped only when the last verdict was a switch for this very version", async () => {
