@@ -15,8 +15,12 @@ export function makeLook(o) {
   const h = HAIRS[o.hair], hat = HATS[o.hat], j = JACKETS[o.jacket], pn = PANTS[o.pants];
   return { skin: h.skin, hair: h.hair, style: h.style, acc: hat.id, shirt: j.color, pattern: j.pattern, trim: j.trim, pants: pn.color, shorts: pn.shorts,
     bands: j.bands || null, long: !!j.long, overalls: !!pn.overalls, pantStripes: pn.stripes || null,   // SPEC-027: радуга, полы плаща, комбинезон, полоски
-    extra: EXTRAS[o.extra ?? 0].id };   // SPEC-078: the accessory (a bot's and an online friend's before step 5: none)
+    extra: (EXTRAS[o.extra ?? 0] ?? EXTRAS[0]).id };   // SPEC-078: the accessory (a bot's: none)
 }
+/** a look as the Room holds it ({ hair, hat, jacket, pants } picks, and the ids `extra` / `dadExtra` when an accessory is worn; an id this build does not know is none) → the picks makeLook and the previews read (the accessory as an index) */
+export const netLook = v => ({ ...v, extra: Math.max(0, EXTRAS.findIndex(q => q.id === v.extra)) });
+/** the id of Dad's accessory in the look of the host as the Room holds it (none when it says none or an id this build does not know) */
+export const netDadExtra = v => (DAD_EXTRAS.some(q => q.id === v?.dadExtra) ? v.dadExtra : "none");
 /** the Big One as the wardrobe shows him: his look (BIG_SKINS) and Dad's accessory (SPEC-078) */
 export const bigSkin = () => ({ ...BIG_SKINS[skinSel.big], extra: DAD_EXTRAS[skinSel.dadExtra].id });
 // SPEC-022: образы боссов (Андрей: свой образ у каждого; вид придумал Claude по art/4_papas_bosses, 4_papas_bosses_new,

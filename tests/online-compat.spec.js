@@ -11,8 +11,8 @@ const WRANGLER = path.join(ROOT, "online", "node_modules", "wrangler", "bin", "w
 const ui = page => page.evaluate(async () => (await import("./src/client/state.js")).ui);
 const SLOTS = [human(0, 0), human(1, 1), human(2, 2), BOT, BOT];
 
-// a mock Room that welcomes this device as slot 2 and says "play" on Park 3; `finds`: whether its welcome says it places stickers. → { sent, sock() }
-async function playRoom(page, finds) {
+// a mock Room that welcomes this device as slot 2 and says "play" on Park 3; `finds`: whether its welcome says it places stickers; `slots`: its roomState slots; `before`: run in the page before joining. → { sent, sock() }
+async function playRoom(page, finds, slots = SLOTS, before = null) {
   const sent = [];
   let sock = null;
   await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
@@ -22,12 +22,13 @@ async function playRoom(page, finds) {
       sent.push(m);
       if (m.type === "hello") {
         ws.send(JSON.stringify({ type: "welcome", token: "t".repeat(32), slot: 2, ...(finds ? { finds: true } : {}) }));
-        ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 3, phase: "play", round: 1, locked: false, map: null, slots: SLOTS }));
+        ws.send(JSON.stringify({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 3, phase: "play", round: 1, locked: false, map: null, slots }));
       } else if (m.type === "ping") ws.send(JSON.stringify({ type: "pong", t: m.t }));
     });
   });
   await setUrl(page, MOCK);
   const errors = await openGame(page, { quality: "low" });
+  if (before) await page.evaluate(before);
   await tap(page, "home:online");
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
   await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
@@ -99,4 +100,51 @@ test.describe("against the real Worker", () => {
       expect(errors).toEqual([]);
     } finally { await server.stop(); }
   });
+  test("an old client and a new one share a room with extras: the old one's look has none and the new one's accessory reaches him in the roomState (his client ignores it); the new client sees his own and none on the old one", async ({ page }) => {
+    test.setTimeout(240_000);
+    const { startServer, join, newRoom, until } = await import("./online/harness.mjs");
+    const server = await startServer();
+    try {
+      const who = "10.78.0.1", code = await newRoom(server, who);
+      const old = await join(server, code, { ip: who });   // an old client: a look of the four picks, and the owner
+      old.c.send({ type: "setLook", look: { hair: 1, hat: 2, jacket: 3, pants: 4 } });
+      old.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 20, won: 0, stars: "" } } });
+      old.c.send({ type: "setLevel", world: "park", n: 3 });
+      await setUrl(page, server.ws);
+      const errors = await openGame(page, { quality: "low" });
+      await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("scarf"); b.progress.owned.dadExtra.push("lei"); b.cycleOutfit("p1", "extra", 6); b.cycleDadExtra(5); });
+      await tap(page, "home:online");
+      await page.evaluate(c => window.__bb.joinOnline(c), code);
+      await page.waitForFunction(() => window.__bb.online.status === "open" && window.__bb.online.slot === 1, null, { timeout: 60000 });
+      const seen = await until(old.c, "roomState", m => m.slots[1] && m.slots[1].look && m.slots[1].look.extra === "scarf");
+      expect(seen.slots[1].look, "the new client's accessories as the Room tells everybody").toMatchObject({ extra: "scarf", dadExtra: "lei" });
+      expect(seen.slots[0].look, "the old client's look: none").toEqual({ hair: 1, hat: 2, jacket: 3, pants: 4 });
+      old.c.send({ type: "start" });
+      await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
+      const tags = await page.evaluate(() => [0, 1, "big"].map(w => { const m = window.__bb.model(w); return m && m.extra ? m.extra.userData.extra : null; }));
+      expect(tags, "the old kid none, the new kid his scarf, Dad (the old host's) none").toEqual([null, "scarf", null]);
+      await old.c.recv("snapshot");   // (the old client's game runs on)
+      expect(errors).toEqual([]);
+    } finally { await server.stop(); }
+  });
+});
+
+// ---------- SPEC-078 AC 9: the accessories online ----------
+test("a Room's roomState with accessories: each kid wears his, Dad the host's; an id this build does not know, or none from an old Room, is none; this kid's hello says his", async ({ page }) => {
+  test.setTimeout(120_000);
+  const look = extra => ({ hair: 1, hat: 2, jacket: 3, pants: 4, ...extra });
+  const slots = [human(0, 0, look({ extra: "moustache", dadExtra: "lei" })), human(1, 1, look({ extra: "nope-1", dadExtra: 7 })), human(2, 2, look({ extra: "clownnose" })), BOT, BOT];
+  const room = await playRoom(page, false, slots, () => { const b = window.__bb; b.progress.owned.extra.push("clownnose"); b.cycleOutfit("p1", "extra", 7); });
+  const tags = await page.evaluate(() => [0, 1, 2, "big"].map(w => { const m = window.__bb.model(w); return m && m.extra ? m.extra.userData.extra : null; }));
+  expect(tags, "the host's moustache and his Dad's garland; an unknown id is none; this kid's own clown nose").toEqual(["moustache", null, "clownnose", "lei"]);
+  expect(room.sent.find(m => m.type === "setLook").look, "the look this device told the Room").toMatchObject({ extra: "clownnose", dadExtra: "none" });
+  expect(room.errors).toEqual([]);
+});
+
+test("a Room of an older build (a roomState with no accessory fields): nobody wears one, Dad neither", async ({ page }) => {
+  test.setTimeout(120_000);
+  const room = await playRoom(page, false);
+  const tags = await page.evaluate(() => [0, 1, 2, "big"].map(w => { const m = window.__bb.model(w); return m && m.extra ? m.extra.userData.extra : null; }));
+  expect(tags).toEqual([null, null, null, null]);
+  expect(room.errors).toEqual([]);
 });
