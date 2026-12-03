@@ -33,9 +33,9 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
     const blocks = headers.split("\n\n").map(b => b.trim().split("\n"));
     const line = (b, name) => (b.find(l => l.trim().startsWith(name + ":")) || "").trim().slice(name.length + 1).trim();
     const withCsp = blocks.filter(b => b.some(l => l.trim().startsWith("Content-Security-Policy:")));
-    expect(withCsp.map(b => b[0]), "the shell document and the all-paths block; the worker, version.txt and the manifest keep just Cache-Control (+ the /* block's)").toEqual(["/", "/index.html", "/*"]);
+    expect(withCsp.map(b => b[0]), "the shell document, the privacy page (SPEC-086: its own policy, tested below) and the all-paths block; the worker, version.txt and the manifest keep just Cache-Control (+ the /* block's)").toEqual(["/", "/index.html", "/privacy", "/privacy.html", "/*"]);
     const want = headerPolicy(META);
-    for (const b of withCsp.filter(b => b[0] !== "/*")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus localhost plus frame-ancestors`).toBe(want);
+    for (const b of withCsp.filter(b => b[0] === "/" || b[0] === "/index.html")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus localhost plus frame-ancestors`).toBe(want);
     // the header policy, by hand: the meta text without the local sources of connect-src, and frame-ancestors 'none' at the end
     const metaDirs = META.split("; "), headDirs = want.split("; ");
     expect(headDirs.at(-1)).toBe("frame-ancestors 'none'");
@@ -82,6 +82,38 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
   expect(directive(META, "base-uri")).toEqual(["'self'"]);
   expect(directive(META, "form-action")).toEqual(["'self'"]);
   expect(META, "frame-ancestors and sandbox do nothing in a meta tag: only the header policy has frame-ancestors").not.toMatch(/frame-ancestors|sandbox|report-uri/);
+});
+
+// SPEC-086 AC 3: the privacy page is a static page with no script: nothing is loaded (default-src 'none'), its one inline <style> runs by hash, and the header policy is the meta policy plus frame-ancestors
+test("the privacy page's policy: nothing loads, the one inline style by its hash, no script; the headers repeat it with frame-ancestors; the page runs under it with its style applied", async ({ page }) => {
+  const { startServer } = require("../scripts/serve");
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-csp-privacy-"));
+  let site;
+  try {
+    buildSite({ out });
+    const html = fs.readFileSync(path.join(out, "privacy.html"), "utf8").replace(/\r\n/g, "\n"), meta = metaPolicy(html);
+    const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]);
+    expect(meta, "the page carries its policy").toBeTruthy();
+    expect(styles.length, "one inline style").toBe(1);
+    expect(directive(meta, "default-src")).toEqual(["'none'"]);
+    expect(directive(meta, "style-src")).toEqual(styles.map(sha));
+    expect(directive(meta, "script-src"), "no script-src of its own: default-src 'none' covers it").toEqual([]);
+    expect(html, "no script, no inline handler or style attribute, nothing loaded").not.toMatch(/<script|<link|<img|<iframe|<form|\s(on[a-z]+|style)="/);
+    expect(meta.split("; ").flatMap(d => d.split(" ").slice(1)), "no unsafe-inline").not.toContain("'unsafe-inline'");
+    const headers = fs.readFileSync(path.join(out, "_headers"), "utf8").replace(/\r\n/g, "\n");
+    for (const p of ["/privacy", "/privacy.html"]) {
+      const block = headers.split("\n\n").find(b => b.startsWith(p + "\n"));
+      // no-transform: the edge must not inject its beacon into the HTML (SPEC-079)
+      expect(block.trim(), p).toBe(`${p}\n  Cache-Control: no-cache, no-transform\n  Content-Security-Policy: ${headerPolicy(meta)}`);
+    }
+    expect(headerPolicy(meta).split("; ").at(-1)).toBe("frame-ancestors 'none'");
+    site = await startServer({ root: out });
+    const messages = [];
+    page.on("console", m => { if (/content security policy|refused to/i.test(m.text())) messages.push(m.text()); });
+    expect((await page.goto(site.base + "privacy")).status(), "served at /privacy").toBe(200);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector("main")).maxWidth), "the inline style was applied under its hash").not.toBe("none");
+    expect(messages).toEqual([]);
+  } finally { if (site) await site.close(); fs.rmSync(out, { recursive: true, force: true }); }
 });
 
 test("connect-src is the game's own origin and exactly the online servers of CFG.ONLINE.SERVERS (the socket and the https side of each)", { tag: "@fast" }, async ({ page }) => {

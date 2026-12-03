@@ -78,6 +78,16 @@ function policy(html, servers = deployServers()) {
   return dirs.map(([k, v]) => `${k} ${v.join(" ")}`).join("; ");
 }
 
+/**
+ * SPEC-086: the policy of a static page with no script (the privacy page): nothing is loaded and nothing runs but its one inline <style>, allowed by its hash. Its header form is headerPolicy(meta) (adds frame-ancestors).
+ * @param {string} html
+ */
+function pagePolicy(html) {
+  const { scripts, styles } = inlineParts(html);
+  if (scripts.length) throw new Error("csp: a static page has no inline script");
+  return ["default-src 'none'", ...(styles.length ? [`style-src ${styles.map(cspHash).join(" ")}`] : []), "base-uri 'none'", "form-action 'none'"].join("; ");
+}
+
 /** is this connect-src source a local one (the dev server of `?server=local`) */
 const isLocalSource = src => { try { const h = new URL(src.replace(/^ws/, "http")).hostname; return h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch { return false; } };
 
@@ -121,4 +131,4 @@ function writeMeta(html, servers) {
 /** the policy an index.html carries in its meta tag (null when it has none) */
 const metaPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html); return m ? m[1] : null; };
 
-module.exports = { appPolicy, stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
+module.exports = { pagePolicy, appPolicy, stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };

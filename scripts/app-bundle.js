@@ -16,13 +16,14 @@ const path = require("path");
 const zlib = require("zlib");
 const { pathToFileURL } = require("url");
 const { buildAppWeb } = require("./app-web");
+const { PRIVACY_FILE } = require("./privacy");
 const nativeVersion = require("./native-version");
 
 const ROOT = path.resolve(__dirname, "..");
 const MANIFEST_NAME = "app-update.json", FIELDS_NAME = "app-fields.json", ZIP_PREFIX = "app-bundle-";   // the names under the site's /app/ (tests/core/app-bundle.test.mjs pins CFG.APP_UPDATE.MANIFEST_URL to MANIFEST_NAME)
 const zipName = (version, suffix = "") => `${ZIP_PREFIX}${version}${suffix}.zip`;
-// what a site folder has and the app does not: the service worker, the headers file, the stamp the live check reads, an earlier bundle
-const SITE_ONLY = ["sw.js", "_headers", "version.txt", "app"];
+// what a site folder has and the app does not: the service worker, the headers file, the stamp the live check reads, an earlier bundle, the privacy page (SPEC-086: the app shows the same text from I18N, behind the parents' gate)
+const SITE_ONLY = ["sw.js", "_headers", "version.txt", "app", PRIVACY_FILE];
 const load = file => import(pathToFileURL(file).href);
 const filesUnder = dir => fs.readdirSync(dir, { recursive: true }).filter(f => fs.statSync(path.join(dir, f)).isFile()).map(f => f.split(path.sep).join("/"));
 

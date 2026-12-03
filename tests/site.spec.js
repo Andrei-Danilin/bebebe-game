@@ -75,6 +75,35 @@ test("the game runs from the built site and asks only for files that are in it",
   expect(errors).toEqual([]);
 });
 
+// ---------- SPEC-086 AC 3: the privacy page, written from the I18N text of the game ----------
+test("privacy.html has the I18N text in four languages and opens at /privacy", async ({ page }) => {
+  const { LANGS, HTML_LANG, LANG_NAMES, privacyDoc } = await import(require("url").pathToFileURL(path.join(__dirname, "..", "src", "i18n.js")).href);
+  expect(entries, "the page is written by the site build").toContain("privacy.html");
+  for (const p of ["privacy", "privacy.html"]) expect((await page.goto(site.base + p)).status(), "/" + p).toBe(200);
+  await page.goto(site.base + "privacy");
+  const got = await page.evaluate(() => ({
+    nav: [...document.querySelectorAll("nav a")].map(a => [a.getAttribute("href"), a.textContent]),
+    sections: [...document.querySelectorAll("main > section")].map(s => ({ id: s.id, lang: s.lang, h1: s.querySelector("h1").textContent, h2: [...s.querySelectorAll("h2")].map(h => h.textContent), p: [...s.querySelectorAll("p")].map(p => p.textContent) })),
+    scripts: document.scripts.length, wide: document.documentElement.scrollWidth > innerWidth
+  }));
+  expect(got.nav, "a link row to switch the language: an anchor for each, named in itself").toEqual(LANGS.map(l => ["#" + l, LANG_NAMES[l]]));
+  expect(got.sections.map(s => [s.id, s.lang]), "one section per language, with its own lang").toEqual(LANGS.map(l => [l, HTML_LANG[l] || l]));
+  for (const [i, l] of LANGS.entries()) {
+    const doc = privacyDoc(l), s = got.sections[i];
+    expect(s.h1, l).toBe(doc.title);
+    expect(s.h2, l).toEqual(doc.sections.map(x => x.h));
+    expect(s.p, `${l}: every paragraph of the I18N text, in order`).toEqual(doc.sections.flatMap(x => x.p));
+  }
+  expect(got.scripts, "no script").toBe(0);
+  expect(await page.locator('a[href^="mailto:support@bebebegames.com"]').count(), "the contact is a mail link").toBe(LANGS.length);
+  await page.setViewportSize({ width: 360, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "readable on a phone: no sideways scroll").toBe(true);
+});
+
+test("the privacy page is a site-only file: the app's bundle leaves it out, the app has its own copy in the grown-ups card", { tag: "@fast" }, () => {
+  expect(require("../scripts/app-bundle").SITE_ONLY).toContain("privacy.html");
+});
+
 // ---------- SPEC-014 AC 10: the site Worker `atrapar` — _headers, the assets-only config, relative paths, a sub-path ----------
 // a small TOML reader for the root wrangler.site.toml (tables and key = value; the fuller one is in tests/online/deploy.test.mjs)
 const parseToml = text => {
@@ -102,7 +131,7 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
     expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: ${cc}${csp}` || block === `${p}\n  Cache-Control: ${cc}${csp}\n`), p).toBe(true);
   }
   expect(headers.split("\n\n").some(block => block.trim() === "/*\n  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'\n  X-Frame-Options: DENY"), "the all-paths block").toBe(true);
-  expect(headers.match(/Cache-Control/g), "those five, and the manifest and the zips of /app/ (SPEC-061: tests/core/app-site.test.mjs)").toHaveLength(7);
+  expect(headers.match(/Cache-Control/g), "those five, the privacy page twice (/privacy and /privacy.html: SPEC-086, its policy is tested in tests/csp.spec.js), and the manifest and the zips of /app/ (SPEC-061: tests/core/app-site.test.mjs)").toHaveLength(9);
   expect(headers, "the hashed modules and sprites keep the default").not.toMatch(/\/src|\/assets/);
   expect(entries).toContain("_headers");
   // a stamped build

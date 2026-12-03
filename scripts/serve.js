@@ -43,7 +43,9 @@ function makeServer({ override = null, root = ROOT, prefix = "", redirects = nul
       rel = "/" + rel.slice(prefix.length);
     }
     if (rel.endsWith("/")) rel += "index.html";
-    const file = path.join(root, path.normalize(rel));
+    const asked = path.join(root, path.normalize(rel));
+    // SPEC-086: /privacy is privacy.html, as the site Worker answers a path with no extension (its assets handling)
+    const file = !path.extname(asked) && fs.existsSync(asked + ".html") ? asked + ".html" : asked;
     // never leave the served root
     if (file !== root && !file.startsWith(root + path.sep)) { res.writeHead(403); res.end("forbidden"); return; }
     const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
