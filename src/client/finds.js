@@ -5,12 +5,13 @@ import { G } from "../core/active.js";
 import { findOf, findShown } from "../core/finds.js";
 import { addFind, progress } from "../core/economy.js";
 import { pageFull } from "../core/progress-rules.js";
+import { rewardItems } from "../core/wardrobe.js";
 import { logEvent } from "../core/events.js";
 import { L, lang } from "../i18n.js";
+import { rewardArt } from "./art.js";
 import { LOOK } from "./look.js";
-import { saveProgress } from "./progress.js";
+import { markSeen, saveProgress, seenAt } from "./progress.js";
 import { bookArt } from "./secrets.js";
-import { rewardArt, rewardOf } from "./rewards.js";
 import { ui } from "./state.js";
 
 /** the sticker's name in the language of the game */
@@ -47,20 +48,19 @@ function newestEntry() {
 }
 /** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the tab) */
 export function albumDot() {
-  const seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
-  return newestEntry().at > seen;
+  return newestEntry().at > seenAt("albumAt");
 }
 /** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last — on the Book when the newest thing the album has not shown is a secret — nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
   const pages = albumPages(), book = albumDot() && newestEntry().secret, last = pages.findIndex(p => p.world === progress.lastWorld);
   Object.assign(ui.album, { page: book ? pages.length - 1 : Math.max(0, last), big: null, focus: null, ring: false });
-  if (albumDot()) { progress.seen.albumAt = new Date().toISOString(); saveProgress(); }
+  if (albumDot()) markSeen("albumAt");
 }
 // the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
 function pageArt(i) {
   const p = albumPages()[i];
   if (!p) return [];
-  return p.kind === "secrets" ? [...bookArt(), ...CFG.SECRET_REWARDS.flatMap(n => rewardArt(rewardOf("secrets:" + n).items))] : [...worldStickerArt(p.world), ...rewardArt(rewardOf("page:" + p.world).items)];   // (SPEC-078: and the sprites of its rewards)
+  return p.kind === "secrets" ? [...bookArt(), ...CFG.SECRET_REWARDS.flatMap(n => rewardArt(rewardItems("secrets:" + n)))] : [...worldStickerArt(p.world), ...rewardArt(rewardItems("page:" + p.world))];   // (SPEC-078: and the sprites of its rewards)
 }
 export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...albumPages().map(p => p.dot).filter(Boolean), ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
 /** the stickers this device has (the ids): the core places no find of these again */

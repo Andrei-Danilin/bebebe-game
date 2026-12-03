@@ -275,3 +275,14 @@ test("a locked accessory tried on is taken off when a level starts and when the 
   expect(await state(), "the wardrobe is left: both are off").toEqual({ shown: [0, 0], models: [null, null], sent: ["none", "none"] });
   expect(errors).toEqual([]);
 });
+
+test("the red dot of a reward earned by a find dated an hour ahead (a fast clock) is gone once the wardrobe is opened", async ({ page }) => {
+  const errors = await openGame(page);
+  await load(page, PARK.map(id => [id, ago(-60)]), [], { albumAt: ago(-120) });   // (the album was seen after the finds: only the reward is new)
+  await page.evaluate(() => { window.__bb.mode = "home"; }); await frames(page);
+  expect((await info(page)).dots, "a reward from the future is new").toEqual(["home:shop"]);
+  await open(page, "wardrobe");
+  await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "home"; }); await frames(page);
+  expect((await info(page)).dots, "seen: at the date of the reward, not at now").toEqual([]);
+  expect(errors).toEqual([]);
+});

@@ -2,8 +2,8 @@
 // disc with the first letter of its name (a grey disc when locked). Client module.
 import { EXTRA_SLOTS } from "../../core/wardrobe.js";
 import { lang } from "../../i18n.js";
+import { extraArtName } from "../art.js";
 import { LOOK } from "../look.js";
-import { extraArtName } from "../rewards.js";
 import { ctx } from "../screen.js";
 import { drawArtFit, drawSilhouette, letterDisc } from "./artdraw.js";
 
