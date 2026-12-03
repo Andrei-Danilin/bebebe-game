@@ -60,6 +60,7 @@ async function attachReady(ctx, until) {
       ctx.say("attached");
       await until(ctx.page);
       ctx.say("ready");
+      if (!ctx.webview) { ctx.webview = await Promise.resolve().then(() => ctx.page.evaluate(() => (/Chrome\/[\d.]+/.exec(navigator.userAgent) ?? ["?"])[0])).catch(() => "?"); ctx.say(`WebView ${ctx.webview}`); }   // which WebView this image has (the evidence of a run says it)
       return;
     } catch (e) {
       const why = String(e.message || e).split("\n")[0];

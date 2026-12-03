@@ -94,7 +94,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-  # AC 13: the debug APK on an emulator (API 34, Google APIs, software GL), driven through Playwright's Android WebView support. A failure leaves a screenshot and the logcat in smoke-out/.
+  # AC 13: the debug APK on an emulator (API 34, the plain Android image without Google services, software GL), driven through Playwright's Android WebView support. A failure leaves a screenshot and the logcat in smoke-out/.
   smoke:
     name: emulator smoke (API 34)
     needs: debug
@@ -121,7 +121,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -173,7 +173,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true

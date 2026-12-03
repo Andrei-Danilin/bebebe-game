@@ -110,7 +110,7 @@ const manifestAsked = (server, phase) => server.requests.some(r => r === `${phas
 const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`${phase} `) && r.endsWith(".zip"));
 
 /** the lines of a logcat that tell what the updater did: the plugin, the page's console, the WebView's own refusals */
-const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|AndroidRuntime|FATAL/.test(l)).join("\n");
+const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|cr_WebViewApkApp|AndroidRuntime|FATAL/.test(l)).join("\n");
 
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),

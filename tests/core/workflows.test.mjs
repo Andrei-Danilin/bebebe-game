@@ -219,19 +219,19 @@ test("android.yml update-smoke (SPEC-061 AC 12): its own test build with a throw
   assert.ok(at.every((p, i) => p >= 0 && (i === 0 || p > at[i - 1])), `the steps run in order: ${order.join(" → ")}`);
   assert.match(u, /prepare "\$RUNNER_TEMP\/update-smoke"/, "the test build and its key live outside the repository");
   assert.match(u, /script: node scripts\/app-update-smoke\.js run "\$\{\{ runner\.temp \}\}\/update-smoke"\n/);
-  assert.match(u, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
+  assert.match(u, /api-level: 34\n {10}target: default\n {10}arch: x86_64\n/);
   assert.match(u, /if: \$\{\{ failure\(\) \}\}\n {8}with:\n {10}name: update-smoke-out\n {10}path: smoke-out\n/);
   assert.ok(!/secrets\./.test(u), "the job holds no secret: its key is generated in it");
   assert.ok(!/upload-artifact[\s\S]*app-web|path: app-web|debug-apk/.test(u), "its APK (a test build with a test key) is never uploaded for anyone to install");
   assert.ok(jobs.sign.needs.includes("update-smoke"), "a release is signed only after the app's update path worked on an emulator (tags always run it)");
 });
 
-test("android.yml smoke (AC 13): the debug APK on an API 34 Google APIs x86_64 emulator with software GL and KVM, driven by scripts/app-smoke.js; a failure uploads smoke-out/", () => {
+test("android.yml smoke (AC 13): the debug APK on an API 34 plain-Android (no Google services) x86_64 emulator with software GL and KVM, driven by scripts/app-smoke.js; a failure uploads smoke-out/", () => {
   const { jobs } = android(), s = jobs.smoke.text;
   assert.deepEqual(jobs.smoke.needs, ["debug"]);
   assert.match(s, /name: debug-apk\n {10}path: android\/app\/build\/outputs\/apk\/debug/, "the APK of the debug job");
   assert.ok(s.indexOf("Enable KVM") > 0 && s.indexOf("Enable KVM") < s.indexOf("android-emulator-runner"), "KVM before the emulator");
-  assert.match(s, /api-level: 34\n {10}target: google_apis\n {10}arch: x86_64\n/);
+  assert.match(s, /api-level: 34\n {10}target: default\n {10}arch: x86_64\n/);
   assert.match(s, /emulator-options: [^\n]*-gpu swiftshader_indirect/);
   assert.match(s, /script: node scripts\/app-smoke\.js\n/);
   assert.match(s, /if: \$\{\{ failure\(\) \}\}\n {8}with:\n {10}name: smoke-out\n {10}path: smoke-out\n/, "the screenshot and logcat of a failed run");
