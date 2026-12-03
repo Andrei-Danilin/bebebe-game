@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "f82dc917c0";
+const SRC_HASH = "9c743f92e8";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -58,7 +58,7 @@ const PRECACHE_SRC = [
   "./src/client/state.js?v=d967924c16", "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
   "./src/client/three/camera.js?v=cd37d1af9d", "./src/client/three/characters.js?v=a58ddae48f",
-  "./src/client/three/extras.js?v=879d859d84", "./src/client/three/finds3d.js?v=40d6a491ff",
+  "./src/client/three/extras.js?v=70e77f3056", "./src/client/three/finds3d.js?v=40d6a491ff",
   "./src/client/three/housekit.js?v=c97a1bd9fd", "./src/client/three/houses-worlds.js?v=43e7dca263",
   "./src/client/three/houses.js?v=5d21b8a0b2", "./src/client/three/look3d.js?v=8af4af5500",
   "./src/client/three/map3d.js?v=8960f8dde0", "./src/client/three/mapstate.js?v=df23bf049c",

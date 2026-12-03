@@ -84,7 +84,7 @@ const KID = {
 };
 /** the kid's accessory: its group in the head or the rig (userData.extra = the id), or null for none */
 export function addKidExtra(head, rig, look) {
-  const item = KID[look.extra];
+  const item = Object.hasOwn(KID, look.extra) ? KID[look.extra] : null;   // (an own key only: an id such as "constructor" is none)
   if (!item) return null;
   const g = new THREE.Group(); g.userData.extra = look.extra;
   item.build(g, look);
@@ -156,7 +156,7 @@ const DAD = {
 const HATS_ON_TOP = new Set(["partyhat", "chefhat", "gradcap", "cupcakecrown"]);
 /** Dad's accessory on the head `head` (his torso `body` for the garland): its group (userData.extra = the id), or null for none. `look` is the id of his look (BIG_SKINS) */
 export function addDadExtra(head, body, look, id) {
-  const item = DAD[id];
+  const item = Object.hasOwn(DAD, id) ? DAD[id] : null;
   if (!item) return null;
   const P = { ...LOOK.DAD_EXTRA_LOOK.base, ...LOOK.DAD_EXTRA_LOOK[look] }, g = new THREE.Group(); g.userData.extra = id;
   item.build(g, P);

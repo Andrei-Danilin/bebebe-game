@@ -86,7 +86,7 @@ test("setLook (SPEC-078): the accessories by id, each only from its own list —
   assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "starshades", dadExtra: "partyhat" } }), { type: "setLook", look: { ...look, extra: "starshades", dadExtra: "partyhat" } });
   // the kid's slot takes a kid's id only, Dad's slot a Dad's id only
   assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "partyhat", dadExtra: "starshades" } }).look, look, "the other slot's id is none");
-  for (const bad of ["nope", "none", "", 7, null, ["scarf"], { id: "scarf" }, "Scarf", "scarf "]) assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: bad, dadExtra: bad } }).look, look, `an id that is ${JSON.stringify(bad)} is none`);
+  for (const bad of ["nope", "none", "", 7, null, ["scarf"], { id: "scarf" }, "Scarf", "scarf ", "__proto__", "constructor", "hasOwnProperty", "toString"]) assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: bad, dadExtra: bad } }).look, look, `an id that is ${JSON.stringify(bad)} is none`);
   assert.deepEqual(ok({ type: "setLook", look: { ...look, extra: "scarf" } }).look, { ...look, extra: "scarf" }, "one of them alone");
   assert.deepEqual(ok({ type: "setLook", look }).look, look, "an old client sends none: no field");
 });
