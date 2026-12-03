@@ -115,6 +115,8 @@ Open the link in **Chrome** → menu ⋮ → **Install app** (or **Add to Home s
 
 The same game as a real Android app (SPEC-054; Google Play comes with a later spec): it opens offline from the first start, plays full screen in landscape, the Back button asks "Leave the game?" on the home screen, and the saved game is kept across updates and carried to a new phone by the family's Google backup (the developer never receives it). Debug builds for testing are the `debug-apk` artifact of the **Android** workflow on GitHub (Actions → Android → the latest run). Build it yourself, signing and versions: [`docs/android.md`](docs/android.md).
 
+**Game updates (SPEC-061).** The app gets new game files from our site by itself, like the website does, without a Play update: it checks when it starts and when you come back (at most once an hour), downloads in the background and switches on the home screen or the map, never in the middle of a level. The files are signed, so a changed or unsigned copy is never used, and a version that does not start is put back automatically. If online play says the game needs an update, **Update now** fetches it at once. The check sends nothing that identifies you or your child. A Play update is only needed when the app itself changes. How a bundle is made, held or rolled back, and who keeps the signing key: [`docs/release-android.md`](docs/release-android.md).
+
 ## Playing on a phone
 
 On a phone (held sideways) the game switches to **phone mode**; iPads and computers keep the normal view. A tablet or a tall browser window held upright plays **letterboxed** (the game picture centred between paper margins); only a phone asks you to turn it sideways, and a level is paused while it is upright.
@@ -440,7 +442,7 @@ The old address stays up for at least 14 days; the grown-ups screen still has th
 Every merge into `master` is tested and deployed by one workflow, `.github/workflows/release.yml`: the online server first
 (staging, a quick smoke, production, another smoke — only when the server code changed), then the site, then a check of the
 live site. The live site never runs a game newer than the live server. A bad deploy is rolled back by redeploying a tagged
-version; releases, tags and rollbacks: [`docs/release.md`](docs/release.md).
+version; releases, tags and rollbacks: [`docs/release.md`](docs/release.md). The Android app's own game bundle goes out in the same train: [`docs/release-android.md`](docs/release-android.md).
 
 ## Development
 

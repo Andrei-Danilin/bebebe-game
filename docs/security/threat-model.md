@@ -3,8 +3,8 @@
 Status: **final** for the code of `master` e19f09a (2026-11-30). Written from the code, from the checks of `reports/prerelease-checks-2026-12.md` and from the 21 area reviews
 (`docs/reviews/2026-12-prerelease.md`); the triage of SPEC-057 is merged into the risk register (section 5: every risk has a decision). It is part of the release gate
 (`docs/process/release-gate.md`, line 3): re-read and extend it at each gate and in each quarterly review, and add the entry points of SPEC-054 / 055 / 056 / 061 when they exist.
-Scope: what exists today — the web game and PWA, the online Worker, the saves, the service worker, the scripts and CI. The Android wrapper and the purchase
-(SPEC-054 / 055 / 056 / 061) do not exist yet; their entry points are listed in section 4 as "later" so the gate of SPEC-056 can extend this file.
+Scope: what exists today — the web game and PWA, the online Worker, the saves, the service worker, the scripts and CI, the Android wrapper (SPEC-054) and, since SPEC-061, the app's
+signed game updates (E17, A8). The purchase (SPEC-055 / 056) does not exist yet; its entry points are listed in section 4 as "later" so the gate of SPEC-056 can extend this file.
 
 How to read it: every entry point names who can reach it, the defence (file:line, test), and the **risk that stays**. A risk has an id (`R…`, section 5), a first
 severity guess and the **decision of the triage of SPEC-057** (a follow-up spec, a BACKLOG row, or accepted with a reason).
@@ -20,6 +20,7 @@ severity guess and the **decision of the triage of SPEC-057** (a follow-up spec,
 | A5 | **The future entitlement** (the Full game) | SPEC-055: a purchase must not be forged or shared by editing a flag | today a client-held record (`src/client/entitlement.js`, the save's `entitlement` field) and a claim in `hello` / `POST /rooms` |
 | A6 | **The release channel** — the deploy token, the secrets, the repository, the site's files | a tampered site reaches every kid at once; a leaked `IP_SALT` / `METRICS_KEY` / deploy token lets someone act as the operator | GitHub Actions secrets, Cloudflare secrets (SPEC-014, SPEC-053) |
 | A7 | **Kid-friendly content** | nothing from outside may put text, markup or pictures on a kid's screen | `innerHTML`-free client; CSP |
+| A8 | **The app bundle's signing key** (SPEC-061) | whoever holds it can put any game code on every installed Android app within the hour; the game's files run with the app's origin and the child's whole save | the secret `APP_BUNDLE_SIGNING_KEY` of the GitHub environment `app-signing` (master only), Andrei's password manager and an offline backup (D-6); the public half is compiled into the app (`DEPLOY.APP_UPDATE.PUBLIC_KEY`); `docs/release-android.md` "Key custody" |
 
 ## 2. Who might cause harm
 
@@ -85,12 +86,18 @@ an older test that already covers it.
 | E15 | **The service worker** (`sw.js`) | navigations (T5 can cause them), the page's own requests, page messages | answers only its own origin (`sw.js:402`); a versioned module is cache-first and never written at runtime; an unversioned `src/` URL is network-only; the online origin is never cached (`pwa.spec.js`, `sw-hardening.spec.js`); the update, rollback and half-installed paths are tested (`pwa.spec.js`, `sw-hardening.spec.js`: rollback to the previous build and forward again downloads nothing) | R11 (the shell is cached under every query string a navigation carries: ~22 KB a time) |
 | E16 | **The page's own network** | the game | `connect-src` lists the three online servers (the header policy drops `localhost`); no other host is requested (`tests/offline.spec.js`, `tests/csp.spec.js`) | the committed **meta** policy still allows `localhost:8787` (the installed app will have only the meta policy: SPEC-054 must decide) |
 
+### 4.2b The Android app's game bundle (SPEC-061)
+
+| ID | Entry point | Who reaches it | Defence | Risk that stays |
+|---|---|---|---|---|
+| E17 | **The bundle path** — the manifest `GET /app/app-update.json`, the zip `/app/app-bundle-<sha>.zip`, the plugin that unpacks and switches to it, and the Update now button | whoever can put a file on the site Worker, or sit between the app and it (T6, a hostile network); a replay of an old signed manifest | **The signature is checked before the download:** ECDSA P-256 / SHA-256 over every field but `sig` (`app-manifest.js` `signedText`, `verifyManifest`; the public key compiled into the app; an empty key refuses everything), the `url` must start with `CFG.APP_UPDATE.BUNDLE_BASE`, then the plugin checks the zip's SHA-256 against the signed `sha256` natively, then `set`; nothing unsigned is activated. **Replay and downgrade:** `issued` only grows (the app refuses a lower one); the floor is `max(the stored issued, the running files' built)`; an older bundle only as a signed `rollback`; a bundle the plugin rolled back is remembered as bad; the stored `issued` (`native-update-issued`) survives "Erase all data". **Hold** and **rollback** are signed fields. A bundle that does not call `notifyAppReady()` in `READY_WAIT` is rolled back by the plugin. **The key is never near code of the deployed ref:** `build` (the ref's code) has no key, `sign-bundle` (environment `app-signing`, master only) runs master's `scripts/app-bundle.js`; a missing secret stops every deploy. `bundleNeeds` (`android/native-version.json`) keeps a bundle from an app that lacks a plugin it calls. **The plugin's on-device UUID** is made by the library, is never sent (cloud addresses empty, statistics off, logging off), is not in Auto Backup and is not cleared by Erase. The app's CSP `connect-src` has the site origin only for the manifest; the zip is fetched natively; CORS on `/app/*` allows `https://localhost` only. Tests: `tests/core/app-*.test.mjs`, `scripts/app-update-smoke.js` (good, wrongly signed and failing bundles on an emulator) | R32, R33 |
+
 ### 4.3 Later (named so the gate of SPEC-056 extends this file)
 
 | Entry point | Where it will be | What to add |
 |---|---|---|
 | `/verify` (receipt check, SPEC-055) | the Worker | replay, forged token, rate, the key in a secret, the entitlement in `hello` becoming a signed proof; **R6 ends here** |
-| The Android wrapper (SPEC-054; built, the rest is for the SPEC-056 gate) | Capacitor WebView | origins (see the note under 4.1), no `_headers` (meta CSP only), deep links with `?room=`, the update path of SPEC-061, `file:`-like origins for `#move=` |
+| The Android wrapper (SPEC-054; built, the rest is for the SPEC-056 gate) | Capacitor WebView | origins (see the note under 4.1), no `_headers` (meta CSP only), deep links with `?room=`, `file:`-like origins for `#move=` (the update path is E17 below) |
 | Dependabot / release pipeline | GitHub | SPEC-053; the Play signing key is a new asset (A6) |
 
 ## 5. Risk register (with the decision of the SPEC-057 triage)
@@ -130,6 +137,8 @@ Severity guess: **H**igh / **M**edium / **L**ow, from impact on a child or on th
 | R29 | The chase push ignores the lag compensation in online play: a kid is pushed after he ran away; and the kind walk's timers cost the team a star it earned | review 1.1, 1.3 (H2) | M (fairness, not safety) | the chase push through the rewound contact; freeze the timers in the walk | **SPEC-067** |
 | R30 | An online kid can get stuck on his own screen (a lost pad, an error card, a missed round, a silent connection) or lose his gear on a short drop at Start; a settle failure can wedge a room | review 2.1, 2.2, 5.3, 5.4, 5.5, 5.7, 5.8 (H3, H4, H9) | **H** (a broken game for a child) | the online branch of every pause path; liveness; gear for every human | **SPEC-068** |
 | R31 | A quality step-down in play recompiles every shader and leaves stale materials (a world seen before may not draw) | review 3.1 (H5) | **H** (a broken picture on the weakest phones) | keep the shadow type; change only the map size | **SPEC-069** |
+| R32 | **The signature is checked in JavaScript** (the page, WebCrypto) before the download, and the plugin checks only the zip's SHA-256: code that can already run in the page (a bundle the app accepted earlier, a script injected by a bug) could call the plugin's `set` with an unsigned zip | `app-update.js` | L–M (needs code running in the app's page first) | check the signature natively before `set` (the plugin's RSA mode or a small Kotlin ECDSA check) | BACKLOG (SPEC-061): a native signature check before `set` |
+| R33 | **The signing environment is only as strong as its settings**: GitHub creates an unprotected `app-signing` environment by itself if it is missing, and a repository-level copy of the key is readable by every workflow; until Andrei sets the deployment policy (master only, no tag policy) and moves the secret, anyone who can push to master can reach the key. A lost key means no bundle can be signed that old apps accept (rotation needs a store release: the public key is compiled in) | `docs/release-android.md` "Key custody"; `scripts/app-key.js` | M | the policy and the move done once, by Andrei; the backup in the password manager and offline (D-6) | Andrei, before the first release with the updater |
 
 ## 6. What this model did not check
 
@@ -138,4 +147,4 @@ Severity guess: **H**igh / **M**edium / **L**ow, from impact on a child or on th
 - A hostile server against the client (R20): the client trusts the three configured addresses.
 - The behaviour of the Worker on Cloudflare itself (the checks run on `wrangler dev --local`: workerd, the same runtime, but no real edge, no real eviction).
 - WebKit / iOS Safari and Firefox: the client tests run in Chromium (R17's deep-nesting case is a Node/V8 finding, not shown in Chromium).
-- The Android wrapper, the purchase and the live update (section 4.3): not built yet; SPEC-056 AC 13 extends this file at its gate.
+- The purchase (section 4.3): not built yet; SPEC-056 AC 13 extends this file at its gate. The Android wrapper and the live update (E17) are described from the code and the emulator smoke; no real phone has run a signed update yet, and the GitHub environment `app-signing` is Andrei's to set up (R33).
