@@ -1,6 +1,6 @@
 # SPEC-061 — The Android app updates its own game files (like the site), plus Play in-app updates
 
-Status: ready
+Status: done (merged by "Merge SPEC-061", see git log)
 Complexity: L
 Branch: SPEC-061-app-live-update
 Decided by:
