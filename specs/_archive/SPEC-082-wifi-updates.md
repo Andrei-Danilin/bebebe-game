@@ -1,6 +1,6 @@
 # SPEC-082 — The Android app downloads game updates on Wi-Fi only
 
-Status: ready
+Status: done (merged by "Merge SPEC-082", see git log)
 Complexity: S
 Branch: SPEC-082-wifi-updates
 Decided by:
