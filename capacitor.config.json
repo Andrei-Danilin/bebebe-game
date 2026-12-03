@@ -21,8 +21,10 @@
       "channelUrl": "",
       "allowModifyUrl": false,
       "allowSetDefaultChannel": false,
-      "appReadyTimeout": 10000,
-      "autoDeleteFailed": false
+      "appReadyTimeout": 30000,
+      "autoDeleteFailed": false,
+      "disableJSLogging": true,
+      "osLogging": false
     }
   }
 }

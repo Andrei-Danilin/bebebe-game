@@ -13,28 +13,29 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const { newKeyPair } = require("./app-key");
-const { makeBundle } = require("./app-bundle");
+const { MANIFEST_NAME, makeBundle } = require("./app-bundle");
 const { buildAppWeb } = require("./app-web");
-const { buildSite } = require("./site");
+const { appOrigin, buildSite } = require("./site");
 const smoke = require("./app-smoke");
 
 const ROOT = path.resolve(__dirname, "..");
 const PORT = 8099;
 const HOST = "10.0.2.2";   // the emulator's alias of its host's loopback; it is not `localhost`, so the app's CSP keeps it (csp.stripLocal drops only local hosts)
 const VERSIONS = { B: "smokeb0001", C: "smokec0002", D: "smoked0003" };   // B < C < D by build time: each is newer than the one before
-const APP_ORIGIN = "https://localhost";
-const MANIFEST_PATH = "/app/app-update.json";
+const APP_ORIGIN = appOrigin();   // the app's own page (capacitor.config.json), the only origin the test server answers
+const MANIFEST_PATH = `/app/${MANIFEST_NAME}`;
 
 // ---------- the test build (pure text patches, each refuses to run when its target text is gone) ----------
 function replaceOnce(text, from, to, what) {
   if (!text.includes(from)) throw new Error(`app-update-smoke: ${what} not found: the test build needs updating`);
   return text.replace(from, () => to);
 }
-/** deploy.js with the test key (in place of whatever key is committed) and the loopback manifest address */
-const patchDeploy = (text, { publicKey, manifestUrl }) => {
+/** deploy.js with the test key (in place of whatever key is committed) and the test server's address as the bundle base and the manifest address (a manifest's url must start with the base) */
+const patchDeploy = (text, { publicKey, bundleBase }) => {
   const keyed = /PUBLIC_KEY: "[^"]*"/;
   if (!keyed.test(text)) throw new Error("app-update-smoke: PUBLIC_KEY not found: the test build needs updating");
-  return replaceOnce(text.replace(keyed, () => `PUBLIC_KEY: "${publicKey}"`), `MANIFEST_URL: SHARE_BASE + "app/app-update.json"`, `MANIFEST_URL: "${manifestUrl}"`, "MANIFEST_URL");
+  const withKey = text.replace(keyed, () => `PUBLIC_KEY: "${publicKey}"`);
+  return replaceOnce(withKey, `BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json"`, `BUNDLE_BASE: "${bundleBase}", MANIFEST_URL: "${bundleBase}${MANIFEST_NAME}"`, "BUNDLE_BASE and MANIFEST_URL");
 };
 /** the app page's CSP with the loopback server in connect-src */
 const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `connect-src 'self' ${origin}`, "connect-src");
@@ -48,8 +49,6 @@ const patchAssetsConfig = text => {
 /** the app's AndroidManifest.xml with cleartext allowed (Android blocks http from a targetSdk 28+ app) */
 const patchManifestXml = xml => replaceOnce(xml, "<application", `<application android:usesCleartextTraffic="true"`, "<application");
 
-const copyOf = (from, to) => { fs.cpSync(from, to, { recursive: true }); return to; };
-
 /**
  * Builds the test game, the web folder of the APK and the bundles. `out` is a folder outside the repo; `webDir` the app's web folder (default app-web/, what `npx cap sync android` copies).
  * Returns the public key (the only key text that leaves this function) and the manifests' folders.
@@ -59,16 +58,17 @@ async function prepare(out, { webDir, port = PORT } = {}) {
   buildSite({ out: site, stamp: "update-smoke" });
   const good = newKeyPair(), other = newKeyPair();
   const deploy = path.join(site, "src", "core", "deploy.js");
-  fs.writeFileSync(deploy, patchDeploy(fs.readFileSync(deploy, "utf8"), { publicKey: good.publicKey, manifestUrl: origin + MANIFEST_PATH }));
+  fs.writeFileSync(deploy, patchDeploy(fs.readFileSync(deploy, "utf8"), { publicKey: good.publicKey, bundleBase: `${origin}/app/` }));
   const shell = path.join(site, "index.html");   // the page's policy lets it ask the server: A and every bundle (made from this site) carry it
   fs.writeFileSync(shell, patchCsp(fs.readFileSync(shell, "utf8"), origin));
   buildAppWeb(webDir, site);   // A: the web folder of the APK
   // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
-  const broken = copyOf(site, path.join(out, "site-broken"));
+  const broken = path.join(out, "site-broken");
+  fs.cpSync(site, broken, { recursive: true });
   fs.writeFileSync(path.join(broken, "src", "client", "main.js"), 'throw new Error("update smoke: this bundle does not start");\n');
   const built = Math.floor(Date.now() / 1000), serve = path.join(out, "serve");
-  const plan = [["B", site, good, 0], ["C", site, other, 1], ["D", broken, good, 2]];
-  for (const [id, siteDir, key, later] of plan) await makeBundle({ siteDir, out: path.join(serve, id), version: VERSIONS[id], built: built + later, urlBase: `${origin}/app/`, key: key.privateKey });
+  const plan = [["B", site, good, 0], ["C", site, other, 1], ["D", broken, good, 2]];   // each is built and issued after the one before: the app takes them in this order
+  for (const [id, siteDir, key, later] of plan) await makeBundle({ siteDir, out: path.join(serve, id), version: VERSIONS[id], built: built + later, issued: built + later, urlBase: `${origin}/app/`, key: key.privateKey });
   return { publicKey: good.publicKey, serve };
 }
 
@@ -92,8 +92,9 @@ function startServer(root, port = PORT) {
 }
 
 // ---------- on the emulator ----------
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const { sleep } = smoke;
 const FAIL_MS = 150_000;
+const STAYS_MS = 35_000;   // how long B must stay once it runs: more than CFG.APP_UPDATE.READY_WAIT (30 s; tests/core/app-update-smoke.test.mjs pins it)
 /** polls `test(page)` until it is truthy; a page that went away (the WebView reloads into a bundle) is attached again, an app the system killed is started again (app-smoke's ensureAlive) */
 async function until(ctx, ms, test, api = smoke) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(3000)) {
@@ -131,7 +132,7 @@ const checksOf = server => [
       await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true && window.__bb.mode === "home"));
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
-      await sleep(15_000);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
+      await sleep(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
       smoke.must((await current(ctx.page)).version?.endsWith(`-${VERSIONS.B}`), "bundle B was rolled back although the home screen drew");
     } },
   { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
@@ -148,6 +149,14 @@ const checksOf = server => [
       await until(ctx, FAIL_MS, () => server.requests.filter(r => r === `D ${MANIFEST_PATH}`).length >= 2);
       await sleep(10_000);
       smoke.must(zipsAsked(server, "D").length === asked, "the rolled-back bundle was downloaded again");
+    } },
+  { id: "no-crash", what: "the app never crashed during the whole run: logcat has no FATAL EXCEPTION of its package (a restart after the system's Google-services kill is the only restart the smoke accepts)",
+    run: async ctx => smoke.must(!smoke.crashed.test((await smoke.sh(ctx.device, "logcat -d", 60_000)).toString()), "a FATAL EXCEPTION of the app is in logcat") },
+  { id: "no-cloud", what: "the updater plugin never talked to its cloud (Capgo): logcat of the whole run names no capgo address — the plugin's addresses are empty in capacitor.config.json, tests/core/app-updater-config.test.mjs pins them",
+    run: async ctx => {
+      const log = (await smoke.sh(ctx.device, "logcat -d", 60_000)).toString();
+      const hit = log.split("\n").find(l => /https?:\/\/[^\s"']*capgo\.(app|dev)/i.test(l));
+      smoke.must(!hit, `a Capgo address in logcat: ${String(hit).replace(/^.{0,40}/, "").slice(0, 120)}`);
     } }
 ];
 
@@ -184,4 +193,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
+module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };

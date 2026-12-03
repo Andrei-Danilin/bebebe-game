@@ -20,11 +20,13 @@ test("the plugin is a dev dependency pinned to an exact version (it is the one n
 });
 
 test("manual mode, our own server, nothing that phones home: the cloud's three addresses are empty, no auto update, no channel, no URL change from the page", () => {
-  assert.deepEqual(Object.keys(U).sort(), ["allowModifyUrl", "allowSetDefaultChannel", "appReadyTimeout", "autoDeleteFailed", "autoUpdate", "channelUrl", "statsUrl", "updateUrl"], "every key is a decision: a new one needs a reason here");
+  assert.deepEqual(Object.keys(U).sort(), ["allowModifyUrl", "allowSetDefaultChannel", "appReadyTimeout", "autoDeleteFailed", "autoUpdate", "channelUrl", "disableJSLogging", "osLogging", "statsUrl", "updateUrl"], "every key is a decision: a new one needs a reason here");
   assert.equal(U.autoUpdate, false, "the app checks our manifest itself (app-update.js)");
   for (const k of ["updateUrl", "statsUrl", "channelUrl"]) assert.equal(U[k], "", `${k}: empty, so the plugin never talks to its default (plugin.capgo.app)`);
   assert.equal(U.allowModifyUrl, false);
   assert.equal(U.allowSetDefaultChannel, false);
+  assert.equal(U.disableJSLogging, true, "the plugin writes nothing about the app into the WebView's console (the page's console reaches logcat)");
+  assert.equal(U.osLogging, false, "and nothing into the system log, which a production build lets any app with log access read");
   assert.ok(!/capgo\.app|capgo\.dev/.test(read("capacitor.config.json") + read("src/client/app-update.js") + read("src/core/deploy.js")), "no Capgo address anywhere we write");
   const calls = read("src/client/app-update.js").match(/raw\.(\w+)/g).map(c => c.slice(4)).sort();
   assert.deepEqual([...new Set(calls)], ["addListener", "completeFlexibleUpdate", "current", "delete", "download", "getAppUpdateInfo", "getFailedUpdate", "list", "notifyAppReady", "performImmediateUpdate", "set", "startFlexibleUpdate"], "the adapter calls exactly these: no getLatest, setChannel, setUpdateUrl, setCustomId, reset");
