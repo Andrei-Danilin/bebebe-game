@@ -27,6 +27,10 @@
 # Workers Routes Edit and DNS Edit for the zone bebebegames.com — docs/release.md). `build` also makes the farewell site (artifact `farewell`), `deploy-farewell` deploys it with wrangler.farewell.toml.
 # AC 14: the old GitHub Pages address gets one last page, the farewell build, by hand: `gh workflow run release.yml --ref master -f farewell=true` runs ONLY
 # the `farewell` job (the train above is skipped; its page points straight to the new address). There is no per-push Pages deploy any more. After FAREWELL_DAYS the job and the Pages origin are removed.
+# SPEC-061: the Android app gets the game by itself. `build` (no key) makes the app's game bundle (scripts/app-bundle.js build: the zip into _site/app/, app-fields.json beside it); `sign-bundle` (environment `app-signing`, whose
+# secret APP_BUNDLE_SIGNING_KEY — set with `gh secret set APP_BUNDLE_SIGNING_KEY --env app-signing --repo Andrei-Danilin/bebebe-game`, any repository-level copy deleted — the workflow's own master code, never the ref's) signs the manifest (ECDSA P-256). Every deploy job needs it: a missing secret or a failed signature stops the train before
+# anything goes live. `deploy-site` publishes the zip and the signed manifest with the rest of _site/, the live smoke checks them. `-f app_manifest=hold` / `-f app_manifest=rollback:vX.Y.Z` publish a signed hold
+# or rollback manifest (docs/release-android.md). A bundle is signed only for a commit of master's history or a v* tag (`resolve`).
 name: Release
 
 on:
@@ -50,6 +54,11 @@ on:
         type: boolean
         required: false
         default: false
+      app_manifest:
+        description: "The Android app's game manifest (SPEC-061 AC 10; docs/release-android.md): empty = this commit's bundle, hold = the app keeps the bundle it runs (this commit's manifest, signed with hold), rollback:vX.Y.Z = the app goes back to that tag's bundle (rebuilt in this run, signed with rollback)"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -76,6 +85,8 @@ jobs:
       sha: ${{ steps.sha.outputs.sha }}
       online: ${{ steps.scope.outputs.online }}
       tested: ${{ steps.tested.outputs.tested }}
+      app_mode: ${{ steps.app.outputs.mode }}
+      rollback_sha: ${{ steps.app.outputs.rollback_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,6 +103,39 @@ jobs:
           test -f wrangler.farewell.toml || { echo "::error::this ref is from before SPEC-073 (the game on atrapar.bebebegames.com): deploying it would put the old game on the old address and leave the new domain as it is. The oldest ref this workflow can deploy is the SPEC-073 merge or a later tag; SPEC-073 itself is fixed forward, never reverted."; exit 1; }
       - id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      # SPEC-061 AC 10: the app_manifest input — empty (this commit's bundle), hold, or rollback:vX.Y.Z (a release tag that has the updater: its tree has scripts/app-bundle.js; an older tag's app could never update again).
+      # The tag is resolved to its commit here, once, like the ref; the value is only ever used through env, never put into a command line
+      - id: app
+        env:
+          APP_MANIFEST: ${{ inputs.app_manifest }}
+        run: |
+          mode=""; rollback_sha=""
+          if [ -n "$APP_MANIFEST" ] && [ ! -f scripts/app-bundle.js ]; then
+            echo "::error::app_manifest is set, but this ref has no scripts/app-bundle.js (it is from before the app's game updates, SPEC-061): there is no bundle to hold or roll back to. Deploy a later ref, or leave app_manifest empty."; exit 1
+          fi
+          if [ -z "$APP_MANIFEST" ]; then :
+          elif [ "$APP_MANIFEST" = "hold" ]; then mode=hold
+          elif [[ "$APP_MANIFEST" =~ ^rollback:v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            tag="${APP_MANIFEST#rollback:}"
+            rollback_sha=$(git rev-parse --verify --quiet "refs/tags/${tag}^{commit}") || { echo "::error::app_manifest: there is no tag $tag"; exit 1; }
+            git cat-file -e "${rollback_sha}:scripts/app-bundle.js" 2>/dev/null || { echo "::error::app_manifest: $tag is from before the app's game updates (SPEC-061): its app could never update again. Name a later tag."; exit 1; }
+            mode=rollback
+          else echo "::error::app_manifest must be empty, hold or rollback:vX.Y.Z (docs/release-android.md)"; exit 1
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "rollback_sha=$rollback_sha" >> "$GITHUB_OUTPUT"
+      # SPEC-061 AC 2: a bundle is signed only for a commit that is part of master's history or carries a release tag — never for a branch or a commit nobody reviewed. (A ref with no scripts/app-bundle.js makes no bundle.)
+      - name: The commit may be signed for (master's history, or a v* tag)
+        run: |
+          [ -f scripts/app-bundle.js ] || exit 0
+          # the app's replay floor compares the commit time with the signing time (a manifest issued before the files' commit time is refused): a commit dated ahead of this clock would refuse a quick rollback
+          [ "$(git log -1 --format=%ct)" -le "$(( $(date +%s) + 60 ))" ] || { echo "::error::the commit time is more than 60 s in the future of this runner's clock: the app would take a manifest signed now for a replay. Fix the commit date, or wait."; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/master ] || { echo "::error::release.yml is started from master (push, or gh workflow run release.yml --ref master): the app's signing key is reachable from master only, and a rollback is -f ref=vX from master"; exit 1; }
+          sha=$(git rev-parse HEAD)
+          if git merge-base --is-ancestor "$sha" origin/master; then echo "$sha is on master"
+          elif git tag --points-at "$sha" | grep -q '^v[0-9]'; then echo "$sha carries a release tag"
+          else echo "::error::$sha is neither on master nor a v* release tag: the app's game bundle is signed only for those (docs/release-android.md)"; exit 1
+          fi
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
@@ -125,6 +169,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       sha: ${{ needs.resolve.outputs.sha }}
+      bundle: ${{ steps.bundle.outputs.built }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -134,6 +179,43 @@ jobs:
           node-version: "24"
       - name: Build the site (npm run site → _site/, version.txt = the commit sha, _headers)
         run: npm run site -- --stamp "${{ needs.resolve.outputs.sha }}"
+      # SPEC-061 AC 10, rollback:<tag>: the tag's tree beside this one (data only), its site built by ITS OWN scripts — in a step without the signing key, so no old code ever runs next to it
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ needs.resolve.outputs.app_mode == 'rollback' }}
+        with:
+          ref: ${{ needs.resolve.outputs.rollback_sha }}
+          path: _rollback
+      - name: Build the rollback tag's site (its own scripts/site.js → _rollback_site/)
+        if: ${{ needs.resolve.outputs.app_mode == 'rollback' }}
+        run: node _rollback/scripts/site.js --out _rollback_site --stamp "${{ needs.resolve.outputs.rollback_sha }}"
+      # SPEC-061 AC 1 / 10: the Android app's game bundle, BUILT here and signed in the next job (`sign-bundle`): this job runs the code of the ref being deployed (and of a rollback tag), so it holds no key.
+      # app-build/ gets the zip and app-fields.json (the manifest without `issued` and `sig`); the zip also goes into _site/app/, where the site Worker serves it. A ref from before SPEC-061 has no script: no bundle,
+      # the site builds as it did (a rollback of the site to such a tag leaves the apps on the bundle they run). app_mode: "" = this commit's bundle · hold = the same, with hold · rollback = the tag's bundle
+      # (its version, build time and minNative), with rollback, under a zip name of its own (-r<run id>: an immutably cached zip of the same commit never mismatches).
+      - id: bundle
+        name: Build the app's game bundle (app-build/ and _site/app/, no key here)
+        if: ${{ hashFiles('scripts/app-bundle.js') != '' }}
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          MODE: ${{ needs.resolve.outputs.app_mode }}
+          ROLLBACK_SHA: ${{ needs.resolve.outputs.rollback_sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          if [ "$MODE" = "rollback" ]; then
+            node scripts/app-bundle.js build --rollback --suffix "-r$RUN_ID" --site _rollback_site --out app-build --version "$ROLLBACK_SHA" --built "$(git -C _rollback log -1 --format=%ct)" --native-version _rollback/android/native-version.json
+          else
+            node scripts/app-bundle.js build ${MODE:+--$MODE} --site _site --out app-build --version "$SHA" --built "$(git log -1 --format=%ct)"
+          fi
+          mkdir -p _site/app
+          cp app-build/*.zip _site/app/
+          echo "built=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.bundle.outputs.built == 'true' }}
+        with:
+          name: app-build
+          path: app-build
+          retention-days: 7
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
@@ -150,11 +232,49 @@ jobs:
           retention-days: 7
           overwrite: true
 
+  # SPEC-061 AC 2: the ONLY job with the app bundle's signing key, and it runs no code of the ref being deployed: it checks out the workflow's own commit (master's, the one that holds this file), takes the
+  # zip and the fields `build` made, checks that the zip is the one the fields name (sha256), signs the manifest with master's scripts/app-bundle.js and uploads only app-update.json. `environment: app-signing`
+  # is Andrei's gate (its deployment policy: the master branch only, no tag policy: release.yml never runs on a tag, and a rollback is -f ref=vX from master; docs/release-android.md). The job runs master's code: on a push that is the
+  # deployed commit, which is part of master's history, on a dispatch it is master's head. Every deploy job needs this one, so a missing secret or a failed signature stops them all before anything goes live.
+  # The last command only exits non-zero: it looks for the key itself in the unpacked zip and the manifest (no output, never an echo).
+  sign-bundle:
+    needs: [resolve, build]
+    if: ${{ needs.build.outputs.bundle == 'true' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: app-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-build
+          path: app-build
+      - name: Sign the app's game bundle (the only step with the key)
+        env:
+          APP_BUNDLE_SIGNING_KEY: ${{ secrets.APP_BUNDLE_SIGNING_KEY }}
+        run: |
+          node scripts/app-bundle.js sign --release --dir app-build --out app-signed
+          mkdir "$RUNNER_TEMP/unzipped" && unzip -q app-build/*.zip -d "$RUNNER_TEMP/unzipped"
+          if grep -rqF -- "$APP_BUNDLE_SIGNING_KEY" "$RUNNER_TEMP/unzipped" app-signed app-build/app-fields.json; then exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-manifest
+          path: app-signed/app-update.json
+          retention-days: 7
+          overwrite: true
+
   # SPEC-014 AC 2: the server, staging first. The online Node tests are the `online` job of the `test` job above (npm run test:online: protocol, limits,
   # the real Worker under wrangler dev --local), so staging waits for them. Smoke = /health + one short room played by scripts/fake-clients.js.
   staging:
-    needs: [resolve, test, build]
-    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) }}
+    needs: [resolve, test, build, sign-bundle]
+    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.sign-bundle.result) && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -178,8 +298,8 @@ jobs:
 
   # production only after staging passed its smoke; the same smoke again
   production:
-    needs: [resolve, test, build, staging]
-    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.staging.result == 'success' }}
+    needs: [resolve, test, build, sign-bundle, staging]
+    if: ${{ !cancelled() && needs.resolve.outputs.online == 'true' && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.sign-bundle.result) && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.staging.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -204,8 +324,8 @@ jobs:
   # SPEC-014 AC 10, SPEC-073: the site Worker `atrapar` on atrapar.bebebegames.com (wrangler.site.toml: assets only, no script — every request is a free static request) with the _site/ of `build`.
   # Runs when the tests and the build are green and the server jobs succeeded or were skipped (not changed): never after a failed or cancelled one.
   deploy-site:
-    needs: [resolve, test, build, staging, production]
-    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.staging.result) && contains(fromJSON('["success","skipped"]'), needs.production.result) }}
+    needs: [resolve, test, build, sign-bundle, staging, production]
+    if: ${{ !cancelled() && contains(fromJSON('["success","skipped"]'), needs.sign-bundle.result) && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.resolve.outputs.tested == 'true')) && needs.build.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.staging.result) && contains(fromJSON('["success","skipped"]'), needs.production.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -225,6 +345,12 @@ jobs:
         with:
           name: site
           path: _site
+      # SPEC-061: the signed manifest of the app's game bundle joins the zip that `build` put into _site/app/ (no bundle for a ref from before SPEC-061: nothing to join)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.build.outputs.bundle == 'true' }}
+        with:
+          name: app-manifest
+          path: _site/app
       - run: npm ci --prefix online
       # wrangler's deploy failed now and then elsewhere with green tests: two attempts; neither fails the job by itself — the live check below does
       - id: deployment
@@ -288,8 +414,11 @@ jobs:
           echo 'DPkg::Lock::Timeout "420";' | sudo tee /etc/apt/apt.conf.d/99-wait-for-lock > /dev/null
           true
       - run: npx playwright install --with-deps chromium
-      - name: Smoke the live site
-        run: node scripts/live-smoke.js --expect "${{ needs.resolve.outputs.sha }}"
+      - name: Smoke the live site and the app's bundle (a rollback run must have published exactly that older bundle)
+        env:
+          SHA: ${{ needs.resolve.outputs.sha }}
+          ROLLBACK_SHA: ${{ needs.resolve.outputs.rollback_sha }}
+        run: node scripts/live-smoke.js --expect "$SHA" ${ROLLBACK_SHA:+--expect-rollback "$ROLLBACK_SHA"}
 
   # SPEC-073: the old Worker `play` (wrangler.farewell.toml, the old workers.dev address) serves only the farewell build — only after the new site is live and its smoke is green, so the old address
   # never sends a kid to a site that is not live yet. The same two attempts and live check as the site (version.txt = the sha) on the old address from src/core/deploy.js (site-url.js --old), plus: it is

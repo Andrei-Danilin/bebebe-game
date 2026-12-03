@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-QY//1PYth+KNoqxQAPHDWVzmVHr8DWvLhbO35x3anO4='; style-src 'self' 'sha256-bLfPNEd1THlXfZHAkQHwgN+wa45X24oIishVaFBWQfc='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-koDXDvvVaBF5dskFkPTnBeimvmNEGWgOhsTVy4HQhCM='; style-src 'self' 'sha256-bLfPNEd1THlXfZHAkQHwgN+wa45X24oIishVaFBWQfc='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="BeBeBe">
 <meta name="theme-color" content="#faf4e2">
-<meta name="src-hash" content="709951dc30">
+<meta name="src-hash" content="655edccd76">
 <meta name="game-version" content="1.0.1-dev">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -114,6 +114,8 @@
   "./vendor/three/three.core.js": "./vendor/three/three.core.js?v=60880f0fd0",
   "three": "./vendor/three/three.module.js?v=49bfc58c40",
   "./src/client/adaptive.js": "./src/client/adaptive.js?v=1375b9c285",
+  "./src/client/app-manifest.js": "./src/client/app-manifest.js?v=cb024fd85b",
+  "./src/client/app-update.js": "./src/client/app-update.js?v=96258de2f6",
   "./src/client/art-names.js": "./src/client/art-names.js?v=2b96613022",
   "./src/client/art.js": "./src/client/art.js?v=2ee27b4c6f",
   "./src/client/audio/engine.js": "./src/client/audio/engine.js?v=f0713c3094",
@@ -121,7 +123,7 @@
   "./src/client/audio/sfx.js": "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js": "./src/client/back.js?v=0c2c03b240",
   "./src/client/cadence.js": "./src/client/cadence.js?v=1a9f75f144",
-  "./src/client/debug.js": "./src/client/debug.js?v=4ade30163c",
+  "./src/client/debug.js": "./src/client/debug.js?v=71c5bd6b83",
   "./src/client/devices.js": "./src/client/devices.js?v=bd7db9213b",
   "./src/client/entitlement.js": "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js": "./src/client/errors.js?v=01febbf41e",
@@ -131,8 +133,8 @@
   "./src/client/input.js": "./src/client/input.js?v=aeb7fa7827",
   "./src/client/inset.js": "./src/client/inset.js?v=78b114314a",
   "./src/client/lifecycle.js": "./src/client/lifecycle.js?v=d2038789c8",
-  "./src/client/look.js": "./src/client/look.js?v=4950753bd0",
-  "./src/client/main.js": "./src/client/main.js?v=2bb39b2add",
+  "./src/client/look.js": "./src/client/look.js?v=d314495650",
+  "./src/client/main.js": "./src/client/main.js?v=43077d709e",
   "./src/client/move.js": "./src/client/move.js?v=9883f97726",
   "./src/client/names.js": "./src/client/names.js?v=600f088d5b",
   "./src/client/native.js": "./src/client/native.js?v=1f99de454d",
@@ -153,13 +155,13 @@
   "./src/client/reset.js": "./src/client/reset.js?v=c5dcf2bc09",
   "./src/client/resume.js": "./src/client/resume.js?v=818e28c40a",
   "./src/client/rewards.js": "./src/client/rewards.js?v=56b337a951",
-  "./src/client/save.js": "./src/client/save.js?v=2c33d13a10",
+  "./src/client/save.js": "./src/client/save.js?v=de7bb5b229",
   "./src/client/screen-art.js": "./src/client/screen-art.js?v=4710c74124",
   "./src/client/screen.js": "./src/client/screen.js?v=27704630cf",
   "./src/client/secrets.js": "./src/client/secrets.js?v=d6f805ace9",
   "./src/client/shop.js": "./src/client/shop.js?v=e267f27e8c",
   "./src/client/sound.js": "./src/client/sound.js?v=c303c54cb1",
-  "./src/client/state.js": "./src/client/state.js?v=d967924c16",
+  "./src/client/state.js": "./src/client/state.js?v=8d04c970c2",
   "./src/client/storage.js": "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js": "./src/client/three/batch.js?v=72814fddc1",
   "./src/client/three/bosses.js": "./src/client/three/bosses.js?v=7814dfb8d4",
@@ -211,7 +213,7 @@
   "./src/client/ui/netpanel.js": "./src/client/ui/netpanel.js?v=f891fc2ac3",
   "./src/client/ui/online-map.js": "./src/client/ui/online-map.js?v=6ee7d7ab0f",
   "./src/client/ui/online-slots.js": "./src/client/ui/online-slots.js?v=e171e9e2ad",
-  "./src/client/ui/online.js": "./src/client/ui/online.js?v=a53136522a",
+  "./src/client/ui/online.js": "./src/client/ui/online.js?v=c37952479d",
   "./src/client/ui/panel.js": "./src/client/ui/panel.js?v=e4eff313c7",
   "./src/client/ui/paper.js": "./src/client/ui/paper.js?v=4255c93f58",
   "./src/client/ui/phone.js": "./src/client/ui/phone.js?v=dcc6150a5f",
@@ -232,10 +234,10 @@
   "./src/core/autopilot.js": "./src/core/autopilot.js?v=8b0b0d900b",
   "./src/core/big.js": "./src/core/big.js?v=7397a6ce8f",
   "./src/core/bots.js": "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js": "./src/core/build.js?v=24a9c28c54",
+  "./src/core/build.js": "./src/core/build.js?v=28b5def3e3",
   "./src/core/compat.js": "./src/core/compat.js?v=5b526a0ce0",
-  "./src/core/config.js": "./src/core/config.js?v=4ec316c1d8",
-  "./src/core/deploy.js": "./src/core/deploy.js?v=7c6cd9ad12",
+  "./src/core/config.js": "./src/core/config.js?v=6b80cc6af5",
+  "./src/core/deploy.js": "./src/core/deploy.js?v=d8d2984893",
   "./src/core/difficulty.js": "./src/core/difficulty.js?v=72aff2bd1e",
   "./src/core/economy.js": "./src/core/economy.js?v=bb1ce3aa67",
   "./src/core/events.js": "./src/core/events.js?v=53a9302cd7",
@@ -278,10 +280,10 @@
   "./src/core/wardrobe.js": "./src/core/wardrobe.js?v=dd97682e07",
   "./src/core/world.js": "./src/core/world.js?v=7ffe232fac",
   "./src/core/worlditems.js": "./src/core/worlditems.js?v=01167a7381",
-  "./src/i18n.js": "./src/i18n.js?v=e45b24c648",
+  "./src/i18n.js": "./src/i18n.js?v=5e4beb7b9e",
   "./src/story.js": "./src/story.js?v=12dba020cc"
 } }
 </script>
-<script type="module" src="./src/client/main.js?v=2bb39b2add"></script>
+<script type="module" src="./src/client/main.js?v=43077d709e"></script>
 </body>
 </html>

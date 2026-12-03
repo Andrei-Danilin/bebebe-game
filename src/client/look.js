@@ -127,7 +127,7 @@ export const LOOK = {
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js). Числа — UI px на компьютере и CSS px на телефоне (phone*). colMax — ширина колонки кнопок входа;
   // title / code / btn — кегли заголовка, большого кода комнаты и кнопок; entryH / joinH / fieldH — высоты кнопок и поля кода; card* — карточка ребёнка (зазор, обводка, цвета, доля
   // высоты под рисунок, радиус); toast — сколько секунд видна плашка («Ссылка скопирована»)
-  ONLINE_UI: { tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
+  ONLINE_UI: { updateW: 280, phoneUpdateW: 260, updateGap: 16, phoneUpdateGap: 8, barH: 22, phoneBarH: 16, tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
     cardMinH: 88, preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
     // the ping badge, the name row of the lobby, the smallest text on a computer (review fix: no numbers inline in ui/online.js)

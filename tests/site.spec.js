@@ -102,7 +102,7 @@ test("AC 10: _headers gives the files that name the version Cache-Control: no-ca
     expect(headers.split("\n\n").some(block => block === `${p}\n  Cache-Control: ${cc}${csp}` || block === `${p}\n  Cache-Control: ${cc}${csp}\n`), p).toBe(true);
   }
   expect(headers.split("\n\n").some(block => block.trim() === "/*\n  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'\n  X-Frame-Options: DENY"), "the all-paths block").toBe(true);
-  expect(headers.match(/Cache-Control/g), "only those five").toHaveLength(5);
+  expect(headers.match(/Cache-Control/g), "those five, and the manifest and the zips of /app/ (SPEC-061: tests/core/app-site.test.mjs)").toHaveLength(7);
   expect(headers, "the hashed modules and sprites keep the default").not.toMatch(/\/src|\/assets/);
   expect(entries).toContain("_headers");
   // a stamped build

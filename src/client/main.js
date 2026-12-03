@@ -20,6 +20,7 @@ import { drainEvents, runFrame, viewTick } from "./fx.js";
 import { audioTick } from "./sound.js";
 import { initEntitlement, isOpenNow } from "./entitlement.js";
 import { initInput, pollPads } from "./input.js";
+import { appUpdateTick, initAppUpdate } from "./app-update.js";
 import { initBack } from "./back.js";
 import { initLifecycle, pauseForWall } from "./lifecycle.js";
 import { endTryOn } from "./outfits.js";
@@ -27,7 +28,7 @@ import { LOOK } from "./look.js";
 import { initPerf, noteFrame } from "./perf.js";
 import { setPorts } from "./ports.js";
 import { progressReplaced } from "./reset.js";
-import { adoptStale, langPending, loadSave, queueSave, readErrorLog, useNativeStorage } from "./save.js";
+import { acceptedIssued, adoptStale, langPending, loadSave, queueSave, readErrorLog, savesSettled, setAcceptedIssued, useNativeStorage } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
 import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
@@ -117,6 +118,7 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
+  initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });       // SPEC-061: the app (only) asks for newer game files, now and on every return
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b
@@ -146,6 +148,7 @@ function tick(now) {
   // SPEC-014 AC 13: a moved save and a device that has progress of its own — the grown-ups' gate and the choice, once, on the home screen after the first-run screens (the card is the same kind as the tutorial's)
   if (moveDue() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) askMove();
   if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); resumeDue = false; if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
+  appUpdateTick();                          // SPEC-061: a downloaded bundle of the app is switched to at the home screen or the map, never in a level
   adoptStale();                             // SPEC-071: a newer save of another window, kept back while a level ran, is taken in the first menu frame
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;

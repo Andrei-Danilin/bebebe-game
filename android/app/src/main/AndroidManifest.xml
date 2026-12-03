@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -31,7 +31,10 @@
     <!-- SPEC-054 AC 8: three.js needs WebGL2, i.e. OpenGL ES 3.0: Google Play does not offer the app to a phone without it -->
     <uses-feature android:glEsVersion="0x00030000" android:required="true" />
 
-    <!-- Permissions: INTERNET only (AC 11; the purchase adds com.android.vending.BILLING, SPEC-055) -->
+    <!-- Permissions (AC 11; the purchase adds com.android.vending.BILLING, SPEC-055): INTERNET, and what the update plugin's WorkManager brings in (SPEC-061, Andrei 2026-12-03): ACCESS_NETWORK_STATE and
+         WAKE_LOCK stay (scripts/app-permissions.js). It also asks for RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE; they are removed here: the app downloads only while the game is open, never at boot or in the background -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 </manifest>

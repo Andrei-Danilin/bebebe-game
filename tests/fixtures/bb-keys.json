@@ -262,6 +262,8 @@
  "tutorialSkip": "function",
  "uiSize": "getter",
  "updateChecks": "getter",
+ "appUpdateNow": "getter",
+ "setAppUpdateNow": "function",
  "updateReady": "getter",
  "update": "function",
  "updateCamera": "function",

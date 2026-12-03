@@ -7,10 +7,19 @@
 //      (Cloudflare redirects /index.html to /: the worker has to hand out the shell as a plain copy; sw.js `plain`).
 //   node scripts/live-smoke.js [--url <site address>] [--expect <sha>]
 // A console error that is only the CSP refusing Cloudflare's injected analytics beacon is a `warn` line (SPEC-079); a finished request to cloudflareinsights.com fails.
+// SPEC-061 AC 1 / 2: with --expect the Android app's game bundle is checked too (checkBundle): the live /app/app-update.json names this commit (a signed rollback names the older tag it was published for),
+// its zip's sha256 is the manifest's, the headers are the app's (the manifest revalidated, the zip immutable, CORS for the app's origin only) and the signature verifies with CFG.APP_UPDATE.PUBLIC_KEY
+// (an empty key is a problem: the app would refuse every manifest).
+// --expect-rollback <sha>: the run published a rollback to that commit's bundle (`-f app_manifest=rollback:<tag>`): the manifest must name it, as a rollback.
 // --url: the address to open (default: the live site, scripts/site-url.js); --expect: first checks that its version.txt is this commit's sha.
 // Used by tests/site.spec.js against the built site too (a local http address). Browser: Playwright's Chromium (CHROME_PATH names another one).
 // Exit 0 = healthy. Prints one line per check. Needs `npm ci` (Playwright) and `npx playwright install chromium`.
+const crypto = require("crypto");
+const path = require("path");
+const { pathToFileURL } = require("url");
 const { siteUrl } = require("./site-url.js");
+const { appOrigin } = require("./site.js");
+const { MANIFEST_NAME } = require("./app-bundle.js");
 
 const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const READY_MS = 90_000;
@@ -139,13 +148,53 @@ async function smokeSite({ url, expect = null, onlineUrl = null, room = true }) 
   return { problems, lines, warnings };
 }
 
-module.exports = { smokeSite, isBlockedBeacon, isBeaconRequest };
+const load = file => import(pathToFileURL(path.join(__dirname, "..", file)).href);
+const header = (res, name) => res.headers.get(name) || "";
+
+/**
+ * SPEC-061 AC 1 / 2 / 10: the live game bundle → { problems, lines }. The manifest names this commit (`expect`) — or, when the run published a rollback (`expectRollback` = the tag's sha), that older bundle with `rollback: true`
+ * and nothing else — its zip's sha256 is the manifest's, the headers are the app's and the signature verifies. `fetchFn`, `publicKey` and `bundleBase` are injectable (the test gives a fake site and a throwaway key).
+ * @param {{ url: string, expect: string, expectRollback?: string, fetchFn?: typeof fetch, publicKey?: string, bundleBase?: string }} o
+ */
+async function checkBundle({ url, expect, expectRollback, fetchFn = fetch, publicKey, bundleBase }) {
+  const problems = [], lines = [];
+  const { parseManifest, verifyManifest } = await load("src/client/app-manifest.js");
+  const { CFG } = await load("src/core/config.js");
+  publicKey ??= CFG.APP_UPDATE.PUBLIC_KEY;
+  bundleBase ??= CFG.APP_UPDATE.BUNDLE_BASE;
+  const get = (u, init) => fetchFn(`${u}${u.includes("?") ? "&" : "?"}smoke=${Date.now()}`, { headers: { "Cache-Control": "no-cache" }, ...init });
+  const res = await get(`${url}${CFG.APP_UPDATE.APP_PATH}${MANIFEST_NAME}`);
+  if (!res.ok) return { problems: [`${CFG.APP_UPDATE.APP_PATH}${MANIFEST_NAME}: HTTP ${res.status}`], lines };
+  const m = parseManifest(await res.text(), bundleBase);
+  if (!m) return { problems: [`${MANIFEST_NAME} is not a manifest the app accepts`], lines };
+  const want = expectRollback ?? expect;
+  if (m.version !== want) problems.push(`the manifest names ${m.version}, not ${want}`);
+  else if (Boolean(m.rollback) !== Boolean(expectRollback)) problems.push(`the manifest ${m.rollback ? "is a rollback, which this run did not publish" : "is no rollback, which this run published"}`);
+  else lines.push(`the app manifest names ${want.slice(0, 7)}${expectRollback ? " (a rollback)" : ""}`);
+  if (!header(res, "cache-control").includes("no-cache")) problems.push(`the manifest is cacheable: Cache-Control "${header(res, "cache-control")}"`);
+  if (header(res, "access-control-allow-origin") !== appOrigin()) problems.push(`the manifest's Access-Control-Allow-Origin is "${header(res, "access-control-allow-origin")}", not ${appOrigin()}`);
+  const zip = await get(m.url);
+  if (!zip.ok) problems.push(`the bundle ${m.url}: HTTP ${zip.status}`);
+  else {
+    const sha = crypto.createHash("sha256").update(Buffer.from(await zip.arrayBuffer())).digest("hex");
+    if (sha !== m.sha256) problems.push(`the bundle's sha256 is ${sha}, the manifest says ${m.sha256}`);
+    else lines.push("the bundle's sha256 is the manifest's");
+    if (!/immutable/.test(header(zip, "cache-control"))) problems.push(`the bundle is not immutable: Cache-Control "${header(zip, "cache-control")}"`);
+  }
+  if (!publicKey) problems.push("CFG.APP_UPDATE.PUBLIC_KEY is empty: the app would refuse every manifest");
+  else if (await verifyManifest(m, publicKey)) lines.push("the manifest's signature verifies");
+  else problems.push("the manifest's signature does not verify with CFG.APP_UPDATE.PUBLIC_KEY");
+  return { problems, lines };
+}
+
+module.exports = { smokeSite, checkBundle, isBlockedBeacon, isBeaconRequest };
 
 if (require.main === module) {
   (async () => {
     const url = arg("--url") ? arg("--url").replace(/\/?$/, "/") : await siteUrl();
     console.log(`live smoke: ${url}`);
-    const { problems, lines, warnings } = await smokeSite({ url, expect: arg("--expect") });
+    const expect = arg("--expect"), { problems, lines, warnings } = await smokeSite({ url, expect });
+    if (expect) { const b = await checkBundle({ url, expect, expectRollback: arg("--expect-rollback") }); problems.push(...b.problems); lines.push(...b.lines); }
     for (const l of lines) console.log("ok   " + l);
     for (const w of warnings) console.log("warn " + w);
     for (const p of problems) console.log("FAIL " + p);

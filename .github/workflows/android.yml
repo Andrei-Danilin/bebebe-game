@@ -65,7 +65,7 @@ jobs:
         run: |
           android=true
           if [ "$EVENT" = push ] && [ "$REF_TYPE" = branch ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -Eq '^(android/|capacitor\.config\.json$|package(-lock)?\.json$|scripts/app-|\.github/workflows/android\.yml$)' || android=false
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" | grep -Eq '^(android/|capacitor\.config\.json$|package(-lock)?\.json$|scripts/app-|src/client/app-(update|manifest)\.js$|\.github/workflows/android\.yml$)' || android=false
           fi
           echo "android=$android" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -94,7 +94,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-  # AC 13: the debug APK on an emulator (API 34, Google APIs, software GL), driven through Playwright's Android WebView support. A failure leaves a screenshot and the logcat in smoke-out/.
+  # AC 13: the debug APK on an emulator (API 34, the plain Android image without Google services, software GL), driven through Playwright's Android WebView support. A failure leaves a screenshot and the logcat in smoke-out/.
   smoke:
     name: emulator smoke (API 34)
     needs: debug
@@ -121,7 +121,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -130,6 +130,58 @@ jobs:
         if: ${{ failure() }}
         with:
           name: smoke-out
+          path: smoke-out
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # SPEC-061 AC 12: the app's game updates on the emulator, with a manifest server on this runner. A job of its own because it needs its OWN APK: a test build of the game (scripts/app-update-smoke.js prepare — a
+  # throwaway ECDSA P-256 key made in the job, its public half in the test build only, never in the committed deploy.js; the bundles B good, C signed by another key, D whose boot throws) with the test-only settings that let the
+  # app reach the runner over http (never committed). Checks: C is refused, B is switched to at the home screen and the save is kept, D is rolled back and not tried again. No secret. Same scope as `smoke` (the Android
+  # files, scripts/app-*, src/client/app-update.js and app-manifest.js, tags, a hand start). About 25 minutes (the gradle build, the emulator's boot, three app restarts on software GL), in parallel with `smoke`.
+  update-smoke:
+    name: app update smoke on the emulator (API 34)
+    needs: debug
+    if: ${{ github.event_name != 'pull_request' && needs.debug.outputs.android == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - run: npm ci
+      - name: The test build of the game and the bundles (a throwaway key, made here)
+        run: node scripts/app-update-smoke.js prepare "$RUNNER_TEMP/update-smoke"
+      - run: npx cap sync android
+      - name: Test-only settings of the synced Android project
+        run: node scripts/app-update-smoke.js configure
+      - name: gradle assembleDebug
+        working-directory: android
+        run: ./gradlew assembleDebug
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node scripts/app-update-smoke.js run "${{ runner.temp }}/update-smoke"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: update-smoke-out
           path: smoke-out
           if-no-files-found: ignore
           retention-days: 14
@@ -221,7 +273,7 @@ jobs:
   # AC 12: the signature. The four secrets are the upload key (base64 keystore, its password, the key alias and the key password); they reach ONE step, of a job that builds nothing.
   sign:
     name: sign the release AAB (upload key)
-    needs: [release, smoke]
+    needs: [release, smoke, update-smoke]
     if: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}
     environment: play-upload
     runs-on: ubuntu-latest

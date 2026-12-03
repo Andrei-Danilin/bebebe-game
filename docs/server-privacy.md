@@ -39,6 +39,15 @@ a token, the owner key, a picked-name word, a typed name or the client address i
 
 **What the server says about itself:** `GET /health` returns the protocol, the core fingerprint and the commit the server was deployed from — no data of any room or kid.
 
+## The Android app's game updates (SPEC-061)
+
+The installed Android app asks our site (`https://atrapar.bebebegames.com/app/`, static files of the site Worker, the same host as the game) whether there is a newer game version, and downloads it when there is. This is the site, not the online server: no room, Durable Object or counter is involved, and nothing is written to a log by us.
+
+- **What the app sends:** a plain `GET` of `app-update.json` (the WebView's default User-Agent) and, for a newer version, a `GET` of the zip made by the update plugin (the plugin's own User-Agent: the app id and the Android version). No account, no name, no save, no query string, no cookie, no device or install id, no header of ours.
+- **What we do not say:** "nothing about your device". The two User-Agent lines above are what any download from the app carries, and Cloudflare, like any network provider, sees the connection (address, size, time) as under "Where it runs". We do not receive or store those.
+- **The plugin's on-device id.** The update plugin makes a random id for itself on the phone. It is never sent (the plugin's statistics and cloud addresses are empty in `capacitor.config.json`, its logging is off), it is not in Auto Backup and "Erase all data" does not touch it.
+- The only thing the app keeps for this is a number on the device (`native-update-issued`, the signing time of the newest accepted update; no personal data).
+
 ## Where it runs, and who processes it
 
 - **Cloudflare, Inc.** runs everything (Workers, Durable Objects, static hosting of the site) as our **processor**. We use the standard Cloudflare terms and its data processing
@@ -83,6 +92,9 @@ never in the repository. The deploy token lives only in the repository's secrets
 > **Who runs it**
 > The online server and this website run on Cloudflare, which acts for us as a service provider. Cloudflare sees the connections that reach its network in order to deliver and
 > protect the service; we do not receive that information. A room runs in the Cloudflare location nearest to the person who made it.
+>
+> **Game updates in the Android app**
+> The app checks our server for game updates. It sends nothing that identifies you or your child. (The download carries what any app download carries, such as the app's name and the Android version.)
 >
 > **Counts**
 > To keep the service healthy we count, without any personal information, how many rooms and players are online, how many rooms were made today, and how many times a connection was

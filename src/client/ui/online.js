@@ -28,6 +28,7 @@ import { drawCard } from "./paper.js";
 import { drawFindSlot } from "./sticker.js";
 import { fitText, fz, noteRows, noteText, pWrap, rowsAt, scaledW } from "./text.js";
 import { debugSearch, isNative } from "../native.js";
+import { appUpdateNow, startAppUpdate } from "../app-update.js";
 
 const O = () => LOOK.ONLINE_UI, M = () => LOOK.MENU_LOOK;
 const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
@@ -243,8 +244,8 @@ const drawConnecting = () => drawText(L().connecting, "online:connecting");
 // SPEC-014 review fix: on the web (an address the page was fetched from) "The game needs an update" has a way out — the newest version is asked for and the page reloads (index.html is network-first, so the new
 // modules come with the reload). An app from a store has none: the store updates it.
 const webPage = () => /^https?:$/.test(location.protocol);
-// SPEC-060 AC 9: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: the store updates it, and until SPEC-061 the screen says so. `?app=1` is the test door
-// (like ?standalone=1)
+// SPEC-060 AC 9 / SPEC-061 AC 7: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: its Update now (app-update.js) fetches the newest game files, or
+// opens Google Play's update when the files need a newer app. `?app=1` is the test door (like ?standalone=1)
 const nativeApp = () => {
   try { return isNative() || new URLSearchParams(debugSearch()).get("app") === "1"; } catch (e) { return false; }
 };
@@ -252,16 +253,39 @@ function updateNow() {
   const reload = () => location.reload();
   try { Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(r => r && r.update()).catch(() => { /* no worker: the reload is the update */ }).finally(reload); } catch (e) { reload(); }
 }
+// the words of updateRequired: the web's; in the app they follow what Update now did (app-update.js appUpdateNow: store = Google Play has to do it, failed = it did not work now) and whether the device is offline,
+// said before the first tap too (navigator.onLine)
+const updateText = (old, app) => {
+  const E = L().onlineErr, phase = appUpdateNow().phase;
+  if (!old || !app) return E[net.error];
+  if (phase === "store") return E.updateRequiredApp;
+  if (navigator.onLine === false) return L().updateNeedsInternet;
+  return phase === "failed" ? L().updateFailedNote : E.updateRequired;
+};
+// where the update button stands, and the download's bar in its place while Update now works: the centre x, the top y and the room of the slot (one place for both)
+function updateSlot(f) {
+  const w = Math.min(c(PHONE ? O().phoneUpdateW : O().updateW), f.X1 - f.X0), h = f.B;
+  return { x: (f.X0 + f.X1) / 2 - w / 2, y: f.Y1 - h * 2 - c(PHONE ? O().phoneUpdateGap : O().updateGap), w, h };
+}
+// the bar, its percent in the rect's text (the probe)
+function drawProgress(slot) {
+  const bh = c(PHONE ? O().phoneBarH : O().barH), y = slot.y + (slot.h - bh) / 2, { percent } = appUpdateNow();
+  rr(slot.x, y, slot.w, bh, bh / 2); fillStroke(O().pill, c(2), M().ink);
+  if (percent > 0) { rr(slot.x, y, Math.max(bh, slot.w * Math.min(1, percent / 100)), bh, bh / 2); fillStroke(M().ok, c(2), M().ink); }
+  rect("online:progress", slot.x, y, slot.w, bh, String(Math.round(percent)));
+}
 function drawError() {
-  // updateRequired: on the web the Update now button; in an app the words "Update the game in Google Play" and no button (SPEC-061 replaces them with its own Update now)
-  const app = nativeApp(), old = net.error === "updateRequired";
-  const text = (old && app ? L().onlineErr.updateRequiredApp : L().onlineErr[net.error]) || L().onlineErr.other, update = old && !app && webPage();
-  const f = frame(), th = title(f, L().online);
+  // updateRequired: the Update now button, on the web and in the app (the same words); while the app downloads, the progress bar in its place
+  const app = nativeApp(), old = net.error === "updateRequired", working = old && app && appUpdateNow().phase === "working";
+  const text = updateText(old, app) || L().onlineErr.other, update = old && (app || webPage());
+  const f = frame(), th = title(f, L().online), slot = updateSlot(f);
   const mh = message(f, f.Y0 + th + c(PHONE ? 8 : 40), text, "online:error");
   backButton(f, L().backToMenu, !update);
-  if (update) {
-    const h = f.B, text = "🔄 " + L().updateNow, w = Math.min(btnWide(c(PHONE ? 260 : 280), text, "main", h), f.X1 - f.X0);   // (as wide as its words need: SPEC-074)
-    mk("online:update", (f.X0 + f.X1) / 2 - w / 2, f.Y1 - h * 2 - c(PHONE ? 8 : 16), w, h, text, M().play, updateNow, { role: "main", main: true });
+  if (working) drawProgress(slot);
+  else if (update) {
+    const label = "🔄 " + L().updateNow, w = Math.min(btnWide(slot.w, label, "main", slot.h), f.X1 - f.X0);   // (as wide as its words need: SPEC-074)
+    const here = () => mode === "online" && net.error === "updateRequired";   // the kid is still on this screen: the app may switch bundles under it (it has gone elsewhere: the bundle waits for a safe moment)
+    mk("online:update", slot.x + slot.w / 2 - w / 2, slot.y, w, slot.h, label, M().play, app ? () => startAppUpdate(here) : updateNow, { role: "main", main: true });
   }
   return mh;
 }

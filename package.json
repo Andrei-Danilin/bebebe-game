@@ -49,6 +49,7 @@
     "@capacitor/core": "8.6.3",
     "@capacitor/preferences": "8.0.1",
     "@capacitor/splash-screen": "8.0.2",
+    "@capgo/capacitor-updater": "8.54.2",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
     "eslint": "10.14.0",

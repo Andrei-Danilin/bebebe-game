@@ -291,6 +291,16 @@ export function queueSave() {
   try { pending.set(SAVE_KEYS.save, JSON.stringify(out)); } catch (e) { ports.logError(e); storageFailed(); return; }   // SPEC-066 AC 6: a value that cannot be written (a cycle): logged, the one-time note, the game plays from memory
   if (!flushQueued) { flushQueued = true; queueMicrotask(() => { flushQueued = false; flushSaves(); }); }
 }
+// SPEC-061: the highest `issued` (signing time) of a game-update manifest the app has accepted (app-update.js: an older one is a replay). ONE key in the store, with no bebebe-* name ON PURPOSE (like native-save-moved):
+// "Erase all data" removes the bebebe-* keys only, so an erase can never reopen a replay of an old signed manifest. Not the player's data, not in the save and not in its copies.
+const UPDATE_ISSUED = "native-update-issued";
+export const acceptedIssued = async () => { try { return Number(await backend.get(UPDATE_ISSUED)) || 0; } catch { return 0; } };
+export const setAcceptedIssued = n => backend.set(UPDATE_ISSUED, String(n));
+// every pending key written now, and a promise that the backend has answered the last write (app-update.js waits for it, a bounded time, before it switches bundle or installs an update: the page is about to go away)
+export function savesSettled() {
+  flushSaves();
+  return lastWrite;
+}
 // writes every pending key now (the localStorage backend is synchronous: done when this returns) — also on hide and pagehide
 export function flushSaves() {
   if (erased) { pending.clear(); return; }

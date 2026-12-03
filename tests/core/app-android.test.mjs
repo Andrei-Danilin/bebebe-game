@@ -47,9 +47,14 @@ test("AC 8: OpenGL ES 3.0 is required (the Play Store hides the app from older p
   assert.match(read("android/variables.gradle"), /minSdkVersion = 24\b/);
 });
 
-test("AC 11: the app's own manifest asks for INTERNET only", () => {
+test("AC 11: the app's own manifest asks for INTERNET only, and takes the update plugin's boot and foreground-service permissions out of the merged manifest", () => {
   assert.deepEqual(permissionsOf(manifest), ["android.permission.INTERNET"]);
   assert.ok(ALLOWED.includes("com.android.vending.BILLING"), "SPEC-055's purchase permission is allowed, though not added here");
+  // SPEC-061 (Andrei, 2026-12-03): WorkManager (the update plugin's downloads) brings WAKE_LOCK and ACCESS_NETWORK_STATE, which are allowed, and RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE, which are removed
+  assert.match(manifest, /<manifest [^>]*xmlns:tools="http:\/\/schemas\.android\.com\/tools"/);
+  for (const p of ["RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE"]) assert.ok(manifest.includes(`<uses-permission android:name="android.permission.${p}" tools:node="remove" />`), `${p} is removed from the merged manifest`);
+  assert.deepEqual(ALLOWED.filter(p => /NETWORK_STATE|WAKE_LOCK/.test(p)), ["android.permission.ACCESS_NETWORK_STATE", "android.permission.WAKE_LOCK"]);
+  assert.ok(!ALLOWED.some(p => /BOOT_COMPLETED|FOREGROUND_SERVICE/.test(p)), "the two removed ones are not allowed back");
 });
 
 test("AC 11: scripts/app-permissions.js — the allow-list, what counts as a permission, and the exit code on a merged manifest", () => {
@@ -64,6 +69,14 @@ test("AC 11: scripts/app-permissions.js — the allow-list, what counts as a per
     try { return spawnSync(process.execPath, [fileURLToPath(new URL("scripts/app-permissions.js", ROOT)), file], { encoding: "utf8" }); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };
   assert.equal(run(xml('<uses-permission android:name="android.permission.INTERNET"/>')).status, 0);
+  const merged = run(xml('<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.WAKE_LOCK"/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>'));
+  assert.equal(merged.status, 0, "what the update plugin's WorkManager needs is allowed");
+  for (const p of ["RECEIVE_BOOT_COMPLETED", "FOREGROUND_SERVICE", "POST_NOTIFICATIONS", "ACCESS_WIFI_STATE", "READ_PHONE_STATE"]) {
+    const r = run(xml(`<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.${p}"/>`));
+    assert.equal(r.status, 1, p);
+    assert.match(r.stderr, new RegExp(p));
+  }
+  assert.deepEqual(permissionsOf(xml('<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"/><uses-permission tools:node="remove" android:name="android.permission.FOREGROUND_SERVICE"/>')), [], "a removal asks for nothing, in either attribute order");
   const bad = run(xml('<uses-permission android:name="android.permission.RECORD_AUDIO"/>'));
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /android\.permission\.RECORD_AUDIO/);

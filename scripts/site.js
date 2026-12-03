@@ -33,10 +33,23 @@ const CSP_PATHS = ["/", "/index.html"];
 // SPEC-079: the shell document is also served with no-transform, Cloudflare's documented way to keep its proxy from rewriting it (the edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off); the other files are not HTML and keep the edge's compression
 const cacheControl = p => (CSP_PATHS.includes(p) ? "no-cache, no-transform" : "no-cache");
 const ALL = "/*";
+// SPEC-061: the Android app's game bundle, published under /app/ by the release train (scripts/app-bundle.js): the manifest is revalidated every time, a zip is named by its commit sha and never changes,
+// and the app's WebView page (its origin is capacitor.config.json's server: https://localhost) may read them — that origin only, no other site can fetch a bundle from a page
+const appOrigin = () => { const s = JSON.parse(fs.readFileSync(path.join(ROOT, "capacitor.config.json"), "utf8")).server; return `${s.androidScheme}://${s.hostname}`; };
+// (the names are scripts/app-bundle.js's, required when the headers are written: that file needs this one for the list of the app's files)
+const appBlocks = () => {
+  const { MANIFEST_NAME, ZIP_PREFIX } = require("./app-bundle");
+  return [
+    `/app/*\n  Access-Control-Allow-Origin: ${appOrigin()}\n`,
+    `/app/${MANIFEST_NAME}\n  Cache-Control: no-cache\n`,
+    `/app/${ZIP_PREFIX}*\n  Cache-Control: public, max-age=31536000, immutable\n`
+  ];
+};
 const headersFile = (meta = "") => {
   const csp = meta ? require("./csp").headerPolicy(meta) : "";
   const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: ${cacheControl(p)}\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
   if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+  blocks.push(...appBlocks());
   return blocks.join("\n");
 };
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
@@ -71,6 +84,8 @@ function buildSite({ out = path.join(ROOT, "_site"), stamp = null, farewell = nu
   return entries;
 }
 
+module.exports = { SITE, SITE_LATER, STAMP, HEADERS, NO_CACHE, CSP_PATHS, headersFile, buildSite, appOrigin };   // (before the command below: headersFile requires scripts/app-bundle.js, which requires this file back)
+
 if (require.main === module) {
   const opt = name => {
     const i = process.argv.indexOf(name);
@@ -87,4 +102,3 @@ if (require.main === module) {
   })().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { SITE, SITE_LATER, STAMP, HEADERS, NO_CACHE, CSP_PATHS, headersFile, buildSite };
