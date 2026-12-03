@@ -2,12 +2,9 @@
  "shards": 10,
  "entries": [
   [
-   ["csp.spec.js"],
-   ["economy.spec.js"],
-   ["finds.spec.js"],
-   ["input-safety.spec.js"],
+   ["lifecycle.spec.js"],
    ["music.spec.js"],
-   ["native.spec.js"],
+   ["native-phone.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -59,12 +56,16 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateNow: the four texts"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"]
+   ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
+   ["sw-hardening.spec.js"],
+   ["tip.spec.js"]
   ],
   [
-   ["entitlement.spec.js"],
+   ["env.spec.js"],
+   ["finds-slots.spec.js"],
    ["gameplay.spec.js"],
-   ["input-surfaces.spec.js"],
+   ["input-safety.spec.js"],
+   ["native.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -123,7 +124,6 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
-   ["saves.spec.js"],
    ["smoke.spec.js"]
   ],
   [
@@ -134,16 +134,15 @@
    ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
+   ["invariants.spec.js"],
    ["look3d.spec.js"],
    ["noflash.spec.js"],
-   ["sw-hardening.spec.js"],
-   ["worlditems.spec.js"]
+   ["online-compat.spec.js"],
+   ["site.spec.js"]
   ],
   [
-   ["invariants.spec.js"],
+   ["btnlayout.spec.js"],
    ["levels.spec.js"],
-   ["native-phone.spec.js"],
-   ["online-compat.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -199,11 +198,12 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["quality.spec.js"]
+   ["quality.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
-   ["errors.spec.js"],
-   ["fixedstep.spec.js"],
+   ["finds.spec.js"],
+   ["names.spec.js"],
    ["phone.spec.js","desktop","?phone=0 keeps desktop mode"],
    ["phone.spec.js","desktop","an early first frame timestamp does not shake the camera"],
    ["phone.spec.js","desktop","desktop camera and layout are unchanged"],
@@ -247,22 +247,10 @@
    ["pwa.spec.js"],
    ["secrets.spec.js"],
    ["switches.spec.js"],
-   ["tooling.spec.js"]
-  ],
-  [
-   ["env.spec.js"],
-   ["grownups.spec.js"],
-   ["lifecycle.spec.js"],
-   ["names.spec.js"],
-   ["tip.spec.js"],
-   ["tutorial.spec.js"],
    ["worlds.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["balance.spec.js"],
-   ["finds-slots.spec.js"],
-   ["i18n.spec.js"],
+   ["assets.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.25)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1.5)"],
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (desktop, pixel ratio 1)"],
@@ -275,19 +263,30 @@
    ["layout-audit.spec.js","SPEC-064 AC 1: the kid's hero is centred in the picture area of his slot, never over the name band (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["music-resilience.spec.js"],
-   ["storyfit.spec.js"]
+   ["offline.spec.js"],
+   ["saves.spec.js"],
+   ["tricks.spec.js"],
+   ["tutorial.spec.js"]
   ],
   [
    ["accessories.spec.js"],
    ["album.spec.js"],
+   ["economy.spec.js"],
+   ["grownups.spec.js"],
+   ["i18n.spec.js"],
+   ["modules.spec.js"]
+  ],
+  [
    ["art.spec.js"],
+   ["audio-offline.spec.js"],
+   ["balance.spec.js"],
+   ["csp.spec.js"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (desktop)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 2)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: every screen's buttons fit their text, stay inside their cards and never overlap (phone)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone, pixel ratio 3)"],
    ["layout-audit.spec.js","SPEC-064 AC 7: the online screens' buttons fit their text, stay inside their cards and never overlap (phone)"],
-   ["modules.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
@@ -302,27 +301,28 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
+   ["storyfit.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["audio.spec.js"],
+   ["bosses.spec.js"],
+   ["errors.spec.js"],
+   ["fixedstep.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
    ["menus.spec.js"],
    ["move.spec.js"],
-   ["offline.spec.js"],
-   ["tricks.spec.js"]
+   ["tooling.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
-   ["btnlayout.spec.js"],
+   ["entitlement.spec.js"],
+   ["input-surfaces.spec.js"],
    ["perf.spec.js"],
    ["rain.spec.js"],
    ["settings.spec.js"],
-   ["site.spec.js"],
    ["story.spec.js"],
    ["wardrobe.spec.js"]
   ]
