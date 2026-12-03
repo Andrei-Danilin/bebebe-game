@@ -134,6 +134,8 @@ export function loadProgress(pv) {
 }
 // мир пройден: выиграны все его уровни (20-й, босс, открывается последним — значит, «20-й выигран»); p — прогресс (SPEC-039: всегда явный — модуль без состояния; текущий — progress из economy.js)
 // (сохранение может быть неполным — нет мира или полей: значит, не выиграно и прогресса нет)
+// SPEC-077: how many of the secrets the progress p has (SPEC-078 grants its rewards from this count)
+export const secretsCount = p => CFG.SECRETS.list.filter(q => p?.secrets?.[q.id]).length;
 export const worldComplete = (w, p) => { const won = p?.worlds?.[w]?.won ?? {}; for (let n = 1; n <= levelsPerWorld(); n++) if (won[n] !== true) return false; return true; };
 // SPEC-016: бонусные миры открываются, когда пройдены все главные миры
 // SPEC-045: progress only — it knows nothing of the purchase (a free device that finishes the main worlds still gets reward.bonusUnlocked; the bonus worlds then show the gift).

@@ -62,7 +62,7 @@ export function newGame(opts = {}) {
     shots: [], shotSeq: 0,                                   // SPEC-043: the launched world items (football, plane, snowball): { id, kind, x, y, dx, dy, left, bounces, t, by, seen }
     // SPEC-008: журнал событий игры { t (сек игры), type, …данные } — для тестов, отчёта баланса и счёта монеток (SPEC-009).
     // Только простые данные; не длиннее CFG.EVENT_LOG_MAX (старые выпадают); очищается в начале уровня (startGame).
-    events: [], eventsHead: 0, eventSeq: 0,                  // SPEC-040 AC 10: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full; SPEC-077: eventSeq — events logged in all
+    events: [], eventsHead: 0, eventSeq: 0,                  // SPEC-040 AC 10: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full; SPEC-077: eventSeq — events this game object pushed in all (KEEP does not carry it)
     bonusStars: [], starCd: 10, starSeq: 0,                  // бонусные звёздочки (отдельно от предметов)
     kisses: [], kissSeq: 0,                                  // летящие воздушные поцелуи
     kitHintDone: false,                                      // подсказка «Нажми 🩹» (SPEC-007): раз за уровень (её время — у клиента)

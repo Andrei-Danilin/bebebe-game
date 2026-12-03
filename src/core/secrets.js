@@ -3,13 +3,19 @@
 // never draw the game's rng(); nothing here is read by any rule. None in a practice game or an online room (initSecrets), none once the level is won. Core module.
 import { CELL, CFG } from "./config.js";
 import { eventsSince, logEcon } from "./events.js";
-import { dist, normAng } from "./util.js";
+import { clamp, dist, normAng } from "./util.js";
 import { puddleAt } from "./tricks/puddles.js";
+import { waveAt } from "./tricks/waves.js";
 import { canAct, inDanger } from "./world.js";
 import { G } from "./active.js";
 
 const kidState = (S, l) => (S.kids[l.slot] ??= { dangerT: 0, spin: null, puddles: {}, truckT: 0, still: true, streak: 0, waveSeen: 0, waves: 0 });
-const once = (S, key) => !S.done[key] && (S.done[key] = true);
+// true the first time for `key` in this level
+function once(S, key) {
+  if (S.done[key]) return false;
+  S.done[key] = true;
+  return true;
+}
 const fire = (id, slot, extra) => logEcon("secret", { id, slot, ...extra });
 const trickIs = name => G.trick?.name === name;
 const playersOf = () => G.littles.filter(l => l.kind === "player");
@@ -38,11 +44,12 @@ export function updateSecrets(dt) {
 
 // ---------- what the events say ----------
 // a hug: a second kid's within groupGap s of Dad being huggable again. The spec says "within 1.5 s of the hug", but the rules keep him unhuggable HUG_STUN + 0.3 s after each (2.8 s), so two hugs 1.5 s apart cannot happen:
-// groupGap is read as the slack after that (decision of the run, SPEC-077; G.big.hugCd, read right after the hug, says when he is huggable again)
+// groupGap is read as the slack after that (decision of the run, SPEC-077; G.big.hugCd, read right after the hug, says when he is huggable again).
+// At least one of the two kids is a player ("as one of the two kids", AC 13: two bots alone would fire it in half of the levels with a parked player)
 function onHug(S, e) {
   const last = S.lastHug;
-  if (last && last.who !== e.who && e.t <= last.readyAt + CFG.SECRETS.grouphug.groupGap) fire("grouphug", G.littles[e.who].slot);
-  S.lastHug = { who: e.who, readyAt: e.t + G.big.hugCd };
+  if (last && last.who !== e.who && (last.kind === "player" || e.kind === "player") && e.t <= last.readyAt + CFG.SECRETS.grouphug.groupGap) fire("grouphug", G.littles[e.who].slot);
+  S.lastHug = { who: e.who, kind: e.kind, readyAt: e.t + G.big.hugCd };
 }
 // a kiss that hit while he was red from the one before (the rules gave it no blush: e.blush false) — a player's kiss
 function onKiss(S, e) {
@@ -59,7 +66,9 @@ function onSplash(S, e) {
   const kid = G.littles[e.who];
   if (kid?.kind !== "player" || !trickIs("puddles")) return;
   const k = kidState(S, kid);
-  k.puddles[puddleAt(G.trick, kid, kid.r / 2)] = true;
+  const i = puddleAt(G.trick, kid, kid.r / 2);
+  if (i < 0) return;                                        // (separate() nudged the kid out of the puddle in this very step)
+  k.puddles[i] = true;
   if (Object.keys(k.puddles).length >= CFG.SECRETS.puddles.puddleCount && once(S, "puddles" + kid.slot)) fire("puddles", kid.slot);
 }
 const ON_EVENT = Object.freeze({ hug: onHug, kiss: onKiss, slip: onSlip, worldItem: onWorldItem, splash: onSplash });
@@ -94,7 +103,7 @@ function watchCloseCall(S, l) {
   if (before > CFG.DANGER_TIME - CFG.SECRETS.closecall.lastSecond && l.state === "ok" && canAct(l) && !inDanger(l)) fire("closecall", l.slot);
 }
 // the distance from the point to the rect (0: inside it)
-const distToRect = (p, r) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h));
+const distToRect = (p, r) => dist(p, { x: clamp(p.x, r.x, r.x + r.w), y: clamp(p.y, r.y, r.y + r.h) });
 // a football a player kicked comes to the goal (the field's ponds are its goals): once per kick
 function watchGoal(S) {
   if (G.world !== "field") return;
@@ -131,7 +140,6 @@ function watchBell(S) {
   S.ph = ph;
   for (const l of playersOf()) bellRing(S, l, ph, was);
 }
-const inBand = (T, p) => T.pieces.some(q => p.x >= q.x * CELL && p.x < (q.x + q.w) * CELL && p.y >= q.y * CELL && p.y < (q.y + q.h) * CELL);
 // the beach: a player in the band when a wave covers it — each wave once
 function watchWaves(S) {
   if (!trickIs("waves")) return;
@@ -141,7 +149,7 @@ function watchWaves(S) {
   if (!T.st.up) return;
   for (const l of playersOf()) {
     const k = kidState(S, l);
-    if (k.waveSeen === S.waveN || !inBand(T, l)) continue;
+    if (k.waveSeen === S.waveN || !waveAt(T, l)) continue;
     k.waveSeen = S.waveN;
     if (++k.waves >= CFG.SECRETS.surf.waves && once(S, "surf" + l.slot)) fire("surf", l.slot);
   }

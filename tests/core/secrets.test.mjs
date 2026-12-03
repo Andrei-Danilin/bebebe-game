@@ -2,7 +2,7 @@
 // a game plays exactly the same with the secrets on and off. Core tests: headless games at the fixed step, seeded.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, WORLDS, checkContacts, createGame, levelsPerWorld, logEvent, step, updateSecrets, useGame, wavePhase, withGame } from "../../src/core/index.js";
+import { CELL, CFG, WORLDS, checkContacts, createGame, eventsSince, freshProgress, levelsPerWorld, logEvent, orderedEvents, secretsCount, step, updateSecrets, useGame, wavePhase, withGame } from "../../src/core/index.js";
 
 const DT = CFG.STEP, S = CFG.SECRETS;
 const IDS = ["sleepy", "dizzy", "grouphug", "doublekiss", "banana2", "closecall", "puddles", "goal", "icecream", "statues", "surf", "snowdad"];
@@ -117,6 +117,22 @@ test("grouphug: a bot is one of the two kids", () => {
   assert.equal(found(g, "grouphug").length, 1);
 });
 
+test("grouphug: at least one of the two kids is a player — two bots alone never count", () => {
+  const bots = scene("park", 3), [b1, b2] = bots.littles.filter(l => l.kind === "bot");
+  b1.state = "ok"; b2.state = "ok";
+  hugBy(bots, b1);
+  untilHuggable(bots);
+  hugBy(bots, b2);
+  assert.equal(bots.stats.hugs, 2);
+  assert.equal(found(bots).length, 0, "two bots");
+  const mixed = scene("park", 3), bot = mixed.littles.find(l => l.kind === "bot");
+  bot.state = "ok";
+  hugBy(mixed, bot);
+  untilHuggable(mixed);
+  hugBy(mixed, mixed.littles[0]);
+  assert.equal(found(mixed, "grouphug").length, 1, "a bot, then a player");
+});
+
 test("doublekiss: a kiss that hits while Dad is red from the one before; a kiss after he is no longer red, not", () => {
   const throwAt = (g, i) => { const l = g.littles[i]; place(l, 400, 320, 0); l.kissCd = 0; g.inputs[l.slot].kiss = true; run(g, 0.5); };
   const g = scene("park", 3, { stock: { kisses: 9 } });
@@ -171,6 +187,16 @@ test("puddles: one player splashes through five different puddles of a level; fo
   assert.deepEqual(found(g).map(e => [e.id, e.slot]), [["puddles", "p1"]]);
   through(P[1]);
   assert.equal(found(g).length, 1, "once per player and level");
+});
+
+test("puddles: a splash with the kid out of every puddle (nudged out in the same step) is no puddle of the five", () => {
+  const g = levelWith("park", q => q.trick.pieces.length >= S.puddles.puddleCount), l = g.littles[0];
+  withGame(g, () => {
+    for (const p of g.trick.pieces.slice(0, 4)) { place(l, p.cx * CELL, p.cy * CELL); logEvent("splash", { who: 0, kind: "player" }); updateSecrets(DT); }
+    place(l, 300, 560);
+    logEvent("splash", { who: 0, kind: "player" }); updateSecrets(DT);
+  });
+  assert.equal(found(g).length, 0, "four puddles and a nudge");
 });
 
 test("goal: a football a player kicked comes to the goal (a pond of the Field) — once per kick; a bot's kick, a ball far from the goal, not", () => {
@@ -264,15 +290,15 @@ const stateOf = g => JSON.stringify({
   big: ["x", "y", "dir", "state", "stun", "slip", "blush", "timer", "noPush", "pushCd", "hugCd", "noise", "hearCd", "patrolT"].map(k => g.big[k]),
   kids: g.littles.map(l => ["x", "y", "dir", "state", "speedFrac", "downTimer", "dizzy", "invuln", "dangerT", "hugCd", "kissCd", "hugAnim", "rescue", "moving"].map(k => l[k]))
 });
-// the same ~10 s twice, with the secrets on and off: the game state at every half second must be the same
-function playTwice(world, n, script) {
+// the same ~10 s (`steps`) twice, with the secrets on and off: the game state at every half second must be the same
+function playTwice(world, n, script, steps = 600) {
   const states = on => {
     CFG.SECRETS_ON = on;
     try {
       const g = createGame({ world, n, seed: 9, players: 2, fx: false, stock: { kisses: 9 } });
       useGame(g);
       const out = [];
-      for (let i = 0; i < 600; i++) { script(g, i); step(g, DT); if (i % 30 === 0) out.push(stateOf(g)); }
+      for (let i = 0; i < steps && g.phase !== "won"; i++) { script(g, i); step(g, DT); if (i % 30 === 0) out.push(stateOf(g)); }
       return { out, found: found(g).length };
     } finally { CFG.SECRETS_ON = 1; }
   };
@@ -287,7 +313,35 @@ test("the game is the same with the secrets on and off: p1 spins (a secret fires
 
 for (const world of WORLDS) {
   test(`the game is the same with the secrets on and off: ${world}, both players on the autopilot`, () => {
-    const { on, off } = playTwice(world, 5, g => { g.autoOn = true; });
+    const { on, off } = playTwice(world, 5, g => { g.autoOn = true; }, 1800);   // 30 s: long enough for the players' hugs to make a group hug in every world
+    assert.ok(on.found >= 1 && off.found === 0, `${on.found} / ${off.found} secrets`);
     assert.deepEqual(on.out, off.out);
   });
 }
+
+test("eventsSince reads the tail of the ring in time order, wrapped or not, and an empty one when nothing is new", () => {
+  const max = CFG.EVENT_LOG_MAX;
+  CFG.EVENT_LOG_MAX = 5;
+  try {
+    const g = createGame({ world: "park", n: 1, seed: 1, fx: false });
+    withGame(g, () => {
+      g.events.length = 0; g.eventsHead = 0; g.eventSeq = 0;
+      for (let i = 1; i <= 12; i++) {
+        logEvent("t", { i });
+        for (let from = 0; from <= i; from++) {
+          const n = Math.min(i - from, 5), want = n > 0 ? orderedEvents().slice(-n) : [];
+          assert.deepEqual(eventsSince(from).map(e => e.i), want.map(e => e.i), `after ${i} events, from ${from}`);
+        }
+      }
+      assert.deepEqual(eventsSince(12), []);
+    });
+  } finally { CFG.EVENT_LOG_MAX = max; }
+});
+
+test("secretsCount is the secrets a progress has — the ones of the list only", () => {
+  const p = freshProgress();
+  assert.equal(secretsCount(p), 0);
+  Object.assign(p.secrets, { sleepy: "2026-12-01T10:00:00.000Z", goal: "2026-12-01T10:00:00.000Z", nope: "2026-12-01T10:00:00.000Z" });
+  assert.equal(secretsCount(p), 2);
+  assert.equal(secretsCount(null), 0);
+});

@@ -42,6 +42,9 @@ function runsOf(occ, edge, depth) {
 }
 const total = runs => runs.reduce((s, r) => s + r[1], 0);
 
+/** SPEC-077: the strip of the wave trick T that e stands in, or undefined */
+export const waveAt = (T, e) => T.pieces.find(q => e.x >= q.x * CELL && e.x < (q.x + q.w) * CELL && e.y >= q.y * CELL && e.y < (q.y + q.h) * CELL);
+
 export const waves = Object.freeze({
   name: "waves", ...NO_HOOKS, blocksDad: true,
   // the bottom edge when it has at least minTotal cells of strips, else the edge with the most; a seeded phase for the level's cycle
@@ -63,7 +66,7 @@ export const waves = Object.freeze({
   bigStep(T, dt) {
     const b = G.big, C = CFG.TRICKS.waves;
     if (!T.st.up || !trickDadSolid(b.x, b.y)) return false;
-    const p = T.pieces.find(q => b.x >= q.x * CELL && b.x < (q.x + q.w) * CELL && b.y >= q.y * CELL && b.y < (q.y + q.h) * CELL);
+    const p = waveAt(T, b);
     if (!p) return false;
     const pad = C.exitPad * CELL, d = C.depth * CELL;
     const tx = p.edge === "left" ? d + pad : p.edge === "right" ? (COLS - C.depth) * CELL - pad : b.x;
