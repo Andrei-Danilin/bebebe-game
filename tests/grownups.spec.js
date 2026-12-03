@@ -20,7 +20,7 @@ const openPage = async page => {
   await page.waitForFunction(() => window.__bb.mode === "grownups" && window.__bb.buttonRects.some(b => b.id === "grownups:back"));
 };
 // the buttons of the screen (canvas) by the names the page had; the others are the DOM cards' (data-act)
-const SCREEN_BUTTONS = { copyCode: "grownups:copy", pasteCode: "grownups:paste", restoreCopy: "grownups:restore", resetProgress: "grownups:reset", undoReset: "grownups:undo", eraseAll: "grownups:erase", errorLog: "grownups:log" };
+const SCREEN_BUTTONS = { copyCode: "grownups:copy", pasteCode: "grownups:paste", restoreCopy: "grownups:restore", resetProgress: "grownups:reset", undoReset: "grownups:undo", eraseAll: "grownups:erase", errorLog: "grownups:log", privacy: "grownups:privacy" };
 const tapScreen = async (page, id) => { await page.waitForFunction(i => window.__bb.buttonRects.some(b => b.id === i), id); expect(await page.evaluate(i => window.__bb.tapButton(i), id), id).toBe(true); };
 const pageAct = (page, act) => (SCREEN_BUTTONS[act] ? tapScreen(page, SCREEN_BUTTONS[act]) : page.click(`#grownups [data-act="${act}"]`));
 const screenIds = page => page.evaluate(() => window.__bb.buttonRects.map(b => b.id).filter(id => id.startsWith("grownups:")));
@@ -92,9 +92,9 @@ test("the one entrance to the grown-ups screen is Settings → For grown-ups: it
 test("the grown-ups screen: three boxes with their buttons, the small line of version, Error log and Network panel; Back goes to Settings", async ({ page }) => {
   const errors = await openGame(page);
   await openPage(page);
-  expect(await screenIds(page)).toEqual(["grownups:back", "grownups:copy", "grownups:paste", "grownups:restore", "grownups:reset", "grownups:erase", "grownups:log", "grownups:net"]);
+  expect(await screenIds(page)).toEqual(["grownups:back", "grownups:copy", "grownups:paste", "grownups:restore", "grownups:reset", "grownups:privacy", "grownups:erase", "grownups:log", "grownups:net"]);
   const texts = await page.evaluate(() => Object.fromEntries(window.__bb.buttonRects.filter(b => b.id.startsWith("grownups:")).map(b => [b.id, b.text])));
-  expect(texts).toMatchObject({ "grownups:copy": "Copy code", "grownups:paste": "Paste code", "grownups:restore": "Restore copy", "grownups:reset": "Reset all", "grownups:erase": "Erase all", "grownups:log": "Error log", "grownups:net": "Network panel: off" });
+  expect(texts).toMatchObject({ "grownups:copy": "Copy code", "grownups:paste": "Paste code", "grownups:restore": "Restore copy", "grownups:reset": "Reset all", "grownups:erase": "Erase all", "grownups:log": "Error log", "grownups:privacy": "Privacy", "grownups:net": "Network panel: off" });
   expect(await page.evaluate(() => window.__bb.hudRects.filter(r => /^grownups:(device|copies|erase)Title$/.test(r.id)).map(r => r.text)), "the boxes' titles").toEqual(["To another device", "Progress copies", "This device"]);
   expect(await page.evaluate(() => window.__bb.hudRects.filter(r => /Line$/.test(r.id) && r.id.startsWith("grownups:")).length), "a line in each box (a computer)").toBe(3);
   // no old page: no DOM card, no quality sub-view or flat row, and its words are retired
@@ -134,11 +134,53 @@ test.describe("the grown-ups screen's texts fit", () => {
   }
 });
 
+// SPEC-086 AC 4: the Privacy button of the "This device" box opens a DOM card with the policy of src/i18n.js in the game's language: scrollable, the page's address as plain text (no link out of the app), a way out
+test("the Privacy card shows the text in four languages and scrolls at 640×360", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { privacyDoc } = await import(require("url").pathToFileURL(path.join(__dirname, "..", "src", "i18n.js")).href);
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
+  try {
+    const errors = await openGame(page, { query: "?phone=1" });
+    for (const l of ["en", "es", "pt", "ru"]) {
+      await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.mode = "grownups"; }, l);
+      await frames(page);
+      await tapScreen(page, "grownups:privacy");
+      const doc = privacyDoc(l), got = await page.evaluate(() => {
+        const card = document.getElementById("grownups"), text = card.querySelector(".legal-text"), r = e => e.getBoundingClientRect(), box = r(card.firstChild), ok = r(card.querySelector("[data-act=back]"));
+        const before = text.scrollTop; text.scrollTop = text.scrollHeight;
+        const last = text.lastElementChild;
+        return { blocks: [...text.children].map(c => [c.className, c.textContent]), web: card.querySelector("[data-note=privacyWeb]")?.textContent, links: card.querySelectorAll("a").length,
+          scrolls: text.scrollHeight > text.clientHeight, moved: text.scrollTop > before, lastShown: r(last).bottom <= r(text).bottom + 1, inside: box.top >= 0 && box.bottom <= innerHeight && ok.bottom <= innerHeight && ok.top >= box.top };
+      });
+      expect(got.blocks, `${l}: every heading and paragraph of the I18N text, in order`).toEqual(doc.sections.flatMap(s => [["h", s.h], ...s.p.map(p => ["p", p])]));
+      expect(got.web, `${l}: the page's address as plain text`).toBe(await page.evaluate(([k, w]) => window.__bb.I18N[k].privacyWeb(w), [l, doc.web]));
+      expect([got.links, got.scrolls, got.moved, got.lastShown, got.inside], `${l}: no link, it scrolls, the end is reachable, the card and its button stay on screen`).toEqual([0, true, true, true, true]);
+      await page.keyboard.press("Escape");   // the card's way out (cardCancel)
+      expect(await onScreen(page), `${l}: back on the screen`).toEqual(["grownups", false]);
+    }
+    expect(errors).toEqual([]);
+  } finally { await ctx.close(); }
+});
+
+test("Privacy is behind the gate: Settings has no such button, the gate comes first, and the card opens only on the grown-ups screen", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.evaluate(() => { window.__bb.openSettings(); });
+  await frames(page);
+  expect(await page.evaluate(() => window.__bb.buttonRects.some(b => /privacy/i.test(b.id))), "no Privacy button outside the grown-ups screen").toBe(false);
+  await page.evaluate(() => { window.__bb.grownUps.open(); });
+  expect(await page.evaluate(() => [!!window.__bb.grownUps.gate, window.__bb.mode, !!document.getElementById("grownups"), window.__bb.buttonRects.some(b => b.id === "grownups:privacy")]), "the gate, not the screen").toEqual([true, "settings", false, false]);
+  await answerGate(page);
+  await page.waitForFunction(() => window.__bb.mode === "grownups");
+  await tapScreen(page, "grownups:privacy");
+  expect(await page.evaluate(() => [window.__bb.mode, !!document.querySelector("#grownups .legal-text")])).toEqual(["grownups", true]);
+  expect(errors).toEqual([]);
+});
+
 test("every adult action calls the gate", { tag: "@fast" }, () => {
   const src = fs.readFileSync(SRC, "utf8"), screen = fs.readFileSync(SCREEN_SRC, "utf8");
   // every button of the screen but Back, the network switch and Erase runs its action through adult(…) = parentGate (which passes at once on the screen: it was gated on entering)
   const adults = [...screen.matchAll(/id: ID \+ "(\w+)",[^}]*?act: adult\(/g)].map(m => m[1]), footer = [...screen.matchAll(/\{ id: "(\w+)", text: [^}]*?act: (adult|hide)\(/g)].map(m => `${m[1]}:${m[2]}`);
-  expect(adults.sort(), "the screen's adult actions").toEqual(["copy", "paste", "reset", "restore", "undo"].sort());
+  expect(adults.sort(), "the screen's adult actions (SPEC-086: Privacy too)").toEqual(["copy", "paste", "privacy", "reset", "restore", "undo"].sort());
   expect(footer, "the small line: the log is an adult action, the network panel switch is not (SPEC-062: it only shows numbers)").toEqual(["log:adult", "net:hide"]);
   expect(screen).toMatch(/const adult = fn => hide\(\(\) => parentGate\(fn\)\);/);
   // review fix: erasing everything asks the gate again even on the screen (askGate, not the screen's pass)

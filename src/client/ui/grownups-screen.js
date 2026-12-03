@@ -1,6 +1,6 @@
 // SPEC-075 AC 7–10 (the approved mock-up, board 3): the grown-ups screen, mode "grownups" — reached from Settings → "For grown-ups" through the gate (ui/grownups.js openGrownUps; once asked, the actions inside pass at once),
 // Back (Escape, pad B, the system Back) → Settings. The shared title row, box and heading (ui/panel.js) in three boxes side by side, each a short title, one line saying what it does (a computer) and the buttons at
-// the bottom: "To another device" (blue: Copy code, Paste code), "Progress copies" (green and grey: Restore a copy, Reset progress, and Undo reset while the copy it made exists) and "This device" (pink: Erase everything,
+// the bottom: "To another device" (blue: Copy code, Paste code), "Progress copies" (green and grey: Restore a copy, Reset progress, and Undo reset while the copy it made exists) and "This device" (grey: Privacy, SPEC-086; pink: Erase everything,
 // which asks the gate again); under them one small line — the version, Error log, Network panel on / off. What needs a selectable text area or a question is a DOM card over this screen (ui/grownups.js: the code, the list of
 // copies, the log, the reset and erase questions). Keyboard and gamepad: the ring of ui/ring.js. Client module.
 import { L } from "../../i18n.js";
@@ -12,7 +12,7 @@ import { saveInfo } from "../save.js";
 import { PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { fitButton, layoutRow } from "./btnlayout.js";
-import { askErase, askReset, copyCode, parentGate, pasteCode, restoreAndClose, showCopies, showLog } from "./grownups.js";
+import { askErase, askReset, copyCode, parentGate, pasteCode, restoreAndClose, showCopies, showLog, showPrivacy } from "./grownups.js";
 import { btnGap } from "./layout.js";
 import { menuFrame } from "./menu.js";
 import { box, drawTitle, headH, heading, lineH, M, minHint, num, pick } from "./panel.js";
@@ -51,6 +51,7 @@ export function drawGrownups() {
     { id: ID + "restore", text: L().grownRestore, color: M0.ok, act: adult(showCopies) }, { id: ID + "reset", text: L().grownReset, color: M0.icon, act: adult(askReset) },
     ...(undo ? [{ id: ID + "undo", text: L().grownUndo, color: M0.shop, act: adult(() => restoreAndClose("reset")) }] : [])] });
   drawBox(at(2), f, { key: "erase", title: L().grownThis, line: L().grownThisLine, ink: G.erase.ink, bg: G.erase.bg, buttons: [
+    { id: ID + "privacy", text: L().privacyBtn, color: M0.icon, act: adult(showPrivacy) },   // SPEC-086: what this device keeps (the small line has no room for a third link on a phone)
     { id: ID + "erase", text: L().grownErase, color: M0.storyBtn, act: hide(askErase) }] });
   // "This device isn't keeping progress" (the save cannot be written): the note of the old page, above the small line
   if (noteH) lineAt(ID + "noSave", fitLine(L().noSave, num("line"), minHint(), W), f.X0 + W / 2, f.Y1 - f.B - noteH / 2, M0.lockNote, { plain: true });
