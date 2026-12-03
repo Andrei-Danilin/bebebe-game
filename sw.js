@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "56e384e5b6";
+const SRC_HASH = "8c29cb024a";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -41,7 +41,7 @@ const PRECACHE_SRC = [
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=4ade30163c",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=882beb7023",
-  "./src/client/errors.js?v=01febbf41e", "./src/client/finds.js?v=f25fabf344", "./src/client/flow.js?v=cb13c6a232",
+  "./src/client/errors.js?v=01febbf41e", "./src/client/finds.js?v=869de8d23b", "./src/client/flow.js?v=cb13c6a232",
   "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=87e78d471a", "./src/client/inset.js?v=78b114314a",
   "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=9cbebc2c1a", "./src/client/main.js?v=2bb39b2add",
   "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=1f99de454d",
@@ -53,7 +53,7 @@ const PRECACHE_SRC = [
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=a11e12b8d7",
   "./src/client/quality.js?v=1667741023", "./src/client/reset.js?v=c5dcf2bc09", "./src/client/resume.js?v=818e28c40a",
   "./src/client/rewards.js?v=56b337a951", "./src/client/save.js?v=2c33d13a10",
-  "./src/client/screen-art.js?v=a27fcecb22", "./src/client/screen.js?v=27704630cf",
+  "./src/client/screen-art.js?v=4710c74124", "./src/client/screen.js?v=27704630cf",
   "./src/client/secrets.js?v=d6f805ace9", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=d967924c16", "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",

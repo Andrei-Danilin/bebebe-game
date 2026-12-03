@@ -50,10 +50,14 @@ function newestEntry() {
 export function albumDot() {
   return newestEntry().at > seenAt("albumAt");
 }
-/** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last — on the Book when the newest thing the album has not shown is a secret — nothing shown big, the new finds seen (saved) */
+/** the page the album opens on: the world played last — the Book when the newest thing the album has not shown is a secret */
+export function albumStartPage() {
+  const pages = albumPages(), book = albumDot() && newestEntry().secret;
+  return book ? pages.length - 1 : Math.max(0, pages.findIndex(p => p.world === progress.lastWorld));
+}
+/** the album tab opens (flow.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
-  const pages = albumPages(), book = albumDot() && newestEntry().secret, last = pages.findIndex(p => p.world === progress.lastWorld);
-  Object.assign(ui.album, { page: book ? pages.length - 1 : Math.max(0, last), big: null, focus: null, ring: false });
+  Object.assign(ui.album, { page: albumStartPage(), big: null, focus: null, ring: false });
   if (albumDot()) markSeen("albumAt");
 }
 // the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
@@ -62,7 +66,8 @@ function pageArt(i) {
   if (!p) return [];
   return p.kind === "secrets" ? [...bookArt(), ...CFG.SECRET_REWARDS.flatMap(n => rewardArt(rewardItems("secrets:" + n)))] : [...worldStickerArt(p.world), ...rewardArt(rewardItems("page:" + p.world))];   // (SPEC-078: and the sprites of its rewards)
 }
-export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...albumPages().map(p => p.dot).filter(Boolean), ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
+// (`page`: the one shown — or the one the tab would open on: the other tabs of the Character screen ask for it ahead, so opening the Album never waits for a picture and swallows a tap)
+export const albumArt = (page = ui.album.page) => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...albumPages().map(p => p.dot).filter(Boolean), ...pageArt(page)], next: [...pageArt(page - 1), ...pageArt(page + 1)] });
 /** the stickers this device has (the ids): the core places no find of these again */
 export const ownedFindIds = () => Object.keys(progress.finds);
 /** the core's event "found": into the save at once (a lost level, the map or a closed tab keep it), then the banner and the flight to the corner */

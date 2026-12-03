@@ -286,3 +286,11 @@ test("the red dot of a reward earned by a find dated an hour ahead (a fast clock
   expect((await info(page)).dots, "seen: at the date of the reward, not at now").toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("the other tabs of the Character screen load the sprites of the page the Album opens on, so opening it never waits", async ({ page }) => {
+  const errors = await openGame(page);
+  await load(page, PARK.map(id => [id, ago(1)]), []);
+  await open(page, "progress");
+  await page.waitForFunction(() => !!window.__bb.art("extra_partyhat") && !!window.__bb.art("extra_starshades") && !!window.__bb.art("sticker_park_3"), null, { timeout: 20000 });
+  expect(errors).toEqual([]);
+});
