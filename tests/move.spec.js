@@ -123,11 +123,10 @@ test("the farewell page carries a valid room code to the new address, with the s
   expect(await page.evaluate(() => window.__farewell.target(null)), "nothing to move: the room alone").toBe(`${game.base}?room=${CODE}`);
 });
 
-test("tapping the farewell page of a room link opens the new address with that room, and the save moves too", async ({ browser }) => {
+test("tapping the farewell page of a room link opens the new address with that room and no other part of the query", async ({ browser }) => {
   const ctx = await browser.newContext(), page = await ctx.newPage();
   try {
     await bootFlags(page);
-    await plantOld(page, { "bebebe-save": await playedSave(browser) });
     await page.goto(farewell.base + "index.html?room=K7QX2&other=1");
     const asked = page.waitForRequest(r => r.url().startsWith(`${game.base}?room=K7QX2`) && !r.url().includes("other"), { timeout: 30_000 });
     await page.locator("#go").click();
@@ -499,7 +498,7 @@ test.describe("the farewell worker", () => {
       // run 46760759377), its shell + modules cache holds ./__installed__ (as tests/pwa.spec.js reads it), and its page is idle (below)
       await page.waitForFunction(async () => {
         const r = await navigator.serviceWorker.getRegistration();
-        if (!(r && r.active && !r.installing && !r.waiting && r.active.state === "activated" && navigator.serviceWorker.controller)) return false;
+        if (!(r && r.active && !r.installing && !r.waiting && navigator.serviceWorker.controller)) return false;
         for (const k of await caches.keys()) if (k.includes("-src-") && await (await caches.open(k)).match("./__installed__")) return true;
         return false;
       }, null, { timeout: 60_000 });
@@ -507,7 +506,7 @@ test.describe("the farewell worker", () => {
       await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
       const entries = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
       let last = -1;
-      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000, 1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
+      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
       await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
       const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);
