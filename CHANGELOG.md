@@ -11,12 +11,14 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 - Hidden stickers on levels and a sticker album (SPEC-076).
 - Twelve hidden jokes and a Book of secrets: Dad snores, kids get dizzy, a group hug, a goal and more (SPEC-077).
+- Earn funny accessories for the kids and for Dad from the album and the Book of secrets (SPEC-078).
 
 ### Changed
 
 - The game now lives at atrapar.bebebegames.com; the old address moves your progress over (SPEC-073).
 - CI checks that the code does not get more complex or more copied (SPEC-065).
 - Buttons have one text size and keep their padding to the painted edge; some long labels are shorter (SPEC-074).
+- CI: the test shards get 26 minutes (a slow package mirror could hold the first install) (SPEC-078).
 
 ### Fixed
 

@@ -7,8 +7,9 @@
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
 import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
-import { albumArt, levelFindArt, worldFindArt, worldStickerArt } from "./finds.js";
+import { albumArt, albumStartPage, levelFindArt, worldFindArt, worldStickerArt } from "./finds.js";
 import { chosen } from "./online/lobby.js";
+import { wardrobeArt } from "./rewards.js";
 import { cardLevel, chapterOpen, lastReward, scenePages, storyCh, tipDue } from "./flow.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
@@ -40,7 +41,7 @@ const SIMPLE_ART = {
   play: () => ({ sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] }),
   home: () => ({ sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] }),
   online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076 AC 7e: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another
-  shop: () => (ui.shopTab === "album" ? { sig: "shop:album", ...albumArt() } : { sig: "shop", now: [], next: [] })
+  shop: () => (ui.shopTab === "album" ? { sig: "shop:album", ...albumArt() } : { sig: "shop", now: [], next: [...wardrobeArt(), ...albumArt(albumStartPage()).now] })   // (SPEC-078: the accessories the wardrobe shows, and the album page the Album tab opens on, come a screen ahead)
 };
 // the screens that draw from one fixed list: SPEC-075 settings (the crown and the key)
 const FIXED_ART = { settings: SETTINGS_ART, grownups: GROWNUPS_ART };

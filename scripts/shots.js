@@ -70,7 +70,15 @@ function recorder(outDir, only, format) {
     await page.screenshot({ path: path.join(outDir, rel), ...(format === "jpg" ? { type: "jpeg", quality: 90 } : {}) });
     files.set(`${view.id}/${lang}/${name}`, rel);
   }
-  return { files, rows, errors, shot, wanted };
+  // a picture that is not a screenshot (bytes in hand), the same for every language
+  function save(view, langs, name, bytes) {
+    if (!rows.includes(name)) rows.push(name);
+    const rel = `${view.id}/${slug(name)}.png`;
+    fs.mkdirSync(path.join(outDir, view.id), { recursive: true });
+    fs.writeFileSync(path.join(outDir, rel), bytes);
+    for (const l of langs) files.set(`${view.id}/${l}/${name}`, rel);
+  }
+  return { files, rows, errors, shot, save, wanted };
 }
 
 // one screen in one language: got to the way the audit gets to it (tests/audit-screens.js), drawn, shot; a screen that cannot be drawn is a problem of the sheet, not the end of the run
@@ -82,6 +90,16 @@ async function shootScreen(page, rec, view, lang, [i, name]) {
   } catch (e) { rec.errors.push(`${view.id} | ${name} | ${lang}: ${e.message.split("\n")[0]}`); }
 }
 
+// SPEC-078 AC 11: every accessory on a kid and on each of Dad's six looks, one picture (a canvas the page draws in 3D: __bb.extrasSheet — a row per look, a column per accessory), so the fit can be looked at; the same in every language
+const SHEET = "3D extras on a kid and on Dad's six looks";
+async function shootExtrasSheet(page, rec, view, langs) {
+  if (!rec.wanted(SHEET)) return;
+  try {
+    const url = await page.evaluate(() => window.__bb.extrasSheet(220, 220).toDataURL("image/png"));
+    rec.save(view, langs, SHEET, Buffer.from(url.split(",")[1], "base64"));
+  } catch (e) { rec.errors.push(`${view.id} | ${SHEET}: ${e.message.split("\n")[0]}`); }
+}
+
 // the canvas screens of one size, every language: the same way the audit gets to each of them (tests/audit-screens.js)
 async function offlineView(browser, site, view, langs, rec) {
   const context = await browser.newContext({ ...view.ctxOpts, bypassCSP: true, serviceWorkers: "block" }), page = await context.newPage();
@@ -91,6 +109,7 @@ async function offlineView(browser, site, view, langs, rec) {
     await installScreens(page);
     const names = await page.evaluate(() => window.__auditScreens(window.__bb).map(s => s[0]));
     for (const lang of langs) for (const [i, name] of names.entries()) if (rec.wanted(name)) await shootScreen(page, rec, view, lang, [i, name]);
+    await shootExtrasSheet(page, rec, view, langs);
     if (errors.length) rec.errors.push(`${view.id}: page errors: ${errors.slice(0, 3).join("; ")}`);
   } finally { await context.close(); }
 }

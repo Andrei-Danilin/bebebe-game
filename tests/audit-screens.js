@@ -34,6 +34,12 @@ function screensOf(b) {
     b.resetMenus(); b.openShop("home", "album"); b.showAlbumPage(b.WORLDS.length);
     if (after) after();
   };
+  // SPEC-078: the wardrobe with every kid and Dad trying on accessory number `n` of their lists (`own`: the first ones are owned, so they are worn); `after` — the state the screen is in
+  const wardrobeExtras = (own, n, after) => () => {
+    openAll(); b.progress.owned.extra = own ? ["starshades", "moustache"] : []; b.progress.owned.dadExtra = own ? ["partyhat", "chefhat"] : [];
+    b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", n); b.cycleOutfit("p2", "extra", n); b.cycleBig(n, "dadExtra");
+    if (after) after();
+  };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -59,10 +65,17 @@ function screensOf(b) {
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    // SPEC-078: the Extra rows — a locked accessory tried on (the plate says what earns it; the Football field's page is the longest), owned ones worn, a world the Full game opens (🎁)
+    ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
+    ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],
+    ["shop wardrobe (extras: a world the Full game opens)", wardrobeExtras(false, 2, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],
     // SPEC-076: the album — a page empty, half full, full, a world the Full game opens (🎁), a sticker shown big (found and missing)
     ["album (empty)", albumOf([], "park"), { mode: "shop", id: "album:slot:0" }],
     ["album (half full)", albumOf(["park-3", "park-12", "park-15"], "park"), { mode: "shop", id: "album:slot:0" }],
     ["album (full)", albumOf(["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], "park"), { mode: "shop", id: "album:slot:0" }],
+    // SPEC-078: the reward strip — a full page shows its two accessories, "New in the wardrobe!" and "Try it on" (the Football field: the longest world name); the Book's three slots, two of them earned (8 secrets)
+    ["album (the Field full: the reward)", albumOf(["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"], "field"), { mode: "shop", id: "album:try" }],
+    ["book (eight secrets: two rewards)", bookOf(["sleepy", "dizzy", "grouphug", "doublekiss", "banana2", "closecall", "puddles", "goal"]), { mode: "shop", id: "album:try:1" }],
     ["album (a world the Full game opens)", albumOf([], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
     ["album (a world the progress keeps shut)", () => { fresh(); b.progress.lastWorld = "field"; b.resetMenus(); b.openShop("home", "album"); }, { mode: "shop", id: "album:slot:0" }],
     ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],

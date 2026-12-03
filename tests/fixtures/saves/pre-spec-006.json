@@ -109,15 +109,18 @@
         "hair": 2,
         "hat": 3,
         "jacket": 1,
-        "pants": 2
+        "pants": 2,
+        "extra": 0
       },
       "p2": {
         "hair": 1,
         "hat": 4,
         "jacket": 1,
-        "pants": 3
+        "pants": 3,
+        "extra": 0
       },
-      "big": 2
+      "big": 2,
+      "dadExtra": 0
     },
     "names": {
       "p1": "Mila",
@@ -138,7 +141,9 @@
       "pants": [],
       "big": [
         "robot"
-      ]
+      ],
+      "extra": [],
+      "dadExtra": []
     }
   }
 }

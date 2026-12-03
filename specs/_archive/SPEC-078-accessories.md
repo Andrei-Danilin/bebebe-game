@@ -1,6 +1,6 @@
 # SPEC-078 — Accessories for the kids and for Dad, earned from the album and the Book of secrets
 
-Status: ready
+Status: done (merged by "Merge SPEC-078", see git log)
 Blocked: after SPEC-076 and SPEC-077 merge; art: sheets 50 and 51 in `art-inbox/`, checked 2026-12-01
 Complexity: M
 Branch: SPEC-078-accessories

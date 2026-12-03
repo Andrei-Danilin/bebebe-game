@@ -2,9 +2,10 @@
 // (SPEC-009/017). Client module (moved out of index.html in Phase C).
 
 import { progress } from "../../../core/economy.js";
-import { BIG_SKINS, SLOTS } from "../../../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRA_SLOTS, SLOTS } from "../../../core/wardrobe.js";
 import { L, lang } from "../../../i18n.js";
 import { art, WARDROBE_ART } from "../../art.js";
+import { worldOpenNow } from "../../entitlement.js";
 import { paperUI } from "../paper.js";
 import { openNameInput } from "../../devices.js";
 import { LOOK } from "../../look.js";
@@ -15,15 +16,29 @@ import { ui } from "../../state.js";
 import { skinCx, skinPanels } from "../../three/previews.js";
 import { fitButton, iconOnlyButton, priceButton } from "../btnlayout.js";
 import { circle, drawCoin, fillStroke, rr } from "../draw.js";
+import { drawExtraPicture } from "../extra-picture.js";
 import { drawArtFit, fillT, noteArt } from "../artdraw.js";
-import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, pText, pWrap } from "../text.js";
+import { fitLine, fitText, label, noteRows, noteText, pLabel, plainText, pText, pWrap, rowsAt } from "../text.js";
 import { cpx, phoneSkinCols } from "../layout.js";
 import { textW } from "../measure.js";
 
 // ---------- SPEC-009: гардероб — замки, «Купить», подписи (вкладка «Гардероб» магазина, компьютер и телефон) ----------
 // цена замочка в строке слота (0 — вещь своя); sl = слот или «look» (Большой)
 const rowLock = (sl, list, sel) => (list[sel].price && !ownsItem(sl === "look" ? "big" : sl, sel) ? list[sel].price : 0);
-const slotText = (sl, lock) => (lock ? `🔒 ${lock} · ${L().slots[sl]}` : L().slots[sl]);
+// SPEC-078: an accessory is earned, never bought — a locked one has no price: its row says what earns it (a world the purchase closes: 🎁, the Full game opens it)
+const slotName = sl => (EXTRA_SLOTS[sl] ? L().extraRow : L().slots[sl]);
+function extraLock(sl, sel) {
+  const it = EXTRA_SLOTS[sl]?.[sel];
+  if (!it || ownsItem(sl, sel)) return null;
+  const [kind, what] = it.from.split(":");
+  if (kind !== "page") return { mark: "🔒", text: L().extraFromSecrets(Number(what)) };
+  return { mark: worldOpenNow(what).reason === "purchase" ? "🎁" : "🔒", text: L().extraFromPage(L().worlds[what]) };
+}
+function slotText(sl, lock, ex) {
+  if (ex) return `${ex.mark} ${slotName(sl)}`;
+  return lock ? `🔒 ${lock} · ${slotName(sl)}` : slotName(sl);
+}
+const lockedExtra = key => (key === "big" ? extraLock("dadExtra", skinSel.dadExtra) : extraLock("extra", skinSel[key].extra));
 // монетки игрока: белая плашка с монеткой (hudRects «coins»)
 export function coinPlate(x, y, w, h) {
   const r = h * 0.3, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 12, img = paperUI() && art("coin_badge");
@@ -58,11 +73,28 @@ function previewNote(key, box, text, color) {
   ui.hudRects.push({ id: "look-note:" + key, x, y, w, h });
 }
 // на месте подписи с именем, пока в колонке примерено некупленное: «🔒 Купить за N» (второе нажатие — «✔ …», красная)
+// the note of a column's Buy button while it is up (SPEC-009: not enough coins; tapped once: tap again), or null
+const buyNote = key => {
+  if (!lockedItems(key).length) return null;
+  if (progress.coins < lockedPrice(key)) return { text: L().notEnough, color: "#fecaca" };
+  return buyArmed === key ? { text: L().tapAgain, color: "#fde047" } : null;
+};
 function lookBuy(key, r, note) {
   const total = lockedPrice(key), poor = progress.coins < total, armed = buyArmed === key;
   priceButton(r, total, poor ? "#94a3b8" : armed ? "#ef4444" : "#f59e0b", () => buyLook(key), armed ? "✔ " : "🔒 ").id = "buy-look:" + key;   // SPEC-033: «Взять за 🪙 N» / короче, если не влезает
-  if (poor) previewNote(key, note, L().notEnough, "#fecaca");
-  else if (armed) previewNote(key, note, L().tapAgain, "#fde047");
+  const n = buyNote(key);
+  if (n) previewNote(key, note, n.text, n.color);
+}
+// SPEC-078: instead of the name label (the Big One on a phone: beside his preview) — a plate that says what earns the accessory that is tried on, in the box r (no buy button: it is only earned) → true when drawn
+function extraPlate(key, r) {
+  const ex = lockedExtra(key), P = LOOK.MENU_LOOK.wardrobe.plate;
+  if (!ex) return false;
+  const pad = PHONE ? cpx(P.pad) : P.pad, min = PHONE ? cpx(LOOK.PHONE_TEXT.hint) : P.min, text = `${ex.mark} ${ex.text}`;
+  const b = noteRows(text, PHONE ? min : P.size, min, r.w - 2 * pad, P.rows, { maxH: r.h - pad });
+  rr(r.x, r.y, r.w, r.h, P.radius); fillStroke(P.fill, P.line);
+  if (PHONE) noteText("hint", b.sz);
+  rowsAt("extra-lock:" + key, b, r.x + r.w / 2, r.y + (r.h - b.rows.length * b.sz * 1.2) / 2, LOOK.MENU_LOOK.lockNote, 800, text);
+  return true;
 }
 // ---------- SPEC-017: вкладка «Гардероб» магазина — бывший экран нарядов (SPEC-003/009) и имена друзей ----------
 const LOOK_TITLES = () => ({ p1: [L().player1, P_COLORS[0]], p2: [L().player2, P_COLORS[1]], big: [L().big, LOOK.MENU_LOOK.bigInk] });
@@ -71,16 +103,19 @@ function cycleButtons(key, sl, act, x, y, w, h, rightX) {
   fitButton(x, y, w, h, "◀", LOOK.MENU_LOOK.nav, () => act(-1), "small").id = `cycle:${key}:${sl}:-1`;
   fitButton(rightX, y, w, h, "▶", LOOK.MENU_LOOK.nav, () => act(1), "small").id = `cycle:${key}:${sl}:1`;
 }
-const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)]]
-  : ["hair", "hat", "jacket", "pants"].map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
+const lookRows = key => key === "big" ? [["look", BIG_SKINS, skinSel.big, d => cycleBig(d)], ["dadExtra", DAD_EXTRAS, skinSel.dadExtra, d => cycleBig(d, "dadExtra")]]
+  : Object.keys(SLOTS).map(sl => [sl, SLOTS[sl], skinSel[key][sl], d => cycleOutfit(key, sl, d)]);
 const THUMB_SLOTS = ["hat", "jacket", "pants"];
 // рисунки надетых вещей столбиком у правого края окошка 3D-превью (у Большого — нет)
+// SPEC-078: and the accessory's (a locked one as its silhouette; none has no picture); the Big One shows only his accessory
 function lookThumbs(key, pnl) {
-  if (key === "big" || !paperUI()) return;
-  const sz = Math.min(pnl.w * 0.27, pnl.h / 3.3), x = pnl.x + pnl.w - sz / 2 - 3;
+  if (!paperUI()) return;
+  const things = key === "big" ? [["dadExtra", skinSel.dadExtra]] : [...THUMB_SLOTS.map(sl => [sl, skinSel[key][sl]]), ["extra", skinSel[key].extra]];
+  const sz = Math.min(pnl.w * 0.27, pnl.h / (things.length + 0.3)), x = pnl.x + pnl.w - sz / 2 - 3;
   let y = pnl.y + sz / 2 + 3;
-  for (const sl of THUMB_SLOTS) {
-    const name = WARDROBE_ART[sl][SLOTS[sl][skinSel[key][sl]].id];
+  for (const [sl, idx] of things) {
+    if (EXTRA_SLOTS[sl]) { if (idx) { drawExtraPicture(sl, idx, { x, y, size: sz, locked: !ownsItem(sl, idx) }); y += sz + 2; } continue; }
+    const name = WARDROBE_ART[sl][SLOTS[sl][idx].id];
     if (name && drawArtFit(name, x, y, sz)) y += sz + 2;
   }
 }
@@ -101,24 +136,56 @@ export function wardrobeDesktop() {
   skinPanels().forEach((pnl, i) => {
     const key = pnl.key, [title, color] = cols[key], cx = skinCx(i);
     rr(cx - 115, 88, 230, W.colBottom - 88, 22); fillStroke(LOOK.MENU_LOOK.panel, 3.5);
-    label(title, cx - (key === "big" ? 0 : 18), 112, 20, color);
-    if (key !== "big") iconOnlyButton(cx + 62, 96, 42, 32, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit(key), "small", "random:" + key);   // SPEC-027: кубик картинкой
+    label(title, cx - 18, 112, 20, color);
+    iconOnlyButton(cx + 62, 96, 42, 32, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit(key), "small", "random:" + key);   // SPEC-027: кубик картинкой (SPEC-078: у папы он меняет только аксессуар)
     ctx.clearRect(pnl.x, pnl.y, pnl.w, pnl.h);              // окошко: здесь видно 3D-превью
     ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.strokeRect(pnl.x, pnl.y, pnl.w, pnl.h);
     lookThumbs(key, pnl);
     // имя под превью — тап, чтобы поменять; пока примерено некупленное — на его месте «Купить N» (SPEC-009)
     const nr = { x: pnl.x, y: pnl.y + pnl.h + 8, w: pnl.w, h: 36 };
-    if (lockedItems(key).length) lookBuy(key, nr, { x: pnl.x + 4, y: pnl.y + pnl.h - 4, w: pnl.w - 8, lines: 3, bottom: true }); else nameLabel(nr, key, color);
+    if (lockedItems(key).length) lookBuy(key, nr, { x: pnl.x + 4, y: pnl.y + pnl.h - 4, w: pnl.w - 8, lines: 3, bottom: true });
+    else if (!extraPlate(key, { ...nr, h: W.plateH })) nameLabel(nr, key, color);
     lookRows(key).forEach(([sl, list, sel, act], r) => {
-      const y = 336 + r * 54, lock = rowLock(sl, list, sel);
-      fitText(slotText(sl, lock), cx, y, 12, 200, "center", lock ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
+      const y = W.rowTop + r * W.rowPitch, lock = rowLock(sl, list, sel), ex = extraLock(sl, sel);
+      fitText(slotText(sl, lock, ex), cx, y, 12, 200, "center", lock || ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
       cycleButtons(key, sl, act, cx - 108, y + 10, 40, 34, cx + 68);
       fitText(list[sel].name[lang], cx, y + 28, 15, 130, "center", OUT, 900);
     });
   });
 }
-// телефон: под верхней полосой — колонка игрока 1 (превью, под ним подсказка или «не хватает», 🎲; справа имя и 4 строки нарядов)
-// и колонка Большого (превью, имя или «Купить», строка «Вид»); на странице друзей — четыре имени в два столбца
+// SPEC-078: one column of the phone's wardrobe, from K = { col, pnl (the 3D window), B (a button), g (the gap), Y1 (the bottom), color }
+/** @param {any} K @param {number} x @param {number} y @param {number} w @param {any[]} r */
+function phoneRow(K, x, y, w, [sl, list, sel, act]) {         // ◀ подпись и название ▶
+  const { B } = K, c = cpx, lock = rowLock(sl, list, sel), ex = extraLock(sl, sel);
+  cycleButtons(K.col.key, sl, act, x, y, B, B, x + w - B);
+  pText(slotText(sl, lock, ex), x + w / 2, y + c(11), "hint", 13, w - 2 * B - c(8), "center", lock || ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
+  pText(list[sel].name[lang], x + w / 2, y + c(31), "main", 15, w - 2 * B - c(8), "center", OUT, 900);
+}
+const phoneDice = (K, x, y, pk) => iconOnlyButton(x, y, K.B, K.B, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit(pk), "small", "random:" + pk);   // SPEC-027: кубик картинкой (квадрат: справа от имени)
+// the Big One: the preview and, beside it, the line that says what earns the accessory (or the hint, or a note); under them the name with the dice, and his two rows
+function phoneBigColumn(K) {
+  const { col, pnl, B, g, color } = K, c = cpx, R = { x: pnl.x + pnl.w + c(12), y: pnl.y, w: col.x + col.w - pnl.x - pnl.w - c(12), h: pnl.h };
+  const ny = pnl.y + pnl.h + g, nr = { x: col.x, y: ny, w: col.w - B - g, h: B };
+  phoneDice(K, col.x + col.w - B, ny, "big");
+  if (lockedItems("big").length) lookBuy("big", nr, { x: R.x, y: R.y, w: R.w, lines: 4 }); else nameLabel(nr, "big", color);
+  const noted = !!buyNote("big");
+  lookRows("big").forEach((r, i) => phoneRow(K, col.x, ny + (i + 1) * (B + g), col.w, r));
+  if (!noted && !extraPlate("big", R)) pWrap(L().tapToRename, R.x + R.w / 2, R.y + c(4), "hint", 13, R.w, 4, LOOK.MENU_LOOK.note, 700);
+}
+// player 1: the right column has the name with the dice and the four rows of clothes; the Extra row has no room there — it stands under the preview: its label, the two arrows, and below them its name, or what earns it
+function phoneKidColumn(K) {
+  const { col, pnl, B, g, Y1, color } = K, c = cpx, x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w: w - B - g, h: B };
+  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), by = ey + (!ex || noted ? c(15) : 0);   // (a locked one says all in its plate: no label above the arrows, more room for the plate — unless a note of the Buy button takes the plate's place)
+  const area = { x: pnl.x, y: by + B + g / 2, w: pnl.w, h: Y1 - (by + B + g / 2) - c(2) };
+  phoneDice(K, x + w - B, pnl.y, "p1");
+  if (lockedItems("p1").length) lookBuy("p1", nr, { x: area.x, y: area.y, w: area.w, lines: 3 }); else nameLabel(nr, "p1", color);
+  lookRows("p1").slice(0, 4).forEach((r, i) => phoneRow(K, x, pnl.y + (i + 1) * (B + g), w, r));
+  if (!ex || noted) pText(slotText(sl, 0, ex), cx, ey + c(7), "hint", 13, pnl.w, "center", ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
+  cycleButtons("p1", sl, act, pnl.x, by, B, B, pnl.x + pnl.w - B);
+  if (!noted && !extraPlate("p1", area)) pWrap(list[sel].name[lang], cx, area.y + c(2), "main", 15, pnl.w, 2, OUT, 900);
+}
+// телефон: под верхней полосой — колонка игрока 1 (превью, под ним имя или «Купить» или что даёт аксессуар, 🎲; справа 5 строк нарядов)
+// и колонка Большого (превью, справа имя и 🎲; под ним строки «Вид» и «Аксессуар», под ними что даёт аксессуар или подсказка); SPEC-078; на странице друзей — четыре имени в два столбца
 export function wardrobePhone(f) {
   const c = cpx, { X0, X1, Y0, Y1, g, B } = f;
   if (ui.wardrobePage === "friends") {
@@ -141,24 +208,7 @@ export function wardrobePhone(f) {
     ctx.clearRect(pnl.x, pnl.y, pnl.w, pnl.h);              // окошко: здесь видно 3D-превью
     ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.strokeRect(pnl.x, pnl.y, pnl.w, pnl.h);
     lookThumbs(col.key, pnl);
-    /** @param {number} x @param {number} y @param {number} w @param {any[]} r */
-    const row = (x, y, w, [sl, list, sel, act]) => {         // ◀ подпись и название ▶
-      cycleButtons(col.key, sl, act, x, y, B, B, x + w - B);
-      const lock = rowLock(sl, list, sel);
-      pText(slotText(sl, lock), x + w / 2, y + c(11), "hint", 13, w - 2 * B - c(8), "center", lock ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
-      pText(list[sel].name[lang], x + w / 2, y + c(31), "main", 15, w - 2 * B - c(8), "center", OUT, 900);
-    };
-    if (isBig) {
-      const ny = pnl.y + pnl.h + g, nr = { x: col.x, y: ny, w: col.w, h: B };
-      if (lockedItems("big").length) lookBuy("big", nr, { x: col.x, y: ny + 2 * B + g + c(3), w: col.w, lines: 1 }); else nameLabel(nr, "big", color);
-      row(col.x, ny + B + g, col.w, lookRows("big")[0]);
-    } else {
-      const x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w, h: B }, dy = pnl.y + 4 * (B + g);
-      iconOnlyButton(pnl.x, dy, pnl.w, B, "ui_dice", "🎲", LOOK.MENU_LOOK.dice, () => randomOutfit("p1"), "small", "random:p1");   // на одной высоте со «Штанами» (SPEC-027: кубик картинкой)
-      if (lockedItems("p1").length) lookBuy("p1", nr, { x: pnl.x, y: pnl.y + pnl.h + c(6), w: pnl.w, lines: 3 });
-      else { nameLabel(nr, "p1", color); pWrap(L().tapToRename, pnl.x + pnl.w / 2, pnl.y + pnl.h + c(8), "hint", 13, pnl.w, 4, LOOK.MENU_LOOK.note, 700); }
-      lookRows("p1").forEach((r, i) => row(x, pnl.y + B + g + i * (B + g), w, r));
-    }
+    (isBig ? phoneBigColumn : phoneKidColumn)({ col, pnl, B, g, Y1, color });
   });
 }
 

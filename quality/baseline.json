@@ -98,9 +98,6 @@
         "groundDoodles": 20,
         "paintGround": 36
       },
-      "src/client/three/previews.js": {
-        "renderHeroPicture": 13
-      },
       "src/client/three/rain3d.js": {
         "syncRain": 15
       },
@@ -1845,7 +1842,7 @@
     "online/src": 0,
     "scripts": 0.16,
     "src": 0.65,
-    "tests": 4.28
+    "tests": 4.2
   },
   "version": 1
 }

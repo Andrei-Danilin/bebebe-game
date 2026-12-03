@@ -1214,7 +1214,7 @@ ${JSON.stringify(await page.evaluate(([first, names]) => ({ want: first, names, 
 
 // ---------- SPEC-063 AC 8b: the real heroes in the slots ----------
 const LOOKS5 = [{ hair: 0, hat: 0, jacket: 0, pants: 0 }, { hair: 1, hat: 1, jacket: 1, pants: 1 }, { hair: 2, hat: 2, jacket: 2, pants: 2 }, { hair: 3, hat: 3, jacket: 3, pants: 3 }, { hair: 4, hat: 4, jacket: 4, pants: 4 }];
-const lookKey = l => `L${l.hair}|${l.hat}|${l.jacket}|${l.pants}`;
+const lookKey = (l, extra = 0) => `L${l.hair}|${l.hat}|${l.jacket}|${l.pants}|${extra}`;   // (SPEC-078: + the accessory's index in the kid's list)
 const five = (looks = LOOKS5) => looks.map((l, i) => human(i, i + 1, l));
 const pictures = page => page.evaluate(() => window.__bb.slotPictures);
 test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
@@ -1226,7 +1226,7 @@ test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
     mock.set({ slots: [...five(), ].slice(0, 5) });
     await page.waitForFunction(() => window.__bb.slotPictures.length === 5 && window.__bb.slotPictures.every(p => p.ready), null, { timeout: 30000 });
     const pics = await pictures(page);
-    expect(pics.map(p => p.key).sort()).toEqual(LOOKS5.map(lookKey).sort());
+    expect(pics.map(p => p.key).sort()).toEqual(LOOKS5.map(l => lookKey(l)).sort());
     LOOKS5.forEach((l, i) => expect(pics.find(p => p.i === i).key, `slot ${i}`).toBe(lookKey(l)));
     expect(pics.every(p => p.renders === 1 && p.h <= 256 && p.w > 0), "each rendered once, at most 256 px tall").toBe(true);
     const d = await screen(page);
@@ -1235,6 +1235,16 @@ test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
     mock.set({ slots: [...five().slice(0, 3), BOT, BOT] });
     await page.waitForFunction(() => window.__bb.slotPictures.length === 3);
     expect((await screen(page)).hud.find(h => h.id === "online:slotpic:3").hero).toBe(false);
+  });
+
+  test("SPEC-078 AC 8: a kid's accessory is on his hero: the slot's picture is keyed by it (moustache: index 3), one render, and a friend with none is the plain key; an id this build does not know is none", async ({ page }) => {
+    const { mock } = await enterRoom(page, { slots: [human(0, 0, LOOKS5[0]), BOT, BOT, BOT, BOT], slot: 1, owner: 0 });
+    await buttonDrawn(page, "online:leave");
+    mock.set({ slots: five([{ ...LOOKS5[0], extra: "moustache" }, { ...LOOKS5[1], extra: "partyhat" }, { ...LOOKS5[2], extra: "starshades" }, LOOKS5[3], LOOKS5[4]]) });
+    await page.waitForFunction(() => window.__bb.slotPictures.length === 5 && window.__bb.slotPictures.every(p => p.ready), null, { timeout: 30000 });
+    const pics = await pictures(page);
+    expect([0, 1, 2, 3, 4].map(i => pics.find(p => p.i === i).key), "moustache 3; Dad's id in the kid's slot: none; star sunglasses 1; the others none").toEqual([lookKey(LOOKS5[0], 3), lookKey(LOOKS5[1]), lookKey(LOOKS5[2], 1), lookKey(LOOKS5[3]), lookKey(LOOKS5[4])]);
+    expect([0, 1, 2, 3, 4].map(i => pics.find(p => p.i === i).renders), "slot 0 changed its look (the accessory came): rendered again; the others once").toEqual([2, 1, 1, 1, 1]);
   });
 
   test("a look change re-renders only that slot; the same look sent again renders nothing", async ({ page }) => {
@@ -1285,7 +1295,7 @@ test.describe("SPEC-063 AC 8b: each kid's own 3D hero in his slot", () => {
     const round = async r => {
       const looks = LOOKS5.map((l, i) => ({ hair: (l.hair + r + 1) % 8, hat: (l.hat + r * 2 + 1) % 12, jacket: (l.jacket + r * 3 + 1) % 15, pants: (l.pants + r + i) % 10 }));
       mock.set({ slots: five(looks) });
-      await page.waitForFunction(ks => window.__bb.slotPictures.length === 5 && ks.every((k, i) => window.__bb.slotPictures.find(p => p.i === i).key === k), looks.map(lookKey), { timeout: 30000 });
+      await page.waitForFunction(ks => window.__bb.slotPictures.length === 5 && ks.every((k, i) => window.__bb.slotPictures.find(p => p.i === i).key === k), looks.map(l => lookKey(l)), { timeout: 30000 });
     };
     await round(0);
     const one = await mem(), perModel = (one.geometries - base.geometries) / (one.previews - base.previews);   // what a cached model costs the renderer

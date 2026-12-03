@@ -177,6 +177,9 @@ export const WARDROBE_ART = {
   pants: { jeans: "pants_jeans", shorts: "pants_shorts", joggers: "pants_joggers", black: "pants_black", red: "pants_red", green: "pants_green",
     pinkshorts: "pants_pink_shorts", purple: "pants_purple", overalls: "pants_overalls", striped: "pants_striped" }
 };
+// SPEC-078: the sprite of an accessory (a lazy picture: sheets 50 and 51) and the sprites of the items a reward gives
+export const extraArtName = id => "extra_" + id;
+export const rewardArt = items => items.map(it => extraArtName(it.id));
 // SPEC-027: эмодзи в надписях → картинка (34_small_icons и уже нарисованные). fillT / strokeT рисуют её на месте эмодзи, нет картинки — эмодзи
 export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_question", "✏": "ui_pencil", "📦": "ui_pack", "👂": "ui_ear", "🗺": "ui_map",
   "✔": "ui_check", "✘": "ui_cross", "✕": "ui_cross", "🔒": "padlock", "🩹": "icon_bandaid", "💋": "item_kiss", "⭐": "star_gold", "🪙": "item_coin",

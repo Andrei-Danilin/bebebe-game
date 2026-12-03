@@ -367,11 +367,11 @@ test("SPEC-039 AC 2: the install of the system libraries is limited to 8 minutes
   expect(drop, "the sources step comes before the install steps").toBeGreaterThan(0);
   expect(drop).toBeLessThan(y.indexOf("(apt, 8 min limit"));
   expect(y.slice(drop, y.indexOf("(apt, 8 min limit"))).toMatch(/\/etc\/apt\/sources\.list\.d\/\*[\s\S]*ubuntu\*\) ;; \*\) sudo rm -f/);
-  // CI 46742156200: the runner's own apt-get held the dpkg lock: apt waits for it (tests.yml and release.yml's live smoke); CI 47027447551: up to 7 minutes
+  // CI 46742156200: the first install's leftover `sudo apt-get` (killed step, slow mirror) held the dpkg lock: the retry waits for it, up to 7 minutes (tests.yml and release.yml's live smoke)
   for (const f of ["tests.yml", "release.yml"]) expect(read(".github/workflows/" + f), f + " waits for the dpkg lock").toMatch(/DPkg::Lock::Timeout "420";' \| sudo tee \/etc\/apt\/apt\.conf\.d\/99-wait-for-lock/);
   expect(y, "the browsers still come from a cache").toMatch(/path: ~\/\.cache\/ms-playwright/);
   expect(y, "a shard runs its own test list").toMatch(/node scripts\/shards\.js list \$\{\{ matrix\.shard \}\} > shard-list\.txt/);
-  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n\s+timeout-minutes: 20/);
+  expect(y, "the shard job has a limit that fails a stall").toMatch(/test:\n\s+name: shard[^\n]*\n(?:\s+(?:needs|if): [^\n]*\n)*\s+runs-on: ubuntu-latest\n(?:\s+#[^\n]*\n)?\s+timeout-minutes: 26/);
 });
 
 // SPEC-065: the automatic quality gates. The comparison, the guard and the names are tested in tests/core/quality-*.test.mjs (fake tool output); here the wiring and the real tools.

@@ -38,6 +38,13 @@ function randomString() {
 }
 const send = (ws, msg) => { try { ws.send(JSON.stringify(msg)); } catch { /* the socket is gone: its close handler cleans up */ } };
 const att = ws => ws.deserializeAttachment() ?? { slot: null };
+// SPEC-078: Dad's accessory (`dadExtra` of a look) is the host's: the roomState tells it of the owner's slot only (the clients read only that one; the others' stays in the Room until the crown comes to them)
+function shownLook(look, owner) {
+  if (!look || owner || look.dadExtra === undefined) return look;
+  const rest = { ...look };
+  delete rest.dadExtra;
+  return rest;
+}
 // the times (seconds), from CFG; a test server (TEST_HOOKS=1, never set in wrangler.toml) may shorten them and speed the game up
 function timing(env) {
   const o = CFG.ONLINE, t = env.TEST_HOOKS === "1", num = (name, dflt) => testNum(env, name, dflt);
@@ -718,7 +725,7 @@ export class Room extends DurableObject {
     if (!L || att(ws).slot === null) return;
     const sig = this.levelSig();
     send(ws, { type: "roomState", code: L.code, owner: L.owner, world: L.world, n: L.n, phase: L.phase, round: L.round, locked: L.locked, share: L.share, step: L.step, map: this.ownerMap(), ...(sig ? { sig } : {}),
-      slots: L.slots.map(s => (s ? { kind: "human", name: s.name, look: s.look, connected: s.awayUntil === null } : { kind: "bot" })) });
+      slots: L.slots.map((s, i) => (s ? { kind: "human", name: s.name, look: shownLook(s.look, i === L.owner), connected: s.awayUntil === null } : { kind: "bot" })) });
   }
 
   // SPEC-060 AC 5: the signature of the level that is running (core/compat.js levelSignature of the Room's own built level), told in the roomState so each client can compare the level IT built. Cached per game

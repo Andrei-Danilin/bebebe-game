@@ -18,7 +18,7 @@ import { tutorialMapRect } from "../core/practice.js";
 import { bonusUnlocked, fastTarget, loadProgress, worldComplete } from "../core/progress-rules.js";
 import { spawnItem, spawnStar } from "../core/rules.js";
 import { clamp, setStrictRng, strictRng } from "../core/util.js";
-import { BIG_SKINS, HAIRS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
 import { inDanger, inSafe, seeSolidAt } from "../core/world.js";
 import { detectLang, I18N, L, lang, LANG_NAMES, LANGS } from "../i18n.js";
 import { RULE_ICONS, SCENE_IDS, STORY, TUTORIAL_SCENES } from "../story.js";
@@ -49,7 +49,7 @@ import { buyGloves, buyKisses, buyRescueKit, buyUpgrade, setEquip } from "./shop
 import { mode, MODES, screenChanged, ui } from "./state.js";
 import { cam, camDist, camLook, camRect, camSnap, toScreen, updateCamera } from "./three/camera.js";
 import { modelOf, rebuild3D, setBigFace } from "./three/characters.js";
-import { disposeCheck, look3D } from "./three/look3d.js";
+import { disposeCheck, extraProbe, look3D } from "./three/look3d.js";
 import { perfReport } from "./perf.js";
 import { mapGroup } from "./three/mapstate.js";
 import { trickMeshes } from "./three/tricks3d.js";
@@ -61,7 +61,7 @@ import { secretsInfo } from "./secrets.js";
 import { secretDrawn } from "./ui/secrets-draw.js";
 import { worldItemMeshes } from "./three/worlditems3d.js";
 import { groundCanvas, OUTLINE } from "./three/materials.js";
-import { outfitModel, skinPanels } from "./three/previews.js";
+import { outfitModel, renderExtrasSheet, skinPanels } from "./three/previews.js";
 import { camera, LITTLE_SCALE } from "./three/setup.js";
 import { THEMES } from "./three/themes.js";
 import { askTutorialResume } from "./resume.js";
@@ -115,7 +115,7 @@ function secretFire(id, slot) {
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
-  "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
+  "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
   "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
@@ -258,7 +258,7 @@ export function installDebug() {
       return { strapBack: n ? back : null, capeFront: cb.max.z, covered: n };
     },
     wardrobe: () => ({ hat: HATS.map(({ id, price }) => ({ id, price })), jacket: JACKETS.map(({ id, price }) => ({ id, price })),
-      pants: PANTS.map(({ id, price }) => ({ id, price })), big: BIG_SKINS.map(({ id, price }) => ({ id, price })), hairs: HAIRS.length }),
+      pants: PANTS.map(({ id, price }) => ({ id, price })), big: BIG_SKINS.map(({ id, price }) => ({ id, price })), hairs: HAIRS.length, extra: EXTRAS.map(({ id, from }) => ({ id, from })), dadExtra: DAD_EXTRAS.map(({ id, from }) => ({ id, from })) }),
     // SPEC-027: рисунки вещей, имена вещей по слотам ({ slot: { id: { en, es, pt, ru } } }), наряд бота i на этом уровне (номера)
     WARDROBE_ART: Object.freeze(Object.fromEntries(Object.entries(WARDROBE_ART).map(([k, v]) => [k, Object.freeze({ ...v })]))), wardrobeNames: () => Object.fromEntries(LOOK_SLOTS.map(sl => [sl, Object.fromEntries(SLOTS[sl].map(q => [q.id, { ...q.name }]))])),
     botOutfit: i => botOutfit(i),
@@ -320,7 +320,7 @@ export function installDebug() {
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
     levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); },   // SPEC-041: the card previews live with the level cache
-     CFG: CFG_ALL, THEMES, look3D, disposeCheck, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
+     CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-078: extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },

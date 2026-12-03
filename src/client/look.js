@@ -285,6 +285,19 @@ export const LOOK = {
     cloudBoss: 1.7, hearts: 0.95, heartsY: 0.1, puff: 1.6, bob: 0.08,
     wave: 2.5, waveAmp: 0.35, waveSpeed: 9 },   // подобрел и идёт домой: рука вверх (рад), машет ± waveAmp с частотой waveSpeed
   KID_LOOK: { head: 1.25, headY: 1.04, eye: 0.11, cheek: "#ff8aa5", cheekR: 0.16, smile: 0.15, smileW: 0.035, tagTop: 0.42, bubblePad: 0.1 },
+  // SPEC-078: the picture of every accessory on a kid and on each of Dad's looks (renderExtrasSheet): the turn of the model (rad), the camera of a kid and of Dad (height, distance, the height it looks at), the label column, colours, label size
+  EXTRAS_SHEET_LOOK: { turn: 0.35, kid: { y: 1.0, z: 2.45, look: 0.98 }, dad: { y: 2.3, z: 4.4, look: 2.15 }, labelW: 80, bg: "#bfe8a0", ink: "#1f2937", font: 14, pad: 4, labelX: 8 },
+  // SPEC-078: the paper disc of an accessory until its sprite is in: the colour of each slot (its look is the sticker's: FINDS_LOOK)
+  EXTRA_LOOK: { extra: "#f9a8d4", dadExtra: "#93c5fd" },
+  // SPEC-078: the mini cupcake of a kid (head-local model units): it leans out at `angle` rad from the top of the head, its base `bare` from the head's centre with no hat and `dome` with a hat that has a dome (so it sits beside the hat, not inside it)
+  KID_EXTRA_LOOK: { cupcake: { angle: 0.7, bare: 0.28, dome: { beanie: 0.315, viking: 0.315, pirate: 0.3, cap: 0.31 } } },
+  // SPEC-078: where Dad's accessories sit, per look of the Big One (BIG_SKINS ids; `base` under all of them, a look overrides keys): top — y of the top of the head (where a hat stands), band — the head's half-width `rx` and half-depth `rz` at height `y` (sweatband),
+  // ears — half-width at the ears (earmuffs, and their band's reach), hat — scale of the hats (the bear's ears leave less room), lei — the flower necklace on the torso (y, how far the front dips, flowers)
+  DAD_EXTRA_LOOK: { base: { top: 0.5, band: { y: 0.36, rx: 0.385, rz: 0.385 }, ears: 0.5, hat: 1, lei: { y: 0.52, dip: 0.15, n: 12 } },
+    classic: {}, ogre: {}, dad: {},
+    robot: { top: 0.42, band: { y: 0.32, rx: 0.47, rz: 0.43 }, ears: 0.46 },
+    captain: { top: 0.8, band: { y: 0.33, rx: 0.4, rz: 0.4 } },
+    bear: { hat: 0.8 } },
   // SPEC-021: домики (art/15_houses). У домика маленьких крыша, пока не погасла, светится зелёным (glow, сила glowK) — как пол
   // безопасного дома: его всегда видно. Крыша: высота конька, свес, боковые скаты темнее (доля цвета), сугробиков на крыше (Зима);
   // прозрачность «кто-то внутри», ниже какой не рисуется совсем, за сколько сек гаснет / проявляется,
@@ -357,7 +370,9 @@ export const LOOK = {
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82 },
-    wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46 },
+    // SPEC-078: the computer's five rows — the 3D window is deskPanelH tall (UI px), the rows start at rowTop, a row is rowPitch tall, the plate that says what earns a locked accessory is plateH tall (instead of the name label); on a phone the Big One's 3D window is bigK of the square
+    wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46, deskPanelH: 110, plateH: 44, rowTop: 310, rowPitch: 46, bigK: 0.8,
+      plate: { fill: "#f8fafc", line: 3, radius: 12, pad: 4, size: 13, min: 11, rows: 6 } },
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
     // высоты: имя, строка итога (звёзды, миры), строка мира, заголовок, клетка вещи / улучшения; кегли: текст, заголовок; самый мелкий
@@ -421,10 +436,11 @@ export const LOOK = {
   // SPEC-076: the album (ui/character/album.js). cols × rows — the slots of a page; stickerK — the sticker's share of the room of its slot; tilt — the tilt of each found sticker (rad, one per slot); tape — a piece of tape as a share of the sticker,
   // at both top corners (tapeSink: how far in from the corner), gift — the 🎁 picture as a share of the text's height, paperCut — the part of the page picture the page shows (fx, fy, fw, fh); silhouette — the missing sticker's colour; label — the size of the text under a slot; stamp — the "Complete!" stamp as a share of the page's height; dot — the red dot of a new sticker (radius, ring); big — the card of
   // a sticker shown big (big — the picture as a share of the card's width, bigH — the card's height as a share of its width); stampColor — the stamp's colour while its picture is not in; lineGap / lineH — the gap above the "Album: n / 36" line of the Progress page and its height as a share of the button's; phone: the numbers a phone changes
-  ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 30, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 1.5, stampTilt: -0.2, stampColor: "#facc15", dotsMin: 6, lineGap: 8, lineH: 0.8,
+  // SPEC-078: the reward strip — strip: its height (the stamp is a share `stamp` of it; the page dots have `dots`), rewardPic: an accessory's picture as a share of the strip, picGap: the gap between two pictures, newW: the "New in the wardrobe!" text as a share of the page's width at most, needW: the same for a slot of the Book that is not earned yet
+  ALBUM_LOOK: { cols: 3, rows: 2, gap: 10, pad: 12, headGap: 8, strip: 46, dots: 15, rewardPic: 0.8, picGap: 4, newW: 0.2, needW: 0.14, stickerK: 0.8, tilt: [-0.07, 0.05, -0.04, 0.06, -0.05, 0.03], tape: 0.42, tapeSink: 0.04, gift: 1.7, paperCut: [0.2, 0.3, 0.3, 0.4], silhouette: "#6b7280", label: 16, stamp: 0.9, stampTilt: -0.2, stampColor: "#facc15", dotsMin: 6, lineGap: 8, lineH: 0.8,
     bookCols: 4, bookRows: 3, bookPic: 0.38, bookCorner: 0.5, bookLines: 4, bookGap: 0.14, bookMark: 0.6, bookCardR: 0.12, bookCard: "#fffdf5", bookLine: "#bfdbfe", bookEdge: "#7c2d12",
     page: "#fffdf5", pageR: 16, pageLine: 3, dot: { r: 9, fill: "#ef4444", ring: "#ffffff", w: 2 }, big: 0.8, bigH: 1.05, bigW: 520,
-    phone: { gap: 6, pad: 6, headGap: 4, strip: 22, label: 12, dot: { r: 6, fill: "#ef4444", ring: "#ffffff", w: 1.5 }, bigW: 440 } },
+    phone: { gap: 6, pad: 6, headGap: 4, strip: 44, dots: 11, label: 12, dot: { r: 6, fill: "#ef4444", ring: "#ffffff", w: 1.5 }, bigW: 440 } },
   // the level card's slot (cardSlot — its side and cardGap — the gap to the stars, both in star radii) and the map's corner (corner — the sticker's centre, in stop radii up and to the left; cornerSize — its side as a share of the stop): SPEC-076 AC 8–9
   FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], flyHeight: 20, flyEdge: 12, flyFade: 0.3, cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12", paper: "#fff", outline: "#1f2937", outlineW: 0.04, letter: 0.55, letterDrop: 0.04,

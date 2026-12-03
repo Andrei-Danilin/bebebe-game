@@ -35,10 +35,13 @@ export const ART_NAMES = [
   "sticker_beach_6", "sticker_beach_9", "sticker_beach_12", "sticker_beach_15", "sticker_beach_18", "sticker_winter_3",
   "sticker_winter_6", "sticker_winter_9", "sticker_winter_12", "sticker_winter_15", "sticker_winter_18",
   "secret_sleepy", "secret_dizzy", "secret_grouphug", "secret_doublekiss", "secret_banana2", "secret_closecall",
-  "secret_puddles", "secret_goal", "secret_icecream", "secret_statues", "secret_surf", "secret_snowdad", "ui_album",
-  "ui_magnifier", "ui_secrets", "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "item_boots",
-  "item_cape", "item_banana", "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full",
-  "heart_half", "heart_empty"
+  "secret_puddles", "secret_goal", "secret_icecream", "secret_statues", "secret_surf", "secret_snowdad",
+  "extra_starshades", "extra_facepaint", "extra_moustache", "extra_noseglasses", "extra_snorkel", "extra_scarf",
+  "extra_clownnose", "extra_cupcakehat", "extra_partyhat", "extra_sweatband", "extra_chefhat", "extra_gradcap",
+  "extra_lei", "extra_earmuffs", "extra_curlers", "extra_cupcakecrown", "ui_album", "ui_magnifier", "ui_secrets",
+  "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "item_boots", "item_cape", "item_banana",
+  "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full", "heart_half",
+  "heart_empty"
 ];
 // SPEC-040 AC 1: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops
 export const ART_RESIDENT = [
