@@ -38,13 +38,13 @@ test("rewardsOwed: all six pages and all twelve secrets give all sixteen items (
   assert.deepEqual(owed.dadExtra, DAD_EXTRAS.filter(q => q.from !== "free").map(q => q.id));
 });
 
-test("grantRewards adds what is missing to owned, once, and says what it added; nothing is ever taken away", () => {
+test("grantRewards adds what is missing to owned, once; nothing is ever taken away", () => {
   const p = withFinds("park");
   p.owned.extra.push("moustache");   // an item owned beyond what the state earns stays
-  assert.deepEqual(grantRewards(p), { extra: ["starshades"], dadExtra: ["partyhat"] });
-  assert.deepEqual(p.owned.extra, ["moustache", "starshades"]);
-  assert.deepEqual(grantRewards(p), { extra: [], dadExtra: [] }, "idempotent");
-  assert.deepEqual(p.owned.dadExtra, ["partyhat"]);
+  grantRewards(p);
+  assert.deepEqual([p.owned.extra, p.owned.dadExtra], [["moustache", "starshades"], ["partyhat"]]);
+  grantRewards(p);
+  assert.deepEqual([p.owned.extra, p.owned.dadExtra], [["moustache", "starshades"], ["partyhat"]], "idempotent");
 });
 
 test("loadProgress grants from the state: a page complete but the item missing, and a code or a merged copy never leaves a reward out", () => {

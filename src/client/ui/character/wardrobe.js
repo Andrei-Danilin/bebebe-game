@@ -2,7 +2,7 @@
 // (SPEC-009/017). Client module (moved out of index.html in Phase C).
 
 import { progress } from "../../../core/economy.js";
-import { BIG_SKINS, DAD_EXTRAS, EXTRAS, SLOTS } from "../../../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRA_SLOTS, SLOTS } from "../../../core/wardrobe.js";
 import { L, lang } from "../../../i18n.js";
 import { art, WARDROBE_ART } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
@@ -26,10 +26,9 @@ import { textW } from "../measure.js";
 // цена замочка в строке слота (0 — вещь своя); sl = слот или «look» (Большой)
 const rowLock = (sl, list, sel) => (list[sel].price && !ownsItem(sl === "look" ? "big" : sl, sel) ? list[sel].price : 0);
 // SPEC-078: an accessory is earned, never bought — a locked one has no price: its row says what earns it (a world the purchase closes: 🎁, the Full game opens it)
-const EXTRA_LISTS = { extra: EXTRAS, dadExtra: DAD_EXTRAS };
-const slotName = sl => (EXTRA_LISTS[sl] ? L().extraRow : L().slots[sl]);
+const slotName = sl => (EXTRA_SLOTS[sl] ? L().extraRow : L().slots[sl]);
 function extraLock(sl, sel) {
-  const it = EXTRA_LISTS[sl]?.[sel];
+  const it = EXTRA_SLOTS[sl]?.[sel];
   if (!it || ownsItem(sl, sel)) return null;
   const [kind, what] = it.from.split(":");
   return kind === "page" ? { mark: worldOpenNow(what).reason === "purchase" ? "🎁" : "🔒", text: L().extraFromPage(L().worlds[what]) } : { mark: "🔒", text: L().extraFromSecrets(Number(what)) };
@@ -111,7 +110,7 @@ function lookThumbs(key, pnl) {
   const sz = Math.min(pnl.w * 0.27, pnl.h / (things.length + 0.3)), x = pnl.x + pnl.w - sz / 2 - 3;
   let y = pnl.y + sz / 2 + 3;
   for (const [sl, idx] of things) {
-    if (EXTRA_LISTS[sl]) { if (idx) { drawExtraPicture(sl, idx, { x, y, size: sz, locked: !ownsItem(sl, idx) }); y += sz + 2; } continue; }
+    if (EXTRA_SLOTS[sl]) { if (idx) { drawExtraPicture(sl, idx, { x, y, size: sz, locked: !ownsItem(sl, idx) }); y += sz + 2; } continue; }
     const name = WARDROBE_ART[sl][SLOTS[sl][idx].id];
     if (name && drawArtFit(name, x, y, sz)) y += sz + 2;
   }

@@ -3,7 +3,7 @@
 // other way round; no active game here either). Core module.
 import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty } from "./config.js";
 import { clamp } from "./util.js";
-import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HATS, JACKETS, PANTS, isFree } from "./wardrobe.js";
+import { BIG_SKINS, EXTRA_SLOTS, HATS, JACKETS, PANTS, isFree } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
 
 // ---------- Прогресс: миры (открытые уровни, звёзды), монетки, рукавицы (хранится в этом браузере) ----------
@@ -47,7 +47,7 @@ function cleanUpgrades(v) {
   return out;
 }
 // the lists of items a save owns: bought ones (SPEC-009) and earned ones (SPEC-078: extra, dadExtra) — the save module holds the ids of a newer build per list
-export const OWNED_LISTS = Object.freeze({ hats: HATS, jackets: JACKETS, pants: PANTS, big: BIG_SKINS, extra: EXTRAS, dadExtra: DAD_EXTRAS });
+export const OWNED_LISTS = Object.freeze({ hats: HATS, jackets: JACKETS, pants: PANTS, big: BIG_SKINS, ...EXTRA_SLOTS });
 // SPEC-009: купленные наряды { hats, jackets, pants, big: [id] } (SPEC-078: + extra, dadExtra — заработанные) — только id не бесплатных вещей своего списка, без повторов; испорченное → пусто
 function cleanOwned(v) {
   const out = Object.fromEntries(Object.keys(OWNED_LISTS).map(k => [k, []]));
@@ -155,14 +155,12 @@ function earnedAt(p, from) {
 /** SPEC-078: the progress p has earned the reward `from` of an accessory (from its finds or secrets) */
 export const rewardEarned = (p, from) => earnedAt(p, from) !== null;
 /** SPEC-078: the accessories the progress p has earned, worked out from its finds and secrets (never from an event): { extra: [id], dadExtra: [id] } */
-export const rewardsOwed = p => ({ extra: EXTRAS.filter(q => rewardEarned(p, q.from)).map(q => q.id), dadExtra: DAD_EXTRAS.filter(q => rewardEarned(p, q.from)).map(q => q.id) });
+export const rewardsOwed = p => Object.fromEntries(Object.entries(EXTRA_SLOTS).map(([slot, list]) => [slot, list.filter(q => rewardEarned(p, q.from)).map(q => q.id)]));
 /** SPEC-078 AC 5: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt */
-export const newestReward = p => Math.max(0, ...[...EXTRAS, ...DAD_EXTRAS].map(q => earnedAt(p, q.from)).filter(t => t !== null));
-/** SPEC-078 AC 4: puts the earned accessories missing from p.owned into it (never takes one away) → what it added, same shape as rewardsOwed */
+export const newestReward = p => Math.max(0, ...Object.values(EXTRA_SLOTS).flat().map(q => earnedAt(p, q.from)).filter(t => t !== null));
+/** SPEC-078 AC 4: puts the earned accessories missing from p.owned into it (never takes one away) */
 export function grantRewards(p) {
-  const owed = rewardsOwed(p), added = { extra: [], dadExtra: [] };
-  for (const k of Object.keys(owed)) for (const id of owed[k]) if (!p.owned[k].includes(id)) { p.owned[k].push(id); added[k].push(id); }
-  return added;
+  for (const [slot, ids] of Object.entries(rewardsOwed(p))) for (const id of ids) if (!p.owned[slot].includes(id)) p.owned[slot].push(id);
 }
 export const worldComplete = (w, p) => { const won = p?.worlds?.[w]?.won ?? {}; for (let n = 1; n <= levelsPerWorld(); n++) if (won[n] !== true) return false; return true; };
 // SPEC-016: бонусные миры открываются, когда пройдены все главные миры

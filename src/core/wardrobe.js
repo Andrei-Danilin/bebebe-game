@@ -90,8 +90,10 @@ export const DAD_EXTRAS = [
   { id: "curlers", from: secretsAt(1), name: Nm("Hair curlers", "Rulos", "Bobes", "Бигуди") },
   { id: "cupcakecrown", from: secretsAt(2), name: Nm("Cupcake crown", "Corona de cupcakes", "Coroa de cupcakes", "Корона-пирожное") }
 ];
+/** the two accessory slots with their lists: `extra` (the kids') and `dadExtra` (the Big One's) */
+export const EXTRA_SLOTS = Object.freeze({ extra: EXTRAS, dadExtra: DAD_EXTRAS });
 /** the accessories a reward gives: `from` ("page:<world>" or "secrets:<n>") → [{ slot: "extra" | "dadExtra", idx, id }], the kid's first (the album's and the Book's strips draw them, "Try it on" wears them) */
-export const rewardItems = from => /** @type {[string, any[]][]} */ ([["extra", EXTRAS], ["dadExtra", DAD_EXTRAS]]).flatMap(([slot, list]) => list.flatMap((q, idx) => (q.from === from ? [{ slot, idx, id: q.id }] : [])));
+export const rewardItems = from => Object.entries(EXTRA_SLOTS).flatMap(([slot, list]) => list.flatMap((q, idx) => (q.from === from ? [{ slot, idx, id: q.id }] : [])));
 /** a free item (a hair, a free hat, none): the one with no price and no reward to earn */
 export const isFree = it => !(it.price > 0) && (it.from ?? "free") === "free";
 export const SLOTS = Object.freeze({ hair: HAIRS, hat: HATS, jacket: JACKETS, pants: PANTS, extra: EXTRAS });
