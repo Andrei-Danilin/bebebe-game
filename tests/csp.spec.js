@@ -11,10 +11,9 @@ const os = require("os");
 const path = require("path");
 const { answerGate, openGame, step, frames, ROOT } = require("./helpers");
 const { buildSite } = require("../scripts/site");
-const { metaPolicy, headerPolicy } = require("../scripts/csp");
-const { execFileSync } = require("child_process");
+const { esmJson, headerPolicy, inlineParts, metaPolicy } = require("../scripts/csp");
 // CFG.ONLINE.SERVERS by name, read from src/core/deploy.js (an ES module: through a short Node child, as scripts/csp.js does)
-const deployServersByName = () => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `import { DEPLOY } from ${JSON.stringify(require("url").pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href)}; console.log(JSON.stringify(DEPLOY.ONLINE.SERVERS));`], { encoding: "utf8" }));
+const deployServersByName = () => esmJson(`import { DEPLOY } from ${JSON.stringify(require("url").pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href)}; console.log(JSON.stringify(DEPLOY.ONLINE.SERVERS));`);
 
 // the config bypasses the policy for the other tests (their mock servers are other hosts); here it is enforced
 test.use({ bypassCSP: false });
@@ -92,8 +91,9 @@ test("the privacy page's policy: nothing loads, the one inline style by its hash
   try {
     buildSite({ out });
     const html = fs.readFileSync(path.join(out, "privacy.html"), "utf8").replace(/\r\n/g, "\n"), meta = metaPolicy(html);
-    const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]);
+    const { scripts, styles } = inlineParts(html);
     expect(meta, "the page carries its policy").toBeTruthy();
+    expect(scripts, "no inline script").toEqual([]);
     expect(styles.length, "one inline style").toBe(1);
     expect(directive(meta, "default-src")).toEqual(["'none'"]);
     expect(directive(meta, "style-src")).toEqual(styles.map(sha));
@@ -112,7 +112,7 @@ test("the privacy page's policy: nothing loads, the one inline style by its hash
     page.on("console", m => { if (/content security policy|refused to/i.test(m.text())) messages.push(m.text()); });
     expect((await page.goto(site.base + "privacy")).status(), "served at /privacy").toBe(200);
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("main")).maxWidth), "the inline style was applied under its hash").not.toBe("none");
-    expect(messages).toEqual([]);
+    expect(messages.filter(m => !/^Applying inline style/.test(m)), "no violation by the page itself (PW_FONT=ci's own injected style is not the page's)").toEqual([]);
   } finally { if (site) await site.close(); fs.rmSync(out, { recursive: true, force: true }); }
 });
 

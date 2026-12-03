@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { answerGate, openGame, reloadGame, frames, storedSave, putOldSave } = require("./helpers");
+const { answerGate, openGame, padPress, reloadGame, frames, storedSave, putOldSave, stubPads } = require("./helpers");
 
 const SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups.js"), SCREEN_SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups-screen.js");
 const openPage = async page => {
@@ -141,6 +141,7 @@ test("the Privacy card shows the text in four languages and scrolls at 640×360"
   const ctx = await browser.newContext({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true }), page = await ctx.newPage();
   try {
     const errors = await openGame(page, { query: "?phone=1" });
+    await stubPads(page);
     for (const l of ["en", "es", "pt", "ru"]) {
       await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.mode = "grownups"; }, l);
       await frames(page);
@@ -155,6 +156,19 @@ test("the Privacy card shows the text in four languages and scrolls at 640×360"
       expect(got.blocks, `${l}: every heading and paragraph of the I18N text, in order`).toEqual(doc.sections.flatMap(s => [["h", s.h], ...s.p.map(p => ["p", p])]));
       expect(got.web, `${l}: the page's address as plain text`).toBe(await page.evaluate(([k, w]) => window.__bb.I18N[k].privacyWeb(w), [l, doc.web]));
       expect([got.links, got.scrolls, got.moved, got.lastShown, got.inside], `${l}: no link, it scrolls, the end is reachable, the card and its button stay on screen`).toEqual([0, true, true, true, true]);
+      // SPEC-086: ↑ / ↓ scroll the text by about a line (a key reaches the card, not the game), and the D-pad does the same (hard rule 5: keyboard and gamepad)
+      const top = () => page.evaluate(() => document.querySelector("#grownups .legal-text").scrollTop);
+      await page.evaluate(() => { document.querySelector("#grownups .legal-text").scrollTop = 0; });
+      const base = await top();
+      await page.keyboard.press("ArrowDown");
+      const down = await top();
+      expect(down - base, `${l}: ArrowDown scrolls a line`).toBeGreaterThan(10);
+      await page.keyboard.press("ArrowUp");
+      expect(await top(), `${l}: ArrowUp scrolls back`).toBe(base);
+      await padPress(page, 13);
+      expect(await top(), `${l}: the D-pad down scrolls too`).toBeGreaterThan(base + 10);
+      await padPress(page, 12);
+      expect(await top(), `${l}: the D-pad up scrolls back`).toBe(base);
       await page.keyboard.press("Escape");   // the card's way out (cardCancel)
       expect(await onScreen(page), `${l}: back on the screen`).toEqual(["grownups", false]);
     }

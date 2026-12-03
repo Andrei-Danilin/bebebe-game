@@ -5,17 +5,17 @@ the code; the tests that check each claim are named. When the server changes wha
 
 ## In one paragraph
 
-A room is a few kids' choices (a picked name made of two numbers, an outfit with up to two accessory ids, some counts, which hidden stickers a kid already has) kept for as long as the room lives, at most 15 minutes after the last action.
+A room is a few kids' choices (a picked name made of two numbers, an outfit with up to two accessory ids, some counts, which hidden stickers a kid already has, and from the owner the map of the levels opened and won with their stars) kept for as long as the room lives, at most 15 minutes after the last action.
 The server never receives a typed name, a save file, an account or a device id, never writes an IP address anywhere, and logs only event names and numbers.
 There is no analytics and no third-party script in the game. Cloudflare runs it and processes the connections.
 
 ## What the client sends
 
-The `hello` carries the protocol version, the game's version and platform (`web`, `ios`, `android`), the core build (a hash of the game rules), and the kid's entitlement
+The `hello` carries the protocol version, the game's version and platform (the client always says `web` today, the Android app included; the wire has `web`, `ios`, `android`), the core build (a hash of the game rules), and the kid's entitlement
 claim (`free` or `full`), plus the session token when he comes back. After it: a **picked** name (two indices into the game's own word lists, `setName`), the outfit
 (four indices and up to two accessory ids from the game's fixed lists, SPEC-078), the gear counts (kisses, kits, glove charges, upgrade levels), his own stick and button presses while a level is played, the ids of the hidden stickers his device already has (SPEC-076, the hello's optional `finds`: so the room does not hide a sticker he owns; a list of at most 36 fixed ids, nothing else from his save), and — from the room's owner — the compact
-map of what he may play and the choices of level, share and lock. A name a child types on his device is **never sent** (`tests/online/ops.test.mjs`: a name where the
-picked indices belong is a refused message and appears in no log). The save, the progress code and the wardrobe stay on the device; the two things the room learns from the save are that list of sticker ids and the accessory a kid wears (SPEC-078: one id of a fixed list of eight per slot, only the worn one, never the list of what he owns; an accessory is earned from an album page or from 4, 8 or 12 secrets, so the room can see that he has completed that page or found that many).
+map of progress (`setProgress`, `mapOfProgress`: per world the levels unlocked, a bitmask of the levels won and the stars of each, sent again after every result, so that every kid sees the same map) and the choices of level, share and lock. A name a child types on his device is **never sent** (`tests/online/ops.test.mjs`: a name where the
+picked indices belong is a refused message and appears in no log). The save, the progress code and the wardrobe stay on the device; what the room learns from the save is that list of sticker ids, the gear counts and upgrade levels of every kid, the owner's map of levels opened and won with their stars, and the accessory a kid wears (SPEC-078: one id of a fixed list of eight per slot, only the worn one, never the list of what he owns; an accessory is earned from an album page or from 4, 8 or 12 secrets, so the room can see that he has completed that page or found that many).
 
 ## What the server keeps
 

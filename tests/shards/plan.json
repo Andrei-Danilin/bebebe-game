@@ -57,7 +57,7 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["sw-hardening.spec.js"],
+   ["site.spec.js"],
    ["tip.spec.js"]
   ],
   [
@@ -134,15 +134,16 @@
    ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
-   ["invariants.spec.js"],
    ["look3d.spec.js"],
    ["noflash.spec.js"],
-   ["online-compat.spec.js"],
-   ["site.spec.js"]
+   ["sw-hardening.spec.js"],
+   ["worlditems.spec.js"]
   ],
   [
    ["btnlayout.spec.js"],
+   ["invariants.spec.js"],
    ["levels.spec.js"],
+   ["online-compat.spec.js"],
    ["online-feel.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -198,8 +199,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a friend's result lines (Your share, Hugs, total) and \"{name}: level 2 is open!\", no stars saved, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ru (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
-   ["quality.spec.js"],
-   ["worlditems.spec.js"]
+   ["quality.spec.js"]
   ],
   [
    ["finds.spec.js"],

@@ -95,13 +95,10 @@ test("privacy.html has the I18N text in four languages and opens at /privacy", a
     expect(s.p, `${l}: every paragraph of the I18N text, in order`).toEqual(doc.sections.flatMap(x => x.p));
   }
   expect(got.scripts, "no script").toBe(0);
+  expect(require("../scripts/app-bundle").SITE_ONLY, "a site-only file: the app's bundle leaves it out (the app has its own copy in the grown-ups card)").toContain("privacy.html");
   expect(await page.locator('a[href^="mailto:support@bebebegames.com"]').count(), "the contact is a mail link").toBe(LANGS.length);
   await page.setViewportSize({ width: 360, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "readable on a phone: no sideways scroll").toBe(true);
-});
-
-test("the privacy page is a site-only file: the app's bundle leaves it out, the app has its own copy in the grown-ups card", { tag: "@fast" }, () => {
-  expect(require("../scripts/app-bundle").SITE_ONLY).toContain("privacy.html");
 });
 
 // ---------- SPEC-014 AC 10: the site Worker `atrapar` — _headers, the assets-only config, relative paths, a sub-path ----------

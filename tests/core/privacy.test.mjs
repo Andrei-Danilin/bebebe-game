@@ -2,11 +2,15 @@
 // the contact of src/core/deploy.js, and true of today's code: every paragraph has a row in the facts table of docs/store/play-console.md, which names the code or the test behind it.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { DEPLOY } from "../../src/core/deploy.js";
 import { I18N, LANGS, privacyDoc } from "../../src/i18n.js";
+import { createRequire } from "node:module";
+
+const { PRIVACY_PATHS } = createRequire(import.meta.url)("../../scripts/privacy.js");
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = f => readFileSync(path.join(ROOT, f), "utf8");
@@ -14,13 +18,14 @@ const docs = Object.fromEntries(LANGS.map(l => [l, privacyDoc(l)]));
 const textOf = l => docs[l].sections.flatMap(s => [s.h, ...s.p]).join("\n");
 
 test("the publisher, the contact and the date are one setting of deploy.js, and every language's text names them", () => {
-  assert.deepEqual({ ...DEPLOY.PRIVACY, DATE: undefined }, { PUBLISHER: "BeBeBe Games", CONTACT: "support@bebebegames.com", PATH: "privacy", DATE: undefined });
+  assert.deepEqual({ ...DEPLOY.PRIVACY, DATE: undefined }, { PUBLISHER: "BeBeBe Games", CONTACT: "support@bebebegames.com", URL: DEPLOY.ONLINE.SHARE_BASE + "privacy", DATE: undefined });
+  assert.equal(new URL(DEPLOY.PRIVACY.URL).pathname, PRIVACY_PATHS[0], "the address in deploy.js is the first address the site build gives the page");
   assert.match(DEPLOY.PRIVACY.DATE, /^\d{4}-\d{2}-\d{2}$/);
   for (const l of LANGS) {
     const t = textOf(l);
     for (const v of [DEPLOY.PRIVACY.PUBLISHER, DEPLOY.PRIVACY.CONTACT, DEPLOY.PRIVACY.DATE]) assert.ok(t.includes(v), `${l}: the text names ${v}`);
     assert.doesNotMatch(t, /undefined|\[object|\{\w+\}/, `${l}: no argument is left unfilled`);
-    assert.ok(docs[l].web.startsWith(DEPLOY.ONLINE.SHARE_BASE) && docs[l].web.endsWith("/" + DEPLOY.PRIVACY.PATH), `${l}: the page address is the site's /privacy`);
+    assert.equal(docs[l].web, DEPLOY.PRIVACY.URL, `${l}: the page address is the one of deploy.js`);
     assert.ok(I18N[l].privacyWeb(docs[l].web).includes(docs[l].web), `${l}: the in-app line names the address as plain text`);
   }
 });
@@ -70,4 +75,13 @@ test("every paragraph of the policy has a row in the facts table of docs/store/p
     assert.deepEqual(files.filter(f => !existsSync(path.join(ROOT, f))), [], `${k}: the files exist`);
   }
   assert.match(doc, /to confirm/i, "the answers a specialist should check are marked");
+});
+
+// the date in deploy.js is the day the text last changed: a change of any language's text needs a new DATE, and the hash of the text is pinned beside it (like COMPAT.probe)
+const PIN = { date: "2026-12-03", hash: "41f05efbbe8e4af3" };
+test("a change of the privacy text raises DEPLOY.PRIVACY.DATE: the text's hash is pinned next to the date", () => {
+  const text = LANGS.map(l => I18N[l].privacyText({ publisher: "P", contact: "C", date: "D" }));
+  const hash = createHash("sha256").update(JSON.stringify(text)).digest("hex").slice(0, 16);
+  assert.deepEqual({ date: DEPLOY.PRIVACY.DATE, hash }, PIN,
+    `The privacy text (or its date) changed. Raise DEPLOY.PRIVACY.DATE in src/core/deploy.js and re-pin the hash here: PIN = { date: "<the new DATE>", hash: "${hash}" }. A wording change that is only a typo may keep the date, but still needs the re-pin: say why in the commit message.`);
 });

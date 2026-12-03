@@ -4,12 +4,12 @@
 // through a short child process (as scripts/csp.js does) so the site build stays synchronous.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const { pathToFileURL } = require("url");
 const csp = require("./csp");
 
 const ROOT = path.resolve(__dirname, "..");
 const PRIVACY_FILE = "privacy.html";
+const PRIVACY_PATHS = ["/" + PRIVACY_FILE.replace(/[.]html$/, ""), "/" + PRIVACY_FILE];   // the two addresses the site Worker answers (scripts/site.js gives them their headers)
 const href = f => JSON.stringify(pathToFileURL(path.join(ROOT, f)).href);
 const READ = `import { LANGS, LANG_NAMES, HTML_LANG, privacyDoc } from ${href("src/i18n.js")}; import { DEPLOY } from ${href("src/core/deploy.js")};
 console.log(JSON.stringify({ contact: DEPLOY.PRIVACY.CONTACT, langs: LANGS.map(l => ({ l, lang: HTML_LANG[l] || l, name: LANG_NAMES[l], doc: privacyDoc(l) })) }));`;
@@ -34,8 +34,8 @@ const STYLE = `
 function pageHtml({ contact, langs }) {
   // the contact address in a paragraph becomes a mail link (the text stays the same)
   const para = p => `<p>${escape(p).split(escape(contact)).join(`<a href="mailto:${escape(contact)}">${escape(contact)}</a>`)}</p>`;
-  const section = ({ l, lang, doc }) => `<section id="${l}" lang="${lang}">\n<h1>${escape(doc.title)}</h1>\n${doc.sections.map(s => `<h2>${escape(s.h)}</h2>\n${s.p.map(para).join("\n")}`).join("\n")}\n</section>`;
-  const nav = langs.map(({ l, lang, name }) => `<a href="#${l}" hreflang="${lang}">${escape(name)}</a>`).join("\n");
+  const section = ({ l, lang, doc }) => `<section id="${escape(l)}" lang="${escape(lang)}">\n<h1>${escape(doc.title)}</h1>\n${doc.sections.map(s => `<h2>${escape(s.h)}</h2>\n${s.p.map(para).join("\n")}`).join("\n")}\n</section>`;
+  const nav = langs.map(({ l, lang, name }) => `<a href="#${escape(l)}" hreflang="${escape(lang)}">${escape(name)}</a>`).join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,10 +61,10 @@ ${langs.map(section).join("\n")}
 
 /** writes privacy.html into `out`; → { file: "privacy.html", meta: the page's Content Security Policy (also in the page's own meta tag; scripts/site.js puts it into _headers) } */
 function writePrivacyPage(out) {
-  const html = pageHtml(JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", READ], { encoding: "utf8" })));
+  const html = pageHtml(csp.esmJson(READ));
   const meta = csp.pagePolicy(html);
   fs.writeFileSync(path.join(out, PRIVACY_FILE), html.replace("<head>\n", () => `<head>\n${csp.metaTag(meta)}\n`));
   return { file: PRIVACY_FILE, meta };
 }
 
-module.exports = { PRIVACY_FILE, writePrivacyPage };
+module.exports = { PRIVACY_FILE, PRIVACY_PATHS, writePrivacyPage };

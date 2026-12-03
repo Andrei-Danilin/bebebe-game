@@ -10,7 +10,8 @@
 // A new site file or folder goes into SITE (and, if the installed app needs it offline, into sw.js's precache list).
 const fs = require("fs");
 const path = require("path");
-const { PRIVACY_FILE, writePrivacyPage } = require("./privacy");
+const csp = require("./csp");
+const { PRIVACY_FILE, PRIVACY_PATHS, writePrivacyPage } = require("./privacy");
 
 const ROOT = path.resolve(__dirname, "..");
 // the game itself: shell, PWA files, icons, the art sprites, the ES modules, the vendored three.js (SPEC-025 AC 1)
@@ -33,7 +34,6 @@ const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webma
 const CSP_PATHS = ["/", "/index.html"];
 // SPEC-079: the shell document is also served with no-transform, Cloudflare's documented way to keep its proxy from rewriting it (the edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off); the other files are not HTML and keep the edge's compression
 // SPEC-086: the privacy page (scripts/privacy.js) is HTML too, with a policy of its own (default-src 'none', its one inline style by hash), served at both addresses
-const PRIVACY_PATHS = ["/privacy", "/privacy.html"];
 const cacheControl = p => (CSP_PATHS.includes(p) || PRIVACY_PATHS.includes(p) ? "no-cache, no-transform" : "no-cache");
 const ALL = "/*";
 // SPEC-061: the Android app's game bundle, published under /app/ by the release train (scripts/app-bundle.js): the manifest is revalidated every time, a zip is named by its commit sha and never changes,
@@ -50,10 +50,10 @@ const appBlocks = () => {
 };
 // meta — the shell's policy, privacyMeta — the privacy page's (each as written into its meta tag; the header form is made here)
 const headersFile = (meta = "", privacyMeta = "") => {
-  const csp = meta ? require("./csp").headerPolicy(meta) : "", privacyCsp = privacyMeta ? require("./csp").headerPolicy(privacyMeta) : "";
-  const policyOf = Object.fromEntries([...CSP_PATHS.map(p => [p, csp]), ...PRIVACY_PATHS.map(p => [p, privacyCsp])]);
+  const shell = meta ? csp.headerPolicy(meta) : "", page = privacyMeta ? csp.headerPolicy(privacyMeta) : "";
+  const policyOf = Object.fromEntries([...CSP_PATHS.map(p => [p, shell]), ...PRIVACY_PATHS.map(p => [p, page])]);
   const blocks = [...NO_CACHE, ...PRIVACY_PATHS].map(p => `${p}\n  Cache-Control: ${cacheControl(p)}\n${policyOf[p] ? `  Content-Security-Policy: ${policyOf[p]}\n` : ""}`);
-  if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+  if (shell) blocks.push(`${ALL}\n  Content-Security-Policy: ${csp.baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
   blocks.push(...appBlocks());
   return blocks.join("\n");
 };
@@ -86,7 +86,7 @@ function buildSite({ out = path.join(ROOT, "_site"), stamp = null, farewell = nu
   if (stamp != null) { fs.writeFileSync(path.join(out, STAMP), String(stamp) + "\n"); entries.push(STAMP); }
   const privacy = writePrivacyPage(out);   // SPEC-086: generated, not copied: it is not a file of the repository
   entries.push(privacy.file);
-  fs.writeFileSync(path.join(out, HEADERS), headersFile(require("./csp").metaPolicy(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) || "", privacy.meta));
+  fs.writeFileSync(path.join(out, HEADERS), headersFile(csp.metaPolicy(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) || "", privacy.meta));
   entries.push(HEADERS);
   return entries;
 }
