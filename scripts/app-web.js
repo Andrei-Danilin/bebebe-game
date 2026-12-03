@@ -22,7 +22,7 @@ function buildAppWeb(out = APP_WEB, from = ROOT) {
   // the app has no `_headers`, so the policy of its meta tag is the only one: the one of index.html without the dev server's localhost sources (like the site's header policy; the inline hashes stay valid)
   const index = path.join(out, "index.html"), html = fs.readFileSync(index, "utf8"), meta = csp.metaPolicy(html);
   if (!meta) throw new Error("app-web: index.html has no Content Security Policy meta");
-  fs.writeFileSync(index, html.replace(csp.metaTag(meta), csp.metaTag(csp.stripLocal(meta))));
+  fs.writeFileSync(index, html.replace(csp.metaTag(meta), csp.metaTag(csp.appPolicy(meta))));
   return APP_FILES;
 }
 

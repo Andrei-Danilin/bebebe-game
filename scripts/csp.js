@@ -11,7 +11,7 @@
 // WHY LOCAL IS META-ONLY (Andrei, 2026-11-30): the META policy keeps ws://localhost:8787 and http://localhost:8787 (the `local` server of CFG.ONLINE.SERVERS), because the dev server (`npm run serve`) sends no
 // `_headers`, so there the meta tag is the only policy and `?server=local` must work. The HEADER policy (`headerPolicy`, written into `_headers` by the site build) drops every local source and adds
 // `frame-ancestors 'none'`. The browser enforces both at once (a page under two policies must pass both), so the LIVE site, which has both, can never reach localhost; a dev page has only the meta.
-// SPEC-054: the app has no headers, so its meta policy is the only one there: scripts/app-web.js writes it into app-web/index.html with the local sources stripped (stripLocal), the dev server's door shut.
+// SPEC-054: the app has no headers, so its meta policy is the only one there: scripts/app-web.js writes it into app-web/index.html with the local sources stripped and the site's origin added to connect-src (appPolicy; SPEC-061: the manifest of the game updates), the dev server's door shut.
 // Node built-ins only (precache runs in the core CI job without npm ci); deploy.js is an ES module, read through a short child process so precache stays synchronous.
 const crypto = require("crypto");
 const path = require("path");
@@ -33,13 +33,14 @@ function inlineParts(html) {
 }
 
 let cached = null;
-/** the online servers of src/core/deploy.js: [{ base: "wss://host", health: "https://host/health", ... }] (serverUrls of each CFG.ONLINE.SERVERS value) */
-function deployServers() {
+/** what src/core/deploy.js says: { servers: [{ base: "wss://host", health: "https://host/health", ... }] (serverUrls of each CFG.ONLINE.SERVERS value), site: the site's origin (SHARE_BASE) } */
+function deployFacts() {
   if (cached) return cached;
-  const code = `import { DEPLOY, serverUrls } from ${JSON.stringify(DEPLOY_URL)}; console.log(JSON.stringify(Object.values(DEPLOY.ONLINE.SERVERS).map(serverUrls)));`;
+  const code = `import { DEPLOY, serverUrls } from ${JSON.stringify(DEPLOY_URL)}; console.log(JSON.stringify({ servers: Object.values(DEPLOY.ONLINE.SERVERS).map(serverUrls), site: new URL(DEPLOY.ONLINE.SHARE_BASE).origin }));`;
   cached = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8" }));
   return cached;
 }
+const deployServers = () => deployFacts().servers;
 
 /** the connect-src origins of a server list: the socket's (wss:// or ws://) and the http(s):// one of the same host and port, in the list's order, once each */
 function connectOrigins(servers) {
@@ -90,6 +91,13 @@ const stripLocal = meta => meta.split("; ").map(d => {
 }).join("; ");
 
 /**
+ * SPEC-061: the app's meta policy — no local sources, and the site's origin joins connect-src: the app (https://localhost) fetches the manifest of the game updates from the site (the zip is fetched
+ * by the updater plugin natively, no CSP). The site's own policy is not changed: there the site is 'self'.
+ * @param {string} meta @param {string} [site] the site's origin
+ */
+const appPolicy = (meta, site = deployFacts().site) => stripLocal(meta).split("; ").map(d => (d.startsWith("connect-src ") ? `${d} ${site}` : d)).join("; ");
+
+/**
  * The policy of the `_headers` file, made from the meta policy: the same text without the local sources of connect-src, plus `frame-ancestors 'none'` (the one directive a meta tag cannot carry).
  * @param {string} meta
  */
@@ -113,4 +121,4 @@ function writeMeta(html, servers) {
 /** the policy an index.html carries in its meta tag (null when it has none) */
 const metaPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html); return m ? m[1] : null; };
 
-module.exports = { stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
+module.exports = { appPolicy, stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };

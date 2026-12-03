@@ -33,10 +33,20 @@ const CSP_PATHS = ["/", "/index.html"];
 // SPEC-079: the shell document is also served with no-transform, Cloudflare's documented way to keep its proxy from rewriting it (the edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off); the other files are not HTML and keep the edge's compression
 const cacheControl = p => (CSP_PATHS.includes(p) ? "no-cache, no-transform" : "no-cache");
 const ALL = "/*";
+// SPEC-061: the Android app's game bundle, published under /app/ by the release train (scripts/app-bundle.js): the manifest is revalidated every time, a zip is named by its commit sha and never changes,
+// and the app's WebView page (its origin is capacitor.config.json's server: https://localhost) may read them — that origin only, no other site can fetch a bundle from a page
+const appOrigin = () => { const s = JSON.parse(fs.readFileSync(path.join(ROOT, "capacitor.config.json"), "utf8")).server; return `${s.androidScheme}://${s.hostname}`; };
+const APP_MANIFEST = "/app/app-update.json", APP_ZIPS = "/app/app-bundle-*";
+const appBlocks = () => [
+  `/app/*\n  Access-Control-Allow-Origin: ${appOrigin()}\n`,
+  `${APP_MANIFEST}\n  Cache-Control: no-cache\n`,
+  `${APP_ZIPS}\n  Cache-Control: public, max-age=31536000, immutable\n`
+];
 const headersFile = (meta = "") => {
   const csp = meta ? require("./csp").headerPolicy(meta) : "";
   const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: ${cacheControl(p)}\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
   if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+  blocks.push(...appBlocks());
   return blocks.join("\n");
 };
 const inside = (dir, parent) => { const r = path.relative(parent, dir); return r === "" || !(r.startsWith("..") || path.isAbsolute(r)); };
@@ -87,4 +97,4 @@ if (require.main === module) {
   })().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { SITE, SITE_LATER, STAMP, HEADERS, NO_CACHE, CSP_PATHS, headersFile, buildSite };
+module.exports = { SITE, SITE_LATER, STAMP, HEADERS, NO_CACHE, CSP_PATHS, headersFile, buildSite, appOrigin };
