@@ -13,7 +13,7 @@ function screensOf(b) {
   const openAll = () => { fresh(); for (const w of b.MAIN_WORLDS) Object.assign(b.progress.worlds[w], { unlocked: 20, won: won() }); };
   // (SPEC-075: a screen that owns the Full game turns enforcing on, one that picks a picture quality leaves it: the next one starts as the web beta, owning nothing, at the pinned tier — the order of the list never matters)
   const fresh = () => {
-    b.setProgress(null); b.CFG.MONETIZATION.enforce = false;
+    b.setProgress(null); b.CFG.MONETIZATION.enforce = false; b.entitlement.set("free", "test");   // (SPEC-083: a language's later screens must not inherit the Full game the "owned" screen bought in the first)
     delete window.__bbProbeMs;
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
