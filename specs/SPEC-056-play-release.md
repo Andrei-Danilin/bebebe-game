@@ -37,17 +37,17 @@ Everything the store needs besides the app itself:
 - Known consequence: a personal account that sells in-app shows the developer's **full address** on Google Play (consumer law). Andrei decides before registering whether that is fine, or whether the first release goes out without the purchase.
 
 ## Decisions needed (from Andrei, before the run)
-1. **Developer name** shown in the store, and the **support email** (D-13). A Cloudflare Email Routing address on a domain, or an existing mailbox for now.
+1. ~~**Developer name** shown in the store, and the **support email** (D-13)~~ — confirmed by Andrei 2026-12-03: publisher "BeBeBe Games", contact `support@bebebegames.com` (Cloudflare Email Routing, set up; `DEPLOY.PRIVACY` in `src/core/deploy.js`).
 2. **Who holds the keys** (D-6): Play Console owner account, the upload keystore and its passwords (password manager + offline copy), a backup person with access.
 3. ~~Kostya in the credits (D-9)~~ — decided above.
 4. **Countries** for the first release (suggestion: all where Play is available, with the four languages en/es/pt/ru), and the price tier (USD 2.99 with Play's automatic local prices).
 
 ## Acceptance criteria
 ### Privacy
-1. **Privacy policy pages:**
+1. **Privacy policy pages** (done in SPEC-086):
    - `privacy.html` on the site (served by SPEC-014's site Worker at `/privacy`; the URL is `https://atrapar.bebebegames.com/privacy`, SPEC-073), in en/es/pt/ru, plain and short, from the facts above (Appendix A + server privacy + SPEC-055), with the developer name, contact email and the date;
    - the same text in the grown-ups page's Privacy section (SPEC-025 AC 6d, `privacyTitle` / `privacyText`). The link from the app opens behind the parents' gate.
-1a. **The privacy text tells the truth, and the game has it** (Andrei, 2026-11-30, from the SPEC-057 review rows 2.12 and 6.18: the app has no privacy text, and `docs/server-privacy.md` says "we do not ask for your name" while the game has a name field).
+1a. **The privacy text tells the truth, and the game has it** (done in SPEC-086; Andrei, 2026-11-30, from the SPEC-057 review rows 2.12 and 6.18: the app has no privacy text, and `docs/server-privacy.md` says "we do not ask for your name" while the game has a name field).
    - **Fix the wording first, at the source.** `docs/server-privacy.md` and the new texts say what really happens:
      - the kids' names typed in the game stay **on this device only** and are never sent;
      - online, a kid is shown by a name made of two words from fixed lists;
@@ -63,14 +63,14 @@ Everything the store needs besides the app itself:
      - it shows the text in all four languages and fits at 640×360;
      - `privacy.html` equals the I18N text;
      - no sentence of the text says "we do not ask for your name".
-2. **Terms are not needed.** If Play asks for a website, use the site's home with a link to the privacy page.
+2. **Terms are not needed** (done in SPEC-086: the privacy page is the only legal page). If Play asks for a website, use the site's home with a link to the privacy page.
 
 ### Play Console answers (`docs/store/play-console.md`, for Andrei to copy)
 3. **Target audience and content:**
    - ages "6–8" and "9–12";
    - the Families program, Families policy points checked one by one (no ads, no third-party SDKs that collect data, the parental gate for purchases, links and Share, the privacy policy);
    - the app is not designed for younger children.
-4. **Data safety:** every question with the answer and why, for example:
+4. **Data safety** (done in SPEC-086: the draft answers and the facts table are in `docs/store/play-console.md`; the purchase row waits for SPEC-055): every question with the answer and why, for example:
    - "Does your app collect or share user data?" — the online session data is sent to our server for the game to work and processed ephemerally, so it is not "collected"; purchase information is processed for app functionality;
    - encrypted in transit: yes;
    - data deletion: nothing is kept.

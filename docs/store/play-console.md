@@ -2,7 +2,7 @@
 
 SPEC-086. For Andrei to copy when his Play account is ready (SPEC-056 keeps the rest of the console: target audience, content rating, ads, listing). Written from the code of the day it was written, by Claude, who is not a lawyer: every answer marked **to confirm** is one a specialist in children's privacy should check before it is typed into the form (SPEC-056: one check by someone who knows kids' privacy). The purchase (SPEC-055) is not built: when it is, add its row here, its sentence to `privacyText`, and re-answer "Financial info / Purchase history".
 
-**The policy URL for the listing and the form:** `https://atrapar.bebebegames.com/privacy` (the page of `scripts/privacy.js`; the same text, in the game's language, is behind the parents' gate: Settings, For grown-ups, Privacy). Publisher "BeBeBe Games", contact `support@bebebegames.com` (`src/core/deploy.js` `DEPLOY.PRIVACY`).
+**The policy URL for the listing and the form:** `https://atrapar.bebebegames.com/privacy` (the page of `scripts/privacy.js`; the same text, in the game's language, is behind the parents' gate: Settings, For grown-ups, Privacy). Publisher "BeBeBe Games", contact `support@bebebegames.com` (`src/core/deploy.js` `DEPLOY.PRIVACY`): both **confirmed by Andrei on 2026-12-03** (D-13), and the mailbox exists (Cloudflare Email Routing, set up by Andrei); they are not among the answers to confirm below.
 
 Shorthand: "ephemeral" is Google's word for data that is only processed in memory or kept no longer than needed to serve the request. Our room data lives in a Durable Object's storage until the room closes (at most 15 minutes after the last action, `CFG.ONLINE.IDLE_ROOM_TTL`), then is deleted; whether that counts as ephemeral is the first thing to confirm.
 

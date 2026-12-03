@@ -5,6 +5,8 @@ A top-down arcade game designed by kids: the **Little Ones** team against the **
 **Play:** https://atrapar.bebebegames.com/ (the game works offline after the first visit; add it to your home screen on a phone).
 The old address `andrei-danilin.github.io/bebebe-game` only shows a "The game has moved!" page that carries your progress over (see "The game moved").
 
+**Privacy:** https://atrapar.bebebegames.com/privacy (English, Spanish, Portuguese and Russian; the same text is in the game for grown-ups: Settings, For grown-ups, Privacy, readable offline).
+
 All rights reserved, see `LICENSE`.
 
 - Sneak up **behind** Dad and hug him — he loses an angry heart.
