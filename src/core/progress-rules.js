@@ -96,8 +96,8 @@ const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 // The album date is not kept when it is that far ahead: it only brings the red dot back
 const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
 const tooLate = d => Date.parse(d) > Date.now() + CFG.FINDS.dateSlackDays * 864e5;
-// the dated ids of a save (finds, SPEC-077 secrets): the ones `known` names, with a real date (one too far ahead becomes now)
-const cleanDated = (v, known) => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!known(id)).map(([id, d]) => [id, tooLate(d) ? new Date().toISOString() : d])) : {});
+// the dated ids of a save (finds, SPEC-077 secrets): the ones `known` names, with a real date (one too far ahead becomes now), stored as ISO text (SPEC-087)
+const cleanDated = (v, known) => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!known(id)).map(([id, d]) => [id, new Date(tooLate(d) ? Date.now() : Date.parse(d)).toISOString()])) : {});
 const cleanFinds = v => cleanDated(v, findById), cleanSecrets = v => cleanDated(v, secretById);
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
