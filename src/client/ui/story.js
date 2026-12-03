@@ -51,10 +51,13 @@ function storyPlaceholder(r, locked, soon = true) {   // SPEC-029: soon = false 
   const min = PHONE ? minPx("main") : 13, f = fitLine(L().comicSoon, PHONE ? cpx(16) : 18, min, r.w - 16 * k), ty = r.y + r.h - f.sz;
   lineAt("story:soon", f, cx, ty, LOOK.MENU_LOOK.lockedInk, { plain: true });
 }
-// a row of n page dots centred at (cx, cy), the current one bigger, colourOf(i) the fill of each → the row's rectangle
-export function pageDots(n, cur, cx, cy, colourOf) {
+// a row of n page dots centred at (cx, cy), the current one bigger, colourOf(i) the fill of each; pics[i]: the picture of an art name drawn instead of dot i (once it is in) → the row's rectangle
+export function pageDots(n, cur, cx, cy, colourOf, pics = {}) {
   const k = px(1), dr = LOOK.MENU_LOOK.story.dot * k, step = dr * 3.4, x0 = cx - step * (n - 1) / 2;
-  for (let i = 0; i < n; i++) { circle(x0 + i * step, cy, i === cur ? dr * 1.5 : dr); fillStroke(colourOf(i), 2 * k); }
+  for (let i = 0; i < n; i++) {
+    if (pics[i] && drawArtFit(pics[i], x0 + i * step, cy, dr * (i === cur ? 3.6 : 2.8))) continue;
+    circle(x0 + i * step, cy, i === cur ? dr * 1.5 : dr); fillStroke(colourOf(i), 2 * k);
+  }
   return { x: x0 - dr * 1.5, y: cy - dr * 1.5, w: step * (n - 1) + dr * 3, h: dr * 3 };
 }
 export function drawStory() {

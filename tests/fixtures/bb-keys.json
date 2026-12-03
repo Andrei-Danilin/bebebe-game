@@ -122,6 +122,7 @@
  "finds": "getter",
  "albumInfo": "getter",
  "showAlbumSlot": "function",
+ "showAlbumPage": "function",
  "secrets": "getter",
  "secretMeshes": "function",
  "secretDrawn": "getter",

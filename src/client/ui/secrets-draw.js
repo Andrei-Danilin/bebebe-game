@@ -45,8 +45,8 @@ export function drawSecretJokes(t) {
   }
 }
 
-// the note's picture: the secret's card, until it is in the grey card with its "?", else a gold disc with a star
-function notePicture(id, x, y, size) {
+// a secret's card picture (the note, the Book): the card, until it is in the grey card with its "?", else a gold disc with a star
+export function secretPicture(id, x, y, size) {
   if (drawArtFit(secretArt(id), x, y, size) || drawArtFit("secret_unknown", x, y, size)) return;
   circle(x, y, size / 2); fillStroke("#facc15", 3);
   label("★", x, y + 1, size * 0.6, "#fff");
@@ -76,7 +76,7 @@ export function drawSecretNote() {
   const x = spot.x, y = spot.y - (1 - k) * (z.h + spot.y);
   ctx.save(); ctx.globalAlpha = k;
   rr(x, y, z.w, z.h, px(S.noteRadius)); fillStroke(S.noteColor, 4, S.noteEdge);
-  notePicture(n.id, x + z.pad + z.pic / 2, y + z.h / 2, z.pic);
+  secretPicture(n.id, x + z.pad + z.pic / 2, y + z.h / 2, z.pic);
   const tx = x + 2 * z.pad + z.pic;
   fitText(L().secretNew, tx, y + z.h * 0.3, z.s1, z.fit, "left", S.noteInk, 900, z.s1, true);
   fitText(secretName(n.id), tx, y + z.h * 0.68, z.s2, z.fit, "left", S.nameInk, 900, z.s2, true);

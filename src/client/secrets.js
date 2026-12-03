@@ -4,6 +4,7 @@ import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";
 import { addSecret, progress } from "../core/economy.js";
 import { L } from "../i18n.js";
+import { worldArt } from "./art.js";
 import { LOOK } from "./look.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
@@ -59,3 +60,7 @@ export function secretsInfo() {
   return { found: { ...progress.secrets }, list: CFG.SECRETS.list.map(s => s.id), note: ui.secretNote ? { id: ui.secretNote.id, name: secretName(ui.secretNote.id), title: L().secretNew } : null,
     jokes: st.jokes.map(j => ({ id: j.id, slot: j.slot })), cone: Object.keys(st.cone), cap: st.cap };
 }
+/** how many of the twelve this device has */
+export const secretsFound = () => CFG.SECRETS.list.filter(q => progress.secrets[q.id]).length;
+/** the pictures the Book's page draws: the cards found, the "?" card, and for a secret still missing its world's picture and the 🎁 (the cards of the others are not asked for: they are lazy) */
+export const bookArt = () => ["secret_unknown", "ui_gift", ...CFG.SECRETS.list.flatMap(q => (progress.secrets[q.id] ? [secretArt(q.id)] : q.world ? [worldArt(q.world)] : []))];

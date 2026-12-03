@@ -44,7 +44,7 @@ test("the Progress page has the line 'Album: n / 36' and it opens the album", as
   expect(errors).toEqual([]);
 });
 
-test("six pages, one per world: ← → turn them (the first and last hand on to the next tab), the page of the world played last opens first", async ({ page }) => {
+test("seven pages — one per world, then the Book of secrets: ← → turn them (the first and last hand on to the next tab), the page of the world played last opens first", async ({ page }) => {
   const errors = await openGame(page);
   await page.evaluate(() => { window.__bb.progress.lastWorld = "city"; });
   await openTab(page);
@@ -58,6 +58,8 @@ test("six pages, one per world: ← → turn them (the first and last hand on to
   await page.evaluate(() => { window.__bb.progress.lastWorld = "winter"; });
   await openTab(page);
   expect((await album(page)).world).toBe("winter");
+  await key(page, "ArrowRight");
+  expect((await album(page)).kind, "after the six worlds: the Book of secrets").toBe("secrets");
   await key(page, "ArrowRight");
   expect(await page.evaluate(() => window.__bb.shopTab), "→ on the last page: the next tab").toBe("items");
   expect(errors).toEqual([]);
@@ -210,5 +212,54 @@ test("a world the Full game opens shows silhouettes with the 🎁 and opens the 
     await tapSlot(page, 1);
     expect((await album(page)).bigText, "a tap still says where it hides").toBe("Hidden on level 6 of Football field. Look around!");
   } finally { await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = false; }); }
+  expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-077 AC 16: the Book of secrets ----------
+const secretsOf = ids => page => page.evaluate(ids => { const b = window.__bb; for (const k of Object.keys(b.progress.secrets)) delete b.progress.secrets[k]; for (const id of ids) b.progress.secrets[id] = new Date(Date.now() - 6e4).toISOString(); b.progress.seen.albumAt = new Date().toISOString(); }, ids);
+const book = async (page, ids = []) => { await secretsOf(ids)(page); await openTab(page); await page.evaluate(() => window.__bb.showAlbumPage(window.__bb.WORLDS.length)); await frames(page); return album(page); };
+
+test("the Book of secrets: the last page, 'Book of secrets  n / 12', twelve cards of the list; found ones are told from missing ones", async ({ page }) => {
+  const errors = await openGame(page);
+  const a = await book(page, ["sleepy", "goal"]);
+  expect([a.kind, a.count, a.total, a.slots.length]).toEqual(["secrets", 2, 12, 12]);
+  expect(a.slots.filter(s => s.found).map(s => s.id)).toEqual(["sleepy", "goal"]);
+  expect(await page.evaluate(() => window.__bb.hudRects.find(r => r.id === "album:title").text)).toBe("Book of secrets  2 / 12");
+  expect(await page.evaluate(() => window.__bb.hudRects.filter(r => /^album:label:/.test(r.id)).map(r => r.text))).toEqual(await page.evaluate(() => window.__bb.CFG.SECRETS.list.map(s => { const I = window.__bb.I18N.en, f = ["sleepy", "goal"].includes(s.id); return f ? I.secretName[s.id] : I.secretHint[s.id]; })));
+  expect(await page.evaluate(() => window.__bb.textOverflows), "every text fits").toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a found card shown big: its name and what happened; a missing one: the '?' card with the hint; Escape closes it", async ({ page }) => {
+  const errors = await openGame(page);
+  await book(page, ["goal"]);
+  await tapSlot(page, 7);
+  let a = await album(page);
+  expect([a.big, a.bigFound, a.bigText]).toEqual([7, true, "The ball is in the net!"]);
+  await key(page, "Escape");
+  expect((await album(page)).big, "closed").toBeNull();
+  await tapSlot(page, 6);
+  a = await album(page);
+  expect([a.big, a.bigFound, a.bigText]).toEqual([6, false, "Splash through many puddles"]);
+  expect(errors).toEqual([]);
+});
+
+test("a secret of a world the Full game opens shows the 🎁 and its tap opens the Full game card; one of any world is a normal card", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = true; });
+  const a = await book(page, []);
+  expect(a.slots.filter(s => s.gift).map(s => s.id), "the world secrets of the closed worlds").toEqual(["goal", "icecream", "statues", "surf", "snowdad"]);
+  await tapSlot(page, 7);
+  expect((await album(page)).big, "the tap did not open the card big").toBeNull();
+  await tapSlot(page, 0);
+  expect((await album(page)).big, "an any-world secret opens its card").toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("the twelve cards are lazy: none is resident (the sprites at home do not grow); the Book's art list asks only for what it draws", async ({ page }) => {
+  const errors = await openGame(page);
+  const r = await page.evaluate(() => ({ resident: window.__bb.ART_RESIDENT.filter(n => /^secret_|^ui_secrets$/.test(n)), all: window.__bb.ART_NAMES.filter(n => /^secret_/.test(n)).length }));
+  expect(r.resident, "nothing of the secrets is resident").toEqual([]);
+  expect(r.all, "the twelve cards and the '?' card are known").toBe(13);
   expect(errors).toEqual([]);
 });
