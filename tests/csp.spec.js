@@ -47,7 +47,7 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
     }
     // localhost: in the META policy (the dev server has no _headers), in no header at all
     expect(META, "the meta policy lets the dev page reach the local server").toMatch(/ws:\/\/localhost:8787 http:\/\/localhost:8787/);
-    expect(headers, "no localhost and no 127.0.0.1 in the site's headers").not.toMatch(/localhost|127\.0\.0\.1|\[::1\]/);
+    expect(headers.split("\n").filter(l => !l.includes("Access-Control-Allow-Origin")).join("\n"), "no localhost and no 127.0.0.1 in the site's headers (but /app/'s CORS line names the app's own page, https://localhost: SPEC-061)").not.toMatch(/localhost|127\.0\.0\.1|\[::1\]/);
     // the all-paths block: the base policy (a subset of the full one) and X-Frame-Options, once
     const all = blocks.find(b => b[0] === "/*");
     expect(line(all, "Content-Security-Policy")).toBe("object-src 'none'; base-uri 'self'; frame-ancestors 'none'");

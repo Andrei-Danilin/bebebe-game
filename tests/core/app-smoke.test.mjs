@@ -66,7 +66,7 @@ test("robustness: a wait that hangs becomes an error of its step; an attach that
   const ctx = { device: deviceOf(2), say: l => lines.push(l) };
   await smoke.attachReady(ctx, async () => {});
   assert.equal(ctx.page, page);
-  assert.deepEqual(lines, ["attach try 1 failed (no WebView yet); starting the app again", "attach try 2 failed (no WebView yet); starting the app again", "attached", "ready"]);
+  assert.deepEqual(lines, ["attach try 1 failed (no WebView yet); starting the app again", "attach try 2 failed (no WebView yet); starting the app again", "attached", "ready", "WebView ?"]);   // (the fake page has no user agent: the run says which WebView it had, "?" when it cannot)
   let closed = 0;   // the page attaches, then closes while the game is awaited: the same retry
   const ctx2 = { device: deviceOf(0), say: () => {} };
   await smoke.attachReady(ctx2, async () => { if (++closed === 1) throw new Error("Target page, context or browser has been closed"); });

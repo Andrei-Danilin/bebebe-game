@@ -55,6 +55,7 @@ const LOGIC_GETTERS = ["online", "onlineName", "onlineShare", "errorLog", "glRes
   "tiptoe", "bubbleTextOff", "langSel",
   "acc",    // SPEC-034: the live accumulator (game-time seconds, plain number); SPEC-032: the 👣 toggles, the bubbles-without-letters switch, the language screen's highlight
   "fitCount", "updateReady", "updateChecks",
+  "appUpdateNow",                  // SPEC-061: the app's Update now state (phase and percent, plain data)
   "rain",                          // SPEC-051: the coin rain of the active game (a copy of G.rain: the clock, the coins, what each slot took — plain data; rainHud is the drawn part)
   "finds",                         // SPEC-076: the level's find, what the device has found and the list (plain data; albumInfo is the drawn part)
   "previewInfo"];   // SPEC-041: the level card previews built / hits / size — plain numbers   // SPEC-038: counters and flags (how many times fit() ran, the new-version hint) — plain numbers, nothing drawn

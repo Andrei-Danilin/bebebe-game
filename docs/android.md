@@ -37,6 +37,17 @@ The app's page lives on `https://localhost`: `server.androidScheme` = `https` an
 
 The online servers allow this origin (`CFG.ONLINE.ORIGINS`). Room links point at the web address (`SHARE_BASE`); the app does not open `?room=` links yet, the child reads the code aloud.
 
+## Game updates (SPEC-061)
+
+The app gets the game's files from the site without a store release; `docs/release-android.md` has the bundle, the signature, hold and rollback, and key custody.
+
+- **The updater** is `@capgo/capacitor-updater` (MPL-2.0, `THIRD_PARTY_LICENSES.md`) in **manual mode**: `capacitor.config.json` `CapacitorUpdater` has `autoUpdate` false and the cloud's three addresses (`updateUrl`, `statsUrl`, `channelUrl`) empty, `allowModifyUrl` and `allowSetDefaultChannel` false, `disableJSLogging` true and `osLogging` false. There is **no Capgo account or channel**, and the plugin sends no statistics. `appReadyTimeout` = `CFG.APP_UPDATE.READY_WAIT` x 1000 (a test pins it); `autoDeleteFailed` is false, so a bundle that was rolled back stays in the plugin's list with status `error`: that list is the memory of bad versions. The same plugin carries Google Play's in-app updates (`com.google.android.play:app-update`), so there is no second plugin.
+- **The page checks the signature** (`app-update.js`, WebCrypto) before any download; the plugin checks the zip's SHA-256 natively; then `set`.
+- **`bundleNeeds`** (`android/native-version.json`): the lowest app `versionCode` a game bundle can run on. A spec that adds or changes a plugin, a gradle dependency or native code runs `node scripts/native-version.js --update` and the app ships in a store release; `tests/core/native-version.test.mjs` fails otherwise.
+- **The plugin's on-device id.** The library makes a random UUID for itself on the device. It is never sent (no statistics, no cloud address), logging is off, and it is not in Auto Backup or cleared by Erase.
+- **What the network sees.** The manifest is a plain GET (the WebView's default User-Agent). The zip download is made by the plugin and carries the plugin's own User-Agent (the app id and the Android version). Nothing that names the child or the device is added (`docs/server-privacy.md`).
+- **The origin does not change.** A bundle runs on `https://localhost` like the built-in files, so the save is untouched by updates; `tests/native.spec.js` and the emulator smoke check it.
+
 ## Saves
 
 - The save lives in **Capacitor Preferences** (Android SharedPreferences file `CapacitorStorage.xml`) behind the storage seam: `useNativeStorage()` in `save.js` (called by `main.js` before `loadSave`) swaps the backend; `nativeBackend` in `storage.js` cuts every call after `LOOK.SAVE_NATIVE_TIMEOUT` s.
@@ -58,7 +69,7 @@ The online servers allow this origin (`CFG.ONLINE.ORIGINS`). Room links point at
 
 ## Permissions
 
-`INTERNET` only (`com.android.vending.BILLING` comes with SPEC-055). No location, camera, microphone, contacts or notifications. `scripts/app-permissions.js` holds the one allow-list; `tests/native.spec.js` reads the app's and every plugin's manifest, and CI runs the script on gradle's **merged** manifest of the debug and the release build (a library can add a permission of its own). No FileProvider, no `google-services`, no signing in gradle.
+`INTERNET`, plus `ACCESS_NETWORK_STATE` and `WAKE_LOCK`, which the update plugin's WorkManager needs for its downloads (SPEC-061, Andrei 2026-12-03); the `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE` it also asks for are removed in the app's manifest (`tools:node="remove"`): the app downloads only while the game is open, never at boot or in the background. WorkManager's `RescheduleReceiver` (boot) is disabled by default and stays off on API 24+, and nothing in the plugin starts a foreground service, so no component was removed (`com.android.vending.BILLING` comes with SPEC-055). No location, camera, microphone, contacts or notifications. `scripts/app-permissions.js` holds the one allow-list; `tests/native.spec.js` reads the app's and every plugin's manifest, and CI runs the script on gradle's **merged** manifest of the debug and the release build (a library can add a permission of its own). No FileProvider, no `google-services`, no signing in gradle.
 
 ## Icons
 
@@ -69,12 +80,13 @@ The online servers allow this origin (`CFG.ONLINE.ORIGINS`). Room links point at
 | Job | What | When |
 |---|---|---|
 | `debug` | `assembleDebug` + `lint`, the merged-manifest permission check, the `debug-apk` artifact | a `SPEC-*` push that changes `android/`, `capacitor.config.json`, the package files, `scripts/app-*.js`, `scripts/site.js`, `src/`, `index.html` or the workflow; a pull request that changes `android/` (Dependabot); a `v*` tag; by hand |
-| `smoke` | the APK on an emulator (API 34, Google APIs, software GL), driven by `scripts/app-smoke.js`: the bridge works under our CSP, the game starts and plays, Back returns to the map, the save survives an app update and a cleared cache, the version code matches | tags, by hand, and a push that changed the Android files; never for a `src/` change alone, never on a pull request |
-| `tour` | the device tour (`scripts/app-tour.js`) on the same emulator: splash, first launch, home, both landscape rotations and a portrait lock, a display cutout, a level and its win, the app stopped right after it, one short online room on **production** (the app hosts, a Chromium guest joins from the live site), Back, the launcher icon; screenshots, `tour.md` and the logcat go into the `tour-out` artifact (14 days) | by hand only (`gh workflow run android.yml --ref <branch>`) |
+| `smoke` | the APK on an emulator (API 34, the plain Android image without Google services, software GL), driven by `scripts/app-smoke.js`: the bridge works under our CSP, the game starts and plays, Back returns to the map, the save survives an app update and a cleared cache, the version code matches | tags, by hand, and a push that changed the Android files; never for a `src/` change alone, never on a pull request |
+| `update-smoke` | `scripts/app-update-smoke.js` on its own emulator and test APK (a throwaway signing key made in the job, its public half only in the test build; a manifest server on the runner at `10.0.2.2`, cleartext allowed only in that patched project): switch to a signed bundle B at the home screen with the save kept, a bundle signed by another key refused, a bundle whose entry module throws rolled back; `sign` needs it | the same as `smoke` |
+| `tour` | the device tour (`scripts/app-tour.js`) on an API 34 emulator with the Google APIs image (the other jobs use the plain one): splash, first launch, home, both landscape rotations and a portrait lock, a display cutout, a level and its win, the app stopped right after it, one short online room on **production** (the app hosts, a Chromium guest joins from the live site), Back, the launcher icon; screenshots, `tour.md` and the logcat go into the `tour-out` artifact (14 days) | by hand only (`gh workflow run android.yml --ref <branch>`) |
 | `release` | an **unsigned** release AAB (`bundleRelease`); version, permissions and `debuggable` checked on the merged manifest; no secret, no caches | a `v*` tag; by hand |
 | `sign` | signs the AAB with the upload key and keeps `release-aab` 90 days | a tag, or a hand start of `master`; only a commit that is on `master` |
 
-The emulator smoke runs on API 34 only, which takes the `addDocumentStartJavaScript` path; the inline-bridge fallback (WebView 94-95) is pinned by a test of `index.html`'s order, but no device runs it. Dependabot has the `gradle` ecosystem for `android/` (weekly, minors and patches grouped); Capacitor's majors only come by a spec.
+Both emulator smokes run on API 34 only (`target: default`, no Google services: the `google_apis` image's Google services died and killed the app), print the WebView they have. API 34 takes the `addDocumentStartJavaScript` path; the inline-bridge fallback (WebView 94-95) is pinned by a test of `index.html`'s order, but no device runs it. Dependabot has the `gradle` ecosystem for `android/` (weekly, minors and patches grouped); Capacitor's majors only come by a spec.
 
 ## Signing
 

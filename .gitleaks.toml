@@ -13,3 +13,11 @@ useDefault = true
 # [[allowlists]]
 # description = "the fake METRICS_KEY value of tests/fixtures/…: a made-up string, not a key"
 # paths = ['''tests/fixtures/example\.json''']
+
+# SPEC-061: the app bundle's signing key is an EC P-256 PKCS8 key; made by scripts/app-key.js it is printed as bare base64 (no PEM lines), which the default rules do not recognise. Every such key starts with the same 48
+# characters (the DER header of a P-256 PKCS8 key and the start of its private scalar's field). The public key (SPKI, "MFkwEwYH…") does not match. tests/core/gitleaks-rule.test.mjs builds a key at run time and tries it.
+[[rules]]
+id = "ec-p256-pkcs8-base64"
+description = "a bare base64 EC P-256 PKCS8 private key (the app bundle signing key's form)"
+regex = '''MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg[A-Za-z0-9+/]{60,}={0,2}'''
+keywords = ["MIGHAgEAMBMGByqGSM49AgEG"]

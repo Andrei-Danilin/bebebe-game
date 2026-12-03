@@ -101,7 +101,8 @@ test("D4: the app's index.html carries the site's policy without the dev server'
     const html = fs.readFileSync(path.join(out, "index.html"), "utf8"), source = csp.metaPolicy(read("index.html")), meta = csp.metaPolicy(html);
     assert.ok(source.includes("localhost"), "the source index.html (the dev server's meta) has localhost: the test means something");
     assert.ok(!/localhost|127\.0\.0\.1/.test(meta), "no local source in the app");
-    assert.equal(meta, csp.stripLocal(source), "the same policy, only connect-src loses its local sources");
+    assert.equal(meta, csp.appPolicy(source), "the same policy: connect-src loses its local sources and gains the site's origin (SPEC-061: the game updates' manifest; tests/core/app-site.test.mjs)");
+    assert.equal(meta.split("; ").filter(d => !d.startsWith("connect-src")).join("; "), csp.stripLocal(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), "every other directive is the page's own");
     assert.equal(csp.policy(html).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), meta.split("; ").filter(d => !d.startsWith("connect-src")).join("; "), "the hashes are those of the inline scripts and style of the app's page");
     assert.ok(!meta.includes("frame-ancestors"), "a meta tag cannot carry frame-ancestors");
     assert.equal((html.match(/http-equiv="Content-Security-Policy"/g) || []).length, 1);

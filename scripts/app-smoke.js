@@ -60,6 +60,7 @@ async function attachReady(ctx, until) {
       ctx.say("attached");
       await until(ctx.page);
       ctx.say("ready");
+      if (!ctx.webview) { ctx.webview = await Promise.resolve().then(() => ctx.page.evaluate(() => (/Chrome\/[\d.]+/.exec(navigator.userAgent) ?? ["?"])[0])).catch(() => "?"); ctx.say(`WebView ${ctx.webview}`); }   // which WebView this image has (the evidence of a run says it)
       return;
     } catch (e) {
       const why = String(e.message || e).split("\n")[0];
@@ -75,6 +76,41 @@ async function relaunch(ctx) {
   await stopApp(ctx.device);
   await startApp(ctx.device);
   await attachReady(ctx, () => quietly(ctx));
+}
+// The emulator's system can kill the app under a step (runs 47094795696 and 47097455769: "Killing ... depends on provider com.google.android.gms ... in dying proc", a few seconds after a start). That one kill — and
+// only that one — is no fault of the app: it is started again and attached again. A crash of the app (a FATAL EXCEPTION of its package) or a death logcat does not explain is a failure, never a restart.
+const killedByGms = new RegExp(`Killing (\\d+):${APP_ID}[^\\n]*depends on provider[^\\n]*in dying proc`, "g");
+const crashed = new RegExp(`FATAL EXCEPTION[^\\n]*\\n[^\\n]*Process: ${APP_ID}`);
+/**
+ * Is the app gone because the system killed it for the Google-services reason? false = it runs. Throws when it is gone for any other reason (a crash, an unexplained death). Each new kill line of the log counts once
+ * (the pid of a kill it handled is remembered in ctx.killed: the log is a ring buffer, a count of its lines would drift), the restarts are counted in ctx.restarts and printed. `api` = { sh } (a test gives a fake).
+ */
+async function appGone(ctx, api = { sh }) {
+  if ((await api.sh(ctx.device, `pidof ${APP_ID}`).catch(() => "")).toString().trim()) return false;
+  const log = (await api.sh(ctx.device, "logcat -d", 60_000).catch(() => "")).toString();
+  if (crashed.test(log)) throw new Error(`the app crashed (FATAL EXCEPTION in ${APP_ID}): it is not started again`);
+  const pids = [...log.matchAll(killedByGms)].map(m => m[1]), handled = (ctx.killed ??= new Set());
+  if (!pids.some(pid => !handled.has(pid))) throw new Error("the app is gone and logcat shows no new Google-services kill: it is not started again");
+  for (const pid of pids) handled.add(pid);
+  ctx.restarts = (ctx.restarts ?? 0) + 1;
+  ctx.say(`restart ${ctx.restarts}: the system killed the app (Google's services died), starting it again`);
+  return true;
+}
+// a dead app is started again and attached again; `api` = { sh, startApp, attach } (a test gives fakes). Returns whether it had to.
+async function ensureAlive(ctx, api = { sh, startApp, attach }) {
+  if (!(await appGone(ctx, api))) return false;
+  await api.startApp(ctx.device);
+  ctx.page = await api.attach(ctx.device).catch(() => ctx.page);
+  return true;
+}
+/** runs `step`; when it fails because the system killed the app, the app is started again (the quiet start) and the step runs once more — `tries` in all. A step that fails with the app alive fails as it did */
+async function survivingKill(ctx, step, { tries = 3, api = { sh, relaunch } } = {}) {
+  for (let n = 1; ; n++) {
+    try { return await step(); } catch (e) {
+      if (n >= tries || !(await appGone(ctx, api))) throw e;
+      await api.relaunch(ctx);
+    }
+  }
 }
 // once, before the first start: the emulator has booted, the launcher has the focus (the system is done with its own start-up), and it has had SETTLE_MS of quiet (a configuration change
 // right after boot recycles the app's process under a test that has just attached)
@@ -133,13 +169,13 @@ const CHECKS = [
     } },
   // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
   { id: "update", what: "installing the APK over the installed app (an update) and starting it again keeps the save: the coins are still there",
-    run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await savedCoins(ctx.page); } },
+    run: async ctx => { await bounded(ctx.device.installApk(APK), 180_000, "install", "installing the APK over the app"); await relaunch(ctx); await survivingKill(ctx, () => savedCoins(ctx.page)); } },
   { id: "clear-cache", what: "clearing the app's cache (run-as rm of cache and code_cache) and starting it again keeps the save: the coins are still there",
     run: async ctx => {
       await sh(ctx.device, `am force-stop ${APP_ID}`);
       await sh(ctx.device, `run-as ${APP_ID} sh -c "rm -rf cache code_cache"`);
       await relaunch(ctx);
-      await savedCoins(ctx.page);
+      await survivingKill(ctx, () => savedCoins(ctx.page));
     } },
   { id: "version", what: "the installed versionCode (dumpsys package) is package.json's (major * 10000 + minor * 100 + patch)",
     run: async ({ device }) => {
@@ -197,6 +233,7 @@ async function execute({ name, checks, out = OUT, say = console.log, always = fa
     say("launching");
     await setup(ctx);
     failed = await runChecks(ctx, checks, say);
+    if (ctx.restarts) say(`the system killed the app ${ctx.restarts} time(s) and it was started again`);
   } catch (e) {
     say(`FAIL ${e.step || "launch"}: the app did not install, start or attach to its WebView — ${String(e.message || e).split("\n")[0]}`);
   }
@@ -212,4 +249,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attachReady, waitReady, relaunch, runChecks, execute, bounded, sh };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, appGone, sleep, crashed, runChecks, execute, bounded, sh, savedCoins };

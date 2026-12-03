@@ -51,7 +51,7 @@ Since SPEC-066 the game keeps what a rollback would otherwise cut — the unknow
 
 A rollback across a `COMPAT.version` bump leaves site tabs that already run the newer site on "the server is being updated" (`serverOlder`) until they reload: their game is newer than the rolled-back server.
 
-`gh workflow run release.yml --ref master -f ref=vX.Y.Z` (the `ref` input defaults to `master`: a bare `gh workflow run release.yml --ref master` redeploys `master`'s tested HEAD)
+`gh workflow run release.yml --ref master -f ref=vX.Y.Z` (the `ref` input defaults to `master`: a bare `gh workflow run release.yml --ref master` redeploys `master`'s tested HEAD). **This rolls back only the site** (SPEC-061): the Android apps stay on the newer game bundle they have unless `-f app_manifest=rollback:vX.Y.Z` is also given (or `hold`): `docs/release-android.md`.
 
 - The workflow comes from `master`. The `ref` input (SPEC-025 AC 13) makes it test, build and deploy that tag. The first job
   resolves the tag to its commit sha once. The sharded tests run on that sha, then its site is built, deployed and checked

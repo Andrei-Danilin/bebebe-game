@@ -17,6 +17,8 @@ updates:
     ignore:
       - dependency-name: "three"
       - dependency-name: "eslint-plugin-sonarjs"
+      # SPEC-061: @capgo/capacitor-updater (the app's game updates and Play in-app update) is NOT ignored: its minors and patches come grouped like the others; its native code is built into the app, so the maintenance
+      # pass reads its changelog, and a PR that changes the Android side is a store release (docs/release-android.md)
       # SPEC-054: the Capacitor packages move to a new major together, with the Android project's migration (security/deadlines.json says when it is due): a spec of its own, like three.js. Minors and patches come as usual
       - dependency-name: "@capacitor/*"
         update-types: ["version-update:semver-major"]

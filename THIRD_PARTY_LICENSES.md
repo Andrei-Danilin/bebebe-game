@@ -6,6 +6,7 @@ game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not 
 | Component | Version | Files | Licence | Source |
 |---|---|---|---|---|
 | three.js | r187 (`three@0.187.0`) | `vendor/three/three.module.js`, `vendor/three/three.core.js` | MIT — `vendor/three/LICENSE` (copyright 2010–2026 three.js authors) | jsDelivr's minified copies (`three.module.min.js`, `three.core.min.js`) of the npm package `three@0.187.0` build files `build/three.module.js` and `build/three.core.js`, written by `npm run vendor:three` |
+| @capgo/capacitor-updater | 8.54.2 | its Android code (Java), built into the Android app by gradle (`android/capacitor.settings.gradle`); nothing of it is on the site | MPL-2.0 (file-level copyleft: its files are used unchanged, so there is nothing of ours to publish; the source is the project's) | https://github.com/Cap-go/capacitor-updater |
 
 ## three.js
 
@@ -22,6 +23,15 @@ game is written for it. Dev-only tools (Playwright, ESLint, sharp, …) are not 
   vendored `REVISION` equals the minor version of `three` in `package.json` and `node_modules`, and the vendored module exports
   exactly what the npm build exports. A new three.js version is a spec of its own: new vendored files, this table, and
   `npm run precache` (the service worker's three.js cache is named by the version).
+
+## @capgo/capacitor-updater (SPEC-061)
+
+- **What:** the Android app's game updates and Google Play's in-app update, in one Capacitor plugin. **Manual mode** with our own server: `capacitor.config.json` turns the plugin's automatic updates off and empties the three addresses it would
+  otherwise talk to (`updateUrl`, `statsUrl`, `channelUrl`: its default is Capgo's cloud), so it sends nothing anywhere; the app downloads from our own site and the page verifies the ECDSA P-256 signature before it asks the plugin to
+  download (`src/client/app-update.js`, `scripts/app-bundle.js`). No Capgo account, channel or statistics. Play's in-app update calls (`com.google.android.play:app-update`, Google's library, pulled in by the plugin) are part of it.
+- **Licence:** MPL-2.0. We use the files unmodified, so the obligation is to keep the licence notice (this file) and to not hide the source: it is public at the link above. Pinned to an exact version in `package.json`; Dependabot
+  proposes its updates with the other dev dependencies, and a change of the plugin or of our Java code moves `android/native-version.json` (`node scripts/native-version.js --update`).
+- **Check:** `tests/native.spec.js` (the installed package says MPL-2.0 and the pinned version), `tests/core/app-updater-config.test.mjs` (the settings, the pin, this table).
 
 ## Dev tools of the quality gates (SPEC-065) — not shipped
 

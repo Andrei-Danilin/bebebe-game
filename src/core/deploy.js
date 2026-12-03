@@ -9,6 +9,7 @@
 const SHARE_BASE = "https://atrapar.bebebegames.com/";
 export const OLD_SITE_ORIGIN = "https://play.bebebe-atrapar.workers.dev";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
+const APP_PATH = "app/";   // SPEC-061: where the site publishes the app's game bundles (scripts/app-bundle.js, the site's _headers)
 
 /**
  * SPEC-059: the one place that turns an online server's base into the URLs the client calls: { base, rooms: "<https base>/rooms", health: "<https base>/health", ws: "<wss base>/ws?room=" } (append the room code to ws; SPEC-060: health is GET /health, the early version check).
@@ -38,6 +39,15 @@ export const DEPLOY = {
     PROTOCOL_GRACE_DAYS: 30,
     PROTOCOL_HISTORY: [{ protocol: 1, since: "2026-11-29" }]
   },
+  // SPEC-061: the Android app's game updates (the release train publishes the signed bundles on the site Worker under /app/; scripts/app-bundle.js, src/client/app-update.js). Here, not in config.js, so tuning one
+  // does not move CORE_BUILD. BUNDLE_BASE — the address of the bundles (a manifest's `url` must start with it) and MANIFEST_URL — the file the app asks, both under APP_PATH; PUBLIC_KEY — the ECDSA P-256 key the manifests
+  // are verified with (SPKI DER, base64; Andrei's, 2026-12-03: `node scripts/app-key.js --new` made the pair, the private half is the secret APP_BUNDLE_SIGNING_KEY of the environment `app-signing`, which only master reaches; an empty key would make the app refuse every
+  // manifest). CHECK_EVERY — seconds: at most one check of the manifest per that long (on start and on return to the app); READY_WAIT — seconds a new bundle has to say notifyAppReady() once the game is ready (capacitor.config.json
+  // appReadyTimeout = READY_WAIT x 1000, a test pins it; not less than LOOK.SPLASH_MAX_S: the game may take that long to start); PLAY_HIGH_PRIORITY — the Google Play update priority (0-5) from which it is installed at
+  // once, not offered; FLUSH_WAIT — seconds the app waits for its saves to be written before it switches bundle or installs an update; SWITCH_RECHECK — seconds: a bundle that waited longer than this for a safe moment is checked
+  // against the manifest once more before the switch (a hold or a rollback published meanwhile)
+  APP_UPDATE: { APP_PATH, BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json", PUBLIC_KEY: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbIaEeydbZqQg9osC3gI0wCysNNCyjUSiCMKzwXRtn2tGXZwk5uyAfhxlGT/nS/G0t7RpIsy5IstREaez5wm4UQ==",
+    CHECK_EVERY: 3600, READY_WAIT: 30, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 3, SWITCH_RECHECK: 300 },
   // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014 AC 13); FAREWELL_DAYS — how many days the old address
   // (GitHub Pages) keeps the farewell page before the repository goes private (SPEC-014 AC 14)
   MOVE_MAX: 65536,
