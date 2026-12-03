@@ -3,7 +3,8 @@
 
 import { progress, spendCoins } from "../core/economy.js";
 import { clamp, vrand } from "../core/util.js";
-import { BIG_SKINS, DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, indexOfId, isFree } from "../core/wardrobe.js";
+import { FULL, rewardUsable } from "../core/progress-rules.js";
+import { BIG_SKINS, DAD_EXTRAS, EXTRAS, EXTRA_SLOTS, HAIRS, HATS, JACKETS, PANTS, SLOTS, indexOfId, isFree } from "../core/wardrobe.js";
 import { saveProgress, writeOutfits } from "./progress.js";
 import { playSound } from "./sound.js";
 import { screenChanged } from "./state.js";
@@ -22,7 +23,7 @@ export const netLook = v => ({ ...v, extra: indexOfId(EXTRAS, v.extra) });
 /** the id of Dad's accessory in the look of the host as the Room holds it (none when it says none or an id this build does not know) */
 export const netDadExtra = v => DAD_EXTRAS[indexOfId(DAD_EXTRAS, v?.dadExtra)].id;
 /** the Big One as the wardrobe shows him: his look (BIG_SKINS) and Dad's accessory (SPEC-078) */
-export const bigSkin = () => ({ ...BIG_SKINS[skinSel.big], extra: DAD_EXTRAS[skinSel.dadExtra].id });
+export const bigSkin = (dadExtra = skinSel.dadExtra) => ({ ...BIG_SKINS[skinSel.big], extra: DAD_EXTRAS[dadExtra].id });
 // SPEC-022: образы боссов (Андрей: свой образ у каждого; вид придумал Claude по art/4_papas_bosses, 4_papas_bosses_new,
 // 5_papas_main_boss). Строятся на папе (образ "dad", точки m.anchors и свои материалы m.mats): цвета футболки, штанов, обуви
 // (legs: "skin" — голые ноги, шорты отдельной деталью) и список деталей (BOSS_PARTS); крупнее на LOOK.BOSS_SCALE (bossScale).
@@ -74,10 +75,19 @@ const OWN_KEY = { hat: "hats", jacket: "jackets", pants: "pants", big: "big", ex
 export const LISTS = { ...SLOTS, big: BIG_SKINS, dadExtra: DAD_EXTRAS };
 const itemOf = (slot, idx) => LISTS[slot][idx];
 export const LOOK_SLOTS = ["hat", "jacket", "pants"];   // платные слоты маленьких (причёски бесплатные)
-export const ownsItem = (slot, idx) => {
+// the save has the item (SPEC-078: an accessory is earned — owned.extra — never bought)
+const savedItem = (slot, idx) => {
   const it = itemOf(slot, idx);
-  return isFree(it) || progress.owned[OWN_KEY[slot]].includes(it.id);   // SPEC-078: an accessory is earned (owned.extra), never bought
+  return isFree(it) || progress.owned[OWN_KEY[slot]].includes(it.id);
 };
+// SPEC-083: an accessory the purchase keeps from this device — a paid world's reward waits for the Full game (the save keeps it: buying opens it); nothing is held with the Full game (the web beta has it)
+const heldByPurchase = (slot, idx) => {
+  if (!EXTRA_SLOTS[slot]) return false;
+  const ent = ports.entitlement();
+  return ent !== FULL && !rewardUsable(progress, itemOf(slot, idx).from, ent);
+};
+// the item is this device's to wear: the save has it and the purchase does not hold it
+export const ownsItem = (slot, idx) => savedItem(slot, idx) && !heldByPurchase(slot, idx);
 let tryingOn = false;  // на экране нарядов примерено некупленное (skinSel ≠ skinKeep)
 // SPEC-078: an accessory worn that is not earned is a try-on too (lockedItems is what the Buy button sells, and an accessory is never sold: it is not in it)
 const wornUnearned = () => ["p1", "p2"].some(k => !ownsItem("extra", skinSel[k].extra)) || !ownsItem("dadExtra", skinSel.dadExtra);
@@ -108,6 +118,19 @@ export function randomOutfit(pk) {
   setBuyArmed(null); updateTryOn(); saveSkins(); ports.redress();
 }
 const at = (skins, slot) => (slot === "dadExtra" ? skins : skins.p1);   // where an accessory's pick lives: Dad's on the skins, a kid's in player 1's look (SPEC-078)
+// SPEC-083: the accessory pick as it is drawn in play and sent online: one the save holds that this device may not wear is none (a try-on is not in the save: the menus' showcase shows it)
+const wornExtra = (slot, idx) => (savedItem(slot, idx) && heldByPurchase(slot, idx) ? 0 : idx);
+/** player `pk`'s picks in the showcase, in play and on the Progress page: the shown ones, a held accessory as none */
+export const playPicks = pk => ({ ...skinSel[pk], extra: wornExtra("extra", skinSel[pk].extra) });
+/** player `pk`'s look in the showcase and in play */
+export const playLook = pk => makeLook(playPicks(pk));
+/** the Big One in the showcase and in play */
+export const playBigSkin = () => bigSkin(wornExtra("dadExtra", skinSel.dadExtra));
+/** the look the Room is told: the kept one (never a try-on), and of the accessories only those this device owns, by id */
+export const keptLook = () => {
+  const { hair, hat, jacket, pants, extra } = skinKeep.p1, sent = (slot, idx) => LISTS[slot][ownsItem(slot, idx) ? idx : 0].id;
+  return { hair, hat, jacket, pants, extra: sent("extra", extra), dadExtra: sent("dadExtra", skinKeep.dadExtra) };
+};
 // SPEC-078 "Try it on": the accessory `idx` of `slot` ("extra": player 1's, "dadExtra": Dad's) worn now — an earned one is the look that is kept
 export function wearExtra(slot, idx) {
   at(skinSel, slot)[slot] = idx;
@@ -141,8 +164,8 @@ export function endTryOn() {
 }
 // некупленное (после сброса прогресса) → стартовый вид этого слота; SPEC-078: и аксессуар, которого нет → ничего
 export function fitOutfitsToOwned() {
-  for (const pk of ["p1", "p2"]) for (const sl of [...LOOK_SLOTS, "extra"]) if (!ownsItem(sl, skinKeep[pk][sl])) skinKeep[pk][sl] = DEFAULT_SKINS[pk][sl];
-  for (const sl of ["big", "dadExtra"]) if (!ownsItem(sl, skinKeep[sl])) skinKeep[sl] = DEFAULT_SKINS[sl];
+  for (const pk of ["p1", "p2"]) for (const sl of [...LOOK_SLOTS, "extra"]) if (!savedItem(sl, skinKeep[pk][sl])) skinKeep[pk][sl] = DEFAULT_SKINS[pk][sl];   // (SPEC-083: what the save holds stays, whether this device may wear it or not)
+  for (const sl of ["big", "dadExtra"]) if (!savedItem(sl, skinKeep[sl])) skinKeep[sl] = DEFAULT_SKINS[sl];
   skinSel = cloneSkins(skinKeep); setBuyArmed(null); tryingOn = false; saveSkins();
 }
 // для тестов: стартовые виды, ничего не примерено

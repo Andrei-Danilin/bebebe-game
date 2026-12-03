@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { BIG_SKINS, DAD_EXTRAS, EXTRAS } from "../../core/wardrobe.js";
-import { bigSkin, makeLook, skinSel } from "../outfits.js";
+import { bigSkin, makeLook, playPicks, skinSel } from "../outfits.js";
 import { CSS_H, CSS_W, PHONE, UH, UW } from "../screen.js";
 import { inWardrobe, mode, ui } from "../state.js";
 import { buildBigModel, buildLittleModel, modelOf } from "./characters.js";
@@ -19,7 +19,9 @@ import { LOOK } from "../look.js";
 // SPEC-078: + the accessory (a look with none: 0 — the lobby's look has no such field before step 5)
 const lookKey = o => `L${o.hair}|${o.hat}|${o.jacket}|${o.pants}|${o.extra | 0}`;
 const bigKey = () => `B${skinSel.big}|${skinSel.dadExtra}`;
-export const outfitModel = who => (typeof who === "number" ? modelOf(G.littles[who]) : previewCache.get(who === "big" ? bigKey() : lookKey(skinSel[who])));
+// the picks a kid's preview shows: the wardrobe's (a try-on included), on the Progress page what is worn (SPEC-083: a held accessory is none)
+const picksOf = pk => (progressTab() ? playPicks(pk) : skinSel[pk]);
+export const outfitModel = who => (typeof who === "number" ? modelOf(G.littles[who]) : previewCache.get(who === "big" ? bigKey() : lookKey(picksOf(who))));
 // ---------- Превью нарядов (рисуется в «окошки» UI-слоя) ----------
 const previewScene = new THREE.Scene();
 
@@ -47,8 +49,8 @@ export const skinPanels = () => progressTab() ? [{ key: "p1", ...progressGeom().
   : SKIN_KEYS.map((key, i) => ({ key, x: skinCx(i) - 95, y: 136, w: 190, h: LOOK.MENU_LOOK.wardrobe.deskPanelH }));
 export function renderPreviews(t) {
   const defs = {
-    p1: [lookKey(skinSel.p1), () => buildLittleModel(makeLook(skinSel.p1), false)],
-    p2: [lookKey(skinSel.p2), () => buildLittleModel(makeLook(skinSel.p2), false)],
+    p1: [lookKey(picksOf("p1")), () => buildLittleModel(makeLook(picksOf("p1")), false)],
+    p2: [lookKey(picksOf("p2")), () => buildLittleModel(makeLook(picksOf("p2")), false)],
     big: [bigKey(), () => buildBigModel(bigSkin())]
   };
   const s = CSS_W / UW;

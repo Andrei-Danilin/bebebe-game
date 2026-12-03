@@ -6,6 +6,7 @@ import { CFG, worldFindList } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { pageFull } from "../../../core/progress-rules.js";
 import { wearExtra } from "../../outfits.js";
+import { ports } from "../../ports.js";
 import { rewardOf } from "../../rewards.js";
 import { drawExtraPicture } from "../extra-picture.js";
 import { L } from "../../../i18n.js";
@@ -72,9 +73,10 @@ function drawPaper(r) {
 }
 // ---------- the rewards (SPEC-078): the accessories a page or a count of secrets gives ----------
 const rewardWidth = (items, pic) => items.length * pic + (items.length - 1) * own("picGap");
-// the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; until it is earned their silhouettes
-function rewardPictures(items, earned, x, cy, pic) {
-  items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + own("picGap")), y: cy, size: pic, locked: !earned }));
+// the pictures of a reward (the kid's, then Dad's) from x (their left edge) on the line cy, `pic` px each; in colour once this device may wear it or only the Full game keeps it from the kid (SPEC-083: earned, 🎁), else their silhouettes
+function rewardPictures(reward, x, cy, pic) {
+  const locked = !(reward.usable || (reward.earned && reward.gift));
+  reward.items.forEach((it, i) => drawExtraPicture(it.slot, it.idx, { x: x + pic / 2 + i * (pic + own("picGap")), y: cy, size: pic, locked }));
 }
 const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
 // "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row; `icon`: only the wardrobe's picture (the Book's three slots, when their words do not all fit)
@@ -83,6 +85,8 @@ function tryButton(items, box, id, icon = false) {
   if (icon) return iconOnlyButton(box.x, box.y, box.w, box.h, "shop_wardrobe", "👕", M().friends, act, "small", id);
   return Object.assign(fitButton(box.x, box.y, box.w, box.h, L().rewardTry, M().friends, act, "small"), { id });
 }
+// SPEC-083: 🎁 in place of "Try it on" — only the Full game opens this reward: a tap opens its card, as the map's 🎁 does
+const giftButton = (box, id) => iconOnlyButton(box.x, box.y, box.w, box.h, "ui_gift", "🎁", M().friends, off(() => ports.openFullCard()), "small", id);
 // "New in the wardrobe!" in up to two rows, its right edge at x, centred on the line cy → its width
 function newLine(id, x, cy, maxW) {
   const rows = noteRows(L().rewardNew, own("label"), minHint(), maxW, 2);
@@ -90,19 +94,24 @@ function newLine(id, x, cy, maxW) {
   rowsAt(id, { ...rows, align: "right" }, x, cy - rows.rows.length * rows.sz * LINE_H / 2, M().ink, 800);
   return rows.w;
 }
-// the strip at the bottom of a world's page, from the right: its two accessories (silhouettes until the page is full) and, once it is, "New in the wardrobe!" and "Try it on" beside them; at the left the gold stamp and
+// the right end of a strip, from the edge `right` on the line cy: "New in the wardrobe!" and "Try it on" (the reward can be worn), or the 🎁 (only the Full game opens it), or nothing → where the pictures end
+function rewardEnd(reward, right, cy, maxW) {
+  const h = own("strip"), g = own("gap");
+  if (reward.usable) {
+    const bw = tryWidth(h);
+    tryButton(reward.items, { x: right - bw, y: cy - h / 2, w: bw, h }, "album:try");
+    return right - bw - g - newLine("album:new", right - bw - g, cy, maxW) - g;
+  }
+  if (!reward.gift) return right;
+  giftButton({ x: right - h, y: cy - h / 2, w: h, h }, "album:gift");
+  return right - h - g;
+}
+// the strip at the bottom of a world's page, from the right: its two accessories (silhouettes until the page is full and the device may wear them) and "New in the wardrobe!" and "Try it on" beside them (🎁 when only the Full game opens them); at the left the gold stamp and
 // "Complete!" (a full page), or what to finish (a world the progress keeps shut)
 function drawStrip(r, w, full, wo, reward) {
-  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, { items, earned } = reward, pw = rewardWidth(items, pic);
-  let right = r.x + r.w;
-  if (earned) {
-    const bw = tryWidth(h);
-    tryButton(items, { x: right - bw, y: cy - h / 2, w: bw, h }, "album:try");
-    right -= bw + g;
-    right -= newLine("album:new", right, cy, r.w * A().newW) + g;
-  }
-  const picsAt = right - pw;
-  rewardPictures(items, earned, picsAt, cy, pic);
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, pw = rewardWidth(reward.items, pic);
+  const picsAt = rewardEnd(reward, r.x + r.w, cy, r.w * A().newW) - pw;
+  rewardPictures(reward, picsAt, cy, pic);
   const left = full ? r.x + h * A().stamp + g : r.x, room = picsAt - g - left;
   if (full) {
     const s = h * A().stamp;
@@ -134,34 +143,46 @@ function drawSecret(s, i, cell) {
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
   Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, secretName(s.id), off(act), "album:slot:" + i, cell.w), { main: i === 0 });   // (the button's name is the secret's, hint or not: the hint is drawn text, and ends with "…" in one language)
 }
-// the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is, else what it takes; the slots share the width by
-// what they hold → what the probe reads
-function bookRewards(r) {
-  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic;
-  const make = btn => CFG.SECRET_REWARDS.map(n => {
-    const { items, earned } = rewardOf("secrets:" + n), need = earned ? null : noteRows(L().extraFromSecrets(n), own("label"), minHint(), r.w * A().needW, 2);
-    return { n, items, earned, need, w: rewardWidth(items, pic) + g + (earned ? btn : need.w) };
+// the three slots of the Book's strip with the Try-it-on button of width `btn`: each its reward, what leads (the button or the 🎁) and, unless earned, its need line — which shares what the other parts leave of the strip's width (never less than
+// LOOK.ALBUM_LOOK.needW of it), so a long language's line takes one row or two, not three
+function bookSlots(r, btn, pic) {
+  const h = own("strip"), g = own("gap");
+  const slots = CFG.SECRET_REWARDS.map(n => {
+    const reward = rewardOf("secrets:" + n), lead = reward.usable ? btn : h * Number(reward.gift);
+    return { n, reward, lead, needed: !(reward.usable || (reward.earned && reward.gift)) };
   });
+  const fixed = slots.reduce((a, s) => a + rewardWidth(s.reward.items, pic) + g + s.lead + (s.needed && s.lead ? g : 0), 0), needers = slots.filter(s => s.needed).length;
+  const room = Math.max(r.w * A().needW, (r.w - 2 * g - fixed) / Math.max(1, needers));
+  return slots.map(s => {
+    const need = s.needed ? noteRows(L().extraFromSecrets(s.n), own("label"), minHint(), room, 2) : null;
+    return { ...s, need, w: rewardWidth(s.reward.items, pic) + g + s.lead + (need ? (s.lead ? g : 0) + need.w : 0) };
+  });
+}
+// the strip of the Book (SPEC-078): a slot for each count of CFG.SECRET_REWARDS — its accessories (silhouettes until the count of secrets is found) and, beside them, "Try it on" once it is (SPEC-083: 🎁 when only the Full game opens
+// it, with what it takes while it is not earned), else what it takes; the slots share the width by what they hold → what the probe reads
+function bookRewards(r) {
+  const h = own("strip"), g = own("gap"), cy = r.y + r.h - h / 2, pic = h * A().rewardPic, make = btn => bookSlots(r, btn, pic);
   const width = list => list.reduce((a, s) => a + s.w, 0) + 2 * g;
   const words = make(tryWidth(h)), icon = width(words) > r.w, slots = icon ? make(h) : words;   // (all three earned in a long language: the buttons shrink to the wardrobe's picture)
   let x = r.x + Math.max(0, (r.w - width(slots)) / 2);   // (the slots go in the middle, g apart: a little room left over is no reason to spread them)
   slots.forEach((s, i) => {
-    rewardPictures(s.items, s.earned, x, cy, pic);
-    const bx = x + rewardWidth(s.items, pic) + g;
-    if (s.earned) tryButton(s.items, { x: bx, y: cy - h / 2, w: s.w - (bx - x), h }, "album:try:" + i, icon);
-    else {
+    const { items, usable, gift } = s.reward, bx = x + rewardWidth(items, pic) + g;
+    rewardPictures(s.reward, x, cy, pic);
+    if (usable) tryButton(items, { x: bx, y: cy - h / 2, w: s.lead, h }, "album:try:" + i, icon);
+    else if (gift) giftButton({ x: bx, y: cy - h / 2, w: h, h }, "album:gift:" + i);
+    if (s.need) {
       if (PHONE) noteText("hint", s.need.sz);
-      rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx, cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));
+      rowsAt("album:need:" + i, { ...s.need, align: "left" }, bx + (s.lead ? s.lead + g : 0), cy - s.need.rows.length * s.need.sz * LINE_H / 2, M().lockedInk, 800, L().extraFromSecrets(s.n));
     }
     x += s.w + g;
   });
-  return slots.map(s => ({ n: s.n, items: s.items.map(q => q.id), earned: s.earned }));
+  return { rewards: slots.map(s => ({ n: s.n, items: s.reward.items.map(q => q.id), earned: s.reward.earned })), giftSlots: slots.filter(s => s.reward.gift).map(s => s.n) };
 }
 // the Book's body: the grid, then the strip of the rewards → what the probe reads
 function bookBody(inner, g) {
   const list = CFG.SECRETS.list, cols = A().bookCols, rows = A().bookRows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((s, i) => drawSecret(s, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }));
-  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, rewards: bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
+  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, ...bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
 }
 
 // ---------- a world's page ----------
@@ -170,7 +191,7 @@ function worldBody(inner, g, w) {
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift, w));
   drawStrip(inner, w, full, wo, reward);
-  return { world: w, count: worldFinds(w), total: list.length, full, reward: { items: reward.items.map(q => q.id), earned: reward.earned }, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
+  return { world: w, count: worldFinds(w), total: list.length, full, reward: { items: reward.items.map(q => q.id), earned: reward.earned }, gift: reward.gift, closed: wo.open ? null : wo.reason, slots: list.map(f => ({ id: f.id, level: f.level, found: !!progress.finds[f.id] })) };
 }
 
 // ---------- the screen ----------

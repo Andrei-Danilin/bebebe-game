@@ -328,7 +328,7 @@ a cupcake crown and more): 16 in all. They cannot be bought. Fill a world's page
 accessories, one for the kids and one for Dad; the Book of secrets gives three more at 4, 8 and 12 secrets. A locked one shows
 its grey shape and says what earns it; the album and the Book have a "Try it on" button, and a red dot marks something new in
 the Wardrobe. 🎲 only picks accessories you have. Friends in an online room see the accessory you wear, and the host's Dad
-wears the host's. Bots and bosses wear none.
+wears the host's. Bots and bosses wear none. The accessories of the paid worlds come with the Full game: on a device without it only the Park's page and the secrets of the free worlds give accessories you can wear, the others wait under a 🎁 (nothing is lost: buying the Full game opens them at once).
 
 The basic clothes are free (all hair, 4 hats, 4 jackets, 4 pants, Classic, Ogre and the Dad); the rest cost 40, 80 or 150
 coins and are kept forever once bought. A locked item shows 🔒 and its price: flip to it to try it on, then tap
