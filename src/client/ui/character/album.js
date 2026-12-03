@@ -96,7 +96,7 @@ function drawSecret(s, i, cell) {
   const rows = noteRows(text, own("label"), minHint(), tw, found ? 2 : A().bookLines, { maxH: cell.h });
   rowsAt(`album:label:${i}`, { ...rows, align: "left" }, x, cy - rows.rows.length * rows.sz * LINE_H / 2, M().ink, 800, text);
   const act = gift ? () => tapWorldTab(s.world) : () => { st().big = i; };
-  Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, text, off(act), "album:slot:" + i, cell.w), { main: i === 0 });
+  Object.assign(regButton(cell.x, cell.y, cell.w, cell.h, secretName(s.id), off(act), "album:slot:" + i, cell.w), { main: i === 0 });   // (the button's name is the secret's, hint or not: the hint is drawn text, and ends with "…" in one language)
 }
 // the Book's body: the grid (the strip's room at the bottom stays free: SPEC-078 puts the three secret rewards there) → what the probe reads
 function bookBody(inner, g) {
