@@ -115,6 +115,19 @@ async function fakeBridge(page, ...plugins) {
   for (const p of plugins) await page.addInitScript(...[].concat(p));
 }
 
+// A Preferences plugin like Capacitor's ({ key, value } calls; a write reaches the store inside the call, the answer comes after a delay, as the bridge's do). Its store is kept in sessionStorage so it outlives
+// a reload, as the app's SharedPreferences outlive the page; `dead`: it never answers.
+function fakePreferences({ dead }) {
+  const store = () => JSON.parse(sessionStorage.getItem("prefs") || "{}"), put = o => sessionStorage.setItem("prefs", JSON.stringify(o));
+  const later = v => (dead ? new Promise(() => {}) : new Promise(r => setTimeout(() => r(v), window.__prefsDelay ?? 20)));   // a test slows the answers down: the page is gone before any
+  window.Capacitor.Plugins.Preferences = {
+    get: ({ key }) => later({ value: key in store() ? store()[key] : null }),
+    set: ({ key, value }) => { const o = store(); o[key] = value; put(o); return later(); },
+    remove: ({ key }) => { const o = store(); delete o[key]; put(o); return later(); },
+    keys: () => later({ keys: Object.keys(store()) })
+  };
+}
+
 // SPEC-008: the game in sim mode — the balance tests and scripts/balance.js open it the same way (SPEC-023: = sim: true)
 const openSim = (page, opts = {}) => openGame(page, { ...opts, sim: true });
 
@@ -381,4 +394,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { fakePreferences, noIntro, noTutorial, noTips, pinQuality, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

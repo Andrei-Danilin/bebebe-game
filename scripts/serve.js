@@ -92,4 +92,4 @@ if (require.main === module) {
   makeServer().listen(PORT, () => console.log(`bebebe-game: http://localhost:${PORT}/`));
 }
 
-module.exports = { makeServer, startServer, rootIdOf, ROOT };
+module.exports = { makeServer, startServer, rootIdOf, ROOT, TYPES };

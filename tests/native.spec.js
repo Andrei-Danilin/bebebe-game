@@ -1,7 +1,7 @@
 // SPEC-054 AC 2 / 4: the game inside the Android app (Capacitor's WebView). There the bridge puts `Capacitor` on the window before the page's scripts run;
 // these tests fake it with an init script (src/client/native.js is the one place that reads it).
 const { test, expect } = require("./pw");
-const { openGame, openGameHttp, reloadGame, fakeBridge } = require("./helpers");
+const { openGame, openGameHttp, reloadGame, fakeBridge, fakePreferences } = require("./helpers");
 
 test.use({ serviceWorkers: "allow" });
 
@@ -51,18 +51,6 @@ test("AC 4: native unregisters a worker an earlier version registered", async ({
 });
 
 // ---------- AC 5: the native save backend (Capacitor Preferences) ----------
-// A Preferences plugin like Capacitor's ({ key, value } calls; a write reaches the store inside the call, the answer comes after a delay, as the bridge's do). Its store is kept in sessionStorage so it outlives
-// a reload, as the app's SharedPreferences outlive the page; `dead`: it never answers.
-function fakePreferences({ dead }) {
-  const store = () => JSON.parse(sessionStorage.getItem("prefs") || "{}"), put = o => sessionStorage.setItem("prefs", JSON.stringify(o));
-  const later = v => (dead ? new Promise(() => {}) : new Promise(r => setTimeout(() => r(v), window.__prefsDelay ?? 20)));   // a test slows the answers down: the page is gone before any
-  window.Capacitor.Plugins.Preferences = {
-    get: ({ key }) => later({ value: key in store() ? store()[key] : null }),
-    set: ({ key, value }) => { const o = store(); o[key] = value; put(o); return later(); },
-    remove: ({ key }) => { const o = store(); delete o[key]; put(o); return later(); },
-    keys: () => later({ keys: Object.keys(store()) })
-  };
-}
 const withPreferences = (page, opts = {}) => fakeBridge(page, [fakePreferences, { dead: false, ...opts }]);
 const prefs = page => page.evaluate(() => JSON.parse(sessionStorage.getItem("prefs") || "{}"));
 const localKeys = (page, prefix = "bebebe-save") => page.evaluate(p => Object.keys(localStorage).filter(k => k.startsWith(p)), prefix);
