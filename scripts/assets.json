@@ -1,6 +1,6 @@
 {
   "sizes": { "icon": 256, "button": 512, "buttonSticker": 192, "smallIcon": 128, "logo": 1024, "background": 1600, "tip": 1000 },
-  "budget": { "totalKB": 5700, "backgroundKB": 250 },
+  "budget": { "totalKB": 5750, "backgroundKB": 250 },
   "encode": { "quality": 86, "alphaQuality": 100, "paperQuality": 80, "effort": 4 },
   "pad": 4,
   "sources": [
@@ -92,6 +92,8 @@
     { "src": "47_stickers_beach_winter.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "rekey": { "sticker_winter_9": { "coreFrac": 0.4, "distFrac": 0.85, "edge": 3 } }, "names": ["sticker_beach_3", "sticker_beach_6", "sticker_beach_9", "sticker_beach_12", "sticker_beach_15", "sticker_beach_18", "sticker_winter_3", "sticker_winter_6", "sticker_winter_9", "sticker_winter_12", "sticker_winter_15", "sticker_winter_18"] },
     { "src": "49a_secrets_1.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "quality": 70, "names": ["secret_sleepy", "secret_dizzy", "secret_grouphug", "secret_doublekiss", "secret_banana2", "secret_closecall"] },
     { "src": "49b_secrets_2.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "quality": 70, "names": ["secret_puddles", "secret_goal", "secret_icecream", "secret_statues", "secret_surf", "secret_snowdad"] },
+    { "src": "50_extras_kids.webp", "resident": false, "mode": "sheet", "size": "smallIcon", "edge": 3, "quality": 70, "names": ["extra_starshades", "extra_facepaint", "extra_moustache", "extra_noseglasses", "extra_snorkel", "extra_scarf", "extra_clownnose", "extra_cupcakehat"] },
+    { "src": "51_extras_dad.webp", "resident": false, "mode": "sheet", "size": "smallIcon", "edge": 3, "quality": 70, "names": ["extra_partyhat", "extra_sweatband", "extra_chefhat", "extra_gradcap", "extra_lei", "extra_earmuffs", "extra_curlers", "extra_cupcakecrown"] },
     { "src": "48_album_icons.webp", "resident": true, "mode": "sheet", "size": "smallIcon", "names": ["ui_album", null, "ui_magnifier", null, null, null] },
     { "src": "48_album_icons.webp", "resident": false, "mode": "sheet", "size": "icon", "names": [null, "ui_secrets", null, "stamp_complete", "sticker_tape", "secret_unknown"] },
     { "src": "52_album_page.webp", "resident": false, "mode": "paper", "size": "background", "name": "album_page" },
