@@ -655,7 +655,8 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-078 fix check, LOW, memory) Every non-album Character tab prefetches the Album's start page (about 4.9 MB decoded, mostly `album_page`) while it is shown. Narrow it to the tabs beside the Album, or to the page's stickers, if tablets run short.
 - (SPEC-061, security) A native signature check before the plugin's `set` (the plugin's RSA mode, or a small Kotlin ECDSA check): today the signature is checked in the page (WebCrypto) and the plugin checks only the zip's SHA-256 (`docs/security/threat-model.md` R32).
 - (SPEC-061) Multi-file delta updates: Capgo 8.47+ `download({ manifest })` with content-addressed files under `/app/files/`, so a release downloads only what changed (today the whole zip, about 18 MB, every release).
-- (SPEC-061, Andrei's call) Background downloads on Wi-Fi only: today a bundle downloads on any network; Update now stays immediate.
+- ~~(SPEC-061, Andrei's call) Background downloads on Wi-Fi only: today a bundle downloads on any network; Update now stays immediate.~~ — done in SPEC-082
+- (SPEC-082 review, LOW) A background download that started on Wi-Fi is not cancelled when the phone drops to mobile data (up to ~18 MB); cancel it if it ever matters.
 - (SPEC-061) A Playwright boot of the unzipped bundle under the app's CSP at `https://localhost` (the emulator smoke is the only check of that today).
 - (SPEC-061) Remove `survivingKill` / `appGone` from `scripts/app-smoke.js` once runs on the default emulator image show no kills of the app.
 - (SPEC-061, LOW, simplicity) The old recursive directory walks in `scripts/lint.js`, `scripts/precache.js` and `scripts/compat-probe.js` become `fs.readdirSync(dir, { recursive: true })` (`app-bundle.js` and `native-version.js` use it).

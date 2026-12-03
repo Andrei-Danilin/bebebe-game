@@ -21,6 +21,7 @@ interface Window {
 }
 interface Navigator {
   standalone?: boolean;
+  connection?: EventTarget & { type?: string };   // Network Information API (Android WebView; SPEC-082)
 }
 interface Document {
   webkitFullscreenElement?: Element | null;
