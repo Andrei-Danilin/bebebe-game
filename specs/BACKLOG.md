@@ -658,7 +658,7 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-061) Multi-file delta updates: Capgo 8.47+ `download({ manifest })` with content-addressed files under `/app/files/`, so a release downloads only what changed (today the whole zip, about 18 MB, every release).
 - ~~(SPEC-061, Andrei's call) Background downloads on Wi-Fi only: today a bundle downloads on any network; Update now stays immediate.~~ — done in SPEC-082
 - (SPEC-082 review, LOW) A background download that started on Wi-Fi is not cancelled when the phone drops to mobile data (up to ~18 MB); cancel it if it ever matters.
-- (SPEC-061) A Playwright boot of the unzipped bundle under the app's CSP at `https://localhost` (the emulator smoke is the only check of that today).
+- ~~(SPEC-061) A Playwright boot of the unzipped bundle under the app's CSP at `https://localhost` (the emulator smoke is the only check of that today).~~ — done in SPEC-085.
 - (SPEC-061) Remove `survivingKill` / `appGone` from `scripts/app-smoke.js` once runs on the default emulator image show no kills of the app.
 - (SPEC-061, LOW, simplicity) The old recursive directory walks in `scripts/lint.js`, `scripts/precache.js` and `scripts/compat-probe.js` become `fs.readdirSync(dir, { recursive: true })` (`app-bundle.js` and `native-version.js` use it).
 - (SPEC-061, LOW, simplicity) One shared CLI argument reader for the scripts (`opt(name)` / `flag(name)` are written again in `app-bundle.js` and several others).
@@ -677,3 +677,5 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-081 run) The Book's missing-card hints and the strip's 'Find N secrets' text still exceed their room at 640×360 and 667×375 under the audit's ×1.15 font margin (es 'Quedate en el agua…', pt 'Deixe o Papai passear…', 'Найди секретов: 12'); they are cut to the line limit as before. Put `fits: true` on the other book lines of `tests/audit-screens.js` after a layout change.
 - (SPEC-081 run) knip reported the native `@capgo/capacitor-updater` as an unused dependency, so `npm run quality` was red on master after SPEC-061; SPEC-081 added it to `ignoreDependencies` in `knip.jsonc`.
 - (SPEC-084 review, MEDIUM) The weekly Security workflow's Semgrep CE job is red since SPEC-061: "a project file failed to parse: scripts/app-permissions.js (PartialParsing)" (lines 21–22, a regex chain). While it is red, a real Semgrep ERROR in that file would go unnoticed. Rewrite the line Semgrep cannot parse, or exclude that one file in `security/semgrep.yml` with a reason (SPEC-087 or the monthly pass).
+- (SPEC-085 review, LOW, tests) `openGame` and `openGameHttp` in `tests/helpers.js` are near-copies; `openGameHttp` could be `openGame` with a base option.
+- (SPEC-085 review, LOW, tests) One `directive(policy, name)` parser exported from `scripts/csp.js` for `tests/csp.spec.js` and `tests/app-bundle-boot.spec.js`.
