@@ -6,7 +6,7 @@ Branch: SPEC-086-privacy
 Decided by:
 - Andrei (2026-12-03, the run scope): a privacy page in four languages plus draft Data safety answers, now, ahead of the Play release (SPEC-056 stays parked until his Play account is ready).
 - Andrei (2026-11-30, SPEC-056 AC 1a): the text tells the truth; one source for every copy; the in-app copy is behind the parents' gate.
-- Andrei (D-13): the publisher name and the contact address. **Until he confirms, the run uses the recommended values below** (one place in the code, so changing them later is one line and a release): publisher "BeBeBe Games", contact `support@bebebegames.com` (a Cloudflare Email Routing address forwarding to the developer Google account; Andrei turns Email Routing on for the zone).
+- Andrei (D-13): the publisher name and the contact address. **Confirmed 2026-12-03:** publisher "BeBeBe Games", contact `support@bebebegames.com` (Cloudflare Email Routing to the developer Google account, set up by Andrei). One place in the code.
 - Claude: the text (not a lawyer: SPEC-056 keeps the one check by someone who knows kids' privacy).
 
 ## Description
@@ -50,6 +50,6 @@ The store listing texts, screenshots, content rating, the upload pipeline and th
 ## Numbers and texts
 | key | value |
 |---|---|
-| `DEPLOY.PUBLISHER` | "BeBeBe Games" (Andrei to confirm) |
-| `DEPLOY.CONTACT` | `support@bebebegames.com` (Andrei to confirm; Email Routing is his step) |
+| `DEPLOY.PUBLISHER` | "BeBeBe Games" (Andrei, 2026-12-03) |
+| `DEPLOY.CONTACT` | `support@bebebegames.com` (Andrei, 2026-12-03; routing set up) |
 | `I18N.*.privacyTitle`, `privacyText`, the button label | en, es, pt, ru, written in the run |
