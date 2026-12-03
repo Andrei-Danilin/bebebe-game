@@ -4,6 +4,7 @@ import { CFG, findById, WORLDS } from "../core/config.js";
 import { G } from "../core/active.js";
 import { findOf, findShown } from "../core/finds.js";
 import { addFind, progress } from "../core/economy.js";
+import { pageFull } from "../core/progress-rules.js";
 import { logEvent } from "../core/events.js";
 import { L, lang } from "../i18n.js";
 import { LOOK } from "./look.js";
@@ -35,10 +36,8 @@ export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...worldSt
 export const worldStickerArt = world => (CFG.FINDS_ON ? worldStickers(world).map(f => stickerName(f.id)) : []);
 /** how many of the world's stickers the device has */
 export const worldFinds = w => worldStickers(w).filter(f => progress.finds[f.id]).length;
-/** the page of this world is full: the device has all its stickers (from the save, whatever way they came: a pickup, a merge, a code, a restored copy) */
-export const albumPageFull = w => worldFinds(w) === worldStickers(w).length;
-/** the worlds whose page is full (`__bb.finds.full`); SPEC-078 grants its rewards from this, never from an event, and exports it then */
-const fullPages = () => WORLDS.filter(albumPageFull);
+/** the worlds whose page is full (`__bb.finds.full`): from the save, whatever way the stickers came (a pickup, a merge, a code, a restored copy) — SPEC-078 grants the accessories from the same state (`grantRewards`, in `addFind` and at every load) */
+const fullPages = () => WORLDS.filter(w => pageFull(progress, w));
 // the newest dated find or secret: its date (ms; 0 when the device has none) and whether it is a secret
 function newestEntry() {
   const newest = { at: 0, secret: false };
@@ -72,7 +71,7 @@ export function foundFind(id) {
   const fresh = addFind(id, new Date().toISOString()), world = findById(id).world;
   saveProgress();
   ui.found = { id, t: 0 };
-  if (fresh && albumPageFull(world)) logEvent("albumPageDone", { world });   // telemetry only (the log of this game): the page is full, once, when the sticker that fills it is new — what the album shows and SPEC-078 grants comes from fullPages()
+  if (fresh && pageFull(progress, world)) logEvent("albumPageDone", { world });   // telemetry only (the log of this game): the page is full, once, when the sticker that fills it is new — what the album shows and the grant comes from the state
 }
 /** ages the banner and the flight (the client's clock: every step of the game) */
 export function foundTick(dt) {

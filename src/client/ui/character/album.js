@@ -4,10 +4,11 @@
 // go back (flow.js closeShop). The dot: a red dot on the Character button and on the tab while a find is newer than seen.albumAt. Client module.
 import { CFG } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
+import { pageFull } from "../../../core/progress-rules.js";
 import { L } from "../../../i18n.js";
 import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumDot, albumPageFull, albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
+import { albumDot, albumPages, findName, worldFinds, worldStickers } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
 import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
@@ -107,7 +108,7 @@ function bookBody(inner, g) {
 
 // ---------- a world's page ----------
 function worldBody(inner, g, w) {
-  const list = worldStickers(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = albumPageFull(w);
+  const list = worldStickers(w), wo = worldOpenNow(w), gift = wo.reason === "purchase", full = pageFull(progress, w);
   const cols = A().cols, rows = A().rows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((f, i) => drawSlot(f, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }, gift, w));
   drawStrip(inner, w, full, wo);

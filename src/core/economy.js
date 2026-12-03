@@ -1,7 +1,7 @@
 // SPEC-011 AC 2b: the player's economy — the one owner of progress and the coin book. Core module.
 import { CFG } from "./config.js";
 import { logEvent } from "./events.js";
-import { freshProgress, loadProgress } from "./progress-rules.js";
+import { freshProgress, grantRewards, loadProgress } from "./progress-rules.js";
 import { G } from "./active.js";
 
 // SPEC-011 AC 2b: экономика игрока — единственный владелец progress (простые данные: миры, монетки, запас, рукавицы, наряды,
@@ -36,8 +36,14 @@ function addDated(map, id, at) {
   map[id] = at;
   return true;
 }
-export const addFind = (id, at) => addDated(progress.finds, id, at);
-export const addSecret = (id, at) => addDated(progress.secrets, id, at);
+// SPEC-078: and the accessories that page or count of the Book earns are granted at once (the same grant runs at every load)
+function addEarned(map, id, at) {
+  const fresh = addDated(map, id, at);
+  grantRewards(progress);
+  return fresh;
+}
+export const addFind = (id, at) => addEarned(progress.finds, id, at);
+export const addSecret = (id, at) => addEarned(progress.secrets, id, at);
 // покупка: хватает монеток → списать (событие buy:<item> с минусом) и true; не хватает → ничего не меняет, false
 export function spendCoins(item, amount) {
   if (progress.coins < amount) return false;
