@@ -316,3 +316,20 @@ test("a portrait phone with the rotate notice up: one pass per draw, the notice 
     for (const q of r) { expect(q.passes, `${q.mode}: one pass`).toBe(1); expect(q.wall, q.mode).toBe(true); expect(q.buttons, `${q.mode}: nothing to press under the notice`).toBe(0); expect(q.shrunk, q.mode).toBeNull(); }
   } finally { await context.close(); }
 });
+
+// SPEC-081 AC 1: a note breaks after a hyphen, and a word longer than the row is a misfit the screen reports (the audit reads __bb.textOverflows)
+test("noteRows breaks after a hyphen and reports a word longer than the row", async ({ page }) => {
+  await openGame(page);
+  const r = await page.evaluate(async () => {
+    const { noteRows } = await import("./src/client/ui/text.js"), b = window.__bb, size = 20;
+    const whole = noteRows("Mwah-mwah-mwah", size, size, 1e4, 1).w, long = noteRows("Antidisestablishmentarianism", size, size, 1e4, 1).w;   // (the measure of this machine's font)
+    const hyphen = noteRows("Mwah-mwah-mwah", size, size, whole * 0.7, 3);
+    b.drawNow();   // (a new frame: the list of misfits starts empty)
+    const word = noteRows("Antidisestablishmentarianism", size, size, long * 0.5, 3);
+    return { hyphen, word, over: b.textOverflows.map(q => q.text) };
+  });
+  expect(r.hyphen.rows, "the long hyphenated word breaks after a hyphen").toEqual(["Mwah-mwah-", "mwah"]);
+  expect(r.hyphen.fit, "and so it fits").toBe(true);
+  expect([r.word.rows.length, r.word.fit], "a single word wider than the row is a misfit").toEqual([1, false]);
+  expect(r.over, "and the frame says so").toEqual(["Antidisestablishmentarianism"]);
+});

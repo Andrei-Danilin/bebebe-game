@@ -31,7 +31,7 @@ function storyFitCases([langs, scales, deskMin]) {
     const hud = b.hudRects, t = hud.find(h => h.id === textId), pic = info.picBox;
     if (!t) return fail(at, `no ${textId}`);
     if (!pic) return fail(at, "no picture box");
-    if (!t.rows || t.rows.join(" ") !== text) fail(at, `text cut: ${JSON.stringify(t.rows)}`);
+    if (!t.rows || t.rows.join(" ").replace(/(\S-) /g, "$1") !== text) fail(at, `text cut: ${JSON.stringify(t.rows)}`);
     if (info.fit !== true) fail(at, "the text does not fit its box");
     if (!(t.size >= floor - 0.01)) fail(at, `text ${(t.size * s).toFixed(2)} CSS px below the floor`);
     if (!inside(t, screen)) fail(at, `text outside the screen ${JSON.stringify(t)}`);
@@ -144,7 +144,7 @@ function shareSteps(cases) {
       if (!below && !(share <= prev + 1e-6)) fails.push(`${at}: picture share grew ${prev} → ${share}`);
       if (!(share >= Math.min(first, floor) - 1e-6)) fails.push(`${at}: picture share ${share} below ${floor}`);
       if (ov(t, info.picBox)) fails.push(`${at}: text on the picture`);
-      if (t.rows.join(" ") !== text) fails.push(`${at}: text cut`);
+      if (t.rows.join(" ").replace(/(\S-) /g, "$1") !== text) fails.push(`${at}: text cut`);
       if (share < first - 0.01) seen.shrank++;
       if (below && info.fit && t.rows.length > S.lines) seen.rows++;
       if (!info.fit) {

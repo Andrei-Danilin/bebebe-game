@@ -218,11 +218,14 @@ export function pWrap(text, x, y, cat, css, maxW, lines, color = OUT, weight = 7
 export function noteRows(text, size, min, maxW, lines, { maxH = Infinity, keep = false } = {}) {
   const { rows, sz, fit } = shrinkFit(size, min, sz => {
     ctx.font = textFont(800, sz);
-    const rows = wordRows(text, maxW, scaledW);
+    const rows = wordRows(text, maxW, scaledW, true);   // SPEC-081: a hyphenated word may break after its hyphen
     return { rows, sz, fit: rows.length <= lines && rows.length * sz * 1.2 <= maxH + 0.01 && rows.every(q => scaledW(q) <= maxW) };
   });
-  const b = { rows, sz, w: Math.min(maxW, Math.max(...rows.map(scaledW))), fit };
-  if (!keep && rows.length > lines) { noteUnfit(text, b, maxW, lines * sz * 1.2); b.rows = rows.slice(0, lines); }
+  const widest = Math.max(...rows.map(scaledW)), b = { rows, sz, w: Math.min(maxW, widest), fit };
+  if (!keep && (rows.length > lines || widest > maxW)) {   // SPEC-081: a single word wider than the row is a misfit too (the layout audit reads textOverflows)
+    noteUnfit(text, { ...b, w: widest }, maxW, lines * sz * 1.2);
+    b.rows = rows.slice(0, lines);
+  }
   return b;
 }
 // SPEC-031: картинка слева, текст справа (глава «Истории», заставка на телефоне) — сначала мерим текст: кегль от size до min, пока
