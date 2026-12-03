@@ -9,6 +9,7 @@ import { worldComplete } from "../../core/progress-rules.js";
 import { mulberry32 } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art, artFade, mapBgArt, worldArt } from "../art.js";
+import { levelFind, worldFinds } from "../finds.js";
 import { cardLevel, chooseStop, goBack, mapSelN, nextStop, openStory, openTip, playCard, tapWorldTab } from "../flow.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { worldOpenNow } from "../entitlement.js";
@@ -22,6 +23,7 @@ import { coverSrc, drawArtFit, noteArt } from "./artdraw.js";
 import { rrOn } from "./canvas.js";
 import { drawPill, homePill } from "./home.js";
 import { paintStop, stopArea, stopReach } from "./stop.js";
+import { drawFindSlot } from "./sticker.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { dialogCard, dialogGeom, menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
 import { drawTipCard } from "./tip.js";
@@ -245,18 +247,28 @@ export function drawMap(t) {
   drawMapPage(w, MG, rects);
   const P = MG.page, th = MG.titleH * 0.86, ty = P.y + (MG.titleH - th) / 2 + 4 * k, size = PHONE ? cpx(16) : 18, pad = 8 * k;
   if (!ui.toast && !ui.worldBanner) {
-    const title = `${WORLD_ICONS[w]} ${L().worlds[w]}  ${L().worldStars(worldStarsOf(w), CFG.STARS_PER_LEVEL * levelsPerWorld())}`;
-    const used = mapPill("map:title", title, P.x + pad, ty, th, P.w * 0.62, M.pill, M.ink, size, minMain);
+    const title = `${WORLD_ICONS[w]} ${L().worlds[w]}  ${L().worldStars(worldStarsOf(w), CFG.STARS_PER_LEVEL * levelsPerWorld())}${CFG.FINDS_ON ? `  🔍 ${worldFinds(w)}/${CFG.FINDS.levels.length}` : ""}`;   // SPEC-076 AC 9: the stickers found (🔍 is drawn as the magnifier picture)
+    const doneW = done ? homePill("map:done", L().done, th, size, minMain).w + 10 * k : 0;   // the title takes the row but for the "done" pill: the counter is part of it (SPEC-076) and a long name must still show whole
+    const used = mapPill("map:title", title, P.x + pad, ty, th, P.w - 2 * pad - doneW, M.pill, M.ink, size, minMain);
     if (done) mapPill("map:done", L().done, P.x + pad + used + 10 * k, ty, th, P.w - used - 2 * pad - 10 * k, A.doneBg, A.done, size, minMain);
   }
   const stops = rects.map(q => {
-    const info = { n: q.n, stars: wp.stars[q.n] || 0, locked: q.n > wp.unlocked, next: q.n === next, boss: q.boss, sel: q.n === sel, badge: null };
+    const sticker = levelFind(w, q.n), info = { n: q.n, stars: wp.stars[q.n] || 0, locked: q.n > wp.unlocked, next: q.n === next, boss: q.boss, sel: q.n === sel, find: sticker?.found ? sticker.id : null, badge: null };
     drawStop(q, info, t, !!wp.won[q.n]);
     return { ...info, x: q.x, y: q.y, w: q.w, h: q.h, area: stopArea(q, px(1)) };
   });
   if (ui.toast) drawToast(ui.toast.text, MG, rects, th, ty, size, minMain);   // поверх остановок: двухстрочная заходит на верх страницы
   else if (ui.worldBanner) drawToast("🎉 " + L().worldOpened(ui.worldBanner.world), MG, rects, th, ty, size, minMain, { id: "world-opened", bg: A.openedBg, ink: A.openedInk, center: true });   // SPEC-030
   ui.mapState = { world: w, sel, done, tabs, stops, page: { x: P.x, y: P.y, w: P.w, h: P.h }, keep: keepRects(MG, w) };
+}
+// the card's row of stars with the level's sticker slot beside it (AC 8; none on a level that hides nothing), the two centred as one row `row` ({ find, slot: its side, h: the row's height }) starting at yy
+function starsRow(tx, yy, sr, stars, row) {
+  const gap = LOOK.FINDS_LOOK.cardGap * sr, sx = tx - (row.slot ? (row.slot + gap) / 2 : 0), sy = yy + row.h / 2;
+  for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(sx + (i - 1) * sr * 2.6, sy, sr, i < stars);
+  if (!row.find) return;
+  const fx = sx + 3.6 * sr + gap + row.slot / 2;
+  drawFindSlot(row.find.id, row.find.found, fx, sy, row.slot);
+  ui.hudRects.push({ id: "card:find", x: fx - row.slot / 2, y: sy - row.slot / 2, w: row.slot, h: row.slot });
 }
 // SPEC-017: карточка уровня — «Мир · Уровень n», тип, строка про тип (у 20-го — про босса), звёзды; внизу 📖 (глава мира) и
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
@@ -271,7 +283,8 @@ export function drawLevelCard() {
   const pw = cw * (PHONE ? PV.phoneFrac : PV.deskFrac), ph = pw * H / W, tw = cw - 3 * pad - pw;
   const f2 = fitLine(type, PHONE ? cpx(17) : 20, minMain, tw);
   const lb = noteRows(line, PHONE ? cpx(16) : 18, minHint, tw, PV.lines), lineH = lb.rows.length * lb.sz * 1.2;
-  const textH = f2.sz * 1.2 + g + lineH + g + 2 * sr, bodyH = Math.max(ph + 2 * PV.frame, textH);
+  const find = levelFind(G.world, n), slot = find ? LOOK.FINDS_LOOK.cardSlot * sr : 0, row = { find, slot, h: Math.max(2 * sr, slot) };   // SPEC-076 AC 8: the sticker's slot beside the stars (none on a level that hides nothing)
+  const textH = f2.sz * 1.2 + g + lineH + g + row.h, bodyH = Math.max(ph + 2 * PV.frame, textH);
   const ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["card:close", "card:title"], goBack), tx = x + 2 * pad + pw + tw / 2;
   const pr = drawLevelPreview(G.world, n, x + pad, body + (bodyH - ph) / 2, pw, { boss, locked });
   ui.hudRects.push({ id: "card:preview", x: pr.x - PV.frame, y: pr.y - PV.frame, w: pr.w + 2 * PV.frame, h: pr.h + 2 * PV.frame });
@@ -280,12 +293,12 @@ export function drawLevelCard() {
   yy += f2.sz * 0.6 + g;
   yy += rowsAt("card:line", lb, tx, yy, M.lockedInk, 800, line) + g;
   if (PHONE) noteText("hint", lb.sz);
-  for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) drawStarArt(tx + (i - 1) * sr * 2.6, yy + sr, sr, i < stars);
+  starsRow(tx, yy, sr, stars, row);
   // the bottom row: 📖 (the world's chapter) · ? (what is new in this world, SPEC-042 AC 11) · Play (a computer: 1 or 2 players), the Play buttons share what the first two leave
   const by = y + ch - pad - BH, plays = PHONE ? [["card:play", "▶ " + L().play, M.play, 1]] : [["card:1", L().onePlayer, M.play, 1], ["card:2", L().twoPlayers, M.alt, 2]];
   const [story, tip, ...play] = layoutRow(x + pad, cw - 2 * pad, [{ min: BH }, { min: BH }, ...plays.map(([, text]) => ({ text, rest: true }))], { role: "main", h: BH, oneRow: true }).rows[0];
   iconOnlyButton(story.x, by, story.w, BH, "menu_story", "📖", M.storyBtn, () => openStory(G.world, "levelCard"), "normal", "card:story");   // SPEC-027: значок 28_menu_icons
   fitButton(tip.x, by, tip.w, BH, "?", M.alt, openTip, "normal").id = "card:tip";
   plays.forEach(([id, text, color, players], i) => { fitButton(play[i].x, by, play[i].w, BH, text, color, () => playCard(players), "main").id = id; });
-  ui.cardInfo = { world: G.world, n, title, type, line, stars, preview: { boss, locked } };
+  ui.cardInfo = { world: G.world, n, title, type, line, stars, find, preview: { boss, locked } };
 }

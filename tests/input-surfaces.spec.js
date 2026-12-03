@@ -102,7 +102,7 @@ const MOVES = {
   "30 000-deep nesting in an unknown field (within the 64 KB cap)": `{"version":1,"progress":{"coins":4},"x":${deep(30000)}}`,
   "1 200 unknown worlds and keys": `{"version":1,"progress":{"coins":5,"worlds":{${Array.from({ length: 1200 }, (_, i) => `"w${i}":{"unlocked":${i}}`).join(",")}}}}`,
   "forged entitlement and settings": `{"version":1,"progress":{"coins":9},"entitlement":{"value":"full","source":"store","at":1},"settings":{"music":false,"sound":false}}`,
-  "a newer version": `{"version":2,"progress":{"coins":6}}`,
+  "a newer version": `{"version":3,"progress":{"coins":6}}`,
   "version 0 / fractional / huge": `{"version":0.5,"progress":{"coins":6}}`
 };
 const probe = page => page.evaluate(keys => {
@@ -131,7 +131,7 @@ for (const [name, json] of Object.entries(MOVES)) {
       expect(r.noSave, "saving still works").toBe(false);
       // (not storedSave(): a 30 000-deep field does not survive Playwright's serializer; read only what is asserted)
       const saved = await page.evaluate(() => { window.__bb.save.flush(); const o = JSON.parse(localStorage.getItem("bebebe-save")); return { version: o.version, entitlement: o.entitlement }; });
-      expect(saved.version).toBe(1);
+      expect(saved.version).toBe(2);   // SPEC-076
       if (/forged entitlement/.test(name)) expect(saved.entitlement, "a moved save never brings the Full-game record (the device keeps its own)").toBeUndefined();
       await reloadGame(page);
       expect(await page.evaluate(() => Number.isFinite(window.__bb.progress.coins)), "and the next start loads it").toBe(true);
@@ -197,7 +197,7 @@ test("corrupted main save (every shape): the game opens, the broken text is kept
         if (r.broken !== text) bad.push(`${tag}: the broken text was not kept unchanged in bebebe-save-broken`);
         if (withCopy && r.coins !== 41) bad.push(`${tag}: the valid backup was not used (coins ${r.coins})`);
         if (!r.info.notes.length) bad.push(`${tag}: no note for the player`);
-        let ok = false; try { ok = JSON.parse(r.stored).version === 1; } catch { /* stays false */ }
+        let ok = false; try { ok = JSON.parse(r.stored).version === 2; } catch { /* stays false */ }
         if (!ok && !r.info.noSave) bad.push(`${tag}: no valid save was written back`);
       }
     }

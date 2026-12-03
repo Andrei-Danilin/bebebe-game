@@ -9,6 +9,7 @@ import { update } from "../core/game.js";
 import { throwKiss, useRescueKit } from "../core/rules.js";
 import { frameSteps, noGameRng, vrand } from "../core/util.js";
 import { L } from "../i18n.js";
+import { foundTick } from "./finds.js";
 import { fillInputs } from "./input.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
@@ -45,7 +46,7 @@ export function viewTick(dt) {
 // надпись уровня гаснет, пока уровень идёт (каждый шаг игры)
 export function bannerTick(dt) { if (ui.banner && (ui.banner.t += dt) >= LOOK.BANNER_TIME) ui.banner = null; }
 // подсказки «Нажми 🩹» и «Папа услышал топот!» гаснут, пока уровень идёт (каждый шаг игры)
-export function hintTick(dt) { ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt); }
+export function hintTick(dt) { ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt); foundTick(dt); }
 
 // ---------- SPEC-012 AC 5: the core's effect events ----------
 // the text of a pop: an I18N key in the player's language (a function gets the args; a table gets args[0]); key null — args[0] itself

@@ -9,10 +9,11 @@ import { inBush } from "../../core/vision.js";
 import { L } from "../../i18n.js";
 import { art, FX_ART, HEART_ART, ITEM_ART, PAPER_BTN, POP_ART } from "../art.js";
 import { activeSticks, stickR } from "../devices.js";
+import { foundFlight } from "../finds.js";
 import { KID_HEAD_R, LOOK } from "../look.js";
 import { nameFor, nameOf } from "../names.js";
 import { P_COLORS } from "../outfits.js";
-import { ctx, OUT, PHONE } from "../screen.js";
+import { ctx, OUT, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { toScreen, toScreenTo } from "../three/camera.js";
 import { bossScale, modelOf } from "../three/characters.js";
@@ -21,6 +22,7 @@ import { moodOf } from "../three/sync.js";
 import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
+import { drawSticker } from "./sticker.js";
 import { fitText, fmtTime, fz, label, labelInk, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -302,8 +304,19 @@ export function drawMarkers(t) {
 // всплывающие надписи с burst (BONK, обнимашка, поцелуй, «выгнали») — на нарисованном взрыве. Точки экрана — в переиспользуемых объектах
 const FX_SIZE = { heart: "fxHeart", star: "fxStar", dust: "fxDust" };
 const fxA = { x: 0, y: 0 }, fxB = { x: 0, y: 0 };
+// SPEC-076: the sticker just picked up flies from its place to the top right corner and fades there (the 2D layer, over the 3D)
+function drawFoundFlight() {
+  const p = foundFlight(), f = G.find;
+  if (p === null || !f) return;
+  const F = LOOK.FINDS_LOOK, [from, to] = F.flySize.map(cpx), a = toScreen((f.cell.x + 0.5) * CELL, (f.cell.y + 0.5) * CELL, F.flyHeight), k = p * p * (3 - 2 * p), m = cpx(F.flyEdge) + to / 2;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (1 - p) / F.flyFade);
+  drawSticker(ctx, ui.found.id, a.x + (UW - m - a.x) * k, a.y + (m - a.y) * k, from + (to - from) * k);
+  ctx.restore();
+}
 export function drawFx() {
   const P = LOOK.PAPER;
+  drawFoundFlight();
   for (const w of ui.waves) {                             // SPEC-022: кольцо широкого толчка — на земле, расходится и гаснет
     const k = w.t / CFG.WAVE_TIME, rr0 = w.r * (0.35 + 0.65 * k);
     ctx.beginPath();

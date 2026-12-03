@@ -11,7 +11,14 @@ import { artOr, drawArtFit, emojiAt, fillT } from "./artdraw.js";
 import { circle, drawStar, drawStarArt, fillStroke, rr } from "./draw.js";
 import { hudFont, minPx, px as c } from "./layout.js";
 import { textW } from "./measure.js";
+import { drawStickerPicture } from "./sticker.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
+
+// SPEC-076 AC 9: the sticker found on this level, tiny in the stop's top left corner (a level still hiding its sticker shows nothing)
+function stickerCorner(id, cx, cy, R, w) {
+  const F = LOOK.FINDS_LOOK;
+  if (id) drawStickerPicture(id, cx - R * F.corner, cy - R * F.corner, w * F.cornerSize);
+}
 
 /** Radius of one star under a menu stop of side `s` (k: CSS px per UI px on a phone, else 1) — the layout of the map needs it to know how far down a stop's stars reach. */
 const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
@@ -44,7 +51,7 @@ function stamp(x, y, size, art = true) {
 /**
  * Paint one stop.
  * @param {{ n: number, x: number, y: number, w: number, h: number, cx?: number, cy?: number, boss?: boolean }} q the stop's rectangle (a menu stop has its centre cx, cy)
- * @param {{ locked: boolean, next?: boolean, sel?: boolean, stars: number, won?: boolean, badge?: any }} info the state: `sel` — the ring (the menu's selected stop, the lobby's chosen one), `next` — the level to play
+ * @param {{ locked: boolean, next?: boolean, sel?: boolean, stars: number, won?: boolean, find?: string | null, badge?: any }} info the state (`find`: the id of the sticker found on this level, drawn in the menu stop's corner): `sel` — the ring (the menu's selected stop, the lobby's chosen one), `next` — the level to play
  * @param {{ shape: "circle" | "cell", k?: number, lift?: number, cell?: any }} look `circle` (menu): k = CSS px per UI px, lift = how far the picture jumps up (the next stop bounces); `cell` (lobby): cell = LOOK.ONLINE_UI.map
  * @returns {{ size: number }} the size of the stop's number (the tests read it)
  */
@@ -60,7 +67,7 @@ function paintCircle(q, info, look) {
   // SPEC-020: the stop is a picture from 20_levelmap_parts (the boss one always its own; a locked boss paler, with a padlock)
   const sprite = boss ? "stop_boss" : info.locked ? "stop_locked" : info.next ? "stop_current" : "stop_empty";
   if (boss && info.locked) ctx.globalAlpha = 0.6;
-  const drawn = drawArtFit(sprite, cx, cy, q.w * P.stop * (sprite === "stop_current" ? P.glow : 1));
+  const drawn = !!drawArtFit(sprite, cx, cy, q.w * P.stop * (sprite === "stop_current" ? P.glow : 1));
   ctx.globalAlpha = 1;
   if (!drawn) { circle(cx, cy, R); fillStroke(info.locked ? A.closed : info.next ? A.next : A.open, 3 * k); }
   let numY = cy + 1, numSz = R * 0.85;
@@ -92,6 +99,7 @@ function paintCircle(q, info, look) {
     const sr = starRadius(q.w, k), step = sr * 2.2, sy = q.y + q.h + sr * 0.4;
     for (let i = 0; i < CFG.STARS_PER_LEVEL; i++) (drawn ? drawStarArt : drawStar)(cx + (i - (CFG.STARS_PER_LEVEL - 1) / 2) * step, sy, sr, i < info.stars);
     if (info.won) stamp(cx + R * STAMP_AT, cy - R * STAMP_AT, q.w * P.stamp, drawn);   // SPEC-020: the "done" stamp
+    stickerCorner(info.find, cx, cy, R, q.w);
   }
   return { size: numSz };
 }

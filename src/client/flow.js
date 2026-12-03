@@ -19,6 +19,7 @@ import { SCENE_IDS, STORY, TUTORIAL_SCENES } from "../story.js";
 import { STORY_ART } from "./art.js";
 import { closeNameInput, nameInput, sticks } from "./devices.js";
 import { entitlement, isOpenNow, worldOpenNow } from "./entitlement.js";
+import { albumPages, foundFind, openAlbum, ownedFindIds } from "./finds.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
 import { previewDataOf } from "./preview-data.js";
@@ -100,6 +101,7 @@ function payLevel(result) {
 // once (quitting mid-level keeps them), the result pays the level and opens the win screen, a practice win goes on with the tutorial
 export function applyGameEvent(e) {
   if (e.type === "coins") { addCoins(e.reason, e.amount, e); saveProgress(); }
+  else if (e.type === "found") foundFind(e.id);   // SPEC-076: a hidden sticker is in the save at once
   else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
   else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // SPEC-025 AC 14b: paid when the app was hidden — not again (SPEC-051: but the rain's coins collected since are)
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }   // SPEC-047: the stars and coins are counted in sound
@@ -208,7 +210,7 @@ function localSlots(n) {
 }
 const localStock = () => ({ shared: true, kisses: progress.inv.kisses, kits: progress.inv.rescues, gloves: { mittens: progress.inv.mittens, mega: progress.inv.mega } });
 // the client's per-game view state from scratch: texts, particles, shake, sticks, the reset button, the menu spin of the Big One
-export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; }
+export function clearView() { ui.texts = []; ui.particles = []; ui.shake = 0; sticks.clear(); ui.resetArmed = false; ui.menuSpin = 0; ui.waves = []; ui.kitHintT = 0; ui.heardHintT = 0; ui.freezeT = 0; ui.rainFadeT = 0; ui.found = null; }
 function buildLocal(n, playable) {
   if (PHONE) n = 1;                  // на телефоне играет один (SPEC-005)
   clearView();
@@ -217,7 +219,7 @@ function buildLocal(n, playable) {
   ui.tiptoe = [false, false];        // SPEC-032 AC 1: кнопка 👣 — выключена в начале каждого уровня
   const keep = Object.fromEntries(KEEP.map(k => [k, G[k]]));
   lastReward = null;
-  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), practice: practiceStep, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
+  useGame(createGame({ world: G.world, n: G.level, mode: "local", slots: localSlots(n), stock: localStock(), finds: ownedFindIds(), practice: practiceStep, replay: !!worldProgress(G.world)?.won?.[G.level], rng: playable ? localRng : { s: localRng.s, draws: 0 }, keep }));
 }
 // новая игра мира и уровня меню (G.world, G.level): правило телефона (играет один), виды из гардероба; надписи, частицы, тряска и
 // джойстики — с нуля. resetWorld — витрина меню (showcase), playWorld — игра, в которую играют
@@ -255,14 +257,26 @@ export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlin
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню
 // SPEC-032: lang — the language screen of the very first launch (ui/lang.js)
 // магазин: вкладка (вне магазина снова «items»), страница гардероба (наряды или имена друзей), куда ведёт «Готово»
-export const SHOP_TABS = Object.freeze(["progress", "items", "wardrobe", "upgrades"]);   // SPEC-026: «Прогресс» персонажа — первая
+export const SHOP_TABS = Object.freeze(["progress", "album", "items", "wardrobe", "upgrades"]);   // SPEC-026: «Прогресс» персонажа — первая
 let shopBack = "home";
-export function setShopTab(k) { if (!SHOP_TABS.includes(k)) return; closeNameInput(true); screenChanged(); ui.shopTab = k; ui.wardrobePage = "looks"; ui.resetArmed = false; }
+export function setShopTab(k) {
+  if (!SHOP_TABS.includes(k)) return;
+  closeNameInput(true); screenChanged(); ui.shopTab = k; ui.wardrobePage = "looks"; ui.resetArmed = false; ui.album.big = null;
+  if (k === "album") openAlbum();
+}
+// SPEC-076 AC 11: the album's page turns by d (one page per world): → false at the first / last page (a key then moves on to the next tab)
+export function albumTurn(d) {
+  const to = clamp(ui.album.page + d, 0, albumPages().length - 1);
+  if (to === ui.album.page) return false;
+  Object.assign(ui.album, { page: to, big: null, focus: null }); screenChanged();
+  return true;
+}
 // ←/→ и крестовина: вкладки по кругу
 export const switchShopTab = (d = 1) => setShopTab(SHOP_TABS[(SHOP_TABS.indexOf(ui.shopTab) + d + SHOP_TABS.length) % SHOP_TABS.length]);
 // SPEC-026: tab — с какой вкладки: с главного (кнопка «Персонаж») — «Прогресс»; отовсюду ещё (победа, проигрыш) — «Вещи», как раньше
-export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; }
-export function closeShop() { closeNameInput(true); if (shopBack === "map") { mapSel = null; setMode("map"); showOpenedWorld(); } else setMode("home"); }
+export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); }
+export function closeShop() { if (ui.album.big !== null) { ui.album.big = null; screenChanged(); return; }   // (a sticker shown big closes first: Back, Escape, B)
+  closeNameInput(true); if (shopBack === "map") { mapSel = null; setMode("map"); showOpenedWorld(); } else setMode("home"); }
 export function openFriends() { closeNameInput(true); ui.wardrobePage = "friends"; screenChanged(); }
 export function backToWardrobe() { closeNameInput(true); ui.wardrobePage = "looks"; screenChanged(); }
 // ---------- SPEC-017: карта уровней ----------

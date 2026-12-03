@@ -87,7 +87,7 @@ test("a save from a newer version: played, saved, reloaded — nothing lost but 
   await winLevel(page, "park", 3);
   await reloadGame(page);
   const s = await storedSave(page);
-  expect(s.version, "written back with its own version").toBe(2);
+  expect(s.version, "written back with its own version").toBe(3);
   expect(JSON.stringify(s.progress.equip), "the changed-shape field byte-for-byte").toBe(JSON.stringify(orig.progress.equip));
   expect(s.progress.worlds.park.won["3"], "the new result").toBe(true);
   const keep = softly();
@@ -234,7 +234,7 @@ test("a broken save loads the newest valid copy (truncated JSON, wrong types, em
     soft(r.info.notes, `${name}: the note`).toEqual([note]);
     soft(r.info.recovered, `${name}: from`).toBe(from);
     soft(r.broken, `${name}: the broken save kept unchanged`).toBe(keys["bebebe-save"]);
-    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
+    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(2);
   }
   soft.done();
   // a broken copy already kept is not overwritten by a later failure
@@ -485,7 +485,7 @@ test("a save that makes the loader throw is recovered", async ({ page }) => {
     const r = await page.evaluate(() => ({ coins: window.__bb.progress.coins, info: window.__bb.save.info, broken: localStorage.getItem("bebebe-save-broken") }));
     soft([r.coins, r.info.notes, r.info.recovered], `${name}: coins, note, from`).toEqual([coins, [note], from]);
     soft(r.broken, `${name}: the save that threw is kept in -broken`).toBe(JSON.stringify(thrower));
-    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(1);
+    soft((await storedSave(page)).version, `${name}: a valid save written`).toBe(2);
     const log = await page.evaluate(() => JSON.stringify(window.__bb.errorLog));
     soft([log.includes("test fault"), log.includes("Zebulon")], `${name}: the error is in the log, the save is not`).toEqual([true, false]);
   }
@@ -628,9 +628,10 @@ test("an unknown last world is written back", async ({ page }) => {
 // a second window of the same device: another page of the context, the same storage, nothing cleared → [page, its page errors]
 // Its start never asks the browser for persistent storage: the answer comes at any moment (CI: after the test's next steps) and is a save of this window that A has not seen yet —
 // a test that reads A's stored rev for an erase marker would then name a rev above what A knows, which is a real erase (CI run 46568178029)
-async function secondWindow(page, { sim = true } = {}) {
+async function secondWindow(page, { sim = true, init = null } = {}) {
   const b = await page.context().newPage();
   await b.addInitScript(() => { Object.defineProperty(navigator, "storage", { value: undefined }); });
+  if (init) await b.addInitScript(init);
   const errors = await openGame(b, { sim, clearStorage: false });
   return [b, errors];
 }
@@ -745,12 +746,24 @@ test("after an erase and a reload the first write is stored", async ({ page }) =
 
 test("an old erase marker does not empty a window that wrote since", async ({ page }) => {
   const errors = await openGame(page, { sim: true });
-  const [b] = await secondWindow(page);
+  // B's writes of the main key are kept in sessionStorage by an init script, so they survive a reload of B (a failure says who wrote what)
+  const [b] = await secondWindow(page, { init: () => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) { if (k === "bebebe-save") sessionStorage.setItem("w", JSON.stringify([...JSON.parse(sessionStorage.getItem("w") ?? "[]"), JSON.parse(v).rev])); return set.call(this, k, v); };
+  } });
+  await spyWrites(page, "^bebebe-save$");
+  const revs = w => w.evaluate(() => window.__writes.map(t => JSON.parse(t).rev));
   await winLevel(page, "park", 3);
   await writeOne(page);
-  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, await storedRev(page));
+  const coins = await page.evaluate(() => window.__bb.progress.coins), mine = (await revs(page)).at(-1);
+  expect(typeof mine, "A's last written rev").toBe("number");
+  // B must have A's last save before the marker is set: a marker above the rev B has seen, with the main key gone, empties B (it reloads and writes a fresh game, which A then rightly adopts — the same
+  // two lines of AC 5 that A is tested for here). A's last change raised its coins: B has the save when its coins say so. The marker is stamped with the rev A itself wrote last, not what the storage holds when it is read
+  await b.waitForFunction(c => window.__bb.progress.coins === c, coins);
+  await b.evaluate(rev => { localStorage.setItem("bebebe-save-erased", JSON.stringify({ rev })); localStorage.removeItem("bebebe-save"); }, mine);
   await settle(page);
-  expect(await parkStars(page, 3) > 0, "A keeps its game (the marker is not newer than A's save)").toBe(true);
+  const seen = `marker ${mine}, A wrote ${JSON.stringify(await revs(page).catch(() => "reloaded"))} notes ${JSON.stringify(await notes(page).catch(() => "reloaded"))}, B wrote ${JSON.stringify(await b.evaluate(() => JSON.parse(sessionStorage.getItem("w") ?? "[]")).catch(() => "?"))}`;
+  expect(await parkStars(page, 3) > 0, `A keeps its game (the marker is not newer than A's save): ${seen}`).toBe(true);
   await writeOne(page);
   expect([(await storedSave(page)).progress.worlds.park.stars["3"] > 0, await rawKey(page, "bebebe-save-erased")], "A's write is stored and honours the marker").toEqual([true, null]);
   await b.close();
@@ -1012,4 +1025,72 @@ test("an import whose undo copy cannot be written leaves the game as it was and 
   });
   expect(r, "refused, and the next change is written (loading is not stuck on)").toEqual({ imported: false, coins: 13 });
   expect(errors.filter(e => !e.includes("circular"))).toEqual([]);
+});
+
+// ---------- SPEC-076 AC 16 / 17: the found stickers in the save ----------
+test("finds load, merge and survive a broken field", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const day = n => new Date(Date.now() - n * 864e5).toISOString(), D1 = day(9), D2 = day(6), D3 = day(3);   // (dates of the past: a date far in the future is none, below)
+  // the pure load (__bb.loadProgress): an old save has none; ids of the list with a date are kept; the rest — a broken field, an unknown id, a value that is no date — means nothing found there; never a throw
+  const r = await page.evaluate(([D1]) => {
+    const L = s => JSON.parse(JSON.stringify(window.__bb.loadProgress(s)));
+    return { old: L({ coins: 5 }), good: L({ finds: { "park-3": D1 }, seen: { albumAt: D1 } }), unknown: L({ finds: { "park-3": D1, "nope-1": D1 } }).finds,
+      values: L({ finds: { "park-3": 5, "park-6": null, "park-9": "yesterday", "park-12": D1 } }).finds, shapes: [null, "x", 7, [], ["park-3"], true].map(f => L({ finds: f }).finds),
+      album: [L({ seen: { albumAt: 5 } }).seen.albumAt ?? null, L({ seen: { albumAt: "soon" } }).seen.albumAt ?? null, L({ seen: {} }).seen.albumAt ?? null], deep: L({ finds: { "park-3": { a: [1] } } }).finds };
+  }, [D1]);
+  expect(r.old.finds, "an old save: nothing found").toEqual({});
+  expect(r.old.seen.albumAt, "and no album date").toBeUndefined();
+  expect([r.good.finds, r.good.seen.albumAt]).toEqual([{ "park-3": D1 }, D1]);
+  expect(r.unknown, "an id of no find is dropped").toEqual({ "park-3": D1 });
+  expect(r.values, "a value that is no date is dropped").toEqual({ "park-12": D1 });
+  expect(r.shapes, "a field that is no object means nothing found").toEqual([{}, {}, {}, {}, {}, {}]);
+  expect(r.album, "an album date that is no date is none").toEqual([null, null, null]);
+  expect(r.deep).toEqual({});
+  // a stored save: the finds survive a reload; the ids of a newer build are not shown but written back
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": D2, "future-7": D1 }, seen: { albumAt: D2 } } } });
+  await reloadGame(page);
+  expect(await page.evaluate(() => [window.__bb.progress.finds, window.__bb.progress.seen.albumAt])).toEqual([{ "park-3": D2 }, D2]);
+  await page.evaluate(() => { window.__bb.progress.coins = 3; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect((await storedSave(page)).progress.finds, "the unknown id is written back").toEqual({ "future-7": D1, "park-3": D2 });
+  // a broken field in a stored save: the game starts, nothing found, the rest loads
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { coins: 40, finds: "oops", seen: { albumAt: [1] } } } });
+  await reloadGame(page);
+  expect(await page.evaluate(() => [window.__bb.progress.coins, window.__bb.progress.finds, window.__bb.progress.seen.albumAt ?? null])).toEqual([40, {}, null]);
+  // a newer version's broken finds field is kept unchanged
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { finds: ["x", "y"] } } });
+  await reloadGame(page);
+  await page.evaluate(() => { window.__bb.progress.coins = 9; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect((await storedSave(page)).progress.finds, "a newer version's field, byte for byte").toEqual(["x", "y"]);
+  // two copies merge by union, the earliest date of each: this device has park-3 at D2, the old tab's key has park-3 at D1 (earlier) and field-6 at D3. This is the old-key path (mergeStale); two open windows of SPEC-071 never
+  // merge: the one that finds the other's newer save adopts it whole
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": D2, "park-6": D1 } } } });
+  await reloadGame(page);
+  await page.evaluate(v => { localStorage.setItem("bebebe-progress", JSON.stringify({ finds: { "park-3": v[0], "park-6": v[2], "field-6": v[2] } })); }, [D1, D2, D3]);
+  await reloadGame(page);
+  expect(await page.evaluate(() => window.__bb.progress.finds), "the union with the earliest dates").toEqual({ "park-3": D1, "park-6": D1, "field-6": D3 });
+  expect(errors).toEqual([]);
+});
+
+test("a find with a date far in the future is kept (its date clamped to now) and still there after the next write and a reload", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const far = new Date(Date.now() + 400 * 864e5).toISOString();
+  await putStorage(page, { "bebebe-save": { version: 2, progress: { finds: { "park-3": far } } } });
+  await reloadGame(page);
+  const got = await page.evaluate(() => window.__bb.progress.finds["park-3"]);
+  expect(Date.parse(got), "clamped to now").toBeLessThanOrEqual(Date.now());
+  await page.evaluate(() => { window.__bb.progress.coins = 7; window.__bb.save.queue(); window.__bb.save.flush(); });
+  expect(Object.keys((await storedSave(page)).progress.finds), "written").toEqual(["park-3"]);
+  await reloadGame(page);
+  expect(await page.evaluate(() => Object.keys(window.__bb.progress.finds))).toEqual(["park-3"]);
+  expect(errors).toEqual([]);
+});
+
+test("two reset copies: the one with more finds stays as the undo copy (finds count with the owned items)", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  await page.evaluate(() => { window.__bb.progress.finds["park-3"] = "2026-12-01T10:00:00.000Z"; window.__bb.save.queue(); window.__bb.save.flush(); });
+  await page.evaluate(() => window.__bb.resetProgress());
+  await page.evaluate(() => window.__bb.resetProgress());   // a reset of a game with nothing: its copy holds less
+  const keep = await page.evaluate(() => ["bebebe-save-before-reset", "bebebe-save-before-reset-2"].map(k => Object.keys(JSON.parse(localStorage.getItem(k)).save.progress.finds ?? {}).length));
+  expect(keep, "the undo copy is the one that holds the find, the other is the second").toEqual([1, 0]);
+  expect(errors).toEqual([]);
 });

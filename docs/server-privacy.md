@@ -5,7 +5,7 @@ the code; the tests that check each claim are named. When the server changes wha
 
 ## In one paragraph
 
-A room is a few kids' choices (a picked name made of two numbers, an outfit, some counts) kept for as long as the room lives, at most 15 minutes after the last action.
+A room is a few kids' choices (a picked name made of two numbers, an outfit, some counts, which hidden stickers a kid already has) kept for as long as the room lives, at most 15 minutes after the last action.
 The server never receives a typed name, a save file, an account or a device id, never writes an IP address anywhere, and logs only event names and numbers.
 There is no analytics and no third-party script in the game. Cloudflare runs it and processes the connections.
 
@@ -13,15 +13,15 @@ There is no analytics and no third-party script in the game. Cloudflare runs it 
 
 The `hello` carries the protocol version, the game's version and platform (`web`, `ios`, `android`), the core build (a hash of the game rules), and the kid's entitlement
 claim (`free` or `full`), plus the session token when he comes back. After it: a **picked** name (two indices into the game's own word lists, `setName`), the outfit
-(four indices), the gear counts (kisses, kits, glove charges, upgrade levels), his own stick and button presses while a level is played, and — from the room's owner — the compact
+(four indices), the gear counts (kisses, kits, glove charges, upgrade levels), his own stick and button presses while a level is played, the ids of the hidden stickers his device already has (SPEC-076, the hello's optional `finds`: so the room does not hide a sticker he owns; a list of at most 36 fixed ids, nothing else from his save), and — from the room's owner — the compact
 map of what he may play and the choices of level, share and lock. A name a child types on his device is **never sent** (`tests/online/ops.test.mjs`: a name where the
-picked indices belong is a refused message and appears in no log). The save, the progress code and the wardrobe stay on the device.
+picked indices belong is a refused message and appears in no log). The save, the progress code and the wardrobe stay on the device; the one thing the room learns from the save is that list of sticker ids.
 
 ## What the server keeps
 
 | Where | What | How long |
 |---|---|---|
-| **Room** Durable Object (one per room code), storage | The lobby: the code, who owns the room, per kid: picked name (two numbers), outfit, gear counts, entitlement claim, join order and join time, the **SHA-256 of his random session token** (never the token), a "waiting for him" time after a drop; the owner's compact map, the chosen level, the lock flag, the share of the level's coins for friends, a counter, up to 200 hashes of kids the owner removed, the hash of the creator's one-time key | until the room closes: 2 minutes after the last kid left, 15 minutes after the last action in the lobby; storage and alarm are then deleted (`closeRoom`), and the code is free again |
+| **Room** Durable Object (one per room code), storage | The lobby: the code, who owns the room, per kid: picked name (two numbers), outfit, gear counts, entitlement claim, **the ids of the stickers he owns and the one he just picked up until his device says it has it** (SPEC-076; a list of fixed sticker ids, at most 36), join order and join time, the **SHA-256 of his random session token** (never the token), a "waiting for him" time after a drop; the owner's compact map, the chosen level, the lock flag, the share of the level's coins for friends, a counter, up to 200 hashes of kids the owner removed, the hash of the creator's one-time key | until the room closes: 2 minutes after the last kid left, 15 minutes after the last action in the lobby; storage and alarm are then deleted (`closeRoom`), and the code is free again |
 | Room, storage | **Held results**: a level's coins, hugs and stars for a kid who was away when it ended, keyed by the hash of his token (SPEC-046 AC 6) | until he comes back with his token (then it is sent and deleted), or his slot is freed (he leaves, his 60 s run out, he is removed), or the room closes |
 | Room, memory only | The level being played (the core game, the kids' queued inputs), the sockets | until the level ends; a restart of the Room ends it. Nothing of a level is stored |
 | **Limiter** Durable Object (one per salted daily hash of an IP network: an IPv6 address by its /64) | Two counters in memory (rooms made, joins tried in the last minute); **SPEC-072: a lease per room the address has in play, in storage** — a salted daily hash of the address (the object's name), the hash of the room's name (its Durable Object id) and an expiry; nothing else | the counters a minute, an evicted object starts them at zero. A lease is deleted when its room closes or fails to be created, and expires on its own `LEASE_S` (30 min) after the last renewal; the object's own alarm (set just after the last lease runs out) forgets the expired leases and **deletes the object's rows** when none is left, so nothing of an address stays after its last room plus 30 min. The IP is never stored: the object is *named* by `SHA-256(IP_SALT \| UTC day \| network)`, so the same address gets a new name every day |
@@ -72,13 +72,13 @@ never in the repository. The deploy token lives only in the repository's secrets
 
 > **Playing together online**
 > You can play with friends in a room. To make that work, our server keeps, for the time of the room only, the choices you make in it: the name you picked from the lists in the game
-> (we never ask for a name you type), your outfit, the items you bring to the level, and which level you are playing. The room is deleted when everybody has left or after
+> (we never ask for a name you type), your outfit, the items you bring to the level, which level you are playing, and which of the game's hidden stickers you already have (so the room does not hide one you own again). The room is deleted when everybody has left or after
 > 15 minutes without activity. If you lose your connection for a short time, a random code kept only for your visit lets you come back to your place; the server keeps a scrambled
 > version of it, not the code itself.
 >
 > **What we do not collect**
 > We do not ask for your name, e-mail, location or any account. We do not store your internet address and we do not write it in any log. We do not use cookies, advertising or analytics,
-> and the game shows no third-party content. Your progress, coins, stars and clothes stay on your own device; they are not sent to the server.
+> and the game shows no third-party content. Your progress, coins, stars and clothes stay on your own device; they are not sent to the server. The only part of your progress the room sees is which hidden stickers you already have, and it keeps that only while the room is open.
 >
 > **Who runs it**
 > The online server and this website run on Cloudflare, which acts for us as a service provider. Cloudflare sees the connections that reach its network in order to deliver and

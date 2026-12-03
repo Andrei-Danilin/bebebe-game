@@ -8,6 +8,7 @@ import { L } from "../../i18n.js";
 import { art, artInset, HEART_ART } from "../art.js";
 import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../flow.js";
 import { chipName } from "../devices.js";
+import { foundBannerOn } from "../finds.js";
 import { LOOK } from "../look.js";
 import { nameOf, typedName } from "../names.js";
 import { P_COLORS } from "../outfits.js";
@@ -174,9 +175,12 @@ export function drawKitHint(x, y, w, h, r, note, size, min) {
 
 // Подсказка «Папа услышал топот!» (SPEC-019): видна HEAR_HINT_TIME сек после первого за уровень поворота на топот игрока.
 // Без сенсорного экрана — клавиша этого игрока (левый Shift; вдвоём у игрока 2 — «/»), иначе — про джойстик
-export const heardHintOn = () => mode === "play" && ui.heardHintT > 0;
+export const heardHintOn = () => mode === "play" && (ui.heardHintT > 0 || foundBannerOn());   // SPEC-076: "Found it!" takes the place of this plate while it is up
 const heardKey = () => G.players === 2 && ui.heardHintPi === 1 ? L().heardKey2 : L().heardKey1;
-export const heardHintText = () => PHONE || isTouch ? L().heardHintTouch(L().tiptoeTap) : L().heardHint(heardKey());
+export function heardHintText() {
+  if (foundBannerOn()) return L().foundIt;
+  return PHONE || isTouch ? L().heardHintTouch(L().tiptoeTap) : L().heardHint(heardKey());
+}
 // плашка нижним краем на bottom, до двух строк (мерка с LOOK.TEXT_TEST_SCALE, не мельче min); → кегль
 export function drawHeardHint(x, bottom, w, size, min, pad) {
   ui.heardHintRect = hintPlate("heardHint", heardHintText(), x, bottom, w, size, min, pad);

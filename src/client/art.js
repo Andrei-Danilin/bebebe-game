@@ -166,7 +166,7 @@ export const PAPER_BTN = (() => {
 export const ITEM_ART = { mittens: "item_mittens", mega: "item_mega_mittens", kisses: "item_kiss", rescues: "icon_bandaid" };
 // улучшения и вкладки магазина — 22_icons_shop
 export const UPG_ART = { fastFeet: "shop_fast_feet", longItems: "shop_long_items", quickHelp: "shop_quick_help" };
-export const SHOP_TAB_ART = { progress: "tab_progress", items: "shop_items", wardrobe: "shop_wardrobe", upgrades: "shop_upgrades" };   // SPEC-026: + «Прогресс» (SPEC-027: свой значок)
+export const SHOP_TAB_ART = { progress: "tab_progress", album: "ui_album", items: "shop_items", wardrobe: "shop_wardrobe", upgrades: "shop_upgrades" };   // SPEC-026: + «Прогресс» (SPEC-027: свой значок)
 // рисунки вещей гардероба: 23_wardrobe и (SPEC-027) 29_wardrobe_2 — у каждой шапки (кроме «Ничего»), куртки и штанов есть свой
 export const WARDROBE_ART = {
   hat: { cap: "hat_cap", beanie: "hat_beanie", crown: "hat_crown", bow: "hat_bow", flower: "hat_flower", ears: "hat_ears", tophat: "hat_tophat",
@@ -187,7 +187,7 @@ export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_q
   "💗": "fx_hearts", "💫": "fx_dizzy", "💦": "fx_steam_left", "🔁": "round_restart",
   "🌳": "world_park", "⚽": "world_field", "🏙": "world_city", "🏫": "world_school", "🏖": "world_beach", "❄": "world_winter",
   "🍉": "item_watermelon", "🧁": "icon_cupcake", "✈": "item_paperplane", "🧊": "item_snowball",   // SPEC-043: Dad's marks and the tip card (⚽ and ❄ stay the Field's and Winter's world icons above: a frozen Dad shows 🧊)
-  "🤗": "ui_hug", "😴": "ui_sleep", "💤": "ui_sleep", "❗": "ui_alert", "🏁": "ui_flag", "👀": "ui_eyes", "⏱": "ui_timer", "👣": "ui_tiptoe",
+  "🤗": "ui_hug", "😴": "ui_sleep", "💤": "ui_sleep", "❗": "ui_alert", "🏁": "ui_flag", "👀": "ui_eyes", "⏱": "ui_timer", "👣": "ui_tiptoe", "🔍": "ui_magnifier",
   "⏭": "ui_skip",   // SPEC-049: 42_icons_extra — the practice's Skip (the home screen's music switch draws ui_music_on / ui_music_off itself, home.js)
   // SPEC-052 AC 8: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
   "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus",

@@ -418,7 +418,7 @@ test("readFragment: only #move= counts; a wrong prefix, checksum, base64, root o
   const cases = {
     good: "#move=" + codeOf(good), noHash: "", other: "#room=ABCDE", empty: "#move=", garbage: "#move=BB1.!!!.zz", prefix: "#move=" + codeOf(good).replace("BB1", "BB2"),
     checksum: "#move=" + codeOf(good).replace(/\.[0-9a-f]{8}$/, ".00000000"), notBase64: "#move=BB1.%%%.00000000", notJson: "#move=" + codeOf("not json"), notSave: "#move=" + codeOf({ version: 1 }), arrayRoot: "#move=" + codeOf([1]),
-    newer: "#move=" + codeOf({ version: 2, progress: {} }), huge: "#move=" + codeOf(huge), exact: "#move=" + codeOf(exact), over: "#move=" + codeOf(over), enormous: "#move=BB1." + "A".repeat(500_000) + ".00000000"
+    newer: "#move=" + codeOf({ version: 3, progress: {} }), huge: "#move=" + codeOf(huge), exact: "#move=" + codeOf(exact), over: "#move=" + codeOf(over), enormous: "#move=BB1." + "A".repeat(500_000) + ".00000000"
   };
   const r = await page.evaluate(async c => {
     const { readFragment } = await import("./src/client/move.js"), out = {};

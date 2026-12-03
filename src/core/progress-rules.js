@@ -1,7 +1,7 @@
 // SPEC-011 AC 2b: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
-import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
+import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop, worldDifficulty } from "./config.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
@@ -24,7 +24,7 @@ function freshWorld() { return { unlocked: 1, stars: {}, won: {} }; }
 export function freshProgress() {
   return { worlds: Object.fromEntries(WORLDS.map(w => [w, freshWorld()])), lastWorld: WORLDS[0],
     coins: 0, inv: { mittens: 0, mega: 0, kisses: 0, rescues: 0 }, equip: ["none", "none"], owned: cleanOwned(null),
-    upgrades: cleanUpgrades(null), seen: cleanSeen(null) };
+    upgrades: cleanUpgrades(null), seen: cleanSeen(null), finds: {} };
 }
 // SPEC-022: показанные заставки из сохранения: только true у известных заставок; нет, испорчено или чужой ключ → не показана
 function cleanSeen(v) {
@@ -32,6 +32,8 @@ function cleanSeen(v) {
   const out = Object.fromEntries(SEEN_IDS.filter(id => id !== "tutorialPending").map(id => [id, ok && v[id] === true]));
   // SPEC-049: tutorialPending is the step the first-launch tutorial stopped at (a string of TUTORIAL_STOPS) — present only while there is one (every other id is always true or false)
   if (ok && typeof v.tutorialPending === "string" && TUTORIAL_STOPS.includes(v.tutorialPending)) out.tutorialPending = v.tutorialPending;
+  // SPEC-076: seen.albumAt — when the album was last opened (a date text; absent until it is): the dot on the Character button shows while a find is newer
+  if (ok && isDate(v.albumAt) && !tooLate(v.albumAt)) out.albumAt = v.albumAt;
   return out;
 }
 // SPEC-009: уровни улучшений { fastFeet, longItems, quickHelp } — целые 0…последний; нет или испорчено → 0
@@ -86,6 +88,12 @@ function cleanEquip(v) {
   return [0, 1].map(i => (EQUIP_IDS().includes(v[i]) ? v[i] : "none"));
 }
 const plainObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+// SPEC-076: found stickers { id: date } from the save: only the ids of CFG.FINDS.list with a date text; a broken field or entry → nothing found there (the ids a newer version knows are held by save.js).
+// A find dated later than now + a day (a clock set ahead and put right, a code from a device whose clock is behind) is KEPT with its date clamped to now: a sticker is never lost to a date (hard rule 7).
+// The album date is not kept when it is that far ahead: it only brings the red dot back
+const isDate = d => typeof d === "string" && Number.isFinite(Date.parse(d));
+const tooLate = d => Date.parse(d) > Date.now() + CFG.FINDS.dateSlackDays * 864e5;
+const cleanFinds = v => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!findById(id)).map(([id, d]) => [id, tooLate(d) ? new Date().toISOString() : d])) : {});
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
 // SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)
@@ -98,8 +106,7 @@ export function badProgressFields(pv) {
   if (has("inv") && (!plainObj(pv.inv) || INV_KEYS.some(k => Object.hasOwn(pv.inv, k) && !wholeIn(pv.inv[k], CFG.SAVE_MAX_CHARGES)))) bad.push("inv");
   if (has("equip") && !(Array.isArray(pv.equip) && pv.equip.length === 2 && pv.equip.every(q => EQUIP_IDS().includes(q)))) bad.push("equip");
   if (has("owned") && (!plainObj(pv.owned) || ["hats", "jackets", "pants", "big"].some(k => Object.hasOwn(pv.owned, k) && !Array.isArray(pv.owned[k])))) bad.push("owned");
-  if (has("upgrades") && !plainObj(pv.upgrades)) bad.push("upgrades");
-  if (has("seen") && !plainObj(pv.seen)) bad.push("seen");
+  for (const k of ["upgrades", "seen", "finds"]) if (has(k) && !plainObj(pv[k])) bad.push(k);   // SPEC-076: + finds
   return bad;
 }
 export const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocked" in pv || "stars" in pv);
@@ -110,7 +117,7 @@ export function loadProgress(pv) {
   const { unlocked, stars, worlds, lastWorld, ...rest } = pv;
   const src = worlds && typeof worlds === "object" ? worlds : {};
   const out = { ...p, ...rest, worlds: {}, lastWorld: WORLDS.includes(lastWorld) ? lastWorld : WORLDS[0],
-    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen) };
+    inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen), finds: cleanFinds(pv.finds) };
   for (const w of WORLDS) out.worlds[w] = cleanWorld(src[w]);
   if (hasFlatProgress(pv)) {
     const old = cleanWorld({ unlocked, stars }), park = out.worlds[WORLDS[0]];

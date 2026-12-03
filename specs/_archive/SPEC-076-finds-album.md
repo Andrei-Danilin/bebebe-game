@@ -1,6 +1,6 @@
 # SPEC-076 — Hidden finds on levels and the sticker album
 
-Status: ready (Andrei 2026-12-01: earned-only accessories — yes; finds online too — yes, if not too hard; Album as a Character tab — yes)
+Status: done (merged by "Merge SPEC-076", see git log)
 Blocked: after SPEC-074 and SPEC-075 merge; art: sheets 45–48 and 52 in `art-inbox/`, checked 2026-12-01
 Complexity: L
 Branch: SPEC-076-finds-album

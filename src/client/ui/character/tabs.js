@@ -14,13 +14,15 @@ import { pText, scaledW } from "../text.js";
 import { cpx, hudFont } from "../layout.js";
 
 // компьютер: вкладки «Прогресс» · «Вещи» · «Гардероб» · «Улучшения» (SPEC-017, SPEC-026) от x, y, высота h, в ширину maxW (btnlayout: не влезают — все надписи мельче вместе)
-const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
+const SHOP_TAB_ICONS = { progress: "🏆 ", album: "📒 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, maxW) {
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnWide(0, text, "normal", h) + tabWanted(h), min: h }; }), { role: "normal", h, oneRow: true });
+  // (SPEC-076: five tabs, so their labels are at the small role; when their words still do not fit the room, the tabs that are not chosen show only their pictures, as on a phone: the chosen one keeps its label)
+  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnWide(0, text, "small", h) + tabWanted(h), min: h, icon: ui.shopTab === k ? undefined : SHOP_TAB_ICONS[k].trim() }; }), { role: "small", h, oneRow: true });
   SHOP_TABS.forEach((k, i) => {
     const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
-    iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "normal");
+    if (p.iconOnly) iconOnlyButton(p.x, y, p.w, h, SHOP_TAB_ART[k], SHOP_TAB_ICONS[k].trim(), color, () => setShopTab(k), "small", "tab:" + k);
+    else iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "small");
   });
 }
 // SPEC-017, телефон: верхняя полоса магазина — вкладки, монетки, средняя кнопка («Друзья» в гардеробе, «◀ Гардероб» на странице друзей; SPEC-026: сброс прогресса — на странице «Прогресс») и «Готово»: один ряд

@@ -8,6 +8,7 @@ import { autoDecide } from "./autopilot.js";
 import { updateBig, updateBigPlayer } from "./big.js";
 import { updateBots } from "./bots.js";
 import { difficulty } from "./difficulty.js";
+import { placeFind, updateFind } from "./finds.js";
 import { prepareScratch } from "./grid.js";
 import { loadLevel } from "./level/load.js";
 import { startKindWalk, updateKindWalk } from "./kindwalk.js";
@@ -34,7 +35,7 @@ const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
  * @typedef {{ type: string, [field: string]: any }} Effect   an effect for the client in g.fx (AC 5; { type: "game", e } carries a GameEvent)
  * @typedef {{ s: number, draws: number }} RngStream   the game's rng state (mulberry32)
  * @typedef {{ world?: string, n?: number, players?: number, slots?: Slot[], mode?: string, stock?: any, practice?: any,
- *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean }} GameOptions   newGame / createGame options (AC 1, 2, 10)
+ *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean, finds?: string[], findSlots?: Record<string, string[]> }} GameOptions   newGame / createGame options (AC 1, 2, 10)
  * @typedef {ReturnType<typeof newGame>} Game   one game's whole state (AC 1)
  */
 // SPEC-012 AC 1: the state of one game — plain data (the grids are typed arrays), nothing of the client. opts: world, n (level),
@@ -75,6 +76,9 @@ export function newGame(opts = {}) {
     moveGrid: new Uint8Array(N_FINE), seeGrid: new Uint8Array(N_FINE), moveGridBig: new Uint8Array(N_FINE),
     scratch: null,                                           // SPEC-040 AC 10: the searches' reusable buffers (grid.js), made on first use
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
+    find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
+    findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
+    ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
     trick: null,                                             // SPEC-042: the world's trick — { name, pieces, meta, st, fx, t } (tricks/kit.js), null: none (practice, tutorial)
     // SPEC-029: тренировка (practice.js): её номер (0 — обычный уровень), сценарий и подсказки, свой запас
     // SPEC-012 AC 10: practice — the practice game's option (practiceOf) or null; tutorialGame — its step (0 — a normal level)
@@ -187,6 +191,7 @@ export function buildGame(world, n, slots) {
   G.rain = null;
   G.autoNavs = {}; G.autoMove = [];
   initTrick();                                               // SPEC-042: the level's trick starts from zero (a practice game has none)
+  placeFind();                                               // SPEC-076: after the layout and the trick — its own random stream, the game's is untouched
   if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
   hooks.rebuild();
 }
@@ -297,6 +302,7 @@ export function update(dt) {
   if (!winDecided()) { updateDanger(dt); updateResting(dt); }   // SPEC-067: once the win is decided (hug's end, kind walk, rain wait) the clock stops: no throw-out of Dad's house, no way home, no rest timer
   updateItems(dt);
   updateStars(dt);
+  updateFind();
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы
   if (G.pendingWin > 0) { G.pendingWin -= dt; if (G.pendingWin <= 0 && G.phase !== "won") { if (G.big.kind) winNow(); else startKindWalk(); } }
   // проигрыша больше нет: кого не спасли — отдыхает в домике и возвращается (за это меньше монеток)

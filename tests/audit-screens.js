@@ -22,6 +22,12 @@ function screensOf(b) {
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
+  // SPEC-076: the Album tab on the page of `world` with the finds `ids` (`after` — the state the screen is in)
+  const albumOf = (ids, world, after) => () => {
+    openAll(); b.progress.finds = Object.fromEntries(ids.map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.progress.seen.albumAt = new Date().toISOString();
+    b.progress.lastWorld = world; b.resetMenus(); b.openShop("home", "album");
+    if (after) after();
+  };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -31,6 +37,10 @@ function screensOf(b) {
     ["level card open", card("park", 1, false), { mode: "levelCard", id: "card:close" }],
     ["level card boss", card("park", 20, true), { mode: "levelCard", id: "card:close" }],
     ["level card locked", card("school", 8, false), { mode: "levelCard", id: "card:close" }],
+    // SPEC-076 AC 8–9: the card's sticker slot (a missing one: the silhouette; a found one: the sticker) and the map's corners and "🔍 n/6" (the Winter's world title is the longest)
+    ["level card (a sticker hides)", card("park", 3, true), { mode: "levelCard", id: "card:close" }],
+    ["level card (a sticker found)", () => { card("park", 3, true)(); b.progress.finds = { "park-3": new Date(Date.now() - 60_000).toISOString() }; }, { mode: "levelCard", id: "card:close" }],
+    ["map park (stickers found)", () => { openAll(); b.progress.finds = Object.fromEntries(["park-3", "park-6", "park-12"].map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
     ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
     ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
     ["win", win("park", 3, false), { mode: "win", id: "nextLevel" }],
@@ -43,6 +53,14 @@ function screensOf(b) {
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    // SPEC-076: the album — a page empty, half full, full, a world the Full game opens (🎁), a sticker shown big (found and missing)
+    ["album (empty)", albumOf([], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (half full)", albumOf(["park-3", "park-12", "park-15"], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (full)", albumOf(["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], "park"), { mode: "shop", id: "album:slot:0" }],
+    ["album (a world the Full game opens)", albumOf([], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
+    ["album (a world the progress keeps shut)", () => { fresh(); b.progress.lastWorld = "field"; b.resetMenus(); b.openShop("home", "album"); }, { mode: "shop", id: "album:slot:0" }],
+    ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],
+    ["album (a missing sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(1)), { mode: "shop", id: "album:close" }],
     ["settings (auto, high)", () => { fresh(); b.resetMenus(); quality(3); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
@@ -51,6 +69,7 @@ function screensOf(b) {
     ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
+    ["play HUD (Found it!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; const c = b.game.find.cell; Object.assign(b.game.littles[0], { x: (c.x + 0.5) * 32, y: (c.y + 0.5) * 32 }); b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-076: the plate in the place of "Dad heard you"
     ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
     ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
     ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])
@@ -75,7 +94,9 @@ const onlineStates = (page, mock) => [
   ["online step 1 (alone)", async () => { await tap(page, "online:back"); await tap(page, "home:online"); await tap(page, "online:create"); await waitView(page, "lobby"); }, "online:invite"],
   ["online step 1 (friends)", async () => { mock.set({ slots: [human(0, 0), ...friends.slice(0, 2), BOT, BOT] }); await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "online:faces")); }, "online:start"],
   ["online step 2 (owner)", async () => { await tap(page, "online:faces"); await page.waitForFunction(() => window.__bb.online.step === "waiting"); await page.waitForFunction(() => window.__bb.slotPictures.length > 0); }, "online:start"],
-  ["online step 2 (owner, locked)", async () => { mock.set({ locked: true }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:slot:0")); await frames(page); }, "online:lock"]
+  ["online step 2 (owner, locked)", async () => { mock.set({ locked: true }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:slot:0")); await frames(page); }, "online:lock"],
+  // SPEC-076 AC 7e: the chip of a level that hides a sticker has its slot (the rest of the run stays on this level)
+  ["online step 2 (a level that hides a sticker)", async () => { mock.set({ locked: false, n: 6 }); await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "online:levelCard" && r.n === 6 && r.find)); await frames(page); }, "online:start"]
 ];
 // a run through the online screens of one language: kind "owner" (the states above), "guest" (his waiting screen) or "other" (a room that never answers: connecting; a server that needs a newer game: the error with
 // Update now). `audit(page, name, id)` is called with the page on each screen once it is drawn (the layout audit resizes and measures, scripts/shots.js takes pictures); `view`: { ctxOpts: the browser context, query: "?phone=1" or "", base: the site's address (default: the tests') }
@@ -83,7 +104,7 @@ async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
   const context = await browser.newContext(ctxOpts), page = await context.newPage();
   let hello = "silent";
   try {
-    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
+    const mock = await mockServer(page, kind === "guest" ? { slots: [human(0, 0), human(5, 7), human(6, 6), BOT, BOT], slot: 1, owner: 0, n: 6, step: "waiting" } : { slots: [human(0, 0), BOT, BOT, BOT, BOT], slot: 0, owner: 0, onHello: kind === "other" ? ws => { if (hello === "update") ws.send(JSON.stringify({ type: "updateRequired", protocol: 1 })); } : null });
     await setUrl(page, MOCK);
     const errors = await openGame(page, { query, lang, base });
     await page.waitForFunction(() => window.__bb.artInfo.done);

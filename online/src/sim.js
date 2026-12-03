@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CFG, FULL, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -20,7 +20,9 @@ export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   });
   // SPEC-051: a boss level's coin rain is half on a replay: the host's map says whether he has won this level before (the pinned play's map, else the lobby's)
   const replay = !!(((map ?? lobby.play?.map ?? lobby.map)?.[lobby.world]?.won ?? 0) & (1 << (lobby.n - 1)));
-  const game = createGame({ world: lobby.world, n: lobby.n, seed, mode: "online-a", slots, replay });
+  // SPEC-076: the kids who said in their hello what stickers they own (and are here now) each get their own copy of the level's find
+  const findSlots = Object.fromEntries(lobby.slots.flatMap((s, i) => (s && s.awayUntil === null && s.finds ? [[slotName(i), s.finds]] : [])));
+  const game = createGame({ world: lobby.world, n: lobby.n, seed, mode: "online-a", slots, replay, findSlots });
   if (auto) game.autoOn = true;   // tests only (TEST_AUTO): the core's autopilot plays the human slots
   return game;
 }
@@ -43,6 +45,9 @@ export function gearBack(game, lobby) {
   });
 }
 export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, "bot"));
+// SPEC-076 AC 7b: the stickers follow the kids who come and go during a level (the client of a kid who arrives places his own copy when he starts drawing, so the Room must hold the same one)
+export const findJoined = (game, i, s) => withGame(game, () => joinFind(slotName(i), s.finds));
+export const findFreed = (game, i) => withGame(game, () => freeFind(slotName(i)));
 
 // the inputs of one kid (SPEC-013 step 5): a message `input` carries the stick and the presses of the client's steps up to its `seq` — seq counts the kid's
 // steps since the level began, so a message covers (the last seq .. seq] steps (1 when it comes every step, 2 at 30 messages a second). The Room plays them back one
@@ -184,6 +189,9 @@ export function drainEvents(game) {
   return { events: out, lost };
 }
 
+// SPEC-076: the stickers kids took since the last snapshot — the core logs each as an economy event; the Room tells everybody in a `found` message of its own (the snapshots carry no `found`)
+export const foundEvents = game => (game.fx ?? []).filter(e => e.type === "game" && e.e.type === "found").map(e => ({ slot: Number(e.e.slot.slice(1)) - 1, id: e.e.id }));
+
 /** the common part of a snapshot (the Room adds each client's ackSeq) */
 export const snapshotOf = encodeSnapshot;
 
@@ -262,6 +270,13 @@ export function dropStar(game, slot, { dx = 0, dy = 0 } = {}) {
     if (!l || moveSolidAt(l.x + dx, l.y + dy)) return null;
     return spawnStar(l.x + dx, l.y + dy);
   });
+}
+// tests only (TEST_HOOKS, the message _findHere, SPEC-076): the kid in `slot` stands on the cell of the level's sticker → true when he has one to take (his copy is open)
+export function warpToFind(game, slot) {
+  const f = game.find, l = game.littles[slot];
+  if (!f || !l || !f.parts || f.parts[slotName(slot)] !== "open") return false;
+  Object.assign(l, { x: (f.cell.x + 0.5) * CELL, y: (f.cell.y + 0.5) * CELL, state: "ok", dizzy: 0, hugAnim: 0 });
+  return true;
 }
 export function forceWin(game, spec = {}) {
   withGame(game, () => {

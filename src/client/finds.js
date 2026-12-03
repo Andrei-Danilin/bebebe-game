@@ -1,0 +1,71 @@
+// SPEC-076: the hidden stickers on the client — the state of the album and the art lists of its screens, what a pick-up does (kept in the save at once, the banner, the flight to the corner) and what the tests read
+// (`__bb.finds`). The drawing is ui/sticker.js (a coloured paper circle with the first letter of the name is the code-drawn fallback while a picture is not in). Client module.
+import { CFG, findById, WORLDS } from "../core/config.js";
+import { G } from "../core/active.js";
+import { findOf, findShown } from "../core/finds.js";
+import { addFind, progress } from "../core/economy.js";
+import { logEvent } from "../core/events.js";
+import { L, lang } from "../i18n.js";
+import { LOOK } from "./look.js";
+import { saveProgress } from "./progress.js";
+import { ui } from "./state.js";
+
+/** the sticker's name in the language of the game */
+export const findName = id => findById(id).name[lang];
+/** the art name of a sticker ("sticker_park_3" for the id "park-3") */
+export const stickerName = id => "sticker_" + id.replace("-", "_");
+/** the pages of the album: one per world (SPEC-077 adds the Book of secrets after them) */
+export const albumPages = () => [...WORLDS];
+/** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
+export function levelFind(world, n) {
+  const f = CFG.FINDS_ON ? findOf(world, n) : null;
+  return f && { id: f.id, found: !!progress.finds[f.id] };
+}
+/** the stickers of a world (CFG.FINDS.list entries) */
+export const worldStickers = w => CFG.FINDS.list.filter(f => f.world === w);
+/** the picture a level's sticker slot draws, found or not (the silhouette is made of it): the screens list it in screen-art.js */
+export const levelFindArt = (world, n) => { const f = levelFind(world, n); return f ? [stickerName(f.id)] : []; };
+/** the pictures of a world's map page now: the magnifier of the counter and the stickers found (their corners) — and, to have ready for the level cards, all its stickers */
+export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...worldStickers(world).filter(f => progress.finds[f.id]).map(f => stickerName(f.id))] : []);
+export const worldStickerArt = world => (CFG.FINDS_ON ? worldStickers(world).map(f => stickerName(f.id)) : []);
+/** how many of the world's stickers the device has */
+export const worldFinds = w => worldStickers(w).filter(f => progress.finds[f.id]).length;
+/** the page of this world is full: the device has all its stickers (from the save, whatever way they came: a pickup, a merge, a code, a restored copy) */
+export const albumPageFull = w => worldFinds(w) === worldStickers(w).length;
+/** the worlds whose page is full (`__bb.finds.full`); SPEC-078 grants its rewards from this, never from an event, and exports it then */
+const fullPages = () => WORLDS.filter(albumPageFull);
+/** a find the album has not shown yet: the newest find is later than seen.albumAt (the red dot on the Character button and the tab) */
+export function albumDot() {
+  const newest = Math.max(0, ...Object.values(progress.finds).map(d => Date.parse(d))), seen = progress.seen.albumAt ? Date.parse(String(progress.seen.albumAt)) : 0;
+  return newest > seen;
+}
+/** the album tab opens (flow.js setShopTab / openShop): on the page of the world played last, nothing shown big, the new finds seen (saved) */
+export function openAlbum() {
+  Object.assign(ui.album, { page: Math.max(0, albumPages().indexOf(progress.lastWorld)), big: null, focus: null, ring: false, shadows: new Map() });
+  if (albumDot()) { progress.seen.albumAt = new Date().toISOString(); saveProgress(); }
+}
+// the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
+const pageArt = p => worldStickerArt(albumPages()[p] ?? "");
+export const albumArt = () => ({ now: ["album_page", "sticker_tape", "stamp_complete", ...pageArt(ui.album.page)], next: [...pageArt(ui.album.page - 1), ...pageArt(ui.album.page + 1)] });
+/** the stickers this device has (the ids): the core places no find of these again */
+export const ownedFindIds = () => Object.keys(progress.finds);
+/** the core's event "found": into the save at once (a lost level, the map or a closed tab keep it), then the banner and the flight to the corner */
+export function foundFind(id) {
+  const fresh = addFind(id, new Date().toISOString()), world = findById(id).world;
+  saveProgress();
+  ui.found = { id, t: 0 };
+  if (fresh && albumPageFull(world)) logEvent("albumPageDone", { world });   // telemetry only (the log of this game): the page is full, once, when the sticker that fills it is new — what the album shows and SPEC-078 grants comes from fullPages()
+}
+/** ages the banner and the flight (the client's clock: every step of the game) */
+export function foundTick(dt) {
+  if (ui.found && (ui.found.t += dt) >= Math.max(LOOK.FINDS_LOOK.bannerTime, LOOK.FINDS_LOOK.flyTime)) ui.found = null;
+}
+/** the "Found it!" plate is up */
+export const foundBannerOn = () => !!ui.found && ui.found.t < LOOK.FINDS_LOOK.bannerTime;
+/** the flight of the picked sticker: 0 → 1 while it goes to the corner, null when it is not flying */
+export const foundFlight = () => (ui.found && ui.found.t < LOOK.FINDS_LOOK.flyTime ? ui.found.t / LOOK.FINDS_LOOK.flyTime : null);
+/** the probe of the tests: the level's find (null: none), what the device has, the list, the banner */
+export function findsInfo() {
+  const f = G.find;
+  return { spot: findShown() ? { ...f.cell } : null, taken: !!f && !findShown(), found: { ...progress.finds }, list: CFG.FINDS.list.map(q => q.id), full: fullPages(), banner: foundBannerOn() ? L().foundIt : null };
+}

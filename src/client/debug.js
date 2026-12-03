@@ -45,7 +45,7 @@ import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, s
 import { updateChecks, updateReady } from "./update.js";
 import { CSS_H, CSS_W, fitCount, isStandalone, PHONE, rotateWall, setSimMode, simMode, UH, UW } from "./screen.js";
 import { buyGloves, buyKisses, buyRescueKit, buyUpgrade, setEquip } from "./shop.js";
-import { mode, MODES, ui } from "./state.js";
+import { mode, MODES, screenChanged, ui } from "./state.js";
 import { cam, camDist, camLook, camRect, camSnap, toScreen, updateCamera } from "./three/camera.js";
 import { modelOf, rebuild3D, setBigFace } from "./three/characters.js";
 import { disposeCheck, look3D } from "./three/look3d.js";
@@ -53,6 +53,8 @@ import { perfReport } from "./perf.js";
 import { mapGroup } from "./three/mapstate.js";
 import { trickMeshes } from "./three/tricks3d.js";
 import { coinMeshes } from "./three/pools.js";
+import { findsInfo } from "./finds.js";
+import { findMeshes } from "./three/finds3d.js";
 import { worldItemMeshes } from "./three/worlditems3d.js";
 import { groundCanvas, OUTLINE } from "./three/materials.js";
 import { outfitModel, skinPanels } from "./three/previews.js";
@@ -102,9 +104,9 @@ const CFG_ALL = new Proxy({}, {
 // SPEC-023 AC 5: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
-  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
+  "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
-  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
+  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
 // sim(on): включить/выключить режим симуляции; без аргумента — только узнать. Выключили — 3D строится заново (SPEC-039: из screen.js —
@@ -308,7 +310,7 @@ export function installDebug() {
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
     levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); },   // SPEC-041: the card previews live with the level cache
-     CFG: CFG_ALL, THEMES, look3D, disposeCheck, perf: perfReport, setBigFace,   // SPEC-021: look3D() — как нарисована 3D-сцена
+     CFG: CFG_ALL, THEMES, look3D, disposeCheck, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); },   // SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },

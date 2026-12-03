@@ -110,7 +110,8 @@ const TEMPLATE = {
   netdebug: () => ({ type: "netdebug", on: true }),
   leave: () => ({ type: "leave" }),
   mismatch: () => ({ type: "mismatch" }),
-  ping: () => ({ type: "ping", t: 7, rtt: 40 })
+  ping: () => ({ type: "ping", t: 7, rtt: 40 }),
+  foundAck: () => ({ type: "foundAck", id: "park-3" })   // SPEC-076
 };
 assert.deepEqual(Object.keys(TEMPLATE).sort(), [...CLIENT_TYPES].sort(), "the generator knows every client message type");
 

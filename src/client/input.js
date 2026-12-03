@@ -2,7 +2,7 @@
 // (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
 
 import { CFG } from "../core/config.js";
-import { pauseGame, backToWardrobe, chooseStop, closeCard, closeTip, okTip, goBack, closeShop, cycleWorld, mapSelN, moveMapSel, nextLang, nextLevel, openMapTab, openStory, openTip, playCard, pressKiss, pressKit, resumeGame, retryLevel, sceneNext, scenePrev, sceneSkip, setMode, setStoryPage, storyBackKey, storyStep, switchShopTab, toggleMusic, toggleSound, toMap, watchChapter } from "./flow.js";
+import { albumTurn, pauseGame, backToWardrobe, chooseStop, closeCard, closeTip, okTip, goBack, closeShop, cycleWorld, mapSelN, moveMapSel, nextLang, nextLevel, openMapTab, openStory, openTip, playCard, pressKiss, pressKit, resumeGame, retryLevel, sceneNext, scenePrev, sceneSkip, setMode, setStoryPage, storyBackKey, storyStep, switchShopTab, toggleMusic, toggleSound, toMap, watchChapter } from "./flow.js";
 import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
@@ -11,6 +11,7 @@ import { cardCancel, cardOpen, moveCardFocus, pressCard } from "./errors.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
 import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
+import { albumKey, albumPad } from "./ui/character/album.js";
 import { homeKey, homePad } from "./ui/home.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
 import { onlineKey, onlinePad } from "./ui/online.js";
@@ -26,7 +27,11 @@ import { artHolding } from "./screen-art.js";
 // =====================================================================
 const keys = new Set();
 
-const RING_KEYS = { online: onlineKey, settings: settingsKey, grownups: grownupsKey }, RING_PADS = { online: onlinePad, settings: settingsPad, grownups: grownupsPad };   // the screens with a ring (ui/ring.js)
+const RING_KEYS = { online: onlineKey, settings: settingsKey, grownups: grownupsKey, album: albumKey }, RING_PADS = { online: onlinePad, settings: settingsPad, grownups: grownupsPad, album: albumPad };   // the screens with a ring (ui/ring.js)
+// SPEC-076: the Album tab is a screen of its own for the keys and the pad (←/→ turn its pages), and for a swipe
+const inputMode = () => (mode === "shop" && ui.shopTab === "album" ? "album" : mode);
+const SWIPE = { map: cycleWorld, story: storyStep, shop: albumTurn };
+const swipes = () => mode === "map" || mode === "story" && ui.storyPage === "chapters" || inputMode() === "album";
 const TOGGLE_KEYS = ["KeyM", "KeyN", "KeyL"];   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
 function onKey(code) {
   if (code === "KeyM") { toggleSound(); return; }              // SPEC-047 AC 9: M — the sounds, N — the music
@@ -38,8 +43,8 @@ function onKey(code) {
     if (code === "ArrowRight") moveLangSel(1);
     if (code === "ArrowUp" || code === "ArrowDown") moveLangSel(2);
     if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); chooseLang(); }
-  } else if (RING_KEYS[mode]) {                              // SPEC-013 / SPEC-075: the online and Settings screens — arrows move the ring, Enter / Space press it
-    if (RING_KEYS[mode](code)) tap();
+  } else if (RING_KEYS[inputMode()]) {                              // SPEC-013 / SPEC-075: the online and Settings screens — arrows move the ring, Enter / Space press it
+    if (RING_KEYS[inputMode()](code)) tap();
   } else if (mode === "home") {
     if (homeKey(code)) tap();                                  // SPEC-017: Enter = «Играть», S — история, B — магазин; SPEC-075: G — Settings
   } else if (mode === "map") {
@@ -174,8 +179,8 @@ function onPadButton(b, pad = 0) {
     if (b === 15) moveLangSel(1);
     if (b === 12 || b === 13) moveLangSel(2);
     if (b === 0 || b === 9) { tap(); chooseLang(); }
-  } else if (RING_PADS[mode]) {                              // SPEC-013 / SPEC-075: the cross moves the ring, A / Start press it, B goes back
-    if (RING_PADS[mode](b)) tap();
+  } else if (RING_PADS[inputMode()]) {                              // SPEC-013 / SPEC-075: the cross moves the ring, A / Start press it, B goes back
+    if (RING_PADS[inputMode()](b)) tap();
   } else if (mode === "home") {
     if (homePad(b)) tap();                                     // SPEC-017: A — «Играть», X — история, Y — магазин; SPEC-033: B — как Escape; SPEC-075: Back / Select — Settings
   } else if (mode === "map") {
@@ -305,7 +310,7 @@ export function initInput() {
     const p = toGame(e);
     const hit = stale ? null : hitButton(p);
     // SPEC-017: на карте и в главах истории кнопки срабатывают на отпускании — палец, сдвинутый вбок, листает миры / главы
-    if (mode === "map" || mode === "story" && ui.storyPage === "chapters") {
+    if (swipes()) {
       ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? hit.id : null, mode };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }   // отпускание за краем холста — тоже наше
       return;
@@ -344,7 +349,7 @@ export function initInput() {
       if (mode !== sw.mode) return;
       const p = toGame(e), dx = p.x - sw.x, dy = p.y - sw.y;
       if (Math.abs(dx) >= cpx(LOOK.MENU_LOOK.map.swipe) && Math.abs(dx) > Math.abs(dy)) {   // влево — следующий мир / глава
-        if (mode === "map") cycleWorld(dx < 0 ? 1 : -1); else storyStep(dx < 0 ? 1 : -1);
+        SWIPE[mode](dx < 0 ? 1 : -1);
         return;
       }
       const h = stale ? null : hitButton(p);

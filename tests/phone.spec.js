@@ -1232,7 +1232,7 @@ for (const [vw, vh] of PHONE_SIZES) {
         if (name === "wardrobe") expect(d.buttons.map(q => q.id)).toEqual(expect.arrayContaining(["tab:wardrobe", "buy-look:p1", "name:big", "random:p1", "openFriends"]));
         if (name === "friends") expect(d.buttons.filter(q => String(q.id).startsWith("name:bot")).length).toBe(4);
         if (name === "progress") {   // SPEC-026: four tabs, the numbers drawn, the 3D look free; SPEC-033: no Reset on the page
-          expect(d.buttons.map(q => q.id).filter(id => String(id).startsWith("tab:")), label).toEqual(["tab:progress", "tab:items", "tab:wardrobe", "tab:upgrades"]);
+          expect(d.buttons.map(q => q.id).filter(id => String(id).startsWith("tab:")), label).toEqual(["tab:progress", "tab:album", "tab:items", "tab:wardrobe", "tab:upgrades"]);
           expect(d.buttons.map(q => q.id).filter(id => /^progress:(reset|confirm)$/.test(String(id))), `${label}: reset is on the grown-ups page`).toEqual([]);
           expect(d.hud.map(h => h.id), label).toEqual(expect.arrayContaining(["progress:stars", "progress:worlds", "progress:bag:rescues", "progress:upg:fastFeet", "progress:clothes", "coins"]));
         }
@@ -1474,7 +1474,7 @@ test.describe("phone menus", () => {
     await page.touchscreen.tap(at.x, at.y);
     await frames(page);
     expect(await page.evaluate(() => [window.__bb.world, window.__bb.level, window.__bb.progress.lastWorld, window.__bb.mapInfo.tabs.find(k => k.selected).world])).toEqual(["winter", 5, "winter", "winter"]);
-    expect(await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "map:title").text)).toBe("❄️ Winter  ⭐ 5/60");
+    expect(await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "map:title").text)).toBe("❄️ Winter  ⭐ 5/60  🔍 0/6");
     expect(errors).toEqual([]);
   });
 

@@ -175,7 +175,7 @@ const withoutStarSlot = e => { if (e.type !== "coins" || e.reason !== "star") re
 // SPEC-036 (kids' rule) too: the fallen kid's timer stops while a friend helps (DOWN_PAUSE_HELPED 1); 0 is the old rule
 // SPEC-037: Dad no longer stands stuck (re-path after BIG_UNSTUCK_TIME s; BIG_DETOUR_COST: a lying friend is a wall for his patrol and search path); 0 and 0 are the game before
 // SPEC-042: TRICKS_ON 0 — the worlds have no trick (puddles in the Park would change the recorded game); 0 is the game before
-const OLD_RULES = { HEAR_CHANCE: 1, HEAR_TURN_TIME: 0.15, DOWN_PAUSE_HELPED: 0, BIG_UNSTUCK_TIME: 0, BIG_DETOUR_COST: 0, TRICKS_ON: 0, WORLD_ITEMS_ON: 0 };
+const OLD_RULES = { HEAR_CHANCE: 1, HEAR_TURN_TIME: 0.15, DOWN_PAUSE_HELPED: 0, BIG_UNSTUCK_TIME: 0, BIG_DETOUR_COST: 0, TRICKS_ON: 0, WORLD_ITEMS_ON: 0, FINDS_ON: 0 };   // SPEC-076: the autopilot walks over a hidden sticker and logs "found"
 test("same seed, same game after the split", async ({ page }) => {
   test.setTimeout(180_000);
   const errors = await openGame(page, { sim: true });
@@ -235,7 +235,9 @@ function loadedState() {                       // runs in the page; plain data o
     try { stored[k] = JSON.parse(v); } catch (e) { stored[k] = v; }
   }
   const savedLoads = stored["bebebe-save"] && plain(b.loadProgress(stored["bebebe-save"].progress));   // SPEC-025: what bebebe-save loads into
-  return { progress: plain(b.progress), outfits: plain(b.outfits), names: plain(b.names), lang: b.lang, world: b.world, level: b.level, mode: b.mode, stored, savedLoads };
+  // SPEC-076: progress.finds is a field added after the recording (an empty one for these saves): the recorded state does not have it
+  const noFinds = p => { if (p) delete p.finds; return p; };
+  return { progress: noFinds(plain(b.progress)), outfits: plain(b.outfits), names: plain(b.names), lang: b.lang, world: b.world, level: b.level, mode: b.mode, stored, savedLoads: noFinds(savedLoads) };
 }
 test("every save fixture loads the same after a real reload", async ({ page }) => {
   test.setTimeout(120_000);
