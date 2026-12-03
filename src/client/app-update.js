@@ -100,21 +100,27 @@ function createPlayUpdates({ adapter, cfg, settle }) {
 
 /**
  * What the manifest says: reads it, verifies the signature (before anything else is done with it), refuses a replay, and judges it against what runs and what was rolled back.
- * latest() → { m, verdict, listed } (m and listed are missing when it was refused: verdict badManifest / badSignature); verifiedAt() = when it last was verified.
+ * latest() → { m, verdict, listed } (m and listed are missing when it was refused: verdict badManifest / badSignature); verified() = the last judgement { version, verdict, at }.
+ * A manifest issued before the highest `issued` the app has accepted — or before the commit time of the files that run (a fresh install has accepted nothing yet, and an old signed rollback must not take it
+ * below its own files) — is a replay. The stored highest only goes up, whichever check or Update now reaches the store first.
  */
 function createManifestReader({ adapter, versionCode, get, issued, now, cfg }) {
-  let verifiedAt = 0;
+  let last = { version: null, verdict: null, at: 0 }, highest = 0;
   return {
-    verifiedAt: () => verifiedAt,
+    verified: () => last,
     async latest() {
       const m = parseManifest(await get(cfg.MANIFEST_URL), cfg.BUNDLE_BASE);
       if (!m) return { verdict: "badManifest" };
       if (!(await verifyManifest(m, cfg.PUBLIC_KEY))) return { verdict: "badSignature" };
-      const seen = await issued.get(), listed = await adapter.bundles();
+      const stored = await issued.get(), listed = await adapter.bundles(), running = await adapter.current();
       const bad = listed.filter(b => b.status === "error").map(b => b.version);
-      const verdict = manifestVerdict(m, { versionCode: await versionCode(), running: await adapter.current(), bad, issued: seen });
-      if (verdict !== "replayed" && m.issued > seen) await issued.set(m.issued);
-      verifiedAt = now();
+      const floor = Math.max(highest, stored, running?.built ?? 0);
+      const verdict = manifestVerdict(m, { versionCode: await versionCode(), running, bad, issued: floor });
+      if (verdict !== "replayed" && m.issued > highest) {
+        highest = m.issued;
+        await issued.set(m.issued);
+      }
+      last = { version: m.version, verdict, at: now() };
       return { m, verdict, listed };
     }
   };
@@ -124,6 +130,7 @@ function createManifestReader({ adapter, versionCode, get, issued, now, cfg }) {
  * The bundles on the device: the one that is downloaded and waits for a safe moment (`pending`), the downloads in flight (one per version: a second caller joins it and also gets the percent), the leftovers of earlier
  * runs, and the switch itself. `settle()` = the saves are written; `reader` = createManifestReader.
  */
+const usable = b => b.status === "pending" || b.status === "success";   // a bundle the plugin finished: not one still downloading or unpacking, not one deleted halfway
 function createBundles({ adapter, reader, cfg, settle, now }) {
   let pending = null, tidied = false, retryAt = 0;   // pending: { version, id }
   const downloads = new Map();   // version → { promise, listeners }
@@ -144,7 +151,9 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
   };
   /** switches when the check says so again (a bundle that waited long: a hold or a rollback may have been published meanwhile), after the saves are written; a failure drops the bundle and throws */
   async function recheckedSwitch(version, id, recheck) {
-    if (recheck && now() - reader.verifiedAt() > cfg.SWITCH_RECHECK * 1000) {
+    const verified = reader.verified();
+    const fresh = verified.verdict === "switch" && verified.version === version && now() - verified.at <= cfg.SWITCH_RECHECK * 1000;   // a recent "no" (a hold) is no reason to skip the check
+    if (recheck && !fresh) {
       const again = await reader.latest().catch(() => null);
       if (!again) { retryAt = now() + cfg.SWITCH_RECHECK * 1000; return false; }   // no answer now (offline): the bundle waits, the next try is later
       if (again.verdict !== "switch" || again.m.version !== version) { drop(); return false; }
@@ -157,17 +166,18 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
     pending: () => pending,
     waiting: () => now() < retryAt,
     drop,
-    /** the bundles of earlier runs that no one uses (not running, not rolled back, not the one the manifest names) go; once a run */
-    tidy(listed, keep) {
+    /** the bundles of earlier runs that no one uses go (not running, not rolled back, not a finished one of the version the manifest names — a half-downloaded one of that version goes too); once a run, awaited */
+    async tidy(listed, keep) {
       if (tidied) return;
       tidied = true;
-      for (const b of listed.filter(x => !x.current && x.status !== "error" && x.version !== keep)) quietly(adapter.drop(b.id));
+      const useless = listed.filter(x => !x.current && x.status !== "error" && !(x.version === keep && usable(x)));
+      await Promise.all(useless.map(b => quietly(adapter.drop(b.id))));
     },
     /** the bundle of manifest `m` as { version, id }: the one that waits, a listed one that was downloaded earlier, or ONE download */
     ensureDownloaded(m, onPercent, listed = []) {
       if (pending?.version === m.version) return Promise.resolve(pending);
       if (pending) drop();
-      const have = listed.find(b => b.version === m.version && b.status !== "error" && !b.current);
+      const have = listed.find(b => b.version === m.version && usable(b) && !b.current);
       if (!have) return download(m, onPercent);
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
@@ -196,7 +206,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
   async function run() {
     const { m, verdict, listed } = await reader.latest();
     if (verdict === "badSignature") logOnce("app update: a manifest signature was refused (or this page has no WebCrypto)");
-    if (listed) bundles.tidy(listed, verdict === "switch" ? m.version : null);
+    if (listed) await bundles.tidy(listed, verdict === "switch" ? m.version : null);
     if (verdict !== "switch") return bundles.drop();
     await bundles.ensureDownloaded(m, () => {}, listed);
   }
@@ -240,7 +250,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       try {
         const { m, verdict, listed } = await reader.latest();
         if (verdict === "needsNative") { await quietly(adapter.store.immediate()); out.phase = "store"; return; }
-        if (verdict !== "switch") throw new Error(verdict);
+        if (verdict !== "switch") { bundles.drop(); throw new Error(verdict); }   // a hold (or any "no") stops the bundle that waits, as a check does
         const bundle = await bundles.ensureDownloaded(m, p => { out.percent = p; }, listed);
         if (!still() && !safeMoment()) { out.phase = "idle"; return; }
         applying = true;

@@ -57,7 +57,7 @@ export function parseTag(tag) {
 /**
  * What a verified manifest asks of this app: "replayed" (its `issued` is older than one the app has accepted: refused, a hold included) · "hold" (keep what runs) · "needsNative" (the bundle needs a newer app: the store's update) ·
  * "current" (this is the running bundle) · "bad" (this version did not start here and was rolled back: never tried again) · "older" (its build is older than the running bundle's and it is no signed rollback) ·
- * "switch" (download it and switch at a safe moment). `running` = { version, built } (the plugin's bundle, or the built-in files' stamp); `bad` = the versions that were rolled back; `issued` = the highest accepted so far.
+ * "switch" (download it and switch at a safe moment). `running` = { version, built } (the plugin's bundle, or the built-in files' stamp); `bad` = the versions that were rolled back; `issued` = the floor: the highest `issued` accepted so far, or the commit time of the files that run when that is later (a fresh install has accepted none).
  * @param {any} m @param {{ versionCode: number, running: null | { version: string, built: number }, bad?: string[], issued?: number }} app
  */
 export function manifestVerdict(m, { versionCode, running, bad = [], issued = 0 }) {

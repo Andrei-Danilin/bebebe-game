@@ -3,11 +3,18 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
 import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
 import { BASE, FIELDS, manifest, newKeyPair, pair } from "./app-fixtures.mjs";
+import { verifyManifest } from "../../src/client/app-manifest.js";
+
+const { signBundle } = createRequire(import.meta.url)("../../scripts/app-bundle.js");
 
 const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, SWITCH_RECHECK: 300, PUBLIC_KEY: pair.publicKey };
 const later = (ms = 15) => new Promise(r => setTimeout(r, ms));
@@ -45,7 +52,7 @@ function fakePlugin(log, more, o) {
 }
 const DEFAULTS = { running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
 function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, ...plugin } = {}) {
-  const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0 };
+  const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 };
   const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
   const get = async url => {
     log.push(`get ${url}`);
@@ -53,7 +60,7 @@ function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => tr
     if (t instanceof Error) throw t;
     return t;
   };
-  const issued = { get: async () => seen.n, set: n => { seen.n = n; } };
+  const issued = { get: async () => { const value = seen.n; if (seen.slow) await later(seen.slow); return value; }, set: n => { seen.n = n; seen.sets.push(n); } };
   const u = createUpdater({ adapter, versionCode: async () => 10001, get, settled: settled ?? (async () => { log.push("flush"); }), issued, log: t => lines.push(t), booted, now: () => clock.t, cfg: shipped ? undefined : cfg });
   return { u, log, more, clock, texts, adapter, lines, seen };
 }
@@ -211,6 +218,80 @@ test("the built-in files have an identity: the bundle they are is not downloaded
   const back = rig({ running: { version: "builtin-sha", built: 2000 }, answer: JSON.stringify(manifest({ rollback: true, issued: 6000 })) });
   await back.u.check(); await later();
   assert.equal(downloads(back.log).length, 1);
+});
+
+test("a hold is not bypassed through Update now: the verdict of the hold drops the bundle that waits, and the next tick has nothing to switch to", async () => {
+  const { u, log, more, texts } = rig();
+  setModeValue("online");
+  await u.check();   // the bundle is downloaded and waits (the kid is in a room)
+  texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  const v = { phase: "idle", percent: 0 };
+  await u.updateNow(v, () => true);   // the kid taps Update now: the manifest now says hold
+  assert.deepEqual([v.phase, v.why], ["failed", "later"]);
+  assert.deepEqual(more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"], "the bundle the hold was meant to stop is gone");
+  setModeValue("home");
+  u.tick(); await later();
+  assert.deepEqual(sets(log), [], "and nothing is switched to");
+});
+
+test("a recent hold is no 'verified': the check before the switch is skipped only when the last verdict was a switch for this very version", async () => {
+  const { u, log, texts, clock } = rig();
+  await u.check();
+  texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  clock.t = 3600 * 1000;
+  await u.check();   // the hold is seen by the checker itself ... and the bundle is dropped; a second manifest would bring another bundle:
+  texts.push(JSON.stringify(manifest({ issued: 5002 })));
+  clock.t = 2 * 3600 * 1000;
+  await u.check(); u.tick(); await later();
+  assert.deepEqual(sets(log), ["set id-aaaa1111"], "a switch verdict a moment ago: no second question");
+  assert.equal(log.filter(l => l.startsWith("get")).length, 3);
+});
+
+test("a fresh install (nothing stored) is not taken below its own files by a replayed old rollback: the floor is the commit time of what runs", async () => {
+  const run = { version: "apk", built: 2000 };
+  const old = rig({ running: run, answer: JSON.stringify(manifest({ rollback: true, built: 1000, issued: 1500 })) });
+  await old.u.check(); old.u.tick(); await later();
+  assert.ok(nothingRan(old.log), "issued 1500 is before the files' build (2000): stale by definition");
+  assert.equal(old.seen.n, 0, "and it raises nothing");
+  const fresh = rig({ running: run, answer: JSON.stringify(manifest({ rollback: true, built: 1000, issued: 6000 })) });
+  await fresh.u.check(); await later();
+  assert.equal(downloads(fresh.log).length, 1, "a rollback signed after the files were built is the way back");
+});
+
+test("a bundle the plugin did not finish (downloading, deleting) is never reused: it is deleted before the download that replaces it; a finished one (pending, success) is reused", async () => {
+  for (const status of ["downloading", "deleting", "deleted"]) {
+    const { u, log, more } = rig({ bundles: [{ id: "half", version: "aaaa1111", status, current: false }] });
+    await u.check(); await later();
+    assert.deepEqual(more.filter(m => m.startsWith("drop")), ["drop half"], status);
+    assert.deepEqual(downloads(log), ["download aaaa1111"], `${status}: a fresh download`);
+  }
+  const ok = rig({ bundles: [{ id: "done", version: "aaaa1111", status: "success", current: false }] });
+  await ok.u.check(); await later();
+  assert.deepEqual([downloads(ok.log), ok.more.filter(m => m.startsWith("drop"))], [[], []], "a finished one is reused");
+});
+
+test("the stored highest issued never goes down, whichever of two overlapping asks reaches the store last", async () => {
+  const { u, seen, texts } = rig({ answer: JSON.stringify(manifest({ issued: 8000 })) });
+  texts.push(JSON.stringify(manifest({ issued: 7500 })));
+  seen.slow = 20;   // both asks read the store before either writes it
+  await Promise.all([u.check(), u.updateNow({ phase: "idle", percent: 0 }, () => true)]);
+  assert.equal(seen.n, 8000);
+  assert.deepEqual(seen.sets, [...seen.sets].sort((a, b) => a - b), "every write is at least the one before");
+});
+
+test("fields of another format still sign: sign takes what build wrote — optional flags missing, a field of a newer build present — and signs all of it", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fields-"));
+  try {
+    const zip = Buffer.from("zip");
+    fs.writeFileSync(path.join(dir, "app-bundle-aaaa1111.zip"), zip);
+    const fields = { version: "aaaa1111", srcHash: "bbbb2222", compat: 1, minNative: 10001, built: 1000, url: `${SHIPPED.APP_UPDATE.BUNDLE_BASE}app-bundle-aaaa1111.zip`, sha256: crypto.createHash("sha256").update(zip).digest("hex") };
+    for (const extra of [{}, { note: "a field of a newer build" }]) {
+      fs.writeFileSync(path.join(dir, "app-fields.json"), JSON.stringify({ ...fields, ...extra }));
+      const { manifest: m } = await signBundle({ dir, out: path.join(dir, "out"), key: pair.privateKey, issued: 9000 });
+      assert.equal(await verifyManifest(m, pair.publicKey), true, JSON.stringify(extra));
+      assert.equal(m.note, extra.note, "a field it does not know is signed too, not dropped");
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("a download the plugin refuses (the zip's sha256 is not the manifest's) activates nothing, and a switch that fails drops the bundle", async () => {
