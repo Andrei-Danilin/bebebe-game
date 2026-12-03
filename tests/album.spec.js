@@ -265,3 +265,39 @@ test("the twelve cards are lazy: none is resident (the sprites at home do not gr
   expect(r.all, "the twelve cards and the '?' card are known").toBe(13);
   expect(errors).toEqual([]);
 });
+
+// SPEC-080: the Album tab turns on swipes (a press waits for its release, `ui.mapSwipe`), and OK, a button with no id of its own, was never pressed there: the release matched the button by id (undefined)
+const okCentre = page => page.evaluate(() => {
+  const b = window.__bb, q = b.buttonRects.find(r => r.text === "OK"), c = document.getElementById("game").getBoundingClientRect(), s = c.width / b.uiSize.w;
+  return q ? { x: c.left + (q.x + q.w / 2) * s, y: c.top + (q.y + q.h / 2) * s } : null;
+});
+const touchTap = (page, p) => page.evaluate(q => {
+  const cv = document.getElementById("game"), ev = t => cv.dispatchEvent(new PointerEvent(t, { pointerId: 51, clientX: q.x, clientY: q.y, bubbles: true, cancelable: true, pointerType: "touch", isPrimary: true }));
+  ev("pointerdown"); ev("pointerup");
+}, p);
+for (const [size, name] of [[{ width: 1400, height: 930 }, "desktop"], [{ width: 667, height: 375 }, "667"]]) {
+  test(`the Album's OK closes the Character screen: a world page, a full page, the Book, by mouse, touch and Escape (${name})`, async ({ page }) => {
+    const errors = await openGame(page);
+    await page.setViewportSize(size);
+    await frames(page);
+    const cases = [["one find", ["park-3"], 0], ["a full page", ["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], 0], ["the Book", [], 6]];
+    const seen = [];
+    for (const [what, finds, pg] of cases) {
+      for (const how of ["mouse", "touch", "Escape"]) {
+        await page.evaluate(() => window.__bb.resetMenus());
+        await give(page, finds);
+        await openTab(page);
+        await page.evaluate(n => window.__bb.showAlbumPage(n), pg);
+        await frames(page);
+        const at = await okCentre(page);
+        if (how === "mouse") await page.mouse.click(at.x, at.y);
+        else if (how === "touch") await touchTap(page, at);
+        else await page.keyboard.press("Escape");
+        await frames(page);
+        seen.push(`${what}/${how}: ${await page.evaluate(() => window.__bb.mode)}`);
+      }
+    }
+    expect(seen, "every way closes the screen").toEqual(seen.map(s => s.replace(/: .*/, ": home")));
+    expect(errors).toEqual([]);
+  });
+}

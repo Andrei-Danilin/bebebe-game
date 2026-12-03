@@ -117,6 +117,7 @@ export function toGame(e) {
 // screenChanged) — a pointer then does nothing until the next frame draws the screen shown now
 const staleButtons = () => ui.buttonsGen !== ui.screenSeq;
 const hitButton = p => ui.buttons.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+const buttonKey = b => b.id || b.act.name;   // (a button with no id of its own — OK, Done — is known by its action, as `__bb.tapButton` knows it)
 // SPEC-047: a key (Enter, Space, a letter) or the pad's A pressing a menu button sounds like a pointer press
 const tap = () => playSound("tap");
 // SPEC-047: a button press — its click sound (tap / back / page), then its action
@@ -311,7 +312,7 @@ export function initInput() {
     const hit = stale ? null : hitButton(p);
     // SPEC-017: на карте и в главах истории кнопки срабатывают на отпускании — палец, сдвинутый вбок, листает миры / главы
     if (swipes()) {
-      ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? hit.id : null, mode };
+      ui.mapSwipe = { id: e.pointerId, x: p.x, y: p.y, hit: hit ? buttonKey(hit) : null, mode };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }   // отпускание за краем холста — тоже наше
       return;
     }
@@ -353,7 +354,7 @@ export function initInput() {
         return;
       }
       const h = stale ? null : hitButton(p);
-      if (h && sw.hit && h.id === sw.hit) press(h);
+      if (h && sw.hit && buttonKey(h) === sw.hit) press(h);
       return;
     }
     const pu = pendingUp; pendingUp = null;
