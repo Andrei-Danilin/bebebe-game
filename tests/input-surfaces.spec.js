@@ -131,7 +131,7 @@ for (const [name, json] of Object.entries(MOVES)) {
       expect(r.noSave, "saving still works").toBe(false);
       // (not storedSave(): a 30 000-deep field does not survive Playwright's serializer; read only what is asserted)
       const saved = await page.evaluate(() => { window.__bb.save.flush(); const o = JSON.parse(localStorage.getItem("bebebe-save")); return { version: o.version, entitlement: o.entitlement }; });
-      expect(saved.version).toBe(2);   // SPEC-076
+      expect(saved.version).toBe(3);   // SPEC-076: 2, SPEC-077: 3
       if (/forged entitlement/.test(name)) expect(saved.entitlement, "a moved save never brings the Full-game record (the device keeps its own)").toBeUndefined();
       await reloadGame(page);
       expect(await page.evaluate(() => Number.isFinite(window.__bb.progress.coins)), "and the next start loads it").toBe(true);
@@ -197,7 +197,7 @@ test("corrupted main save (every shape): the game opens, the broken text is kept
         if (r.broken !== text) bad.push(`${tag}: the broken text was not kept unchanged in bebebe-save-broken`);
         if (withCopy && r.coins !== 41) bad.push(`${tag}: the valid backup was not used (coins ${r.coins})`);
         if (!r.info.notes.length) bad.push(`${tag}: no note for the player`);
-        let ok = false; try { ok = JSON.parse(r.stored).version === 2; } catch { /* stays false */ }
+        let ok = false; try { ok = JSON.parse(r.stored).version === 3; } catch { /* stays false */ }
         if (!ok && !r.info.noSave) bad.push(`${tag}: no valid save was written back`);
       }
     }

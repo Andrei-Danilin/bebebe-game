@@ -20,7 +20,7 @@
 // Client module.
 
 import { G } from "../core/active.js";
-import { CFG, findById, levelsPerWorld, WORLDS } from "../core/config.js";
+import { CFG, findById, levelsPerWorld, secretById, WORLDS } from "../core/config.js";
 import { progress, setProgress, worldProgress } from "../core/economy.js";
 import { validShare } from "../core/online-reward.js";
 import { badProgressFields, loadProgress } from "../core/progress-rules.js";
@@ -46,7 +46,7 @@ import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } fro
  *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
-export const SAVE_VERSION = 2;              // the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt — the parents' code carries them, so a build that knows only 1 refuses it ("update the game") and keeps a save of 2 as a newer one's
+export const SAVE_VERSION = 3;              // the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt — the parents' code carries them, so a build that knows only 1 refuses it ("update the game") and keeps a save of 2 as a newer one's; 3: SPEC-077 progress.secrets, the same way
 export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-save-backup", broken: "bebebe-save-broken", session: "bebebe-save-session",
   migration: "bebebe-save-before-migration", reset: "bebebe-save-before-reset", reset2: "bebebe-save-before-reset-2", import: "bebebe-save-before-import", restore: "bebebe-save-before-restore", marker: "bebebe-save-erased", errors: "bebebe-errors", probe: "bebebe-probe" });
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);
@@ -105,7 +105,7 @@ const navLangs = () => (navigator.languages && navigator.languages.length ? [...
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
 const PLAYERS = ["p1", "p2"];
 const DROP_LEVELS = 5;                     // the structure dropDeep looks into: root → progress → map (worlds, owned…) → world → its stars / won map
-function emptyProgressHeld() { return { fields: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, finds: {}, lastWorld: null, outfits: [] }; }
+function emptyProgressHeld() { return { fields: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, finds: {}, secrets: {}, lastWorld: null, outfits: [] }; }
 // extra = what names and outfits hold beyond this build's shape: unknown keys of the roots and of each player's outfit, bot names past the fourth (SPEC-066 AC 7)
 function emptyHeld() { return { top: {}, extra: { names: { bots: [] }, outfits: {} }, ...emptyProgressHeld() }; }
 // SPEC-066 AC 1: held maps are built from entries (Object.fromEntries), so a key named __proto__ or constructor is only a key
@@ -145,6 +145,7 @@ function holdProgress(h, pv, fut) {
   h.upgrades = unknownOf(pv.upgrades, Object.keys(progress.upgrades));
   h.seen = unknownOf(pv.seen, [...SEEN_IDS, "albumAt"]);
   h.finds = pickKeys(pv.finds, id => !findById(id));   // SPEC-076: the finds of a newer version (ids this build does not know) are written back
+  h.secrets = pickKeys(pv.secrets, id => !secretById(id));   // SPEC-077: and its secrets
   for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);
   for (const [k, list] of Object.entries(OWN_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
   if (fut) h.fields = Object.fromEntries(badProgressFields(pv).map(k => [k, pv[k]]));
@@ -190,6 +191,7 @@ function saveObject() {
   p.upgrades = { ...held.upgrades, ...p.upgrades };
   p.seen = { ...held.seen, ...p.seen };
   p.finds = { ...held.finds, ...p.finds };
+  p.secrets = { ...held.secrets, ...p.secrets };
   Object.assign(p, held.fields);   // a newer version's known fields that fail this version's schema, unchanged
   if (held.lastWorld !== null) p.lastWorld = held.lastWorld;
   const outfits = outfitsToIds(skinKeep);
@@ -371,9 +373,9 @@ function migrateOld(old, gifts, first = false) {
   if (gifts && !hadOwned) adoptWorn(); else fitOutfitsToOwned();
   migrated = Object.fromEntries(OLD_KEYS.map(k => [k, fingerprint(old[k])]));
 }
-// SPEC-076: the finds of another copy joined to ours: the union, the earliest date of each id
-function unionFinds(other) {
-  for (const [id, at] of Object.entries(other)) if (!progress.finds[id] || Date.parse(at) < Date.parse(progress.finds[id])) progress.finds[id] = at;
+// SPEC-076 / SPEC-077: the finds (or secrets) of another copy joined to ours: the union, the earliest date of each id
+function unionDated(mine, other) {
+  for (const [id, at] of Object.entries(other)) if (!mine[id] || Date.parse(at) < Date.parse(mine[id])) mine[id] = at;
 }
 // AC 3: an old key written after the migration (an old tab or an old cached build) is merged again: the best stars of each level,
 // the higher unlocked, the union of owned items and seen scenes; coins and stock stay bebebe-save's. → something changed
@@ -391,7 +393,8 @@ function mergeStale(old) {
     }
     for (const k of Object.keys(OWN_LISTS)) for (const id of o.owned[k]) if (!progress.owned[k].includes(id)) progress.owned[k].push(id);
     for (const k of Object.keys(progress.seen)) if (o.seen[k] === true) progress.seen[k] = true;
-    unionFinds(o.finds);
+    unionDated(progress.finds, o.finds);
+    unionDated(progress.secrets, o.secrets);
   }
   for (const k of changed) migrated[k] = fingerprint(old[k]);
   return true;
@@ -573,10 +576,10 @@ export async function restoreCopy(name) {
   queueSave(); flushSaves();
   return true;
 }
-// what a save holds, to compare two copies: the stars, the owned items and finds, the coins
+// what a save holds, to compare two copies: the stars, the owned items and the finds and secrets, the coins
 function holding(save) {
   const p = loadProgress(save && save.progress);
-  return [Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0), Object.values(p.owned).reduce((a, l) => a + l.length, 0) + Object.keys(p.finds).length, p.coins];
+  return [Object.values(p.worlds).reduce((a, w) => a + Object.values(w.stars).reduce((x, y) => x + y, 0), 0), Object.values(p.owned).reduce((a, l) => a + l.length, 0) + Object.keys(p.finds).length + Object.keys(p.secrets).length, p.coins];
 }
 // a holds less than b: fewer stars, or as many and fewer owned items, or as many of both and fewer coins (Claude's order)
 const holdsLess = (a, b) => { const x = holding(a), y = holding(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
