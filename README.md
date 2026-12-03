@@ -258,7 +258,7 @@ many clothes you own. The page is only for looking. **Items**: gloves, air kisse
 **Hidden stickers and the album.** On levels 3, 6, 9, 12, 15 and 18 of every world a sticker is hidden (36 in all): behind a bush, in a corner, behind a house.
 When a player gets close it sparkles; run over it to pick it up ("Found it!"). It is kept at once, even if the level is lost, and it is never hidden again.
 The **Album** tab keeps one page per world: found stickers sit in their places, the missing ones are grey silhouettes that say which level hides them, and a full page
-gets a "Complete!" stamp. The level card and the map show which levels still hide one. In an online room every kid has their own copy of the sticker, so nobody can take it from a friend.
+gets a "Complete!" stamp and two funny accessories as a reward (see **Accessories**). The level card and the map show which levels still hide one. In an online room every kid has their own copy of the sticker, so nobody can take it from a friend.
 
 **Secrets and the Book of secrets.** Twelve little jokes are hidden in how you play: Dad yawns and snores when nobody bothers him, a kid who spins round and round gets dizzy,
 two kids hugging Dad at once make a "Group hug!", a football kicked into the goal is a "GOAL!", and each world has one more of its own. Nothing about them changes the
@@ -319,6 +319,14 @@ piece has its own drawing next to the 3D preview; 🎲 picks a random outfit. Th
 (Classic, Ogre, Robot, Captain, Bear and the **Dad** from the story — bald, stubble, red t-shirt, jeans — the look of a
 new game; an older save that never changed the Big One gets the Dad too, and Classic stays in the wardrobe).
 Bots get different outfits every level.
+
+**Accessories.** Each kid also has an **Extra** row (star sunglasses, a funny moustache, a snorkel mask, a winter scarf, a clown
+nose, a mini cupcake and more) and the Big One has one too (a party hat, a chef's hat, a graduation cap, earmuffs, hair curlers,
+a cupcake crown and more): 16 in all. They cannot be bought. Fill a world's page of the album and you get that world's two
+accessories, one for the kids and one for Dad; the Book of secrets gives three more at 4, 8 and 12 secrets. A locked one shows
+its grey shape and says what earns it; the album and the Book have a "Try it on" button, and a red dot marks something new in
+the Wardrobe. 🎲 only picks accessories you have. Friends in an online room see the accessory you wear, and the host's Dad
+wears the host's. Bots and bosses wear none.
 
 The basic clothes are free (all hair, 4 hats, 4 jackets, 4 pants, Classic, Ogre and the Dad); the rest cost 40, 80 or 150
 coins and are kept forever once bought. A locked item shows 🔒 and its price: flip to it to try it on, then tap
