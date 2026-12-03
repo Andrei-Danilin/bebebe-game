@@ -20,14 +20,14 @@ const { execFileSync } = require("child_process");
 const { chromium } = require("@playwright/test");
 const { browserArgs } = require("../tests/test-env");
 const { startServer } = require("./serve");
+const { arg, flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const THREE_DIR = path.join(ROOT, "node_modules", "three", "build");   // a ref from before SPEC-025 loads three.js from jsDelivr
-const arg = (name, def) => { const i = process.argv.indexOf(name); return i < 0 ? def : process.argv[i + 1]; };
-const baseRef = arg("--base", "master"), rounds = Number(arg("--rounds", 4)), grain = process.argv.includes("--grain");
+const baseRef = arg("--base", "master"), rounds = Number(arg("--rounds", 4)), grain = flag("--grain");
 const level = Number(arg("--level", 2)), wear = (arg("--wear", "") || "").split(",").filter(Boolean);
 const FRAMES = 240;
-const startMode = process.argv.includes("--start");
+const startMode = flag("--start");
 
 // Runs in the page before the game: wraps requestAnimationFrame to time the game's callback
 function initScript() {

@@ -14,15 +14,14 @@ const path = require("path");
 const { chromium } = require("@playwright/test");
 const { browserArgs, glBackend } = require("../tests/test-env");
 const { startServer } = require("./serve");
+const { arg, flag, pause } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
-const arg = (name, def) => { const i = process.argv.indexOf(name); return i < 0 ? def : process.argv[i + 1]; };
 const MINUTES = Number(arg("--minutes", 30)), SAMPLE_S = Number(arg("--sample", 60)), QUALITY = arg("--quality", "medium");
-const ONLINE = !process.argv.includes("--no-online");
+const ONLINE = !flag("--no-online");
 const DATE = new Date().toISOString().slice(0, 10);
 const OUT = path.resolve(ROOT, arg("--out", `reports/soak-${DATE}.md`));
 const WORLDS = ["park", "field", "city", "school", "beach", "winter"], LEVELS = [2, 3, 4, 5, 2, 3];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = v => Math.round((v / 1048576) * 10) / 10;
 
 function initScript([quality, onlineUrl]) {
@@ -107,15 +106,15 @@ async function run(res) {
     return mode;
   };
   const menus = async () => {
-    for (const m of ["home", "map", "shop", "story", "home"]) { await page.evaluate(x => { window.__bb.mode = x; }, m); await sleep(1500); }
+    for (const m of ["home", "map", "shop", "story", "home"]) { await page.evaluate(x => { window.__bb.mode = x; }, m); await pause(1500); }
   };
   const onlineSegment = async () => {
     if (!wrangler) return "skipped";
     await page.evaluate(() => { window.__bb.mode = "home"; window.__bb.openOnline(); window.__bb.createOnline(); });
     const ok = await page.waitForFunction(() => { const o = window.__bb.online; return o.status === "open" && o.state && o.slot >= 0; }, null, { timeout: 20_000 }).then(() => true, () => false);
-    await sleep(4000);
+    await pause(4000);
     await page.evaluate(() => { window.__bb.leaveOnline(); window.__bb.mode = "home"; });
-    await sleep(1000);
+    await pause(1000);
     return ok ? "ok" : "no lobby";
   };
 
@@ -126,7 +125,7 @@ async function run(res) {
     await playLevel(world, level);
     const playMs = Math.max(10_000, SAMPLE_S * 1000 - 20_000);
     const until = Date.now() + playMs;
-    while (Date.now() < until) { await sleep(Math.min(5000, until - Date.now())); await restartIfOver(world, level); }
+    while (Date.now() < until) { await pause(Math.min(5000, until - Date.now())); await restartIfOver(world, level); }
     const s = await sample(k + 1);
     s.world = world; s.lvl = level;
     samples.push(s);
@@ -135,7 +134,7 @@ async function run(res) {
     await menus();
     if ((k + 1) % 5 === 0) events.push(`minute ${k + 1}: online room ${await onlineSegment()}`);
     const rest = SAMPLE_S * 1000 - (Date.now() - minuteStart);
-    if (rest > 0) await sleep(rest);
+    if (rest > 0) await pause(rest);
   }
   const elapsedMin = (Date.now() - t0) / 60000;
   const errLog = await page.evaluate(() => { try { return window.__bb.errorLog.length; } catch (e) { return -1; } });

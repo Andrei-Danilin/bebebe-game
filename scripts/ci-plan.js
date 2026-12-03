@@ -12,6 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { arg } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const MARKER = /\[full ci\]/i;
@@ -61,7 +62,6 @@ function plan({ event, called = false, branch, cwd = ROOT } = {}) {
 module.exports = { decide, specNumber, isClosed, plan };
 
 if (require.main === module) {
-  const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   const d = plan({ event: arg("--event"), called: arg("--called") === "true", branch: arg("--branch"), cwd: path.resolve(arg("--cwd") || ROOT) });
   console.error(`ci-plan: ${d.reason}`);
   // the reason on the run's summary page (the plan job decides what a whole run does: say why)

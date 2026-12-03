@@ -19,9 +19,9 @@ const { fork } = require("child_process");
 const { pathToFileURL } = require("url");
 const { monitorEventLoopDelay } = require("perf_hooks");
 const { Client, createRoom, rng, percentile } = require("./fake-clients.js");
+const { pause } = require("./cli");
 
 const CLIENT_LIMIT_MS = 100;   // a generator process whose event loop is late by more than this (p99) in play is itself the bottleneck: its inputs and its readings of the server are late
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const round = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? null : Number(v.toFixed(d)));
 const pct = (list, p, d = 0) => (list.length ? round(percentile(list, p), d) : null);
 const loadConfig = () => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "config.js")).href).then(m => m.CFG);
@@ -61,7 +61,7 @@ async function measure(o) {
   let next = performance.now() + (o.startAfterMs || 0);
   for (let r = 0; r < o.rooms; r++) {
     const wait = next - performance.now();
-    if (wait > 0) await sleep(wait);
+    if (wait > 0) await pause(wait);
     next = performance.now() + o.paceMs;
     const g = o.roomOffset + r, ip = o.spreadIps ? `10.98.${g >> 8}.${g & 255}` : "";
     let made;
@@ -70,14 +70,14 @@ async function measure(o) {
     let joined = 0;
     for (let i = 0; i < clients.length; i++) {
       try { await clients[i].open(made.code, ip); joined++; all.push(clients[i]); } catch (e) { failures.push(`room ${g} kid ${i}: ${e.message}`); clients[i].stop(); }
-      await sleep(40);
+      await pause(40);
     }
     if (joined && clients[0].ws && !clients[0].done) rooms.push({ room: g, owner: clients[0], kids: joined });
     if ((r + 1) % 5 === 0 || r === o.rooms - 1) o.log(`filled ${r + 1}/${o.rooms} rooms, ${all.length} kids in, ${failures.length} failures, ${Math.round((performance.now() - t0) / 1000)} s`);
   }
   const setupSeconds = (performance.now() - t0) / 1000;
   if (o.go) await o.go();
-  await sleep(300);
+  await pause(300);
 
   // measure from the start of the levels
   Object.assign(stats, { snapshots: 0, snapshotBytes: [], snapshotGaps: [], missedSnapshots: 0, rtt: [], results: 0, firstSnapshotAt: 0 });
@@ -89,7 +89,7 @@ async function measure(o) {
   for (const r of rooms) r.owner.send({ type: "start" });
   const end = p0 + o.seconds * 1000;
   while (performance.now() < end) {
-    await sleep(Math.min(15_000, Math.max(0, end - performance.now())));
+    await pause(Math.min(15_000, Math.max(0, end - performance.now())));
     if (o.sample) await o.sample();   // (the kids are still connected here: the server's peak of live rooms and kids)
     o.log(`playing ${Math.round((performance.now() - p0) / 1000)}/${o.seconds} s: ${stats.snapshots} snapshots, gap p95 ${pct(stats.snapshotGaps, 0.95)} ms, ${stats.errors.length - errors0} errors`);
   }
@@ -98,7 +98,7 @@ async function measure(o) {
   const lost = stats.errors.slice(errors0).filter(e => /client \d+: closed/.test(e)).length;
   const tickRates = all.filter(c => c.tickFirst && c.tickLast && c.tickLast.at - c.tickFirst.at > 2000).map(c => (c.tickLast.tick - c.tickFirst.tick) / ((c.tickLast.at - c.tickFirst.at) / 1000));
   for (const c of all) c.stop();
-  await sleep(150);
+  await pause(150);
   return {
     startedAt, endedAt, played, setupSeconds, rooms: rooms.length, kids: all.length, failures, lost, results: stats.results,
     snapshots: stats.snapshots, gaps: stats.snapshotGaps, missed: stats.missedSnapshots, rtt: stats.rtt, tickRates,

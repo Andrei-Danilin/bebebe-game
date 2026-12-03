@@ -6,6 +6,7 @@
 /* global window */   // the evaluate bodies run in the page
 const fs = require("fs");
 const path = require("path");
+const { arg, flag } = require("./cli");
 // Playwright and the test helpers are required where they are used, never at the top: tests/core/shots.test.mjs imports this file for buildSheet in the dependency-free `core` job (no npm install)
 const lib = () => ({ ...require("../tests/helpers"), ...require("../tests/audit-screens") });
 
@@ -18,7 +19,6 @@ const VIEWS = [
 ];
 const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const arg = (name, def) => { const i = process.argv.indexOf(name); return i < 0 ? def : process.argv[i + 1]; };
 
 /**
  * The contact sheet: a static page, the sizes as tabs, one table per size (a row per screen, a column per language). No script or style comes from elsewhere.
@@ -130,7 +130,7 @@ async function run(site, browser) {
   for (const view of views) {
     const t0 = Date.now();
     await offlineView(browser, site, view, langs, rec);
-    if (!process.argv.includes("--no-online")) await onlineView(browser, site, view, langs, rec);
+    if (!flag("--no-online")) await onlineView(browser, site, view, langs, rec);
     console.log(`shots: ${view.id} done in ${Math.round((Date.now() - t0) / 1000)} s (${rec.files.size} pictures so far)`);
   }
   fs.writeFileSync(path.join(outDir, "index.html"), buildSheet({ date, views, langs, rows: rec.rows, files: rec.files, errors: rec.errors }));

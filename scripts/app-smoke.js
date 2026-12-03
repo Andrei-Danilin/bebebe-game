@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const { current: expectedVersionCode } = require("./app-version");
 const { APP_ID } = require("./app-permissions");
+const { pause } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const APK = path.join(ROOT, "android", "app", "build", "outputs", "apk", "debug", "app-debug.apk");
@@ -17,7 +18,6 @@ const LAUNCH_MS = 120_000, READY_MS = 300_000, STEP_MS = 60_000;   // software G
 const SETTLE_MS = 15_000, ATTACHES = 3;   // the quiet the device gets after boot; how often a start that does not attach is tried (the first start and two more)
 
 const must = (ok, why) => { if (!ok) throw new Error(why); };
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 // every wait on the device has a limit: a hang is a FAIL line of the step within minutes (the step is on the error), never the job's cancel
 function bounded(promise, ms, step, what) {
   let timer;
@@ -116,11 +116,11 @@ async function survivingKill(ctx, step, { tries = 3, api = { sh, relaunch } } = 
 // right after boot recycles the app's process under a test that has just attached)
 async function settleDevice(device, say) {
   say("waiting for the device to settle");
-  const until = async (ms, test) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(2000)) if (await test().catch(() => false)) return true; return false; };
+  const until = async (ms, test) => { for (const end = Date.now() + ms; Date.now() < end; await pause(2000)) if (await test().catch(() => false)) return true; return false; };
   if (!(await until(180_000, async () => (await sh(device, "getprop sys.boot_completed")).toString().trim() === "1"))) throw Object.assign(new Error("the emulator did not report sys.boot_completed=1 within 180 s"), { step: "boot" });
   const focused = await until(90_000, async () => /mCurrentFocus=.*launcher/i.test((await sh(device, "dumpsys window | grep mCurrentFocus")).toString()));
   say(focused ? "the launcher has the focus" : "the launcher never had the focus within 90 s: going on");
-  await sleep(SETTLE_MS);
+  await pause(SETTLE_MS);
 }
 const SAVED_COINS = 777;   // what `native-save` stores and the checks after an update and a cleared cache look for
 const savedCoins = async page => {
@@ -249,4 +249,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, appGone, sleep, crashed, runChecks, execute, bounded, sh, savedCoins };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, appGone, crashed, runChecks, execute, bounded, sh, savedCoins };
