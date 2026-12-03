@@ -197,7 +197,7 @@ test("the schema: every broken field is defaulted (types and ranges), unknown id
   soft(r.inv, "inv: whole 0…SAVE_MAX_CHARGES").toEqual({ mittens: 9999, mega: 0, kisses: 2, rescues: 0 });
   soft(r.invJunk).toEqual(r.fresh.inv);
   soft(r.equip, "equip: two of none / glove ids").toEqual([["mittens", "none"], ["none", "none"], ["mega", "none"], ["none", "mega"]]);
-  soft(r.owned, "owned: known paid ids").toEqual({ hats: ["crown"], jackets: [], pants: [], big: [] });
+  soft(r.owned, "owned: known paid ids").toEqual({ hats: ["crown"], jackets: [], pants: [], big: [], extra: [], dadExtra: [] });
   soft(r.seen).toEqual(r.fresh.seen);
   soft(r.worlds).toEqual(r.fresh.worlds);
   soft(r.upgrades).toEqual(r.fresh.upgrades);
@@ -253,7 +253,7 @@ test("a truncated save wearing paid clothes: its raw text stays in bebebe-save-b
   await putStorage(page, { "bebebe-save": broken, "bebebe-progress": { coins: 40, worlds: {} }, "bebebe-outfits": { p1: { hair: 0, hat: crown, jacket: 0, pants: 0 }, p2: { hair: 1, hat: 4, jacket: 1, pants: 3 }, big: 2, v: 2 } });
   await reloadGame(page);
   const r = await page.evaluate(() => ({ owned: window.__bb.progress.owned, hat: window.__bb.outfits.saved.p1.hat, info: window.__bb.save.info }));
-  expect(r.owned, "no adoptWorn after a failed load").toEqual({ hats: [], jackets: [], pants: [], big: [] });
+  expect(r.owned, "no adoptWorn after a failed load").toEqual({ hats: [], jackets: [], pants: [], big: [], extra: [], dadExtra: [] });
   expect(r.hat, "the crown is not owned: the slot's default").not.toBe(crown);
   expect(r.info.recovered).toBe("old");
   expect(await rawKey(page, "bebebe-save-broken"), "after the start").toBe(broken);
@@ -593,7 +593,8 @@ test("a same-version save with extra names and outfit keys survives a write", as
   await reloadGame(page);
   const s = JSON.parse(await writeOne(page));
   expect(s.names, "names: the extra key and the two extra bots").toEqual(orig.names);
-  expect(s.outfits, "outfits: the extra keys of the root and of each player").toEqual(orig.outfits);
+  const withExtras = { ...orig.outfits, p1: { ...orig.outfits.p1, extra: "none" }, p2: { ...orig.outfits.p2, extra: "none" }, dadExtra: "none" };   // SPEC-078: the accessories are written, the unknown keys stay
+  expect(s.outfits, "outfits: the extra keys of the root and of each player").toEqual(withExtras);
   await page.evaluate(() => window.__bb.setName("bot1", "Zoe"));                 // a name typed meanwhile changes only its own place
   expect((await storedSave(page)).names).toEqual({ ...orig.names, bots: ["Zoe", ...orig.names.bots.slice(1)] });
   expect(errors).toEqual([]);
@@ -1139,5 +1140,62 @@ test("two reset copies: secrets count with the finds and the owned items", async
   await page.evaluate(() => window.__bb.resetProgress());
   const keep = await page.evaluate(() => ["bebebe-save-before-reset", "bebebe-save-before-reset-2"].map(k => Object.keys(JSON.parse(localStorage.getItem(k)).save.progress.secrets ?? {}).length));
   expect(keep, "the undo copy is the one that holds the secret, the other is the second").toEqual([1, 0]);
+  expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-078 AC 4 / 10: accessories — progress.owned.extra / dadExtra, outfits[p].extra and outfits.dadExtra (Dad's: a field of its own, `big` is a plain id) ----------
+const PARK = ["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], FIELD = ["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"];
+const datedAt = (ids, at) => Object.fromEntries(ids.map(id => [id, at]));
+test("extras: grant on load, merge, reset, broken field", async ({ page }) => {
+  const errors = await openGame(page, { sim: true });
+  const D = new Date(Date.now() - 6 * 864e5).toISOString();
+  const state = () => page.evaluate(() => { const b = window.__bb; return { owned: [b.progress.owned.extra, b.progress.owned.dadExtra], saved: [b.outfits.saved.p1.extra, b.outfits.saved.p2.extra, b.outfits.saved.dadExtra] }; });
+  const write = () => page.evaluate(() => { window.__bb.progress.coins += 1; window.__bb.save.queue(); window.__bb.save.flush(); });
+  // the pure load: a page complete but the items missing → granted; a broken field is none; unknown ids are dropped; never a throw
+  const r = await page.evaluate(([f]) => {
+    const L = s => JSON.parse(JSON.stringify(window.__bb.loadProgress(s)));
+    return { fresh: L(null).owned, granted: L({ finds: f }).owned, broken: [null, "x", 7, [], { extra: "scarf", dadExtra: { a: 1 } }, { extra: ["nope", 5, "none"] }].map(o => L({ owned: o }).owned) };
+  }, [datedAt(PARK, D)]);
+  expect([r.fresh.extra, r.fresh.dadExtra], "a fresh progress owns none").toEqual([[], []]);
+  expect([r.granted.extra, r.granted.dadExtra], "a full Park page gives its two").toEqual([["starshades"], ["partyhat"]]);
+  expect(r.broken.map(o => [o.extra, o.dadExtra]), "a broken field is nothing owned").toEqual(Array(6).fill([[], []]));
+  // a stored save: the grant on load (owned lacks them), the worn extras by id, a worn one that is not owned goes to none, an unknown id is held and written back
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { finds: datedAt(PARK, D), secrets: {}, owned: { hats: [], jackets: [], pants: [], big: [], extra: ["scarf"] } },
+    outfits: { p1: { hair: "brown", hat: "cap", jacket: "tshirt", pants: "jeans", extra: "starshades" }, p2: { hair: "blonde", hat: "none", jacket: "hoodie", pants: "shorts", extra: "snorkel" }, big: "dad", dadExtra: "partyhat" } } });
+  await reloadGame(page);
+  expect((await state()).owned, "granted on load; what the save owned stays").toEqual([["scarf", "starshades"], ["partyhat"]]);
+  expect((await state()).saved, "p1 wears the star sunglasses (index 1), p2 the snorkel it does not own: none; Dad wears the party hat").toEqual([1, 0, 1]);
+  await write();
+  const s1 = await storedSave(page);
+  expect([s1.progress.owned.extra, s1.progress.owned.dadExtra, s1.outfits.p1.extra, s1.outfits.p2.extra, s1.outfits.dadExtra], "stored by id").toEqual([["scarf", "starshades"], ["partyhat"], "starshades", "none", "partyhat"]);
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { owned: { extra: ["scarf", "wig-from-the-future"], dadExtra: ["lei"] } }, outfits: { p1: { extra: "wig-from-the-future" }, p2: { extra: 7 }, dadExtra: ["lei"] } } });
+  await reloadGame(page);
+  expect(await state(), "a broken or unknown id wears none, owned unknown ids are not shown").toEqual({ owned: [["scarf"], ["lei"]], saved: [0, 0, 0] });
+  await write();
+  const s2 = await storedSave(page);
+  expect([s2.progress.owned.extra, s2.outfits.p1.extra], "a newer build's ids are written back").toEqual([["scarf", "wig-from-the-future"], "wig-from-the-future"]);
+  // a save from before extras: no fields, none worn, none owned
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { coins: 5 }, outfits: { p1: { hair: "brown", hat: "cap", jacket: "tshirt", pants: "jeans" } } } });
+  await reloadGame(page);
+  expect(await state(), "an old save").toEqual({ owned: [[], []], saved: [0, 0, 0] });
+  // the merge (an old key written after the migration): the extras join, and a page the merged finds complete grants its items
+  await putStorage(page, { "bebebe-save": { version: 3, progress: { owned: { extra: ["scarf"] }, finds: datedAt(FIELD.slice(0, 5), D) }, outfits: { p1: { extra: "scarf" } } } });
+  await reloadGame(page);
+  await page.evaluate(([f, d]) => { localStorage.setItem("bebebe-progress", JSON.stringify({ finds: { [f]: d }, owned: { extra: ["moustache"], dadExtra: ["lei"] } })); }, [FIELD[5], D]);
+  await reloadGame(page);
+  expect(await state(), "the union of the owned, the sixth sticker completes the Field page; the scarf is still worn").toEqual({ owned: [["scarf", "moustache", "facepaint"], ["lei", "sweatband"]], saved: [6, 0, 0] });
+  // reset clears them and the worn ones; its copy holds them; undo restores
+  await write();
+  await page.evaluate(() => window.__bb.resetProgress());
+  expect(await state(), "reset: none owned, none worn").toEqual({ owned: [[], []], saved: [0, 0, 0] });
+  const sr = await storedSave(page);
+  expect([sr.progress.owned.extra, sr.progress.owned.dadExtra, sr.outfits.p1.extra, sr.outfits.dadExtra], "and the stored save").toEqual([[], [], "none", "none"]);
+  const copy = await page.evaluate(() => JSON.parse(localStorage.getItem("bebebe-save-before-reset")).save.progress.owned);
+  expect([copy.extra, copy.dadExtra], "the copy before the reset holds them").toEqual([["scarf", "moustache", "facepaint"], ["lei", "sweatband"]]);
+  await page.evaluate(async () => { await (await import("./src/client/save.js")).restoreCopy("reset"); });
+  expect(await state(), "undo brings them back, and the scarf worn").toEqual({ owned: [["scarf", "moustache", "facepaint"], ["lei", "sweatband"]], saved: [6, 0, 0] });
+  // erase all data: the only save key left is the marker
+  await page.evaluate(async () => { await (await import("./src/client/save.js")).eraseAll(); });
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("bebebe-save"))), "nothing of the extras stays").toEqual(["bebebe-save-erased"]);
   expect(errors).toEqual([]);
 });

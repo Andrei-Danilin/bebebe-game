@@ -237,8 +237,10 @@ function loadedState() {                       // runs in the page; plain data o
   const savedLoads = stored["bebebe-save"] && plain(b.loadProgress(stored["bebebe-save"].progress));   // SPEC-025: what bebebe-save loads into
   // SPEC-076: progress.finds is a field added after the recording (an empty one for these saves): the recorded state does not have it
   // SPEC-077: so is progress.secrets
-  const noFinds = p => { if (p) { delete p.finds; delete p.secrets; } return p; };
-  return { progress: noFinds(plain(b.progress)), outfits: plain(b.outfits), names: plain(b.names), lang: b.lang, world: b.world, level: b.level, mode: b.mode, stored, savedLoads: noFinds(savedLoads) };
+  // SPEC-078: so are the owned accessories (owned.extra, owned.dadExtra) and the worn ones (outfits' extra, dadExtra)
+  const noFinds = p => { if (p) { delete p.finds; delete p.secrets; delete p.owned.extra; delete p.owned.dadExtra; } return p; };
+  const noExtras = o => { for (const k of ["shown", "saved"]) { delete o[k].dadExtra; delete o[k].p1.extra; delete o[k].p2.extra; } return o; };
+  return { progress: noFinds(plain(b.progress)), outfits: noExtras(plain(b.outfits)), names: plain(b.names), lang: b.lang, world: b.world, level: b.level, mode: b.mode, stored, savedLoads: noFinds(savedLoads) };
 }
 test("every save fixture loads the same after a real reload", async ({ page }) => {
   test.setTimeout(120_000);
@@ -409,7 +411,8 @@ const CORE_MODULE_STATE = {
   "src/core/config.js:REWARD": "constant table", "src/core/config.js:WARDROBE_TIERS": "constant table", "src/core/config.js:UPGRADES": "constant table",
   "src/core/tricks/index.js:TRICK_MODS": "constant table of the six trick modules (a core test swaps one for a fake and restores it)",
   "src/core/wardrobe.js:HAIRS": "constant table", "src/core/wardrobe.js:HATS": "constant table", "src/core/wardrobe.js:JACKETS": "constant table",
-  "src/core/wardrobe.js:PANTS": "constant table", "src/core/wardrobe.js:BIG_SKINS": "constant table"
+  "src/core/wardrobe.js:PANTS": "constant table", "src/core/wardrobe.js:BIG_SKINS": "constant table",
+  "src/core/wardrobe.js:EXTRAS": "constant table", "src/core/wardrobe.js:DAD_EXTRAS": "constant table"   // SPEC-078
 };
 const SCALAR_INIT = ["ArrowFunctionExpression", "FunctionExpression", "Literal", "TemplateLiteral", "UnaryExpression", "BinaryExpression"];
 function coreModuleState(files) {                    // [file, kind, name] of every module-level let and container const

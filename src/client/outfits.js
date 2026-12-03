@@ -3,7 +3,7 @@
 
 import { progress, spendCoins } from "../core/economy.js";
 import { clamp, vrand } from "../core/util.js";
-import { BIG_SKINS, HAIRS, HATS, JACKETS, PANTS, SLOTS } from "../core/wardrobe.js";
+import { BIG_SKINS, DAD_EXTRAS, HAIRS, HATS, JACKETS, PANTS, SLOTS, isFree } from "../core/wardrobe.js";
 import { saveProgress, writeOutfits } from "./progress.js";
 import { playSound } from "./sound.js";
 import { screenChanged } from "./state.js";
@@ -28,8 +28,9 @@ export const BOSS_LOOKS = Object.freeze({
 });
 // SPEC-009: skinSel — что показано (на экране нарядов можно примерить купленное и ещё не купленное), skinKeep — последний
 // свой вид (только купленное или бесплатное): его сохраняет bebebe-outfits (форма — индексы, как раньше) и с ним начинается игра
-const DEFAULT_SKINS = { p1: { hair: 0, hat: 1, jacket: 0, pants: 0 }, p2: { hair: 1, hat: 4, jacket: 1, pants: 3 }, big: BIG_SKINS.findIndex(q => q.id === "dad") };   // SPEC-021: папа
-export const cloneSkins = o => ({ p1: { ...o.p1 }, p2: { ...o.p2 }, big: o.big });
+// SPEC-021: папа; SPEC-078: extra — аксессуар малыша (0 = ничего), dadExtra — аксессуар папы (индекс в DAD_EXTRAS)
+const DEFAULT_SKINS = { p1: { hair: 0, hat: 1, jacket: 0, pants: 0, extra: 0 }, p2: { hair: 1, hat: 4, jacket: 1, pants: 3, extra: 0 }, big: BIG_SKINS.findIndex(q => q.id === "dad"), dadExtra: 0 };
+export const cloneSkins = o => ({ p1: { ...o.p1 }, p2: { ...o.p2 }, big: o.big, dadExtra: o.dadExtra });
 // SPEC-021: v — версия формы bebebe-outfits (писали 2; SPEC-025: ключ только читается). В сохранении без неё или с v < DAD_SINCE_V (до SPEC-021) big: 0 —
 // почти всегда «не выбирал» (Классика была образом по умолчанию), поэтому такой Большой становится папой (решение координатора,
 // BACKLOG: проверить с Андреем); другие номера остаются. Классика, выбранная после этого, сохраняется с v и остаётся Классикой.
@@ -43,16 +44,17 @@ export function loadOutfits(sv) {
   out.big = (Number(sv.v) || 0) < DAD_SINCE_V && big === 0 ? DEFAULT_SKINS.big : clamp(big | 0, 0, BIG_SKINS.length - 1);
   return out;
 }
-// SPEC-025 AC 3c: in bebebe-save the outfits are stored by item id — { p1: { hair, hat, jacket, pants }, p2: {…}, big } — so a list
+// SPEC-025 AC 3c: in bebebe-save the outfits are stored by item id — { p1: { hair, hat, jacket, pants, extra }, p2: {…}, big, dadExtra } (SPEC-078: `big` stays a plain id, so Dad's accessory is a field of its own) — so a list
 // may change its order; an unknown id (or a broken shape) falls back to that slot's default. Pure, never throw
 const BIG_SLOT = BIG_SKINS;
 export const outfitsToIds = o => ({ p1: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p1[k]].id])),
-  p2: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p2[k]].id])), big: BIG_SLOT[o.big].id });
+  p2: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p2[k]].id])), big: BIG_SLOT[o.big].id, dadExtra: DAD_EXTRAS[o.dadExtra].id });
 export function outfitsFromIds(v) {
   const out = cloneSkins(DEFAULT_SKINS), at = (list, id, d) => { const i = list.findIndex(q => q.id === id); return i >= 0 ? i : d; };
   if (!v || typeof v !== "object") return out;
   for (const pk of ["p1", "p2"]) if (v[pk] && typeof v[pk] === "object") for (const k of Object.keys(SLOTS)) out[pk][k] = at(SLOTS[k], v[pk][k], out[pk][k]);
   out.big = at(BIG_SLOT, v.big, out.big);
+  out.dadExtra = at(DAD_EXTRAS, v.dadExtra, out.dadExtra);
   return out;
 }
 export let skinSel = cloneSkins(DEFAULT_SKINS);   // из сохранения — loadSave (save.js)
@@ -60,11 +62,13 @@ export let skinKeep = cloneSkins(skinSel);
 // SPEC-025: the whole save is written by the save module (save.js reads skinKeep, stored by id)
 const saveSkins = () => writeOutfits();
 // гардероб (SPEC-009): купленное — в progress.owned по id; ключ списка для слота; бесплатное (price 0, причёски) — всегда своё
-const OWN_KEY = { hat: "hats", jacket: "jackets", pants: "pants", big: "big" };
+const OWN_KEY = { hat: "hats", jacket: "jackets", pants: "pants", big: "big", extra: "extra", dadExtra: "dadExtra" };
+const LISTS = { ...SLOTS, big: BIG_SKINS, dadExtra: DAD_EXTRAS };
+const itemOf = (slot, idx) => LISTS[slot][idx];
 export const LOOK_SLOTS = ["hat", "jacket", "pants"];   // платные слоты маленьких (причёски бесплатные)
 export const ownsItem = (slot, idx) => {
-  const it = slot === "big" ? BIG_SKINS[idx] : SLOTS[slot][idx];
-  return !it.price || progress.owned[OWN_KEY[slot]].includes(it.id);
+  const it = itemOf(slot, idx);
+  return isFree(it) || progress.owned[OWN_KEY[slot]].includes(it.id);   // SPEC-078: an accessory is earned (owned.extra), never bought
 };
 let tryingOn = false;  // на экране нарядов примерено некупленное (skinSel ≠ skinKeep)
 const updateTryOn = () => { tryingOn = ["p1", "p2", "big"].some(k => lockedItems(k).length > 0); };
@@ -73,7 +77,7 @@ function setBuyArmed(v) { if (v !== buyArmed) { buyArmed = v; screenChanged(); }
 export let buyArmed = null;   // колонка («p1» | «p2» | «big»), где кнопку «Купить» уже нажали раз: второе нажатие покупает
 // примеренные некупленные вещи колонки: [{ slot, idx, id, price }]
 export function lockedItems(key) {
-  const pick = (slot, idx) => { const it = slot === "big" ? BIG_SKINS[idx] : SLOTS[slot][idx]; return { slot, idx, id: it.id, price: it.price }; };
+  const pick = (slot, idx) => { const it = itemOf(slot, idx); return { slot, idx, id: it.id, price: it.price }; };
   if (key === "big") return ownsItem("big", skinSel.big) ? [] : [pick("big", skinSel.big)];
   return LOOK_SLOTS.filter(sl => !ownsItem(sl, skinSel[key][sl])).map(sl => pick(sl, skinSel[key][sl]));
 }
@@ -115,10 +119,10 @@ export function endTryOn() {
   skinSel = cloneSkins(skinKeep); tryingOn = false;
   return true;
 }
-// некупленное (после сброса прогресса) → стартовый вид этого слота
+// некупленное (после сброса прогресса) → стартовый вид этого слота; SPEC-078: и аксессуар, которого нет → ничего
 export function fitOutfitsToOwned() {
-  for (const pk of ["p1", "p2"]) for (const sl of LOOK_SLOTS) if (!ownsItem(sl, skinKeep[pk][sl])) skinKeep[pk][sl] = DEFAULT_SKINS[pk][sl];
-  if (!ownsItem("big", skinKeep.big)) skinKeep.big = DEFAULT_SKINS.big;
+  for (const pk of ["p1", "p2"]) for (const sl of [...LOOK_SLOTS, "extra"]) if (!ownsItem(sl, skinKeep[pk][sl])) skinKeep[pk][sl] = DEFAULT_SKINS[pk][sl];
+  for (const sl of ["big", "dadExtra"]) if (!ownsItem(sl, skinKeep[sl])) skinKeep[sl] = DEFAULT_SKINS[sl];
   skinSel = cloneSkins(skinKeep); setBuyArmed(null); tryingOn = false; saveSkins();
 }
 // для тестов: стартовые виды, ничего не примерено
@@ -128,7 +132,7 @@ export const botOutfit = i => ({ hair: (i * 3 + G.level) % HAIRS.length, hat: (i
 // SPEC-009: надетое в bebebe-outfits становится своим — только для сохранений без owned (до SPEC-009 всё было бесплатно), один раз
 export function adoptWorn() {
   let changed = false;
-  const own = (slot, idx) => { if (!ownsItem(slot, idx)) { progress.owned[OWN_KEY[slot]].push((slot === "big" ? BIG_SKINS[idx] : SLOTS[slot][idx]).id); changed = true; } };
+  const own = (slot, idx) => { if (!ownsItem(slot, idx)) { progress.owned[OWN_KEY[slot]].push(itemOf(slot, idx).id); changed = true; } };
   for (const pk of ["p1", "p2"]) for (const sl of LOOK_SLOTS) own(sl, skinSel[pk][sl]);
   own("big", skinSel.big);
   if (changed) saveProgress();
