@@ -6,7 +6,8 @@
 //                                                    mixed content allowed, the updater's httpsOnly off — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
 // The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
-// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
+// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again. A first check says whether the emulator's WebView has Ed25519 at all (a failure names the Chrome version).
+// The run keeps smoke-out/app-update-evidence.txt: the manifest server's requests and the updater's logcat lines. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
 /* global window, document, location */   // the checks run in the page (page.evaluate)
 const fs = require("fs");
 const http = require("http");
@@ -102,8 +103,22 @@ const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugi
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
 const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`${phase} `) && r.endsWith(".zip"));
 
+// the page's WebView, and whether its WebCrypto knows Ed25519 (Chrome 137 and newer): the CI emulator's API 34 image ships Chrome 113, which does not (run 47090947264: every manifest was refused, "no Ed25519")
+const webviewOf = page => page.evaluate(async () => ({
+  chrome: /Chrome\/(\d+)/.exec(navigator.userAgent)?.[1] ?? "?",
+  ed25519: await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]).then(() => true, () => false)
+}));
+/** the lines of a logcat that tell what the updater did: the plugin, the page's console, the WebView's own refusals */
+const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|AndroidRuntime|FATAL/.test(l)).join("\n");
+
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
+  { id: "ed25519", fatal: true, what: "the emulator's WebView can verify Ed25519 signatures (WebCrypto, Chrome 137 or newer): without it the app refuses every manifest, so the updates cannot be tested here",
+    run: async ctx => {
+      const w = await webviewOf(ctx.page);
+      ctx.say(`WebView Chrome ${w.chrome}, WebCrypto Ed25519: ${w.ed25519}`);
+      smoke.must(w.ed25519, `this WebView is Chrome ${w.chrome}: no Ed25519 in WebCrypto (it came in Chrome 137)`);
+    } },
   { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
     run: async ctx => {
       server.setPhase("C");
@@ -148,7 +163,14 @@ async function main(dir) {
     await smoke.startApp(ctx.device);
     await smoke.attachReady(ctx, page => page.waitForFunction(() => document.readyState === "complete", null, { timeout: smoke.STEP_MS }));
   };
-  try { await smoke.execute({ name: "app-update-smoke", checks: checksOf(server), setup, out: path.join(ROOT, "smoke-out") }); } finally { await server.close(); }
+  // what the run kept for a failure (green or red, a few KB): the updater's logcat lines, the app's own error log and the requests the manifest server saw
+  const out = path.join(ROOT, "smoke-out");
+  const teardown = async device => {
+    fs.mkdirSync(out, { recursive: true });
+    const log = updaterLines((await smoke.sh(device, "logcat -d", 60_000)).toString());
+    fs.writeFileSync(path.join(out, "app-update-evidence.txt"), `server requests:\n${server.requests.join("\n")}\n\nupdater logcat:\n${log}\n`);
+  };
+  try { await smoke.execute({ name: "app-update-smoke", checks: checksOf(server), setup, teardown, out }); } finally { await server.close(); }
 }
 
 if (require.main === module) {
@@ -168,4 +190,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
+module.exports = { PORT, VERSIONS, updaterLines, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };

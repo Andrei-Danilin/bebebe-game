@@ -88,7 +88,12 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("usesCleartextTraffic"));
 });
 
-test("the checks: bad signature, switch, rollback, after the shared start (bridge, ready, home, native save)", () => {
-  assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "bad-signature", "switch", "rollback"]);
+test("the checks: the WebView has Ed25519, then bad signature, switch, rollback, after the shared start (bridge, ready, home, native save)", () => {
+  assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "ed25519", "bad-signature", "switch", "rollback"]);
   for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
+});
+
+test("the evidence keeps the updater's lines of a logcat — the plugin, the page's console, the WebView — and nothing else", () => {
+  const log = ["01 I CapgoUpdater: Auto update is disabled", "02 I SystemServer: boot", "03 E Capacitor/Console: app update: this WebView has no Ed25519", "04 D chromium: [INFO:CONSOLE] x", "05 V ActivityManager: Start proc"].join("\n");
+  assert.deepEqual(smoke.updaterLines(log).split("\n").map(l => l.slice(0, 2)), ["01", "03", "04"]);
 });
