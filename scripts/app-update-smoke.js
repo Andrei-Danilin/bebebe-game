@@ -30,12 +30,13 @@ function replaceOnce(text, from, to, what) {
   if (!text.includes(from)) throw new Error(`app-update-smoke: ${what} not found: the test build needs updating`);
   return text.replace(from, () => to);
 }
-/** deploy.js with the test key (in place of whatever key is committed) and the test server's address as the bundle base and the manifest address (a manifest's url must start with the base) */
+/** deploy.js with the test key (in place of whatever key is committed), the test server's address as the bundle base and the manifest address (a manifest's url must start with the base), and WIFI_ONLY off (SPEC-082: the emulator's WebView may not report Wi-Fi, and this smoke proves a background update; the shipped deploy.js keeps `true`, a core test pins it) */
 const patchDeploy = (text, { publicKey, bundleBase }) => {
   const keyed = /PUBLIC_KEY: "[^"]*"/;
   if (!keyed.test(text)) throw new Error("app-update-smoke: PUBLIC_KEY not found: the test build needs updating");
   const withKey = text.replace(keyed, () => `PUBLIC_KEY: "${publicKey}"`);
-  return replaceOnce(withKey, `BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json"`, `BUNDLE_BASE: "${bundleBase}", MANIFEST_URL: "${bundleBase}${MANIFEST_NAME}"`, "BUNDLE_BASE and MANIFEST_URL");
+  const anyNetwork = replaceOnce(withKey, "WIFI_ONLY: true", "WIFI_ONLY: false", "WIFI_ONLY");
+  return replaceOnce(anyNetwork, `BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json"`, `BUNDLE_BASE: "${bundleBase}", MANIFEST_URL: "${bundleBase}${MANIFEST_NAME}"`, "BUNDLE_BASE and MANIFEST_URL");
 };
 /** the app page's CSP with the loopback server in connect-src */
 const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `connect-src 'self' ${origin}`, "connect-src");
@@ -114,6 +115,11 @@ const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacito
 
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
+  { id: "network-type", what: "SPEC-082: the network type the emulator's WebView reports is printed (the test build has WIFI_ONLY off whatever it says; the shipped bundle downloads on wifi or ethernet only)",
+    run: async ctx => {
+      const type = await ctx.page.evaluate(() => navigator.connection?.type ?? "no navigator.connection");
+      console.log(`app-update-smoke: navigator.connection.type = ${type}${["wifi", "ethernet"].includes(type) ? "" : " (not an allowed type: the test build's WIFI_ONLY is off)"}`);
+    } },
   { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
     run: async ctx => {
       server.setPhase("C");
