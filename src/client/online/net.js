@@ -13,8 +13,7 @@ import { ownedFindIds } from "../finds.js";
 import { vrand } from "../../core/util.js";
 import { makeDelayLine } from "./delay.js";
 import { onlineNameField, onlineShareField, setOnlineNameField } from "../save.js";
-import { DAD_EXTRAS, EXTRAS } from "../../core/wardrobe.js";
-import { skinSel } from "../outfits.js";
+import { keptLook } from "../outfits.js";
 import { debugSearch } from "../native.js";
 
 const BACKOFF = Object.freeze([1, 2, 4, 8]);   // s between reconnect attempts, each lengthened by up to CFG.ONLINE.RECONNECT_JITTER (the last one repeats until REJOIN_TIME has run out)
@@ -72,7 +71,7 @@ export function serverChoice(search = debugSearch(), loc = location) {
 // ---------- what the hello and the lobby messages carry ----------
 const clientVersion = () => { try { return document.querySelector('meta[name="game-version"]')?.getAttribute("content") || "0"; } catch (e) { return "0"; } };
 // the outfit he wears (paid wardrobe items included) and his own gear — the server trusts them, clamped to the shop's maximums (AC 11)
-export const lookMsg = () => ({ type: "setLook", look: { hair: skinSel.p1.hair, hat: skinSel.p1.hat, jacket: skinSel.p1.jacket, pants: skinSel.p1.pants, extra: EXTRAS[skinSel.p1.extra].id, dadExtra: DAD_EXTRAS[skinSel.dadExtra].id } });   // SPEC-078: + the accessories, by id (a Room that does not know them drops the fields)
+export const lookMsg = () => ({ type: "setLook", look: keptLook() });   // SPEC-078: + the accessories, by id (a Room that does not know them drops the fields); SPEC-083: the kept look, with only the accessories this device may wear
 export function gearMsg() {
   const glove = progress.equip[0] ?? "none", inv = progress.inv;
   return { type: "setGear", glove, gloveCharges: glove === "none" ? 0 : inv[glove] ?? 0, kisses: inv.kisses, kits: inv.rescues, upgrades: { ...progress.upgrades } };

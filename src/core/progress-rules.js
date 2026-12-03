@@ -145,19 +145,39 @@ export function pageFull(p, world) {
   const list = worldFindList(world);
   return list.length > 0 && list.every(f => p?.finds?.[f.id]);
 }
-// SPEC-078: when the progress p earned the reward `from` of an accessory ("page:<world>" | "secrets:<n>" | "free"): the date (ms) of the find that filled the page, or of the n-th secret; null — not earned
-function earnedAt(p, from) {
+// SPEC-083: the secrets of the Book that count for a device with this entitlement — those of no world and of worlds it may play (all of them with FULL)
+const openSecrets = entitlement => CFG.SECRETS.list.filter(q => !shutByPurchase(q.world, entitlement));
+// SPEC-078: when the progress p earned the reward `from` of an accessory ("page:<world>" | "secrets:<n>" | "free"): the date (ms) of the find that filled the page, or of the n-th secret (SPEC-083: of those that count for this
+// entitlement); null — not earned
+function earnedAt(p, from, entitlement = FULL) {
   const [kind, what] = from.split(":"), ms = d => Date.parse(String(d));
   if (kind === "page") return pageFull(p, what) ? Math.max(...worldFindList(what).map(f => ms(p.finds[f.id]))) : null;
-  if (kind !== "secrets" || secretsCount(p) < Number(what)) return null;
-  return CFG.SECRETS.list.filter(q => p.secrets[q.id]).map(q => ms(p.secrets[q.id])).sort((a, b) => a - b)[Number(what) - 1];
+  if (kind !== "secrets") return null;
+  const dates = openSecrets(entitlement).filter(q => p?.secrets?.[q.id]).map(q => ms(p.secrets[q.id])).sort((a, b) => a - b);
+  return dates[Number(what) - 1] ?? null;
 }
 /** SPEC-078: the progress p has earned the reward `from` of an accessory (from its finds or secrets) */
 export const rewardEarned = (p, from) => earnedAt(p, from) !== null;
 /** SPEC-078: the accessories the progress p has earned, worked out from its finds and secrets (never from an event): { extra: [id], dadExtra: [id] } */
 export const rewardsOwed = p => Object.fromEntries(Object.entries(EXTRA_SLOTS).map(([slot, list]) => [slot, list.filter(q => rewardEarned(p, q.from)).map(q => q.id)]));
-/** SPEC-078 AC 5: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt */
-export const newestReward = p => Math.max(0, ...Object.values(EXTRA_SLOTS).flat().map(q => earnedAt(p, q.from)).filter(t => t !== null));
+/** SPEC-083 (Andrei, 2026-12-03): the accessory reward `from` can be worn on a device with this entitlement — earned, and from worlds the purchase leaves open: a page of a world the Full game opens or a count of secrets
+ * (only those of worlds this device may play count) are not. With FULL it is rewardEarned. The save keeps what was earned (grantRewards): buying the Full game opens it with no new find */
+export function rewardUsable(p, from, entitlement = FULL) {
+  const [kind, what] = from.split(":");
+  if (kind === "page") return rewardEarned(p, from) && !shutByPurchase(what, entitlement);
+  return kind !== "secrets" || earnedAt(p, from, entitlement) !== null;
+}
+/** SPEC-083: the Full game opens the reward `from` whatever the progress is: a page of a world it opens, or a count of secrets above those of the worlds this device may play (the 🎁 of the wardrobe and the album) */
+export function rewardGift(from, entitlement = FULL) {
+  const [kind, what] = from.split(":");
+  if (kind === "page") return shutByPurchase(what, entitlement);
+  return kind === "secrets" && Number(what) > openSecrets(entitlement).length;
+}
+/** SPEC-078 AC 5: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt; SPEC-083: only the accessories this entitlement can wear count */
+export const newestReward = (p, entitlement = FULL) => {
+  const worn = Object.values(EXTRA_SLOTS).flat().filter(q => rewardUsable(p, q.from, entitlement));
+  return Math.max(0, ...worn.map(q => earnedAt(p, q.from, entitlement)).filter(t => t !== null));
+};
 /** SPEC-078 AC 4: puts the earned accessories missing from p.owned into it (never takes one away) */
 export function grantRewards(p) {
   for (const [slot, ids] of Object.entries(rewardsOwed(p))) for (const id of ids) if (!p.owned[slot].includes(id)) p.owned[slot].push(id);
@@ -187,8 +207,10 @@ function progressOpen(world, p) {
   if (WORLDS.includes(world) && worldHasProgress(world, p)) return { open: true, reason: "played" };
   return { open: false, reason: "locked", needs: i > 0 ? MAIN_WORLDS[i - 1] : null };
 }
+// a world (or none: null) the purchase keeps shut for this entitlement — the one test worldOpen and the accessories' rewards (SPEC-083) share
+const shutByPurchase = (world, entitlement) => entitlement !== FULL && WORLDS.includes(world) && !CFG.MONETIZATION.freeWorlds.includes(world);
 export function worldOpen(world, p, entitlement = FULL) {
-  if (entitlement !== FULL && WORLDS.includes(world) && !CFG.MONETIZATION.freeWorlds.includes(world)) {
+  if (shutByPurchase(world, entitlement)) {
     const by = progressOpen(world, p);
     return { open: false, reason: "purchase", needs: by.open ? null : by.needs };
   }

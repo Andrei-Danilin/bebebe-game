@@ -2,10 +2,11 @@
 // (SPEC-009/017). Client module (moved out of index.html in Phase C).
 
 import { progress } from "../../../core/economy.js";
+import { rewardGift } from "../../../core/progress-rules.js";
 import { BIG_SKINS, DAD_EXTRAS, EXTRA_SLOTS, SLOTS } from "../../../core/wardrobe.js";
 import { L, lang } from "../../../i18n.js";
 import { art, WARDROBE_ART } from "../../art.js";
-import { worldOpenNow } from "../../entitlement.js";
+import { entitlement } from "../../entitlement.js";
 import { paperUI } from "../paper.js";
 import { openNameInput } from "../../devices.js";
 import { LOOK } from "../../look.js";
@@ -25,14 +26,13 @@ import { textW } from "../measure.js";
 // ---------- SPEC-009: гардероб — замки, «Купить», подписи (вкладка «Гардероб» магазина, компьютер и телефон) ----------
 // цена замочка в строке слота (0 — вещь своя); sl = слот или «look» (Большой)
 const rowLock = (sl, list, sel) => (list[sel].price && !ownsItem(sl === "look" ? "big" : sl, sel) ? list[sel].price : 0);
-// SPEC-078: an accessory is earned, never bought — a locked one has no price: its row says what earns it (a world the purchase closes: 🎁, the Full game opens it)
+// SPEC-078: an accessory is earned, never bought — a locked one has no price: its row says what earns it (SPEC-083: what only the Full game opens — a paid world's page, the Book's counts above the free secrets — 🎁, earned or not)
 const slotName = sl => (EXTRA_SLOTS[sl] ? L().extraRow : L().slots[sl]);
 function extraLock(sl, sel) {
   const it = EXTRA_SLOTS[sl]?.[sel];
   if (!it || ownsItem(sl, sel)) return null;
   const [kind, what] = it.from.split(":");
-  if (kind !== "page") return { mark: "🔒", text: L().extraFromSecrets(Number(what)) };
-  return { mark: worldOpenNow(what).reason === "purchase" ? "🎁" : "🔒", text: L().extraFromPage(L().worlds[what]) };
+  return { mark: rewardGift(it.from, entitlement()) ? "🎁" : "🔒", text: kind === "page" ? L().extraFromPage(L().worlds[what]) : L().extraFromSecrets(Number(what)) };
 }
 function slotText(sl, lock, ex) {
   if (ex) return `${ex.mark} ${slotName(sl)}`;

@@ -1,6 +1,6 @@
 # SPEC-083 — Accessories of the paid worlds come with the Full game
 
-Status: ready
+Status: done (merged by "Merge SPEC-083", see git log)
 Complexity: M
 Branch: SPEC-083-accessories-purchase
 Decided by:
