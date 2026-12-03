@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-gfvvd+HrLPcG5DuB+TFIAE0q78vC8000hRWEyY/Dwb8='; style-src 'self' 'sha256-bLfPNEd1THlXfZHAkQHwgN+wa45X24oIishVaFBWQfc='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1Svhw5N2UMn71HTohB8TxTnUGAcuVp2/2v2L6UElICc=' 'sha256-gfvvd+HrLPcG5DuB+TFIAE0q78vC8000hRWEyY/Dwb8='; style-src 'self' 'sha256-EQpYYP04NfjJOEbPynMq5R4G0bapLx3mlOqrqEAVTbY='; img-src 'self'; media-src 'self' data:; font-src 'self'; connect-src 'self' ws://localhost:8787 http://localhost:8787 wss://bebebe-online-staging.bebebe-atrapar.workers.dev https://bebebe-online-staging.bebebe-atrapar.workers.dev wss://bebebe-online.bebebe-atrapar.workers.dev https://bebebe-online.bebebe-atrapar.workers.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -47,6 +47,9 @@
     text-shadow: 2px 0 #2e2116, -2px 0 #2e2116, 0 2px #2e2116, 0 -2px #2e2116, 1.5px 1.5px #2e2116, -1.5px -1.5px #2e2116, 1.5px -1.5px #2e2116, -1.5px 1.5px #2e2116; }
   .bb-card.page button[data-back] { border-image-source: url(assets/btn_grey.webp); }
   body.phone .bb-card.page button { min-width: 64px; min-height: 44px; border-width: 12px; border-image-width: 12px; font-size: 16px; }
+  .bb-card.legal > div { overflow: hidden; box-sizing: border-box; width: min(90%, 720px); gap: 6px; }   /* SPEC-086: the Privacy card: the title and the button stay, the policy scrolls between them */
+  .bb-card .legal-text { display: flex; flex-direction: column; gap: .3em; align-self: stretch; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 8px; text-align: left; font: 600 16px/1.4 system-ui, sans-serif; color: #2b2b2b; }
+  .bb-card .legal-text .h { margin-top: .6em; font-weight: 800; color: #2f3f8f; }
   .bb-card .title { font-size: 26px; } .bb-card .small { font-size: 15px; font-weight: 600; } .bb-card .note { color: #b45309; }
   .bb-card.tight button:disabled { opacity: .5; cursor: default; }   /* SPEC-045: the Full game section: the store buttons until the app */
   .bb-card .worlds { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .bb-card .worlds img { height: 56px; width: auto; } .bb-card .worlds span { font-size: 40px; }   /* SPEC-045: the Full game card's world pictures */
