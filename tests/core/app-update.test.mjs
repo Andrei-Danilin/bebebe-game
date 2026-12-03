@@ -253,7 +253,7 @@ test("a hold seen while the download is still coming is not forgotten when it la
 });
 
 test("a plugin that never answers a delete does not hold the check: tidy is bounded, and the next check can run", async () => {
-  const { u, log, clock } = rig({ dropHangs: true, bundles: [{ id: "stale", version: "stale111", status: "success", current: false }] });
+  const { u, log, clock } = rig({ dropHangs: true, bundles: [{ id: "stale", version: "stale111", status: "success", current: false }], cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
   await u.check();   // would never return if the delete had to answer
   assert.deepEqual(downloads(log), ["download aaaa1111"], "the check went on to its download");
   clock.t = 3600 * 1000;
