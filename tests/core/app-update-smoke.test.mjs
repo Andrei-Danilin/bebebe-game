@@ -31,6 +31,8 @@ test("the test build: A carries the throwaway public key and the loopback manife
   const deploy = fs.readFileSync(path.join(webDir, "src", "core", "deploy.js"), "utf8");
   assert.ok(deploy.includes(`PUBLIC_KEY: "${made.publicKey}"`));
   assert.ok(deploy.includes(`BUNDLE_BASE: "http://10.0.2.2:${PORT}/app/", MANIFEST_URL: "http://10.0.2.2:${PORT}/app/app-update.json"`), "a manifest's url must start with the bundle base: the test build's base is the test server");
+  assert.ok(deploy.includes("WIFI_ONLY: false"), "SPEC-082: the test build downloads on any network; the committed deploy.js keeps true");
+  assert.ok(read("src/core/deploy.js").includes("WIFI_ONLY: true"));
   assert.ok(!deploy.includes(ANDREI_KEY), "Andrei's key is not in the test build: it could not verify the test bundles");
   assert.ok(!read("src/core/deploy.js").includes("localhost:" + PORT));
   const csp = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(fs.readFileSync(path.join(webDir, "index.html"), "utf8"))[1];
@@ -96,8 +98,13 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("usesCleartextTraffic"));
 });
 
+test("the network-type check fails when the Network Information API is broken (missing, unknown, none) and passes for wifi, ethernet, cellular", () => {
+  for (const type of [undefined, "", "unknown", "none"]) assert.equal(smoke.networkBroken(type), true, String(type));
+  for (const type of ["wifi", "ethernet", "cellular"]) assert.equal(smoke.networkBroken(type), false, type);
+});
+
 test("the checks: bad signature, switch, rollback, after the shared start (bridge, ready, home, native save)", () => {
-  assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "bad-signature", "switch", "rollback", "no-crash", "no-cloud"]);
+  assert.deepEqual(smoke.checksOf({}).map(c => c.id), ["bridge", "ready", "home", "native-save", "network-type", "bad-signature", "switch", "rollback", "no-crash", "no-cloud"]);
   for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
 });
 

@@ -1,6 +1,6 @@
 # SPEC-084 — node-tar 8: drop the 7.5.21 override and the fifteen accepted advisories
 
-Status: ready
+Status: done (merged by "Merge SPEC-084", see git log)
 Complexity: S
 Branch: SPEC-084-tar-8
 Decided by:

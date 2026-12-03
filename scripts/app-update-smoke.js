@@ -12,6 +12,7 @@
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const { newKeyPair } = require("./app-key");
 const { MANIFEST_NAME, makeBundle } = require("./app-bundle");
 const { buildAppWeb } = require("./app-web");
@@ -30,12 +31,13 @@ function replaceOnce(text, from, to, what) {
   if (!text.includes(from)) throw new Error(`app-update-smoke: ${what} not found: the test build needs updating`);
   return text.replace(from, () => to);
 }
-/** deploy.js with the test key (in place of whatever key is committed) and the test server's address as the bundle base and the manifest address (a manifest's url must start with the base) */
+/** deploy.js with the test key (in place of whatever key is committed), the test server's address as the bundle base and the manifest address (a manifest's url must start with the base), and WIFI_ONLY off (SPEC-082: the emulator's WebView may not report Wi-Fi, and this smoke proves a background update; the shipped deploy.js keeps `true`, a core test pins it) */
 const patchDeploy = (text, { publicKey, bundleBase }) => {
   const keyed = /PUBLIC_KEY: "[^"]*"/;
   if (!keyed.test(text)) throw new Error("app-update-smoke: PUBLIC_KEY not found: the test build needs updating");
   const withKey = text.replace(keyed, () => `PUBLIC_KEY: "${publicKey}"`);
-  return replaceOnce(withKey, `BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json"`, `BUNDLE_BASE: "${bundleBase}", MANIFEST_URL: "${bundleBase}${MANIFEST_NAME}"`, "BUNDLE_BASE and MANIFEST_URL");
+  const anyNetwork = replaceOnce(withKey, "WIFI_ONLY: true", "WIFI_ONLY: false", "WIFI_ONLY");
+  return replaceOnce(anyNetwork, `BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json"`, `BUNDLE_BASE: "${bundleBase}", MANIFEST_URL: "${bundleBase}${MANIFEST_NAME}"`, "BUNDLE_BASE and MANIFEST_URL");
 };
 /** the app page's CSP with the loopback server in connect-src */
 const patchCsp = (html, origin) => replaceOnce(html, "connect-src 'self'", `connect-src 'self' ${origin}`, "connect-src");
@@ -112,8 +114,18 @@ const zipsAsked = (server, phase) => server.requests.filter(r => r.startsWith(`$
 /** the lines of a logcat that tell what the updater did: the plugin, the page's console, the WebView's own refusals */
 const updaterLines = text => text.split("\n").filter(l => /CapgoUpdater|Capacitor\/Console|chromium|cr_WebViewApkApp|AndroidRuntime|FATAL/.test(l)).join("\n");
 
+/** the type says the Network Information API does not work (a working one reports wifi, ethernet, cellular, ...) */
+const networkBroken = type => !type || ["unknown", "none"].includes(type);
+
 const checksOf = server => [
   ...smoke.CHECKS.filter(c => ["bridge", "ready", "home", "native-save"].includes(c.id)),
+  { id: "network-type", what: "SPEC-082: the emulator's WebView reports a network type (navigator.connection.type), so the Network Information API works on the device; it is printed, with a note that this test build has WIFI_ONLY off",
+    run: async ctx => {
+      const type = await ctx.page.evaluate(() => navigator.connection?.type);
+      const { BACKGROUND_NETWORKS } = await import(pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href);
+      console.log(`app-update-smoke: navigator.connection.type = ${type ?? "missing"}; test build: WIFI_ONLY off (the shipped app downloads on ${BACKGROUND_NETWORKS.join(" or ")} only)`);
+      smoke.must(!networkBroken(type), `navigator.connection.type is ${type ?? "missing"}: the API does not work on this device, the shipped rule could never allow a download`);
+    } },
   { id: "bad-signature", what: "a manifest signed by another key is fetched and refused: nothing is downloaded, the app stays on its built-in files, the error log says so",
     run: async ctx => {
       server.setPhase("C");
@@ -193,4 +205,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf };
+module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };

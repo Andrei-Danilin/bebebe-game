@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { appUpdateNow, appUpdateTick, capgoAdapter, createUpdater, initAppUpdate, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
+import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
@@ -51,8 +51,8 @@ function fakePlugin(log, more, o) {
   return adapter;
 }
 const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
-function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, ...plugin } = {}) {
-  const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 };
+function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, wifi = true, ...plugin } = {}) {
+  const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 }, net = { ok: wifi };   // net.ok: this network may download in the background (SPEC-082)
   const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
   const get = async url => {
     log.push(`get ${url}`);
@@ -61,8 +61,8 @@ function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => tr
     return t;
   };
   const issued = { get: async () => { const value = seen.n; if (seen.slow) await later(seen.slow); return value; }, set: n => { seen.n = n; seen.sets.push(n); } };
-  const u = createUpdater({ adapter, versionCode: async () => 10001, get, settled: settled ?? (async () => { log.push("flush"); }), issued, log: t => lines.push(t), booted, now: () => clock.t, cfg: shipped ? undefined : cfg });
-  return { u, log, more, clock, texts, adapter, lines, seen };
+  const u = createUpdater({ adapter, versionCode: async () => 10001, get, settled: settled ?? (async () => { log.push("flush"); }), issued, log: t => lines.push(t), booted, now: () => clock.t, network: () => net.ok, cfg: shipped ? undefined : cfg });
+  return { u, log, more, clock, texts, adapter, lines, seen, net };
 }
 const sets = log => log.filter(l => l.startsWith("set"));
 const downloads = log => log.filter(l => l.startsWith("download"));
@@ -570,4 +570,96 @@ test("capgoAdapter: the plugin's calls — checksum, the build time in the versi
   await a.store.flexible(); await a.store.immediate(); await a.store.complete();
   assert.deepEqual(calls.slice(-3), [["flexible"], ["immediate"], ["complete"]]);
   for (const bundle of [{ id: "builtin", version: "builtin" }, undefined, { version: "" }]) assert.deepEqual(await capgoAdapter({ current: async () => ({ bundle }) }, { version: "built-in", built: 5 }).current(), { version: "built-in", built: 5 }, "the built-in files: their own stamp");
+});
+
+// ----- SPEC-082: game updates download on Wi-Fi only -----
+test("the network rule: wifi and ethernet only", () => {
+  const on = { WIFI_ONLY: true };
+  for (const type of ["wifi", "ethernet"]) assert.equal(backgroundNetworkOk(on, { type }), true, type);
+  for (const type of ["cellular", "none", "unknown", "bluetooth", "wimax", "other", undefined]) assert.equal(backgroundNetworkOk(on, { type }), false, String(type));
+  assert.equal(backgroundNetworkOk(on, undefined), false, "no Network Information API: not known to be Wi-Fi");
+  assert.equal(backgroundNetworkOk({ WIFI_ONLY: false }, { type: "cellular" }), true, "the rule can be switched off (the emulator smoke's test build)");
+});
+
+test("the shipped WIFI_ONLY is true", () => {
+  assert.equal(SHIPPED.APP_UPDATE.WIFI_ONLY, true);
+});
+
+test("on cellular the manifest is read but nothing downloads; the bundle waits for Wi-Fi", async () => {
+  const { u, log } = rig({ wifi: false });
+  await u.check(); u.tick(); await later();
+  assert.deepEqual(log, [`get ${CFG.MANIFEST_URL}`], "the signed manifest is read, no download, nothing switched");
+});
+
+test("joining Wi-Fi runs a check and downloads: only the network change bypasses CHECK_EVERY, a resume on cellular does not re-fetch the manifest", async () => {
+  const { u, log, net, clock } = rig({ wifi: false });
+  await u.check();
+  clock.t = 60 * 1000;   // a minute later, far inside CHECK_EVERY
+  await u.check();
+  assert.equal(log.filter(l => l.startsWith("get")).length, 1, "a resume on cellular inside CHECK_EVERY: no second fetch");
+  await u.networkChanged();
+  assert.deepEqual(downloads(log), [], "a change to another network that may not download does nothing");
+  net.ok = true;
+  await u.networkChanged();
+  assert.deepEqual(downloads(log), ["download aaaa1111"], "the phone joined Wi-Fi: the check runs now");
+  assert.equal(log.filter(l => l.startsWith("get")).length, 2);
+  u.tick(); await later();
+  assert.deepEqual(sets(log), ["set id-aaaa1111"]);
+  await u.networkChanged();
+  assert.equal(log.filter(l => l.startsWith("get")).length, 2, "nothing waits for Wi-Fi any more: a change is no reason to ask");
+});
+
+test("the network change handler: a change to Wi-Fi checks, a change on cellular does not", async () => {
+  const { u, log, net } = rig({ wifi: false });
+  await u.check();
+  const connection = new EventTarget();
+  onNetworkChange(u, connection);
+  connection.dispatchEvent(new Event("change")); await later();
+  assert.deepEqual(downloads(log), [], "still cellular");
+  net.ok = true;
+  connection.dispatchEvent(new Event("change")); await later();
+  assert.deepEqual(downloads(log), ["download aaaa1111"]);
+  assert.doesNotThrow(() => onNetworkChange(u, undefined), "no Network Information API: nothing to listen to");
+});
+
+test("a hold on cellular still drops the waiting bundle; a bundle that is already downloaded still switches on cellular", async () => {
+  const hold = rig();
+  await hold.u.check();   // downloaded on Wi-Fi, waits
+  hold.net.ok = false;
+  hold.texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
+  hold.clock.t = 3600 * 1000; await hold.u.check(); hold.u.tick(); await later();
+  assert.deepEqual(hold.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
+  assert.deepEqual(sets(hold.log), []);
+  const waiting = rig();
+  setModeValue("online");
+  await waiting.u.check();
+  waiting.net.ok = false;
+  setModeValue("home"); waiting.u.tick(); await later();
+  assert.deepEqual(sets(waiting.log), ["set id-aaaa1111"], "the download is done: switching costs no data");
+  const listed = rig({ wifi: false, bundles: [{ id: "mine", version: "aaaa1111", status: "pending", current: false }] });
+  await listed.u.check(); listed.u.tick(); await later();
+  assert.deepEqual([downloads(listed.log), sets(listed.log)], [[], ["set mine"]], "a finished bundle of an earlier run is used, not downloaded");
+});
+
+test("the flexible Play offer waits for Wi-Fi; the immediate one does not", async () => {
+  const flex = playRig({ store: PLAY, wifi: false });
+  await flex.u.check(); flex.u.tick(); await later();
+  assert.ok(!flex.more.includes("flexible"), "not on cellular");
+  flex.net.ok = true; flex.u.tick(); await later();
+  assert.deepEqual(flex.more.filter(m => m === "flexible" || m === "immediate"), ["flexible"], "on Wi-Fi");
+  const high = playRig({ store: { ...PLAY, priority: 5 }, wifi: false });
+  await high.u.check(); high.u.tick(); await later();
+  assert.deepEqual(high.more.filter(m => m === "flexible" || m === "immediate"), ["immediate"], "a high priority update is the game's need");
+  const done = playRig({ store: { ...PLAY, downloaded: true }, wifi: false });
+  await done.u.check(); done.u.tick(); await later();
+  assert.ok(done.log.includes("complete"), "installing a finished download costs no data");
+});
+
+test("Update now downloads on cellular", async () => {
+  const { u, log } = rig({ wifi: false }), v = { phase: "idle", percent: 0 };
+  await u.updateNow(v, () => true);
+  assert.deepEqual(log.slice(1), ["download aaaa1111", "flush", "set id-aaaa1111"]);
+  const needs = rig({ wifi: false, answer: JSON.stringify(manifest({ minNative: 10002 })) });
+  await needs.u.updateNow({ phase: "idle", percent: 0 });
+  assert.deepEqual(needs.more, ["immediate"], "and Play's immediate update");
 });

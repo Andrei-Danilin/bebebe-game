@@ -9,6 +9,7 @@
 // onto it, the tests give a fake. Nothing here sends an identifier: the check is a plain GET. Client module (main.js calls initAppUpdate once and appUpdateTick every frame).
 
 import { CFG } from "../core/config.js";
+import { BACKGROUND_NETWORKS } from "../core/deploy.js";
 import { bundleTag, manifestVerdict, parseManifest, parseTag, verifyManifest } from "./app-manifest.js";
 import { isNative, nativePlugin } from "./native.js";
 import { ports } from "./ports.js";
@@ -22,6 +23,9 @@ export const safeMoment = () => SAFE_MODES.includes(mode) && !ui.onlinePlay && !
 const view = { phase: "idle", percent: 0, why: "" };
 export const appUpdateNow = () => ({ ...view });
 export function setAppUpdateNow(phase, percent = 0, why = "") { Object.assign(view, { phase, percent, why }); }
+
+/** SPEC-082: this network may carry a background download — Wi-Fi or a wired network; cellular, unknown, none or no Network Information API means no (CFG.APP_UPDATE.WIFI_ONLY off: any network) */
+export const backgroundNetworkOk = (cfg = CFG.APP_UPDATE, connection = globalThis.navigator?.connection) => !cfg.WIFI_ONLY || BACKGROUND_NETWORKS.includes(connection?.type);
 
 const PLAY_UPDATE_AVAILABLE = 2, PLAY_DOWNLOADED = 11;   // the numbers of Play Core's UpdateAvailability.UPDATE_AVAILABLE and InstallStatus.DOWNLOADED, as the plugin returns them
 
@@ -70,7 +74,7 @@ async function within(promise, seconds) {
 }
 
 /** Google Play's in-app update: what Play offers (asked with the manifest), and what to do at a safe moment. `settle()` = the saves are written */
-function createPlayUpdates({ adapter, cfg, settle }) {
+function createPlayUpdates({ adapter, cfg, settle, network }) {
   let offer = null, asked = false, downloaded = false;
   return {
     listen: () => adapter.store.onDownloaded(() => { downloaded = true; }),
@@ -81,7 +85,7 @@ function createPlayUpdates({ adapter, cfg, settle }) {
       if (info.immediate && info.priority >= cfg.PLAY_HIGH_PRIORITY) offer = "immediate";
       else if (info.flexible) offer = "flexible";
     },
-    /** at a safe moment: the job that installs a finished flexible update, or the one that starts what Play offers (once a run, only when the bundle is fine = ready); a job returns true when the app is going away */
+    /** at a safe moment: the job that installs a finished flexible update, or the one that starts what Play offers (once a run, only when the bundle is fine = ready; a flexible one only on a network that may download, SPEC-082); a job returns true when the app is going away */
     next(ready) {
       if (downloaded) {
         return async () => {
@@ -90,7 +94,7 @@ function createPlayUpdates({ adapter, cfg, settle }) {
           return true;
         };
       }
-      if (!offer || !ready || asked) return null;
+      if (!offer || !ready || asked || (offer === "flexible" && !network())) return null;
       const kind = offer;
       asked = true;
       return async () => { await quietly(adapter.store[kind]()); return false; };
@@ -173,12 +177,12 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
       const useless = listed.filter(x => !x.current && x.status !== "error" && !(x.version === keep && usable(x)));
       await within(Promise.all(useless.map(b => quietly(adapter.drop(b.id)))), cfg.FLUSH_WAIT);
     },
-    /** the bundle of manifest `m` as { version, id }: the one that waits, a listed one that was downloaded earlier, or ONE download */
-    ensureDownloaded(m, onPercent, listed = []) {
+    /** the bundle of manifest `m` as { version, id }: the one that waits, a listed one that was downloaded earlier, or ONE download (null instead of a download when `mayDownload` is false: not on this network, SPEC-082) */
+    ensureDownloaded(m, onPercent, listed = [], mayDownload = true) {
       if (pending?.version === m.version) return Promise.resolve(pending);
       if (pending) drop();
       const have = listed.find(b => b.version === m.version && usable(b) && !b.current);
-      if (!have) return download(m, onPercent);
+      if (!have) return mayDownload ? download(m, onPercent) : Promise.resolve(null);
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
     },
@@ -191,24 +195,24 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
 
 /**
  * The checker. `adapter` as above; `versionCode()` → the installed app's code; `get(url)` → the manifest text; `settled()` → a promise that the saves are written; `issued` = { get, set } for the highest `issued`
- * accepted (kept outside the save's family, save.js); `log(text)` → one line of the error log (versions and numbers only); `booted()` → the game is ready (notifyAppReady); `now()` → ms.
+ * accepted (kept outside the save's family, save.js); `log(text)` → one line of the error log (versions and numbers only); `booted()` → the game is ready (notifyAppReady); `now()` → ms; `network()` → this network may carry a background download (SPEC-082: Wi-Fi only; Update now ignores it).
  * check() and start() never throw; tick() is cheap and is called every frame.
- * @param {{ adapter: any, versionCode: () => Promise<number>, get: (url: string) => Promise<string>, settled: () => Promise<any>, issued?: { get: () => Promise<number>, set: (n: number) => any }, log?: (text: string) => void, booted?: () => boolean, now?: () => number, cfg?: any }} deps
+ * @param {{ adapter: any, versionCode: () => Promise<number>, get: (url: string) => Promise<string>, settled: () => Promise<any>, issued?: { get: () => Promise<number>, set: (n: number) => any }, log?: (text: string) => void, booted?: () => boolean, now?: () => number, network?: () => boolean, cfg?: any }} deps
  */
-export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE }) {
-  let last = null, busy = false, applying = false, ready = false;
+export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
+  let last = null, busy = false, applying = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
   const flushed = () => within(settled(), cfg.FLUSH_WAIT);
   const reader = createManifestReader({ adapter, versionCode, get, issued, now, cfg });
   const bundles = createBundles({ adapter, reader, cfg, settle: flushed, now });
-  const play = createPlayUpdates({ adapter, cfg, settle: flushed });
+  const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
 
-  async function run() {
+  async function run() {   // → true when a newer bundle waits for Wi-Fi (the manifest was read, nothing was downloaded)
     const { m, verdict, listed } = await reader.latest();
     if (verdict === "badSignature") logOnce("app update: a manifest signature was refused (or this page has no WebCrypto)");
     if (listed) await bundles.tidy(listed, verdict === "switch" ? m.version : null);
-    if (verdict !== "switch") return bundles.drop();
-    await bundles.ensureDownloaded(m, () => {}, listed);
+    if (verdict !== "switch") { bundles.drop(); return false; }
+    return !(await bundles.ensureDownloaded(m, () => {}, listed, network()));
   }
   /** runs `job` as the one thing the updater does now; `applying` stays set when the app is going away (job → true) */
   async function exclusive(job) {
@@ -225,13 +229,13 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       quietly(play.listen());
       return this.check();
     },
-    async check() {
-      if (busy || (last !== null && now() - last < cfg.CHECK_EVERY * 1000)) return;
-      busy = true;
-      last = now();
-      try { await run(); } catch { /* offline, a bad answer or a failed download: the next check is the next time */ } finally { busy = false; }
+    async check({ force = false } = {}) {
+      if (busy || (!force && last !== null && now() - last < cfg.CHECK_EVERY * 1000)) return;
+      busy = true; last = now(); waiting = false;
+      try { waiting = await run(); } catch { /* offline, a bad answer or a failed download: the next check is the next time */ } finally { busy = false; }
       await quietly(play.ask());
     },
+    networkChanged() { return waiting && network() ? this.check({ force: true }) : undefined; },   // SPEC-082: a bundle that waited for Wi-Fi is fetched now, whatever CHECK_EVERY says (the only way round it)
     tick() {
       if (!ready && booted()) { ready = true; quietly(adapter.ready()); }
       if (applying || !ready || !safeMoment() || bundles.waiting()) return;
@@ -268,6 +272,9 @@ const memoryIssued = () => {
   return { get: async () => n, set: v => { n = v; } };
 };
 
+/** SPEC-082: a download that waited for Wi-Fi starts when the network changes to one that may carry it (`connection` = navigator.connection; none: nothing to listen to) */
+export const onNetworkChange = (updater, connection) => connection?.addEventListener("change", () => updater.networkChanged());
+
 let active = null;
 // called once by main.js (the game is ready): settled = save.js savesSettled, issued = save.js's acceptedIssued / setAcceptedIssued. In the app with the updater plugin: the first check now and one on every return to the app
 export function initAppUpdate({ settled, issued }) {
@@ -281,6 +288,7 @@ export function initAppUpdate({ settled, issued }) {
   });
   active.start();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") active.check(); });
+  onNetworkChange(active, globalThis.navigator?.connection);
 }
 // called every frame by main.js: notifyAppReady once the game is ready, a downloaded bundle switched to at the first safe moment, Play's update at the first safe moment
 export const appUpdateTick = () => active?.tick();

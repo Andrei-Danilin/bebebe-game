@@ -7,6 +7,8 @@
 // until their farewell windows end: the old site `play` on workers.dev (wrangler.farewell.toml serves only the farewell build; old installed apps that have not updated yet still play online;
 // scripts/site-url.js --old gives it to the release train's live check) and the old GitHub Pages origin
 const SHARE_BASE = "https://atrapar.bebebegames.com/";
+// SPEC-082: the network types (navigator.connection.type) that may carry a background download of the app's game files while APP_UPDATE.WIFI_ONLY is on; src/client/app-update.js and the emulator smoke read it
+export const BACKGROUND_NETWORKS = Object.freeze(["wifi", "ethernet"]);
 export const OLD_SITE_ORIGIN = "https://play.bebebe-atrapar.workers.dev";
 const GITHUB_PAGES_ORIGIN = "https://andrei-danilin.github.io";
 const APP_PATH = "app/";   // SPEC-061: where the site publishes the app's game bundles (scripts/app-bundle.js, the site's _headers)
@@ -45,9 +47,10 @@ export const DEPLOY = {
   // manifest). CHECK_EVERY — seconds: at most one check of the manifest per that long (on start and on return to the app); READY_WAIT — seconds a new bundle has to say notifyAppReady() once the game is ready (capacitor.config.json
   // appReadyTimeout = READY_WAIT x 1000, a test pins it; not less than LOOK.SPLASH_MAX_S: the game may take that long to start); PLAY_HIGH_PRIORITY — the Google Play update priority (0-5) from which it is installed at
   // once, not offered; FLUSH_WAIT — seconds the app waits for its saves to be written before it switches bundle or installs an update; SWITCH_RECHECK — seconds: a bundle that waited longer than this for a safe moment is checked
-  // against the manifest once more before the switch (a hold or a rollback published meanwhile)
+  // against the manifest once more before the switch (a hold or a rollback published meanwhile); WIFI_ONLY (SPEC-082, Andrei 2026-12-03) — a background download and Play's flexible offer start only on Wi-Fi or a wired network
+  // (navigator.connection.type); Update now ignores it
   APP_UPDATE: { APP_PATH, BUNDLE_BASE: SHARE_BASE + APP_PATH, MANIFEST_URL: SHARE_BASE + APP_PATH + "app-update.json", PUBLIC_KEY: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbIaEeydbZqQg9osC3gI0wCysNNCyjUSiCMKzwXRtn2tGXZwk5uyAfhxlGT/nS/G0t7RpIsy5IstREaez5wm4UQ==",
-    CHECK_EVERY: 3600, READY_WAIT: 30, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 3, SWITCH_RECHECK: 300 },
+    CHECK_EVERY: 3600, READY_WAIT: 30, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 3, SWITCH_RECHECK: 300, WIFI_ONLY: true },
   // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014 AC 13); FAREWELL_DAYS — how many days the old address
   // (GitHub Pages) keeps the farewell page before the repository goes private (SPEC-014 AC 14)
   MOVE_MAX: 65536,

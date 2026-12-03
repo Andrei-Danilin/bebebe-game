@@ -22,7 +22,7 @@ The installed app gets the game's files from our site, like the website does, wi
   1. the page reads the manifest and checks its shape, its `url` and its **signature** (WebCrypto) before any download;
   2. the update plugin downloads the zip and checks its **SHA-256** against the signed `sha256` natively (`checksum`); a mismatch is a failed download;
   3. only then `set` switches to it.
-  An unsigned or wrongly signed bundle is never activated.
+     An unsigned or wrongly signed bundle is never activated.
 - The signature check is JavaScript (the page). A native check before `set` is in `specs/BACKLOG.md`.
 
 ## Replay and downgrade
@@ -97,7 +97,11 @@ Automatic rollback on the device (no command): after a switch the new bundle cal
 ## Size and data use
 
 - The zip is about **18.1 MB**. A Workers static asset may be **25 MiB**, and `app-bundle.js` refuses to write a bigger zip, so the core test fails on the branch that crosses it. The audio and sprite budgets keep the worst case near 21 MB.
-- The **whole bundle is downloaded for every release**, on Wi-Fi or mobile data (the spec allows it). Delta updates of several files are a later spec (`specs/BACKLOG.md`).
+- The **whole bundle is downloaded for every release**. Delta updates of several files are a later spec (`specs/BACKLOG.md`).
+- **Wi-Fi only** (SPEC-082, Andrei 2026-12-03): a background bundle download and Play's flexible offer start only on Wi-Fi or a wired network (`navigator.connection.type` in `BACKGROUND_NETWORKS` of `src/core/deploy.js`; the switch is `CFG.APP_UPDATE.WIFI_ONLY`). On mobile data the signed manifest is still read (holds and rollbacks still apply) and the download waits until the network changes to Wi-Fi. **Update now** and Play's immediate update work on any network. The emulator smoke's test build has `WIFI_ONLY` off and fails if the WebView reports no network type.
+  - A download that started on Wi-Fi finishes on mobile data if the phone leaves Wi-Fi (`specs/BACKLOG.md`).
+  - A phone hotspot reports `wifi`, so it counts as Wi-Fi.
+  - A WebView that never reports `wifi` gets fixes only through Update now or a Play high-priority release.
 
 ## Permissions
 
