@@ -11,13 +11,13 @@ import { COMPAT } from "../../src/core/compat.js";
 import { CFG } from "../../src/core/config.js";
 import { parseManifest, verifyManifest } from "../../src/client/app-manifest.js";
 import { BASE, newKeyPair, pair } from "./app-fixtures.mjs";
-import { readZip } from "./zip-reader.mjs";
 
 const require = createRequire(import.meta.url);
 const { MANIFEST_NAME, SITE_ONLY, buildBundle, makeBundle, signBundle, zipName } = require("../../scripts/app-bundle.js");
 const { APP_FILES } = require("../../scripts/app-web.js");
 const { buildSite } = require("../../scripts/site.js");
 const { read: nativeRead } = require("../../scripts/native-version.js");
+const { readZip } = require("../../scripts/zip-read.js");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "app-bundle-test-"));
 const VERSION = "0123456789abcdef0123456789abcdef01234567", BUILT = 1780000000;
@@ -62,6 +62,16 @@ test("AC 1: the zip holds the app's files and nothing the app does not use, and 
   assert.match(html, new RegExp(`<meta name="app-build" content="${BUILT}-${VERSION}">`), "the stamp: the bundle knows which build it is");
   assert.deepEqual(fs.readFileSync(signed.zip), fs.readFileSync(again.zip), "fixed times and sorted names: reproducible");
   assert.deepEqual(names, [...names].sort());
+});
+
+test("the zip reader reads what the bundle writer wrote: every file back, byte for byte, a damaged entry or a non-zip refused", () => {
+  const bytes = fs.readFileSync(signed.zip), files = readZip(bytes);
+  assert.ok(Object.keys(files).length > 50, "the whole site, not a prefix");
+  for (const [name, data] of Object.entries(files)) if (name !== "index.html") assert.ok(data.equals(fs.readFileSync(path.join(site, name))), `${name} comes back as it went in`);
+  const damaged = Buffer.from(bytes);
+  damaged[damaged.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 16] ^= 0xff;   // a byte of the first entry's crc in the central directory
+  assert.throws(() => readZip(damaged), /crc of /);
+  assert.throws(() => readZip(Buffer.from("not a zip")), /not a zip/);
 });
 
 test("a rollback bundles what the old tag's site really holds, not today's list: a file it lacks is not demanded, one it has is kept", async () => {
