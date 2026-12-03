@@ -12,6 +12,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - Hidden stickers on levels and a sticker album (SPEC-076).
 - Twelve hidden jokes and a Book of secrets: Dad snores, kids get dizzy, a group hug, a goal and more (SPEC-077).
 - Earn funny accessories for the kids and for Dad from the album and the Book of secrets (SPEC-078).
+- The accessories of the paid worlds come with the Full game; on a free device they wait under a 🎁 (SPEC-083).
 - The Android app gets game updates by itself, like the website (SPEC-061).
 
 ### Changed
