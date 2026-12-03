@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "5cd4a71f7e";
+const SRC_HASH = "8bf04bf493";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -90,7 +90,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=d5b8209804", "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30",
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js?v=70dad44519", "./src/core/compat.js?v=e62741b6e6", "./src/core/config.js?v=cccafa9890",
+  "./src/core/build.js?v=989024ddd5", "./src/core/compat.js?v=5b526a0ce0", "./src/core/config.js?v=cccafa9890",
   "./src/core/deploy.js?v=7c6cd9ad12", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=bb1ce3aa67",
   "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=30898101b1", "./src/core/game.js?v=862e8c57b4",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
