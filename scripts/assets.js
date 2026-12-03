@@ -421,7 +421,7 @@ async function run({ outDir = path.join(ROOT, "assets"), only = null, manifest =
       for (let i = 0; i < groups.length; i++) {
         if (!s.names[i]) continue;
         const img = trim(cropGroup(keyFor(s.names[i]), W, H, label, groups[i], pad), pad);
-        await put(s.names[i], s.size, f => writeSprite(img, f, max, q));
+        await put(s.names[i], s.size, f => writeSprite(img, f, max, s.quality ? { ...q, quality: s.quality } : q));   // (SPEC-077: a sheet may ask for a lower quality, as a paper does)
       }
       if (s.circles) for (const [name, c] of Object.entries(s.circles)) {
         const keyed = keyGreen(rgb, W, H, s);       // circles come from the sheet before any erase

@@ -232,7 +232,7 @@ export const STORY_ART = { began: "story_start", park: "story_park", field: "sto
 // сердечко Большого по заполнению (0 пустое, 1 половинка — бледное облачко, 2 целое) — 13_interface
 export const HEART_ART = ["cloud_heart_empty", "cloud_heart_half", "cloud_heart_full"];
 // частицы burst(kind) и взрыв под всплывающей надписью popText(…, meaning) — 24_effects, v1/staff
-export const FX_ART = { heart: "heart_full", star: "fx_sparkle", dust: "fx_dust" };
+export const FX_ART = { heart: "heart_full", star: "fx_sparkle", dust: "fx_dust", confetti: "fx_confetti" };
 export const POP_ART = { bang: "fx_burst_red", hug: "fx_burst_pink", mega: "fx_burst_yellow", kiss: "fx_burst_pink", out: "fx_burst_yellow", whoosh: "fx_burst_yellow" };
 // мир → значок (20_levelmap_parts) и страница карты (18_map_bg_*)
 export const worldArt = w => "world_" + w, mapBgArt = w => "map_bg_" + w;

@@ -16,6 +16,7 @@ import { upgradeCardsDesktop, upgradeCardsPhone } from "./character/upgrades.js"
 import { coinPlate, wardrobeDesktop, wardrobePhone } from "./character/wardrobe.js";
 import { btnWide, fitButton, layoutPass } from "./btnlayout.js";
 import { drawFx, drawMarkers, drawMood } from "./draw.js";
+import { drawSecretJokes, drawSecretNote } from "./secrets-draw.js";
 import { drawHome } from "./home.js";
 import { drawLangScreen } from "./lang.js";
 import { drawNextStarted, drawOnline, drawOnlineBadge } from "./online.js";
@@ -102,8 +103,9 @@ function drawFrame(t, wall) {
   if (!paperUI()) paperCache.length = 0;                           // SPEC-020: и листы бумажных панелей — вне бумажных экранов
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
   ctx.clearRect(0, 0, UW, UH);
-  if (!inMenus()) { drawMarkers(t); drawMood(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); } else ui.moodInfo = null;
+  if (!inMenus()) { drawMarkers(t); drawMood(t); drawSecretJokes(t); drawFx(); if (PHONE) drawHUDPhone(t); else drawHUD(t); } else ui.moodInfo = null;
   if (mode === "play" && ui.banner) drawBanner();
+  drawSecretNote();                                      // SPEC-077: "New secret!" — in play only, after the banner, in its place
   if (!inMenus()) drawRainBanner();                    // SPEC-051: "Coin rain!" and the countdown (nothing outside the rain)
   if (mode === "play" && ui.onlinePlay) drawOnlineBadge();   // SPEC-013: the ping badge of the online HUD
   if (!wall) drawOverlay();

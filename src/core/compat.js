@@ -14,7 +14,7 @@
  *    removing a field of any server→client message (result, roomState, snapshot, welcome) and adding a result line reason. A CFG.ONLINE.PROTOCOL bump is always a bump (it is in the probe).
  *  - set only `probe`, NO bump, when the change is strictly additive and optional, so both ends tolerate it (a new optional field the other side ignores); say why in the commit message.
  */
-export const COMPAT = Object.freeze({ version: 1, probe: "aeb748c562" });
+export const COMPAT = Object.freeze({ version: 1, probe: "6e6cbed236" });
 
 // a 53-bit string hash (cyrb53): enough to tell two levels apart, no crypto API (the Room and the browser both run this)
 function hash53(text) {

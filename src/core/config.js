@@ -350,6 +350,30 @@ export const CFG = {
       { id: "winter-18", world: "winter", level: 18, name: { en: "Ice skate", es: "Patín de hielo", pt: "Patim de gelo", ru: "Конёк" } }
     ]
   },
+  // SPEC-077 (идею 6 решил Андрей 2026-12-01; двенадцать секретов, их условия и числа придумал Claude, проверить с детьми): шутки, спрятанные в самой игре. Секрет не меняет правил и баланса: только картинка, слово,
+  // поза и звук; ядро лишь читает игру и пишет событие "secret" (secrets.js). SECRETS_ON 0 — ни одного. Не бывает в тренировках, в онлайн-комнатах и после победы. Шесть секретов — в любом мире (world: null), шесть — в своём.
+  // sleepy: папа гуляет quietTime сек, никого не видя и не слыша → зевает и храпит (раз за уровень). dizzy: игрок на ходу повернулся turns раз по 360° за spinTime сек → звёздочки над головой (не чаще раза в cooldown сек на игрока).
+  // grouphug: обнимашка второго малыша (хотя бы один из двоих — игрок, два бота не считаются) не позже groupGap сек после того, как папу снова можно обнимать (между обнимашками правило держит HUG_STUN + 0,3 сек, поэтому «в течение 1,5 сек» из спеки не бывает; так прочитано в прогоне SPEC-077). closecall: игрок вышел из дома папы на ногах за lastSecond сек до выброса.
+  // puddles: игрок пробежал через puddleCount разных луж; goal: мяч игрока подкатился к воротам ближе reach px (мяч идёт до 7,5 px за шаг); icecream: игрок стоит у остановившегося фургона (в near клетках) truckTime сек; statues: игрок не шелохнулся на bells звонках подряд;
+  // surf: игрок в полосе, когда её накрыли waves волн; banana2: папа поскользнулся slips-й раз за уровень; snowdad: в папу попало hits снежков за уровень
+  SECRETS_ON: 1,
+  SECRETS: {
+    list: [
+      { id: "sleepy", world: null }, { id: "dizzy", world: null }, { id: "grouphug", world: null }, { id: "doublekiss", world: null }, { id: "banana2", world: null }, { id: "closecall", world: null },
+      { id: "puddles", world: "park" }, { id: "goal", world: "field" }, { id: "icecream", world: "city" }, { id: "statues", world: "school" }, { id: "surf", world: "beach" }, { id: "snowdad", world: "winter" }
+    ],
+    sleepy: { quietTime: 20 },
+    dizzy: { turns: 5, spinTime: 6, cooldown: 10 },
+    grouphug: { groupGap: 1.5 },
+    banana2: { slips: 2 },
+    closecall: { lastSecond: 1 },
+    puddles: { puddleCount: 5 },
+    goal: { reach: 12 },
+    icecream: { truckTime: 3, near: 2 },
+    statues: { bells: 3 },
+    surf: { waves: 3 },
+    snowdad: { hits: 3 }
+  },
   // правила честности уровня
   DOOR_APRON: 2,             // клеток свободно перед каждой дверью домиков
   HOUSE_PATH: [18, 70],      // клеток — путь Большого от его двери до клетки перед дверью маленьких (A*)
@@ -432,6 +456,8 @@ export const worldDifficulty = world => CFG.WORLD_DIFFICULTY[world] ?? 0;
 export const levelsPerWorld = () => CFG.WORLD_TYPES.length;
 // SPEC-076: the sticker (CFG.FINDS.list entry) with this id, or null. Here, not in finds.js: the protocol, the save rules and the client read it without the level code
 export const findById = id => CFG.FINDS.list.find(f => f.id === id) ?? null;
+// SPEC-077: the secret (CFG.SECRETS.list entry) with this id, or null — here for the same reason
+export const secretById = id => CFG.SECRETS.list.find(s => s.id === id) ?? null;
 export const levelPos = n => Math.max(1, Math.min(levelsPerWorld(), Math.floor(n) || 1)) - 1;   // = clamp(…, 1, levelsPerWorld()) − 1 (util's clamp, inline: config imports nothing)
 // SPEC-022: боссы — одна таблица (мир → босс последнего уровня): look — образ (BOSS_LOOKS), extraHp — ключ CFG с прибавкой злости,
 // power — особая сила ("wide" — широкий толчок, null — нет), cloud — ключ CFG.MOOD_LOOK с размером тёмного облачка.

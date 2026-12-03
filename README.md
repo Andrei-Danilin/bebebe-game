@@ -260,6 +260,11 @@ When a player gets close it sparkles; run over it to pick it up ("Found it!"). I
 The **Album** tab keeps one page per world: found stickers sit in their places, the missing ones are grey silhouettes that say which level hides them, and a full page
 gets a "Complete!" stamp. The level card and the map show which levels still hide one. In an online room every kid has their own copy of the sticker, so nobody can take it from a friend.
 
+**Secrets and the Book of secrets.** Twelve little jokes are hidden in how you play: Dad yawns and snores when nobody bothers him, a kid who spins round and round gets dizzy,
+two kids hugging Dad at once make a "Group hug!", a football kicked into the goal is a "GOAL!", and each world has one more of its own. Nothing about them changes the
+rules: they are only pictures, words and funny poses. The first time one happens a "New secret!" note shows up, and its comic card fills in on the last page of the
+**Album**, the **Book of secrets**; a secret you have not found yet is a "?" card with a hint. Secrets do not happen in practice or in online rooms.
+
 | Item | Price | Pack | Effect |
 |---|---|---|---|
 | Warm mittens | 30 | 3 power hugs | a hug takes 2 hearts |

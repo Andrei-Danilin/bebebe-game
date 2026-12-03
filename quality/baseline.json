@@ -874,7 +874,7 @@
         "drawIntroCard": 1,
         "drawScene": 3,
         "drawStory": 2,
-        "drawStory > pageDots": 1
+        "drawStory > colourOf": 1
       },
       "src/client/ui/win.js": {
         "drawBonusNote > notes.forEach": 1,

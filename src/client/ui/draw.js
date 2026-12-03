@@ -190,6 +190,13 @@ function moodSprite(name, x, y, s, alpha = 1) {
   ctx.globalAlpha = 1;
   moodNow.sprites.push(name);
 }
+// Dad's head on the screen — his feet at G.big, `at` the share of the height of the top of his head (1: the top, the point over it that the 3D scene does not read) → { x, y (UI px), c: the width of a cell there }
+export function bigHeadAt(m, at) {
+  const h = m.topH * BIG_SCALE * bossScale(G.big) * CELL * at;
+  toScreenTo(fxA, G.big.x, G.big.y, h);
+  toScreenTo(fxB, G.big.x + CELL, G.big.y, h);
+  return { x: fxA.x, y: fxA.y, c: Math.hypot(fxB.x - fxA.x, fxB.y - fxA.y) };
+}
 export function drawMood(t) {
   const m = modelOf(G.big);
   ui.moodInfo = null;
@@ -197,10 +204,7 @@ export function drawMood(t) {
   const ML = LOOK.MOOD_LOOK, mood = m.mood || moodOf(G.big);
   ui.moodInfo = moodNow; moodNow.mood = mood; moodNow.face = m.faceHex || ""; moodNow.sprites.length = 0; moodNow.cloud = 0;
   if (G.big.slip > 0) return;
-  const h = m.topH * BIG_SCALE * bossScale(G.big) * CELL;    // точка над головой (m.anchors.top) по логике, без чтения сцены 3D
-  toScreenTo(fxA, G.big.x, G.big.y, h);
-  toScreenTo(fxB, G.big.x + CELL, G.big.y, h);
-  const c = Math.hypot(fxB.x - fxA.x, fxB.y - fxA.y), x = fxA.x, y = fxA.y, puff = (t * ML.puff) % 1;
+  const { x, y, c } = bigHeadAt(m, 1), puff = (t * ML.puff) % 1;    // точка над головой (m.anchors.top) по логике, без чтения сцены 3D
   if (mood === "angry" || mood === "mid") {
     const sides = mood === "angry" ? STEAM_BOTH : Math.floor(t * ML.puff) % 2 ? STEAM_R : STEAM_L;
     const k = (mood === "angry" ? 1 : 0.7) * (0.8 + puff * 0.4);
@@ -302,7 +306,7 @@ export function drawMarkers(t) {
 
 // SPEC-020: частицы — картинки 24_effects / v1/staff (сердечко, искорка, пыль), размер — доля клетки на экране (камера);
 // всплывающие надписи с burst (BONK, обнимашка, поцелуй, «выгнали») — на нарисованном взрыве. Точки экрана — в переиспользуемых объектах
-const FX_SIZE = { heart: "fxHeart", star: "fxStar", dust: "fxDust" };
+const FX_SIZE = { heart: "fxHeart", star: "fxStar", dust: "fxDust", confetti: "fxConfetti" };
 const fxA = { x: 0, y: 0 }, fxB = { x: 0, y: 0 };
 // SPEC-076: the sticker just picked up flies from its place to the top right corner and fades there (the 2D layer, over the 3D)
 function drawFoundFlight() {

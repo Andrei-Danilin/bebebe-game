@@ -1,6 +1,6 @@
 # SPEC-077 — Joke Easter eggs and the Book of secrets
 
-Status: ready
+Status: done (merged by "Merge SPEC-077", see git log)
 Blocked: after SPEC-076 merges; art: sheets 49a / 49b and 48 in `art-inbox/`, checked 2026-12-01
 Complexity: M
 Branch: SPEC-077-secrets-book

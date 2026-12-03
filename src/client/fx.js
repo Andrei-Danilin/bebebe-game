@@ -12,6 +12,7 @@ import { L } from "../i18n.js";
 import { foundTick } from "./finds.js";
 import { fillInputs } from "./input.js";
 import { LOOK } from "./look.js";
+import { secretSpot, secretTick } from "./secrets.js";
 import { simMode } from "./screen.js";
 import { isOther, playSound } from "./sound.js";
 import { tutorialNext } from "./tutorial.js";
@@ -46,7 +47,12 @@ export function viewTick(dt) {
 // надпись уровня гаснет, пока уровень идёт (каждый шаг игры)
 export function bannerTick(dt) { if (ui.banner && (ui.banner.t += dt) >= LOOK.BANNER_TIME) ui.banner = null; }
 // подсказки «Нажми 🩹» и «Папа услышал топот!» гаснут, пока уровень идёт (каждый шаг игры)
-export function hintTick(dt) { ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt); foundTick(dt); }
+export function hintTick(dt) {
+  ui.kitHintT = Math.max(0, ui.kitHintT - dt); ui.heardHintT = Math.max(0, ui.heardHintT - dt); ui.freezeT = Math.max(0, ui.freezeT - dt);
+  foundTick(dt);
+  const D = LOOK.SECRET_LOOK.drip;
+  for (const at of secretTick(dt)) burst(at.x, at.y, "splash", D.color, D.n);   // SPEC-077: the boots of a kid who splashed drip
+}
 
 // ---------- SPEC-012 AC 5: the core's effect events ----------
 // the text of a pop: an I18N key in the player's language (a function gets the args; a table gets args[0]); key null — args[0] itself
@@ -54,6 +60,13 @@ function popWords(e) {
   if (e.key == null) return e.args[0];
   const v = L()[e.key];
   return typeof v === "function" ? v(...e.args) : v && typeof v === "object" ? v[e.args[0]] : v;
+}
+// SPEC-077: the one-off part of a joke — the comic word, the burst, the sound (the record, the note and the long part: secrets.js)
+function jokeFx(e) {
+  const J = LOOK.SECRET_LOOK.jokes[e.id], at = secretSpot(e), word = L().secretWord[e.id];
+  if (word) popText(at.x, at.y - J.up, word, J.color);
+  if (J.burst) for (const c of [].concat(J.burst[2])) burst(at.x, at.y, J.burst[0], c, J.burst[1]);
+  if (J.sfx) playSound(J.sfx, { other: isOther(e.slot) });
 }
 function playEvent(e) {
   if (e.type === "sfx") playSound(e.name, { delay: e.delay, other: isOther(e.slot) });   // SPEC-047: the file, else its beep; a bot's sound quieter, a delayed one (fall) a moment later
@@ -80,7 +93,11 @@ export function drainEvents() {
   const list = g.fx;
   g.fx = [];
   for (const e of list) {
-    if (e.type === "game") { if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e); }   // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in flow.js)
+    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in flow.js)
+      if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e);
+      // a secret has two handlers: applyGameEvent records it (the save, the note, the long part), and the one-off part (word, burst, sound) is drawn here, in the client's visual randomness
+      if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e));
+    }
     else noGameRng("fx", () => playEvent(e));
   }
 }

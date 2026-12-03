@@ -28,6 +28,12 @@ function screensOf(b) {
     b.progress.lastWorld = world; b.resetMenus(); b.openShop("home", "album");
     if (after) after();
   };
+  // SPEC-077: the Book of secrets (the album's last page) with the secrets `ids` (`after` — the state the screen is in)
+  const bookOf = (ids, after) => () => {
+    openAll(); b.progress.secrets = Object.fromEntries(ids.map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.progress.seen.albumAt = new Date().toISOString();
+    b.resetMenus(); b.openShop("home", "album"); b.showAlbumPage(b.WORLDS.length);
+    if (after) after();
+  };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -60,6 +66,12 @@ function screensOf(b) {
     ["album (a world the Full game opens)", albumOf([], "field", () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
     ["album (a world the progress keeps shut)", () => { fresh(); b.progress.lastWorld = "field"; b.resetMenus(); b.openShop("home", "album"); }, { mode: "shop", id: "album:slot:0" }],
     ["album (a found sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(0)), { mode: "shop", id: "album:close" }],
+    ["book (empty)", bookOf([]), { mode: "shop", id: "album:slot:0" }],
+    ["book (half full)", bookOf(["sleepy", "grouphug", "banana2", "puddles", "icecream", "surf"]), { mode: "shop", id: "album:slot:0" }],
+    ["book (full)", bookOf(b.CFG.SECRETS.list.map(s => s.id)), { mode: "shop", id: "album:slot:0" }],
+    ["book (worlds the Full game opens)", bookOf(["sleepy"], () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "album:slot:0" }],
+    ["book (a found secret big)", bookOf(["goal"], () => b.showAlbumSlot(7)), { mode: "shop", id: "album:close" }],
+    ["book (a missing secret big)", bookOf(["goal"], () => b.showAlbumSlot(6)), { mode: "shop", id: "album:close" }],
     ["album (a missing sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(1)), { mode: "shop", id: "album:close" }],
     ["settings (auto, high)", () => { fresh(); b.resetMenus(); quality(3); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
@@ -70,6 +82,7 @@ function screensOf(b) {
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
     ["play HUD (Found it!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; const c = b.game.find.cell; Object.assign(b.game.littles[0], { x: (c.x + 0.5) * 32, y: (c.y + 0.5) * 32 }); b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-076: the plate in the place of "Dad heard you"
+    ["play HUD (New secret!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; b.secretFire("grouphug"); for (let i = 0; i < 30; i++) b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-077: the note in the level banner's place (the longest name in ru)
     ["tutorial HUD", () => { fresh(); b.resetMenus(); b.mode = "home"; b.openTutorial("map", "game1"); }, { mode: "play", id: "tutorial:skip", cardless: true }],
     ...["fresh", "open"].flatMap(o => b.STORY.map(c => [`story ${c.id} (${o})`, () => { if (o === "open") openAll(); else fresh(); b.resetMenus(); b.openStory(c.id, "home"); }, { mode: "story", id: "story:next" }])),
     ...b.SCENE_IDS.slice(0, 3).map(id => [`scene ${id}`, () => { fresh(); b.resetMenus(); b.openScene(id, null, { mark: false }); }, { mode: "scene", id: "scene:skip", cardless: true }])

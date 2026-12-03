@@ -18,7 +18,9 @@ import { waves } from "./mapstate.js";
 import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
 import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
+import { jokeOn } from "../secrets.js";
 import { syncFind } from "./finds3d.js";
+import { syncSecrets3D } from "./secrets3d.js";
 import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
@@ -181,6 +183,8 @@ function syncKisses(t) {
 
 // ---------- Анимация каждый кадр ----------
 const swing = (m, a) => { m.legs[0].rotation.x = a; m.legs[1].rotation.x = -a; m.arms[0].rotation.x = -a * 0.8; m.arms[1].rotation.x = a * 0.8; };
+// the kid's head is spinning: thrown out of Dad's house (the game's own dizzy), or SPEC-077's "Round and round" secret (the same look, the kid goes on)
+const dizzyLook = l => l.dizzy > 0 || !!jokeOn("dizzy", l.slot);
 function syncLittle(l, t) {
   const m = modelOf(l), down = l.state === "down", going = l.state === "home", resting = l.state === "rest";
   m.root.visible = !(l.invuln > 0 && Math.floor(t * 12) % 2);
@@ -212,7 +216,7 @@ function syncLittle(l, t) {
     return;
   }
   m.head.rotation.x = 0;
-  const dizzy = !down && l.dizzy > 0;                    // выкинули из дома Большого: звёздочки вокруг головы
+  const dizzy = !down && dizzyLook(l);   // выкинули из дома Большого: звёздочки вокруг головы (SPEC-077: и секрет «Кругом-кругом» — тот же вид, а ребёнок идёт дальше)
   m.dizzyStars.visible = dizzy; m.dizzyStars.rotation.y = t * 6;
   m.head.rotation.z = dizzy ? Math.sin(t * 9) * 0.25 : 0;
   if (m.ring) m.ring.visible = !down && l.hugAnim <= 0;
@@ -314,6 +318,7 @@ function syncScene(t) {
   const dt = Math.min(0.05, Math.max(0, t - lastSyncT)); lastSyncT = t;
   for (const l of G.littles) syncLittle(l, t);
   syncBig(G.big, t);
+  syncSecrets3D();                                       // SPEC-077: the secrets' poses and props, over the ones just set
   syncItems(t);
   syncStars(t);
   syncRain(t);                                           // SPEC-051: the coins of the coin rain

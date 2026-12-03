@@ -278,14 +278,11 @@ export function heroScreenRect(l) {
 // или снизу над подсказкой; по центру самого широкого свободного места, в стороне (LOOK.BTN.gap) от мини-карты,
 // табличек HUD, кнопок и героя. Ищем от края к середине экрана; на каждой высоте сначала полный текст, потом короткий;
 // нигде не влезли — ещё раз с самым коротким (SPEC-016, без имени мира). Нигде не влезло — null: надпись не показываем.
-function placePhoneBanner() {
-  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.BTN.gap), h = cpx(P.h), step = cpx(P.scan), mid = UH / 2;
+export function placePhoneBanner(tiers, h) {
+  const P = LOOK.PHONE_BANNER, m = cpx(8), gap = cpx(LOOK.BTN.gap), step = cpx(P.scan), mid = UH / 2;
   const hero = camHero(), hr = hero && heroScreenRect(hero);
   const blocks = [minimapRect(), ...ui.buttons, ...ui.hudRects];
   if (hr) blocks.push(hr);
-  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
-  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(P.pad) });
-  const tiers = [[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]];
   // самый широкий свободный отрезок по x для плашки на высоте y
   const span = y => {
     let segs = [[m, UW - m]];
@@ -308,6 +305,12 @@ function placePhoneBanner() {
   }
   return null;
 }
+// the plates the level banner may take, widest first: the full text and the short one, then the tiny one, each with the width it needs
+function bannerTiers() {
+  const measure = (text, variant) => ({ text, variant, w: textW(text) * LOOK.TEXT_TEST_SCALE + 2 * cpx(LOOK.PHONE_BANNER.pad) });
+  ctx.font = `900 ${minPx("title")}px system-ui, "Segoe UI", sans-serif`;
+  return [[measure(ui.banner.text, "full"), measure(ui.banner.short, "short")], [measure(ui.banner.tiny, "tiny")]];
+}
 // «Уровень N: тип» — плашка под верхней панелью, плавно появляется и исчезает, кнопок не добавляет
 export function drawBanner() {
   const a = bannerAlpha();
@@ -316,7 +319,7 @@ export function drawBanner() {
   if (PHONE) {
     // телефон (SPEC-006 AC 13): место выбирается один раз, при первом показе (не прыгает, пока герой бегает)
     const P = LOOK.PHONE_BANNER, key = `${UW}x${UH}x${CSS_W}`;
-    if (!ui.banner.place || ui.banner.place.key !== key) ui.banner.place = { key, spot: placePhoneBanner() };
+    if (!ui.banner.place || ui.banner.place.key !== key) ui.banner.place = { key, spot: placePhoneBanner(bannerTiers(), cpx(P.h)) };
     if (!ui.banner.place.spot) { ctx.restore(); return; }       // нигде не влезло — не показываем
     const { x, y, w, h, text, variant } = ui.banner.place.spot, size = minPx("title");
     rr(x, y, w, h, cpx(P.radius)); fillStroke("rgba(255,250,235,.93)", 3);
@@ -327,7 +330,7 @@ export function drawBanner() {
   }
   ctx.font = `900 34px system-ui, "Segoe UI", sans-serif`;
   const w = Math.min(640, textW(ui.banner.text)) + 60;
-  rr(UW / 2 - w / 2, 96, w, 62, 26); fillStroke("rgba(255,250,235,.93)", 4);
+  rr(UW / 2 - w / 2, LOOK.BANNER_DESK.y, w, 62, 26); fillStroke("rgba(255,250,235,.93)", 4);
   fitText(ui.banner.text, UW / 2, 128, 34, 640, "center", "#ff6fa8", 900);
   ctx.restore();
 }

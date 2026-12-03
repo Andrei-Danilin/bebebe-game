@@ -274,7 +274,7 @@ test("SPEC-064 AC 5: buttons are made through btnlayout.js only — no private l
     "artdraw.js#textArt": "an emoji's place inside a text", "character/items.js#itemsPhone": "the width of a heading", "character/tabs.js#phoneShopBar": "the coins plate",
     "character/wardrobe.js#nameLabel": "the pencil name field's text width (a record for the tests)", "draw.js#tagFit": "a name over a head", "draw.js#drawMarkers": "a name over a head", "draw.js#drawFx": "a floating text",
     "draw.js#addButton": "records the label's width (b.textW) for the tests", "home.js#homePill": "the update note's pill", "home.js#drawHome": "the title's rectangle",
-    "hud.js#drawHUD": "the Big One's name and the timer plate", "hud.js#placePhoneBanner": "the banner's plate", "hud.js#drawBanner": "the banner's plate", "layout.js#chipDiameter": "the team chips",
+    "hud.js#drawHUD": "the Big One's name and the timer plate", "hud.js#bannerTiers": "the banner's plate (measured in bannerTiers since SPEC-077 took it out of placePhoneBanner)", "secrets-draw.js#noteSize": "the \"New secret!\" note's plate (text beside a picture, not a button)", "hud.js#drawBanner": "the banner's plate", "layout.js#chipDiameter": "the team chips",
     "map.js#toastRows": "the map's toast", "online-map.js#drawHostMap": "records the number of a stop for the tests", "online.js#codeRow": "the width of the step's title beside the code (text, drawn by fitText)", "phone.js#drawHUDPhone": "the timer plate, the Big One's name, the hint", "rain.js#rainBox": "the rain banner",
     "stop.js#paintCircle": "the number badge of a stop"
   };
