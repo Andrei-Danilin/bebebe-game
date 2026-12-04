@@ -1,6 +1,6 @@
 # SPEC-089 — Album and Secrets buttons on Progress, a centred sticker title, room for the portrait
 
-Status: ready
+Status: done (merged by "Merge SPEC-089", see git log)
 Complexity: S
 Branch: SPEC-089-progress-album-buttons
 Decided by:
