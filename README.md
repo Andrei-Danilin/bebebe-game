@@ -63,7 +63,7 @@ On the very first launch the comic is followed by a **How to play** card (a pict
 short **tutorial** (Skip on the card or on any page jumps to the end):
 picture pages about hugs, pushes, rescues and tiptoeing → **practice game 1** (you and one bot against a slow Dad
 with 3 hearts: the bot gets pushed, you help it up, sneak behind Dad and hug him three times) → picture pages about
-the items, the banana, air kisses, the rescue kit and the mittens → **practice game 2** (lots of items and bananas,
+the items, the banana, air kisses, the rescue kit and the mittens, and a last page about looking for stickers and secrets → **practice game 2** (lots of items and bananas,
 5 air kisses and 1 rescue kit just for this game, Dad with 5 hearts) → "You're ready!" and the level map with
 level 1 waiting. You can't lose a practice game, and nothing you do there changes your coins, stars, levels or
 things. On the Story's **❓ How to play** page, **Pictures** shows the tutorial's picture pages again and
@@ -495,7 +495,7 @@ node scripts/soak.js   # a 30-minute autopilot play session on the phone profile
    `"size"` (`icon`, `button`, `logo`, `background`) and the sprite names (`"names"` in reading order, `null` skips a
    duplicate). `node scripts/assets.js --debug <file>` lists the pieces it finds on a sheet, so you can count and name them.
 3. Run `npm run assets`: it writes `assets/`, updates the sprite lists in `src/client/art-names.js` and `sw.js`, and prints the sizes
-   (budget 4 MB, one background ≤ 250 KB). Look at the new sprites, then commit `art/`, `scripts/assets.json`, `assets/`,
+   (budget 5900 KB, one background ≤ 250 KB). Look at the new sprites, then commit `art/`, `scripts/assets.json`, `assets/`,
    `src/client/art-names.js` and `sw.js` together. Using a new sprite in the game is a spec's job (the code draws it with a fallback).
 
 ### Local test runs: GPU and low priority (SPEC-023)

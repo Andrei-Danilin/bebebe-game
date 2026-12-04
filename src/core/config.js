@@ -99,6 +99,7 @@ export const CFG = {
       a: [["dad", "icon_angry_heart", "fx_hearts"], ["dad", "fx_burst_yellow", "fx_dust"], ["kids", "fx_hearts", "fx_sparkle"], ["dad", "ui_ear", "fx_speed"]],
       b: [["kids", "item_boots", "fx_speed"], ["kids", "item_cape", "fx_sparkle"], ["kids", "icon_shield", "fx_burst_yellow"], ["dad", "item_banana", "fx_dizzy"]],
       c: [["kindDad", "item_kiss", "fx_hearts"], ["kids", "icon_bandaid", "fx_bandaid"], ["kids", "item_mittens", "item_mega_mittens"], ["kids", "item_coin", "menu_character"]],
+      d: [["kids", "ui_magnifier", "fx_sparkle"], ["kids", "ui_album", "fx_hearts"], ["dad", "ui_sleep", "fx_dust"], ["kids", "ui_secrets", "fx_sparkle"]],   // SPEC-088: look for stickers and secrets
       ready: ["kindDad", "fx_hearts", "fx_confetti"]
     } },
   TUTORIAL: {                // SPEC-029: обучение — тренировки 1 и 2 (только они; придумал Claude в спеке, проверить с детьми)

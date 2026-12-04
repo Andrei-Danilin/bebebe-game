@@ -111,12 +111,12 @@ test("SPEC-050: story_park, _field, _city, _school, _beach and _winter are the r
 test("SPEC-029: the tutorial pictures and sheet 30 replace v1/staff @fast", async () => {
   const by = src => manifest.sources.find(s => s.src === src);
   expect(manifest.sources.filter(s => s.src.startsWith("v1/")).map(s => s.src), "no v1 source").toEqual([]);
-  for (const [src, name] of [["31_tutorial_a.webp", "tutorial_a"], ["32_tutorial_b.webp", "tutorial_b"], ["33_tutorial_c.webp", "tutorial_c"]]) {
+  for (const [src, name] of [["31_tutorial_a.webp", "tutorial_a"], ["32_tutorial_b.webp", "tutorial_b"], ["33_tutorial_c.webp", "tutorial_c"], ["54_tutorial_d.webp", "tutorial_d"]]) {
     const s = by(src);
     expect([s?.mode, s?.size, s?.name], src).toEqual(["paper", "background", name]);
     const m = await sharp(path.join(ASSETS, name + ".webp")).metadata();
     // SPEC-032: sheet A was redrawn at 1200×896 (the same 4:3 shape)
-    expect([m.width, m.height], `${name}: the whole 2×2 sheet`).toEqual(name === "tutorial_a" ? [1200, 896] : [1024, 765]);
+    expect([m.width, m.height], `${name}: the whole 2×2 sheet`).toEqual(["tutorial_a", "tutorial_d"].includes(name) ? [1200, 896] : [1024, 765]);   // SPEC-088: sheet D was drawn at 1200×896 too
   }
   // SPEC-032: A4 is redrawn without the line and the words — SPEC-029's erase circles (measured on the old picture) are gone
   expect(by("31_tutorial_a.webp").erase, "A4: nothing to erase on the redrawn sheet").toBe(undefined);
@@ -191,7 +191,7 @@ test("assets fit the budget @fast", async () => {
   }
   expect(over).toEqual([]);
   expect(total).toBeLessThanOrEqual(manifest.budget.totalKB * 1024);
-  expect(manifest.budget).toEqual({ totalKB: 5750, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB)
+  expect(manifest.budget).toEqual({ totalKB: 5900, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB)
   // never upscaled: sprites stay within their size class
   const tooBig = [];
   for (const s of manifest.sources) {

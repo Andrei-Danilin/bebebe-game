@@ -202,6 +202,19 @@ test("prices say Get for 🪙 N: buyFor, buy, tapAgain and the tutorial C4 line 
   expect(r.pt).toEqual(["Pegar por 🪙 150", "Pegar", "Toque de novo para pegar", "Vença fases, ganhe moedas e pegue tudo isso em Personagem!"]);
   expect(r.ru).toEqual(["Взять за 🪙 150", "Взять", "Нажми ещё раз, чтобы взять", "Выигрывай уровни, собирай монетки и бери всё это в «Персонаже»!"]);
 });
+// SPEC-088 AC 3: the tutorial's page D (stickers and secrets) — four captions in four languages, in the game's own words for the Album and the Book of secrets
+test("tutorial page D has four captions in en, es, pt, ru", { tag: "@fast" }, async ({ page }) => {
+  await openGame(page, { sim: true });
+  const r = await page.evaluate(() => Object.fromEntries(window.__bb.LANGS.map(l => [l, window.__bb.I18N[l].tut.d])));
+  expect(r.en).toEqual(["Look closely on the levels: a sticker is hiding somewhere!", "Every sticker goes into your Album. Fill a page to get a surprise!",
+    "Dad can be very funny! Try odd things and see what happens…", "Every funny moment is a secret in the Book of secrets. Find them all!"]);
+  expect(r.es).toEqual(["¡Mirá bien en los niveles: en algún lado se esconde una figurita!", "Cada figurita va a tu Álbum. ¡Completá una página y llevate una sorpresa!",
+    "¡Papá puede ser muy gracioso! Probá cosas raras y mirá qué pasa…", "Cada momento gracioso es un secreto del Libro de secretos. ¡Encontralos todos!"]);
+  expect(r.pt).toEqual(["Olhe bem nas fases: tem uma figurinha escondida em algum lugar!", "Cada figurinha vai para o seu Álbum. Complete uma página e ganhe uma surpresa!",
+    "O Papai pode ser muito engraçado! Tente coisas diferentes e veja o que acontece…", "Cada momento engraçado é um segredo do Livro de segredos. Encontre todos!"]);
+  expect(r.ru).toEqual(["Смотри внимательно на уровнях: где-то спряталась наклейка!", "Каждая наклейка попадает в Альбом. Собери страницу — получишь сюрприз!",
+    "Папа бывает очень смешным! Пробуй странные штуки и смотри, что будет…", "Каждый смешной момент — секрет в Книге секретов. Найди их все!"]);
+});
 test("no text says Buy, Comprar, Купить or shows a 🛒 (en, es, pt, ru)", { tag: "@fast" }, async ({ page }) => {
   await openGame(page, { sim: true });
   const hits = await page.evaluate(([langs, src, fn]) => {

@@ -1,6 +1,6 @@
 {
   "sizes": { "icon": 256, "button": 512, "buttonSticker": 192, "smallIcon": 128, "logo": 1024, "background": 1600, "tip": 1000 },
-  "budget": { "totalKB": 5750, "backgroundKB": 250 },
+  "budget": { "totalKB": 5900, "backgroundKB": 250 },
   "encode": { "quality": 86, "alphaQuality": 100, "paperQuality": 80, "effort": 4 },
   "pad": 4,
   "sources": [
@@ -17,6 +17,7 @@
     { "src": "36_howto_card.webp", "resident": false, "mode": "paper", "size": "background", "name": "howto_card", "crop": [0, 0, 1200, 735], "erase": [[79, 724, 21]] },
     { "src": "32_tutorial_b.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_b" },
     { "src": "33_tutorial_c.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_c" },
+    { "src": "54_tutorial_d.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_d" },
     { "src": "9_1_boss_park.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_park" },
     { "src": "9_2_boss_field.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_field" },
     { "src": "9_3_boss_city.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_city" },
