@@ -98,5 +98,6 @@ export function progressGeom() {
   else { const f = menuFrameGeom(); x0 = f.X0; x1 = f.X1; y0 = L0.top; y1 = L0.bottom; B = f.B; }
   const g = c(P.gap), lw = c(P.left), rest = x1 - x0 - lw - 2 * g, mw = rest * P.mid, h = y1 - y0, pv = Math.min(lw, c(P.pv));
   return { P, c, g, B, left: { x: x0, y: y0, w: lw, h }, mid: { x: x0 + lw + g, y: y0, w: mw, h }, right: { x: x0 + lw + 2 * g + mw, y: y0, w: rest - mw, h },
-    preview: { x: x0 + (lw - pv) / 2, y: y0, w: pv, h: pv } };
+    card: { x: x0 - c(P.frame), y: y0, w: lw + 2 * c(P.frame), h: pv + c(P.nameH) + 3 * c(P.frame) },   // SPEC-089: the portrait's card starts at the top of the page; the picture and the name sit in it
+    preview: { x: x0 + (lw - pv) / 2, y: y0 + c(P.frame), w: pv, h: pv } };
 }

@@ -186,6 +186,7 @@
  "perf": "function",
  "phone": "value",
  "popText": "function",
+ "portraitHeadroom": "function",
  "previewInfo": "getter",
  "progress": "getter",
  "progressInfo": "getter",

@@ -31,7 +31,7 @@ export function clothesCount() {
 // уровни мира: пройдено (won) из levelsPerWorld()
 const worldWins = w => Array.from({ length: levelsPerWorld() }, (_, i) => i + 1).filter(n => progress.worlds[w].won[n] === true).length;
 export function progressPage() {
-  const G = progressGeom(), { P, c, left, mid, right, preview: pv } = G, M = LOOK.MENU_LOOK;
+  const G = progressGeom(), { P, c, left, mid, right, preview: pv, card } = G, M = LOOK.MENU_LOOK;
   const min = PHONE ? minPx("main") : LOOK.MENU_LOOK.progress.min, size = c(P.text), tsize = c(P.title);
   // одна строка: картинка слева (pic(x, cy, s) или null) и текст, сжимается до min (потом «…»); в hudRects — { id, text, textW }
   const line = (id, t, x, y, h, maxW, opts = {}) => {
@@ -45,11 +45,11 @@ export function progressPage() {
     return r;
   };
   // ---- слева: окошко 3D-вида игрока 1 (как в гардеробе), под ним имя (SPEC-033: сброс прогресса переехал на страницу для взрослых) ----
-  rr(left.x - c(4), pv.y - c(4), left.w + c(8), pv.h + c(P.nameH) + c(12), c(14)); fillStroke(M.panel, 3);
+  rr(card.x, card.y, card.w, card.h, c(14)); fillStroke(M.panel, 3);
   ctx.clearRect(pv.x, pv.y, pv.w, pv.h);                       // окошко: здесь видно 3D-превью
   ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.strokeRect(pv.x, pv.y, pv.w, pv.h);
   const name = nameFor("p1");
-  line("progress:name", name, left.x, pv.y + pv.h + c(4), c(P.nameH), left.w, { center: true, color: P_COLORS[0] });
+  line("progress:name", name, left.x, pv.y + pv.h + c(P.frame), c(P.nameH), left.w, { center: true, color: P_COLORS[0] });
   // ---- посередине: звёзды основных миров и пройденные миры, по строке на мир ----
   const starMax = CFG.STARS_PER_LEVEL * levelsPerWorld() * MAIN_WORLDS.length, wmax = CFG.STARS_PER_LEVEL * levelsPerWorld();
   const gifted = WORLDS.some(w => worldOpenNow(w).reason === "purchase");   // SPEC-045: worlds only the Full game opens: one friendly line instead of the progress hints
@@ -131,5 +131,5 @@ export function progressPage() {
   const [own, all] = clothesCount();
   line("progress:clothes", L().clothes(own, all), right.x, ry, cellH * 0.8, right.w);
   ui.progressInfo = { name, stars: mainStars(), starsMax: starMax, worldsDone: worldsFinished(), worlds,
-    bag: Object.fromEntries(kinds.map(k => [k, progress.inv[k]])), upgrades: Object.fromEntries(keys.map(k => [k, upgLevel(k)])), clothes: [own, all], preview: { ...pv } };
+    bag: Object.fromEntries(kinds.map(k => [k, progress.inv[k]])), upgrades: Object.fromEntries(keys.map(k => [k, upgLevel(k)])), clothes: [own, all], preview: { ...pv }, card: { ...card } };
 }
