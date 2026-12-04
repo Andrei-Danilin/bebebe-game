@@ -221,7 +221,7 @@ export function albumPage() {
 // a card shown big, over the page (screens.js draws it with the card's dim): the title, the picture drawn by draw(cx, cy, size) and the text under it
 function bigCard(title, text, found, draw) {
   const d = dialogGeom(), cw = Math.min(d.cw, own("bigW") * d.k), ch = Math.min(UH - 8 * d.k, cw * A().bigH);
-  const card = dialogCard({ ...d, cw }, ch, title, ["album:close", "album:bigTitle"], () => { st().big = null; }), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
+  const card = dialogCard({ ...d, cw, center: true }, ch, title, ["album:close", "album:bigTitle"], () => { st().big = null; }), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
   const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big), cx = card.x + cw / 2;
   draw(cx, card.body + size / 2, size);
   rowsAt("album:bigText", rows, cx, card.body + size + d.g, M().ink, 800, text);

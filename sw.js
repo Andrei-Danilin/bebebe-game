@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "048757b3b4";
+const SRC_HASH = "e53eac9b01";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -71,7 +71,7 @@ const PRECACHE_SRC = [
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=cca3901f24",
   "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=5f9dab5aa2",
   "./src/client/ui/btnlayout.js?v=658006011e", "./src/client/ui/canvas.js?v=697f7d0db5",
-  "./src/client/ui/character/album.js?v=97f7c687f5", "./src/client/ui/character/items.js?v=ac6a98afe7",
+  "./src/client/ui/character/album.js?v=340bfa850d", "./src/client/ui/character/items.js?v=ac6a98afe7",
   "./src/client/ui/character/progress.js?v=4fca4b0ea2", "./src/client/ui/character/tabs.js?v=0926e84bdf",
   "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=07738e3415",
   "./src/client/ui/draw.js?v=72cdb68806", "./src/client/ui/extra-picture.js?v=b1b95b9291",
@@ -79,7 +79,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/home.js?v=c4cf0ffd5e", "./src/client/ui/hud.js?v=0f1b1e8e95",
   "./src/client/ui/lang.js?v=0499833a8e", "./src/client/ui/layout.js?v=52f4e04eca",
   "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=f575d99711",
-  "./src/client/ui/measure.js?v=097573db6f", "./src/client/ui/menu.js?v=baf2829ca7",
+  "./src/client/ui/measure.js?v=097573db6f", "./src/client/ui/menu.js?v=29385cba05",
   "./src/client/ui/minimap.js?v=106c5881f3", "./src/client/ui/netpanel.js?v=f891fc2ac3",
   "./src/client/ui/online-map.js?v=6ee7d7ab0f", "./src/client/ui/online-slots.js?v=e171e9e2ad",
   "./src/client/ui/online.js?v=c37952479d", "./src/client/ui/panel.js?v=e4eff313c7",
