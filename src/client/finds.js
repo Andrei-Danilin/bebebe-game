@@ -14,6 +14,8 @@ import { markSeen, saveProgress, seenAt } from "./progress.js";
 import { bookArt } from "./secrets.js";
 import { ui } from "./state.js";
 
+/** the picture of the Book of secrets: its page dot and title, the Secrets button of Progress */
+export const SECRETS_ART = "ui_secrets";
 /** the sticker's name in the language of the game */
 export const findName = id => findById(id).name[lang];
 /** the art name of a sticker ("sticker_park_3" for the id "park-3") */
@@ -23,7 +25,7 @@ export const stickerName = id => "sticker_" + id.replace("-", "_");
  * @typedef {{ kind: "world", world: string, dot?: undefined } | { kind: "secrets", dot: string, world?: undefined }} AlbumPage
  * @returns {AlbumPage[]}
  */
-export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets", dot: "ui_secrets" })];
+export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets", dot: SECRETS_ART })];
 /** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
 export function levelFind(world, n) {
   const f = CFG.FINDS_ON ? findOf(world, n) : null;
@@ -46,27 +48,26 @@ function newestEntry() {
   }
   return newest;
 }
-/** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the Progress tab) */
-export function albumDot() {
-  return newestEntry().at > seenAt("albumAt");
-}
-/** what the album's red dot points at (SPEC-089: the Album or the Secrets button of Progress): the Book of secrets when the newest entry not shown yet is a secret, else the stickers; null: nothing new */
+/** what the album's red dot points at (SPEC-089: the Album or the Secrets button of Progress): a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet — the newest of them is later than seen.albumAt — "secrets" when that is a secret, else "album"; null: nothing new */
 export function albumDotAt() {
-  if (!albumDot()) return null;
-  return newestEntry().secret ? "secrets" : "album";
+  const newest = newestEntry();
+  if (newest.at <= seenAt("albumAt")) return null;
+  return newest.secret ? "secrets" : "album";
 }
+/** something new in the album (the red dot on the Character button and the Progress tab) */
+export const albumDot = () => albumDotAt() !== null;
 /** the Book of secrets: the album's last page */
 export const bookPage = () => albumPages().length - 1;
 /** the page the album opens on: the world played last — the Book when the dot points at it */
 export function albumStartPage() {
   return albumDotAt() === "secrets" ? bookPage() : Math.max(0, albumPages().findIndex(p => p.world === progress.lastWorld));
 }
-/** the album tab opens (flow.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
+/** the Album opens (flow.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
   Object.assign(ui.album, { page: albumStartPage(), big: null, focus: null, ring: false });
   if (albumDot()) markSeen("albumAt");
 }
-// the pictures of the album tab for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
+// the pictures of the Album for the screen gate (screen-art.js): the page's own and the tape, stamp and the stickers of this page now, those of the pages beside it next (a page turn is no screen change: it never waits)
 function pageArt(i) {
   const p = albumPages()[i];
   if (!p) return [];

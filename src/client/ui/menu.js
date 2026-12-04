@@ -36,7 +36,8 @@ export function dialogCard(d, ch, title, ids, onClose) {
   drawCard(x, y, cw, ch, M.map.cardR * k);
   ui.cardRect = { x, y, w: cw, h: ch };
   fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, onClose, "small").id = ids[0];
-  lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - side - (center ? side : pad)), center ? x + cw / 2 : x + pad, y + pad + B / 2, M.title, { align: center ? "center" : "left" });
+  const room = cw - side - (center ? side : pad), tx = center ? x + cw / 2 : x + pad;   // (centred: the ✕'s room at both ends)
+  lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, room), tx, y + pad + B / 2, M.title, { align: center ? "center" : "left" });
   return { x, y, body: y + pad + B + g };
 }
 // ---------- Миры (SPEC-006): звёзды мира, маленькая картинка из цветов THEMES (плашки бонусных миров на главном экране) ----------

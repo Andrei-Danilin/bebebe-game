@@ -216,10 +216,11 @@ test("the shop holds the wardrobe", async ({ page }) => {
   expect(d.map(q => q.id), "four tabs in this order (SPEC-026: Progress first; SPEC-089: the Album is no tab)").toEqual(["tab:progress", "tab:items", "tab:wardrobe", "tab:upgrades"]);
   expect(d.every((q, i) => !i || d[i - 1].x < q.x)).toBe(true);
   expect(d.map(q => q.text)).toEqual(["🏆 Progress", "📦 Items", "👕 Wardrobe", "⭐ Upgrades"]);
-  // ← → (and the d-pad) cycle the tabs (in the Album view they turn its pages first: tests/album.spec.js)
+  // ← → (and the d-pad) cycle the views (SPEC-089: the Album is no tab of the row, but the keys still walk through it, after Progress; in the Album they turn its pages first: tests/album.spec.js)
   const tabs = [];
+  await page.evaluate(() => { window.__bb.progress.lastWorld = "park"; });   // (the Album opens on the page of the world played last: ← on its first page goes to the view before)
   for (const k of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"]) { await page.keyboard.press(k); await frames(page); tabs.push(await page.evaluate(() => window.__bb.shopTab)); }   // (frames: the Album tab waits for its pictures, and a key meanwhile goes to nothing)
-  expect(tabs).toEqual(["wardrobe", "upgrades", "progress", "items", "progress"]);
+  expect(tabs).toEqual(["wardrobe", "upgrades", "progress", "album", "progress"]);
   expect(await page.evaluate(() => { const b = window.__bb; b.shopTab = "wardrobe"; return b.shopTab; }), "__bb.shopTab accepts wardrobe").toBe("wardrobe");
   // the wardrobe: three previews, cycling arrows, dice, names, the friends button, the coins
   await frames(page);

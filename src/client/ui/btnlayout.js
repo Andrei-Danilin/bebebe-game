@@ -178,7 +178,21 @@ export function iconOnlyButton(x, y, w, h, icon, emoji, color, act, role, id) {
 const picGap = () => px(4);   // the space between a picture and its label
 const tabPic = h => h * 0.82, tabPicMin = h => h * 0.4;   // the picture of a tab of height h, and the least it gives way to (SPEC-074: the label keeps its role size, the picture is what gives)
 /** the room a tab's picture needs beside its label: the `extra` of its layoutRow item (iconTab draws the picture at least that big); `tabWanted`: what it would like, the item's `pref` less the label */
-export const tabExtra = h => tabPicMin(h) + picGap(), tabWanted = h => tabPic(h) + picGap();
+const tabExtra = h => tabPicMin(h) + picGap(), tabWanted = h => tabPic(h) + picGap();
+/**
+ * A row of icon tabs (SPEC-089: the tabs of the Character screen and the Album and Secrets buttons of Progress): items `{ text, full, art, icon?, color, act, id, …layoutRow's }` — `art`: the picture, `icon`: the emoji
+ * a tab shows alone when the words do not fit (the chosen one has none); laid out by layoutRow, a second row goes `h + gap` below. Each takes the room its label and picture need (tabExtra), toward tabWanted.
+ * @param {{ x: number, y: number, w: number }} box @param {any[]} items @param {{ role: string, h: number, oneRow?: boolean }} o
+ */
+export function iconTabRow(box, items, o) {
+  items = items.map(it => ({ extra: tabExtra(o.h), pref: btnWide(0, it.text, o.role, o.h) + tabWanted(o.h), min: o.h, ...it }));
+  const lay = layoutRow(box.x, box.w, items, o), gap = btnGap();
+  lay.rows.forEach((row, r) => row.forEach((p, i) => {
+    const it = items[r ? lay.rows[0].length + i : i], y = box.y + r * (o.h + gap);
+    if (p.iconOnly) iconOnlyButton(p.x, y, p.w, o.h, it.art, p.text, it.color, it.act, o.role, it.id);
+    else iconTab(p.x, y, p.w, o.h, { icon: it.art, text: it.text, full: it.full, color: it.color, act: it.act, id: it.id }, o.role);
+  }));
+}
 /**
  * An icon picture (size ic; with icMin it gives way first, down to icMin, when the label needs the room) with the label of `role` on its right, the pair centred in the box r with btnPad at both ends (a paper
  * button: r is its visible box; the label counts with its outline, SPEC-074); ink: a plain dark label (else the white outlined one of a coloured button) → { size, tw: the pair's ink width }

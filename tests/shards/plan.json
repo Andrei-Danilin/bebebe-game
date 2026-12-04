@@ -10,7 +10,7 @@
    ["tip.spec.js"]
   ],
   [
-   ["btnlayout.spec.js"],
+   ["app-bundle-boot.spec.js"],
    ["music-resilience.spec.js"],
    ["music.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
@@ -66,7 +66,8 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
    ["switches.spec.js"],
-   ["worlditems.spec.js"]
+   ["tooling.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
@@ -260,20 +261,19 @@
    ["worlds.spec.js"]
   ],
   [
-   ["accessories.spec.js"],
-   ["grownups.spec.js"],
-   ["native-phone.spec.js"],
-   ["secrets.spec.js"],
-   ["site.spec.js"],
-   ["tutorial.spec.js"]
-  ],
-  [
    ["album.spec.js"],
    ["audio.spec.js"],
-   ["entitlement.spec.js"],
+   ["btnlayout.spec.js"],
+   ["grownups.spec.js"],
+   ["tutorial.spec.js"],
+   ["worlditems.spec.js"]
+  ],
+  [
+   ["accessories.spec.js"],
+   ["assets.spec.js"],
    ["i18n.spec.js"],
-   ["invariants.spec.js"],
-   ["offline.spec.js"],
+   ["native-phone.spec.js"],
+   ["online-compat.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
    ["phone.spec.js","phone banner too wide","the phone banner switches to the short text, and is skipped when nothing fits"],
@@ -288,28 +288,28 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
+   ["secrets.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
    ["menus.spec.js"],
-   ["online-compat.spec.js"],
    ["online-feel.spec.js"],
    ["rain.spec.js"],
+   ["site.spec.js"],
    ["sw-hardening.spec.js"]
   ],
   [
-   ["app-bundle-boot.spec.js"],
+   ["entitlement.spec.js"],
+   ["invariants.spec.js"],
    ["levels.spec.js"],
    ["move.spec.js"],
+   ["offline.spec.js"],
    ["perf.spec.js"],
-   ["story.spec.js"],
-   ["tooling.spec.js"],
-   ["tricks.spec.js"]
+   ["story.spec.js"]
   ]
  ]
 }

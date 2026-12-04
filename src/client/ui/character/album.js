@@ -12,16 +12,16 @@ import { drawExtraPicture } from "../extra-picture.js";
 import { L } from "../../../i18n.js";
 import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumPages, findName, worldFinds } from "../../finds.js";
+import { albumPages, findName, SECRETS_ART, worldFinds } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
-import { albumTurn, closeShop, goBack, lockedText, openSecrets, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
+import { albumTurn, closeShop, goBack, lockedText, openSecretsBook, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
 import { ui } from "../../state.js";
 import { artOr, drawArtCover, drawArtFit } from "../artdraw.js";
-import { btnWide, fitButton, iconOnlyButton, iconTab, layoutRow, tabExtra, tabWanted } from "../btnlayout.js";
+import { btnWide, fitButton, iconOnlyButton, iconTabRow } from "../btnlayout.js";
 import { fillStroke, regButton, rr } from "../draw.js";
-import { btnGap, progressGeom, px as c } from "../layout.js";
+import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
 import { M, minHint, minMain, num, pick } from "../panel.js";
 import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
@@ -178,11 +178,14 @@ function bookRewards(r) {
   });
   return { rewards: slots.map(s => ({ n: s.n, items: s.reward.items.map(q => q.id), earned: s.reward.earned })), giftSlots: slots.filter(s => s.reward.gift).map(s => s.n) };
 }
+// the secrets found and all of them: the Book's title and body, the Secrets button of Progress
+const bookCount = () => [secretsFound(), CFG.SECRETS.list.length];
 // the Book's body: the grid, then the strip of the rewards → what the probe reads
 function bookBody(inner, g) {
   const list = CFG.SECRETS.list, cols = A().bookCols, rows = A().bookRows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((s, i) => drawSecret(s, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }));
-  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, ...bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
+  const [count, total] = bookCount();
+  return { count, total, full: count === total, ...bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
 }
 
 // ---------- a world's page ----------
@@ -197,7 +200,7 @@ function worldBody(inner, g, w) {
 // ---------- the screen ----------
 // the title of a page: its picture and "name  n / total"
 function headOf(p) {
-  if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${secretsFound()} / ${CFG.SECRETS.list.length}` };
+  if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${bookCount().join(" / ")}` };
   return { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldFindList(p.world).length}` };
 }
 export function albumPage() {
@@ -256,16 +259,11 @@ export function drawNewDot(id, on) {
 export function albumButtons() {
   const G = progressGeom(), at = ui.hudRects.find(r => r.id === "progress:clothes");
   if (!at) return;
-  const h = PHONE ? G.B : G.B * A().lineH, top = at.y + at.h + c(A().lineGap), finds = CFG.FINDS.list.filter(f => progress.finds[f.id]).length;
+  const h = PHONE ? G.B : G.B * A().lineH, finds = CFG.FINDS.list.filter(f => progress.finds[f.id]).length;
   const buttons = [
-    { id: "progress:album:open", icon: "ui_album", emoji: "📒", text: L().albumCount(finds, CFG.FINDS.list.length), act: () => setShopTab("album") },
-    { id: "progress:secrets:open", icon: "ui_secrets", emoji: "🤫", text: L().secretsCount(secretsFound(), CFG.SECRETS.list.length), act: openSecrets }];
-  const items = buttons.map(b => ({ text: b.text, extra: tabExtra(h), pref: btnWide(0, b.text, "small", h) + tabWanted(h), min: h, rest: true }));
-  let i = 0;
-  layoutRow(G.right.x, G.right.w, items, { role: "small", h }).rows.forEach((row, r) => row.forEach(p => {
-    const b = buttons[i++];
-    iconTab(p.x, top + r * (h + btnGap()), p.w, h, { icon: b.icon, text: b.text, full: b.emoji + " " + b.text, color: M().friends, act: b.act, id: b.id }, "small");
-  }));
+    { id: "progress:album:open", art: "ui_album", emoji: "📒", text: L().albumCount(finds, CFG.FINDS.list.length), act: () => setShopTab("album") },
+    { id: "progress:secrets:open", art: SECRETS_ART, emoji: "🤫", text: L().secretsCount(...bookCount()), act: openSecretsBook }];
+  iconTabRow({ x: G.right.x, y: at.y + at.h + c(A().lineGap), w: G.right.w }, buttons.map(b => ({ ...b, full: b.emoji + " " + b.text, color: M().friends, rest: true })), { role: "small", h });
 }
 
 // ---------- keyboard and gamepad ----------

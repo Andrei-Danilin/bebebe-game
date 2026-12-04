@@ -8,7 +8,7 @@ import { backToWardrobe, closeShop, openFriends, ROW_TABS, rowTab, setShopTab } 
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnWide, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra, tabWanted } from "../btnlayout.js";
+import { btnWide, fitButton, iconOf, iconOnlyButton, iconTabRow, layoutRow, roleSize } from "../btnlayout.js";
 import { coinIcon, fillStroke, rr } from "../draw.js";
 import { pText, scaledW } from "../text.js";
 import { cpx, hudFont } from "../layout.js";
@@ -18,12 +18,8 @@ const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", u
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, maxW) {
   // (SPEC-076: the tabs' labels are at the small role; when their words still do not fit the room, the tabs that are not chosen show only their pictures, as on a phone: the chosen one keeps its label)
-  const sel = rowTab(), lay = layoutRow(x, maxW, ROW_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnWide(0, text, "small", h) + tabWanted(h), min: h, icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() }; }), { role: "small", h, oneRow: true });
-  ROW_TABS.forEach((k, i) => {
-    const p = lay.rows[0][i], color = sel === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
-    if (p.iconOnly) iconOnlyButton(p.x, y, p.w, h, SHOP_TAB_ART[k], SHOP_TAB_ICONS[k].trim(), color, () => setShopTab(k), "small", "tab:" + k);
-    else iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "small");
-  });
+  const sel = rowTab(), M = LOOK.MENU_LOOK;
+  iconTabRow({ x, y, w: maxW }, ROW_TABS.map(k => ({ id: "tab:" + k, text: L()[k + "Tab"], full: shopTabText(k, true), art: SHOP_TAB_ART[k], icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim(), color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k) })), { role: "small", h, oneRow: true });
 }
 // SPEC-017, телефон: верхняя полоса магазина — вкладки, монетки, средняя кнопка («Друзья» в гардеробе, «◀ Гардероб» на странице друзей; SPEC-026: сброс прогресса — на странице «Прогресс») и «Готово»: один ряд
 // btnlayout (ширины меряются с LOOK.TEXT_TEST_SCALE: шрифты CI шире). SPEC-026: тесно и самым мелким текстом — у выбранной вкладки надпись, у остальных и у средней кнопки только значок

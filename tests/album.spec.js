@@ -54,7 +54,7 @@ test("seven pages — one per world, then the Book of secrets: ← → turn them
   await key(page, "ArrowLeft"); await key(page, "ArrowLeft"); await key(page, "ArrowLeft");
   expect((await album(page)).world).toBe("park");
   await key(page, "ArrowLeft");
-  expect(await page.evaluate(() => window.__bb.shopTab), "← on the first page: the tab before Progress (SPEC-089: the Album is Progress's view)").toBe("upgrades");
+  expect(await page.evaluate(() => window.__bb.shopTab), "← on the first page: the view before").toBe("progress");
   await page.evaluate(() => { window.__bb.progress.lastWorld = "winter"; });
   await openTab(page);
   expect((await album(page)).world).toBe("winter");
@@ -376,7 +376,7 @@ for (const [name, size, query] of SIZES) {
     expect(errors).toEqual([]);
   });
 
-  test(`Album and Secrets on Progress open the first page and the Book of secrets; the new dot goes to the one that leads to what is new (${name})`, async ({ page }) => {
+  test(`Album and Secrets on Progress open the page of the world played last and the Book of secrets; the new dot goes to the one that leads to what is new (${name})`, async ({ page }) => {
     await page.setViewportSize(size);
     const errors = await openGame(page, { query });
     const dots = async () => (await album(page)).dots.filter(id => id !== "tab:wardrobe").sort();   // (a new secret also earns an accessory: the Wardrobe's own dot)
@@ -386,8 +386,9 @@ for (const [name, size, query] of SIZES) {
     const [a, s] = [await btn(page, "progress:album:open"), await btn(page, "progress:secrets:open")];
     expect([a.text, s.text], "the counts").toEqual([expect.stringContaining("Album: 2 / 36"), expect.stringContaining("Secrets: 3 / 12")]);
     expect(await dots(), "nothing new: no dot").toEqual([]);
+    await page.evaluate(() => { window.__bb.progress.lastWorld = "city"; });
     await page.evaluate(() => window.__bb.tapButton("progress:album:open")); await frames(page);
-    expect([(await album(page)).kind, (await album(page)).page, await page.evaluate(() => window.__bb.shopTab)], "Album: the first page").toEqual(["world", 0, "album"]);
+    expect([(await album(page)).kind, (await album(page)).world, await page.evaluate(() => window.__bb.shopTab)], "Album: the page of the world played last").toEqual(["world", "city", "album"]);
     await openTab(page, "progress");
     await page.evaluate(() => window.__bb.tapButton("progress:secrets:open")); await frames(page);
     expect([(await album(page)).kind, await page.evaluate(() => window.__bb.shopTab)], "Secrets: the Book of secrets").toEqual(["secrets", "album"]);
@@ -403,3 +404,22 @@ for (const [name, size, query] of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+// SPEC-089: the Album is no tab of the row, but the keys and the pad still walk from Progress into it, through its pages and the Book, and on to Items
+test("← → and the D-pad go from Progress into the Album, through its pages to the Book of secrets, and on to Items; ← goes back the same way", async ({ page }) => {
+  const errors = await openGame(page);
+  await stubPads(page);
+  await page.evaluate(() => { window.__bb.progress.lastWorld = "park"; });
+  for (const [how, forward, back] of [["keyboard", () => key(page, "ArrowRight"), () => key(page, "ArrowLeft")], ["gamepad", () => padPress(page, 15), () => padPress(page, 14)]]) {
+    await openTab(page, "progress");
+    await forward();
+    expect([await page.evaluate(() => window.__bb.shopTab), (await album(page)).page], `${how}: → from Progress opens the Album on its first page`).toEqual(["album", 0]);
+    for (let i = 0; i < 6; i++) await forward();
+    expect([(await album(page)).kind, (await album(page)).page], `${how}: six more → reach the Book of secrets`).toEqual(["secrets", 6]);
+    await forward();
+    expect(await page.evaluate(() => window.__bb.shopTab), `${how}: → on the Book: Items`).toBe("items");
+    await back();
+    expect([await page.evaluate(() => window.__bb.shopTab), (await album(page)).kind], `${how}: ← from Items: the Album`).toEqual(["album", "world"]);
+  }
+  expect(errors).toEqual([]);
+});
