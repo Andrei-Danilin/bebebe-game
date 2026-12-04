@@ -46,14 +46,20 @@ function newestEntry() {
   }
   return newest;
 }
-/** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the tab) */
+/** a find or a secret (SPEC-077: the Book of secrets is the album's last page) the album has not shown yet: the newest of them is later than seen.albumAt (the red dot on the Character button and the Progress tab) */
 export function albumDot() {
   return newestEntry().at > seenAt("albumAt");
 }
-/** the page the album opens on: the world played last — the Book when the newest thing the album has not shown is a secret */
+/** what the album's red dot points at (SPEC-089: the Album or the Secrets button of Progress): the Book of secrets when the newest entry not shown yet is a secret, else the stickers; null: nothing new */
+export function albumDotAt() {
+  if (!albumDot()) return null;
+  return newestEntry().secret ? "secrets" : "album";
+}
+/** the Book of secrets: the album's last page */
+export const bookPage = () => albumPages().length - 1;
+/** the page the album opens on: the world played last — the Book when the dot points at it */
 export function albumStartPage() {
-  const pages = albumPages(), book = albumDot() && newestEntry().secret;
-  return book ? pages.length - 1 : Math.max(0, pages.findIndex(p => p.world === progress.lastWorld));
+  return albumDotAt() === "secrets" ? bookPage() : Math.max(0, albumPages().findIndex(p => p.world === progress.lastWorld));
 }
 /** the album tab opens (flow.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
 export function openAlbum() {

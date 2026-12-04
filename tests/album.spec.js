@@ -17,8 +17,8 @@ test("the dot shows after a find and goes away when the album opens", async ({ p
   await frames(page);
   expect((await album(page)).dots, "the Character button shows it").toEqual(["home:shop"]);
   await openTab(page, "progress");
-  expect((await album(page)).dots, "and the tab").toEqual(["tab:album"]);
-  await page.evaluate(() => window.__bb.tapButton("tab:album"));
+  expect((await album(page)).dots.sort(), "the Progress tab and the Album button (a new sticker)").toEqual(["progress:album:open", "tab:progress"]);
+  await page.evaluate(() => window.__bb.tapButton("progress:album:open"));
   await frames(page);
   const a = await album(page);
   expect([a.page, a.dots], "the album opens, the dot is gone").toEqual([0, []]);
@@ -32,7 +32,7 @@ test("the dot shows after a find and goes away when the album opens", async ({ p
   expect(errors).toEqual([]);
 });
 
-test("the Progress page has the line 'Album: n / 36' and it opens the album", async ({ page }) => {
+test("the Progress page has the buttons 'Album: n / 36' and 'Secrets: n / 12' and they open the album", async ({ page }) => {
   const errors = await openGame(page);
   await give(page, ["park-3", "field-6", "winter-18"]);
   await openTab(page, "progress");
@@ -54,7 +54,7 @@ test("seven pages — one per world, then the Book of secrets: ← → turn them
   await key(page, "ArrowLeft"); await key(page, "ArrowLeft"); await key(page, "ArrowLeft");
   expect((await album(page)).world).toBe("park");
   await key(page, "ArrowLeft");
-  expect(await page.evaluate(() => window.__bb.shopTab), "← on the first page: the tab before").toBe("progress");
+  expect(await page.evaluate(() => window.__bb.shopTab), "← on the first page: the tab before Progress (SPEC-089: the Album is Progress's view)").toBe("upgrades");
   await page.evaluate(() => { window.__bb.progress.lastWorld = "winter"; });
   await openTab(page);
   expect((await album(page)).world).toBe("winter");
@@ -309,3 +309,97 @@ test("the Book's card names fit their cells on a phone (667×375, ru)", async ({
   } finally { await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.setLang("en"); }); }
   expect(errors).toEqual([]);
 });
+
+// ---------- SPEC-089: no Album tab (the Album is a view of Progress, opened by two buttons), a centred title on the big card, room for the portrait ----------
+const SIZES = [["1280×720", { width: 1280, height: 720 }, ""], ["667×375", { width: 667, height: 375 }, "?phone=1"]];
+const btn = (page, id) => page.evaluate(id => window.__bb.buttonRects.find(r => r.id === id) ?? null, id);
+// a picture of one button, as the player sees it (the tabs are paper art: the chosen one is another colour)
+const buttonShot = async (page, id) => {
+  const clip = await page.evaluate(id => {
+    const b = window.__bb, q = b.buttonRects.find(r => r.id === id), c = document.getElementById("game").getBoundingClientRect(), k = c.width / b.uiSize.w;
+    return { x: c.left + q.x * k, y: c.top + q.y * k, width: q.w * k, height: q.h * k };
+  }, id);
+  return page.screenshot({ clip });
+};
+
+for (const [name, size, query] of SIZES) {
+  test(`the big sticker card and the big secret card centre their title, clear of the ✕ (${name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const errors = await openGame(page, { query });
+    const soft = softly();
+    const cases = [["sticker", async () => { await give(page, ["park-3"]); await openTab(page); await page.evaluate(() => window.__bb.showAlbumSlot(0)); }],
+      ["secret", async () => { await secretsOf(["goal"])(page); await openTab(page); await page.evaluate(() => { window.__bb.showAlbumPage(window.__bb.WORLDS.length); window.__bb.showAlbumSlot(7); }); }]];
+    for (const [what, open] of cases) {
+      await page.evaluate(() => window.__bb.resetMenus());
+      await open(); await frames(page);
+      const r = await page.evaluate(() => { const b = window.__bb; return { card: b.cardRect, title: b.hudRects.find(h => h.id === "album:bigTitle"), close: b.buttonRects.find(q => q.id === "album:close") }; });
+      const mirror = r.card.x + r.card.w - (r.close.x + r.close.w) + r.card.x;   // the ✕ as it would sit at the left edge: its left side
+      soft(Math.abs(r.title.x + r.title.w / 2 - (r.card.x + r.card.w / 2)), `${what}: the title's middle is the card's middle`).toBeLessThanOrEqual(2);
+      soft(r.title.x + r.title.w, `${what}: the title ends before the ✕`).toBeLessThanOrEqual(r.close.x);
+      soft(r.title.x, `${what}: and leaves the same room at the left`).toBeGreaterThanOrEqual(mirror + r.close.w);
+    }
+    soft.done();
+    expect(errors).toEqual([]);
+  });
+
+  test(`no Album tab: the Album opens from Progress, and Progress is the chosen tab while it is open (${name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const errors = await openGame(page, { query });
+    await openTab(page, "progress");
+    expect(await page.evaluate(() => window.__bb.buttonRects.filter(q => /^tab:/.test(q.id)).map(q => q.id)), "four tabs").toEqual(["tab:progress", "tab:items", "tab:wardrobe", "tab:upgrades"]);
+    const onProgress = await buttonShot(page, "tab:progress");
+    await page.evaluate(() => window.__bb.tapButton("progress:album:open")); await frames(page); await frames(page);
+    expect(await page.evaluate(() => window.__bb.shopTab), "the Album opened").toBe("album");
+    expect(await page.evaluate(() => window.__bb.buttonRects.some(q => q.id === "tab:album")), "still no Album tab").toBe(false);
+    expect((await buttonShot(page, "tab:progress")).equals(onProgress), "Progress is drawn as chosen").toBe(true);
+    await page.evaluate(() => window.__bb.tapButton("tab:items")); await frames(page); await frames(page);
+    expect((await buttonShot(page, "tab:progress")).equals(onProgress), "(and as not chosen on another tab)").toBe(false);
+    await page.evaluate(() => window.__bb.tapButton("tab:progress")); await frames(page);
+    await page.evaluate(() => window.__bb.openShop("home", "album")); await frames(page);
+    await page.evaluate(() => window.__bb.tapButton("tab:progress")); await frames(page);
+    expect(await page.evaluate(() => window.__bb.shopTab), "pressing Progress in the Album goes back to the Progress page").toBe("progress");
+    expect(errors).toEqual([]);
+  });
+
+  test(`Progress: the portrait card has a gap below the tab row, the head has room in the picture, the name stays in the card (${name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const errors = await openGame(page, { query });
+    await openTab(page, "progress"); await frames(page); await frames(page);
+    const r = await page.evaluate(() => {
+      const b = window.__bb, u = b.uiSize, tab = b.buttonRects.find(q => q.id === "tab:progress"), I = b.progressInfo;
+      return { card: I.card, tabBottom: tab.y + tab.h, gap: b.CFG.BTN.gap * (b.phone ? u.w / u.cssW : 1), head: b.portraitHeadroom(), name: b.hudRects.find(h => h.id === "progress:name"), pv: I.preview };
+    });
+    expect(r.card.y - r.tabBottom, "the card is the gap below the tab row at least").toBeGreaterThanOrEqual(r.gap - 0.01);
+    expect(r.head, "the cap's top is at least 6 % of the picture's height below its top").toBeGreaterThanOrEqual(0.06);
+    expect(r.head, "and the figure is not shrunk to nothing").toBeLessThanOrEqual(0.25);
+    expect([r.name.y >= r.pv.y + r.pv.h, r.name.y + r.name.h <= r.card.y + r.card.h, r.name.x >= r.card.x, r.name.x + r.name.w <= r.card.x + r.card.w], "the name is under the picture, inside the card").toEqual([true, true, true, true]);
+    expect(errors).toEqual([]);
+  });
+
+  test(`Album and Secrets on Progress open the first page and the Book of secrets; the new dot goes to the one that leads to what is new (${name})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const errors = await openGame(page, { query });
+    const dots = async () => (await album(page)).dots.filter(id => id !== "tab:wardrobe").sort();   // (a new secret also earns an accessory: the Wardrobe's own dot)
+    await give(page, ["park-3", "field-6"]); await secretsOf(["sleepy", "goal", "dizzy"])(page);
+    await page.evaluate(() => { window.__bb.progress.seen.albumAt = new Date().toISOString(); });   // (all seen)
+    await openTab(page, "progress");
+    const [a, s] = [await btn(page, "progress:album:open"), await btn(page, "progress:secrets:open")];
+    expect([a.text, s.text], "the counts").toEqual([expect.stringContaining("Album: 2 / 36"), expect.stringContaining("Secrets: 3 / 12")]);
+    expect(await dots(), "nothing new: no dot").toEqual([]);
+    await page.evaluate(() => window.__bb.tapButton("progress:album:open")); await frames(page);
+    expect([(await album(page)).kind, (await album(page)).page, await page.evaluate(() => window.__bb.shopTab)], "Album: the first page").toEqual(["world", 0, "album"]);
+    await openTab(page, "progress");
+    await page.evaluate(() => window.__bb.tapButton("progress:secrets:open")); await frames(page);
+    expect([(await album(page)).kind, await page.evaluate(() => window.__bb.shopTab)], "Secrets: the Book of secrets").toEqual(["secrets", "album"]);
+    // a new secret: the dot on Progress and on Secrets; a new sticker (later): on Progress and on Album
+    await page.evaluate(() => { const b = window.__bb; b.progress.seen.albumAt = new Date(Date.now() - 10_000).toISOString(); b.progress.secrets.surf = new Date(Date.now() - 5000).toISOString(); });
+    await openTab(page, "progress");
+    expect(await dots(), "a new secret").toEqual(["progress:secrets:open", "tab:progress"]);
+    await page.evaluate(() => { const b = window.__bb; b.progress.finds["park-6"] = new Date(Date.now() - 2000).toISOString(); });
+    await frames(page);
+    expect(await dots(), "a new sticker").toEqual(["progress:album:open", "tab:progress"]);
+    await page.evaluate(() => window.__bb.tapButton("progress:album:open")); await frames(page);
+    expect(await dots(), "the Album seen: no dot").toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

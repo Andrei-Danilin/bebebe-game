@@ -18,7 +18,7 @@ import { SCENE_IDS, STORY, TUTORIAL_SCENES } from "../story.js";
 import { STORY_ART } from "./art.js";
 import { closeNameInput, nameInput, sticks } from "./devices.js";
 import { entitlement, isOpenNow, worldOpenNow } from "./entitlement.js";
-import { albumPages, foundFind, openAlbum, ownedFindIds } from "./finds.js";
+import { albumPages, bookPage, foundFind, openAlbum, ownedFindIds } from "./finds.js";
 import { foundSecret, newSecretsView } from "./secrets.js";
 import { LOOK } from "./look.js";
 import { ports } from "./ports.js";
@@ -260,7 +260,9 @@ export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlin
 // SPEC-022: scene — заставка истории (комикс в начале, босс, бонусный мир, конец) поверх меню
 // SPEC-032: lang — the language screen of the very first launch (ui/lang.js)
 // магазин: вкладка (вне магазина снова «items»), страница гардероба (наряды или имена друзей), куда ведёт «Готово»
-export const SHOP_TABS = Object.freeze(["progress", "album", "items", "wardrobe", "upgrades"]);   // SPEC-026: «Прогресс» персонажа — первая
+export const ROW_TABS = Object.freeze(["progress", "items", "wardrobe", "upgrades"]);   // SPEC-026: «Прогресс» персонажа — первая; SPEC-089: the tabs of the row
+const SHOP_TABS = Object.freeze([...ROW_TABS, "album"]);   // the views of the screen: the Album is Progress's (two buttons open it), drawn under the Progress tab
+export const rowTab = () => (ui.shopTab === "album" ? "progress" : ui.shopTab);   // the tab of the row that is chosen
 let shopBack = "home";
 export function setShopTab(k) {
   if (!SHOP_TABS.includes(k)) return;
@@ -275,7 +277,9 @@ export function albumTurn(d) {
   return true;
 }
 // ←/→ и крестовина: вкладки по кругу
-export const switchShopTab = (d = 1) => setShopTab(SHOP_TABS[(SHOP_TABS.indexOf(ui.shopTab) + d + SHOP_TABS.length) % SHOP_TABS.length]);
+export const switchShopTab = (d = 1) => setShopTab(ROW_TABS[(ROW_TABS.indexOf(rowTab()) + d + ROW_TABS.length) % ROW_TABS.length]);   // (from the Album: as from Progress)
+// SPEC-089: the Album at the Book of secrets (the "Secrets" button of Progress)
+export function openSecrets() { setShopTab("album"); ui.album.page = bookPage(); }
 // SPEC-026: tab — с какой вкладки: с главного (кнопка «Персонаж») — «Прогресс»; отовсюду ещё (победа, проигрыш) — «Вещи», как раньше
 export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); else if (ui.shopTab === "wardrobe") openedWardrobe(); }
 export function closeShop() { if (ui.album.big !== null) { ui.album.big = null; screenChanged(); return; }   // (a sticker shown big closes first: Back, Escape, B)
