@@ -72,7 +72,10 @@ function screensOf(b) {
     ["win (boss, school)", win("school", 20, false), { mode: "win", id: "toMap" }],
     ["win (a friend started the next level)", () => { win("park", 3, false)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
     ["lose", win("park", 3, true), { mode: "lose", id: "retryLevel" }],
-    ["shop progress", () => { openAll(); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "closeShop" }],
+    // SPEC-089: Progress has the Album and Secrets buttons (the longest counts: every sticker and every secret found; the dots: a new find) — the tabs are four, the Album a view the Album button opens
+    ["shop progress", () => { openAll(); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:secrets:open" }],
+    ["shop progress (every sticker and secret found)", () => { openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.map(f => [f.id, new Date(Date.now() - 60_000).toISOString()])); b.progress.secrets = Object.fromEntries(b.CFG.SECRETS.list.map(q => [q.id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:album:open" }],
+    ["shop progress (a new sticker: the dots)", () => { openAll(); b.progress.finds = { "park-3": new Date(Date.now() - 60_000).toISOString() }; b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:album:open" }],
     ["shop items", () => { openAll(); b.resetMenus(); b.openShop("home", "items"); }, { mode: "shop", id: "closeShop" }],
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
