@@ -45,7 +45,7 @@ async function winPractice(page) {
   });
   await step(page, 6);
 }
-const SHEETS = ["a", "b", "c"];
+const SHEETS = ["a", "b", "c", "d"];
 
 // ---------- AC 1: Dad starts with 5 hearts — one fewer on every ordinary level, the cap of 12 stays, bosses keep their extras ----------
 test("Dad starts with 5 hearts: one fewer on every level", { tag: "@fast" }, async ({ simPage: page }) => {
@@ -106,7 +106,7 @@ test("first launch: the intro comic, the tutorial, then the Park map with level 
   await frames(page);
   s = await state(page);
   expect([s.mode, s.scene && s.scene.id, s.tutorial.step]).toEqual(["scene", "tutorial_b", "b"]);
-  for (let i = 0; i < 8; i++) { await page.keyboard.press("Enter"); await frames(page); }   // pages B and C
+  for (let i = 0; i < 12; i++) { await page.keyboard.press("Enter"); await frames(page); }   // pages B, C and D
   s = await state(page);
   expect([s.mode, s.tutorial.step, s.tutorial.game, s.players, s.maxHp]).toEqual(["play", "game2", 2, 1, 5]);
   await winPractice(page);
@@ -199,14 +199,14 @@ test("the resume card: Later (the button, Escape) clears the flag and leaves the
 test("seen.tutorialPending: the stops are kept, anything else is absent; the texts are in four languages", { tag: "@fast" }, async ({ simPage: page }) => {
   const r = await page.evaluate(() => {
     const b = window.__bb, at = v => b.loadProgress({ seen: { tutorialPending: v } }).seen.tutorialPending;
-    return { none: b.loadProgress(null).seen.tutorialPending, kept: ["intro", "a", "game1", "b", "c", "game2"].map(at), junk: [true, "ready", "x", 5, null, {}].map(at),
+    return { none: b.loadProgress(null).seen.tutorialPending, kept: ["intro", "a", "game1", "b", "c", "d", "game2"].map(at), junk: [true, "ready", "x", 5, null, {}].map(at),
       steps: [...b.FIRST_STEPS], texts: ["en", "es", "pt", "ru"].map(l => [b.I18N[l].tutorialResume, b.I18N[l].tutorialResumeYes, b.I18N[l].tutorialResumeLater]) };
   });
   expect(r.none, "a save without it: absent, as for every old save").toBeUndefined();
-  expect(r.kept, "each stop is kept").toEqual(["intro", "a", "game1", "b", "c", "game2"]);
+  expect(r.kept, "each stop is kept (SPEC-088: page D is one)").toEqual(["intro", "a", "game1", "b", "c", "d", "game2"]);
   expect(r.junk, "not a stop (the last page included): nothing pending").toEqual(Array(6).fill(undefined));
   expect(r.steps.at(-1), "the last step is no stop").toBe("ready");
-  expect(r.steps.slice(0, -1), "the stops are every step of the first-launch tutorial but the last page").toEqual(["intro", "a", "game1", "b", "c", "game2"]);
+  expect(r.steps.slice(0, -1), "the stops are every step of the first-launch tutorial but the last page").toEqual(["intro", "a", "game1", "b", "c", "d", "game2"]);
   expect(r.kept, "…and are exactly what is kept").toEqual(r.steps.slice(0, -1));
   expect(r.texts[0]).toEqual(["Shall we finish learning how to play?", "Yes!", "Later"]);
   expect(r.texts[1]).toEqual(["¿Terminamos de aprender a jugar?", "¡Sí!", "Después"]);
@@ -216,12 +216,12 @@ test("seen.tutorialPending: the stops are kept, anything else is absent; the tex
 
 // ---------- AC 6: a missing tutorial picture — each panel is built from existing art on paper (a figure and the item icons) ----------
 test("tutorial pages without their pictures: every panel draws a figure and its icons, never the comic-soon placeholder", async ({ page }) => {
-  await page.route(/\/assets\/tutorial_[abc]\.webp$/, route => route.fulfill({ status: 404, body: "" }));
+  await page.route(/\/assets\/tutorial_[abcd]\.webp$/, route => route.fulfill({ status: 404, body: "" }));
   const errors = await openGame(page, { query: "?phone=1" });
   await page.setViewportSize({ width: 667, height: 375 });
   await page.waitForFunction(() => window.__bb.artInfo.done);
   const soft = softly();
-  for (const sh of ["a", "b", "c"]) for (let pg = 0; pg < 4; pg++) {
+  for (const sh of SHEETS) for (let pg = 0; pg < 4; pg++) {
     await page.evaluate(([s, p]) => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", s); for (let i = 0; i < p; i++) b.sceneNext(); }, [sh, pg]);
     await frames(page);
     const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, soon: window.__bb.hudRects.some(h => h.id === "story:soon"), cap: window.__bb.hudRects.find(h => h.id === "scene:caption") }));
@@ -332,24 +332,24 @@ test("progress.seen.tutorial: old saves load without it, only true counts", { ta
   expect(r.old, "pre-SPEC-029 save: intro seen, tutorial not").toEqual([true, false]);
   expect([r.none, r.yes, ...r.junk]).toEqual([false, true, false, false]);
   expect(r.first, "fresh, seen intro, old save, old save without seen (plays already), tutorial seen").toEqual([true, false, false, false, false]);
-  expect(r.steps).toEqual(["a", "game1", "b", "c", "game2", "ready"]);
+  expect(r.steps).toEqual(["a", "game1", "b", "c", "d", "game2", "ready"]);
   expect(r.cfg).toMatchObject({ hearts1: 3, hearts2: 5, speedMult: 0.6, pushCooldownMult: 2, itemEvery: 3, itemMax: 6, bananaShare: 0.4, kisses: 5, kits: 1, bothDownStand: 3, hintTimeout: 12 });
 });
 
 // ---------- AC 5, 7: the pages — four panels per sheet, a caption each (A4 follows the device), the last page ----------
 test("tutorial pages: four panels per sheet with captions in every language", { tag: "@fast" }, async ({ simPage: page }) => {
-  const r = await page.evaluate(() => {
+  const r = await page.evaluate(ids => {
     const b = window.__bb, out = {};
     for (const l of b.LANGS) {
       b.setLang(l); out[l] = {};
-      for (const id of ["tutorial_a", "tutorial_b", "tutorial_c", "tutorial_ready"]) {
+      for (const id of ids) {
         b.openScene(id);
         out[l][id] = { pages: b.scene.pages, texts: b.scenePages(id).map(q => q.text) };
       }
     }
     b.setLang("en"); b.sceneSkip(); b.mode = "home";
     return { out, I: { a4touch: b.I18N.en.tut.a(b.I18N.en.tut.tiptoeTouch)[3] } };
-  });
+  }, [...SHEETS.map(sh => "tutorial_" + sh), "tutorial_ready"]);
   const soft = softly();
   for (const [l, o] of Object.entries(r.out)) {
     for (const sh of SHEETS) {
@@ -362,6 +362,51 @@ test("tutorial pages: four panels per sheet with captions in every language", { 
   soft(r.out.en.tutorial_a.texts[3], "A4 on the keyboard").toBe("Dad hears running behind him. Close to him, tiptoe! (hold Shift)");
   soft(r.I.a4touch, "A4 on the phone").toBe("Dad hears running behind him. Close to him, tiptoe! (tap 👣)");   // SPEC-032 AC 1: the 👣 button
   soft(r.out.en.tutorial_c.texts[3], "C4").toBe("Win levels, get coins, and pick all this up in Character!");   // SPEC-033 D-8: nothing is bought
+  soft(r.out.en.tutorial_d.texts, "D1…D4 (SPEC-088: stickers and secrets)").toEqual(["Look closely on the levels: a sticker is hiding somewhere!", "Every sticker goes into your Album. Fill a page to get a surprise!",
+    "Dad can be very funny! Try odd things and see what happens…", "Every funny moment is a secret in the Book of secrets. Find them all!"]);
+  soft.done();
+});
+
+// ---------- SPEC-088 AC 2: the first-launch tutorial goes A, practice 1, B, C, D, practice 2, ready ----------
+test("the first-launch tutorial goes A, practice 1, B, C, D, practice 2, ready", { tag: "@fast" }, async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, seen = [];
+    const win = () => {   // the practice game is won: one heart left, a hug from behind
+      const big = b.big, l = b.littles[0];
+      Object.assign(big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, blush: 0, x: 400, y: 250, dir: 0 });
+      Object.assign(l, { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: 400 - 34, y: 250 });
+      for (let i = 0; i < 8 * 60 && b.mode === "play"; i++) b.update(1 / 60);
+    };
+    b.mode = "home"; b.progress.seen.tutorial = false; b.openFirstTutorial();
+    for (let i = 0; i < 40 && b.tutorial; i++) {
+      const sc = b.scene;
+      seen.push(sc ? `${sc.id}:${sc.page}` : "game" + b.tutorial.game);
+      if (sc) b.sceneNext(); else win();
+    }
+    return { seen, steps: b.TUTORIAL_STEPS, mode: b.mode };
+  });
+  const pages = id => [0, 1, 2, 3].map(i => `${id}:${i}`);
+  expect(r.steps, "the sheet letters are listed once and the steps read them").toEqual(["a", "game1", "b", "c", "d", "game2", "ready"]);
+  expect(r.seen, "every page of every sheet, each practice game once, in order").toEqual(["tutorial_intro:0", ...pages("tutorial_a"), "game1", ...pages("tutorial_b"), ...pages("tutorial_c"),
+    ...pages("tutorial_d"), "game2", "tutorial_ready:0"]);
+  expect(r.mode, "the Park map at the end").toBe("map");
+});
+
+// ---------- SPEC-088 AC 1: page D draws the tutorial_d sheet, one quarter per page, with its captions ----------
+test("page D draws the tutorial_d sheet", async ({ desk: page }) => {
+  await page.waitForFunction(() => window.__bb.artInfo.done);
+  const panels = await page.evaluate(() => window.__bb.CFG.MENU_LOOK.scene.panels);
+  const soft = softly();
+  for (let pg = 0; pg < 4; pg++) {
+    await page.evaluate(p => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "d"); for (let i = 0; i < p; i++) b.sceneNext(); b.resetArtUse(); }, pg);
+    await frames(page);
+    const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, use: window.__bb.artUse, want: window.__bb.I18N.en.tut.d, names: window.__bb.artTableNames(), all: window.__bb.ART_NAMES }));
+    soft([d.info.art, d.info.crop], `D${pg + 1}: the picture, its quarter`).toEqual(["image", panels[pg]]);
+    soft(!!d.use.tutorial_d, `D${pg + 1}: tutorial_d drawn`).toBe(true);
+    soft(d.info.caption, `D${pg + 1}: its caption`).toBe(d.want[pg]);
+    soft([d.names.includes("tutorial_d"), d.all.includes("tutorial_d")], "the sheet is a known picture").toEqual([true, true]);
+  }
+  await page.evaluate(() => window.__bb.tutorialSkip());
   soft.done();
 });
 
@@ -691,7 +736,7 @@ test("AC 17: the whole tutorial changes nothing but seen.tutorial; a real Park 1
     for (let i = 0; i < 4; i++) b.sceneNext();
     for (let i = 0; i < 20 * 60; i++) b.update(1 / 60);
     win();
-    for (let i = 0; i < 8; i++) b.sceneNext();
+    for (let i = 0; i < 12; i++) b.sceneNext();   // B, C, D
     b.autopilot(true, "careful");
     for (let i = 0; i < 40 * 60 && b.mode === "play"; i++) b.update(1 / 60);
     b.autopilot(false);
@@ -727,11 +772,11 @@ test("AC 17: the whole tutorial changes nothing but seen.tutorial; a real Park 1
 });
 
 // ---------- AC 5, 6: the pictures — one panel of tutorial_a/b/c per page (the intro's quarters), the ready page shows story_win ----------
-test("tutorial pages show their panel of tutorial_a/b/c; the ready page a picture", async ({ desk: page }) => {
+test("tutorial pages show their panel of tutorial_a/b/c/d; the ready page a picture", async ({ desk: page }) => {
   await page.waitForFunction(() => window.__bb.artInfo.done);
   const soft = softly();
   const panels = await page.evaluate(() => window.__bb.CFG.MENU_LOOK.scene.panels);
-  for (const sh of ["a", "b", "c"]) for (let pg = 0; pg < 4; pg++) {
+  for (const sh of SHEETS) for (let pg = 0; pg < 4; pg++) {
     await page.evaluate(([s, p]) => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", s); for (let i = 0; i < p; i++) b.sceneNext(); b.resetArtUse(); }, [sh, pg]);
     await frames(page);
     const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, use: window.__bb.artUse }));
@@ -742,7 +787,7 @@ test("tutorial pages show their panel of tutorial_a/b/c; the ready page a pictur
   await frames(page);
   const r = await page.evaluate(() => ({ info: window.__bb.sceneInfo, use: window.__bb.artUse, names: window.__bb.artTableNames(), all: window.__bb.ART_NAMES }));
   soft([r.info.art, !!r.use.story_win], "ready: story_win").toEqual(["image", true]);
-  for (const n of ["tutorial_a", "tutorial_b", "tutorial_c", "story_win"]) { soft(r.names.includes(n), `artTableNames has ${n}`).toBe(true); soft(r.all.includes(n), `ART_NAMES has ${n}`).toBe(true); }
+  for (const n of [...SHEETS.map(sh => "tutorial_" + sh), "story_win"]) { soft(r.names.includes(n), `artTableNames has ${n}`).toBe(true); soft(r.all.includes(n), `ART_NAMES has ${n}`).toBe(true); }
   await page.evaluate(() => window.__bb.tutorialSkip());
   soft.done();
 });
@@ -876,7 +921,7 @@ test("Practice on the How-to-play page runs only the two practice games and ends
 });
 
 // ---------- SPEC-032 AC 8: Pictures — the tutorial picture pages A1…C4 as a viewer (Next / Back / dots), back to How to play ----------
-test("Pictures shows the 12 tutorial pages with Next and Back, then returns to How to play", async ({ desk: page }) => {
+test("Pictures shows sixteen pages with Next and Back, then returns to How to play", async ({ desk: page }) => {
   await page.evaluate(() => { const b = window.__bb; b.progress.seen.tutorial = true; b.openStory("began", "home"); });
   await frames(page);
   await page.evaluate(() => window.__bb.tapButton("story:rules"));
@@ -886,21 +931,21 @@ test("Pictures shows the 12 tutorial pages with Next and Back, then returns to H
   await page.evaluate(() => window.__bb.tapButton("story:pictures"));
   await frames(page);
   const s = await state(page);
-  expect([s.mode, s.scene, s.tutorial]).toEqual(["scene", { id: "tutorial_pics", page: 0, pages: 12 }, null]);
-  // the pages are the sheets' panels in order: A1…A4, B1…B4, C1…C4 (the captions of the first launch)
-  const want = await page.evaluate(() => ["a", "b", "c"].flatMap(sh => window.__bb.tutorialPages(sh).map(p => p.text)));
+  expect([s.mode, s.scene, s.tutorial]).toEqual(["scene", { id: "tutorial_pics", page: 0, pages: 16 }, null]);
+  // the pages are the sheets' panels in order: A1…A4 … D1…D4 (the captions of the first launch)
+  const want = await page.evaluate(sheets => sheets.flatMap(sh => window.__bb.tutorialPages(sh).map(p => p.text)), SHEETS);
   const seen = [], drawn = [];
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     await frames(page);
     const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, ids: window.__bb.buttonRects.map(q => q.id) }));
     seen.push(d.info.caption); drawn.push(d.ids.includes("scene:back") && d.ids.includes("scene:next") && !d.ids.includes("scene:skip"));
-    if (i < 11) await page.evaluate(() => window.__bb.tapButton("scene:next"));
+    if (i < 15) await page.evaluate(() => window.__bb.tapButton("scene:next"));
   }
   expect(seen).toEqual(want);
   expect(drawn.every(Boolean), "Back and Next on every page, no Skip").toBe(true);
   // Back: the page before; on the first page it returns to How to play
   await page.evaluate(() => window.__bb.tapButton("scene:back"));
-  expect((await state(page)).scene.page).toBe(10);
+  expect((await state(page)).scene.page).toBe(14);
   await frames(page);
   await page.evaluate(() => window.__bb.tapButton("scene:next"));
   await frames(page);
@@ -1047,7 +1092,7 @@ test("team chips fit their labels with wide fonts (phone 667×375, a level and t
 // AC 5: every tutorial caption fits on the phone with wide fonts (×1.3), inside its column and clear of the buttons
 test("tutorial captions fit the phone 667×375 in every language (×1.3)", async ({ phone: page }) => {
   const soft = softly(), scale0 = await page.evaluate(() => window.__bb.CFG.TEXT_TEST_SCALE);
-  for (const l of ["en", "es", "pt", "ru"]) for (const [st, n] of [["a", 4], ["b", 4], ["c", 4], ["ready", 1]]) for (let pg = 0; pg < n; pg++) {
+  for (const l of ["en", "es", "pt", "ru"]) for (const [st, n] of [...SHEETS.map(sh => [sh, 4]), ["ready", 1]]) for (let pg = 0; pg < n; pg++) {
     await page.evaluate(([lang, s, p]) => {
       const b = window.__bb; b.setLang(lang); b.CFG.TEXT_TEST_SCALE = 1.3; b.resetMenus(); b.mode = "home"; b.openTutorial("map", s);
       for (let i = 0; i < p; i++) b.sceneNext();
@@ -1102,7 +1147,7 @@ test("the tutorial resume card fits the phones 667×375 and 640×360 in every la
 
 // AC 18: phone 667×375 pictures of one page per sheet and both practice games (attached to the report)
 test("tutorial screenshots for the report (phone 667×375)", async ({ phone: page }, testInfo) => {
-  for (const [name, step, pg] of [["a1", "a", 0], ["b1", "b", 0], ["c1", "c", 0], ["game1", "game1", 0], ["game2", "game2", 0]]) {
+  for (const [name, step, pg] of [["a1", "a", 0], ["b1", "b", 0], ["c1", "c", 0], ["d1", "d", 0], ["game1", "game1", 0], ["game2", "game2", 0]]) {
     await page.evaluate(([s, p]) => {
       const b = window.__bb; b.resetMenus(); b.mode = "home"; b.seedRandom(8); b.openTutorial("map", s);
       for (let i = 0; i < p; i++) b.sceneNext();

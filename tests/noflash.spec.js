@@ -63,13 +63,15 @@ test.describe("phone 667×375, empty cache, 4× CPU, slow network", () => {
     for (let i = 0; i < 4; i++) await press(page, "Enter");             // A1…A4 → practice game 1
     await winPractice(page);                                             // → page B
     for (let i = 0; i < 4; i++) await press(page, "Enter");             // B1…B4 → page C (the power-ups page → the kisses page)
-    for (let i = 0; i < 4; i++) await press(page, "Enter");             // C1…C4 → practice game 2
+    for (let i = 0; i < 4; i++) await press(page, "Enter");             // C1…C4 → page D
+    for (let i = 0; i < 4; i++) await press(page, "Enter");             // D1…D4 → practice game 2
     await winPractice(page);                                             // → the last page
     await press(page, "Enter");                                          // → the map
     const log = await page.evaluate(() => { const b = window.__bb; b.recordFrames(false); return b.frameLog; });
     expect(missingFrames(log), "frames drawn without a listed picture while it could be had within the wait").toEqual([]);
     const want = ["scene:intro:0", "scene:intro:1", "scene:intro:2", "scene:intro:3", "scene:tutorial_intro:0",
       ...[0, 1, 2, 3].map(i => `scene:tutorial_a:${i}`), "play", ...[0, 1, 2, 3].map(i => `scene:tutorial_b:${i}`), ...[0, 1, 2, 3].map(i => `scene:tutorial_c:${i}`),
+      ...[0, 1, 2, 3].map(i => `scene:tutorial_d:${i}`),
       "play", "scene:tutorial_ready:0", "map"];
     const got = changes(log), at = got.indexOf("scene:intro:0");
     expect(got.slice(at), "the screens, each shown once, in order — no third screen between two").toEqual(want);
