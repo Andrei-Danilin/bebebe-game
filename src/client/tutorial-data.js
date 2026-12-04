@@ -30,8 +30,9 @@ export const firstTutorial = p => !p.seen.intro && !p.seen.tutorial && !WORLDS.s
 // SPEC-048: ONE definition of the tutorial's pictures: a step's sheet (a, b, c, d → tutorial_<step>), the card before it and the last page; the order they come in
 // (the practice games play between) is what screen-art.js prefetches by
 export const HOWTO_ART = "howto_card", READY_ART = "story_win";
-// SPEC-088: the sheet letters, written once (the steps above still name them; a new sheet is a letter here, its row in assets.json and its pages in CFG and I18N)
-const SHEETS = ["a", "b", "c", "d"];
+// SPEC-088: the sheet letters, written once. A new sheet is a letter here and: its step in TUTORIAL_STEPS above, "tutorial_<letter>" in TUTORIAL_SCENES and the
+// letter in TUTORIAL_STOPS (src/story.js), its picture in scripts/assets.json (npm run assets), `I18N.*.tut.<letter>` in four languages and `CFG.TUTORIAL_LOOK.pages.<letter>`
+const SHEETS = Object.freeze(["a", "b", "c", "d"]);
 export const sheetArt = sh => "tutorial_" + sh;
 export const stepArt = step => (step === "intro" ? HOWTO_ART : step === "ready" ? READY_ART : SHEETS.includes(step) ? sheetArt(step) : null);
 const SHEET_ORDER = [HOWTO_ART, ...SHEETS.map(sheetArt), READY_ART];

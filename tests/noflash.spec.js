@@ -391,7 +391,7 @@ test.describe("the list of a screen covers what it draws", () => {
       for (const c of b.STORY) out.push(["story", c.id]);
       out.push(["rules", ""]);
       for (const id of b.SCENE_IDS) out.push(["scene", id]);
-      for (const s of ["intro", "a", "b", "c", "ready"]) out.push(["tutorial", s]);
+      for (const s of ["intro", ...b.TUTORIAL_STEPS.filter(st => !st.startsWith("game") && st !== "ready"), "ready"]) out.push(["tutorial", s]);   // the sheets come from the steps: a new sheet is covered without an edit
       for (const w of b.WORLDS) out.push(["map", w], ["card", w + ":1"], ["card", w + ":2"], ["tip", w]);
       return out;
     });

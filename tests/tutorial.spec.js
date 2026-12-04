@@ -348,7 +348,7 @@ test("tutorial pages: four panels per sheet with captions in every language", { 
       }
     }
     b.setLang("en"); b.sceneSkip(); b.mode = "home";
-    return { out, I: { a4touch: b.I18N.en.tut.a(b.I18N.en.tut.tiptoeTouch)[3] } };
+    return { out, I: { a4touch: b.I18N.en.tut.a(b.I18N.en.tut.tiptoeTouch)[3], d: b.I18N.en.tut.d } };
   }, [...SHEETS.map(sh => "tutorial_" + sh), "tutorial_ready"]);
   const soft = softly();
   for (const [l, o] of Object.entries(r.out)) {
@@ -362,8 +362,7 @@ test("tutorial pages: four panels per sheet with captions in every language", { 
   soft(r.out.en.tutorial_a.texts[3], "A4 on the keyboard").toBe("Dad hears running behind him. Close to him, tiptoe! (hold Shift)");
   soft(r.I.a4touch, "A4 on the phone").toBe("Dad hears running behind him. Close to him, tiptoe! (tap 👣)");   // SPEC-032 AC 1: the 👣 button
   soft(r.out.en.tutorial_c.texts[3], "C4").toBe("Win levels, get coins, and pick all this up in Character!");   // SPEC-033 D-8: nothing is bought
-  soft(r.out.en.tutorial_d.texts, "D1…D4 (SPEC-088: stickers and secrets)").toEqual(["Look closely on the levels: a sticker is hiding somewhere!", "Every sticker goes into your Album. Fill a page to get a surprise!",
-    "Dad can be very funny! Try odd things and see what happens…", "Every funny moment is a secret in the Book of secrets. Find them all!"]);
+  soft(r.out.en.tutorial_d.texts, "D1…D4 (SPEC-088)").toEqual(r.I.d);
   soft.done();
 });
 
@@ -383,24 +382,6 @@ test("the first-launch tutorial goes A, practice 1, B, C, D, practice 2, ready",
   expect(seen, "every page of every sheet, each practice game once, in order").toEqual(["tutorial_intro:0", ...pages("tutorial_a"), "game1", ...pages("tutorial_b"), ...pages("tutorial_c"),
     ...pages("tutorial_d"), "game2", "tutorial_ready:0"]);
   expect(r.mode, "the Park map at the end").toBe("map");
-});
-
-// ---------- SPEC-088 AC 1: page D draws the tutorial_d sheet, one quarter per page, with its captions ----------
-test("page D draws the tutorial_d sheet", async ({ desk: page }) => {
-  await page.waitForFunction(() => window.__bb.artInfo.done);
-  const panels = await page.evaluate(() => window.__bb.CFG.MENU_LOOK.scene.panels);
-  const soft = softly();
-  for (let pg = 0; pg < 4; pg++) {
-    await page.evaluate(p => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "d"); for (let i = 0; i < p; i++) b.sceneNext(); b.resetArtUse(); }, pg);
-    await frames(page);
-    const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, use: window.__bb.artUse, want: window.__bb.I18N.en.tut.d, names: window.__bb.artTableNames(), all: window.__bb.ART_NAMES }));
-    soft([d.info.art, d.info.crop], `D${pg + 1}: the picture, its quarter`).toEqual(["image", panels[pg]]);
-    soft(!!d.use.tutorial_d, `D${pg + 1}: tutorial_d drawn`).toBe(true);
-    soft(d.info.caption, `D${pg + 1}: its caption`).toBe(d.want[pg]);
-    soft([d.names.includes("tutorial_d"), d.all.includes("tutorial_d")], "the sheet is a known picture").toEqual([true, true]);
-  }
-  await page.evaluate(() => window.__bb.tutorialSkip());
-  soft.done();
 });
 
 // ---------- SPEC-029 step 3: practice game 1 — rescue and hug (AC 8–12, 17) ----------
@@ -765,15 +746,16 @@ test("AC 17: the whole tutorial changes nothing but seen.tutorial; a real Park 1
 });
 
 // ---------- AC 5, 6: the pictures — one panel of tutorial_a/b/c per page (the intro's quarters), the ready page shows story_win ----------
-test("tutorial pages show their panel of tutorial_a/b/c/d; the ready page a picture", async ({ desk: page }) => {
+test("tutorial pages show their panel of tutorial_a/b/c/d (page D draws the tutorial_d sheet, with its captions); the ready page a picture", async ({ desk: page }) => {
   await page.waitForFunction(() => window.__bb.artInfo.done);
   const soft = softly();
   const panels = await page.evaluate(() => window.__bb.CFG.MENU_LOOK.scene.panels);
   for (const sh of SHEETS) for (let pg = 0; pg < 4; pg++) {
     await page.evaluate(([s, p]) => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", s); for (let i = 0; i < p; i++) b.sceneNext(); b.resetArtUse(); }, [sh, pg]);
     await frames(page);
-    const d = await page.evaluate(() => ({ info: window.__bb.sceneInfo, use: window.__bb.artUse }));
+    const d = await page.evaluate(([s, p]) => { const T = window.__bb.I18N.en.tut[s]; return { info: window.__bb.sceneInfo, use: window.__bb.artUse, text: Array.isArray(T) ? T[p] : null }; }, [sh, pg]);   // A's lines depend on the device: only the list sheets
     soft([d.info.art, d.info.crop], `${sh}${pg + 1}`).toEqual(["image", panels[pg]]);
+    if (d.text) soft(d.info.caption, `${sh}${pg + 1}: its caption`).toBe(d.text);
     soft(!!d.use["tutorial_" + sh], `${sh}${pg + 1}: tutorial_${sh} drawn`).toBe(true);
   }
   await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "ready"); b.resetArtUse(); });

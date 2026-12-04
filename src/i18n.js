@@ -517,7 +517,7 @@ export const I18N = {
       c: ["Beijinhos 💋: mande um de longe. O Papai perde meio coração e fica vermelho!", "Kit de resgate 🩹: caiu? Levante na hora!",
         "Luvas quentinhas: cada abraço tira 2 corações. Luvas gigantes: 3!", "Vença fases, ganhe moedas e pegue tudo isso em Personagem!"],
       d: ["Olhe bem nas fases: tem uma figurinha escondida em algum lugar!", "Cada figurinha vai para o seu Álbum. Complete uma página e ganhe uma surpresa!",
-        "O papai pode ser muito engraçado! Tente coisas diferentes e veja o que acontece…", "Cada momento engraçado é um segredo do Livro de segredos. Encontre todos!"],
+        "O Papai pode ser muito engraçado! Tente coisas diferentes e veja o que acontece…", "Cada momento engraçado é um segredo do Livro de segredos. Encontre todos!"],
       ready: "Você está pronto! Vamos deixar os papais bonzinhos de novo!", practice: "Praticar",
       introLine: "Vamos aprender a deixar os papais bonzinhos de novo!", introGo: "Vamos lá!",
       g1rescue: "Seu amigo caiu! Corra até ele e fique pertinho para ajudar a levantar.", g1sneak: k => `Agora chegue por trás do Papai — perto dele, na ponta dos pés! (${k})`,
