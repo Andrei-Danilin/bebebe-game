@@ -29,14 +29,15 @@ export function dialogGeom() {
   const A = LOOK.MENU_LOOK.map, k = px(1), B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : A.cardB;
   return { k, B, g: btnGap(), BH: PHONE ? B + 6 * k : A.cardBtn, pad: cardInset(), cw: Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), minMain: PHONE ? minPx("main") : 13, minHint: PHONE ? minPx("hint") : 12 };
 }
-// dialogCard: the dim, the card of height ch in the middle, the ✕ (ids[0], does `onClose`) and the title (ids[1]) in its top row → { x, y, body: where the body starts }
+// dialogCard: the dim, the card of height ch in the middle, the ✕ (ids[0], does `onClose`) and the title (ids[1]) in its top row → { x, y, body: where the body starts }; `d.center` (SPEC-089): the title in the middle of the card, with the ✕'s room on both sides
 export function dialogCard(d, ch, title, ids, onClose) {
-  const M = LOOK.MENU_LOOK, { k, B, g, pad, cw, minMain } = d, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2);
+  const M = LOOK.MENU_LOOK, { k, B, g, pad, cw, minMain, center } = d, x = UW / 2 - cw / 2, y = Math.max(4 * k, UH / 2 - ch / 2), side = 2 * pad + B;
   ctx.fillStyle = M.dim; ctx.fillRect(0, 0, UW, UH);
   drawCard(x, y, cw, ch, M.map.cardR * k);
   ui.cardRect = { x, y, w: cw, h: ch };
   fitButton(x + cw - pad - B, y + pad, B, B, "✕", M.back, onClose, "small").id = ids[0];
-  lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, cw - 3 * pad - B), x + pad, y + pad + B / 2, M.title, { align: "left" });
+  const room = cw - side - (center ? side : pad), tx = center ? x + cw / 2 : x + pad;   // (centred: the ✕'s room at both ends)
+  lineAt(ids[1], fitLine(title, PHONE ? cpx(22) : 26, minMain, room), tx, y + pad + B / 2, M.title, { align: center ? "center" : "left" });
   return { x, y, body: y + pad + B + g };
 }
 // ---------- Миры (SPEC-006): звёзды мира, маленькая картинка из цветов THEMES (плашки бонусных миров на главном экране) ----------

@@ -61,7 +61,7 @@ import { secretsInfo } from "./secrets.js";
 import { secretDrawn } from "./ui/secrets-draw.js";
 import { worldItemMeshes } from "./three/worlditems3d.js";
 import { groundCanvas, OUTLINE } from "./three/materials.js";
-import { outfitModel, renderExtrasSheet, skinPanels } from "./three/previews.js";
+import { outfitModel, portraitHeadroom, renderExtrasSheet, skinPanels } from "./three/previews.js";
 import { camera, LITTLE_SCALE } from "./three/setup.js";
 import { THEMES } from "./three/themes.js";
 import { askTutorialResume } from "./resume.js";
@@ -116,7 +116,7 @@ function secretFire(id, slot) {
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
-  "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
+  "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
 // sim(on): включить/выключить режим симуляции; без аргумента — только узнать. Выключили — 3D строится заново (SPEC-039: из screen.js —
@@ -288,7 +288,7 @@ export function installDebug() {
     isStandalone, get settingsInfo() { return ui.settingsInfo && JSON.parse(JSON.stringify(ui.settingsInfo)); }, openSettings, get homeInfo() { return ui.homeInfo && JSON.parse(JSON.stringify(ui.homeInfo)); }, get progressInfo() { return ui.progressInfo && JSON.parse(JSON.stringify(ui.progressInfo)); }, clothesCount, get buttonNames() { return ui.buttons.map(b => b.act.name); },
     get buttonRects() { return ui.buttons.map(b => ({ id: buttonKey(b), x: b.x, y: b.y, w: b.w, h: b.h, text: b.text, textW: b.textW, size: b.size, on: b.on, vis: b.vis, role: b.role, paper: b.paper })); },
     nameTagH,   // SPEC-021: высота точки имени над ногами (px мира)
-    updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
+    updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, portraitHeadroom, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
     // SPEC-031: textFloors — самый мелкий текст телефона по видам textSizes (CSS px)
     get textSizes() { return { ...ui.textSizes }; }, get textFloors() { return { ...LOOK.PHONE_TEXT, story: LOOK.STORY_TEXT_MIN, bubble: LOOK.BUBBLE_MIN.phone }; },
     // SPEC-032 AC 12: облачка без букв (кадр сравнивается с обычным); кегль текста истории на телефоне

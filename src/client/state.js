@@ -25,7 +25,7 @@ export const ui = {
   // SPEC-012 AC 5: the client's timers of the core's hints (who, how long still) and the wide-push rings { x, y, t, r }
   kitHintT: 0, kitHintPi: 0, heardHintT: 0, heardHintPi: 0, waves: [],
   dots: /** @type {string[]} */ ([]), albumInfo: /** @type {any} */ (null),   // SPEC-076: the buttons whose red dot was drawn this frame, and the album page of this frame (the probes)
-  album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: the album tab (ui/character/album.js): the page (an index of albumPages(): a world, then the Book of secrets), the slot shown big, the ring of the slots
+  album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: the Album (ui/character/album.js): the page (an index of albumPages(): a world, then the Book of secrets), the slot shown big, the ring of the slots
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: the sticker just picked up and the seconds since (the "Found it!" plate and its flight to the corner: finds.js)
   secretNote: /** @type {null | { id: string, t: number, place?: any }} */ (null),   // SPEC-077: the "New secret!" note (a secret new on this device) and the seconds since (secrets.js; drawn by ui/secrets-draw.js)
   secrets: { jokes: /** @type {{ id: string, slot: string, t: number, drip: number }[]} */ ([]), cone: /** @type {Record<string, boolean>} */ ({}), cap: false },   // SPEC-077: the jokes of this game that last — running ones, the cone in a kid's hand, Dad's cap (secrets.js; flow.js starts it from nothing with every new game)

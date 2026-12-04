@@ -28,7 +28,7 @@ import { artHolding } from "./screen-art.js";
 const keys = new Set();
 
 const RING_KEYS = { online: onlineKey, settings: settingsKey, grownups: grownupsKey, album: albumKey }, RING_PADS = { online: onlinePad, settings: settingsPad, grownups: grownupsPad, album: albumPad };   // the screens with a ring (ui/ring.js)
-// SPEC-076: the Album tab is a screen of its own for the keys and the pad (←/→ turn its pages), and for a swipe
+// SPEC-076: the Album is a screen of its own for the keys and the pad (←/→ turn its pages), and for a swipe
 const inputMode = () => (mode === "shop" && ui.shopTab === "album" ? "album" : mode);
 const SWIPE = { map: cycleWorld, story: storyStep, shop: albumTurn };
 const swipes = () => mode === "map" || mode === "story" && ui.storyPage === "chapters" || inputMode() === "album";

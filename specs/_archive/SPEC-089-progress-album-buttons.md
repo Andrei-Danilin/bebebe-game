@@ -1,6 +1,6 @@
 # SPEC-089 — Album and Secrets buttons on Progress, a centred sticker title, room for the portrait
 
-Status: ready
+Status: done (merged by "Merge SPEC-089", see git log)
 Complexity: S
 Branch: SPEC-089-progress-album-buttons
 Decided by:
@@ -23,7 +23,7 @@ On Progress, the 3D portrait's frame touches the tab row above it. The character
 
 ## Goal
 - The tab row is Progress, Items, Wardrobe, Upgrades.
-- Progress has two buttons: **Album**, which opens the Album at its first page, and **Secrets**, which opens it at the Book of secrets.
+- Progress has two buttons: **Album**, which opens the Album where it opened before (the page of the world played last, or the Book when the newest find is a secret), and **Secrets**, which opens it at the Book of secrets.
 - The big card's title is centred.
 - The portrait has a clear gap above its frame, and the character's head has room inside it.
 
@@ -37,7 +37,7 @@ On Progress, the 3D portrait's frame touches the tab row above it. The character
    - The Character screen's tab row (`shopTabs`, `phoneShopBar` in `ui/character/tabs.js`) shows Progress, Items, Wardrobe, Upgrades, plus the coins.
    - The Album stays a view of the screen (`ui.shopTab === "album"`). Every path that opens it today still works: `openShop(back, "album")`, `setShopTab("album")`, the new-sticker and new-reward paths, `__bb`.
    - While the Album is open, **Progress** is drawn as the selected tab, and pressing Progress goes back to the Progress page.
-   - The keyboard and gamepad tab switch (`switchShopTab`) goes through the four tabs. From the Album it moves on as if from Progress.
+   - The keyboard and gamepad ← → (`switchShopTab`) still step through the views in order: Progress, the Album and its pages, the Book of secrets, then Items (the Album is no tab of the row, but it is still a stop of the keys).
    - Keep one list of the tabs in the row (for example `ROW_TABS` beside `SHOP_TABS` in `flow.js`, or `SHOP_TABS` without `"album"` plus a separate set of views). Do not filter `"album"` out in several places.
    - The red new dot that was on `tab:album` (`albumDot()` in `ui/screens.js`) moves to the **Progress** tab, together with any dot Progress already has, and onto the Album or Secrets button that leads to what is new (see AC 3).
    - Tests:
@@ -46,7 +46,7 @@ On Progress, the 3D portrait's frame touches the tab row above it. The character
      - The dot tests move to the new place.
 3. **Two buttons on Progress.**
    - In place of the purple "Album: n / 36" button (`progress:album:open`), Progress has two buttons in the same column.
-   - **Album** (`progress:album:open`, the album icon, the text with the sticker count as today) opens the Album at its first page (or the page the new dot points at).
+   - **Album** (`progress:album:open`, the album icon, the text with the sticker count as today) opens the Album where it opened before: the page of the world played last, or the Book of secrets when the newest find is a secret (`albumStartPage()`), not always the first page.
    - **Secrets** (`progress:secrets:open`, the Book or secret icon used on the Book page or its page dot, with its count "n / 12") opens the Album at the Book of secrets page.
    - Side by side if both fit the column at the role size in all four languages, otherwise one under the other (the layout audit decides; never shrink the text).
    - Texts (new `I18N` keys where the existing words cannot be reused; reuse `albumTab` and `secretsTitle` if they fit):
@@ -57,7 +57,7 @@ On Progress, the 3D portrait's frame touches the tab row above it. The character
    - A new sticker puts the red dot on Album, and a new secret puts it on Secrets (`albumDot()` / `newestEntry().secret` in `finds.js` already tell which one).
    - Tests:
      - "Secrets on Progress opens the Book of secrets page".
-     - "Album on Progress opens the first page".
+     - "Album on Progress opens the Album at its start page".
      - The dot test.
      - `tests/i18n.spec.js` for any new key.
 4. **Room for the portrait.**

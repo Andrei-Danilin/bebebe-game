@@ -1,7 +1,7 @@
-// SPEC-076 AC 10–15, SPEC-077 AC 16: the Character screen's Album tab — one page per world, then the Book of secrets (the last page) (the notebook page, the world's picture and name, "n / 6", six slots in a 3 × 2 grid): a found sticker sits in its slot, slightly tilted, with tape at its
+// SPEC-076 AC 10–15, SPEC-077 AC 16: the Character screen's Album (SPEC-089: a view of Progress, opened by its Album and Secrets buttons, no tab of the row) — one page per world, then the Book of secrets (the last page) (the notebook page, the world's picture and name, "n / 6", six slots in a 3 × 2 grid): a found sticker sits in its slot, slightly tilted, with tape at its
 // corners; a missing one is its silhouette with "Level 6" under it (a world the Full game opens: the 🎁 picture instead); a tap shows a sticker big, with its name or where it hides. A full page gets the gold stamp "Complete!" and
 // "Reward: soon" (SPEC-078). ◀ ▶, ← →, a swipe, LB / RB and the D-pad turn the pages (the first and last page hand ← → on to the next tab), ↑ ↓ move the ring over the six slots, Enter / A show one big, Escape / B close it, then
-// go back (flow.js closeShop). The dot: a red dot on the Character button and on the tab while a find is newer than seen.albumAt. Client module.
+// go back (flow.js closeShop). The dot: a red dot on the Character button, the Progress tab and the Album or Secrets button of Progress while a find or secret is newer than seen.albumAt. Client module.
 import { CFG, worldFindList } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { pageFull } from "../../../core/progress-rules.js";
@@ -12,14 +12,14 @@ import { drawExtraPicture } from "../extra-picture.js";
 import { L } from "../../../i18n.js";
 import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
-import { albumPages, findName, worldFinds } from "../../finds.js";
+import { albumPages, findName, SECRETS_ART, worldFinds } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
-import { albumTurn, closeShop, goBack, lockedText, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
+import { albumTurn, closeShop, goBack, lockedText, openSecretsBook, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
 import { ui } from "../../state.js";
 import { artOr, drawArtCover, drawArtFit } from "../artdraw.js";
-import { btnWide, fitButton, iconOnlyButton, iconTab } from "../btnlayout.js";
+import { btnWide, fitButton, iconOnlyButton, iconTabRow } from "../btnlayout.js";
 import { fillStroke, regButton, rr } from "../draw.js";
 import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
@@ -178,11 +178,14 @@ function bookRewards(r) {
   });
   return { rewards: slots.map(s => ({ n: s.n, items: s.reward.items.map(q => q.id), earned: s.reward.earned })), giftSlots: slots.filter(s => s.reward.gift).map(s => s.n) };
 }
+// the secrets found and all of them: the Book's title and body, the Secrets button of Progress
+const bookCount = () => [secretsFound(), CFG.SECRETS.list.length];
 // the Book's body: the grid, then the strip of the rewards → what the probe reads
 function bookBody(inner, g) {
   const list = CFG.SECRETS.list, cols = A().bookCols, rows = A().bookRows, gh = inner.h - own("strip") - g, cw = (inner.w - (cols - 1) * g) / cols, ch = (gh - (rows - 1) * g) / rows;
   list.forEach((s, i) => drawSecret(s, i, { x: inner.x + (i % cols) * (cw + g), y: inner.y + Math.floor(i / cols) * (ch + g), w: cw, h: ch }));
-  return { count: secretsFound(), total: list.length, full: secretsFound() === list.length, ...bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
+  const [count, total] = bookCount();
+  return { count, total, full: count === total, ...bookRewards(inner), slots: list.map(s => ({ id: s.id, found: !!progress.secrets[s.id], gift: secretGift(s) })) };
 }
 
 // ---------- a world's page ----------
@@ -197,7 +200,7 @@ function worldBody(inner, g, w) {
 // ---------- the screen ----------
 // the title of a page: its picture and "name  n / total"
 function headOf(p) {
-  if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${secretsFound()} / ${CFG.SECRETS.list.length}` };
+  if (p.kind === "secrets") return { art: p.dot, text: `${L().secretsTitle}  ${bookCount().join(" / ")}` };
   return { art: worldArt(p.world), text: `${L().worlds[p.world]}  ${worldFinds(p.world)} / ${worldFindList(p.world).length}` };
 }
 export function albumPage() {
@@ -221,7 +224,7 @@ export function albumPage() {
 // a card shown big, over the page (screens.js draws it with the card's dim): the title, the picture drawn by draw(cx, cy, size) and the text under it
 function bigCard(title, text, found, draw) {
   const d = dialogGeom(), cw = Math.min(d.cw, own("bigW") * d.k), ch = Math.min(UH - 8 * d.k, cw * A().bigH);
-  const card = dialogCard({ ...d, cw }, ch, title, ["album:close", "album:bigTitle"], () => { st().big = null; }), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
+  const card = dialogCard({ ...d, cw, center: true }, ch, title, ["album:close", "album:bigTitle"], () => { st().big = null; }), rows = noteRows(text, own("label") * 1.2, minMain(), cw - 2 * d.pad, 3);
   const room = card.y + ch - d.pad - card.body - rows.rows.length * rows.sz * 1.2, size = Math.min(room, cw * A().big), cx = card.x + cw / 2;
   draw(cx, card.body + size / 2, size);
   rowsAt("album:bigText", rows, cx, card.body + size + d.g, M().ink, 800, text);
@@ -242,7 +245,7 @@ export function drawAlbumBig() {
   if (p.kind === "secrets") drawSecretBig(); else drawFindBig(p.world);
 }
 
-// the red dot on a button (its id) while `on` — a find is new (the Album tab), an accessory is (the Wardrobe tab), either (the Character button of the home screen)
+// the red dot on a button (its id) while `on` — a find or secret is new (the Progress tab and its Album or Secrets button), an accessory is (the Wardrobe tab), either (the Character button of the home screen)
 export function drawNewDot(id, on) {
   const b = ui.buttons.find(q => q.id === id);
   if (!b || !on) return;
@@ -252,12 +255,15 @@ export function drawNewDot(id, on) {
   ui.dots.push(id);
 }
 
-// the "Album: n / 36" button of the Progress page (it opens the tab), under the clothes line of the right column
-export function albumLine() {
+// the buttons of the Progress page, under the clothes line of the right column (SPEC-089): "Album: n / 36" opens the Album, "Secrets: n / 12" the Book of secrets; side by side when both fit the column, else one under the other
+export function albumButtons() {
   const G = progressGeom(), at = ui.hudRects.find(r => r.id === "progress:clothes");
   if (!at) return;
-  const n = CFG.FINDS.list.filter(f => progress.finds[f.id]).length, text = L().albumCount(n, CFG.FINDS.list.length);
-  iconTab(G.right.x, at.y + at.h + c(A().lineGap), G.right.w, PHONE ? G.B : G.B * A().lineH, { icon: "ui_album", text, full: "📒 " + text, color: M().friends, act: () => setShopTab("album"), id: "progress:album:open" }, "small");
+  const h = PHONE ? G.B : G.B * A().lineH, finds = CFG.FINDS.list.filter(f => progress.finds[f.id]).length;
+  const buttons = [
+    { id: "progress:album:open", art: "ui_album", emoji: "📒", text: L().albumCount(finds, CFG.FINDS.list.length), act: () => setShopTab("album") },
+    { id: "progress:secrets:open", art: SECRETS_ART, emoji: "🤫", text: L().secretsCount(...bookCount()), act: openSecretsBook }];
+  iconTabRow({ x: G.right.x, y: at.y + at.h + c(A().lineGap), w: G.right.w }, buttons.map(b => ({ ...b, full: b.emoji + " " + b.text, color: M().friends, rest: true })), { role: "small", h });
 }
 
 // ---------- keyboard and gamepad ----------

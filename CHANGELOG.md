@@ -22,6 +22,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 - The game now lives at atrapar.bebebegames.com; the old address moves your progress over (SPEC-073).
 - CI checks that the code does not get more complex or more copied (SPEC-065).
+- The Album and the Book of secrets open from two buttons on Progress; the Album tab is gone (SPEC-089).
 - The Android app downloads game updates on Wi-Fi only (Update now still works on any network) (SPEC-082).
 - Buttons have one text size and keep their padding to the painted edge; some long labels are shorter (SPEC-074).
 - CI: the test shards get 26 minutes (a slow package mirror could hold the first install) (SPEC-078).

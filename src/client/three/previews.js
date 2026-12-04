@@ -47,6 +47,19 @@ export const previewsShown = () => (inWardrobe() && ui.wardrobePage === "looks")
 export const skinPanels = () => progressTab() ? [{ key: "p1", ...progressGeom().preview }]
   : PHONE ? phoneSkinCols().map(col => ({ key: col.key, ...col.panel }))
   : SKIN_KEYS.map((key, i) => ({ key, x: skinCx(i) - 95, y: 136, w: 190, h: LOOK.MENU_LOOK.wardrobe.deskPanelH }));
+/** SPEC-089 (the tests): the room above the cap in the Progress portrait, as a share of the picture's height (the model's top, projected by the camera of the last frame); null: no portrait is drawn */
+export function portraitHeadroom() {
+  const m = progressTab() ? previewCache.get(lookKey(picksOf("p1"))) : null;
+  if (!m) return null;
+  let top = -Infinity;
+  const v = new THREE.Vector3();
+  m.root.traverseVisible(o => {   // (every vertex that is drawn, as the camera projects it: a look builds every part and shows some)
+    if (!o.isMesh) return;
+    const at = o.geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) top = Math.max(top, v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld).project(previewCam).y);
+  });
+  return (1 - top) / 2;
+}
 export function renderPreviews(t) {
   const defs = {
     p1: [lookKey(picksOf("p1")), () => buildLittleModel(makeLook(picksOf("p1")), false)],
@@ -66,7 +79,7 @@ export function renderPreviews(t) {
     if (m.cape) m.cape.rotation.x = 0.4 + Math.sin(t * 6) * 0.1;
     pGround.scale.setScalar(isBig ? 1.5 : 0.8);
     if (isBig) { previewCam.position.set(0, 2.0, 6.4); previewCam.lookAt(0, 1.4, 0); }
-    else { previewCam.position.set(0, 1.0, 3.2); previewCam.lookAt(0, 0.66, 0); }
+    else { const cam = LOOK.CAM_PREVIEW_KID[progressTab() ? "progress" : "wardrobe"]; previewCam.position.set(0, cam.y, cam.z); previewCam.lookAt(0, cam.lookY, 0); }
     previewCam.aspect = p.w / p.h; previewCam.updateProjectionMatrix();
     const vx = p.x * s, vy = (UH - p.y - p.h) * s, vw = p.w * s, vh = p.h * s;
     renderer.setViewport(vx, vy, vw, vh); renderer.setScissor(vx, vy, vw, vh);

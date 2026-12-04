@@ -149,6 +149,8 @@ export const LOOK = {
       titleW: 0.38, chipPic: 0.8, chipPad: 6, smallCode: 18, phoneSmallCode: 14 },
     // the host's map (ui/online-map.js): fractions of a chip / cell side s — corner radius r, icon font, "shut" fade, lock / gift mark (size, place), the ring (radius, pad), the cell's number (font, y, side pad), the lock and the stars (y), star spacing and radius; line CSS px; ref: the side the icon's nudge is measured against; SPEC-050: the boss face (place x / y of its centre, size) and the "done" stamp (size; same y, mirrored x) in the corners of a cell
     map: { r: 0.28, icon: 0.5, dim: 0.55, mark: 0.34, markAt: 0.74, ringR: 0.34, ringPad: 3, line: 3, num: 0.4, numY: 0.44, numPad: 8, lock: 0.26, lowY: 0.78, starDx: 0.26, starR: 0.11, titlePad: 8, titleBoost: 3, ink: "#000", ref: 44, markAtX: 0.14, markAtY: 0.14, markSize: 0.28, stampSize: 0.28 } },
+  // SPEC-089: the camera of a kid's preview (three/previews.js) — its height, its distance and the height it looks at; the Progress portrait stands farther, so the cap has room above it
+  CAM_PREVIEW_KID: { wardrobe: { y: 1.0, z: 3.2, lookY: 0.66 }, progress: { y: 1.0, z: 3.5, lookY: 0.78 } },
   // SPEC-063 AC 8b: the hero of a look as a picture in the lobby's slots (three/previews.js renderHeroPicture); SPEC-064: aspect (w / h) of the box the picture and the flat figure are drawn in (heroBox, centred), camera distance / look-at height frame the whole hero inside it: turn (the hero's y rotation, 0 = facing the viewer), arm / cape (the idle pose), camera height / distance / look-at height,
   // MSAA samples of the render target, the tallest a picture may be (px) — the slot's size × the screen's pixel ratio, never above this — and how many pictures one frame may make (all five slots of a room: the flat figure is
   // never seen first, so there is no flat → 3D swap to see; a render that fails keeps the flat figure and is tried again after retryMs ms)
@@ -366,6 +368,7 @@ export const LOOK = {
     nav: "#94a3b8", ok: "#22c55e", alt: "#22c55e", tabOn: "#f59e0b", tabOff: "#cbd5e1", type: "#7c3aed", dim: "rgba(20,30,25,.45)", panel: "#ffffff",
     friends: "#a78bfa", friendsTitle: "#8b5cf6", dice: "#fbbf24", note: "#64748b", lockNote: "#b45309", soft: "#475569", bigInk: "#9b2c3a",
     frame: { w: 880, y: 26, h: 590, r: 30, B: 50, edge: 20, coinsW: 96 },   // SPEC-074: на компьютере вкладки магазина берут всё место в верхней строке рамки: от edge слева до плашки монеток (coinsW) у правого edge
+    tabRow: { y: 41, h: 46 },   // SPEC-089: the Character screen's tab row on a computer (UI px): its top and height — the page under it (Progress, Album) starts a button gap below
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 AC 6 (придумал Claude): значок — от видимого левого края нарисованной кнопки на btnIconGap × её высоты, размер btnIcon × её высоты; надпись — не ближе btnLabelGap × высоты к значку; btnPad — поля надписи (px; телефон — cpx)
@@ -376,9 +379,9 @@ export const LOOK = {
     // SPEC-026: страница «Прогресс» персонажа (раскладка — Claude, проверить с детьми). Компьютер (UI px): верх и низ страницы (под вкладками,
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
     // высоты: имя, строка итога (звёзды, миры), строка мира, заголовок, клетка вещи / улучшения; кегли: текст, заголовок; самый мелкий
-    // текст, доля названия мира в строке (только компьютер); phone — то же на телефоне (CSS px; без верха и низа — под полосой вкладок)
-    progress: { top: 92, bottom: 528, left: 200, gap: 16, mid: 0.64, pv: 190, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.4,
-      phone: { left: 112, gap: 12, mid: 0.54, pv: 104, nameH: 24, sumH: 24, rowH: 30, titleH: 22, cellH: 32, text: 15, title: 15 } },
+    // текст, доля названия мира в строке (только компьютер); SPEC-089: верх страницы — под рядом вкладок (tabRow) и промежуток кнопок, frame — поле карточки с видом вокруг окошка и имени; phone — то же на телефоне (CSS px; без верха и низа — под полосой вкладок)
+    progress: { bottom: 528, left: 192, gap: 12, mid: 0.595, pv: 190, frame: 4, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.36,
+      phone: { left: 108, gap: 8, mid: 0.5, pv: 104, frame: 4, nameH: 24, sumH: 24, rowH: 30, titleH: 17, cellH: 27, text: 15, title: 15 } },
     map: { cols: 5, stop: 62, phoneStop: 46, boss: 1.22, starRow: 0.3, tabH: 52, backW: 140, coinsW: 150, phoneCoins: 88, titleH: 38, phoneTitleH: 30,
       bounce: 4, bounceSpeed: 5, swipe: 50, toastTime: 2.5, toastRows: 2, toastLine: 1.1, toastPadY: 0.3, dotW: 4, dash: 2, dashGap: 9, path: "rgba(255,255,255,.9)", pageR: 18, ringPad: 5, ringW: 4, badgeMin: 11,
       open: "#ffffff", next: "#fde047", closed: "#cbd5e1", ring: "#ff6fa8", badge: "#ef4444", badgeInk: "#ffffff", done: "#15803d", doneBg: "#dcfce7", toastBg: "#334155", toastInk: "#ffffff", openedBg: "#fde047", openedInk: "#831843", openedTime: 3.5,

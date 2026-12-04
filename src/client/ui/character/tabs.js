@@ -4,31 +4,27 @@
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
 import { SHOP_TAB_ART } from "../../art.js";
-import { backToWardrobe, closeShop, openFriends, setShopTab, SHOP_TABS } from "../../flow.js";
+import { backToWardrobe, closeShop, openFriends, ROW_TABS, rowTab, setShopTab } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";
-import { btnWide, fitButton, iconOf, iconOnlyButton, iconTab, layoutRow, roleSize, tabExtra, tabWanted } from "../btnlayout.js";
+import { btnWide, fitButton, iconOf, iconOnlyButton, iconTabRow, layoutRow, roleSize } from "../btnlayout.js";
 import { coinIcon, fillStroke, rr } from "../draw.js";
 import { pText, scaledW } from "../text.js";
 import { cpx, hudFont } from "../layout.js";
 
 // компьютер: вкладки «Прогресс» · «Вещи» · «Гардероб» · «Улучшения» (SPEC-017, SPEC-026) от x, y, высота h, в ширину maxW (btnlayout: не влезают — все надписи мельче вместе)
-const SHOP_TAB_ICONS = { progress: "🏆 ", album: "📒 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
+const SHOP_TAB_ICONS = { progress: "🏆 ", items: "📦 ", wardrobe: "👕 ", upgrades: "⭐ " };
 const shopTabText = (k, icons) => (icons ? SHOP_TAB_ICONS[k] : "") + L()[k + "Tab"];
 export function shopTabs(x, y, h, maxW) {
-  // (SPEC-076: five tabs, so their labels are at the small role; when their words still do not fit the room, the tabs that are not chosen show only their pictures, as on a phone: the chosen one keeps its label)
-  const lay = layoutRow(x, maxW, SHOP_TABS.map(k => { const text = L()[k + "Tab"]; return { text, extra: tabExtra(h), pref: btnWide(0, text, "small", h) + tabWanted(h), min: h, icon: ui.shopTab === k ? undefined : SHOP_TAB_ICONS[k].trim() }; }), { role: "small", h, oneRow: true });
-  SHOP_TABS.forEach((k, i) => {
-    const p = lay.rows[0][i], color = ui.shopTab === k ? LOOK.MENU_LOOK.tabOn : LOOK.MENU_LOOK.tabOff;
-    if (p.iconOnly) iconOnlyButton(p.x, y, p.w, h, SHOP_TAB_ART[k], SHOP_TAB_ICONS[k].trim(), color, () => setShopTab(k), "small", "tab:" + k);
-    else iconTab(p.x, y, p.w, h, { icon: SHOP_TAB_ART[k], text: L()[k + "Tab"], full: shopTabText(k, true), color, act: () => setShopTab(k), id: "tab:" + k }, "small");
-  });
+  // (SPEC-076: the tabs' labels are at the small role; when their words still do not fit the room, the tabs that are not chosen show only their pictures, as on a phone: the chosen one keeps its label)
+  const sel = rowTab(), M = LOOK.MENU_LOOK;
+  iconTabRow({ x, y, w: maxW }, ROW_TABS.map(k => ({ id: "tab:" + k, text: L()[k + "Tab"], full: shopTabText(k, true), art: SHOP_TAB_ART[k], icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim(), color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k) })), { role: "small", h, oneRow: true });
 }
 // SPEC-017, телефон: верхняя полоса магазина — вкладки, монетки, средняя кнопка («Друзья» в гардеробе, «◀ Гардероб» на странице друзей; SPEC-026: сброс прогресса — на странице «Прогресс») и «Готово»: один ряд
 // btnlayout (ширины меряются с LOOK.TEXT_TEST_SCALE: шрифты CI шире). SPEC-026: тесно и самым мелким текстом — у выбранной вкладки надпись, у остальных и у средней кнопки только значок
 export function phoneShopBar(f) {
-  const { X0, X1, Y0, B } = f, M = LOOK.MENU_LOOK, sel = ui.shopTab, c = cpx;
+  const { X0, X1, Y0, B } = f, M = LOOK.MENU_LOOK, sel = rowTab(), c = cpx;
   ctx.font = hudFont(roleSize("normal"));
   const pw = Math.max(c(76), scaledW(String(progress.coins)) + c(42));
   const mid = sel !== "wardrobe" ? null
@@ -36,7 +32,7 @@ export function phoneShopBar(f) {
     : { text: "👥 " + L().friends, color: M.friends, act: openFriends, pic: "ui_friends" };   // SPEC-027: короткая — значок 34_small_icons
   /** @type {any[]} */
   const items = [
-    ...SHOP_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
+    ...ROW_TABS.map(k => ({ id: "tab:" + k, text: shopTabText(k, false), pic: SHOP_TAB_ART[k], color: sel === k ? M.tabOn : M.tabOff, act: () => setShopTab(k), icon: sel === k ? undefined : SHOP_TAB_ICONS[k].trim() })),
     { min: pw, rest: true },
     ...(mid ? [{ ...mid, icon: iconOf(mid.text), pref: btnWide(0, mid.text, "normal", B) * LOOK.PHONE_SHOP.RESET_FIT }] : []),   // (надпись средней кнопки — с запасом RESET_FIT: шрифты CI и iPhone шире наших)
     { text: L().ok, color: M.ok, act: closeShop }

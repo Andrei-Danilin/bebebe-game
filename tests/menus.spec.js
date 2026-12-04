@@ -213,12 +213,12 @@ test("the shop holds the wardrobe", async ({ page }) => {
   await page.evaluate(() => { window.__bb.mode = "shop"; });
   await frames(page);
   const d = await page.evaluate(() => window.__bb.buttonRects.filter(q => String(q.id).startsWith("tab:")));
-  expect(d.map(q => q.id), "five tabs in this order (SPEC-026: Progress first; SPEC-076: the Album second)").toEqual(["tab:progress", "tab:album", "tab:items", "tab:wardrobe", "tab:upgrades"]);
+  expect(d.map(q => q.id), "four tabs in this order (SPEC-026: Progress first; SPEC-089: the Album is no tab)").toEqual(["tab:progress", "tab:items", "tab:wardrobe", "tab:upgrades"]);
   expect(d.every((q, i) => !i || d[i - 1].x < q.x)).toBe(true);
-  expect(d.map(q => q.text)).toEqual(["🏆 Progress", "📒 Album", "📦 Items", "👕 Wardrobe", "⭐ Upgrades"]);
-  // ← → (and the d-pad) cycle the tabs (on the Album tab they turn its pages first: tests/album.spec.js)
+  expect(d.map(q => q.text)).toEqual(["🏆 Progress", "📦 Items", "👕 Wardrobe", "⭐ Upgrades"]);
+  // ← → (and the d-pad) cycle the views (SPEC-089: the Album is no tab of the row, but the keys still walk through it, after Progress; in the Album they turn its pages first: tests/album.spec.js)
   const tabs = [];
-  await page.evaluate(() => { window.__bb.progress.lastWorld = "park"; });   // (the Album opens on the page of the world played last: ← on its first page goes to the tab before)
+  await page.evaluate(() => { window.__bb.progress.lastWorld = "park"; });   // (the Album opens on the page of the world played last: ← on its first page goes to the view before)
   for (const k of ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"]) { await page.keyboard.press(k); await frames(page); tabs.push(await page.evaluate(() => window.__bb.shopTab)); }   // (frames: the Album tab waits for its pictures, and a key meanwhile goes to nothing)
   expect(tabs).toEqual(["wardrobe", "upgrades", "progress", "album", "progress"]);
   expect(await page.evaluate(() => { const b = window.__bb; b.shopTab = "wardrobe"; return b.shopTab; }), "__bb.shopTab accepts wardrobe").toBe("wardrobe");
@@ -317,11 +317,11 @@ const MIXED = {
   coins: 345, inv: { mittens: 3, mega: 0, kisses: 12, rescues: 4 }, owned: { hats: ["crown"], jackets: [], pants: [], big: ["captain"] },
   upgrades: { fastFeet: 1, longItems: 3, quickHelp: 0 }
 };
-test("SPEC-026: Character — tabs Progress · Album · Items · Wardrobe · Upgrades; home opens Progress, the end screens Items", async ({ page }) => {
+test("SPEC-026: Character — tabs Progress · Items · Wardrobe · Upgrades (SPEC-089: no Album tab); home opens Progress, the end screens Items", async ({ page }) => {
   await click(page, "home:shop");
   const d = await page.evaluate(() => ({ tab: window.__bb.shopTab, mode: window.__bb.mode, tabs: window.__bb.buttonRects.filter(q => String(q.id).startsWith("tab:")) }));
   expect([d.mode, d.tab], "home → Character → Progress").toEqual(["shop", "progress"]);
-  expect(d.tabs.map(q => q.id), "Progress first, then Album, Items, Wardrobe, Upgrades").toEqual(["tab:progress", "tab:album", "tab:items", "tab:wardrobe", "tab:upgrades"]);
+  expect(d.tabs.map(q => q.id), "Progress first, then Items, Wardrobe, Upgrades").toEqual(["tab:progress", "tab:items", "tab:wardrobe", "tab:upgrades"]);
   expect(d.tabs.every((q, i) => !i || q.x > d.tabs[i - 1].x + d.tabs[i - 1].w), "left to right, apart").toBe(true);
   expect(d.tabs.at(-1).x + d.tabs.at(-1).w, "the tabs end before the coins").toBeLessThan((await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "coins"))).x);
   await page.keyboard.press("Escape");
@@ -378,8 +378,8 @@ test("SPEC-026: the Progress page shows the save: look and name, stars, worlds, 
   expect(text("progress:lockText"), "SPEC-030: which world opens the School").toBe("Finish the City to open the School!");
   expect(text("progress:lockNote"), "the existing wording for a locked bonus world").toBe(d.I.lockedBonus);
   expect(d.previews.map(q => q.key), "the 3D look of player 1").toEqual(["p1"]);
-  // read-only (SPEC-033 AC 10): only the tabs, OK and the Album button are buttons — Reset progress moved to the grown-ups page
-  expect(d.buttons.map(q => q.id || q.text).filter(id => !String(id).startsWith("tab:")).sort()).toEqual(["closeShop", "progress:album:open"]);   // (SPEC-076: and the Album button)
+  // read-only (SPEC-033 AC 10): only the tabs, OK and the Album and Secrets buttons are buttons — Reset progress moved to the grown-ups page
+  expect(d.buttons.map(q => q.id || q.text).filter(id => !String(id).startsWith("tab:")).sort()).toEqual(["closeShop", "progress:album:open", "progress:secrets:open"]);   // (SPEC-076: the Album button; SPEC-089: and the Secrets one)
   await page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.mode = "home"; });
 });
 

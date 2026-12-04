@@ -8,9 +8,9 @@ import { nameInput, placeNameInput } from "../devices.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, rotateWall, UH, UW, VIEW } from "../screen.js";
 import { inMenus, mode, ui } from "../state.js";
-import { albumDot } from "../finds.js";
+import { albumDot, albumDotAt } from "../finds.js";
 import { rewardDot } from "../rewards.js";
-import { albumLine, albumPage, drawAlbumBig, drawNewDot } from "./character/album.js";
+import { albumButtons, albumPage, drawAlbumBig, drawNewDot } from "./character/album.js";
 import { itemsDesktop, itemsPhone } from "./character/items.js";
 import { progressPage } from "./character/progress.js";
 import { phoneShopBar, shopTabs } from "./character/tabs.js";
@@ -41,9 +41,14 @@ const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 
 const ONE_CALL = { home: () => { drawHome(); drawNewDot("home:shop", albumDot() || rewardDot()); },   // (SPEC-076: a new sticker's red dot on the Character button; SPEC-078: and a new accessory's)
    lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawScene };
 
-// the Progress page with its "Album: n / 36" line, and the Album tab (the sticker shown big is a card over the page)
-const progressWithAlbum = () => { progressPage(); albumLine(); };
-const albumTab = () => { albumPage(); if (ui.album.big !== null) overCard(drawAlbumBig); };
+// the Progress page with its Album and Secrets buttons, and the Album view (the sticker shown big is a card over the page)
+const progressWithAlbum = () => { progressPage(); albumButtons(); };
+const albumView = () => { albumPage(); if (ui.album.big !== null) overCard(drawAlbumBig); };
+// the red dots of the Character screen: a new find or secret — on the Progress tab and on the button that leads to it (SPEC-089), a new accessory — on the Wardrobe tab
+function characterDots() {
+  const at = albumDotAt();
+  drawNewDot("tab:progress", !!at); drawNewDot("progress:album:open", at === "album"); drawNewDot("progress:secrets:open", at === "secrets"); drawNewDot("tab:wardrobe", rewardDot());
+}
 
 function drawOverlayPhone() {
   const c = cpx;
@@ -54,9 +59,9 @@ function drawOverlayPhone() {
   } else if (mode === "shop") {
     const f = phoneFrame(), { X0, X1, Y0, Y1, B } = f;
     phoneShopBar(f);   // SPEC-017: вкладки (SPEC-026: «Прогресс» · «Вещи» · «Гардероб» · «Улучшения»), монетки, друзья, «Готово»
-    const page = { progress: progressWithAlbum, album: albumTab, upgrades: () => upgradeCardsPhone(X0, X1, Y0 + B + c(8), Y1), wardrobe: () => wardrobePhone(f) }[ui.shopTab] ?? (() => itemsPhone(f));
+    const page = { progress: progressWithAlbum, album: albumView, upgrades: () => upgradeCardsPhone(X0, X1, Y0 + B + c(8), Y1), wardrobe: () => wardrobePhone(f) }[ui.shopTab] ?? (() => itemsPhone(f));
     page();
-    drawNewDot("tab:album", albumDot()); drawNewDot("tab:wardrobe", rewardDot());
+    characterDots();
   } else if (mode === "pause") pausePhone();
   else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
 }
@@ -72,10 +77,10 @@ function drawOverlay() {
   } else if (mode === "shop") {
     menuFrame();
     const F = LOOK.MENU_LOOK.frame, tx = UW / 2 - F.w / 2 + F.edge, coinX = UW / 2 + F.w / 2 - F.edge - F.coinsW;
-    shopTabs(tx, 41, 46, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
+    shopTabs(tx, LOOK.MENU_LOOK.tabRow.y, LOOK.MENU_LOOK.tabRow.h, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
     coinPlate(coinX, 46, F.coinsW, 38);
-    ({ progress: progressWithAlbum, album: albumTab, upgrades: upgradeCardsDesktop, wardrobe: wardrobeDesktop }[ui.shopTab] ?? itemsDesktop)();
-    drawNewDot("tab:album", albumDot()); drawNewDot("tab:wardrobe", rewardDot());
+    ({ progress: progressWithAlbum, album: albumView, upgrades: upgradeCardsDesktop, wardrobe: wardrobeDesktop }[ui.shopTab] ?? itemsDesktop)();
+    characterDots();
     if (ui.shopTab === "wardrobe") {
       // SPEC-017: ряд под колонками гардероба — подсказка про имена, «Готово», «Друзья» (на странице друзей — «◀ Гардероб»)
       const W = LOOK.MENU_LOOK.wardrobe, fr = ui.wardrobePage === "friends";
@@ -83,7 +88,7 @@ function drawOverlay() {
       fitButton(UW / 2 - 100, W.rowY, 200, W.rowH, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
       const fText = fr ? "◀ " + L().wardrobeTab : "👥 " + L().friends;
       fitButton(UW / 2 + 130, W.rowY, btnWide(230, fText, "normal", W.rowH), W.rowH, fText, fr ? LOOK.MENU_LOOK.ok : LOOK.MENU_LOOK.friends, fr ? backToWardrobe : openFriends, "normal");   // (as wide as its words need: SPEC-074)
-    } else if (ui.album.big === null) {   // (a sticker shown big of the Album tab is a card over it: no OK under the card)
+    } else if (ui.album.big === null) {   // (a sticker shown big of the Album view is a card over it: no OK under the card)
       fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
   } else if (mode === "pause") pauseDesktop();
