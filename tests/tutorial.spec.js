@@ -369,25 +369,18 @@ test("tutorial pages: four panels per sheet with captions in every language", { 
 
 // ---------- SPEC-088 AC 2: the first-launch tutorial goes A, practice 1, B, C, D, practice 2, ready ----------
 test("the first-launch tutorial goes A, practice 1, B, C, D, practice 2, ready", { tag: "@fast" }, async ({ simPage: page }) => {
-  const r = await page.evaluate(() => {
-    const b = window.__bb, seen = [];
-    const win = () => {   // the practice game is won: one heart left, a hug from behind
-      const big = b.big, l = b.littles[0];
-      Object.assign(big, { hp: 1, state: "look", timer: 999, stun: 0, hugCd: 0, noPush: 0, slip: 0, pushCd: 0, blush: 0, x: 400, y: 250, dir: 0 });
-      Object.assign(l, { state: "ok", hugCd: 0, hugAnim: 0, invuln: 0, kx: 0, ky: 0, x: 400 - 34, y: 250 });
-      for (let i = 0; i < 8 * 60 && b.mode === "play"; i++) b.update(1 / 60);
-    };
-    b.mode = "home"; b.progress.seen.tutorial = false; b.openFirstTutorial();
-    for (let i = 0; i < 40 && b.tutorial; i++) {
-      const sc = b.scene;
-      seen.push(sc ? `${sc.id}:${sc.page}` : "game" + b.tutorial.game);
-      if (sc) b.sceneNext(); else win();
-    }
-    return { seen, steps: b.TUTORIAL_STEPS, mode: b.mode };
-  });
+  await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.progress.seen.tutorial = false; b.openFirstTutorial(); });
+  const seen = [];
+  for (let i = 0; i < 40 && (await state(page)).tutorial; i++) {
+    const s = await state(page);
+    seen.push(s.scene ? `${s.scene.id}:${s.scene.page}` : "game" + s.tutorial.game);
+    if (s.scene) await page.evaluate(() => window.__bb.sceneNext());
+    else await winPractice(page);
+  }
+  const r = await page.evaluate(() => ({ steps: window.__bb.TUTORIAL_STEPS, mode: window.__bb.mode }));
   const pages = id => [0, 1, 2, 3].map(i => `${id}:${i}`);
   expect(r.steps, "the sheet letters are listed once and the steps read them").toEqual(["a", "game1", "b", "c", "d", "game2", "ready"]);
-  expect(r.seen, "every page of every sheet, each practice game once, in order").toEqual(["tutorial_intro:0", ...pages("tutorial_a"), "game1", ...pages("tutorial_b"), ...pages("tutorial_c"),
+  expect(seen, "every page of every sheet, each practice game once, in order").toEqual(["tutorial_intro:0", ...pages("tutorial_a"), "game1", ...pages("tutorial_b"), ...pages("tutorial_c"),
     ...pages("tutorial_d"), "game2", "tutorial_ready:0"]);
   expect(r.mode, "the Park map at the end").toBe("map");
 });
