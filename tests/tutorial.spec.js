@@ -745,7 +745,7 @@ test("AC 17: the whole tutorial changes nothing but seen.tutorial; a real Park 1
   expect([r.hp, r.kinds]).toEqual([5, 5]);
 });
 
-// ---------- AC 5, 6: the pictures — one panel of tutorial_a/b/c per page (the intro's quarters), the ready page shows story_win ----------
+// ---------- AC 5, 6: the pictures — one panel of tutorial_a/b/c/d per page (the intro's quarters), the ready page shows story_win ----------
 test("tutorial pages show their panel of tutorial_a/b/c/d (page D draws the tutorial_d sheet, with its captions); the ready page a picture", async ({ desk: page }) => {
   await page.waitForFunction(() => window.__bb.artInfo.done);
   const soft = softly();
@@ -755,7 +755,7 @@ test("tutorial pages show their panel of tutorial_a/b/c/d (page D draws the tuto
     await frames(page);
     const d = await page.evaluate(([s, p]) => { const T = window.__bb.I18N.en.tut[s]; return { info: window.__bb.sceneInfo, use: window.__bb.artUse, text: Array.isArray(T) ? T[p] : null }; }, [sh, pg]);   // A's lines depend on the device: only the list sheets
     soft([d.info.art, d.info.crop], `${sh}${pg + 1}`).toEqual(["image", panels[pg]]);
-    if (d.text) soft(d.info.caption, `${sh}${pg + 1}: its caption`).toBe(d.text);
+    if (sh !== "a") soft(d.info.caption, `${sh}${pg + 1}: its caption`).toBe(d.text);
     soft(!!d.use["tutorial_" + sh], `${sh}${pg + 1}: tutorial_${sh} drawn`).toBe(true);
   }
   await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "home"; b.openTutorial("map", "ready"); b.resetArtUse(); });
