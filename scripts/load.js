@@ -19,7 +19,7 @@ const { fork } = require("child_process");
 const { pathToFileURL } = require("url");
 const { monitorEventLoopDelay } = require("perf_hooks");
 const { Client, createRoom, rng, percentile } = require("./fake-clients.js");
-const { pause } = require("./cli");
+const { flag, pause } = require("./cli");
 
 const CLIENT_LIMIT_MS = 100;   // a generator process whose event loop is late by more than this (p99) in play is itself the bottleneck: its inputs and its readings of the server are late
 const round = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? null : Number(v.toFixed(d)));
@@ -199,7 +199,7 @@ function parseArgs(argv) {
 module.exports = { loadTest, parseArgs, addresses, paceFor, summarize };
 
 // a worker process: told what to do over IPC, answers with its raw measurements
-if (process.argv.includes("--child") && process.send) {
+if (flag("--child") && process.send) {
   process.once("message", async m => {
     if (m.type !== "run") return;
     const waitGo = new Promise(r => process.on("message", x => { if (x.type === "go") r(); }));

@@ -124,7 +124,7 @@ async function onlineView(browser, site, view, langs, rec) {
 
 async function run(site, browser) {
   const date = new Date().toISOString().slice(0, 10), outDir = path.resolve(ROOT, arg("--out", `reports/shots/${date}`));
-  const ids = arg("--sizes", null)?.split(","), langs = arg("--langs", null)?.split(",") ?? lib().LANGS, only = arg("--only", "");
+  const ids = arg("--sizes")?.split(","), langs = arg("--langs")?.split(",") ?? lib().LANGS, only = arg("--only", "");
   const views = ids ? VIEWS.filter(v => ids.includes(v.id)) : VIEWS, rec = recorder(outDir, only, arg("--format", "png") === "jpg" ? "jpg" : "png");
   fs.mkdirSync(outDir, { recursive: true });
   for (const view of views) {

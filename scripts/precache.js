@@ -28,6 +28,7 @@ const fs = require("fs");
 const path = require("path");
 const { SITE } = require("./site.js");
 const csp = require("./csp.js");
+const { flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const INDEX = path.join(ROOT, "index.html"), SW = path.join(ROOT, "sw.js"), BUILD = path.join(ROOT, "src", "core", "build.js"), DEPLOY = path.join(ROOT, "src", "core", "deploy.js");
@@ -181,7 +182,7 @@ function run({ check = false } = {}) {
 module.exports = { coreFiles, coreHashOf, coreBuild, lists, expected, run, writeIndex, writeSw, hashOf, fileHash, threeVersion, gameVersion, strategyText, MARK, ENTRY, THREE_ENTRY };
 
 if (require.main === module) {
-  const check = process.argv.includes("--check");
+  const check = flag("--check");
   const r = run({ check });
   if (check && r.stale.length) { console.error(`precache: ${r.stale.join(", ")} out of date — run npm run precache`); process.exit(1); }
   console.log(`precache: ${r.modules} modules, SRC_HASH ${r.srcHash}${r.stale.length ? (check ? "" : " — wrote " + r.stale.join(", ")) : " — up to date"}`);

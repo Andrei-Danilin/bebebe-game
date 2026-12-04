@@ -47,6 +47,7 @@
   // app apart from Safari's, so the link cannot carry what the app has saved — the grown-up pastes the code on the grown-ups page of the new game. Texts, the new address and the size
   // cap are filled in by scripts/farewell.js.
   (function () {
+    const OLD_CACHES = new RegExp(/*CACHES*/null);   // the old game's cache names (scripts/farewell.js: the worker deletes the same ones)
     const TEXTS = /*TEXTS*/null, SITE = /*SITE*/"", MOVE_MAX = /*MOVE_MAX*/0, ROOM = /*ROOM*/null;
     // the keys of save.js that hold a whole save (SAVE_KEYS without the broken copy, the error log and the probe: tests/move.spec.js checks this list against save.js)
     const KEYS = { save: "bebebe-save", copies: ["bebebe-save-backup", "bebebe-save-session", "bebebe-save-before-migration", "bebebe-save-before-reset", "bebebe-save-before-reset-2", "bebebe-save-before-import", "bebebe-save-before-restore"] };
@@ -92,8 +93,8 @@
       const l = String(saved).slice(0, 2).toLowerCase();
       return TEXTS[l] ? l : "en";
     }
-    // SPEC-087: the old game's caches (the keys the game names: "bebebe-…", as scripts/farewell/sw.js; another app's are left alone) go on load too, besides the worker's cleanup at activate
-    try { if (window.caches) caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith("bebebe-")).map(k => caches.delete(k)))).catch(() => { /* no cache access */ }); } catch (e) { /* no cache access */ }
+    // SPEC-087: the old game's caches (OLD_CACHES, as scripts/farewell/sw.js; another app's are left alone) go on load too, besides the worker's cleanup at activate
+    try { if (window.caches) caches.keys().then(keys => Promise.all(keys.filter(k => OLD_CACHES.test(k)).map(k => caches.delete(k)))).catch(() => { /* no cache access */ }); } catch (e) { /* no cache access */ }
     let standalone = false;
     try { standalone = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { /* a plain tab */ }
     const l = pickLang(), t = TEXTS[l], el = id => document.getElementById(id);

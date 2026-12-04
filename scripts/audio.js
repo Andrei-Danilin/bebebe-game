@@ -19,6 +19,7 @@ const os = require("os");
 const crypto = require("crypto");
 const cp = require("child_process");
 const { LOOK } = require("../src/client/look.js");
+const { flag } = require("./cli");
 
 const AUDIO = LOOK.AUDIO;
 const ROOT = path.resolve(__dirname, "..");
@@ -417,7 +418,7 @@ if (require.main === module) {
     const v = ffmpegVersion();
     if (!v) { console.error(NO_FFMPEG); process.exit(1); }
     console.log(v);
-    const res = build({ force: process.argv.includes("--force"), log: console.log });
+    const res = build({ force: flag("--force"), log: console.log });
     console.log(report(res));
     if (writeSwBlock(res.manifest, fs.readFileSync(path.join(OUT_DIR, "manifest.json"), "utf8"))) console.log("sw.js PRECACHE_AUDIO / AUDIO_HASH / TRACKS_HASH updated");
     if (res.bad.length) process.exitCode = 1;

@@ -24,6 +24,15 @@ test("flag: true when the name is on the line", () => {
   });
 });
 
+test("arg and flag read the argv they are given (audit, security-findings and quality take theirs as a parameter), not process.argv", () => {
+  withArgv(["--out", "from-process"], () => {
+    assert.equal(arg("--today", undefined, ["--today", "2026-12-03"]), "2026-12-03");
+    assert.equal(arg("--out", undefined, ["--today", "x"]), undefined);
+    assert.equal(flag("--dry", ["x", "--dry"]), true);
+    assert.equal(flag("--out", ["x"]), false);
+  });
+});
+
 test("pause: resolves after about that many ms", async () => {
   const t0 = Date.now();
   await pause(30);

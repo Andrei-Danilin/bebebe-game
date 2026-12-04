@@ -16,7 +16,6 @@ const { pathToFileURL } = require("url");
 // the real client's URL builder (src/core/deploy.js, SPEC-059)
 const serverUrls = base => import(pathToFileURL(path.resolve(__dirname, "..", "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));
 
-
 /**
  * GET /health until it says what is expected (protocol, core, sha), asking every `everyMs` for up to `waitMs`: a new Worker version needs seconds to reach every location, so the first answer after a
  * deploy may still be the old server's. → { body } when it matches, else { problem } (the last thing it said). `waitMs: 0` asks once.

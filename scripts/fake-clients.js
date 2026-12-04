@@ -9,6 +9,7 @@
 // machine's one address and the per-IP limits (CFG.ONLINE.ROOMS_PER_IP_MIN / JOINS_PER_IP_MIN) apply — as they will to a real load test from one machine.
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { pause } = require("./cli");
 const { coreBuild } = require("./precache.js");   // the fingerprint of this checkout's core (hello.core: for the Room's logs; SPEC-060: the Room decides on compat)
 // SPEC-060: this checkout's COMPAT.version (src/core/compat.js), read as text: the Room accepts exactly its own, in hello.compat and in the POST /rooms body
 const compatVersion = () => Number(/version:\s*(\d+)/.exec(require("fs").readFileSync(path.resolve(__dirname, "..", "src", "core", "compat.js"), "utf8"))[1]);
@@ -106,18 +107,18 @@ async function run(options = {}) {
     try { made = await createRoom(opts.url, ip); } catch (e) { stats.errors.push(`room ${r}: ${e.message}`); continue; }
     const clients = Array.from({ length: opts.clients }, (_, i) => new Client(opts, stats, r, i, i === 0 ? made.ownerKey : null, rng(1000 * r + i + 1)));
     all.push(...clients);
-    try { await Promise.all(clients.map((c, i) => new Promise(resolve => setTimeout(resolve, i * 40)).then(() => c.open(made.code, ip)))); }   // the owner first, the others a moment later
+    try { await Promise.all(clients.map((c, i) => pause(i * 40).then(() => c.open(made.code, ip)))); }   // the owner first, the others a moment later
     catch (e) { stats.errors.push(`room ${r}: ${e.message}`); continue; }
     started.push({ room: r, code: made.code, owner: clients[0] });
   }
   // everybody is in: each owner starts his level (a moment for the last roomState to arrive)
-  await new Promise(resolve => setTimeout(resolve, 300));
+  await pause(300);
   for (const s of started) s.owner.send({ type: "start" });
   const t0 = performance.now();
-  await new Promise(resolve => setTimeout(resolve, opts.seconds * 1000));
+  await pause(opts.seconds * 1000);
   const playedSeconds = stats.firstSnapshotAt ? (performance.now() - stats.firstSnapshotAt) / 1000 : (performance.now() - t0) / 1000;
   for (const c of all) c.stop();
-  await new Promise(resolve => setTimeout(resolve, 100));
+  await pause(100);
   const n = Math.max(1, all.length), bytes = stats.snapshotBytes, gap = p => (percentile(stats.snapshotGaps, p) === null ? null : Math.round(percentile(stats.snapshotGaps, p)));
   return {
     rooms: started.length, clients: all.length, seconds: Number(playedSeconds.toFixed(1)),

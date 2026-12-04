@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
+const { flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const PKG = path.join(ROOT, "package.json"), LOG = path.join(ROOT, "CHANGELOG.md");
@@ -50,7 +51,7 @@ module.exports = { release, moveUnreleased, SEMVER };
 if (require.main === module) {
   const version = process.argv[2];
   try {
-    const r = release(version, { dry: process.argv.includes("--dry") });
+    const r = release(version, { dry: flag("--dry") });
     console.log(`release: version ${version}${r.changelog ? ", CHANGELOG.md entries moved under it" : ""}${r.wrote ? ", precache wrote " + (r.wrote.join(", ") || "nothing") : " (dry run)"}`);
     if (!r.wrote) process.exit(0);
     console.log("next (docs/release.md): commit on the release branch, CI green, merge to master, then git tag -a v" + version + " -m \"v" + version + "\" on the merge and git push origin v" + version);
