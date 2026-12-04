@@ -11,6 +11,7 @@ import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
 import { resumeGame, retryLevel, setMode, toHome } from "./flow.js";
+import { LOOK } from "./look.js";
 import { mode, ui } from "./state.js";
 import { mergeLogs, readErrorLog, writeErrorLog } from "./save.js";
 import { restartTutorialGame } from "./tutorial.js";
@@ -86,6 +87,19 @@ function setHighlight(el, i) {
 export function moveCardFocus(d) {
   const el = document.querySelector(".bb-card"), n = el ? cardButtons(el).length : 0;
   if (n) setHighlight(el, (highlighted(el) + d + n) % n);
+}
+// SPEC-086: ↑ / ↓ and the D-pad up / down scroll the long text of a card (the Privacy card's .legal-text, else a page card's own scroll box) by about a line
+function scrollCard(dir) {
+  const box = document.querySelector(".bb-card .legal-text") || document.querySelector(".bb-card.page > div");
+  if (box) box.scrollTop += dir * LOOK.CARD_SCROLL;
+}
+// a direction on an open card — a key (ArrowLeft…) or a D-pad button (14 left, 15 right, 12 up, 13 down): ← / → move the highlight, ↑ / ↓ scroll; false for anything else
+const CARD_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] };
+export function cardStep(key) {
+  const step = CARD_STEPS[key];
+  if (!step) return false;
+  if (step[0]) moveCardFocus(step[0]); else scrollCard(step[1]);
+  return true;
 }
 export function pressCard() {
   const el = document.querySelector(".bb-card");

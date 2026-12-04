@@ -11,7 +11,7 @@
 
 import { CFG, WORLDS } from "../../core/config.js";
 import { vrand } from "../../core/util.js";
-import { L, lang } from "../../i18n.js";
+import { L, lang, privacyDoc } from "../../i18n.js";
 import { worldArt } from "../art.js";
 import { fullOwned } from "../entitlement.js";
 import { setMode } from "../flow.js";
@@ -101,7 +101,7 @@ function subView(lines, buttons, text = null) {
   }
   for (const [label, name, fn] of buttons) { const b = button(row, label, fn, name); if (WAYS_OUT.includes(name)) b.dataset.back = "1"; }
   focusFirst(el);
-  return { el, area };
+  return { el, area, box, row };
 }
 // copy: the code into the clipboard (codeCopied) and always as selected text to copy by hand (the fallback)
 export function copyCode() {
@@ -135,6 +135,20 @@ export function showLog() {
   const text = errorLog().map(e => `${e.message}${e.count > 1 ? " ×" + e.count : ""} · ${e.mode} · ${e.level} · ${e.version}${e.stack ? "\n" + e.stack : ""}`).join("\n\n");
   const v = subView([L().errorLog], [[L().copy, "copyLog", () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }], [L().ok, "back", closeSub]], text);
   v.area.readOnly = true;
+}
+// SPEC-086: the privacy policy — the text of src/i18n.js (privacyDoc: the site's page and the facts table copy the same text), scrollable, with the page's address as plain text (no link out of the app: Families policy). Reached only from the grown-ups screen
+export function showPrivacy() {
+  const doc = privacyDoc(lang), v = subView([doc.title], [[L().ok, "back", closeSub]]);
+  const text = document.createElement("div"), web = document.createElement("div");
+  text.className = "legal-text"; text.tabIndex = 0;   // (index.html: .bb-card .legal-text; focusable; ↑ / ↓ and the D-pad scroll it: input.js scrollCard)
+  const add = (kind, t) => { const d = document.createElement("div"); d.className = kind; d.textContent = t; text.append(d); };
+  for (const s of doc.sections) {
+    add("h", s.h);
+    for (const p of s.p) add("p", p);
+  }
+  web.className = "small"; web.dataset.note = "privacyWeb"; web.textContent = L().privacyWeb(doc.web);
+  v.box.insertBefore(text, v.row); v.box.insertBefore(web, v.row);
+  v.el.classList.add("legal");
 }
 // ---------- SPEC-045: the Full game ----------
 // the child's card (a locked world was tapped): the pictures of the worlds waiting, a friendly line, no price, no buy button — one button to the grown-ups, behind the gate

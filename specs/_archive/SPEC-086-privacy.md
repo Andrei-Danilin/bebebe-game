@@ -1,6 +1,6 @@
 # SPEC-086 — The privacy policy in four languages (site and app), and draft answers for Play's Data safety form
 
-Status: ready
+Status: done (merged by "Merge SPEC-086", see git log)
 Complexity: M
 Branch: SPEC-086-privacy
 Decided by:

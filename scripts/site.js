@@ -10,6 +10,8 @@
 // A new site file or folder goes into SITE (and, if the installed app needs it offline, into sw.js's precache list).
 const fs = require("fs");
 const path = require("path");
+const csp = require("./csp");
+const { PRIVACY_FILE, PRIVACY_PATHS, writePrivacyPage } = require("./privacy");
 const { arg, flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -32,7 +34,8 @@ const NO_CACHE = ["/", "/index.html", "/sw.js", "/version.txt", "/manifest.webma
 // manifest) the small base one (object-src, base-uri, frame-ancestors); the full one repeats those three, so the combination is exactly the full one. X-Frame-Options is only in `/*` (twice it would read "DENY, DENY").
 const CSP_PATHS = ["/", "/index.html"];
 // SPEC-079: the shell document is also served with no-transform, Cloudflare's documented way to keep its proxy from rewriting it (the edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off); the other files are not HTML and keep the edge's compression
-const cacheControl = p => (CSP_PATHS.includes(p) ? "no-cache, no-transform" : "no-cache");
+// SPEC-086: the privacy page (scripts/privacy.js) is HTML too, with a policy of its own (default-src 'none', its one inline style by hash), served at both addresses
+const cacheControl = p => (CSP_PATHS.includes(p) || PRIVACY_PATHS.includes(p) ? "no-cache, no-transform" : "no-cache");
 const ALL = "/*";
 // SPEC-061: the Android app's game bundle, published under /app/ by the release train (scripts/app-bundle.js): the manifest is revalidated every time, a zip is named by its commit sha and never changes,
 // and the app's WebView page (its origin is capacitor.config.json's server: https://localhost) may read them — that origin only, no other site can fetch a bundle from a page
@@ -46,10 +49,12 @@ const appBlocks = () => {
     `/app/${ZIP_PREFIX}*\n  Cache-Control: public, max-age=31536000, immutable\n`
   ];
 };
-const headersFile = (meta = "") => {
-  const csp = meta ? require("./csp").headerPolicy(meta) : "";
-  const blocks = NO_CACHE.map(p => `${p}\n  Cache-Control: ${cacheControl(p)}\n${csp && CSP_PATHS.includes(p) ? `  Content-Security-Policy: ${csp}\n` : ""}`);
-  if (csp) blocks.push(`${ALL}\n  Content-Security-Policy: ${require("./csp").baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
+// meta — the shell's policy, privacyMeta — the privacy page's (each as written into its meta tag; the header form is made here)
+const headersFile = (meta = "", privacyMeta = "") => {
+  const shell = meta ? csp.headerPolicy(meta) : "", page = privacyMeta ? csp.headerPolicy(privacyMeta) : "";
+  const policyOf = Object.fromEntries([...CSP_PATHS.map(p => [p, shell]), ...PRIVACY_PATHS.map(p => [p, page])]);
+  const blocks = [...NO_CACHE, ...PRIVACY_PATHS].map(p => `${p}\n  Cache-Control: ${cacheControl(p)}\n${policyOf[p] ? `  Content-Security-Policy: ${policyOf[p]}\n` : ""}`);
+  if (shell) blocks.push(`${ALL}\n  Content-Security-Policy: ${csp.baseHeaderPolicy()}\n  X-Frame-Options: DENY\n`);
   blocks.push(...appBlocks());
   return blocks.join("\n");
 };
@@ -60,7 +65,7 @@ function checkOut(out) {
   if (inside(ROOT, out)) throw new Error("site: refusing to write into the repo or a folder above it: " + out);
   const have = fs.existsSync(out) ? fs.readdirSync(out) : [];
   if (!have.length) return;
-  const known = [...SITE, ...SITE_LATER, STAMP, HEADERS];
+  const known = [...SITE, ...SITE_LATER, STAMP, HEADERS, PRIVACY_FILE];
   if (inside(out, ROOT) || !have.includes("sw.js") || have.some(f => !known.includes(f))) {
     throw new Error("site: refusing to empty " + out + " (not empty and not an earlier site build outside the repo)");
   }
@@ -80,7 +85,9 @@ function buildSite({ out = path.join(ROOT, "_site"), stamp = null, farewell = nu
   entries.push(...SITE_LATER.filter(e => fs.existsSync(path.join(ROOT, e))));
   for (const e of entries) fs.cpSync(path.join(ROOT, e), path.join(out, e), { recursive: true });
   if (stamp != null) { fs.writeFileSync(path.join(out, STAMP), String(stamp) + "\n"); entries.push(STAMP); }
-  fs.writeFileSync(path.join(out, HEADERS), headersFile(require("./csp").metaPolicy(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) || ""));
+  const privacy = writePrivacyPage(out);   // SPEC-086: generated, not copied: it is not a file of the repository
+  entries.push(privacy.file);
+  fs.writeFileSync(path.join(out, HEADERS), headersFile(csp.metaPolicy(fs.readFileSync(path.join(ROOT, "index.html"), "utf8")) || "", privacy.meta));
   entries.push(HEADERS);
   return entries;
 }

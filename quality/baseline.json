@@ -40,9 +40,9 @@
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 31,
-        "initInput > window.addEventListener(\"keydown\")": 19,
+        "initInput > window.addEventListener(\"keydown\")": 17,
         "onKey": 88,
-        "onPadButton": 102,
+        "onPadButton": 100,
         "pollPads > list.forEach": 22
       },
       "src/client/main.js": {
@@ -1008,9 +1008,9 @@
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 34,
         "initInput > canvas.addEventListener(\"pointerup\")": 16,
-        "initInput > window.addEventListener(\"keydown\")": 19,
+        "initInput > window.addEventListener(\"keydown\")": 16,
         "onKey": 106,
-        "onPadButton": 142,
+        "onPadButton": 139,
         "pollPads > list.forEach": 17
       },
       "src/client/main.js": {
@@ -1840,7 +1840,7 @@
     "online/src": 0,
     "scripts": 0.16,
     "src": 0.65,
-    "tests": 4.14
+    "tests": 4.11
   },
   "version": 1
 }
