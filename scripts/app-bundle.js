@@ -18,6 +18,7 @@ const { pathToFileURL } = require("url");
 const { buildAppWeb } = require("./app-web");
 const { PRIVACY_FILE } = require("./privacy");
 const nativeVersion = require("./native-version");
+const { arg, flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const MANIFEST_NAME = "app-update.json", FIELDS_NAME = "app-fields.json", ZIP_PREFIX = "app-bundle-";   // the names under the site's /app/ (tests/core/app-bundle.test.mjs pins CFG.APP_UPDATE.MANIFEST_URL to MANIFEST_NAME)
@@ -121,14 +122,13 @@ async function makeBundle({ key, release = false, issued, ...build }) {
 }
 
 if (require.main === module) {
-  const [cmd] = process.argv.slice(2), flag = n => process.argv.includes(n);
-  const opt = name => { const i = process.argv.indexOf(name); return i < 0 ? undefined : process.argv[i + 1]; };
+  const [cmd] = process.argv.slice(2);
   const run = async () => {
-    if (cmd === "build" && opt("--out") && opt("--version") && opt("--built")) {
-      const { zip } = await buildBundle({ siteDir: path.resolve(opt("--site") ?? "_site"), out: path.resolve(opt("--out")), version: opt("--version"), built: Number(opt("--built")), urlBase: opt("--url-base"), suffix: opt("--suffix"), hold: flag("--hold"), rollback: flag("--rollback"), nativeFile: opt("--native-version") });
+    if (cmd === "build" && arg("--out") && arg("--version") && arg("--built")) {
+      const { zip } = await buildBundle({ siteDir: path.resolve(arg("--site") ?? "_site"), out: path.resolve(arg("--out")), version: arg("--version"), built: Number(arg("--built")), urlBase: arg("--url-base"), suffix: arg("--suffix"), hold: flag("--hold"), rollback: flag("--rollback"), nativeFile: arg("--native-version") });
       console.log(`app-bundle: ${path.basename(zip)} (${fs.statSync(zip).size} bytes) built, not signed`);
-    } else if (cmd === "sign" && opt("--dir") && opt("--out")) {
-      const { manifest } = await signBundle({ dir: path.resolve(opt("--dir")), out: path.resolve(opt("--out")), key: process.env.APP_BUNDLE_SIGNING_KEY, release: flag("--release") });
+    } else if (cmd === "sign" && arg("--dir") && arg("--out")) {
+      const { manifest } = await signBundle({ dir: path.resolve(arg("--dir")), out: path.resolve(arg("--out")), key: process.env.APP_BUNDLE_SIGNING_KEY, release: flag("--release") });
       console.log(`app-bundle: ${manifest.sig ? "signed" : "UNSIGNED"} manifest for ${manifest.version}`);
     } else {
       console.error("usage: node scripts/app-bundle.js build --out <dir> --version <commit sha> --built <epoch seconds> [--site _site] [--url-base https://…/app/] [--suffix -r1] [--hold | --rollback --native-version <file>]\n       node scripts/app-bundle.js sign --dir <dir> --out <dir> [--release]");

@@ -10,6 +10,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { arg, flag } = require("./cli");
 
 const ERROR_SCORE = 7;   // CVSS score from which an OSV advisory fails the job (high); lower ones still open an issue
 const MAX_LINES = 20;    // lines listed in one issue body of a Semgrep finding
@@ -172,7 +173,6 @@ function fileIssues(findings, gh) {
 const realGh = args => spawnSync("gh", args, { encoding: "utf8" });
 
 function main(argv) {
-  const opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
   const [cmd, kind, report] = argv;
   if (cmd === "scan") {
     if (!KINDS[kind] || !report) { console.error("usage: security-findings.js scan osv|semgrep|gitleaks <report.json> --out <file> [--summary <file>]"); return 2; }
@@ -180,10 +180,10 @@ function main(argv) {
     if (fs.existsSync(report) && fs.statSync(report).size > 0) data = JSON.parse(fs.readFileSync(report, "utf8"));
     else if (kind !== "gitleaks") { console.error(`security-findings: ${report} is missing or empty: the scanner did not run to the end`); return 1; }   // gitleaks writes no file when clean
     const findings = KINDS[kind](data);
-    if (opt("--out")) fs.writeFileSync(opt("--out"), JSON.stringify(findings, null, 2));
+    if (arg("--out", undefined, argv)) fs.writeFileSync(arg("--out", undefined, argv), JSON.stringify(findings, null, 2));
     const health = kind === "semgrep" ? semgrepHealth(data) : null;
     const md = summary(`${kind}`, findings) + (health ? "\n" + healthSummary(health) : "");
-    if (opt("--summary")) fs.appendFileSync(opt("--summary"), md + "\n");
+    if (arg("--summary", undefined, argv)) fs.appendFileSync(arg("--summary", undefined, argv), md + "\n");
     console.log(md);
     const errors = findings.filter(f => f.level === "ERROR");
     // Semgrep: a project file that failed to parse, a rule that could not run, too few files scanned (semgrepHealth); a timeout of one registry rule on one file is only listed
@@ -195,7 +195,7 @@ function main(argv) {
   if (cmd === "issues") {
     const files = argv.slice(1).filter(a => !a.startsWith("--") && fs.existsSync(a));
     const findings = files.flatMap(f => JSON.parse(fs.readFileSync(f, "utf8")));
-    if (argv.includes("--dry")) {   // a branch push: say what would be filed, file nothing
+    if (flag("--dry", argv)) {   // a branch push: say what would be filed, file nothing
       for (const f of findings.filter(x => x.issue)) console.log(`issues (dry run): would file [${f.label}] ${f.title}`);
       console.log(`issues (dry run): ${findings.filter(f => f.issue).length} finding(s) with an issue; nothing filed`);
       return 0;

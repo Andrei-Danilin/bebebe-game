@@ -9,6 +9,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 
 const ROOT = path.resolve(__dirname, "..");
+const { arg } = require("./cli");
 const IGNORE_FILE = path.join(ROOT, "security", "audit-ignore.json");
 const MAX_DAYS = 90;
 const RANK = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 };
@@ -117,8 +118,7 @@ function runAudit(dir, tries = 3, spawn = npmAudit) {
 }
 
 function main(argv, spawn = npmAudit) {
-  const opt = n => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
-  const today = opt("--today") || todayUtc();
+  const today = arg("--today", undefined, argv) || todayUtc();
   if (!validDate(today)) { console.error(`audit: --today "${today}" is not YYYY-MM-DD`); return 2; }
   const dirs = argv.flatMap((a, i) => (a === "--dir" ? [path.resolve(argv[i + 1])] : []));
   if (!dirs.length) dirs.push(ROOT, path.join(ROOT, "online"));

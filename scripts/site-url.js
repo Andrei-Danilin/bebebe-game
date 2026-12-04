@@ -6,6 +6,7 @@
 // Node built-ins only (no npm install): the ESM config is loaded with import().
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { arg, flag } = require("./cli");
 
 const coreUrl = file => pathToFileURL(path.resolve(__dirname, "..", "src", "core", file)).href;
 const withSlash = u => (u.endsWith("/") ? u : u + "/");
@@ -33,10 +34,9 @@ async function serverUrl(name) {
 module.exports = { siteUrl, oldSiteUrl, serverUrl };
 
 if (require.main === module) {
-  const i = process.argv.indexOf("--server");
   const pick = () => {
-    if (i >= 0) return serverUrl(process.argv[i + 1]);
-    if (process.argv.includes("--old")) return oldSiteUrl();
+    if (flag("--server")) return serverUrl(arg("--server"));
+    if (flag("--old")) return oldSiteUrl();
     return siteUrl();
   };
   pick().then(u => console.log(u), e => { console.error(e.message); process.exit(1); });

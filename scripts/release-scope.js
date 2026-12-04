@@ -15,6 +15,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { pathToFileURL } = require("url");
+const { arg, flag, pause } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const WATCHED = /^(online\/|src\/core\/|src\/i18n\.js$)/;
@@ -65,7 +66,6 @@ async function health(url, fetchImpl = fetch) {
   return null;
 }
 
-const pause = ms => new Promise(r => setTimeout(r, ms));
 /**
  * Ask /health every `everyMs` for up to `waitMs` until `decideFor(prod)` says the live server needs no deploy: a new Worker version needs seconds to reach every location, and its first answers come from the old one
  * (waitMs 0 asks once) → { ok, prod, d (the last decision), waited }.
@@ -84,8 +84,7 @@ module.exports = { decide, watched, headCoreOf, changedSince, health, waitForSer
 
 if (require.main === module) {
   (async () => {
-    const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
-    const num = (n, min) => { if (arg(n) === null) return undefined; const v = Number(arg(n)); if (!Number.isFinite(v) || v < min) { console.error(`${n} is a number of at least ${min}, not "${arg(n)}"`); process.exit(2); } return v; };
+    const num = (n, min) => { if (!flag(n)) return undefined; const v = Number(arg(n)); if (!Number.isFinite(v) || v < min) { console.error(`${n} is a number of at least ${min}, not "${arg(n)}"`); process.exit(2); } return v; };
     const cwd = path.resolve(arg("--cwd") || ROOT), env = arg("--env") || "prod", log = m => console.error(`release-scope: ${m}`);
     const { serverUrl } = require("./site-url.js");
     const serverUrls = base => import(pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href).then(m => m.serverUrls(base));   // SPEC-059: the client's own helper
@@ -93,12 +92,12 @@ if (require.main === module) {
     const { CFG } = await import(pathToFileURL(path.join(ROOT, "src", "core", "config.js")).href);
     const headCore = headCoreOf(cwd), headProtocol = CFG.ONLINE.PROTOCOL;
     const decideFor = (prod, more) => decide({ ...more, prod, headCore, headProtocol, changed: prod?.sha ? changedSince(cwd, prod.sha) : null });
-    if (process.argv.includes("--guard")) {
+    if (flag("--guard")) {
       // polled (SPEC-079): the train's own rule (decide: core, protocol AND the commit's server code) is asked on every answer (--wait-ms / --every-ms shorten the wait for tests)
       const waitMs = num("--wait-ms", 0), everyMs = num("--every-ms", 1);
       const g = await waitForServer({ url, decideFor, waitMs, everyMs });
       if (g.ok) { log(`the live server runs this commit's server code (core ${headCore}): the site may go live`); return; }
-      log(`the live server still does not run this commit's server code after ${Math.round(g.waited / 1000)} s (${g.d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.`);
+      log(`the live server still does not run this commit's server code after ${Math.round(g.waited / 1000)} s (${g.d.reason}): the site must not go live before its server. Deploy the server (run the workflow with server=force), then again.${g.prod ? "" : ` Asked ${url}: no answer — is production up, is the address right, does the runner's network reach it?`}`);
       process.exit(1);
     }
     const event = arg("--event") || "push", server = arg("--server") || "auto";

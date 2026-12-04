@@ -4,6 +4,7 @@
 // A public repository's own timing endpoint (`actions/runs/<id>/timing`) says 0 billable ms, so the durations come from the jobs (started_at → completed_at).
 // Needs the GitHub CLI logged in (`gh auth status`). Prints a table of the workflows (runs, minutes per run, minutes in the window) and the estimate for 30 days at that pace.
 const { spawnSync } = require("child_process");
+const { arg, flag } = require("./cli");
 
 const gh = (args, tries = 4) => {
   for (let i = 1; ; i++) {
@@ -56,10 +57,9 @@ function collect({ repo, days, workflows = ["tests.yml", "pages.yml", "release.y
 module.exports = { billedMinutes, summarise, collect };
 
 if (require.main === module) {
-  const opt = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
-  const days = Number(opt("--days", 14)), repo = opt("--repo", "Andrei-Danilin/bebebe-game");
+  const days = Number(arg("--days", 14)), repo = arg("--repo", "Andrei-Danilin/bebebe-game");
   const runs = collect({ repo, days }), s = summarise(runs, days);
-  if (process.argv.includes("--json")) console.log(JSON.stringify({ ...s, runs: undefined, runCount: s.runs, perRun: runs }, null, 1));
+  if (flag("--json")) console.log(JSON.stringify({ ...s, runs: undefined, runCount: s.runs, perRun: runs }, null, 1));
   else {
     console.log(`last ${days} days of ${repo}: ${s.runs} runs, ${s.minutesInWindow} billable minutes (jobs rounded up to the minute)`);
     for (const r of s.rows) console.log(`  ${r.workflow.padEnd(32)} ${String(r.runs).padStart(3)} runs  ${String(r.minutes).padStart(5)} min  ${String(r.minutesPerRun).padStart(4)} min/run  (${r.cancelled} cancelled, ${r.failed} failed)`);

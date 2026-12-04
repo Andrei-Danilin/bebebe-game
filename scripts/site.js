@@ -12,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const csp = require("./csp");
 const { PRIVACY_FILE, PRIVACY_PATHS, writePrivacyPage } = require("./privacy");
+const { arg, flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 // the game itself: shell, PWA files, icons, the art sprites, the ES modules, the vendored three.js (SPEC-025 AC 1)
@@ -95,15 +96,14 @@ module.exports = { SITE, SITE_LATER, STAMP, HEADERS, NO_CACHE, CSP_PATHS, header
 
 if (require.main === module) {
   const opt = name => {
-    const i = process.argv.indexOf(name);
-    if (i < 0) return null;
-    const v = process.argv[i + 1];
+    if (!flag(name)) return null;
+    const v = arg(name);
     if (!v || v.startsWith("--")) { console.error(`site: ${name} needs a value`); process.exit(2); }
     return v;
   };
   const o = opt("--out"), out = o ? path.resolve(o) : path.join(ROOT, "_site");
   (async () => {
-    const farewell = process.argv.includes("--farewell") ? await require("./farewell").farewellInputs() : null;
+    const farewell = flag("--farewell") ? await require("./farewell").farewellInputs() : null;
     const entries = buildSite({ out, stamp: opt("--stamp"), farewell });
     console.log(`site${farewell ? " (farewell)" : ""}: ${entries.join(", ")} → ${path.relative(process.cwd(), out) || "."}`);
   })().catch(e => { console.error(e.message); process.exit(1); });

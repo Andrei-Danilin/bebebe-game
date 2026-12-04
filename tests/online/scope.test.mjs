@@ -125,6 +125,17 @@ test("the guard: the site may go live only when the live server runs this commit
   assert.equal((await run("--guard", "--wait-ms", "0")).status, 1, "no answer");
 });
 
+// SPEC-087 AC 6: a /health that never answers is named by its URL, with the usual causes (before, the message only said "did not answer")
+test("the guard's no-answer message names the URL", async () => {
+  answer = null;
+  const none = await run("--guard", "--wait-ms", "0");
+  assert.equal(none.status, 1);
+  assert.ok(none.stderr.includes(`Asked ${base}`), none.stderr);
+  assert.match(none.stderr, /no answer.*production up.*address.*network/);
+  answer = { ok: true, core: "ffffffffff", protocol: PROTO, sha: shaC };
+  assert.doesNotMatch((await run("--guard", "--wait-ms", "0")).stderr, /Asked /, "a server that answered gets no network hint");
+});
+
 // SPEC-073 review: the core matches but the server code behind it is older (a hand-started run with server=skip): the site must not go live on a domain that production refuses (deploy.js: origins)
 test("the guard: a server whose code is older than this commit's (core files changed since its commit), or that does not say its commit, holds the site back", async () => {
   answer = { ok: true, core: CORE, protocol: PROTO, sha: shaB };

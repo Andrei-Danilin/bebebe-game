@@ -10,6 +10,9 @@ const { siteUrl } = require("./site-url.js");
 
 const ROOT = path.resolve(__dirname, "..");
 const FILES = ["manifest.webmanifest", "icons"];   // copied as they are
+// the caches of the old game by the names it gave them (sw.js of every build since SPEC-001: `bebebe-v<N>`, `bebebe-<semver>-…`, `bebebe-b<N>-src|assets|audio|tracks-<hash>`, `bebebe-three-<version>`): the page and the
+// worker delete exactly these, never another app's cache of the same origin (github.io is shared; a bare "bebebe-" prefix could be somebody else's)
+const OLD_CACHES = /^bebebe-(?:b\d+-|three-|v\d+|\d+\.\d+\.\d+)/;
 const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint", "moveCodeHint", "moveCopy", "moveCopied"];
 const LANGS = ["en", "es", "pt", "ru"];
 
@@ -25,18 +28,23 @@ const BACKSLASH = String.fromCharCode(92);
 const json = v => JSON.stringify(v).replace(/</g, BACKSLASH + "u003c");
 function pageHtml({ siteUrl: site, texts, moveMax, room }) {
   let html = fs.readFileSync(path.join(__dirname, "farewell", "page.html"), "utf8");
-  for (const [mark, value] of [["/*TEXTS*/null", json(texts)], ['/*SITE*/""', json(site)], ["/*MOVE_MAX*/0", String(Number(moveMax))], ["/*ROOM*/null", json(room)]]) {
+  for (const [mark, value] of [["/*TEXTS*/null", json(texts)], ['/*SITE*/""', json(site)], ["/*MOVE_MAX*/0", String(Number(moveMax))], ["/*ROOM*/null", json(room)], ["/*CACHES*/null", json(OLD_CACHES.source)]]) {
     if (!html.includes(mark)) throw new Error("farewell: placeholder " + mark + " is missing from page.html");
     html = html.replace(mark, () => value);
   }
   return html;
 }
 
+const withCaches = text => {
+  if (!text.includes("/*CACHES*/null")) throw new Error("farewell: placeholder /*CACHES*/null is missing from sw.js");
+  return text.replace("/*CACHES*/null", () => json(OLD_CACHES.source));
+};
+
 /** writes the farewell site into `out` (already emptied by the caller); → the entries written */
 function writeFarewell(out, inputs, stamp = null) {
   if (!inputs || !/^https:\/\/[^/]+\/$/.test(inputs.siteUrl) && !/^http:\/\/localhost:\d+\/$/.test(inputs.siteUrl)) throw new Error("farewell: the new site's address is missing or has no trailing slash");
   fs.writeFileSync(path.join(out, "index.html"), pageHtml(inputs));
-  fs.copyFileSync(path.join(__dirname, "farewell", "sw.js"), path.join(out, "sw.js"));
+  fs.writeFileSync(path.join(out, "sw.js"), withCaches(fs.readFileSync(path.join(__dirname, "farewell", "sw.js"), "utf8")));
   const entries = ["index.html", "sw.js"];
   for (const f of FILES) { fs.cpSync(path.join(ROOT, f), path.join(out, f), { recursive: true }); entries.push(f); }
   if (stamp != null) { fs.writeFileSync(path.join(out, "version.txt"), String(stamp) + "\n"); entries.push("version.txt"); }

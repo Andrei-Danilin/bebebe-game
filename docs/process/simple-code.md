@@ -25,6 +25,7 @@
 | storage | `save.js` only (never `localStorage` directly) |
 | numbers | `CFG` (`src/core/config.js`), looks and sizes `LOOK` (`src/client/look.js`) |
 | a network message | `online/src/protocol.js` validators on the server; checked decoders in `src/core/snapshot.js` on the client |
+| a script's `--name value` / `--name` options, a pause | `scripts/cli.js`: `arg`, `flag`, `pause` (SPEC-087) |
 | timers | `dt`-based, in the owning module's tick (never frame counts or `setInterval` in game code) |
 | texts | `I18N` + `L()` (`src/i18n.js`), four languages |
 

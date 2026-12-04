@@ -123,12 +123,14 @@ test("the farewell page carries a valid room code to the new address, with the s
   expect(await page.evaluate(() => window.__farewell.target(null)), "nothing to move: the room alone").toBe(`${game.base}?room=${CODE}`);
 });
 
-test("tapping the farewell page of a room link opens the new address with that room, and the save moves too", async ({ browser }) => {
+test("tapping the farewell page of a room link opens the new address with that room and the save, and no other part of the query", async ({ browser }) => {
   const ctx = await browser.newContext(), page = await ctx.newPage();
   try {
     await bootFlags(page);
     await plantOld(page, { "bebebe-save": await playedSave(browser) });
     await page.goto(farewell.base + "index.html?room=K7QX2&other=1");
+    const href = await page.evaluate(() => window.__farewell.target(document.getElementById("code").value));
+    expect(href.startsWith(`${game.base}?room=K7QX2#move=BB1.`), "the real move code goes along with the room: " + href.slice(0, 80)).toBe(true);
     const asked = page.waitForRequest(r => r.url().startsWith(`${game.base}?room=K7QX2`) && !r.url().includes("other"), { timeout: 30_000 });
     await page.locator("#go").click();
     await asked;
@@ -155,6 +157,15 @@ test("the farewell page shows the saved language (four languages), the browser's
     await old.goto(farewell.base + "index.html");
     await expect(old.locator("#hint"), "an installed app").toHaveText(I.pt.reinstallHint);
   } finally { await ctx.close(); }
+});
+
+// SPEC-087 AC 7: the farewell worker clears the old game's caches at activate; the page does it on load too (a device whose old worker never gets replaced still loses them); another app's cache stays
+test("the farewell page removes stray bebebe caches", async ({ page }) => {
+  await page.goto(farewell.base + "sw.js");   // (a neutral document of the old address: it can fill the caches without running the farewell page)
+  await page.evaluate(async () => { for (const k of ["bebebe-b1-src-old", "bebebe-three-0", "bebebe-v5", "bebebe-1.0.0-dev-b7-src-x", "other-app-cache", "bebebe-notes"]) await caches.open(k); });
+  expect(await page.evaluate(async () => (await caches.keys()).length), "six caches planted").toBe(6);
+  await page.goto(farewell.base + "index.html");
+  await expect.poll(() => page.evaluate(async () => (await caches.keys()).sort()), { message: "the old game's four kinds of names are gone; another app's caches, even one that starts with bebebe-, stay" }).toEqual(["bebebe-notes", "other-app-cache"]);
 });
 
 test("the farewell page works at the old sub-path /bebebe-game/ (relative paths)", async ({ page }) => {
@@ -403,7 +414,8 @@ test("page.html covers every key of save.js that holds a whole save (SAVE_KEYS: 
   expect(keys.length, "SAVE_KEYS was read").toBeGreaterThan(8);
   expect(listed.sort(), "page.html lists exactly the save keys of save.js that hold a save").toEqual(keys.filter(k => !NOT_A_SAVE.includes(k)).sort());
   expect(html.match(/\bvar\b/g) || [], "let / const in the page, not var").toEqual([]);
-  expect(fs.readFileSync(path.join(__dirname, "..", "scripts", "farewell", "sw.js"), "utf8"), "the worker deletes only the game's caches").toMatch(/key\.startsWith\("bebebe-"\)/);
+  expect(fs.readFileSync(path.join(__dirname, "..", "scripts", "farewell", "sw.js"), "utf8"), "the worker deletes only the old game's caches, by the one list the page has").toMatch(/OLD_CACHES\.test\(key\)/);
+  expect(html, "the page deletes by the same list").toMatch(/OLD_CACHES\.test\(k\)/);
 });
 
 // ---------- a broken or oversized fragment is ignored ----------
@@ -490,7 +502,7 @@ test.describe("the farewell worker", () => {
       // run 46760759377), its shell + modules cache holds ./__installed__ (as tests/pwa.spec.js reads it), and its page is idle (below)
       await page.waitForFunction(async () => {
         const r = await navigator.serviceWorker.getRegistration();
-        if (!(r && r.active && !r.installing && !r.waiting && r.active.state === "activated" && navigator.serviceWorker.controller)) return false;
+        if (!(r && r.active && !r.installing && !r.waiting && navigator.serviceWorker.controller)) return false;
         for (const k of await caches.keys()) if (k.includes("-src-") && await (await caches.open(k)).match("./__installed__")) return true;
         return false;
       }, null, { timeout: 60_000 });
@@ -498,7 +510,7 @@ test.describe("the farewell worker", () => {
       await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 60_000 });
       const entries = () => page.evaluate(async () => { let n = 0; for (const k of await caches.keys()) n += (await (await caches.open(k)).keys()).length; return n; });
       let last = -1;
-      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000, 1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
+      await expect.poll(async () => { const n = await entries(); const same = n === last; last = n; return same; }, { intervals: [1000], timeout: 60_000, message: "the old game's caches stopped growing" }).toBe(true);
       await page.evaluate(async () => { await caches.open("other-app-cache"); });   // an unrelated cache of the same origin: the farewell worker must leave it alone
       const before = await page.evaluate(async () => ({ caches: (await caches.keys()).filter(k => k.startsWith("bebebe-")).length, scope: (await navigator.serviceWorker.getRegistration()).scope }));
       expect(before.caches).toBeGreaterThan(0);

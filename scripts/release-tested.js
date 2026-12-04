@@ -10,6 +10,7 @@
 //   node scripts/release-tested.js --commit <sha>   → full_green=true|false, exit 0|1: the merge gate by hand — does that commit have a green FULL run? (CLAUDE.md step 7)
 // A revert pushed to master (one parent), a Dependabot `deps:` merge (its run is on another sha), a master that moved after the close push (the tree differs) and any API error are false.
 // Node built-ins only (it runs in `resolve` before anything is installed); `gh` is the runner's, authenticated by GH_TOKEN, and needs `actions: read`.
+const { arg } = require("./cli");
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
@@ -83,7 +84,6 @@ function check({ event, git, gh }) {
 module.exports = { check, fullGreen, REPORT_JOBS };
 
 if (require.main === module) {
-  const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
   const cwd = path.resolve(arg("--cwd") || ROOT);
   const oneLine = text => text.replace(/[\r\n]+/g, " ");
   const summary = line => { if (process.env.GITHUB_STEP_SUMMARY) { try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n"); } catch { /* the summary is a courtesy */ } } };

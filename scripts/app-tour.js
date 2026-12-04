@@ -10,6 +10,7 @@ const fs = require("fs");
 const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl, serverUrl } = require("./site-url");
+const { pause } = require("./cli");
 const { STEP_MS, READY_MS, bounded, sh, must, modeIs, quietStart, quietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
@@ -18,7 +19,6 @@ const ONLINE_MS = 90_000;   // an online step on software GL (the lobby, the sta
 const CUTOUTS = ["tall", "corner"];   // android's display-cutout emulation overlays, in the order tried; only the first gives a notch on the short edge in both landscape directions
 const ROTATIONS = { landscape: 1, "other landscape": 3, "portrait lock": 0 };   // Settings.System user_rotation with the auto-rotate off: the game must stay landscape in all three
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 const say = line => { console.log(line); fs.appendFileSync(LOG, line + "\n"); };
 let shots = 0;
 const shotFile = name => { const file = `${String(++shots).padStart(2, "0")}-${name}.png`; say(`  screenshot ${file}`); return path.join(OUT, file); };
@@ -66,14 +66,14 @@ async function live(ctx) {
 // to the home screen from wherever the game is; a left room can land on the Online entry screen, whose Back to menu button then goes home
 const toHome = async page => {
   await page.evaluate(() => { if (window.__bb.mode !== "home") window.__bb.toHome(); });
-  await sleep(500);
+  await pause(500);
   await page.evaluate(() => { if (window.__bb.mode === "online") window.__bb.tapButton("online:back"); });
   await modeIs(page, "home");
 };
 const settings = (device, ...args) => sh(device, `settings put system ${args.join(" ")}`);
 // polls `read()` until `good(value)` or `ms` has run out → the last value
 async function settle(read, good, ms = 20_000) {
-  for (const end = Date.now() + ms; ; await sleep(500)) {
+  for (const end = Date.now() + ms; ; await pause(500)) {
     const v = await read();
     if (good(v) || Date.now() > end) return v;
   }
@@ -106,7 +106,7 @@ const numbers = (name, m) => say(`  ${name}: page ${m.w}x${m.h} of a ${m.screenL
 // the display turned to `rotation` with the auto-rotate off (the user rotation applies); a screenshot, the numbers, and the page once it has fitted itself
 async function rotateTo(ctx, name, rotation) {
   await settings(ctx.device, "user_rotation", rotation);
-  await sleep(2500);   // the system turns the display and the page fits itself
+  await pause(2500);   // the system turns the display and the page fits itself
   const read = async () => (await live(ctx)).evaluate(measure).catch(() => null);   // (a WebView that died mid-read: the next read attaches to the new one)
   const m = await settle(read, v => !!v && fillsLandscape(v));
   must(m, `${name}: the page cannot be read`);
@@ -125,7 +125,7 @@ const overlays = async device => [...(await sh(device, "cmd overlay list")).toSt
 async function withCutout(ctx, kind, fn) {
   const pkg = `com.android.internal.display.cutout.emulation.${kind}`;
   await sh(ctx.device, `cmd overlay enable ${pkg}`);
-  try { await sleep(3000); await relaunch(ctx); await fn(); } finally { await sh(ctx.device, `cmd overlay disable ${pkg}`); await sleep(2000); await relaunch(ctx); }
+  try { await pause(3000); await relaunch(ctx); await fn(); } finally { await sh(ctx.device, `cmd overlay disable ${pkg}`); await pause(2000); await relaunch(ctx); }
 }
 async function cutoutAround(ctx, kind) {
   await withCutout(ctx, kind, () => rotationLocked(ctx.device, async () => {
@@ -172,7 +172,7 @@ async function playRoom(ctx, guest) {
   await page.evaluate(() => { window.__bb.tapButton("online:start"); });
   for (const [p, who] of [[page, "the app"], [guest, "the guest"]]) await p.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: ONLINE_MS }).catch(() => { throw new Error(`${who} is not in play after Start`); });
   const [a0, g0] = [await snapshots(page), await snapshots(guest)];
-  await sleep(5000);
+  await pause(5000);
   await frames(page);
   await shot(device, "online-play");
   const [a1, g1] = [await snapshots(page), await snapshots(guest)];
@@ -183,7 +183,7 @@ async function leaveRoom(ctx, guest) {
   await page.evaluate(() => { window.__bb.leaveOnline(); });
   await page.waitForFunction(() => window.__bb.online.status === "idle", null, { timeout: STEP_MS }).catch(() => { throw new Error("the app left the room but its online status did not become idle"); });
   await toHome(page);
-  await sleep(3000);
+  await pause(3000);
   const { status, error, notice } = await online(guest);
   say(`  after the app left, the guest sees: ${JSON.stringify({ status, error, notice })}`);
   await guest.evaluate(() => { window.__bb.leaveOnline(); });
@@ -231,7 +231,7 @@ async function tierShots(page, take) {
   const auto = await page.evaluate(() => { const b = window.__bb; b.setQuality("auto"); return b.quality; });
   say(`  GPU ${gpu}; the tier the game would pick by itself here: ${JSON.stringify(auto)}`);
   await page.evaluate(() => window.__bb.setQuality("high"));
-  await sleep(2000);
+  await pause(2000);
   await drawn(page);
   await take("level-play-high");
   await page.evaluate(() => window.__bb.setQuality("low"));
@@ -252,7 +252,7 @@ async function firstScreens(ctx) {
 const STEPS = [
   // a cold start: the native splash shows while the game loads; the WebView is attached after the screenshot
   { id: "splash", what: "a screenshot 1.5 s after a cold start: the splash is up (look at splash.png)",
-    run: async ctx => { await startApp(ctx.device); await sleep(1500); await ctx.shot("splash"); await attachReady(ctx, waitReady); } },
+    run: async ctx => { await startApp(ctx.device); await pause(1500); await ctx.shot("splash"); await attachReady(ctx, waitReady); } },
   // the first launch as a kid sees it (the language screen or the comic), then the home screen with the quiet-start flags of the smoke
   { id: "home", fatal: true, what: "the game starts on a fresh install (__bbReady); the first screen and then the home screen are photographed",
     run: async ctx => {
@@ -278,7 +278,7 @@ const STEPS = [
       must(kinds.length, `the emulator offers no cutout overlay (cmd overlay list: ${have.join(", ") || "none"})`);
       // on the plain screen: under the phone-sized override of setScreen the overlay does not change the page. The width without a cutout is measured first; the override comes back after
       await resetScreen(ctx.device);
-      await sleep(3000);
+      await pause(3000);
       try {
         await relaunch(ctx);
         ctx.plainW = (await rotationLocked(ctx.device, () => rotateTo(ctx, "plain screen landscape", 1))).w;
@@ -290,7 +290,7 @@ const STEPS = [
     run: async ({ page, shot: take }) => {
       await page.evaluate(() => window.__bb.startGame(1));
       await modeIs(page, "play");
-      await sleep(2000);
+      await pause(2000);
       await drawn(page);
       await take("level-play");
       await tierShots(page, take);
@@ -302,7 +302,7 @@ const STEPS = [
         for (let i = 0; i < Math.round(4.5 / dt); i++) b.update(dt);
       });
       await modeIs(page, "win");
-      await sleep(1500);
+      await pause(1500);
       await frames(page);
       await take("level-win");
       must(await page.evaluate(() => window.__bb.progress.worlds.park.won[1] === true), "the win screen is up but progress does not mark level 1 won");
@@ -338,10 +338,10 @@ const STEPS = [
     run: async ({ device, shot: take }) => {
       const [w, h] = await screenSize(device);
       await sh(device, "input keyevent 3");
-      await sleep(2500);
+      await pause(2500);
       await take("icon-home-screen");
       await sh(device, `input swipe ${w / 2} ${Math.round(h * 0.85)} ${w / 2} ${Math.round(h * 0.2)} 300`);
-      await sleep(2000);
+      await pause(2000);
       await take("icon-app-drawer");
     } }
 ];
@@ -356,7 +356,7 @@ async function setScreen(device) {
   await sh(device, "settings put global hide_error_dialogs 1");
   await sh(device, `wm size ${SCREEN.size}`);
   await sh(device, `wm density ${SCREEN.density}`);
-  await sleep(3000);
+  await pause(3000);
   say(`  screen set to ${SCREEN.size} at density ${SCREEN.density}`);
 }
 async function resetScreen(device) {

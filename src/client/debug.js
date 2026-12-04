@@ -150,7 +150,7 @@ export function installDebug() {
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,
-    get mode() { return mode; }, set mode(v) { if (MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES
+    get mode() { return mode; }, set mode(v) { if (v !== "grownups" && MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES; SPEC-087: не «grownups» — на него ведёт только родительский вопрос (grownUps.open)
     // SPEC-017: экраны меню; wardrobePage — «looks» (наряды) или «friends» (имена друзей) во вкладке «Гардероб»; resetMenus — как при запуске
     MODES, toMap, toHome, resetMenus, shopAfterWin, closeShop, get muted() { return !ui.sfx; },   // SPEC-030: и магазин после победы → «Готово»
     get wardrobePage() { return ui.wardrobePage; }, set wardrobePage(v) { if (v === "looks" || v === "friends") ui.wardrobePage = v; },

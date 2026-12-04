@@ -18,10 +18,10 @@ const crypto = require("crypto");
 const path = require("path");
 const { pathToFileURL } = require("url");
 const { siteUrl } = require("./site-url.js");
+const { arg } = require("./cli");
 const { appOrigin } = require("./site.js");
 const { MANIFEST_NAME } = require("./app-bundle.js");
 
-const arg = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
 const READY_MS = 90_000;
 
 // SPEC-079: Cloudflare's edge injects its Web Analytics beacon into the HTML of a Workers custom domain although the setting is off. Our CSP refuses the script (nothing loads, nothing is sent), and Chromium

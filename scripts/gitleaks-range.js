@@ -5,6 +5,7 @@
 //   push / dispatch: origin/<default>..<after>; when this clone has no origin/<default> (a shallow one): <before>..<after>, and with no usable before the whole of <after> (scans more, never less);
 //   pull_request: <base>..<after> (the PR's base sha and head sha), else origin/<default>..<after>.
 const { spawnSync } = require("child_process");
+const { arg } = require("./cli");
 
 const ZEROS = /^0+$/;
 const known = sha => spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`]).status === 0;
@@ -23,6 +24,5 @@ function range({ event = "", before = "", after = "", base = "", defaultBranch =
 module.exports = { range };
 
 if (require.main === module) {
-  const opt = n => { const i = process.argv.indexOf(n); return i < 0 ? "" : process.argv[i + 1] || ""; };
-  console.log(range({ event: opt("--event"), before: opt("--before"), after: opt("--after"), base: opt("--base"), defaultBranch: opt("--default-branch") || "master" }));
+  console.log(range({ event: arg("--event", ""), before: arg("--before", ""), after: arg("--after", ""), base: arg("--base", ""), defaultBranch: arg("--default-branch") || "master" }));
 }

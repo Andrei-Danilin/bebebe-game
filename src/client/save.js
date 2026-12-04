@@ -46,7 +46,9 @@ import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } fro
  *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
-export const SAVE_VERSION = 3;              // the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt — the parents' code carries them, so a build that knows only 1 refuses it ("update the game") and keeps a save of 2 as a newer one's; 3: SPEC-077 progress.secrets, the same way
+// the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt; 3: SPEC-077 progress.secrets — the parents' code carries them, so a build that knows only 1 refuses it ("update the game")
+// SPEC-087: an added field never raises it (an older build keeps unknown fields unchanged, hard rule 7); only a spec that says why an older build would misread the save does
+export const SAVE_VERSION = 3;
 export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-save-backup", broken: "bebebe-save-broken", session: "bebebe-save-session",
   migration: "bebebe-save-before-migration", reset: "bebebe-save-before-reset", reset2: "bebebe-save-before-reset-2", import: "bebebe-save-before-import", restore: "bebebe-save-before-restore", marker: "bebebe-save-erased", errors: "bebebe-errors", probe: "bebebe-probe" });
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);

@@ -1,7 +1,7 @@
 // SPEC-076 AC 10–15 (step 5): the sticker album — a tab of the Character screen with one page per world: the red dot of a new find, paging by keys, pad and swipe, the page of the world played last first, a found sticker and a
 // silhouette, a sticker shown big, the stamp of a full page (and the event albumPageDone once), a page of a world the Full game opens (🎁) and of one the progress keeps shut, the line on the Progress page, the Back paths.
 const { test, expect } = require("./pw");
-const { openGame, frames, padPress, stubPads, storedSave, giveFinds: give } = require("./helpers");
+const { openGame, frames, padPress, softly, stubPads, storedSave, giveFinds: give } = require("./helpers");
 
 const album = page => page.evaluate(() => window.__bb.albumInfo);
 const key = async (page, k) => { await page.keyboard.press(k); await frames(page); };
@@ -276,7 +276,7 @@ for (const [name, size, query] of [["desktop", { width: 1400, height: 930 }, ""]
     await page.setViewportSize(size);
     const errors = await openGame(page, { query });
     const cases = [["one find", ["park-3"], 0], ["a full page", ["park-3", "park-6", "park-9", "park-12", "park-15", "park-18"], 0], ["the Book", [], 6]];
-    const seen = [];
+    const soft = softly();
     for (const [what, finds, pg] of cases) {
       for (const how of ["mouse", "Escape"]) {
         await page.evaluate(() => window.__bb.resetMenus());
@@ -285,13 +285,13 @@ for (const [name, size, query] of [["desktop", { width: 1400, height: 930 }, ""]
         await page.evaluate(n => window.__bb.showAlbumPage(n), pg);
         await frames(page);
         const at = await okCentre(page);
-        expect(at, `${what}: OK is drawn`).not.toBeNull();
-        if (how === "mouse") await page.mouse.click(at.x, at.y); else await page.keyboard.press("Escape");
+        soft(at, `${what}: OK is drawn`).not.toBeNull();
+        if (how === "mouse" && at) await page.mouse.click(at.x, at.y); else await page.keyboard.press("Escape");
         await frames(page);
-        seen.push(`${what}/${how}: ${await page.evaluate(() => window.__bb.mode)}`);
+        soft(await page.evaluate(() => window.__bb.mode), `${what}/${how}: the screen it closes to`).toBe("home");
       }
     }
-    expect(seen.filter(s => !s.endsWith(": home")), "every way closes the screen").toEqual([]);
+    soft.done();
     expect(errors).toEqual([]);
   });
 }

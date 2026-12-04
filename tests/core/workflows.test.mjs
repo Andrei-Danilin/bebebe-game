@@ -340,3 +340,10 @@ test("shots.yml (SPEC-074 AC 11): a hand start (and a push of its own file on a 
   assert.match(t, /if: \$\{\{ always\(\) \}\}\n {8}with:\n {10}name: shots\n {10}path: reports\/shots\/\n {10}if-no-files-found: ignore\n {10}retention-days: 14/);
   assert.ok(!/secrets\./.test(t), "the sheet needs no secret");
 });
+
+// SPEC-087 AC 5: the clock guard's message says what can be done on master (the commit date cannot be fixed there)
+test("release.yml: the commit-time guard says to start the run again later, not to fix the commit date", () => {
+  const y = read("release.yml");
+  assert.match(y, /Start the run again later: gh workflow run release\.yml --ref master/);
+  assert.doesNotMatch(y, /Fix the commit date/);
+});
