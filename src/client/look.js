@@ -379,7 +379,7 @@ export const LOOK = {
     // над рядом «Готово»), ширина левой колонки (вид игрока и имя), промежуток колонок, доля остального под таблицу миров, окошко 3D-вида,
     // высоты: имя, строка итога (звёзды, миры), строка мира, заголовок, клетка вещи / улучшения; кегли: текст, заголовок; самый мелкий
     // текст, доля названия мира в строке (только компьютер); SPEC-089: top — на промежуток кнопок ниже вкладок (вкладки кончаются на 87), frame — поле карточки с видом вокруг окошка и имени; phone — то же на телефоне (CSS px; без верха и низа — под полосой вкладок)
-    progress: { top: 95, bottom: 528, left: 200, gap: 16, mid: 0.61, pv: 190, frame: 4, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.36,
+    progress: { top: 95, bottom: 528, left: 200, gap: 12, mid: 0.59, pv: 190, frame: 4, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.33,
       phone: { left: 112, gap: 12, mid: 0.47, pv: 104, frame: 4, nameH: 24, sumH: 24, rowH: 30, titleH: 17, cellH: 27, text: 15, title: 15 } },
     map: { cols: 5, stop: 62, phoneStop: 46, boss: 1.22, starRow: 0.3, tabH: 52, backW: 140, coinsW: 150, phoneCoins: 88, titleH: 38, phoneTitleH: 30,
       bounce: 4, bounceSpeed: 5, swipe: 50, toastTime: 2.5, toastRows: 2, toastLine: 1.1, toastPadY: 0.3, dotW: 4, dash: 2, dashGap: 9, path: "rgba(255,255,255,.9)", pageR: 18, ringPad: 5, ringW: 4, badgeMin: 11,
