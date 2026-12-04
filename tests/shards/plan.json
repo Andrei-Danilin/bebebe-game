@@ -2,7 +2,6 @@
  "shards": 10,
  "entries": [
   [
-   ["bosses.spec.js"],
    ["csp.spec.js"],
    ["finds.spec.js"],
    ["input-safety.spec.js"],
@@ -71,6 +70,7 @@
   ],
   [
    ["audio-offline.spec.js"],
+   ["bosses.spec.js"],
    ["economy.spec.js"],
    ["env.spec.js"],
    ["gameplay.spec.js"],
@@ -132,8 +132,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in en (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
-   ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
-   ["wardrobe.spec.js"]
+   ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"]
   ],
   [
    ["balance.spec.js"],
@@ -150,9 +149,9 @@
    ["storyfit.spec.js"]
   ],
   [
-   ["assets.spec.js"],
    ["back.spec.js"],
    ["errors.spec.js"],
+   ["fixedstep.spec.js"],
    ["input-surfaces.spec.js"],
    ["noflash.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -213,7 +212,6 @@
   ],
   [
    ["art.spec.js"],
-   ["fixedstep.spec.js"],
    ["modules.spec.js"],
    ["names.spec.js"],
    ["native.spec.js"],
@@ -258,6 +256,7 @@
    ["phone.spec.js","tablet","an iPad-sized touch screen is not a phone"],
    ["phone.spec.js","tablet portrait","an iPad in portrait plays letterboxed, with no rotate wall"],
    ["pwa.spec.js"],
+   ["wardrobe.spec.js"],
    ["worlds.spec.js"]
   ],
   [
@@ -273,6 +272,7 @@
    ["audio.spec.js"],
    ["entitlement.spec.js"],
    ["i18n.spec.js"],
+   ["invariants.spec.js"],
    ["offline.spec.js"],
    ["phone.spec.js","phone banner 844×390","the phone banner never covers the hero (844×390)"],
    ["phone.spec.js","phone banner 932×430","the phone banner never covers the hero (932×430)"],
@@ -288,15 +288,14 @@
    ["phone.spec.js","phone shop 667×375","the phone shop fits with wider fonts (667×375)"],
    ["phone.spec.js","phone shop 844×390","the phone shop fits with wider fonts (844×390)"],
    ["phone.spec.js","phone shop 932×430","the phone shop fits with wider fonts (932×430)"],
-   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"],
-   ["zz-shots.spec.js"]
+   ["phone.spec.js","rotate overlay off the phone mode","it shows and nothing under it reacts"]
   ],
   [
+   ["assets.spec.js"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["invariants.spec.js"],
    ["menus.spec.js"],
    ["online-compat.spec.js"],
    ["online-feel.spec.js"],
