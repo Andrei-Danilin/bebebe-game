@@ -16,6 +16,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - The tutorial has a new page: look for stickers and secrets (SPEC-088).
 - The Android app gets game updates by itself, like the website (SPEC-061).
 - A privacy policy in four languages, on the site (/privacy) and on the grown-ups screen (SPEC-086).
+- Sleepy dad snores and the goal secret cheers (SPEC-087).
 
 ### Changed
 
@@ -24,10 +25,13 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - The Android app downloads game updates on Wi-Fi only (Update now still works on any network) (SPEC-082).
 - Buttons have one text size and keep their padding to the painted edge; some long labels are shorter (SPEC-074).
 - CI: the test shards get 26 minutes (a slow package mirror could hold the first install) (SPEC-078).
+- The dates of found stickers and secrets are stored in one format (SPEC-087).
 
 ### Fixed
 
 - Long secret names on the phone's Book page and the phone wardrobe's Buy note fit again (SPEC-081).
+- The grown-ups screen can no longer be opened past the parents' question from the console (SPEC-087).
+- The old address's farewell page also clears the old game's caches (SPEC-087).
 - The Album's OK button works again (a tap on it did nothing since the album got page swipes) (SPEC-080).
 - The release waits for the new server everywhere and is not stopped by Cloudflare's injected analytics script (which the site blocks) (SPEC-079).
 - Buttons fit their text and stay inside their cards on every screen; the online heroes are centred (SPEC-064).

@@ -153,8 +153,17 @@ test("progress.finds: a fresh one has none, a stored one loads, a broken field o
   assert.deepEqual(freshProgress().finds, {});
   assert.deepEqual(loadProgress({ finds: { "park-3": "2026-12-02T10:00:00.000Z" } }).finds, { "park-3": "2026-12-02T10:00:00.000Z" });
   for (const bad of ["x", 5, null, [], ["park-3"], true]) assert.deepEqual(loadProgress({ finds: bad }).finds, {}, JSON.stringify(bad));
-  assert.deepEqual(loadProgress({ finds: { "park-3": 5, "park-6": "2026-12-02", "park-9": "yesterday", "nope-1": "2026-12-02" } }).finds, { "park-6": "2026-12-02" });
+  assert.deepEqual(loadProgress({ finds: { "park-3": 5, "park-6": "2026-12-02", "park-9": "yesterday", "nope-1": "2026-12-02" } }).finds, { "park-6": "2026-12-02T00:00:00.000Z" });
   assert.deepEqual(loadProgress({}).finds, {});
+});
+
+// SPEC-087 AC 9: a date text of a find or a secret is stored as ISO text (an odd but parseable text is not kept as it came: the code and the save carry one shape); the field's shape is the same, so no new name, no version raise
+test("a date text is stored as ISO (finds and secrets); a text Date.parse refuses is still dropped", () => {
+  const odd = { a: "2026-12-02", b: "Dec 2, 2026 10:00:00 UTC", c: "2026-12-02T10:00:00+02:00", d: "2026-12-02T10:00:00.000Z" }, iso = { a: "2026-12-02T00:00:00.000Z", b: "2026-12-02T10:00:00.000Z", c: "2026-12-02T08:00:00.000Z", d: "2026-12-02T10:00:00.000Z" };
+  const finds = loadProgress({ finds: { "park-3": odd.a, "park-6": odd.b, "park-9": odd.c, "park-12": odd.d, "park-15": "yesterday" } }).finds;
+  assert.deepEqual(finds, { "park-3": iso.a, "park-6": iso.b, "park-9": iso.c, "park-12": iso.d });
+  const secrets = loadProgress({ secrets: { sleepy: odd.b, dizzy: odd.c, grouphug: "never", nope: odd.a } }).secrets;
+  assert.deepEqual(secrets, { sleepy: iso.b, dizzy: iso.c });
 });
 
 test("a find dated later than now + a day keeps the sticker with the date clamped to now (hard rule 7: nothing is lost); only the album date is dropped", () => {

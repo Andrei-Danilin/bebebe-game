@@ -16,6 +16,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
 const { RULES, RULE_IDS, messageValue } = require("./quality-rules.js");
+const { arg, flag } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const BASELINE_FILE = path.join(ROOT, "quality", "baseline.json");
@@ -507,15 +508,15 @@ const RUNNERS = { eslint: runEslint, knip: runKnip, jscpd: runJscpd };
 /** the command: returns the exit code. `runners` are the tools, `file` the baseline, `master` says what origin/master's baseline is (a test passes fakes). */
 async function main(argv = process.argv.slice(2), deps = {}) {
   const { runners, log, file, master } = { runners: RUNNERS, log: console.log, file: BASELINE_FILE, master: masterBaseline, ...deps };
-  const has = f => argv.includes(f), started = Date.now();
-  if (has("--top")) return runTop({ n: Number(argv[argv.indexOf("--top") + 1]) || 5, file, log });
-  if (has("--init")) return runInit({ runners, force: has("--force"), file, log });
+  const started = Date.now();
+  if (flag("--top", argv)) return runTop({ n: Number(arg("--top", undefined, argv)) || 5, file, log });
+  if (flag("--init", argv)) return runInit({ runners, force: flag("--force", argv), file, log });
   const baseline = loadBaseline(file);
   if (!baseline) { log("quality: there is no quality/baseline.json. The first one is written by `node scripts/quality.js --init`."); return 1; }
   const current = await measure(runners);
-  if (has("--update")) return runUpdate({ current, baseline, file, log });
+  if (flag("--update", argv)) return runUpdate({ current, baseline, file, log });
   const seconds = () => `${((Date.now() - started) / 1000).toFixed(1)} s`;
-  return runCheck({ current, baseline, files: has("--changed") ? changedFiles() : null, log, seconds, master });
+  return runCheck({ current, baseline, files: flag("--changed", argv) ? changedFiles() : null, log, seconds, master });
 }
 
 module.exports = { FOLDERS, JSCPD, masterBaseline, flatten, groupRules, duplication, compare, update, init, guard, parseBaseline, problemLines, summaryMarkdown, touchedLines, topHotSpots, knipFindings, findingsOf, measure, main };

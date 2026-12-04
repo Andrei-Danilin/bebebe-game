@@ -1,6 +1,6 @@
 # SPEC-087 — Tidy-ups: the save-version rule, the snore and cheer sounds, and small findings from the last reviews
 
-Status: ready
+Status: done (merged by "Merge SPEC-087", see git log)
 Complexity: S
 Branch: SPEC-087-tidy-ups
 Decided by:

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { LOOK } from "../../src/client/look.js";
 
 const require = createRequire(import.meta.url);
 const A = require("../../scripts/audio.js");
@@ -24,7 +25,7 @@ test("the manifest is fresh: every srcHash matches audio/src/ + scripts/audio.js
 const NEW_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
 test("every file is listed and exists, and the kinds match the config", () => {
   const sources = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
-  assert.equal(sources.length, 63, "audio/src/ holds the 49 sources of SPEC-047 and the 14 of SPEC-052");
+  assert.equal(sources.length, 65, "audio/src/ holds the 49 sources of SPEC-047, the 14 of SPEC-052 and the 2 of SPEC-087 (snore, cheer)");
   assert.deepEqual(config.sounds.map(s => s.name).sort(), sources, "one config entry per source file, no entry without a file");
   assert.deepEqual([...byName.keys()].sort(), sources, "one manifest entry per source");
   const onDisk = fs.readdirSync(OUT).filter(f => f.endsWith(".mp3")).sort();
@@ -57,6 +58,16 @@ test("the splash: gain +4 dB and limit: true in its entry only; shipped peak <= 
   assert.ok(m.peak <= -1, "shipped peak " + m.peak + " dBFS");
   assert.ok(m.rms - m.rmsPlain >= 3, `louder by ${m.rms - m.rmsPlain} dB RMS (${m.rmsPlain} -> ${m.rms})`);
   assert.ok(manifest.files.filter(f => f.name !== "splash").every(f => f.rmsPlain === undefined), "only the limited sound has a plain level");
+});
+
+// SPEC-087 AC 2: the joke secrets' sounds (SPEC-077) have files; a joke that names no file would stay silent
+test("the sleepy and goal secrets name sounds that exist", () => {
+  const jokes = LOOK.SECRET_LOOK.jokes;
+  for (const id of ["sleepy", "goal"]) {
+    const e = byName.get(jokes[id].sfx);
+    assert.ok(e, `${id}: ${jokes[id].sfx} is in the manifest`);
+    assert.equal(e.kind, "sfx", id);
+  }
 });
 
 test("the audio numbers are the ones of the spec (the budgets are not loosened quietly)", () => {

@@ -8,6 +8,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { arg } = require("./cli");
 const { finding, MARK } = require("./security-findings.js");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -138,12 +139,11 @@ function toFinding(r) {
 module.exports = { behind, check, render, toFinding, realEnv, TITLE, DEADLINE_DAYS, ZERO_MINORS, MARK };
 
 if (require.main === module) {
-  const opt = n => { const i = process.argv.indexOf(n); return i < 0 ? null : process.argv[i + 1]; };
-  const today = opt("--today") || new Date().toISOString().slice(0, 10);
+  const today = arg("--today") || new Date().toISOString().slice(0, 10);
   check(realEnv(), today).then(r => {
     const md = render(r);
     console.log(md);
-    if (opt("--summary")) fs.appendFileSync(opt("--summary"), md + "\n");
-    if (opt("--out")) { const f = toFinding(r); fs.writeFileSync(opt("--out"), JSON.stringify(f ? [f] : [], null, 2)); }
+    if (arg("--summary")) fs.appendFileSync(arg("--summary"), md + "\n");
+    if (arg("--out")) { const f = toFinding(r); fs.writeFileSync(arg("--out"), JSON.stringify(f ? [f] : [], null, 2)); }
   }).catch(e => { console.error("maintenance-check: " + e.message); process.exitCode = 1; });
 }

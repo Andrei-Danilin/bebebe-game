@@ -21,6 +21,8 @@ function screensOf(b) {
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
+  // SPEC-087: __bb.mode does not open the grown-ups screen; the audit answers the real gate (the card's right answer button) in the page
+  const grownUps = () => { b.mode = "settings"; b.grownUps.open(); const g = b.grownUps.gate; [...document.querySelectorAll("#gate button[data-act=answer]")].find(x => x.textContent === String(g.a * g.b)).click(); };
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
   // SPEC-076: the Album tab on the page of `world` with the finds `ids` (`after` — the state the screen is in)
   const albumOf = (ids, world, after) => () => {
@@ -109,7 +111,7 @@ function screensOf(b) {
     ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (full game owned)", () => { fresh(); b.resetMenus(); quality(3); b.CFG.MONETIZATION.enforce = true; b.entitlement.set("full", "test"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
-    ["grown-ups (undo offered)", () => { fresh(); b.resetMenus(); b.mode = "grownups"; }, { mode: "grownups", id: "grownups:undo" }],   // (installScreens made a real reset copy: the Undo of a reset that has been done)
+    ["grown-ups (undo offered)", () => { fresh(); b.resetMenus(); grownUps(); }, { mode: "grownups", id: "grownups:undo" }],   // (installScreens made a real reset copy: the Undo of a reset that has been done)
     ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],

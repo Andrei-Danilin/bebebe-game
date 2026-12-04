@@ -8,6 +8,7 @@
 // tests/invariants.spec.js requires this file (render, section, sectionKeys) and fails when the section is stale.
 const fs = require("fs");
 const path = require("path");
+const { flag } = require("./cli");
 
 // The objects in the table. A later spec adds its own (SPEC-009: REWARD, UPGRADES, WARDROBE_TIERS).
 const OBJECTS = ["CFG", "GLOVES", "KISSES", "RESCUE_KIT", "REWARD", "WARDROBE_TIERS", "UPGRADES"];
@@ -162,7 +163,7 @@ if (require.main === module) {
   const doc = lf(raw), cur = section(doc);
   if (cur === null) { console.error(`docs/game-design.md has no ${START} … ${END} markers`); process.exit(1); }
   const next = render(src);
-  if (process.argv.includes("--check")) {
+  if (flag("--check")) {
     if (cur !== next) { console.error("docs/game-design.md numbers are out of date: run npm run docs:numbers"); process.exit(1); }
     console.log("docs numbers up to date");
   } else if (cur === next) console.log("docs numbers already up to date");

@@ -5,13 +5,14 @@
 //   npm run bench:core  [-- --games 100 --seconds 60]
 const path = require("path");
 const { pathToFileURL } = require("url");
+const { arg } = require("./cli");
 
-const arg = (name, def) => { const i = process.argv.indexOf("--" + name); return i > 0 ? Number(process.argv[i + 1]) : def; };
+const num = (name, def) => Number(arg("--" + name, def));
 
 async function main() {
   const core = await import(pathToFileURL(path.join(__dirname, "..", "src", "core", "index.js")).href);
   const { CFG, WORLDS, autopilot, createGame, levelsPerWorld, setProgress, step, withGame } = core;
-  const GAMES = arg("games", 100), SECONDS = arg("seconds", 60), DT = CFG.STEP, STEPS = Math.round(SECONDS / DT);
+  const GAMES = num("games", 100), SECONDS = num("seconds", 60), DT = CFG.STEP, STEPS = Math.round(SECONDS / DT);
   setProgress(null);
   const t0 = performance.now();
   const games = Array.from({ length: GAMES }, (_, i) => {

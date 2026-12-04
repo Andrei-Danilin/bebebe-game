@@ -35,7 +35,7 @@ size) and warns about a sound longer than 2.5 s, a music cut of more than 15 s, 
 Measured on the shipped MP3s the music is −18.4 LUFS (ffmpeg's loudnorm reads 0.4 LU under its target; the test allows ±1 LU).
 
 Budgets (`LOOK.AUDIO`, tested in `tests/audio/manifest.test.mjs`): a sound or loop ≤ 60 KB, a jingle ≤ 120 KB, a music track ≤ 1.8 MB, all of
-`assets/audio/` ≤ 13 MB (now 10.4 MB), what the service worker precaches ≤ `AUDIO.PRECACHE_MAX` 3.5 MB (now 2.9 MB). `assets/audio/` is not counted in the art budget.
+`assets/audio/` ≤ 13 MB (now 10.6 MB), what the service worker precaches ≤ `AUDIO.PRECACHE_MAX` 3.5 MB (now 3.0 MB). `assets/audio/` is not counted in the art budget.
 
 ### Add or replace a sound
 
@@ -115,6 +115,7 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | a kid kicks the ball (and when it bounces off a wall) / the paper plane takes off | `kick` / `whee` | core (`worlditems.js`; `slot` = the kicker's) |
 | Dad eats the cupcake / the ball bonks him / the snowball freezes him | `munch` / `bonk` / `freeze` | core (`worlditems.js`; `slot` "big") |
 | a kid joins the lobby (or comes back after a drop) / leaves or drops | `join` / `leave` — quiet (`AUDIO.OTHERS`), **only while the room is a lobby** (both roomStates `phase: "lobby"`; a level in play makes none); not for our own join; not on the owner's own screen for the kid he pressed Remove on (and the removed kid's state is cleared, so he hears nothing). The Room sends no reason for a freed slot, so other guests hear `leave` for a Remove until it does (BACKLOG) | client (`ui/online.js` `hooks.roomState`, `online/lobby.js` `presenceChanges`) |
+| the "Sleepy dad" secret: Dad yawns and the Zzz cloud shows / the "GOAL!" secret: the ball reaches the pond | `snore` / `cheer` (SPEC-087: Andrei made them; `LOOK.SECRET_LOOK.jokes.sleepy.sfx` / `.goal.sfx`, played by `fx.js` `jokeFx`; the actor's `slot` decides full volume or `OTHERS`) | client (`fx.js`) |
 | the coin rain starts (SPEC-051) / a coin of it is taken | `coin_rain` / `coin` (`slot` = the kid's; `GAP.coin` keeps them from stacking) — the music stays at `AUDIO.MUSIC_RAIN` for the whole rain, after the `win` jingle | core (`rain.js`) |
 
 SPEC-052: the tricks' and items' sounds have files now (the beeps of SPEC-042 / 043 stay as the fallback in `sound.js`).

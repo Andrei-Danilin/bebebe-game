@@ -88,6 +88,18 @@ test("the one entrance to the grown-ups screen is Settings → For grown-ups: it
   expect(errors).toEqual([]);
 });
 
+// SPEC-087 AC 3: the console cannot take a player past the gate (the app build already ignores the debug flags)
+test("__bb.mode cannot open the grown-ups screen past the gate", async ({ page }) => {
+  const errors = await openGame(page);
+  await page.evaluate(() => { window.__bb.mode = "settings"; window.__bb.mode = "grownups"; });
+  await frames(page);
+  expect(await page.evaluate(() => [window.__bb.mode, !!window.__bb.grownUps.gate]), "still on Settings, no gate opened by the setter").toEqual(["settings", false]);
+  await page.evaluate(() => window.__bb.grownUps.open());
+  await answerGate(page);
+  await page.waitForFunction(() => window.__bb.mode === "grownups");
+  expect(errors).toEqual([]);
+});
+
 // SPEC-075 AC 7: three boxes, each with the buttons that were on the page; the small line; Back goes to Settings; the old page and its quality view are gone
 test("the grown-ups screen: three boxes with their buttons, the small line of version, Error log and Network panel; Back goes to Settings", async ({ page }) => {
   const errors = await openGame(page);
@@ -116,7 +128,8 @@ test.describe("the grown-ups screen's texts fit", () => {
         await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
         const fits = async what => {
           for (const l of ["en", "es", "pt", "ru"]) {
-            await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.mode = "grownups"; }, l);
+            await page.evaluate(lang => window.__bb.setLang(lang), l);
+            if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // (the gate: __bb.mode does not open the screen, SPEC-087)
             await frames(page);
             const r = await page.evaluate(() => { const b = window.__bb, card = b.cards[0]; return { cut: b.hudRects.filter(h => /…/.test(h.text || "")).map(h => h.text), over: b.textOverflows, shrunk: b.layoutShrunk,
               outside: [...b.hudRects, ...b.buttonRects].filter(h => h.id && h.id.startsWith("grownups:") && (h.x < card.x || h.x + h.w > card.x + card.w || h.y + h.h > card.y + card.h)).map(h => h.id) }; });
@@ -143,7 +156,8 @@ test("the Privacy card shows the text in four languages and scrolls at 640×360"
     const errors = await openGame(page, { query: "?phone=1" });
     await stubPads(page);
     for (const l of ["en", "es", "pt", "ru"]) {
-      await page.evaluate(lang => { window.__bb.setLang(lang); window.__bb.mode = "grownups"; }, l);
+      await page.evaluate(lang => window.__bb.setLang(lang), l);
+      if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // the gate: __bb.mode does not open the screen (SPEC-087)
       await frames(page);
       await tapScreen(page, "grownups:privacy");
       const doc = privacyDoc(l), got = await page.evaluate(() => {

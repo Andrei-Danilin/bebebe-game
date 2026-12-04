@@ -18,6 +18,7 @@ const { MANIFEST_NAME, makeBundle } = require("./app-bundle");
 const { buildAppWeb } = require("./app-web");
 const { appOrigin, buildSite } = require("./site");
 const smoke = require("./app-smoke");
+const { pause } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const PORT = 8099;
@@ -94,12 +95,11 @@ function startServer(root, port = PORT) {
 }
 
 // ---------- on the emulator ----------
-const { sleep } = smoke;
 const FAIL_MS = 150_000;
 const STAYS_MS = 35_000;   // how long B must stay once it runs: more than CFG.APP_UPDATE.READY_WAIT (30 s; tests/core/app-update-smoke.test.mjs pins it)
 /** polls `test(page)` until it is truthy; a page that went away (the WebView reloads into a bundle) is attached again, an app the system killed is started again (app-smoke's ensureAlive) */
 async function until(ctx, ms, test, api = smoke) {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(3000)) {
+  for (const end = Date.now() + ms; Date.now() < end; await pause(3000)) {
     try { const v = await test(ctx.page); if (v) return v; } catch (e) { ctx.page = await api.attach(ctx.device).catch(() => ctx.page); }
     await smoke.ensureAlive(ctx, api);
   }
@@ -131,7 +131,7 @@ const checksOf = server => [
       server.setPhase("C");
       await smoke.relaunch(ctx);
       await until(ctx, FAIL_MS, () => manifestAsked(server, "C"));
-      await sleep(10_000);
+      await pause(10_000);
       smoke.must(zipsAsked(server, "C").length === 0, "the bundle of a refused manifest was downloaded");
       smoke.must((await current(ctx.page)).id === "builtin", "the app left its built-in files");
       await until(ctx, 30_000, async page => /signature was refused/.test(await errorLog(page)));
@@ -144,7 +144,7 @@ const checksOf = server => [
       await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true && window.__bb.mode === "home"));
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
-      await sleep(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
+      await pause(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
       smoke.must((await current(ctx.page)).version?.endsWith(`-${VERSIONS.B}`), "bundle B was rolled back although the home screen drew");
     } },
   { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
@@ -159,7 +159,7 @@ const checksOf = server => [
       const asked = zipsAsked(server, "D").length;
       await smoke.relaunch(ctx);
       await until(ctx, FAIL_MS, () => server.requests.filter(r => r === `D ${MANIFEST_PATH}`).length >= 2);
-      await sleep(10_000);
+      await pause(10_000);
       smoke.must(zipsAsked(server, "D").length === asked, "the rolled-back bundle was downloaded again");
     } },
   { id: "no-crash", what: "the app never crashed during the whole run: logcat has no FATAL EXCEPTION of its package (a restart after the system's Google-services kill is the only restart the smoke accepts)",
