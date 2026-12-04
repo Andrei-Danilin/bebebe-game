@@ -1,6 +1,6 @@
 # SPEC-088 — Tutorial page D: look for stickers and secrets
 
-Status: ready
+Status: done (merged by "Merge SPEC-088", see git log)
 Complexity: S
 Branch: SPEC-088-tutorial-stickers-secrets
 Decided by:
