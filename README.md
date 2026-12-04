@@ -181,7 +181,7 @@ Menus:
 | Story scene | `Enter` / `Space` / `→` — next, `←` — back, `Esc` — skip | A — next, B — skip | tap — next, Skip |
 | How to play | `Enter` / `Space` — Practice (the two practice games), `V` — Pictures, `Esc` — back to the chapters | A — Practice, X — Pictures, Y / B — back | Pictures, Practice |
 | Tutorial | pages as a story scene (`Esc` — skip the whole tutorial); in a practice game `P` / `Esc` — pause (Continue · Try again · Skip), `Q` in the pause — skip | Start — pause, B in the pause — skip | Skip on every page, ⏭ in the corner of a practice game |
-| Character | `←` / `→` — tab (in the Album: page; at its first and last page: tab), `Enter` / `Esc` — done; `R` — random outfit in the Wardrobe | D-pad left/right — tab, X — random outfit (Y — Player 2) | tap the tabs |
+| Character | `←` / `→` — tab (from Progress on through the Album's pages and the Book of secrets to Items), `Enter` / `Esc` — done; `R` — random outfit in the Wardrobe | D-pad left/right — tab, X — random outfit (Y — Player 2) | tap the tabs |
 
 ## Items
 
@@ -252,16 +252,16 @@ Coins (the win screen shows one line for each):
 
 Leaving a level before the win (pause → Map or Home) pays the hugs only; leaving during the final hug still counts as the win.
 
-**Character** (home screen; after a level the **Character** button opens it on Items) has five tabs: **Progress** ·
-**Album** · **Items** · **Wardrobe** (outfits and names, see below) · **Upgrades**. **Progress** (opened from home) shows player 1's
+**Character** (home screen; after a level the **Character** button opens it on Items) has four tabs: **Progress** ·
+**Items** · **Wardrobe** (outfits and names, see below) · **Upgrades**. **Progress** (opened from home) shows player 1's
 look and name, the stars (out of 240) and finished worlds, one row per world (stars out of 60, levels won out of 20, a
 "done" stamp, a padlock on a locked world; under the rows, which world to finish next), the bag (gloves, air kisses, rescue kits), the upgrade levels and how
-many clothes you own. The page is only for looking. **Items**: gloves, air kisses and rescue kits, got with coins
+many clothes you own, and has two buttons: **Album** and **Secrets** (they open the sticker album and the Book of secrets). The page is otherwise only for looking. **Items**: gloves, air kisses and rescue kits, got with coins
 ("Get for 🪙 N") in packs.
 
 **Hidden stickers and the album.** On levels 3, 6, 9, 12, 15 and 18 of every world a sticker is hidden (36 in all): behind a bush, in a corner, behind a house.
 When a player gets close it sparkles; run over it to pick it up ("Found it!"). It is kept at once, even if the level is lost, and it is never hidden again.
-The **Album** tab keeps one page per world: found stickers sit in their places, the missing ones are grey silhouettes that say which level hides them, and a full page
+The **Album** (the button on Progress) keeps one page per world: found stickers sit in their places, the missing ones are grey silhouettes that say which level hides them, and a full page
 gets a "Complete!" stamp and two funny accessories as a reward (see **Accessories**). The level card and the map show which levels still hide one. In an online room every kid has their own copy of the sticker, so nobody can take it from a friend.
 
 **Secrets and the Book of secrets.** Twelve little jokes are hidden in how you play: Dad yawns and snores when nobody bothers him, a kid who spins round and round gets dizzy,
