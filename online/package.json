@@ -9,7 +9,7 @@
     "test": "node --test --test-concurrency=1 \"../tests/online/*.test.mjs\""
   },
   "devDependencies": {
-    "wrangler": "4.169.0"
+    "wrangler": "4.169.1"
   },
   "overrides": {
     "ws": "8.23.1"
