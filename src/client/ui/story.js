@@ -310,7 +310,7 @@ function drawThanks(area, g, n) {
 }
 export function drawScene() {
   if (!ui.storyScene) return;
-  const M = LOOK.MENU_LOOK, S = M.scene, minMain = PHONE ? minPx("main") : 14;
+  const M = LOOK.MENU_LOOK, S = M.scene;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
   const pages = scenePages(ui.storyScene.id), n = pages.length, pg = /** @type {any} */ (pages[ui.storyScene.page]), last = ui.storyScene.page === n - 1;
   const before = ui.storyScene.play;                           // перед уровнем: на последней странице «Играть»
