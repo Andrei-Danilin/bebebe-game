@@ -108,6 +108,16 @@ test("the checks: bad signature, switch, rollback, after the shared start (bridg
   for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
 });
 
+test("the switch is done only on a NEW page of bundle B: the old page A, which the plugin already calls B a moment before the reload (runs 47242334667, 50117227849), is not it", () => {
+  const B = smoke.VERSIONS.B, page = { old: false, ready: true, home: true, version: `1797529540-${B}` };
+  assert.equal(smoke.switchedTo(page, B), true, "the reloaded page: unmarked, ready, at home, running B");
+  assert.equal(smoke.switchedTo({ ...page, old: true }, B), false, "page A with current() = B already: the reload has not happened yet");
+  for (const [what, change] of [["not ready", { ready: false }], ["not at home", { home: false }], ["still the built-in bundle", { version: "1.0.1-dev" }], ["another bundle", { version: `1797529542-${smoke.VERSIONS.D}` }], ["no version", { version: undefined }]]) assert.equal(smoke.switchedTo({ ...page, ...change }, B), false, what);
+  // the check itself marks the page that runs before the switch, and waits on the state of a page — never on current() alone
+  const code = fs.readFileSync(new URL("../../scripts/app-update-smoke.js", import.meta.url), "utf8"), sw = code.slice(code.indexOf('{ id: "switch"'), code.indexOf('{ id: "rollback"'));
+  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await markPage\(ctx\.page\);\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), VERSIONS\.B\)/);
+});
+
 test("the evidence keeps the updater's lines of a logcat — the plugin, the page's console, the WebView — and nothing else", () => {
   const log = ["01 I CapgoUpdater: Auto update is disabled", "02 I SystemServer: boot", "03 E Capacitor/Console: app update: a manifest signature was refused", "04 D chromium: [INFO:CONSOLE] x", "05 V ActivityManager: Start proc"].join("\n");
   assert.deepEqual(smoke.updaterLines(log).split("\n").map(l => l.slice(0, 2)), ["01", "03", "04"]);
