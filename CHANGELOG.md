@@ -28,6 +28,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - Buttons have one text size and keep their padding to the painted edge; some long labels are shorter (SPEC-074).
 - CI: the test shards get 26 minutes (a slow package mirror could hold the first install) (SPEC-078).
 - The dates of found stickers and secrets are stored in one format (SPEC-087).
+- The website ignores test settings in its address, and its security policy no longer lets the page talk to the test server (SPEC-090).
 
 ### Fixed
 
