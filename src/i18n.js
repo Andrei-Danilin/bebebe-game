@@ -159,7 +159,7 @@ export const I18N = {
     bossLine: { park: "Boss: the main dad of the Park. He is stronger than ordinary dads!", field: "Boss: the main dad of the Football field. He is stronger than ordinary dads!",
       city: "Boss: the main dad of the City. He is stronger than ordinary dads!", school: "The grumpiest dad! He can push several kids at once!" },
     // SPEC-022: заставки истории — кнопки («next» занято: кнопка следующего уровня), карточка «Спасибо» после финала
-    sceneNext: "Next", sceneSkip: "Skip", thanks: "Thank you for playing!", madeBy: "Made by Kostya and Dad",
+    sceneNext: "Next", sceneSkip: "Skip", thanks: "Thank you for playing!", creditsTitle: "Who made the game", creditsIdea: "Idea and story: Kostya, Italo and Marco", creditsMade: "Made by Andrei, with Claude",
     // SPEC-029: обучение — подписи страниц A, B, C (по клетке; A4 — клавиша или джойстик), последняя страница, кнопка «Тренировка»
     tut: {
       a: k => ["Sneak up behind Dad and hug him! Every hug takes away one angry heart.", "If Dad sees you, he pushes — and you fall down!",
@@ -333,7 +333,7 @@ export const I18N = {
       maze: "Un laberinto: ¡buscá el camino entre las paredes!" },
     bossLine: { park: "Jefe: el papá principal del Parque. ¡Es más fuerte que los papás comunes!", field: "Jefe: el papá principal de la Cancha. ¡Es más fuerte que los papás comunes!",
       city: "Jefe: el papá principal de la Ciudad. ¡Es más fuerte que los papás comunes!", school: "¡El papá más enojado! ¡Puede empujar a varios chicos a la vez!" },
-    sceneNext: "Siguiente", sceneSkip: "Saltar", thanks: "¡Gracias por jugar!", madeBy: "Hecho por Kostya y papá",
+    sceneNext: "Siguiente", sceneSkip: "Saltar", thanks: "¡Gracias por jugar!", creditsTitle: "Quién hizo el juego", creditsIdea: "Idea e historia: Kostya, Italo y Marco", creditsMade: "Hecho por Andrei, con Claude",
     tut: {
       a: k => ["¡Acercate a Papá por detrás y abrazalo! Cada abrazo le saca un corazón enojado.", "Si Papá te ve, te empuja… ¡y te caés!",
         "¿Se cayó un amigo? Parate al lado para ayudarlo a levantarse. ¡Tus amigos también te ayudan!", `Papá escucha si corrés detrás de él. Cerca de él, ¡andá en puntitas! (${k})`],
@@ -507,7 +507,7 @@ export const I18N = {
       maze: "Um labirinto — ache a saída entre as paredes!" },
     bossLine: { park: "Chefe: o papai principal do Parque. Ele é mais forte que os papais comuns!", field: "Chefe: o papai principal do Campo de futebol. Ele é mais forte que os papais comuns!",
       city: "Chefe: o papai principal da Cidade. Ele é mais forte que os papais comuns!", school: "O papai mais bravo! Ele pode empurrar várias crianças de uma vez!" },
-    sceneNext: "Próximo", sceneSkip: "Pular", thanks: "Obrigado por jogar!", madeBy: "Feito por Kostya e Papai",
+    sceneNext: "Próximo", sceneSkip: "Pular", thanks: "Obrigado por jogar!", creditsTitle: "Quem fez o jogo", creditsIdea: "Ideia e história: Kostya, Italo e Marco", creditsMade: "Feito por Andrei, com Claude",
     tut: {
       a: k => ["Chegue por trás do Papai e dê um abraço! Cada abraço tira um coração bravo.", "Se o Papai te vê, ele empurra — e você cai!",
         "Um amigo caiu? Fique pertinho dele para ajudar a levantar. Os amigos também te ajudam!", `O Papai ouve quem corre atrás dele. Perto dele, ande na ponta dos pés! (${k})`],
@@ -678,7 +678,7 @@ export const I18N = {
       maze: "Лабиринт — найди дорогу между стенами!" },
     bossLine: { park: "Босс — главный папа Парка. Он сильнее обычных пап!", field: "Босс — главный папа Футбольного поля. Он сильнее обычных пап!",
       city: "Босс — главный папа Города. Он сильнее обычных пап!", school: "Самый злой папа! Может толкнуть сразу нескольких детей!" },
-    sceneNext: "Дальше", sceneSkip: "Пропустить", thanks: "Спасибо, что играли!", madeBy: "Сделали Костя и папа",
+    sceneNext: "Дальше", sceneSkip: "Пропустить", thanks: "Спасибо, что играли!", creditsTitle: "Кто сделал игру", creditsIdea: "Идея и история: Костя, Итало и Марко", creditsMade: "Сделал Андрей вместе с Claude",
     tut: {
       a: k => ["Подкрадись к папе сзади и обними! Каждая обнимашка забирает одно злое сердечко.", "Если папа тебя увидит — толкнёт, и ты упадёшь!",
         "Друг упал? Встань рядом — поможешь ему подняться. Друзья помогут и тебе!", `Папа слышит топот за спиной. Рядом с ним иди на цыпочках! (${k})`],

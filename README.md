@@ -53,7 +53,7 @@ but afterwards he stands still a little longer, so you can hug him. The bonus wo
 run and collect as many as you can (the bots just cheer). A first win rains 20 coins in the Park, up to 36 in Winter; a
 replay rains half. Each kid keeps what he collected himself, also online.
 
-The story comes from Kostya: the comic "How it began" opens the very first game, a picture shows each boss before
+The idea and the story come from three kids, Kostya, Italo and Marco; the game was made by Andrei with Claude (the thank-you card and the grown-ups screen say so). The comic "How it began" opens the very first game, a picture shows each boss before
 his level, the bonus worlds have their pictures, and after School level 20 comes "How it ended" and a thank-you card.
 Every scene can be skipped and watched again in **Story** (▶ on the chapter picture).
 

@@ -315,8 +315,12 @@ export function drawScene() {
     if (!drawArtFit("icon_cupcake", area.x + area.w / 2, cy, cs)) drawArtFit("fx_hearts", area.x + area.w / 2, cy, cs);
     const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : 20, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
     lineAt("scene:thanks", t1, area.x + area.w / 2, y1, M.title, { cat: "title" });
-    const t2 = fitLine(L().madeBy, PHONE ? cpx(S.phoneMadeBy) : S.madeBy, minMain, area.w), y2 = y1 + t1.sz * 0.6 + g + t2.sz * 0.6;
-    lineAt("scene:madeBy", t2, area.x + area.w / 2, y2, M.ink, { plain: true });
+    let y = y1 + t1.sz * 0.6 + g;                              // SPEC-056 AC 14: «Кто сделал игру» — заголовок и две строки (идея и история; кто сделал)
+    for (const [id, text] of [["creditsTitle", L().creditsTitle], ["creditsIdea", L().creditsIdea], ["creditsMade", L().creditsMade]]) {
+      const t = fitLine(text, PHONE ? cpx(S.phoneCredits) : S.credits, minMain, area.w);
+      lineAt("scene:" + id, t, area.x + area.w / 2, y + t.sz * 0.6, M.ink, { plain: true });
+      y += t.sz * 1.2 + g * S.creditsGap;
+    }
     ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: "thanks", caption: null, crop: null };
     return;
   }
