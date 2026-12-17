@@ -1,6 +1,6 @@
 # SPEC-090 — No debug parameters on the production site
 
-Status: ready
+Status: done (merged by "Merge SPEC-090", see git log)
 Complexity: S
 Branch: SPEC-090-no-debug-on-production
 Decided by: Andrei (2026-12-17: do it now, before the v1.0.1 tag; release gate line 10)
