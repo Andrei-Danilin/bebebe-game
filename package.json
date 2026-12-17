@@ -26,6 +26,8 @@
     "docs:numbers": "node scripts/docs-numbers.js",
     "balance": "node scripts/balance.js",
     "shots": "node scripts/shots.js",
+    "store:shots": "node scripts/store-shots.js",
+    "store:assets": "node scripts/store-assets.js",
     "serve": "node scripts/serve.js",
     "site": "node scripts/site.js",
     "app:web": "node scripts/app-web.js",
