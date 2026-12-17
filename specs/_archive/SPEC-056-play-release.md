@@ -1,6 +1,6 @@
 # SPEC-056 — Google Play release: privacy policy, store listing, Play Console answers, upload pipeline, closed test
 
-Status: running (decisions in; started 2026-12-17)
+Status: done (merged by "Merge SPEC-056", see git log)
 Complexity: M
 Branch: SPEC-056-play-release
 Decided by:
