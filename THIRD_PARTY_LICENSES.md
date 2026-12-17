@@ -53,6 +53,11 @@ Not other people's code: the sounds, jingles and music were made for this game b
 |---|---|---|
 | `theme`, `theme_song` (the melody and lyrics of the song were written for this game) | Suno, Pro plan | made on a paid plan — commercial use allowed (as `audio/src/SOURCES.md` records) |
 | `world_field`, `world_city`, `world_school`, `world_beach`, `world_winter`, `boss`, `story` (covers of `theme`) | Suno, Pro plan | the same |
-| all sound effects and the jingles `win`, `lose`, `boss_sting`, `world_open` | ElevenLabs Sound Effects, paid plan | made on a paid plan — **the plan is to be confirmed by Andrei** (`SOURCES.md`) |
+| all sound effects and the jingles `win`, `lose`, `boss_sting`, `world_open` | ElevenLabs Sound Effects, paid plan | made on a paid plan (confirmed by Andrei, 2026-12-17), commercial use allowed; the same for the later effects of SPEC-052 and SPEC-087 (`snore`, `cheer`) |
 
 The files in `assets/audio/` are MP3 conversions of these sources (`npm run audio`, `docs/audio.md`); nothing is loaded from another host.
+
+## Pictures (`assets/*.webp`, made from `art/`)
+
+Not other people's work: the pictures in `art/` (characters, worlds, cards, the icon) were generated with AI tools by Andrei from the kids' own reference drawings, for this game (Andrei, 2026-12-17; Play asks whether content is AI-generated: yes, from our own drawings). `npm run assets` turns them into `assets/*.webp` (`docs/architecture.md` "Art"); nothing is loaded from another host.
+
