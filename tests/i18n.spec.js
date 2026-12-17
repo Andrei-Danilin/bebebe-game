@@ -247,16 +247,30 @@ test("every STORY text is in every language", { tag: "@fast" }, async ({ page })
   expect(n.slice(1)).toEqual(LANGS.map(() => n[0]));
 });
 
+// SPEC-056 AC 14 (Andrei, 2026-11-29, D-9): the credits — the idea and the story by Kostya, Italo and Marco (first names only), the game by Andrei with Claude; the texts are the spec's table, and the old
+// "Made by Kostya and Dad" line (SPEC-022) is gone
+test("the credits are in all four languages, exactly as decided", { tag: "@fast" }, async ({ page }) => {
+  await openGame(page, { sim: true });
+  const got = await page.evaluate(() => Object.fromEntries(window.__bb.LANGS.map(l => [l, Object.fromEntries(["creditsTitle", "creditsIdea", "creditsMade"].map(k => [k, window.__bb.I18N[l][k]]))])));
+  expect(await page.evaluate(() => window.__bb.LANGS.some(l => "madeBy" in window.__bb.I18N[l])), "the old line is gone").toBe(false);
+  expect(got).toEqual({
+    en: { creditsTitle: "Who made the game", creditsIdea: "Idea and story: Kostya, Italo and Marco", creditsMade: "Made by Andrei, with Claude" },
+    es: { creditsTitle: "Quién hizo el juego", creditsIdea: "Idea e historia: Kostya, Italo y Marco", creditsMade: "Hecho por Andrei, con Claude" },
+    pt: { creditsTitle: "Quem fez o jogo", creditsIdea: "Ideia e história: Kostya, Italo e Marco", creditsMade: "Feito por Andrei, com Claude" },
+    ru: { creditsTitle: "Кто сделал игру", creditsIdea: "Идея и история: Костя, Итало и Марко", creditsMade: "Сделал Андрей вместе с Claude" }
+  });
+});
+
 // SPEC-028 AC 5: Dad's lines in the start comic and the thanks card in Portuguese; AC 4: the game words
 test("Portuguese: the comic bubbles, the thanks card and the game words", { tag: "@fast" }, async ({ page }) => {
   await openGame(page, { sim: true });
   const r = await page.evaluate(() => {
     const b = window.__bb, P = b.I18N.pt;
-    return { bubbles: b.STORY[0].bubbles.pt, madeBy: P.madeBy, big: P.defaultBig, words: [P.character, P.progressTab, P.itemsTab, P.wardrobeTab, P.upgradesTab, P.kit, P.kisses, P.coinsWord],
+    return { bubbles: b.STORY[0].bubbles.pt, thanks: P.thanks, big: P.defaultBig, words: [P.character, P.progressTab, P.itemsTab, P.wardrobeTab, P.upgradesTab, P.kit, P.kisses, P.coinsWord],
       worlds: P.worlds, anger: P.anger, html: document.documentElement.lang };
   });
   expect(r.bubbles).toEqual(["Nossa, que bagunça!", "Ai, as crianças!", "Cadê meu cupcake?!", "Isso é impossível!!"]);   // AC 5; "simplesmente" did not fit the phone Story page
-  expect(r.madeBy).toBe("Feito por Kostya e Papai");
+  expect(r.thanks).toBe("Obrigado por jogar!");
   expect(r.big).toBe("Papai");
   expect(r.words).toEqual(["Personagem", "Progresso", "Itens", "Roupas", "Melhorias", "Kit de resgate", "Beijinhos", "moedas"]);
   expect(r.worlds).toEqual({ park: "Parque", field: "Campo de futebol", city: "Cidade", school: "Escola", beach: "Praia", winter: "Inverno" });

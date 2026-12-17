@@ -279,7 +279,7 @@ test("the first School 20 win shows the ending and the thank-you card", async ({
   s = await sceneOf(page);
   expect(s.info).toMatchObject({ page: 1, art: "thanks" });
   const texts = await page.evaluate(() => window.__bb.hudRects.filter(h => h.id.startsWith("scene:")).map(h => h.text));
-  expect(texts).toEqual(expect.arrayContaining(["Thank you for playing!", "Made by Kostya and Dad"]));
+  expect(texts).toEqual(expect.arrayContaining(["Thank you for playing!", "Who made the game", "Idea and story: Kostya, Italo and Marco", "Made by Andrei, with Claude"]));   // SPEC-056 AC 14: the credits
   await page.keyboard.press("Enter");
   await frames(page);
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.progress.seen.ending])).toEqual(["map", true]);
@@ -585,3 +585,28 @@ test("the scenes fit a 667×375 phone", async ({ phonePage: page }) => {
   }
   soft.done();
 });
+
+// SPEC-056 AC 14: the thank-you card's credits block (title, the idea, the maker) is on the card in every language, on a computer and on a phone: inside the card, above the OK button, no line over another
+async function creditsFit(page) {
+  await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.openScene("ending"); b.sceneNext(); });
+  const problems = [];
+  for (const lang of LANGS) {
+    await page.evaluate(l => { window.__bb.setLang(l); window.__bb.drawNow(); window.__bb.drawNow(); }, lang);
+    await frames(page);
+    const got = await page.evaluate(() => {
+      const b = window.__bb, I = b.I18N[b.lang], rects = ["scene:thanks", "scene:creditsTitle", "scene:creditsIdea", "scene:creditsMade"].map(id => b.hudRects.find(h => h.id === id));
+      return { texts: rects.map(r => r && r.text), want: [I.thanks, I.creditsTitle, I.creditsIdea, I.creditsMade], rects, next: b.buttonRects.find(q => q.id === "scene:next"), over: b.textOverflows.length, w: b.uiSize.w };
+    });
+    if (got.texts.some((q, i) => q !== got.want[i])) { problems.push(`${lang}: the lines are not whole: ${JSON.stringify(got.texts)}`); continue; }
+    got.rects.forEach((r, i) => {
+      if (i && r.y < got.rects[i - 1].y + got.rects[i - 1].h - 0.5) problems.push(`${lang}: line ${i} overlaps the one above`);
+      if (r.x < 0 || r.x + r.w > got.w) problems.push(`${lang}: line ${i} leaves the screen`);
+    });
+    const last = got.rects[3];
+    if (last.y + last.h > got.next.y) problems.push(`${lang}: the credits reach the buttons' row (${Math.round(last.y + last.h)} > ${Math.round(got.next.y)})`);
+    if (got.over) problems.push(`${lang}: a text is wider than its room`);
+  }
+  expect(problems).toEqual([]);
+}
+test("SPEC-056: the credits fit the thank-you card in four languages (desktop)", async ({ desk: page }) => { await creditsFit(page); });
+test("SPEC-056: the credits fit the thank-you card in four languages (phone)", async ({ phonePage: page }) => { await creditsFit(page); });

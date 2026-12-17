@@ -17,6 +17,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - The Android app gets game updates by itself, like the website (SPEC-061).
 - A privacy policy in four languages, on the site (/privacy) and on the grown-ups screen (SPEC-086).
 - Sleepy dad snores and the goal secret cheers (SPEC-087).
+- A "Who made the game" credit (Kostya, Italo and Marco had the idea; Andrei made it with Claude), the Google Play store texts and answers in four languages, and a CI job that sends the app to Play's test tracks (SPEC-056).
 
 ### Changed
 

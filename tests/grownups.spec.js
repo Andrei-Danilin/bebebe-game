@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { answerGate, openGame, padPress, reloadGame, frames, storedSave, putOldSave, stubPads } = require("./helpers");
+const { LANGS, answerGate, openGame, padPress, reloadGame, frames, storedSave, putOldSave, stubPads } = require("./helpers");
 
 const SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups.js"), SCREEN_SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups-screen.js");
 const openPage = async page => {
@@ -127,7 +127,7 @@ test.describe("the grown-ups screen's texts fit", () => {
         const errors = await openGame(page, { query: opts.isMobile ? "?phone=1" : "" });
         await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
         const fits = async what => {
-          for (const l of ["en", "es", "pt", "ru"]) {
+          for (const l of LANGS) {
             await page.evaluate(lang => window.__bb.setLang(lang), l);
             if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // (the gate: __bb.mode does not open the screen, SPEC-087)
             await frames(page);
@@ -155,7 +155,7 @@ test("the Privacy card shows the text in four languages and scrolls at 640×360"
   try {
     const errors = await openGame(page, { query: "?phone=1" });
     await stubPads(page);
-    for (const l of ["en", "es", "pt", "ru"]) {
+    for (const l of LANGS) {
       await page.evaluate(lang => window.__bb.setLang(lang), l);
       if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // the gate: __bb.mode does not open the screen (SPEC-087)
       await frames(page);
@@ -216,6 +216,7 @@ test("every adult action calls the gate", { tag: "@fast" }, () => {
   expect(src).toMatch(/export const askErase = \(\) => askGate\(confirmErase, false\);/);
   expect(src, "the screen itself is behind the gate").toMatch(/export function openGrownUps\(\) \{ parentGate\(\(\) => \{[^\n]*setMode\("grownups"\)/);
   expect(src, "on the screen an action passes at once").toMatch(/if \(mode === "grownups"\) \{ onPass\(\); return; \}/);
+  expect(fs.readFileSync(path.join(__dirname, "..", "src", "client", "ui", "online.js"), "utf8"), "the Share of a room's link asks the gate too (SPEC-056, docs/store/play-console.md)").toMatch(/mk\("online:share",[^\n]*\(\) => parentGate\(doShare\)\)/);
   expect(src, "no long-press or tap-count gate").not.toMatch(/pointerdown[^\n]*setTimeout|longPress|tapCount/);
 });
 
@@ -660,3 +661,43 @@ test("reset progress clears the finds and the album date, its copy holds them, u
   expect(await finds(page), "erased").toEqual([{}, null, {}]);
   expect(errors).toEqual([]);
 });
+
+// SPEC-056 AC 14: the "Who made the game" block of the grown-ups screen (the title, then the idea and the maker, one line each): whole, on the screen and clear of every button, in four languages, at 640×360 and on a computer,
+// also with Undo offered (the Copies box has three buttons then, the tightest the screen gets)
+// runs in the page: the credits' three lines of this frame, what they should say, and what they touch
+function creditsNow() {
+  const b = window.__bb, I = b.I18N[b.lang], find = id => b.hudRects.find(h => h.id === id), rects = ["creditsTitle", "creditsIdea", "creditsMade"].map(k => find("grownups:" + k));
+  const hit = (p, q) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+  return { texts: rects.map(r => r && r.text), want: [I.creditsTitle, I.creditsIdea, I.creditsMade], rects, undo: b.buttonRects.some(q => q.id === "grownups:undo"), w: b.uiSize.w, h: b.uiSize.h, over: b.textOverflows.length,
+    hits: b.buttonRects.filter(q => q.id.startsWith("grownups:") && rects.some(r => r && hit(r, q))).map(q => q.id) };
+}
+const creditsProblems = (got, at, undo) => {
+  if (got.undo !== undo) return [`${at}: Undo is ${got.undo ? "" : "not "}offered`];
+  if (got.texts.some((t, i) => t !== got.want[i])) return [`${at}: the lines are not whole: ${JSON.stringify(got.texts)}`];
+  const out = [];
+  if (got.rects.some(r => r.x < 0 || r.x + r.w > got.w || r.y < 0 || r.y + r.h > got.h)) out.push(`${at}: a line leaves the screen`);
+  if (got.hits.length) out.push(`${at}: the credits overlap ${got.hits.join(", ")}`);
+  if (got.over) out.push(`${at}: a text is wider than its room`);
+  return out;
+};
+async function creditsCase(page, l, undo) {
+  await page.evaluate(lang => window.__bb.setLang(lang), l);
+  if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);
+  await frames(page);
+  return creditsProblems(await page.evaluate(creditsNow), `${l}${undo ? " (undo)" : ""}`, undo);
+}
+for (const [name, size, phone] of [["640×360", { width: 640, height: 360 }, true], ["computer", { width: 1280, height: 720 }, false]]) {
+  test(`the credits block is whole and clear of the buttons in four languages (${name})`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const ctx = await browser.newContext({ viewport: size, hasTouch: phone, isMobile: phone }), page = await ctx.newPage();
+    try {
+      const errors = await openGame(page, { query: phone ? "?phone=1" : "" }), problems = [];
+      for (const undo of [false, true]) {
+        if (undo) { await page.evaluate(() => window.__bb.resetProgress()); await page.waitForFunction(() => window.__bb.save.info.copies.reset); }
+        for (const l of LANGS) problems.push(...await creditsCase(page, l, undo));
+      }
+      expect(problems).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await ctx.close(); }
+  });
+}

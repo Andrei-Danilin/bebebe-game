@@ -107,6 +107,55 @@ Automatic rollback on the device (no command): after a switch the new bundle cal
 
 The app asks for `INTERNET`, `ACCESS_NETWORK_STATE` and `WAKE_LOCK` (the last two are the update plugin's WorkManager: a download runs while the network is up and keeps the phone awake for its length). `RECEIVE_BOOT_COMPLETED` and `FOREGROUND_SERVICE`, which the plugin also asks for, are removed in the app's manifest (Andrei, 2026-12-03): the app downloads only while the game is open, never at boot or in the background. `scripts/app-permissions.js` is the one allow-list, checked on gradle's merged manifest. Details: `docs/android.md` "Permissions".
 
+## Releasing to Google Play (SPEC-056)
+
+The game's own updates go by signed bundles (above); this part is the **store**: the first upload, the test tracks, the production release and what to watch afterwards. Andrei created the app in Play Console and accepted **Play App Signing** on 2026-12-17; the answers for the Console are in `docs/store/play-console.md`, the four listings in `docs/store/listing-*.md`, the closed-test plan in `docs/store/closed-test.md`.
+
+### The first upload is by hand
+
+Play takes the first bundle of an app only in the Console, and that upload enrols the app in Play App Signing (Google keeps the app-signing key; our `ANDROID_UPLOAD_*` key is only the **upload key**, so a lost upload key can be reset by Google support, and a lost app-signing key cannot happen to us).
+
+1. Run `android.yml` by hand on master (`gh workflow run android.yml --ref master`: a hand start makes **only the signed artifact** unless `-f upload=true` is given; do not push a version tag for this, a tag uploads at once and Play refuses a draft app). The `sign` job leaves the signed bundle as the artifact `release-aab` (90 days). Download it: `gh run download <id> -n release-aab -D bundle`.
+2. In Play Console: Testing > Internal testing > Create new release > upload `app-release.aab`; the release name is the version (`1.0.1`), the notes are the files of `store/notes/<version>/` (four languages; the upload script reads the same files). Choose "Use Play App Signing" if the Console asks again.
+3. Add the testers' e-mails to the internal list (Andrei and the family first), save, and start the rollout. **An app that Play still counts as a draft takes uploads only as a draft**: until the Console's setup tasks (store listing, content rating, target audience, data safety, app access and the rest of `docs/store/play-console.md`) are all green, upload by hand, and use the job from the second upload on. The one exception, the rare case that the job is refused as a "draft app" after the setup is green: run `node scripts/play-upload.js --aab bundle/app-release.aab --track internal --status draft` on Andrei's computer with a **short-lived** service-account key, and revoke that key in Google Cloud the same day. The rule stays that the secret is read by one step of the `upload` job and by nothing else.
+4. Create the **service account** for the job (Andrei, once): Google Cloud console > IAM > Service accounts > create, then in Play Console > Users and permissions > invite its address with the permission "Release to testing tracks" (never "Release to production" and never "Admin"); create a JSON key and put its whole text into the secret **`GOOGLE_PLAY_SA`** of the GitHub environment **`play-upload`** (`gh secret set GOOGLE_PLAY_SA --env play-upload --repo Andrei-Danilin/bebebe-game < key.json`), then delete the key file from the computer. It is read by one step of the `upload` job only (hard rule 9: never in a file, a log or a command line; a missing secret stops the job with one clear line). The Google Play Android Developer API must be enabled for the Cloud project; Play Console can take up to a day to accept the new account.
+
+### Versions
+
+- `versionCode` comes from `package.json` (`scripts/app-version.js`: major * 10000 + minor * 100 + patch; the CI checks the built app against it). **Play never accepts the same `versionCode` twice**, and it never goes down: a store release is a new `package.json` version (`npm run release -- X.Y.Z`, which refuses a plain version without its `store/notes/X.Y.Z/`), tagged `vX.Y.Z`. The tag and `package.json` agree (a `-dev` suffix is for branches only; the notes folder has no suffix).
+- **A hand start of master with `-f upload=true` and the tag of the same version are alternatives, never both**: both build the same `versionCode`, and Play takes a code once. After any upload of a version, the next store release is a new version.
+- Game-only changes need no store release (signed bundles); a store release is for native changes (`bundleNeeds`, "When a store release is needed" above), a changed listing or a Play requirement (below).
+
+### Uploading to a test track (the `upload` job)
+
+- A **pushed version tag** (`v*`) runs `release` > `smoke` / `update-smoke` > `sign` > `upload`: the signed bundle goes to the **internal** track. A **hand start of master** (`gh workflow run android.yml --ref master -f upload=true [-f track=closed]`; the Actions tab has the same two inputs) makes the signed artifact and, only with `upload`, sends it to the track it names (default `internal`); `closed` is Play's `alpha` track. **Internal to closed is a promotion in Play Console** (Testing > Internal testing > the release > Promote release > Closed testing) of the build already uploaded, not a second upload: the same `versionCode` cannot be uploaded again. `track=closed` is for the first upload of a version that is meant for the closed test only.
+- `scripts/play-upload.js` is what the job's one step runs: Play's `edits.insert`, `bundles.upload`, `tracks.update` (the release with its notes in en-US, es-419, pt-BR and ru-RU, each at most 500 characters) and `edits.commit`; an edit that failed half-way is deleted. Release notes missing or too long stop it **before** anything is sent. If `edits.commit` answers that the change must be sent for review (the error names `changesNotSentForReview`), Play Console has changes of the app that are not yet sent: open Publishing overview, send the changes for review (or finish the setup task it names), then run the job again; nothing of the failed upload is kept, and the same `versionCode` is free again because the edit was deleted.
+- **Production is never touched by the job.** It is a hand step in the Console (below), so a person looks at the pre-launch report and the numbers first.
+
+### Production: a staged rollout
+
+1. A build that has run in internal (and, for the first release, 14 days of closed testing, `docs/store/closed-test.md`) with no crash in Android vitals and a clean pre-launch report.
+2. Console > Production > Create new release > **Add from library** (the bundle already uploaded to the test track; no new build, so what was tested is what ships) > release notes > **staged rollout 10 %**.
+3. After a day or two with the crash and ANR rates below Google's bad-behaviour thresholds (Android vitals; the Console shows them) and no new complaint: **50 %**, then **100 %**. Each step is "Update rollout" in the release's page. Watch: crash rate, ANR rate, the reviews, and `GET /health` of the online server (`docs/release.md`).
+4. Nothing to ship to the kids who play by bundle: a game-only fix after launch goes by the train, not by a new store release.
+
+### Halting and rolling back
+
+- **Halt** a bad staged rollout at once: Production > the release > **Halt rollout** (users who already updated keep the build; the others stay on the old one). Then resume it, or replace it with a fix.
+- Play has no "undo release": **rollback is a new release of the last good build with a higher `versionCode`**, and everything goes through **master**, because `sign` refuses a commit that is not on it. On a branch: revert or restore the native files that broke (`git revert` of the store release's native commits, or `git checkout <last good tag> -- android/ capacitor.config.json`), then `npm run release -- X.Y.(Z+1)` with its `store/notes/`, merge to master, tag the merge on master, and let `android.yml` sign and upload it. Check it in internal, then add it from the library to a production release at 100 %. The game's own content is rolled back separately and faster by a signed bundle (`app_manifest` = `rollback:vX.Y.Z`, "Hold and rollback" above); the store rollback is for a native or store-level problem.
+- A release with a mistake in its **listing text** is fixed in the Console (a listing change needs no build).
+
+### Pre-launch report and Android vitals
+
+- Every upload to a test track runs Google's **pre-launch report** (robo tests on real devices, no sign-in needed because the game has none): read it in Console > Testing > Pre-launch report **before** promoting a build: crashes, ANRs, accessibility and security warnings and the screenshots on devices we do not own. A crash there is a bug report, with the device and its log.
+- **Android vitals** (Console > Quality): the user-perceived crash rate and ANR rate against Google's bad-behaviour thresholds (a high rate lowers the app in the store), start-up time and battery. Look at them at every rollout step and, afterwards, weekly in the first month, then at the monthly pass (`docs/process/maintenance.md`).
+
+### Yearly requirements
+
+- **Target API level**: Google raises the level new apps and updates must target every year (normally by August 31); Capacitor's major decides ours. `security/deadlines.json` has `play-target-sdk-yearly` (2027-08-31) and the `android.targetSdk` table; the weekly maintenance scan opens the `maintenance` issue 90 days before. Confirm the date in Play Console when it is announced and move it in the file.
+- **Play Billing Library** (SPEC-055, the purchase): Google only accepts updates that use a library version from the last two years; `security/deadlines.json` has `play-billing-yearly` and the `android.playBillingLibrary` table (`ours` is filled by SPEC-055 when the plugin lands).
+- **Data safety and the privacy policy** are re-read at every release that changes what the app collects (`docs/store/play-console.md`, `docs/server-privacy.md`); a new permission also changes `scripts/app-permissions.js` and the Console's declarations.
+
 ## Checks
 
 - Core tests: `tests/core/app-bundle|app-manifest|app-update|app-key|native-version|app-site|app-updater-config.test.mjs` (a fake plugin; the manifest rules, signature good / wrong / missing, the safe moment, the interval, hold, rollback, the replay floor).

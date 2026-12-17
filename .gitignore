@@ -22,3 +22,6 @@ app-web/
 
 # SPEC-074 AC 11: the screenshot sheets of `npm run shots`
 reports/shots/
+
+# SPEC-056 AC 8: the Play listing's screenshots (`npm run store:shots`) are made again for every release, never committed; the icon and the feature graphic in store/ are
+store/shots/

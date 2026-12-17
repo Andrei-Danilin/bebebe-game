@@ -106,6 +106,10 @@ async function until(ctx, ms, test, api = smoke) {
   throw new Error(`not true within ${Math.round(ms / 1000)} s`);
 }
 const current = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle);
+// `current()` says B before the WebView reloads into it, so the page proves itself: its own <meta name="app-build"> (written into every bundle and into A) names the bundle it was built as.
+const pageState = page => page.evaluate(async () => ({ stamp: document.querySelector('meta[name="app-build"]')?.content ?? "", ready: window.__bbReady === true, home: window.__bb?.mode === "home", version: (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle.version }));
+/** a page state (pageState) is the page of bundle `id`: its own stamp and the plugin's current bundle both name it, and it is ready at home */
+const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.endsWith(`-${VERSIONS[id]}`)) && state.ready && state.home;
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
@@ -139,9 +143,8 @@ const checksOf = server => [
   { id: "switch", what: "a signed bundle B is downloaded in the background and switched to at the home screen; the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
     run: async ctx => {
       server.setPhase("B");
-      await smoke.relaunch(ctx);
-      await until(ctx, FAIL_MS, async page => (await current(page)).version?.endsWith(`-${VERSIONS.B}`));
-      await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true && window.__bb.mode === "home"));
+      await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B, downloads it and reloads into it at the home screen
+      await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), "B"));
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
       await pause(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
@@ -205,4 +208,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };
+module.exports = { switchedTo, PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };

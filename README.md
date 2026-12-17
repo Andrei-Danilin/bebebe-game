@@ -53,7 +53,7 @@ but afterwards he stands still a little longer, so you can hug him. The bonus wo
 run and collect as many as you can (the bots just cheer). A first win rains 20 coins in the Park, up to 36 in Winter; a
 replay rains half. Each kid keeps what he collected himself, also online.
 
-The story comes from Kostya: the comic "How it began" opens the very first game, a picture shows each boss before
+The idea and the story come from three kids, Kostya, Italo and Marco; the game was made by Andrei with Claude (the thank-you card and the grown-ups screen say so). The comic "How it began" opens the very first game, a picture shows each boss before
 his level, the bonus worlds have their pictures, and after School level 20 comes "How it ended" and a thank-you card.
 Every scene can be skipped and watched again in **Story** (▶ on the chapter picture).
 
@@ -473,6 +473,8 @@ npm run audio          # audio/src/*.mp3 → assets/audio/ (sounds, loops, jingl
 npm run icons          # art/2_icon.webp → the PNG app icons and the icon.svg favicon
 npm run docs:numbers   # rewrite the generated numbers table in docs/game-design.md from src/core/config.js and src/client/look.js (-- --check: only check)
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
+npm run store:shots    # the Google Play pictures (SPEC-056): phone and two tablet sets in four languages → store/shots/<lang>/<set>/ (git-ignored)
+npm run store:assets   # the 512×512 store icon and, once art/27_banner.webp exists, the 1024×500 feature graphic (store/)
 npm run shots          # a picture of every screen of the layout audit's list in four languages at three sizes + a contact sheet to look at (reports/shots/<date>/index.html, git-ignored; SPEC-074; `--only`, `--sizes`, `--langs`); the same with CI's font: the Shots workflow (gh workflow run shots.yml -f ref=<branch>)
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)

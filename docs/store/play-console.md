@@ -1,6 +1,6 @@
 # Google Play Console answers: Data safety (draft) and the privacy policy's facts table
 
-SPEC-086. For Andrei to copy when his Play account is ready (SPEC-056 keeps the rest of the console: target audience, content rating, ads, listing). Written from the code of the day it was written, by Claude, who is not a lawyer: every answer marked **to confirm** is one a specialist in children's privacy should check before it is typed into the form (SPEC-056: one check by someone who knows kids' privacy). The purchase (SPEC-055) is not built: when it is, add its row here, its sentence to `privacyText`, and re-answer "Financial info / Purchase history".
+SPEC-086 (sections 1–3) and SPEC-056 (sections 4–7). For Andrei to copy into Play Console: Data safety (1), the privacy policy's facts (2), the specialist's list (3), target audience and content (4), content rating (5), ads, app access and the other declarations (6), and the purchase (7, waits for SPEC-055). The store texts are `docs/store/listing-<lang>.md`, the pictures come from `npm run store:shots` and `npm run store:assets`, the closed test is `docs/store/closed-test.md`, the upload and rollout is `docs/release-android.md`. Written from the code of the day it was written, by Claude, who is not a lawyer: every answer marked **to confirm** is one a specialist in children's privacy should check before it is typed into the form (SPEC-056: one check by someone who knows kids' privacy). The purchase (SPEC-055) is not built: when it is, add its row here, its sentence to `privacyText`, and re-answer "Financial info / Purchase history".
 
 **The policy URL for the listing and the form:** `https://atrapar.bebebegames.com/privacy` (the page of `scripts/privacy.js`; the same text, in the game's language, is behind the parents' gate: Settings, For grown-ups, Privacy). Publisher "BeBeBe Games", contact `support@bebebegames.com` (`src/core/deploy.js` `DEPLOY.PRIVACY`): both **confirmed by Andrei on 2026-12-03** (D-13), and the mailbox exists (Cloudflare Email Routing, set up by Andrei); they are not among the answers to confirm below.
 
@@ -70,3 +70,82 @@ Shorthand: "ephemeral" is Google's word for data that is only processed in memor
 5. Does Cloudflare count as a service provider (so "shared: no")?
 6. How should an app whose server keeps nothing after the room answer "Do you provide a way for users to request deletion"?
 7. The sentence "we do not knowingly collect personal information from children", and the whole text against COPPA and GDPR-K, which this spec does not review (SPEC-056 keeps the one outside check).
+8. Section 4: the Families answers (ages 6–8 and 9–12, the program, "not designed for younger children") and whether "Dad pushes you and you fall down" is accepted as mild cartoon violence for the Families program.
+9. Section 5: the IARC answers (mild cartoon violence, users interact without chat) and the rating they give; the answer to "Digital purchases" once SPEC-055 is in.
+
+## 4. Target audience and content (SPEC-056 AC 3)
+
+Where: Play Console, Policy and programs, App content, Target audience and content. Everything here is **to confirm** with the same specialist as section 3 (Families is the strictest part of Play's policy), because a wrong answer here can get the app suspended.
+
+| Form question | Draft answer | Why |
+|---|---|---|
+| Target age groups | **6–8** and **9–12**. Not "5 and under", not 13 and over | The game is designed by kids of that age; the rules need reading short sentences and a two-stick or touch pad. The app is **not designed for younger children** (say it in the answer to the next question if Play asks) |
+| Does the app appeal to children (the store's "appeals to children" question) | **Yes** | Cartoon look, kids as characters. Because of this, and the ages above, the Families policy applies |
+| Do you want the app in the Designed for Families program | **Yes** (**to confirm**: the program is optional but it is what Andrei decided on 2026-11-23, "a kids' game") | SPEC-056 "Decided by" |
+| Is the app a "Teacher Approved" candidate | Not now | Can be requested later from the listing |
+| Ads | **No ads** | Section 6 |
+
+### The Families policy points, one by one
+
+| Point of the policy | The app | What makes it true |
+|---|---|---|
+| Content suits children (no violence beyond cartoon, no fear, nothing scary) | Cartoon slapstick only: Dad "pushes" and a kid sits down until a friend helps (D-1, the softer words); nobody gets hurt in a way a child could find frightening; no blood, no death, no weapons | `docs/game-design.md` ("Слова правил мягче", D-1), `src/i18n.js` `rules`; hard rule 5 of `CLAUDE.md`. **To confirm** that "Dad pushes you and you fall down" is cartoon violence of the mild kind in IARC (section 5) |
+| No ads at all | None | No ad SDK: `package.json` Capacitor plugins only; `tests/offline.spec.js` (no other host) |
+| No third-party SDK that collects data | None. The four Capacitor plugins have no network use of their own: `@capacitor/app`, `preferences`, `splash-screen`, `@capgo/capacitor-updater` (its cloud addresses are empty, the game's own server is the only one it asks) | `capacitor.config.json`; `tests/core/app-updater-config.test.mjs`; section 1 "third parties" row |
+| Only the permissions the game needs; no sensitive ones | `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK` | `scripts/app-permissions.js`; `tests/core/app-android.test.mjs` AC 11 |
+| No advertising ID, no personal data of children collected for ads or profiles | The app reads no advertising ID. It sends no personal data (section 1) | `tests/online/protocol.test.mjs` (the hello's fields) |
+| A privacy policy, on the listing and in the app | `https://atrapar.bebebegames.com/privacy`; the same text behind the parents' gate (Settings, For grown-ups, Privacy) | SPEC-086; `tests/grownups.spec.js`; `tests/core/privacy.test.mjs` |
+| A parental gate before anything that leaves the game or costs money | The gate (a multiplication in words, a wait after a wrong answer) guards the grown-ups screen (code, copies, reset, erase, Privacy), the **Share** of an online room's link (`parentGate(doShare)` in `src/client/ui/online.js`) and, when SPEC-055 is done, the purchase | `tests/grownups.spec.js` "every adult action calls the gate" (it also checks that the Share button of `src/client/ui/online.js` runs `parentGate(doShare)`). The game has **no link out** to a web page (the Privacy card shows the address as plain text) |
+| No chat, no free text between players, no social features for children | Online rooms are private (a 5-letter code), names are two words from lists, no chat | `online/src/protocol.js`; section 1 |
+| A purchase must not be pushed at children | Locked worlds show a 🎁 and "Ask a grown-up"; no price and no buy button outside the gate | `docs/game-design.md` "Для ребёнка" (SPEC-045); **to confirm** with SPEC-055's flow |
+| Accurate store listing, no misleading claims, ratings suit the audience | `docs/store/listing-*.md`: no "best", no ranking, no price in the title or short text | `tests/core/listing.test.mjs` |
+| Comply with COPPA, GDPR-K and the like | Nothing personal is kept; the text says so | **To confirm** (section 3, item 7) |
+
+## 5. Content rating, IARC questionnaire (SPEC-056 AC 5)
+
+Where: App content, Content rating. The email for the questionnaire is `support@bebebegames.com`. Category: **Game**. Answers (from Appendix B of `docs/reviews/release-readiness.md`, re-checked against the game of the day; **to confirm** by the specialist before sending):
+
+| IARC question | Answer | Why |
+|---|---|---|
+| Violence: does the app contain violence (cartoon or fantasy)? | **Yes, mild cartoon / fantasy violence** | Dad pushes a kid, the kid falls with a comic "BAM!" and shake. The characters are human-like. No blood, no injury shown, nobody dies, no weapons, no realistic or prolonged violence; the rules text is the softer one (D-1) |
+| Blood or gore | No | |
+| Fear / horror | No | Nothing scary: hearts, steam from Dad's ears, a smile when he is kind again |
+| Sexuality or nudity | No | Air kisses make Dad blush (a family joke, no sexual content) |
+| Language | No | Nothing coarse (the stink lines over a bin are décor) |
+| Controlled substances (drugs, alcohol, tobacco) | No | |
+| Gambling or simulated gambling | **No** | Coins are earned by playing and spent on looks, kisses and upgrades; there is no chance-based reward for money; no loot boxes |
+| Crude humour | No | |
+| Users can interact or exchange content | **Yes, limited**: players can play together online in a private room by code; **no chat, no free text, no media sharing**, names from fixed lists | `online/src/protocol.js` |
+| Users can share their location | No | |
+| Shares personal information with third parties | No | Section 1 |
+| Digital purchases | **Yes** (when the purchase of SPEC-055 is in the build; **No** until then) | One in-app product, "Full game" |
+| Unrestricted internet access | No | The game has no browser and no link out (online rooms talk only to our server; the privacy address is plain text, not a link) |
+
+**Expected rating:** IARC **Everyone** (ESRB E; PEGI 3; USK 0; ClassInd L / Livre; the "mild cartoon violence" descriptor may raise PEGI to 7 in some systems: a result of 7 is acceptable, the Families target ages 6–12 still fit). "Interactive elements": **Users Interact** (the online rooms) and **In-App Purchases**. If the result is higher than PEGI 7 or ESRB E10+, stop and tell Andrei: it changes the Families answers.
+
+## 6. Ads, app access, and the other declarations (SPEC-056 AC 6)
+
+| Declaration (App content) | Answer | Why |
+|---|---|---|
+| Ads | **No, the app does not contain ads** | No ad SDK, no ad network host; `tests/offline.spec.js` |
+| App access | **All functionality is available without special access**: no login, no account, no code from us | The game starts on the home screen. (The online rooms need a code a friend gives, but they are not "restricted" access: a kid can create his own room) |
+| News app | **No** | |
+| Government app | **No** | |
+| Financial features | **None** | |
+| Health apps | **No health features** (the 🩹 rescue kit is a game item) | |
+| COVID-19 contact tracing and status | **No** | |
+| Advertising ID | **The app does not use an advertising ID** | No such permission, no SDK that reads it: `scripts/app-permissions.js` |
+| Data safety | Section 1 | |
+| Government or "regulated" categories, gambling, social casino | **No** | |
+| Is the app a "Family" app with an education claim | **No** | Not claiming an educational purpose |
+| Declared ratings and the questionnaire's email | `support@bebebegames.com` | `DEPLOY.PRIVACY` |
+| Store listing contact: email | `support@bebebegames.com`; website: `https://atrapar.bebebegames.com/` (the home links to the privacy page); phone: none | Andrei, 2026-12-03 (D-13). Play shows a **developer address** for an account that sells in-app (see "Decisions made" of the spec) |
+
+## 7. The purchase row, Data safety and the listing (waits for SPEC-055)
+
+Not answered yet, on purpose. When SPEC-055 is built:
+
+1. Re-answer in section 1 "Financial info / Purchase history" and the "Digital purchases" question of section 5.
+2. Add the purchase sentence (the token is checked with Google once and not stored) to `privacyText` and its row to the facts table.
+3. Set the in-app product `full_game` (USD 2.99 with Play's automatic local prices, Andrei 2026-12-17) in Play Console, and the listing's "contains in-app purchases" label follows by itself.
+4. Re-run `tests/core/privacy.test.mjs`, and the SPEC-056 AC 13 review before production.

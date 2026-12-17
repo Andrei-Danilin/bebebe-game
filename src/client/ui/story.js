@@ -294,9 +294,23 @@ function drawIntroCard(area, pg, g, n) {
   ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: img ? "image" : pieces ? "fallback" : "placeholder", artName: img ? name : null,
     caption: pg.text, title: pg.title, crop: img && name === pg.art2 ? pg.crop2 : null, bubble: null, panel, pieces, picBox, fit, picShare: share };
 }
+// the thank-you card after the ending: the cupcake, «Спасибо, что играли!», and SPEC-056 AC 14's «Кто сделал игру» — its title, the idea and the story, who made the game — one under another, centred in `area`
+function drawThanks(area, g, n) {
+  const M = LOOK.MENU_LOOK, S = M.scene, cx = area.x + area.w / 2, cs = area.h * S.cupcake, cy = area.y + cs / 2;
+  if (!drawArtFit("icon_cupcake", cx, cy, cs)) drawArtFit("fx_hearts", cx, cy, cs);
+  const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : S.thanksMin, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
+  lineAt("scene:thanks", t1, cx, y1, M.title, { cat: "title" });
+  let y = y1 + t1.sz * 0.6 + g;
+  for (const [id, text] of [["creditsTitle", L().creditsTitle], ["creditsIdea", L().creditsIdea], ["creditsMade", L().creditsMade]]) {
+    const t = fitLine(text, PHONE ? cpx(S.phoneCredits) : S.credits, PHONE ? minPx("main") : S.creditsMin, area.w);
+    lineAt("scene:" + id, t, cx, y + t.sz * 0.6, M.ink, { plain: true });
+    y += t.sz * 1.2 + g * S.creditsGap;
+  }
+  ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: "thanks", caption: null, crop: null };
+}
 export function drawScene() {
   if (!ui.storyScene) return;
-  const M = LOOK.MENU_LOOK, S = M.scene, minMain = PHONE ? minPx("main") : 14;
+  const M = LOOK.MENU_LOOK, S = M.scene;
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
   const pages = scenePages(ui.storyScene.id), n = pages.length, pg = /** @type {any} */ (pages[ui.storyScene.page]), last = ui.storyScene.page === n - 1;
   const before = ui.storyScene.play;                           // перед уровнем: на последней странице «Играть»
@@ -310,16 +324,7 @@ export function drawScene() {
   sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, !viewer && last && n > 1 && !ui.storyScene.skip, pg.card ? S.card.btnGrow : 1);
   if (n > 1) pageDots({ n, cur: ui.storyScene.page, cx: (X0 + X1) / 2, cy: by + B / 2, colourOf: i => (i === ui.storyScene.page ? M.title : M.panel) });
   const area = { x: X0, y: Y0, w: X1 - X0, h: by - g - Y0 };
-  if (pg.thanks) {                                            // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
-    const cs = area.h * S.cupcake, cy = area.y + cs / 2;
-    if (!drawArtFit("icon_cupcake", area.x + area.w / 2, cy, cs)) drawArtFit("fx_hearts", area.x + area.w / 2, cy, cs);
-    const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : 20, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
-    lineAt("scene:thanks", t1, area.x + area.w / 2, y1, M.title, { cat: "title" });
-    const t2 = fitLine(L().madeBy, PHONE ? cpx(S.phoneMadeBy) : S.madeBy, minMain, area.w), y2 = y1 + t1.sz * 0.6 + g + t2.sz * 0.6;
-    lineAt("scene:madeBy", t2, area.x + area.w / 2, y2, M.ink, { plain: true });
-    ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: "thanks", caption: null, crop: null };
-    return;
-  }
+  if (pg.thanks) { drawThanks(area, g, n); return; }          // «Спасибо, что играли!», кто сделал, пирожное (как в конце истории)
   if (pg.card) { drawIntroCard(area, pg, g, n); return; }    // SPEC-033: карточка «Как играть» после комикса
   const img = art(pg.art), cr = pg.crop || [0, 0, 1, 1];
   const aspect = img ? (img.width * cr[2]) / (img.height * cr[3]) : 16 / 9;

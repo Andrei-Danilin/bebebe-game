@@ -108,6 +108,21 @@ test("the checks: bad signature, switch, rollback, after the shared start (bridg
   for (const c of smoke.checksOf({})) assert.ok(c.what.length > 20 && typeof c.run === "function");
 });
 
+test("the switch is done only on the page of bundle B itself: the old page A, which the plugin already calls B a moment before the reload (runs 47242334667, 50117227849), is not it", () => {
+  const stamp = id => `1797529540-${smoke.VERSIONS[id]}`, page = { stamp: stamp("B"), ready: true, home: true, version: stamp("B") };
+  assert.equal(smoke.switchedTo(page, "B"), true, "the reloaded page: its own stamp is B's, the plugin says B, ready at home");
+  assert.equal(smoke.switchedTo({ ...page, stamp: "1797529000-built-in" }, "B"), false, "page A with current() = B already: the reload has not happened yet");
+  for (const [what, change] of [["not ready", { ready: false }], ["not at home", { home: false }], ["the plugin still says built-in", { version: "1.0.1-dev" }], ["the page of D", { stamp: stamp("D"), version: stamp("D") }], ["no stamp", { stamp: "" }], ["no version", { version: undefined }]]) assert.equal(smoke.switchedTo({ ...page, ...change }, "B"), false, what);
+  // the check waits on the state of a page in one `until`, never on current() alone and never on a mark put on a page
+  const code = fs.readFileSync(new URL("../../scripts/app-update-smoke.js", import.meta.url), "utf8"), sw = code.slice(code.indexOf('{ id: "switch"'), code.indexOf('{ id: "rollback"'));
+  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/);
+  assert.ok(!/markPage|__smokeOld/.test(code), "no mark on a page");
+  const stampOf = html => /<meta name="app-build" content="([^"]*)">/.exec(html)?.[1];
+  const zipB = readZip(fs.readFileSync(path.join(made.serve, "B", `app-bundle-${smoke.VERSIONS.B}.zip`)));
+  assert.ok(stampOf(zipB["index.html"].toString()).endsWith(`-${smoke.VERSIONS.B}`), "B's own page says it is B");
+  assert.ok(!stampOf(fs.readFileSync(path.join(webDir, "index.html"), "utf8")).endsWith(`-${smoke.VERSIONS.B}`), "the built-in page A does not");
+});
+
 test("the evidence keeps the updater's lines of a logcat — the plugin, the page's console, the WebView — and nothing else", () => {
   const log = ["01 I CapgoUpdater: Auto update is disabled", "02 I SystemServer: boot", "03 E Capacitor/Console: app update: a manifest signature was refused", "04 D chromium: [INFO:CONSOLE] x", "05 V ActivityManager: Start proc"].join("\n");
   assert.deepEqual(smoke.updaterLines(log).split("\n").map(l => l.slice(0, 2)), ["01", "03", "04"]);
