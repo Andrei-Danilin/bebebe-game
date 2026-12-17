@@ -475,7 +475,6 @@ npm run docs:numbers   # rewrite the generated numbers table in docs/game-design
 npm run balance        # play every level with the autopilot in sim mode → reports/balance.md + reports/balance.json
 npm run store:shots    # the Google Play pictures (SPEC-056): phone and two tablet sets in four languages → store/shots/<lang>/<set>/ (git-ignored)
 npm run store:assets   # the 512×512 store icon and, once art/27_banner.webp exists, the 1024×500 feature graphic (store/)
-npm run store:upload -- --aab <file> [--track internal|closed]   # the Play upload of the android.yml job, by hand (needs GOOGLE_PLAY_SA in the environment)
 npm run shots          # a picture of every screen of the layout audit's list in four languages at three sizes + a contact sheet to look at (reports/shots/<date>/index.html, git-ignored; SPEC-074; `--only`, `--sizes`, `--langs`); the same with CI's font: the Shots workflow (gh workflow run shots.yml -f ref=<branch>)
 npm run lint           # ESLint over src/, scripts/ and tests/, then the Prettier check of workflows, configs and release docs (also a CI job)
 npm run format         # let Prettier rewrite the files it owns (workflows, configs, CHANGELOG.md, docs/release.md)

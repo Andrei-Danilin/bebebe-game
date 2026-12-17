@@ -28,7 +28,6 @@
     "shots": "node scripts/shots.js",
     "store:shots": "node scripts/store-shots.js",
     "store:assets": "node scripts/store-assets.js",
-    "store:upload": "node scripts/play-upload.js",
     "serve": "node scripts/serve.js",
     "site": "node scripts/site.js",
     "app:web": "node scripts/app-web.js",

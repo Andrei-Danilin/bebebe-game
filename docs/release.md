@@ -21,7 +21,8 @@ A release runs on its own spec branch, like any other change (CLAUDE.md "Workflo
 
 1. Check that `CHANGELOG.md` **Unreleased** lists what the release brings, in plain words.
 2. `npm run release -- X.Y.Z`. It sets the version in `package.json`, moves the Unreleased lines under
-   `## [X.Y.Z] - <today>` and runs `npm run precache`, which rewrites the game-version meta of `index.html` and `SW_VERSION`. Use `--dry` first to
+   `## [X.Y.Z] - <today>` and runs `npm run precache`, which rewrites the game-version meta of `index.html` and `SW_VERSION`. It refuses a plain
+   version whose Play release notes (`store/notes/X.Y.Z/{en,es,pt,ru}.txt`, each at most 500 characters, SPEC-056) are not all there: write them first. Use `--dry` first to
    see what it would do.
 3. Commit (`package.json`, `CHANGELOG.md`, `index.html`, `sw.js`), push the branch, and wait for a green
    Tests run. Then merge into `master` as usual. The Release run deploys it.
