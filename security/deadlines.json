@@ -6,6 +6,12 @@
       "what": "Google Play: new apps and updates must target the Android API level Google requires for the year (`android.targetSdk` below says where the app is). Capacitor's major that supports it must be in before this date.",
       "due": "2027-08-31",
       "source": "SPEC-053 AC 12 (Google Play's yearly target-SDK deadline, normally August 31; confirm in Play Console and move the date if it changes)"
+    },
+    {
+      "id": "play-billing-yearly",
+      "what": "Google Play: updates must use a Play Billing Library version that Google still supports (a new major each year; the last two years' versions are accepted). SPEC-055 sets the library; `android.playBillingLibrary` below says where the app is.",
+      "due": "2027-08-31",
+      "source": "SPEC-056 AC 11 (Google Play Billing's yearly deadline, normally August 31; confirm in Play Console when SPEC-055 adds the library, and move the date if it changes)"
     }
   ],
   "android": {
