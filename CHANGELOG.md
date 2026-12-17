@@ -7,6 +7,8 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
 ### Added
 
 - Hidden stickers on levels and a sticker album (SPEC-076).
