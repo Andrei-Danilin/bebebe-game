@@ -341,7 +341,7 @@ export function shareLink(code = net.code, loc = location, base = CFG.ONLINE.SHA
   const u = new URL(base && !own ? base : loc.href);
   u.search = ""; u.hash = "";
   u.searchParams.set("room", code);
-  const srv = new URLSearchParams(loc.search).get("server");
+  const srv = own ? new URLSearchParams(loc.search).get("server") : null;   // SPEC-090: a debug server travels only with a link made on localhost, never from the site or the app
   if (srv) u.searchParams.set("server", srv);
   return u.toString();
 }

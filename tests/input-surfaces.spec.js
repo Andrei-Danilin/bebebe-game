@@ -1,11 +1,12 @@
 // SPEC-057 AC 3 (client input surfaces): everything from outside that the page reads — URL parameters, the #move= fragment, the stored save and its copies — with hostile values. Expected: nothing throws, no
 // page error, the game starts and plays, the existing save is not corrupted, and no key of a hostile JSON reaches Object.prototype. Plus a static check that nothing from the network or a save is
-// turned into code or markup (innerHTML, eval, …). Reported in reports/prerelease-checks-2026-12.md. "Production" here = the page as the site serves it: there is NO ?debug switch in this game, so every
-// parameter below works in production too; the table says what each one can do and the tests below assert it is harmless.
+// turned into code or markup (innerHTML, eval, …). Reported in reports/prerelease-checks-2026-12.md. "Production" here = the page as the site serves it. SPEC-090: on the production host only ?room= is read
+// (debugSearch() of native.js is empty there, as in the app); the table says what each parameter can do where it is read (localhost, the dev server, any other host) and the tests below assert it is harmless.
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
-const { openGame, reloadGame, step, codeOf, deep, ROOT } = require("./helpers");
+const { openGame, reloadGame, step, codeOf, deep, mockHealth, COMPAT_VERSION, HTTP_BASE, ROOT } = require("./helpers");
+const { esmJson } = require("../scripts/csp");
 
 // ---------- 1. the URL parameters ----------
 // every read of a query parameter of src/ (`new URLSearchParams(…).get("x")`, `url.searchParams.has("x")`, or a variable that holds either) and what it can do. A new parameter has to be added here (the test below fails) with a decision.
@@ -88,6 +89,33 @@ test("?server= can only name a configured server; ?room= is the invitation link:
     console.log(`room link: ?room=<img…> joined by itself at ${urls.join(", ") || "(no socket opened: the server refused the health check first)"}; server ${r.choice.name} ${r.choice.url}`);
     for (const u of urls) expect(u, "only the configured server").toMatch(/^wss?:\/\/(localhost:8787|bebebe-online(-staging)?\.bebebe-atrapar\.workers\.dev)\/ws\?room=MGSRC$/);
   } finally { await ctx.close(); }
+});
+
+// SPEC-090: the page as the production site serves it. The site's address (SHARE_BASE) is answered from the local server, so the page really runs on that host; its online server (prod) is answered by a mock.
+const { SITE, PROD_SERVER } = esmJson(`import { DEPLOY } from ${JSON.stringify(require("url").pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href)}; console.log(JSON.stringify({ SITE: DEPLOY.ONLINE.SHARE_BASE, PROD_SERVER: DEPLOY.ONLINE.SERVERS.prod }));`);
+async function openAsProduction(page, query) {
+  const sockets = [];
+  await page.route(`${SITE}**`, async route => {
+    const u = new URL(route.request().url());
+    if (u.pathname.startsWith("/assets/")) return route.fulfill({ status: 404, body: "" });   // the pictures and sounds have their fallbacks; none of this is about them
+    await route.fetch({ url: `${HTTP_BASE}${u.pathname.slice(1)}${u.search}` }).then(response => route.fulfill({ response })).catch(() => { /* the page was closed with this request in flight: nobody to answer */ });
+  });
+  await mockHealth(page, COMPAT_VERSION, `${PROD_SERVER.replace(/^ws/, "http")}/health`);
+  await page.routeWebSocket(/.*/, ws => { sockets.push(ws.url()); ws.close(); });
+  await openGame(page, { base: SITE, query });
+  return sockets;
+}
+
+test("SPEC-090 AC 1: on the production host the debug parameters change nothing (no sim, no phone layout, no standalone, no ?full, no lag, prod server)", async ({ page }) => {
+  await openAsProduction(page, "?server=staging&sim=1&lag=200&jitter=100&phone=1&standalone=1&perf=1&full=0&app=1&netdebug=1");
+  expect(await page.evaluate(() => { const b = window.__bb; return { host: location.host, sim: b.sim().on, phone: b.phone, standalone: b.isStandalone(), full: b.entitlement.info.source, server: b.online.serverChoice.name, lag: b.online.lag, jitter: b.online.jitter, netdebug: b.online.netdebug }; })).toEqual(
+    { host: new URL(SITE).host, sim: false, phone: false, standalone: false, full: "beta", server: "prod", lag: 0, jitter: 0, netdebug: false });
+});
+
+test("SPEC-090 AC 3: on the production host the room link still works: ?room=CODE joins that room on the production server, whatever ?server= says", async ({ page }) => {
+  const sockets = await openAsProduction(page, "?room=K7QX2&server=staging");
+  await expect.poll(() => sockets.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  expect(sockets).toEqual([`${PROD_SERVER}/ws?room=K7QX2`]);
 });
 
 // ---------- 2. #move= with hostile data ----------
