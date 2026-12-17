@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "37a70a36b6";
+const SRC_HASH = "bca92d2805";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -45,7 +45,7 @@ const PRECACHE_SRC = [
   "./src/client/errors.js?v=c9e070e509", "./src/client/finds.js?v=0561034e50", "./src/client/flow.js?v=7d8f813ea6",
   "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=1ca1ac8ba4", "./src/client/inset.js?v=78b114314a",
   "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=2f69e0d8a9", "./src/client/main.js?v=4d47344abe",
-  "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=4fdf93d293",
+  "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=6b0792bf11",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=5bb99bf564",
   "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=1d565c1229",
   "./src/client/online/netstats.js?v=6c44a021cb", "./src/client/online/play.js?v=305d3b4c5f",
