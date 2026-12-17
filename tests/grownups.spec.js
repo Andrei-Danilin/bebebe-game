@@ -663,32 +663,37 @@ test("reset progress clears the finds and the album date, its copy holds them, u
 
 // SPEC-056 AC 14: the "Who made the game" block of the grown-ups screen (the title, then the idea and the maker on one line): whole, on the screen and clear of every button, in four languages, at 640×360 and on a computer,
 // also with Undo offered (the Copies box has three buttons then, the tightest the screen gets)
+// runs in the page: the credits' two lines of this frame, what they should say, and what they touch
+function creditsNow() {
+  const b = window.__bb, I = b.I18N[b.lang], find = id => b.hudRects.find(h => h.id === id), rects = [find("grownups:creditsTitle"), find("grownups:credits")];
+  const hit = (p, q) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+  return { texts: rects.map(r => r && r.text), want: [I.creditsTitle, `${I.creditsIdea} · ${I.creditsMade}`], rects, undo: b.buttonRects.some(q => q.id === "grownups:undo"), w: b.uiSize.w, h: b.uiSize.h, over: b.textOverflows.length,
+    hits: b.buttonRects.filter(q => q.id.startsWith("grownups:") && rects.some(r => r && hit(r, q))).map(q => q.id) };
+}
+const creditsProblems = (got, at, undo) => {
+  if (got.undo !== undo) return [`${at}: Undo is ${got.undo ? "" : "not "}offered`];
+  if (got.texts.some((t, i) => t !== got.want[i])) return [`${at}: the lines are not whole: ${JSON.stringify(got.texts)}`];
+  const out = [];
+  if (got.rects.some(r => r.x < 0 || r.x + r.w > got.w || r.y < 0 || r.y + r.h > got.h)) out.push(`${at}: a line leaves the screen`);
+  if (got.hits.length) out.push(`${at}: the credits overlap ${got.hits.join(", ")}`);
+  if (got.over) out.push(`${at}: a text is wider than its room`);
+  return out;
+};
+async function creditsCase(page, l, undo) {
+  await page.evaluate(lang => window.__bb.setLang(lang), l);
+  if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);
+  await frames(page);
+  return creditsProblems(await page.evaluate(creditsNow), `${l}${undo ? " (undo)" : ""}`, undo);
+}
 for (const [name, size, phone] of [["640×360", { width: 640, height: 360 }, true], ["computer", { width: 1280, height: 720 }, false]]) {
   test(`the credits block is whole and clear of the buttons in four languages (${name})`, async ({ browser }) => {
     test.setTimeout(120_000);
     const ctx = await browser.newContext({ viewport: size, hasTouch: phone, isMobile: phone }), page = await ctx.newPage();
     try {
-      const errors = await openGame(page, { query: phone ? "?phone=1" : "" });
-      const problems = [];
+      const errors = await openGame(page, { query: phone ? "?phone=1" : "" }), problems = [];
       for (const undo of [false, true]) {
         if (undo) { await page.evaluate(() => window.__bb.resetProgress()); await page.waitForFunction(() => window.__bb.save.info.copies.reset); }
-        for (const l of ["en", "es", "pt", "ru"]) {
-          await page.evaluate(lang => window.__bb.setLang(lang), l);
-          if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);
-          await frames(page);
-          const got = await page.evaluate(() => {
-            const b = window.__bb, I = b.I18N[b.lang], find = id => b.hudRects.find(h => h.id === id), rects = [find("grownups:creditsTitle"), find("grownups:credits")];
-            const hit = (p, q) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
-            return { texts: rects.map(r => r && r.text), want: [I.creditsTitle, `${I.creditsIdea} · ${I.creditsMade}`], rects, undo: b.buttonRects.some(q => q.id === "grownups:undo"), w: b.uiSize.w, h: b.uiSize.h, over: b.textOverflows.length,
-              hits: b.buttonRects.filter(q => q.id.startsWith("grownups:") && rects.some(r => r && hit(r, q))).map(q => q.id) };
-          });
-          const at = `${l}${undo ? " (undo)" : ""}`;
-          if (got.undo !== undo) problems.push(`${at}: Undo is ${got.undo ? "" : "not "}offered`);
-          if (got.texts.some((t, i) => t !== got.want[i])) { problems.push(`${at}: the lines are not whole: ${JSON.stringify(got.texts)}`); continue; }
-          if (got.rects.some(r => r.x < 0 || r.x + r.w > got.w || r.y < 0 || r.y + r.h > got.h)) problems.push(`${at}: a line leaves the screen`);
-          if (got.hits.length) problems.push(`${at}: the credits overlap ${got.hits.join(", ")}`);
-          if (got.over) problems.push(`${at}: a text is wider than its room`);
-        }
+        for (const l of ["en", "es", "pt", "ru"]) problems.push(...await creditsCase(page, l, undo));
       }
       expect(problems).toEqual([]);
       expect(errors).toEqual([]);

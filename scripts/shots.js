@@ -7,8 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 const { arg, flag } = require("./cli");
-// Playwright and the test helpers are required where they are used, never at the top: tests/core/shots.test.mjs imports this file for buildSheet in the dependency-free `core` job (no npm install)
-const lib = () => ({ ...require("../tests/helpers"), ...require("../tests/audit-screens") });
+const { lib, withSite, exitWith } = require("./shots-lib");
 
 const ROOT = path.resolve(__dirname, "..");
 const PHONE = { hasTouch: true, isMobile: true };
@@ -139,12 +138,5 @@ async function run(site, browser) {
   return rec.errors.length ? 1 : 0;
 }
 
-async function main() {
-  const { chromium } = require("@playwright/test"), { browserArgs } = require("../tests/test-env"), { startServer } = require("./serve");
-  const site = await startServer(), browser = await chromium.launch({ headless: true, args: browserArgs() });
-  try { return await run(site, browser); }
-  finally { await Promise.all([browser.close(), site.close()]); }
-}
-
-if (require.main === module) main().then(code => { process.exitCode = code; }, e => { console.error(e); process.exitCode = 1; });
+if (require.main === module) exitWith(withSite(run));
 module.exports = { buildSheet, slug, VIEWS };

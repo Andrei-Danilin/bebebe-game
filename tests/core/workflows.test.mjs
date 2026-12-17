@@ -168,15 +168,16 @@ const stepOf = (job, title) => { const m = new RegExp(`^ {6}- name: ${title}\\n(
 const WRAPPER_VALIDATION = /uses: gradle\/actions\/wrapper-validation@[0-9a-f]{40} # v\d+\.\d+\.\d+\n/;
 const pathsOf = (y, from, to) => [...y.slice(y.indexOf(from), y.indexOf(to)).matchAll(/- "(.+)"/g)].map(m => m[1]);
 
-test("android.yml triggers: spec branches (the Android files and the game's files), version tags, a pull request that changes android/, a hand start; read-only permissions; five jobs", () => {
+test("android.yml triggers: spec branches (the Android files and the game's files), version tags, a pull request that changes android/, a hand start (with the track of the upload, SPEC-056); read-only permissions; seven jobs", () => {
   const { y, jobs } = android();
-  assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}tags: \["v\*"\][^\n]*\n {4}paths:\n(?: {6}- ".+"\n)+ {2}pull_request:\n {4}paths:\n {6}- "android\/\*\*"\n {2}workflow_dispatch:\n/, "spec branches (never master), version tags, Dependabot's gradle pull requests, a hand start");
+  assert.match(y, /\non:\n {2}push:\n {4}branches: \["SPEC-\*"\]\n {4}tags: \["v\*"\][^\n]*\n {4}paths:\n(?: {6}- ".+"\n)+ {2}pull_request:\n {4}paths:\n {6}- "android\/\*\*"\n {2}workflow_dispatch:\n {4}inputs:\n {6}track:\n(?: {8}.+\n)+\npermissions:/, "spec branches (never master), version tags, Dependabot's gradle pull requests, a hand start");
   assert.deepEqual(pathsOf(y, "paths:", "pull_request:"), ["android/**", "capacitor.config.json", "package.json", "package-lock.json", "scripts/app-*.js", "scripts/site.js", "src/**", "index.html", ".github/workflows/android.yml"], "AC 12: a debug APK when the game (src/, index.html, the site's file list) changes too");
   assert.deepEqual(pathsOf(y, "pull_request:", "workflow_dispatch:"), ["android/**"], "the gradle files are in android/");
   assert.match(y, /\npermissions:\n {2}contents: read\n/, "the workflow default is contents: read");
   assert.equal((y.match(/^ +[a-z-]+: write$/gm) || []).length, 0, "no write permission anywhere");
   assert.match(y, /concurrency:\n {2}group: android-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name != 'workflow_dispatch' \}\}/);
-  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "update-smoke", "tour", "release", "sign"]);
+  assert.deepEqual(Object.keys(jobs), ["debug", "smoke", "update-smoke", "tour", "release", "sign", "upload"]);
+  assert.match(y, /track:\n {8}description: .+\n {8}type: choice\n {8}options: \[internal, closed\]\n {8}default: internal\n/, "SPEC-056 AC 10: a hand start picks internal (the default) or closed — production is not a choice");
   // a pull request builds the debug APK and nothing else: no secret, no release, no emulator
   for (const j of ["smoke", "update-smoke", "release", "sign"]) assert.ok(/github\.event_name != 'pull_request'|github\.ref_type == 'tag'/.test(jobs[j].if), `${j} does not run on a pull request`);
   assert.equal(jobs.debug.if, "", "debug runs on every trigger of the workflow");
@@ -279,8 +280,9 @@ test("android.yml sign (AC 12): the only job with the upload key — one step; n
   assert.deepEqual(s.needs, ["release", "smoke", "update-smoke"], "the bundle is signed only after it was built, the app played on an emulator and its game updates worked there (SPEC-061)");
   assert.equal(s.if, "${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') }}", "tags, and a hand start of master — never a branch");
   assert.match(s.text, /\n {4}environment: play-upload\n/, "Andrei's environment: its rule limits the key to the version tags");
-  assert.deepEqual(Object.keys(jobs).filter(j => /secrets\./.test(jobs[j].text)), ["sign"], "no other job reads a secret");
-  assert.deepEqual([...y.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort(), ["ANDROID_UPLOAD_KEYSTORE", "ANDROID_UPLOAD_KEY_ALIAS", "ANDROID_UPLOAD_KEY_PASSWORD", "ANDROID_UPLOAD_STORE_PASSWORD"], "no other secret, each once");
+  assert.deepEqual(Object.keys(jobs).filter(j => /secrets\./.test(jobs[j].text)), ["sign", "upload"], "no other job reads a secret: the key signs, the service account uploads");
+  assert.deepEqual([...s.text.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort(), ["ANDROID_UPLOAD_KEYSTORE", "ANDROID_UPLOAD_KEY_ALIAS", "ANDROID_UPLOAD_KEY_PASSWORD", "ANDROID_UPLOAD_STORE_PASSWORD"], "the signing job: the four upload-key secrets, each once");
+  assert.deepEqual([...y.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort(), ["ANDROID_UPLOAD_KEYSTORE", "ANDROID_UPLOAD_KEY_ALIAS", "ANDROID_UPLOAD_KEY_PASSWORD", "ANDROID_UPLOAD_STORE_PASSWORD", "GOOGLE_PLAY_SA"], "no other secret anywhere (SPEC-056: the service account's key, once)");
   const signing = stepOf(s, "Sign the bundle with the upload key");
   assert.ok(signing, "the signing step exists");
   assert.equal([...s.text.matchAll(/secrets\./g)].length, 4, "all four are in that one step");
@@ -304,6 +306,23 @@ test("android.yml sign (AC 12): the only job with the upload key — one step; n
   assert.match(s.text, /name: unsigned-aab\n {10}path: bundle\n/, "the bundle the release job built");
   assert.match(s.text, /name: release-aab\n {10}path: bundle\/app-release\.aab\n {10}if-no-files-found: error\n {10}retention-days: 90/);
   assert.ok(!/\bcache:/.test(s.text), "no cache");
+});
+
+test("android.yml upload (SPEC-056 AC 10): after sign, in the same environment; the service account's key in one step, by the environment only; a tag goes to internal, a hand start picks the track; no gradle, no npm, no third-party action", () => {
+  const { y, jobs } = android(), u = jobs.upload;
+  assert.deepEqual(u.needs, ["sign"], "it uploads only what sign signed (sign refused every commit that is not master's)");
+  assert.equal(u.if, "", "its condition is sign's: a skipped sign skips it");
+  assert.match(u.text, /\n {4}environment: play-upload\n/, "the environment whose rule limits secrets to master and the version tags");
+  const step = stepOf(u, "Upload the bundle to Play");
+  assert.ok(step, "the upload step exists");
+  assert.equal([...u.text.matchAll(/secrets\./g)].length, 1, "the secret is read once");
+  assert.match(step, /\n {8}env:\n {10}GOOGLE_PLAY_SA: \$\{\{ secrets\.GOOGLE_PLAY_SA \}\}\n {10}TRACK: \$\{\{ github\.event_name == 'workflow_dispatch' && inputs\.track \|\| 'internal' \}\}\n {8}run: node scripts\/play-upload\.js --aab bundle\/app-release\.aab --track "\$TRACK"\n/, "the secret and the track come in by environment variable; a tag is internal");
+  assert.ok(!/echo|set -x|--debug|--info/.test(step), "nothing echoes or traces the secret");
+  const code = u.text.replace(/^ *#.*$/gm, "");
+  for (const bad of ["npm", "gradle", "npx", "cache:"]) assert.ok(!code.includes(bad), `the upload job runs no ${bad}`);
+  assert.deepEqual([...code.matchAll(/uses: ([\w-]+\/[\w-]+)@[0-9a-f]{40} #/g)].map(m => m[1]), ["actions/checkout", "actions/setup-node", "actions/download-artifact"], "only first-party actions, pinned by commit: no third-party Action sees the secret");
+  assert.match(u.text, /name: release-aab\n {10}path: bundle\n/, "the signed bundle");
+  assert.ok(!/production/.test(step + y.slice(y.indexOf("  upload:"))), "the production track is never named by the job");
 });
 
 test("android: gradle is checked everywhere it runs — the wrapper's distribution has its sha256, and every job that runs gradle validates the wrapper first", () => {

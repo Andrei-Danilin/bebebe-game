@@ -11,6 +11,9 @@
 # - sign: the ONLY job with the upload key (ANDROID_UPLOAD_* secrets, one step; environment `play-upload`, whose rule Andrei sets to the `v*` tags). No checkout, no npm, no gradle: it downloads the unsigned
 #   bundle, signs it with jarsigner (the passwords go in by environment variable name, never on a command line), verifies it, deletes the keystore (RUNNER_TEMP, never the workspace) and keeps the AAB 90 days.
 #   It runs on tags and on a hand start of `master` only, and refuses a commit that is not on master. Google holds the app signing key (Play App Signing, SPEC-056).
+# - upload (SPEC-056 AC 10): the signed AAB to Play's internal track (or closed: `-f track=closed` on a hand start of master) with release notes from store/notes/<version>/, by scripts/play-upload.js — the Google Play
+#   Developer API through node:crypto and fetch, no third-party Action and no npm. Its secret is GOOGLE_PLAY_SA (the service account's JSON key; the environment `play-upload`, one step); it checks out the commit that `sign`
+#   accepted as master's (it needs `sign`) and runs only node. A missing secret stops it with one clear line. Production is a hand step in Play Console (docs/release-android.md).
 # The runner's image has the Android SDK and its licences (ANDROID_HOME); gradle downloads a platform or build tools it lacks. Java 21 is what Capacitor 8's project is compiled with.
 # Node is the same pinned major as the other workflows (tests/tooling.spec.js checks it) and every action is pinned by commit SHA.
 name: Android
@@ -33,6 +36,12 @@ on:
     paths:
       - "android/**"
   workflow_dispatch:
+    inputs:
+      track:
+        description: "Play track for the signed bundle (a hand start of master; a version tag always goes to internal)"
+        type: choice
+        options: [internal, closed]
+        default: internal
 
 permissions:
   contents: read
@@ -318,3 +327,26 @@ jobs:
           path: bundle/app-release.aab
           if-no-files-found: error
           retention-days: 90
+
+  # SPEC-056 AC 10: the signed bundle to Play's test track. One step holds the secret; the job builds nothing and installs nothing (scripts/play-upload.js is dependency-free). `sign` refused any commit that is not master's, and this job
+  # needs it, so the checkout below is master's code. A tag always goes to the internal track; a hand start of master picks internal or closed.
+  upload:
+    name: upload the signed AAB to Play (internal or closed track)
+    needs: sign
+    environment: play-upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-aab
+          path: bundle
+      - name: Upload the bundle to Play
+        env:
+          GOOGLE_PLAY_SA: ${{ secrets.GOOGLE_PLAY_SA }}
+          TRACK: ${{ github.event_name == 'workflow_dispatch' && inputs.track || 'internal' }}
+        run: node scripts/play-upload.js --aab bundle/app-release.aab --track "$TRACK"
