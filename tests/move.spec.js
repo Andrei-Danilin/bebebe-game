@@ -72,10 +72,10 @@ test("the farewell build is self-contained: four files and the icons, relative p
   expect(html).toContain(`MOVE_MAX = ${MOVE_MAX}`);
   // the texts are those of the game's own table (I18N), exactly the spec's
   expect(inputs.texts).toEqual({
-    en: { siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again", moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!" },
-    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio", moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!" },
-    pt: { siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial", moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!" },
-    ru: { siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран", moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!" }
+    en: { siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again", moveCodeHint: "Or copy this code and paste it on the grown-ups page of the new game", moveCopy: "Copy", moveCopied: "Copied!", farewellPrivacy: "This page only moves your saves to the new site and sends nothing to us. The service that hosts this old address may log visits.", privacyBtn: "Privacy" },
+    es: { siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio", moveCodeHint: "O copiá este código y pegalo en la página de los grandes del juego nuevo", moveCopy: "Copiar", moveCopied: "¡Copiado!", farewellPrivacy: "Esta página solo pasa tus partidas al sitio nuevo y no nos envía nada. El servicio que aloja esta dirección vieja puede registrar las visitas.", privacyBtn: "Privacidad" },
+    pt: { siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial", moveCodeHint: "Ou copie este código e cole na página dos adultos do jogo novo", moveCopy: "Copiar", moveCopied: "Copiado!", farewellPrivacy: "Esta página apenas leva seus jogos salvos para o site novo e não nos envia nada. O serviço que hospeda este endereço antigo pode registrar as visitas.", privacyBtn: "Privacidade" },
+    ru: { siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран", moveCodeHint: "Или скопируй этот код и вставь его на странице для взрослых в новой игре", moveCopy: "Скопировать", moveCopied: "Скопировано!", farewellPrivacy: "Эта страница только переносит твои сохранения на новый сайт и ничего нам не отправляет. Сервис, на котором хранится этот старый адрес, может записывать посещения.", privacyBtn: "Приватность" }
   });
   expect(JSON.parse(fs.readFileSync(path.join(dirs[1], "manifest.webmanifest"), "utf8")).start_url).toBe("./");
   expect(fs.readFileSync(path.join(dirs[1], "version.txt"), "utf8")).toBe("test\n");
@@ -156,6 +156,21 @@ test("the farewell page shows the saved language (four languages), the browser's
     await old.addInitScript(() => { const q = window.matchMedia.bind(window); window.matchMedia = s => (/display-mode: standalone/.test(s) ? { matches: true, media: s, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : q(s)); });
     await old.goto(farewell.base + "index.html");
     await expect(old.locator("#hint"), "an installed app").toHaveText(I.pt.reinstallHint);
+  } finally { await ctx.close(); }
+});
+
+// RR-52 (release 1.0.1): the farewell page tells, in four languages, what it does with a visit and links to the privacy page of the NEW site (SITE of the page, no other host)
+test("the farewell page has a short privacy note in every language, with the link to the privacy page of the new site", async ({ browser }) => {
+  const ctx = await browser.newContext({ locale: "en-US" }), page = await ctx.newPage();
+  try {
+    const I = inputs.texts;
+    for (const lang of ["en", "es", "pt", "ru"]) {
+      await plantOld(page, { "bebebe-save": { version: 1, progress: {}, lang } });
+      await page.goto(farewell.base + "index.html");
+      await expect(page.locator("#privacy .note"), lang).toHaveText(I[lang].farewellPrivacy);
+      await expect(page.locator("#privacy a"), lang).toHaveText(I[lang].privacyBtn);
+      await expect(page.locator("#privacy a"), lang).toHaveAttribute("href", game.base + "privacy");
+    }
   } finally { await ctx.close(); }
 });
 
