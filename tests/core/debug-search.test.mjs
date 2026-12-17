@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { debugSearch } from "../../src/client/native.js";
-import { DEPLOY } from "../../src/core/deploy.js";
+import { DEPLOY, OLD_SITE_ORIGIN } from "../../src/core/deploy.js";
 
 const QUERY = "?server=staging&sim=1&lag=200&room=K7QX2";
 const on = (host, { native = false } = {}) => {
@@ -19,7 +19,7 @@ test("on the production host the debug search is empty, so every debug parameter
 });
 
 test("on localhost and any other host it is the page's query as before", () => {
-  for (const host of ["localhost:8123", "127.0.0.1:8123", "localhost", "play.bebebe-atrapar.workers.dev", "atrapar.bebebegames.com.evil.test"]) assert.equal(on(host), QUERY, host);
+  for (const host of ["localhost:8123", "127.0.0.1:8123", "localhost", new URL(OLD_SITE_ORIGIN).host, "atrapar.bebebegames.com.evil.test"]) assert.equal(on(host), QUERY, host);
 });
 
 test("in the app it stays empty, whatever the host", () => {
