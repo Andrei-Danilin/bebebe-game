@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");
 const { openGame, reloadGame, step, codeOf, deep, mockHealth, COMPAT_VERSION, HTTP_BASE, ROOT } = require("./helpers");
-const { esmJson } = require("../scripts/csp");
+const { siteUrl, serverUrl } = require("../scripts/site-url");
 
 // ---------- 1. the URL parameters ----------
 // every read of a query parameter of src/ (`new URLSearchParams(…).get("x")`, `url.searchParams.has("x")`, or a variable that holds either) and what it can do. A new parameter has to be added here (the test below fails) with a decision.
@@ -92,9 +92,8 @@ test("?server= can only name a configured server; ?room= is the invitation link:
 });
 
 // SPEC-090: the page as the production site serves it. The site's address (SHARE_BASE) is answered from the local server, so the page really runs on that host; its online server (prod) is answered by a mock.
-const { SITE, PROD_SERVER } = esmJson(`import { DEPLOY } from ${JSON.stringify(require("url").pathToFileURL(path.join(ROOT, "src", "core", "deploy.js")).href)}; console.log(JSON.stringify({ SITE: DEPLOY.ONLINE.SHARE_BASE, PROD_SERVER: DEPLOY.ONLINE.SERVERS.prod }));`);
 async function openAsProduction(page, query) {
-  const sockets = [];
+  const sockets = [], SITE = await siteUrl(), PROD_SERVER = await serverUrl("prod");
   await page.route(`${SITE}**`, async route => {
     const u = new URL(route.request().url());
     if (u.pathname.startsWith("/assets/")) return route.fulfill({ status: 404, body: "" });   // the pictures and sounds have their fallbacks; none of this is about them
@@ -109,13 +108,13 @@ async function openAsProduction(page, query) {
 test("SPEC-090 AC 1: on the production host the debug parameters change nothing (no sim, no phone layout, no standalone, no ?full, no lag, prod server)", async ({ page }) => {
   await openAsProduction(page, "?server=staging&sim=1&lag=200&jitter=100&phone=1&standalone=1&perf=1&full=0&app=1&netdebug=1");
   expect(await page.evaluate(() => { const b = window.__bb; return { host: location.host, sim: b.sim().on, phone: b.phone, standalone: b.isStandalone(), full: b.entitlement.info.source, server: b.online.serverChoice.name, lag: b.online.lag, jitter: b.online.jitter, netdebug: b.online.netdebug }; })).toEqual(
-    { host: new URL(SITE).host, sim: false, phone: false, standalone: false, full: "beta", server: "prod", lag: 0, jitter: 0, netdebug: false });
+    { host: new URL(await siteUrl()).host, sim: false, phone: false, standalone: false, full: "beta", server: "prod", lag: 0, jitter: 0, netdebug: false });
 });
 
 test("SPEC-090 AC 3: on the production host the room link still works: ?room=CODE joins that room on the production server, whatever ?server= says", async ({ page }) => {
   const sockets = await openAsProduction(page, "?room=K7QX2&server=staging");
   await expect.poll(() => sockets.length, { timeout: 30_000 }).toBeGreaterThan(0);
-  expect(sockets).toEqual([`${PROD_SERVER}/ws?room=K7QX2`]);
+  expect(sockets).toEqual([`${await serverUrl("prod")}/ws?room=K7QX2`]);
 });
 
 // ---------- 2. #move= with hostile data ----------
