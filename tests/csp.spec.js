@@ -34,14 +34,15 @@ test("the _headers policy is the meta policy minus the local and staging sources
     const withCsp = blocks.filter(b => b.some(l => l.trim().startsWith("Content-Security-Policy:")));
     expect(withCsp.map(b => b[0]), "the shell document, the privacy page (SPEC-086: its own policy, tested below) and the all-paths block; the worker, version.txt and the manifest keep just Cache-Control (+ the /* block's)").toEqual(["/", "/index.html", "/privacy", "/privacy.html", "/*"]);
     const want = headerPolicy(META);
-    for (const b of withCsp.filter(b => b[0] === "/" || b[0] === "/index.html")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus localhost plus frame-ancestors`).toBe(want);
-    // the header policy, by hand: the meta text without the local sources of connect-src, and frame-ancestors 'none' at the end
+    for (const b of withCsp.filter(b => b[0] === "/" || b[0] === "/index.html")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus the local and staging servers plus frame-ancestors`).toBe(want);
+    // the header policy, by hand: the meta text without the local and staging sources of connect-src, and frame-ancestors 'none' at the end
     const metaDirs = META.split("; "), headDirs = want.split("; ");
+    const others = Object.entries(deployServersByName()).filter(([name]) => name !== "prod").flatMap(([, s]) => [s, s.replace(/^ws/, "http")]);   // the local and staging servers: meta only (SPEC-090)
     expect(headDirs.at(-1)).toBe("frame-ancestors 'none'");
     expect(headDirs.slice(0, -1).map(d => d.split(" ")[0]), "the same directives in the same order").toEqual(metaDirs.map(d => d.split(" ")[0]));
     for (let i = 0; i < metaDirs.length; i++) {
       const [name, ...vals] = metaDirs[i].split(" ");
-      const kept = name === "connect-src" ? vals.filter(v => !/\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)|staging/.test(v)) : vals;
+      const kept = name === "connect-src" ? vals.filter(v => !others.includes(v)) : vals;
       expect(headDirs[i], name).toBe([name, ...kept].join(" "));
     }
     // localhost: in the META policy (the dev server has no _headers), in no header at all

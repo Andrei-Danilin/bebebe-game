@@ -12,7 +12,7 @@
 // `_headers`, so there the meta tag is the only policy and `?server=local` must work. The HEADER policy (`headerPolicy`, written into `_headers` by the site build) drops every local source and adds
 // `frame-ancestors 'none'`. The browser enforces both at once (a page under two policies must pass both), so the LIVE site, which has both, can never reach localhost; a dev page has only the meta.
 // SPEC-090: the same holds for staging: the header policy keeps only the production server in connect-src (the live page ignores ?server=, native.js debugSearch), the meta policy keeps every server.
-// SPEC-054: the app has no headers, so its meta policy is the only one there: scripts/app-web.js writes it into app-web/index.html with the local sources stripped and the site's origin added to connect-src (appPolicy; SPEC-061: the manifest of the game updates), the dev server's door shut.
+// SPEC-054: the app has no headers, so its meta policy is the only one there: scripts/app-web.js writes it into app-web/index.html with the local and staging sources stripped (SPEC-090) and the site's origin added to connect-src (appPolicy; SPEC-061: the manifest of the game updates), the dev server's door shut.
 // Node built-ins only (precache runs in the core CI job without npm ci); deploy.js is an ES module, read through a short child process so precache stays synchronous.
 const crypto = require("crypto");
 const path = require("path");
@@ -92,9 +92,6 @@ function pagePolicy(html) {
   return ["default-src 'none'", ...(styles.length ? [`style-src ${styles.map(cspHash).join(" ")}`] : []), "base-uri 'none'", "form-action 'none'"].join("; ");
 }
 
-/** is this connect-src source a local one (the dev server of `?server=local`) */
-const isLocalSource = src => { try { const h = new URL(src.replace(/^ws/, "http")).hostname; return h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch { return false; } };
-
 /**
  * The policy with the sources of connect-src that `keep` says yes to (the inline hashes and every other directive unchanged).
  * @param {string} meta @param {(src: string) => boolean} keep
@@ -104,25 +101,28 @@ const filterConnect = (meta, keep) => meta.split("; ").map(d => {
   return name === "connect-src" ? [name, ...vals.filter(keep)].join(" ") : d;
 }).join("; ");
 
-/** the meta policy without the local sources of connect-src */
-const stripLocal = meta => filterConnect(meta, v => !isLocalSource(v));
+/**
+ * The meta policy with connect-src cut to 'self' and the production server (SPEC-090: the local and staging servers are for the dev server and the tests, which have the meta policy alone;
+ * the live page and the app ignore ?server= anyway).
+ * @param {string} meta
+ */
+const prodOnly = meta => {
+  const prod = connectOrigins([deployFacts().prod]);
+  return filterConnect(meta, v => v === "'self'" || prod.includes(v));
+};
 
 /**
- * SPEC-061: the app's meta policy — no local sources, and the site's origin joins connect-src: the app (https://localhost) fetches the manifest of the game updates from the site (the zip is fetched
+ * SPEC-061: the app's meta policy — connect-src as the site's header policy has it (`prodOnly`), and the site's origin joins it: the app (https://localhost) fetches the manifest of the game updates from the site (the zip is fetched
  * by the updater plugin natively, no CSP). The site's own policy is not changed: there the site is 'self'.
  * @param {string} meta @param {string} [site] the site's origin
  */
-const appPolicy = (meta, site = deployFacts().site) => stripLocal(meta).split("; ").map(d => (d.startsWith("connect-src ") ? `${d} ${site}` : d)).join("; ");
+const appPolicy = (meta, site = deployFacts().site) => prodOnly(meta).split("; ").map(d => (d.startsWith("connect-src ") ? `${d} ${site}` : d)).join("; ");
 
 /**
- * The policy of the `_headers` file, made from the meta policy: connect-src keeps 'self' and the production server only (SPEC-090: the local and staging servers are for the dev server and the tests, which have the meta
- * policy alone; the live page ignores ?server= anyway), plus `frame-ancestors 'none'` (the one directive a meta tag cannot carry).
+ * The policy of the `_headers` file, made from the meta policy: connect-src keeps 'self' and the production server only (`prodOnly`), plus `frame-ancestors 'none'` (the one directive a meta tag cannot carry).
  * @param {string} meta
  */
-const headerPolicy = meta => {
-  const prod = connectOrigins([deployFacts().prod]);
-  return `${filterConnect(meta, v => v === "'self'" || prod.includes(v))}; frame-ancestors 'none'`;
-};
+const headerPolicy = meta => `${prodOnly(meta)}; frame-ancestors 'none'`;
 
 /** the policy of the `/*` block of `_headers` (every path, so the worker and the manifest too): no plugin, no <base> hijack, no framing. It is combined with the shell's full policy, never in its place */
 const baseHeaderPolicy = () => "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
@@ -142,4 +142,4 @@ function writeMeta(html, servers) {
 /** the policy an index.html carries in its meta tag (null when it has none) */
 const metaPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/.exec(html); return m ? m[1] : null; };
 
-module.exports = { esmJson, pagePolicy, appPolicy, stripLocal, headerPolicy, baseHeaderPolicy, isLocalSource, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
+module.exports = { esmJson, pagePolicy, appPolicy, headerPolicy, baseHeaderPolicy, policy, writeMeta, metaPolicy, metaTag, cspHash, inlineParts, connectOrigins, deployServers };
