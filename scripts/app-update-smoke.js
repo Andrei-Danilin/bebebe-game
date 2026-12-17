@@ -66,6 +66,7 @@ async function prepare(out, { webDir, port = PORT } = {}) {
   fs.writeFileSync(shell, patchCsp(fs.readFileSync(shell, "utf8"), origin));
   buildAppWeb(webDir, site);   // A: the web folder of the APK
   // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
+  // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
   const broken = path.join(out, "site-broken");
   fs.cpSync(site, broken, { recursive: true });
   fs.writeFileSync(path.join(broken, "src", "client", "main.js"), 'throw new Error("update smoke: this bundle does not start");\n');
@@ -106,14 +107,10 @@ async function until(ctx, ms, test, api = smoke) {
   throw new Error(`not true within ${Math.round(ms / 1000)} s`);
 }
 const current = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle);
-// The plugin says `current()` is B the moment it has set it, a few ms BEFORE the WebView reloads into B (logcat of run 50117227849: "Current bundle set" 14.490, "Reloading" 14.499): a wait on `current()` and "ready at home" passes on the old
-// page A, and the reload then destroys the next plain `evaluate` ("Execution context was destroyed", runs 47242334667 and 50117227849). So the page that runs before the switch is marked, and a switch is done only
-// when a page WITHOUT the mark — a new document, which the reload makes — is ready at home and runs B.
-const OLD_PAGE = "__smokeOld";
-const markPage = page => page.evaluate(key => { window[key] = true; }, OLD_PAGE);
-const pageState = page => page.evaluate(async key => ({ old: window[key] === true, ready: window.__bbReady === true, home: window.__bb?.mode === "home", version: (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle.version }), OLD_PAGE);
-/** a page state (pageState) is the page of bundle `suffix`: not the marked old page, ready, at home, and the plugin's current bundle is that one */
-const switchedTo = (state, suffix) => !state.old && state.ready && state.home && Boolean(state.version?.endsWith(`-${suffix}`));
+// `current()` says B before the WebView reloads into it, so the page proves itself: its own <meta name="app-build"> (written into every bundle and into A) names the bundle it was built as.
+const pageState = page => page.evaluate(async () => ({ stamp: document.querySelector('meta[name="app-build"]')?.content ?? "", ready: window.__bbReady === true, home: window.__bb?.mode === "home", version: (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle.version }));
+/** a page state (pageState) is the page of bundle `id`: its own stamp and the plugin's current bundle both name it, and it is ready at home */
+const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.endsWith(`-${VERSIONS[id]}`)) && state.ready && state.home;
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
@@ -148,8 +145,7 @@ const checksOf = server => [
     run: async ctx => {
       server.setPhase("B");
       await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B, downloads it and reloads into it at the home screen
-      await markPage(ctx.page);
-      await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), VERSIONS.B));
+      await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), "B"));
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
       await pause(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
