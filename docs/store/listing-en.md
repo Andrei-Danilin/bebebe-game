@@ -55,3 +55,10 @@ The idea and the story were thought up by three kids: Kostya, Italo and Marco. T
 - Category: **Games → Casual**.
 - Tags (pick the closest ones from Play's list, up to five): Casual, Arcade, Multiplayer, Family, Kids.
 - Contact: `support@bebebegames.com`; website `https://atrapar.bebebegames.com/`; privacy policy `https://atrapar.bebebegames.com/privacy`.
+
+## For a build without the purchase (before SPEC-055)
+
+The purchase bullet above is true only in a build that has billing (SPEC-055). **Until then paste these two bullets in its place** (the second and the fourth of FOR PARENTS), so the listing never claims a purchase the build lacks; switch back when the purchase ships.
+
+> • Every world, the tutorial and online games are free to play. No ads, no subscriptions.
+> • The things for adults (the code, copies, erasing, the privacy text, sharing a room link) sit behind a question for grown-ups.

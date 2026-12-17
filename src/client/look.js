@@ -406,7 +406,7 @@ export const LOOK = {
     // облачко круглое), строк не больше, шаг строк (в кеглях), кегль букв — доля прежнего (SPEC-032 AC 10: 0,75 от кегля подписи;
     // самый мелкий — LOOK.BUBBLE_MIN), цвет букв. SPEC-032 AC 9: своего облачка поверх нарисованного больше нет — только буквы
     scene: { panels: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]], text: 22, phoneText: 17, lines: 3,
-      phonePic: 0.6, btnW: 220, thanks: 46, phoneThanks: 30, credits: 24, phoneCredits: 16, creditsGap: 0.5, cupcake: 0.34,
+      phonePic: 0.6, btnW: 220, thanks: 46, phoneThanks: 30, credits: 24, phoneCredits: 16, creditsGap: 0.5, thanksMin: 20, creditsMin: 14, cupcake: 0.34,
       bubbles: [[255 / 1024, 28 / 765, 177 / 1024, 87 / 765, 270 / 1024, 136 / 765], [785 / 1024, 43 / 765, 155 / 1024, 87 / 765, 867 / 1024, 150 / 765],
         [132 / 1024, 412 / 765, 113 / 1024, 78 / 765, 241 / 1024, 502 / 765], [633 / 1024, 396 / 765, 176 / 1024, 84 / 765, 664 / 1024, 516 / 765]],
       bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b",

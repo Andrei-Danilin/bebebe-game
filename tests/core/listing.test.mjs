@@ -68,3 +68,14 @@ test("no listing has a word of breaking, killing or fear (the softer words of D-
     assert.doesNotMatch(full, /\b(kill|die|dead|blood|scary)\b|matar|muert|sangre|mat[ae]r|morr|sangue|убива|смерт|кров/i, `${lang}: nothing violent or scary`);
   }
 });
+
+// the purchase bullet is true only once SPEC-055 ships billing: each file keeps the two bullets to paste in a build without it, and they say nothing of a purchase
+const PURCHASE = { en: /purchase|\bbuy|\bpaid|price/i, es: /compra|pago|precio/i, pt: /compra|pago|preço/i, ru: /покупк|оплат|(^|[^а-яё])платн|цен[аы]/i };
+for (const lang of LANGS) {
+  test(`${lang}: the listing keeps the text for a build without the purchase, with no purchase in it`, () => {
+    const { text } = listing(lang), quoted = [...text.matchAll(/^> • (.+)$/gm)].map(m => m[1]);
+    assert.equal(quoted.length, 2, `${lang}: the two bullets to paste (the second and the fourth)`);
+    for (const b of quoted) assert.doesNotMatch(b, PURCHASE[lang], `${lang}: "${b.slice(0, 40)}…" does not claim a purchase`);
+    assert.ok(/SPEC-055/.test(text.slice(text.indexOf("> • ") - 700)), `${lang}: says why`);
+  });
+}

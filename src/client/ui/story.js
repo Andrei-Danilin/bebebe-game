@@ -298,11 +298,11 @@ function drawIntroCard(area, pg, g, n) {
 function drawThanks(area, g, n) {
   const M = LOOK.MENU_LOOK, S = M.scene, cx = area.x + area.w / 2, cs = area.h * S.cupcake, cy = area.y + cs / 2;
   if (!drawArtFit("icon_cupcake", cx, cy, cs)) drawArtFit("fx_hearts", cx, cy, cs);
-  const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : 20, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
+  const t1 = fitLine(L().thanks, PHONE ? cpx(S.phoneThanks) : S.thanks, PHONE ? minPx("title") : S.thanksMin, area.w), y1 = area.y + cs + g + t1.sz * 0.6;
   lineAt("scene:thanks", t1, cx, y1, M.title, { cat: "title" });
   let y = y1 + t1.sz * 0.6 + g;
   for (const [id, text] of [["creditsTitle", L().creditsTitle], ["creditsIdea", L().creditsIdea], ["creditsMade", L().creditsMade]]) {
-    const t = fitLine(text, PHONE ? cpx(S.phoneCredits) : S.credits, PHONE ? minPx("main") : 14, area.w);
+    const t = fitLine(text, PHONE ? cpx(S.phoneCredits) : S.credits, PHONE ? minPx("main") : S.creditsMin, area.w);
     lineAt("scene:" + id, t, cx, y + t.sz * 0.6, M.ink, { plain: true });
     y += t.sz * 1.2 + g * S.creditsGap;
   }

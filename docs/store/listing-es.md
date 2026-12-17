@@ -55,3 +55,10 @@ La idea y la historia las pensaron tres chicos: Kostya, Italo y Marco. El juego 
 - Categoría: **Juegos → Casuales**.
 - Etiquetas (las más cercanas de la lista de Play, hasta cinco): Casual, Arcade, Multijugador, Familiar, Para chicos.
 - Contacto: `support@bebebegames.com`; sitio `https://atrapar.bebebegames.com/`; política de privacidad `https://atrapar.bebebegames.com/privacy`.
+
+## Para una versión sin la compra (antes de SPEC-055)
+
+La viñeta de la compra de arriba solo es cierta en una versión con cobro (SPEC-055). **Hasta entonces, pegá estas dos viñetas en su lugar** (la segunda y la cuarta de PARA LOS PAPÁS), para que la ficha nunca diga que hay una compra que la versión no tiene; volvé a las de arriba cuando salga la compra.
+
+> • Todos los mundos, el tutorial y las partidas en línea son gratis. Sin publicidad, sin suscripciones.
+> • Lo que es para adultos (el código, las copias, borrar todo, el texto de privacidad, compartir el enlace de una sala) está detrás de una pregunta para adultos.

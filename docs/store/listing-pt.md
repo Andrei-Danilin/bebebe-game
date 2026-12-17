@@ -55,3 +55,10 @@ A ideia e a história foram pensadas por três crianças: Kostya, Italo e Marco.
 - Categoria: **Jogos → Casual**.
 - Tags (as mais próximas da lista do Play, até cinco): Casual, Arcade, Multijogador, Família, Infantil.
 - Contato: `support@bebebegames.com`; site `https://atrapar.bebebegames.com/`; política de privacidade `https://atrapar.bebebegames.com/privacy`.
+
+## Para uma versão sem a compra (antes do SPEC-055)
+
+O item da compra acima só é verdadeiro numa versão com cobrança (SPEC-055). **Até lá, cole estes dois itens no lugar dele** (o segundo e o quarto de PARA OS PAIS), para a ficha nunca falar de uma compra que a versão não tem; volte aos de cima quando a compra sair.
+
+> • Todos os mundos, o tutorial e as partidas on-line são de graça. Sem anúncios, sem assinaturas.
+> • O que é para adultos (o código, as cópias, apagar tudo, o texto de privacidade, compartilhar o link de uma sala) fica atrás de uma pergunta para adultos.

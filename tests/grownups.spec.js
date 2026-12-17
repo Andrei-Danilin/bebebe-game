@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { answerGate, openGame, padPress, reloadGame, frames, storedSave, putOldSave, stubPads } = require("./helpers");
+const { LANGS, answerGate, openGame, padPress, reloadGame, frames, storedSave, putOldSave, stubPads } = require("./helpers");
 
 const SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups.js"), SCREEN_SRC = path.join(__dirname, "..", "src", "client", "ui", "grownups-screen.js");
 const openPage = async page => {
@@ -127,7 +127,7 @@ test.describe("the grown-ups screen's texts fit", () => {
         const errors = await openGame(page, { query: opts.isMobile ? "?phone=1" : "" });
         await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
         const fits = async what => {
-          for (const l of ["en", "es", "pt", "ru"]) {
+          for (const l of LANGS) {
             await page.evaluate(lang => window.__bb.setLang(lang), l);
             if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // (the gate: __bb.mode does not open the screen, SPEC-087)
             await frames(page);
@@ -155,7 +155,7 @@ test("the Privacy card shows the text in four languages and scrolls at 640×360"
   try {
     const errors = await openGame(page, { query: "?phone=1" });
     await stubPads(page);
-    for (const l of ["en", "es", "pt", "ru"]) {
+    for (const l of LANGS) {
       await page.evaluate(lang => window.__bb.setLang(lang), l);
       if (await page.evaluate(() => window.__bb.mode) !== "grownups") await openPage(page);   // the gate: __bb.mode does not open the screen (SPEC-087)
       await frames(page);
@@ -216,6 +216,7 @@ test("every adult action calls the gate", { tag: "@fast" }, () => {
   expect(src).toMatch(/export const askErase = \(\) => askGate\(confirmErase, false\);/);
   expect(src, "the screen itself is behind the gate").toMatch(/export function openGrownUps\(\) \{ parentGate\(\(\) => \{[^\n]*setMode\("grownups"\)/);
   expect(src, "on the screen an action passes at once").toMatch(/if \(mode === "grownups"\) \{ onPass\(\); return; \}/);
+  expect(fs.readFileSync(path.join(__dirname, "..", "src", "client", "ui", "online.js"), "utf8"), "the Share of a room's link asks the gate too (SPEC-056, docs/store/play-console.md)").toMatch(/mk\("online:share",[^\n]*\(\) => parentGate\(doShare\)\)/);
   expect(src, "no long-press or tap-count gate").not.toMatch(/pointerdown[^\n]*setTimeout|longPress|tapCount/);
 });
 
@@ -693,7 +694,7 @@ for (const [name, size, phone] of [["640×360", { width: 640, height: 360 }, tru
       const errors = await openGame(page, { query: phone ? "?phone=1" : "" }), problems = [];
       for (const undo of [false, true]) {
         if (undo) { await page.evaluate(() => window.__bb.resetProgress()); await page.waitForFunction(() => window.__bb.save.info.copies.reset); }
-        for (const l of ["en", "es", "pt", "ru"]) problems.push(...await creditsCase(page, l, undo));
+        for (const l of LANGS) problems.push(...await creditsCase(page, l, undo));
       }
       expect(problems).toEqual([]);
       expect(errors).toEqual([]);

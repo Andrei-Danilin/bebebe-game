@@ -95,7 +95,7 @@ Where: Play Console, Policy and programs, App content, Target audience and conte
 | Only the permissions the game needs; no sensitive ones | `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK` | `scripts/app-permissions.js`; `tests/core/app-android.test.mjs` AC 11 |
 | No advertising ID, no personal data of children collected for ads or profiles | The app reads no advertising ID. It sends no personal data (section 1) | `tests/online/protocol.test.mjs` (the hello's fields) |
 | A privacy policy, on the listing and in the app | `https://atrapar.bebebegames.com/privacy`; the same text behind the parents' gate (Settings, For grown-ups, Privacy) | SPEC-086; `tests/grownups.spec.js`; `tests/core/privacy.test.mjs` |
-| A parental gate before anything that leaves the game or costs money | The gate (a multiplication in words, a wait after a wrong answer) guards the grown-ups screen (code, copies, reset, erase, Privacy), the **Share** of an online room's link (`parentGate(doShare)` in `src/client/ui/online.js`) and, when SPEC-055 is done, the purchase | `tests/grownups.spec.js` "every adult action calls the gate". The game has **no link out** to a web page (the Privacy card shows the address as plain text) |
+| A parental gate before anything that leaves the game or costs money | The gate (a multiplication in words, a wait after a wrong answer) guards the grown-ups screen (code, copies, reset, erase, Privacy), the **Share** of an online room's link (`parentGate(doShare)` in `src/client/ui/online.js`) and, when SPEC-055 is done, the purchase | `tests/grownups.spec.js` "every adult action calls the gate" (it also checks that the Share button of `src/client/ui/online.js` runs `parentGate(doShare)`). The game has **no link out** to a web page (the Privacy card shows the address as plain text) |
 | No chat, no free text between players, no social features for children | Online rooms are private (a 5-letter code), names are two words from lists, no chat | `online/src/protocol.js`; section 1 |
 | A purchase must not be pushed at children | Locked worlds show a 🎁 and "Ask a grown-up"; no price and no buy button outside the gate | `docs/game-design.md` "Для ребёнка" (SPEC-045); **to confirm** with SPEC-055's flow |
 | Accurate store listing, no misleading claims, ratings suit the audience | `docs/store/listing-*.md`: no "best", no ranking, no price in the title or short text | `tests/core/listing.test.mjs` |
@@ -119,7 +119,7 @@ Where: App content, Content rating. The email for the questionnaire is `support@
 | Users can share their location | No | |
 | Shares personal information with third parties | No | Section 1 |
 | Digital purchases | **Yes** (when the purchase of SPEC-055 is in the build; **No** until then) | One in-app product, "Full game" |
-| Unrestricted internet access | No | The game has no browser and no link out |
+| Unrestricted internet access | No | The game has no browser and no link out (online rooms talk only to our server; the privacy address is plain text, not a link) |
 
 **Expected rating:** IARC **Everyone** (ESRB E; PEGI 3; USK 0; ClassInd L / Livre; the "mild cartoon violence" descriptor may raise PEGI to 7 in some systems: a result of 7 is acceptable, the Families target ages 6–12 still fit). "Interactive elements": **Users Interact** (the online rooms) and **In-App Purchases**. If the result is higher than PEGI 7 or ESRB E10+, stop and tell Andrei: it changes the Families answers.
 
