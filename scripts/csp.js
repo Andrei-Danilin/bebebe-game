@@ -102,13 +102,13 @@ const filterConnect = (meta, keep) => meta.split("; ").map(d => {
 }).join("; ");
 
 /**
- * The meta policy with connect-src cut to 'self' and the production server (SPEC-090: the local and staging servers are for the dev server and the tests, which have the meta policy alone;
- * the live page and the app ignore ?server= anyway).
+ * The meta policy without the sources of the servers that are not the production one (SPEC-090: the local and staging servers are for the dev server and the tests, which have the meta policy alone;
+ * the live page and the app ignore ?server= anyway). Any other source stays (the update smoke adds its own test server to the app's page).
  * @param {string} meta
  */
 const prodOnly = meta => {
-  const prod = connectOrigins([deployFacts().prod]);
-  return filterConnect(meta, v => v === "'self'" || prod.includes(v));
+  const { servers, prod } = deployFacts(), others = connectOrigins(servers.filter(s => s.base !== prod.base)), keep = connectOrigins([prod]);
+  return filterConnect(meta, v => keep.includes(v) || !others.includes(v));
 };
 
 /**
