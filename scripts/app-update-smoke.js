@@ -66,7 +66,6 @@ async function prepare(out, { webDir, port = PORT } = {}) {
   fs.writeFileSync(shell, patchCsp(fs.readFileSync(shell, "utf8"), origin));
   buildAppWeb(webDir, site);   // A: the web folder of the APK
   // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
-  // D: a copy of the game whose entry module throws at once (it never reaches the home screen, so it never says notifyAppReady)
   const broken = path.join(out, "site-broken");
   fs.cpSync(site, broken, { recursive: true });
   fs.writeFileSync(path.join(broken, "src", "client", "main.js"), 'throw new Error("update smoke: this bundle does not start");\n');
