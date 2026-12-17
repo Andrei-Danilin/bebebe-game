@@ -85,6 +85,7 @@ The app gets the game's files from the site without a store release; `docs/relea
 | `tour` | the device tour (`scripts/app-tour.js`) on an API 34 emulator with the Google APIs image (the other jobs use the plain one): splash, first launch, home, both landscape rotations and a portrait lock, a display cutout, a level and its win, the app stopped right after it, one short online room on **production** (the app hosts, a Chromium guest joins from the live site), Back, the launcher icon; screenshots, `tour.md` and the logcat go into the `tour-out` artifact (14 days) | by hand only (`gh workflow run android.yml --ref <branch>`) |
 | `release` | an **unsigned** release AAB (`bundleRelease`); version, permissions and `debuggable` checked on the merged manifest; no secret, no caches | a `v*` tag; by hand |
 | `sign` | signs the AAB with the upload key and keeps `release-aab` 90 days | a tag, or a hand start of `master`; only a commit that is on `master` |
+| `upload` | SPEC-056: `scripts/play-upload.js` sends the signed AAB to Play's **internal** track (a tag) or to the track the hand start's `track` input names (`internal` or `closed`, Play's `alpha`), with the release notes of `store/notes/<version>/` in four languages; the secret `GOOGLE_PLAY_SA` of `play-upload` is read in its one step; never production (`docs/release-android.md`, "Releasing to Google Play") | after `sign` |
 
 Both emulator smokes run on API 34 only (`target: default`, no Google services: the `google_apis` image's Google services died and killed the app), print the WebView they have. API 34 takes the `addDocumentStartJavaScript` path; the inline-bridge fallback (WebView 94-95) is pinned by a test of `index.html`'s order, but no device runs it. Dependabot has the `gradle` ecosystem for `android/` (weekly, minors and patches grouped); Capacitor's majors only come by a spec.
 
@@ -92,7 +93,8 @@ Both emulator smokes run on API 34 only (`target: default`, no Google services: 
 
 - The **upload key** lives in the GitHub environment **`play-upload`** (Andrei's rule on it: the `v*` tags and the branch `master`) as four secrets: `ANDROID_UPLOAD_KEYSTORE` (base64), `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`. Only the `sign` job reads them, in one step; it builds nothing, signs with `jarsigner` (passwords by environment variable name, never on a command line), removes the keystore from `RUNNER_TEMP` and verifies the result.
 - **The keystore is never committed and never put in the repository folder.** Its file and passwords are in Andrei's password manager plus an offline backup (decision D-6).
-- Google holds the app signing key (Play App Signing, set up in SPEC-056).
+- Google holds the app signing key (Play App Signing, accepted in Play Console on 2026-12-17).
+- The **service account** key of the `upload` job is the fifth secret of the environment, `GOOGLE_PLAY_SA` (SPEC-056): read by the one step that runs `scripts/play-upload.js`, never printed (the script scrubs it from every message). How it is made and what permission it gets: `docs/release-android.md`.
 - A release: `docs/release.md` "The Android release".
 
 ## The yearly target-SDK deadline
