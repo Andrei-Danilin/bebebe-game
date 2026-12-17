@@ -1,6 +1,6 @@
 # SPEC-056 — Google Play release: privacy policy, store listing, Play Console answers, upload pipeline, closed test
 
-Status: ready (needs Andrei's decisions D-6, D-9, D-13, the countries and his Play Console account; needs SPEC-054)
+Status: running (decisions in; started 2026-12-17)
 Complexity: M
 Branch: SPEC-056-play-release
 Decided by:
@@ -38,9 +38,9 @@ Everything the store needs besides the app itself:
 
 ## Decisions needed (from Andrei, before the run)
 1. ~~**Developer name** shown in the store, and the **support email** (D-13)~~ — confirmed by Andrei 2026-12-03: publisher "BeBeBe Games", contact `support@bebebegames.com` (Cloudflare Email Routing, set up; `DEPLOY.PRIVACY` in `src/core/deploy.js`).
-2. **Who holds the keys** (D-6): Play Console owner account, the upload keystore and its passwords (password manager + offline copy), a backup person with access.
+2. ~~**Who holds the keys** (D-6)~~ — Andrei 2026-12-17: the Play Console owner is the separate account "BeBeBe Games"; the upload keystore (`upload` alias, PKCS12, made 2026-12-17) and its password are in Andrei's password manager plus an offline copy, outside the repo; the four `ANDROID_UPLOAD_*` secrets are in the environment `play-upload` (deployments from `master` and `v*` tags only). **No backup person yet** — open until the production release.
 3. ~~Kostya in the credits (D-9)~~ — decided above.
-4. **Countries** for the first release (suggestion: all where Play is available, with the four languages en/es/pt/ru), and the price tier (USD 2.99 with Play's automatic local prices).
+4. ~~**Countries** and the price~~ — Andrei 2026-12-17: all countries where Play is available (listing in en/es/pt/ru); the purchase USD 2.99 with Play's automatic local prices. The app "BeBeBe Atrapar" (`com.bebebegames.atrapar`, Game, Free, default en-US, Play App Signing accepted, automatic protection on) was created in Play Console on 2026-12-17.
 
 ## Acceptance criteria
 ### Privacy
