@@ -15,7 +15,7 @@ import { bookArt } from "./secrets.js";
 import { ui } from "./state.js";
 
 /** the picture of the Book of secrets: its page dot and title, the Secrets button of Progress */
-export const SECRETS_ART = "ui_secrets";
+export const SECRETS_ART = "ui_secrets";   // nosemgrep: node_secret — a picture name of the Book of secrets (a game feature), not a credential
 /** the sticker's name in the language of the game */
 export const findName = id => findById(id).name[lang];
 /** the art name of a sticker ("sticker_park_3" for the id "park-3") */
