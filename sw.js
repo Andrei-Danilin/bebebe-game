@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.1-dev-b18";
-const SRC_HASH = "6894d68528";
+const SRC_HASH = "2d8816dc88";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -75,7 +75,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/character/progress.js?v=8b91ad81de", "./src/client/ui/character/tabs.js?v=79b7cd8968",
   "./src/client/ui/character/upgrades.js?v=f6e9dc731b", "./src/client/ui/character/wardrobe.js?v=07738e3415",
   "./src/client/ui/draw.js?v=72cdb68806", "./src/client/ui/extra-picture.js?v=b1b95b9291",
-  "./src/client/ui/grownups-screen.js?v=51b88fa999", "./src/client/ui/grownups.js?v=ff35c9b462",
+  "./src/client/ui/grownups-screen.js?v=3841f20e1c", "./src/client/ui/grownups.js?v=ff35c9b462",
   "./src/client/ui/home.js?v=c4cf0ffd5e", "./src/client/ui/hud.js?v=0f1b1e8e95",
   "./src/client/ui/lang.js?v=0499833a8e", "./src/client/ui/layout.js?v=c096d38c84",
   "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=f575d99711",

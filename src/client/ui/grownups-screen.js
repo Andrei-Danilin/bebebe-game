@@ -32,11 +32,11 @@ function drawBox(r, f, o) {
   for (const b of o.buttons) { fitButton(inner.x, y, inner.w, f.B, b.text, b.color, b.act, "normal").id = b.id; y += f.B + g; }
 }
 
-// SPEC-056 AC 14: "Who made the game" — its title and, under it, the idea and the maker on one line, centred in the strip above the small line
+// SPEC-056 AC 14: "Who made the game" — its title, then the idea and the maker, one line each, centred in the strip above the small line (a joined line was cut in Russian on the small phones)
+const CREDITS_LINES = ["creditsTitle", "creditsIdea", "creditsMade"];
 function drawCredits(r) {
   const cx = r.x + r.w / 2, h = lineH();
-  lineAt(ID + "creditsTitle", fitLine(L().creditsTitle, num("line"), minHint(), r.w), cx, r.y + h / 2, M().ink, { plain: true });
-  lineAt(ID + "credits", fitLine(`${L().creditsIdea} · ${L().creditsMade}`, num("line"), minHint(), r.w), cx, r.y + h * 1.5, M().note, { plain: true });
+  CREDITS_LINES.forEach((key, i) => lineAt(ID + key, fitLine(L()[key], num("line"), minHint(), r.w), cx, r.y + h * (i + 0.5), i ? M().note : M().ink, { plain: true }));
 }
 
 // the small line under the boxes: the version (a line, as wide as the room left) and the two links Error log and Network panel (buttons of the small role at the right)
@@ -50,7 +50,7 @@ function drawFooter(r, f) {
 export function drawGrownups() {
   const f = menuFrame(), gap = num("gap"), top = f.Y0 + f.B + gap, W = f.X1 - f.X0, M0 = M(), G = S().grownups, undo = !!saveInfo.copies.reset;
   drawTitle(f, { s: st(), prefix: ID, back: "◀ " + L().settings, icon: "ui_key", title: L().forGrownUps });
-  const noteH = saveInfo.noSave ? lineH() : 0, creditsH = 2 * lineH(), boxH = f.Y1 - f.B - gap - top - noteH - creditsH, w = (W - 2 * gap) / 3;
+  const noteH = saveInfo.noSave ? lineH() : 0, creditsH = CREDITS_LINES.length * lineH(), boxH = f.Y1 - f.B - gap - top - noteH - creditsH, w = (W - 2 * gap) / 3;
   const at = i => ({ x: f.X0 + i * (w + gap), y: top, w, h: boxH });
   drawBox(at(0), f, { key: "device", title: L().grownDevice, line: L().grownDeviceLine, ink: G.device.ink, bg: G.device.bg, buttons: [
     { id: ID + "copy", text: L().grownCopy, color: M0.blue, act: adult(copyCode) }, { id: ID + "paste", text: L().grownPaste, color: M0.blue, act: adult(pasteCode) }] });
