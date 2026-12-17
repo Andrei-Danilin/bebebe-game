@@ -38,7 +38,7 @@ test("the app's CSP: connect-src = the page's own without localhost, plus the si
   const app = connect(csp.appPolicy(source));
   assert.ok(app.includes(site), "the manifest can be fetched");
   assert.ok(!app.some(csp.isLocalSource), "no dev server");
-  assert.deepEqual(app.filter(s => s !== site), connect(csp.headerPolicy(source)), "otherwise the site's header policy, source for source");
+  assert.deepEqual(app.filter(s => s !== site), connect(csp.stripLocal(source)), "otherwise the page's own policy without localhost, source for source (SPEC-090: the site's header policy also drops staging, the app's keeps it)");
   assert.ok(!connect(csp.headerPolicy(source)).includes(site), "the site's own CSP is unchanged ('self' is the site there)");
   assert.equal(csp.appPolicy(source, "https://other.test").includes("https://other.test"), true);
   assert.equal(csp.appPolicy(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), csp.stripLocal(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), "every other directive unchanged");
