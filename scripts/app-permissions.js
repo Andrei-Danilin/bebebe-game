@@ -19,9 +19,9 @@ const ALLOWED = [
 
 // every permission a manifest names: <uses-permission>, its -sdk-23 / -sdk-m forms and <permission> definitions (a <permission-group> is not one). A <uses-permission tools:node="remove"> asks for nothing: it only
 // takes a library's permission out of the merged manifest (the app's manifest removes RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE this way), so it is not counted
-// (one named regex per thing, no chained one-liner: the weekly Semgrep cannot parse the long chain, SPEC-202612)
+// (SPEC-202612: one named regex per thing and a loop, no long chain, and the regex with "/" in its class built from a string: the weekly Semgrep 1.185 could not parse the one-liner this replaces)
 const XML_COMMENT = /<!--[\s\S]*?-->/g;
-const PERMISSION_TAG = /<(?:uses-permission(?:-sdk-23|-sdk-m)?|permission)(?=[\s\/>])([^>]*)>/g;
+const PERMISSION_TAG = new RegExp(String.raw`<(?:uses-permission(?:-sdk-23|-sdk-m)?|permission)(?=[\s/>])([^>]*)>`, "g");
 const REMOVED = /tools:node="remove"/;
 const NAME = /android:name="([^"]+)"/;
 function permissionsOf(xml) {
