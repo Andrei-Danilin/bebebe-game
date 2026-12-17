@@ -19,12 +19,23 @@ const ALLOWED = [
 
 // every permission a manifest names: <uses-permission>, its -sdk-23 / -sdk-m forms and <permission> definitions (a <permission-group> is not one). A <uses-permission tools:node="remove"> asks for nothing: it only
 // takes a library's permission out of the merged manifest (the app's manifest removes RECEIVE_BOOT_COMPLETED and FOREGROUND_SERVICE this way), so it is not counted
-const permissionsOf = xml => [...xml.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<(?:uses-permission(?:-sdk-23|-sdk-m)?|permission)(?=[\s/>])([^>]*)>/g)]
-  .filter(m => !/tools:node="remove"/.test(m[1])).map(m => /android:name="([^"]+)"/.exec(m[1])?.[1]).filter(Boolean);
+// (one named regex per thing, no chained one-liner: the weekly Semgrep cannot parse the long chain, SPEC-202612)
+const XML_COMMENT = /<!--[\s\S]*?-->/g;
+const PERMISSION_TAG = /<(?:uses-permission(?:-sdk-23|-sdk-m)?|permission)(?=[\s\/>])([^>]*)>/g;
+const REMOVED = /tools:node="remove"/;
+const NAME = /android:name="([^"]+)"/;
+function permissionsOf(xml) {
+  const names = [];
+  for (const [, attrs] of xml.replace(XML_COMMENT, "").matchAll(PERMISSION_TAG)) {
+    const name = NAME.exec(attrs);
+    if (name && !REMOVED.test(attrs)) names.push(name[1]);
+  }
+  return names;
+}
 const disallowed = xml => [...new Set(permissionsOf(xml).filter(p => !ALLOWED.includes(p)))];
 
 // a release build must not be debuggable (WebView debugging and run-as would open the app's files): the merged release manifest never says android:debuggable="true"
-const debuggable = xml => /android:debuggable="true"/.test(xml.replace(/<!--[\s\S]*?-->/g, ""));
+const debuggable = xml => /android:debuggable="true"/.test(xml.replace(XML_COMMENT, ""));
 
 if (require.main === module) {
   const [file, flag] = process.argv.slice(2);
