@@ -9,6 +9,7 @@
 // hibernating Rooms, which Cloudflare documents: those messages are in the invocations).
 // The GraphQL schema of the Durable Object datasets is not fully documented: each dataset asks for its CANDIDATE fields, and when the API says one does not exist the script drops it
 // and asks again (up to 8 times), so a renamed field costs a column, not the run. Node 22+ (fetch), no dependency.
+const { scrubber } = require("./cli");
 const ENDPOINT = "https://api.cloudflare.com/client/v4/graphql";
 const GB_PER_OBJECT = 0.128;   // every Durable Object is billed for 128 MB, whatever it uses (Cloudflare, Durable Objects pricing); read from the data: duration = active time × 0.128 to the digit
 
@@ -53,11 +54,6 @@ function buildQuery(dataset, want, { since, until, accountTag, scriptName }) {
   return { query, variables: { account: accountTag, since, until, ...(byScript ? { script: scriptName } : {}), ...(storage ? { day: since.slice(0, 10) } : {}) }, byScript };
 }
 
-// every secret out of a text (the token, the account id), whatever shape it is in
-function scrubber(secrets) {
-  const list = secrets.filter(s => typeof s === "string" && s.length >= 6);
-  return text => list.reduce((t, s) => String(t).split(s).join("<secret>"), String(text));
-}
 // a field the API says it does not know: the first candidate named in its messages (dataset's own candidate lists only: nothing the API says is trusted as a field name)
 function unknownField(errors, want) {
   const text = (errors || []).map(e => String(e && e.message)).join(" | "), refused = /unknown|cannot query|not exist|no field|undefined|cannot filter/i.test(text);
@@ -171,7 +167,7 @@ function parseArgs(argv) {
   return o;
 }
 
-module.exports = { CANDIDATES, buildQuery, totals, unknownField, derive, usage, introspect, parseArgs, window: window_, scrubber, ENDPOINT };
+module.exports = { CANDIDATES, buildQuery, totals, unknownField, derive, usage, introspect, parseArgs, window: window_, ENDPOINT };
 
 if (require.main === module) {
   (async () => {

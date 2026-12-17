@@ -9,7 +9,8 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { arg } = require("./cli");
+const { arg, scrubber } = require("./cli");
+const { APP_ID } = require("./app-permissions");
 
 const ROOT = path.resolve(__dirname, "..");
 const API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications";
@@ -28,6 +29,8 @@ class UploadError extends Error {}
 const b64url = data => Buffer.from(data).toString("base64url");
 /** package.json's version without a pre-release suffix: the name of the notes' folder */
 const plainVersion = v => String(v).replace(/-.*$/, "");
+/** the folder of a version's release notes, relative to the repository */
+const notesDir = version => path.join("store", "notes", version);
 
 /** the service account from the secret's text: its address and its private key, or an UploadError that names what is wrong and shows none of it */
 function parseServiceAccount(text) {
@@ -35,12 +38,13 @@ function parseServiceAccount(text) {
   let sa;
   try { sa = JSON.parse(text); } catch { throw new UploadError("GOOGLE_PLAY_SA is not JSON: paste the whole key file of the service account into the secret. Nothing was uploaded."); }
   if (!sa || typeof sa.client_email !== "string" || typeof sa.private_key !== "string" || !sa.private_key.includes("PRIVATE KEY")) throw new UploadError("GOOGLE_PLAY_SA has no client_email or private_key: it is not a service account's JSON key. Nothing was uploaded.");
+  if (sa.token_uri && sa.token_uri !== TOKEN_URL) throw new UploadError(`GOOGLE_PLAY_SA names another token address than ${TOKEN_URL}: the key is not sent there. Nothing was uploaded.`);
   return sa;
 }
 
 /** the signed JWT (RS256) the token endpoint takes for a service account */
 function signJwt(sa, nowSeconds) {
-  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" })), claims = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: sa.token_uri || TOKEN_URL, iat: nowSeconds, exp: nowSeconds + JWT_LIFETIME }));
+  const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" })), claims = b64url(JSON.stringify({ iss: sa.client_email, scope: SCOPE, aud: TOKEN_URL, iat: nowSeconds, exp: nowSeconds + JWT_LIFETIME }));
   const signature = crypto.sign("RSA-SHA256", Buffer.from(`${head}.${claims}`), sa.private_key);
   return `${head}.${claims}.${b64url(signature)}`;
 }
@@ -58,35 +62,40 @@ function readNotes(dir) {
   });
 }
 
-/** every secret in `text` replaced: the key, the key's one-line forms, the assertion and the access token */
-const scrub = (text, secrets) => secrets.filter(Boolean).reduce((t, s) => t.split(s).join("[hidden]"), String(text));
-
-/** one call of the API: the JSON it answers, or an UploadError with Google's own message */
+/** one call of the API: the JSON it answers, or an UploadError with Google's own message (`secrets` is read on every call: the access token joins it after the first) */
 async function call(fetchFn, secrets, what, url, init) {
+  const scrub = scrubber(secrets);
   let res;
-  try { res = await fetchFn(url, init); } catch (e) { throw new UploadError(`${what}: no answer (${scrub(e.message, secrets)})`); }
+  try { res = await fetchFn(url, init); } catch (e) { throw new UploadError(`${what}: no answer (${scrub(e.message)})`); }
   const body = await res.text();
   let json = null;
   try { json = body ? JSON.parse(body) : {}; } catch { /* not JSON */ }
   if (!res.ok) {
-    const why = json?.error?.message || json?.error_description || json?.error || body.slice(0, 200);
-    throw new UploadError(`${what}: Google answered ${res.status}${why ? ": " + scrub(typeof why === "string" ? why : JSON.stringify(why), secrets) : ""}`);
+    const error = json?.error;
+    const reason = error?.message || json?.error_description || error || body.slice(0, 200);
+    const text = typeof reason === "string" ? reason : JSON.stringify(reason);
+    throw new UploadError(`${what}: Google answered ${res.status}${reason ? ": " + scrub(text) : ""}`);
   }
   return json ?? {};
 }
 
+/** the options the run takes, checked once: Play's track id for `track` (internal or closed); `status` must be one Play takes */
+function checkOptions(track, status) {
+  if (!TRACKS[track]) throw new UploadError(`unknown track "${track}": internal or closed (production is a hand step in Play Console)`);
+  if (!STATUSES.includes(status)) throw new UploadError(`unknown status "${status}": ${STATUSES.join(" or ")}`);
+  return TRACKS[track];
+}
+
 /**
- * The whole upload. `o`: { fetch, sa, aab (the bundle's bytes), track ("internal" | "closed"), status, notes, version, packageName, now (seconds) }
+ * The whole upload. `o`: { fetch, sa, aab (the bundle's bytes), track (Play's track id, from checkOptions), status, notes, version, packageName, now (seconds) }
  * @returns {Promise<{ versionCode: number, track: string }>}
  */
 async function upload(o) {
-  const track = TRACKS[o.track];
-  if (!track) throw new UploadError(`unknown track "${o.track}": internal or closed (production is a hand step in Play Console)`);
-  if (!STATUSES.includes(o.status)) throw new UploadError(`unknown status "${o.status}": ${STATUSES.join(" or ")}`);
+  const track = o.track;
   const assertion = signJwt(o.sa, o.now);
-  const secrets = [o.sa.private_key, o.sa.private_key.replace(/\n/g, "\\n"), assertion];
+  const secrets = [o.sa.private_key, o.sa.private_key.replace(/\n/g, "\\n"), o.sa.client_email, assertion];
   const form = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion });
-  const { access_token: token } = await call(o.fetch, secrets, "the access token", o.sa.token_uri || TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form.toString() });
+  const { access_token: token } = await call(o.fetch, secrets, "the access token", TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form.toString() });
   if (!token) throw new UploadError("the access token: Google answered without a token");
   secrets.push(token);
   const auth = { authorization: `Bearer ${token}` }, app = `${API}/${o.packageName}`;
@@ -109,15 +118,18 @@ async function upload(o) {
 /** the command: reads the arguments and the environment, uploads, says what it did; returns the exit code (a test drives it with its own env, fetch and log) */
 async function main({ argv = process.argv, env = process.env, fetch: fetchFn = globalThis.fetch, log = console, now = () => Math.floor(Date.now() / 1000) } = {}) {
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")), appId = JSON.parse(fs.readFileSync(path.join(ROOT, "capacitor.config.json"), "utf8")).appId;
-    const aabPath = arg("--aab", null, argv), track = arg("--track", "internal", argv), status = arg("--status", "completed", argv);
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+    const version = plainVersion(pkg.version);
+    const aabPath = arg("--aab", null, argv);
     if (!aabPath) throw new UploadError("--aab <the signed bundle> is needed");
-    if (!TRACKS[track]) throw new UploadError(`unknown track "${track}": internal or closed (production is a hand step in Play Console)`);
-    const notes = readNotes(path.resolve(ROOT, arg("--notes", path.join("store", "notes", plainVersion(pkg.version)), argv)));   // before the secret is read: a missing note stops the run first
+    const trackName = arg("--track", "internal", argv);
+    const status = arg("--status", "completed", argv);
+    const track = checkOptions(trackName, status);
+    const notes = readNotes(path.resolve(ROOT, arg("--notes", notesDir(version), argv)));   // before the secret is read: a missing note stops the run first
     if (!fs.existsSync(aabPath)) throw new UploadError(`the bundle ${aabPath} does not exist`);
     const sa = parseServiceAccount(env.GOOGLE_PLAY_SA);
-    const done = await upload({ fetch: fetchFn, sa, aab: fs.readFileSync(aabPath), track, status, notes, version: plainVersion(pkg.version), packageName: appId, now: now() });
-    log.log(`play-upload: version ${plainVersion(pkg.version)}, versionCode ${done.versionCode}, is on the ${track} track (${done.track}) of ${appId} with notes in ${notes.map(n => n.language).join(", ")}`);
+    const done = await upload({ fetch: fetchFn, sa, aab: fs.readFileSync(aabPath), track, status, notes, version, packageName: APP_ID, now: now() });
+    log.log(`play-upload: version ${version}, versionCode ${done.versionCode}, is on the ${trackName} track (${done.track}) of ${APP_ID} with notes in ${notes.map(n => n.language).join(", ")}`);
     return 0;
   } catch (e) {
     if (!(e instanceof UploadError)) throw e;
@@ -127,4 +139,4 @@ async function main({ argv = process.argv, env = process.env, fetch: fetchFn = g
 }
 
 if (require.main === module) main().then(code => { process.exitCode = code; }, e => { console.error("play-upload: unexpected failure: " + (e && e.name)); process.exitCode = 1; });
-module.exports = { TRACKS, LANGUAGES, NOTE_MAX, UploadError, plainVersion, parseServiceAccount, signJwt, readNotes, upload, main };
+module.exports = { notesDir, TRACKS, LANGUAGES, NOTE_MAX, UploadError, plainVersion, parseServiceAccount, signJwt, readNotes, upload, main };

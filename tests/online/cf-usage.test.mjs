@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
-const cf = createRequire(import.meta.url)("../../scripts/cf-usage.js");
+const require = createRequire(import.meta.url), cf = require("../../scripts/cf-usage.js"), { scrubber } = require("../../scripts/cli.js");
 const TOKEN = "tok_0123456789abcdefghijklmnopqrstuvwxyz", ACCOUNT = "0123456789abcdef0123456789abcdef";
 const WIN = { since: "2026-11-29T10:00:00Z", until: "2026-11-29T10:30:00.000Z" };
 
@@ -103,7 +103,7 @@ test("the token and the account id never leave: an API message that echoes them,
   assert.ok(!JSON.stringify(down).includes(TOKEN) && !JSON.stringify(down).includes(ACCOUNT));
   await assert.rejects(cf.usage({ ...WIN, token: undefined, account: ACCOUNT }), /must be set in the environment/);
   await assert.rejects(cf.usage({ ...WIN, token: TOKEN, account: "" }), /must be set in the environment/);
-  assert.equal(cf.scrubber([TOKEN, ACCOUNT])(`x ${TOKEN} y ${ACCOUNT} z`), "x <secret> y <secret> z");
+  assert.equal(scrubber([TOKEN, ACCOUNT])(`x ${TOKEN} y ${ACCOUNT} z`), "x <secret> y <secret> z");
   assert.throws(() => cf.parseArgs(["--token", "abc"]), e => /unknown option --token/.test(e.message) && !e.message.includes("abc"), "no secret is taken from an argument");
   assert.deepEqual(cf.parseArgs(["--since", "a", "--until", "b", "--script", "s", "--introspect"]), { since: "a", until: "b", script: "s", introspect: true });
 });

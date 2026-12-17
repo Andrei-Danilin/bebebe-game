@@ -82,6 +82,16 @@ test("closed testing is Play's alpha track, a draft status can be asked for (an 
   }
 });
 
+test("the key is only ever sent to Google's own token address: a key that names another one is refused before anything is sent", async () => {
+  const play = fakePlay(), l = logger();
+  assert.equal(await run(GOOD, { GOOGLE_PLAY_SA: JSON.stringify({ ...SA, token_uri: "https://example.com/token" }) }, play.fetch, l.log), 1);
+  assert.match(l.out[0], /another token address than https:\/\/oauth2\.googleapis\.com\/token/);
+  assert.equal(play.calls.length, 0);
+  const ok = fakePlay();
+  assert.equal(await run(GOOD, { GOOGLE_PLAY_SA: JSON.stringify({ ...SA, token_uri: undefined }) }, ok.fetch, logger().log), 0, "a key with no token_uri works: the address is fixed");
+  assert.equal(ok.calls[0].url, "https://oauth2.googleapis.com/token");
+});
+
 test("the JWT is RS256, names the service account and the Play scope, lives an hour, and its signature verifies with the public key", () => {
   const jwt = signJwt(SA, 1_800_000_000), [h, c, s] = jwt.split("."), json = x => JSON.parse(Buffer.from(x, "base64url").toString());
   assert.deepEqual(json(h), { alg: "RS256", typ: "JWT" });
@@ -108,12 +118,12 @@ test("a missing, empty, unreadable or wrong secret stops with one clear line: no
 test("a failed call opens no hole: the edit is deleted, Google's reason is shown, and neither the key, the assertion nor the token is — even when Google's answer repeats them", async () => {
   const jwtOf = signJwt(SA, 1_800_000_000);
   for (const fail of ["insert", "upload", "track", "commit"]) {
-    const echo = { error: { message: `denied for ${TOKEN} signed ${jwtOf} key ${SA.private_key} oneline ${SA.private_key.replace(/\n/g, "\\n")}` } };
+    const echo = { error: { message: `denied for ${TOKEN} signed ${jwtOf} key ${SA.private_key} oneline ${SA.private_key.replace(/\n/g, "\\n")} account ${SA.client_email}` } };
     const play = fakePlay({ fail, failBody: echo }), l = logger();
     assert.equal(await run(GOOD, { GOOGLE_PLAY_SA: JSON.stringify(SA) }, play.fetch, l.log), 1, fail);
     const shown = l.out.join("\n");
     assert.match(shown, new RegExp(`${{ insert: "edits.insert", upload: "bundles.upload", track: "tracks.update", commit: "edits.commit" }[fail]}: Google answered 403: denied for`), fail);
-    for (const secret of [TOKEN, jwtOf, SA.private_key, SA.private_key.replace(/\n/g, "\\n"), "PRIVATE KEY"]) assert.ok(!shown.includes(secret), `${fail}: no ${secret.slice(0, 12)}… in the output`);
+    for (const secret of [TOKEN, jwtOf, SA.private_key, SA.private_key.replace(/\n/g, "\\n"), SA.client_email, "PRIVATE KEY"]) assert.ok(!shown.includes(secret), `${fail}: no ${secret.slice(0, 12)}… in the output`);
     if (fail !== "insert") assert.equal(play.calls.at(-1).what, "delete", `${fail}: the edit is deleted`);
   }
   // the token call itself failing: the reason, and no edit was ever opened
@@ -161,5 +171,5 @@ test("the script holds no secret and reads the secret from the environment only"
   assert.ok(!/BEGIN (RSA |EC )?PRIVATE KEY-----\n/.test(src), "no key in the file");
   assert.equal([...src.matchAll(/process\.env|env\.GOOGLE_PLAY_SA/g)].length >= 1, true);
   assert.ok(!/console\.(log|error)\([^)]*(token|private_key|assertion)/i.test(src.replace(/\/\/.*$/gm, "")), "nothing prints the token, the key or the assertion");
-  assert.ok(!/require\("(?!crypto|fs|path|\.\/cli)/.test(src), "dependency-free: node built-ins only");
+  assert.ok(!/require\("(?!crypto|fs|path|\.\/cli|\.\/app-permissions)/.test(src), "dependency-free: node built-ins and our own scripts only");
 });
