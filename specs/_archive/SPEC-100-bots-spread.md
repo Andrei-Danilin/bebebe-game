@@ -1,6 +1,6 @@
 # SPEC-100 — Bots that wait do not gather in a heap
 
-Status: ready
+Status: done (merged by "Merge SPEC-100", see git log)
 Complexity: M
 Branch: SPEC-100-bots-spread
 Decided by: Andrei (2026-12-18: "sometimes the bots just gather in a heap"). Where the bots wait is "придумал Claude" (game-design.md "Боты"; the kids decided only that bots mostly rescue and hug one at a time, and that is not touched). The numbers are Claude's.

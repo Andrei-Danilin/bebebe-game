@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Bots that wait for their turn stand spread out behind Dad instead of gathering in a heap (SPEC-100).
 - Online: Dad pushes a kid he catches even at a long ping instead of carrying him along, and bots no longer shove you in a heap (SPEC-098). Online: older versions must update.
 - Online: smoother play on slow or far-away connections (SPEC-096): the other kids and Dad stop freezing and jumping, your own hero is pulled back less, and a hug that looked right counts more often.
 - Android app: a new game version waits for you — the home screen shows "A new version is ready — tap to update" and nothing reloads by itself (SPEC-097).
