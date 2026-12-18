@@ -49,8 +49,7 @@ export function perfReport() {
     programs: info && info.programs ? info.programs.length : 0,
     caches: { previews: previewCount(), art: artImgs.size, paper: paperCache.length, mapBg: ui.mapBgCache ? 1 : 0, minimap: mmBase ? 1 : 0, slotPics: slotPictureCount() },
     heap: mem && mem.usedJSHeapSize ? mem.usedJSHeapSize : null,
-    dpr: UI_DPR,                                // the 2D layer's ratio (SPEC-092); the 3D renderer's is glDpr
-    glDpr: renderer ? renderer.getPixelRatio() : 0,
+    dpr: UI_DPR,                                // the 2D layer's ratio (SPEC-092); the 3D renderer's follows from canvas.gl / canvas.ui
     canvas: { ui: { w: canvas.width, h: canvas.height }, gl: gl ? { w: gl.width, h: gl.height } : null },
     level: G ? `${G.world} ${G.level}` : null,
     gameRealRatio: sumReal > 0 ? round(sumGame / sumReal, 3) : 1,
@@ -80,7 +79,7 @@ export function initPerf() {
 ` +
       `geo ${r.memory && r.memory.geometries} tex ${r.memory && r.memory.textures} prog ${r.programs} · heap ${r.heap ? Math.round(r.heap / 1048576) + " MB" : "?"} · sprites ${(r.artBytes / 1048576).toFixed(1)} MB
 ` +
-      `dpr ${r.dpr} (3D ${r.glDpr}) · ${r.canvas.ui.w}×${r.canvas.ui.h} · ${r.level} · game time/real time ${r.gameRealRatio} (${r.gameSec} s / ${r.realSec} s)`;
+      `dpr ${r.dpr} · ${r.canvas.ui.w}×${r.canvas.ui.h} (3D ${r.canvas.gl && r.canvas.gl.w}×${r.canvas.gl && r.canvas.gl.h}) · ${r.level} · game time/real time ${r.gameRealRatio} (${r.gameSec} s / ${r.realSec} s)`;
   };
   show();
   setInterval(show, LOOK.PERF_LOOK.overlayMs);

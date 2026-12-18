@@ -18,7 +18,7 @@ test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, 
   await page.waitForFunction(() => window.__bb.perf().frames >= 20, null, { timeout: 60_000, polling: 100 });
   const r = await page.evaluate(() => ({ p: window.__bb.perf(), max: window.__bb.CFG.PERF_LOOK.frames, level: `${window.__bb.world} ${window.__bb.level}` }));
   const p = r.p;
-  expect(Object.keys(p).sort()).toEqual(["artBytes", "caches", "canvas", "dpr", "draw", "fps", "fpsP", "frameMs", "frames", "gameRealRatio", "gameSec", "glDpr", "heap", "level", "memory", "programs", "realSec", "tier"].sort());
+  expect(Object.keys(p).sort()).toEqual(["artBytes", "caches", "canvas", "dpr", "draw", "fps", "fpsP", "frameMs", "frames", "gameRealRatio", "gameSec", "heap", "level", "memory", "programs", "realSec", "tier"].sort());
   expect(r.max).toBe(300);
   expect(p.frames).toBeLessThanOrEqual(r.max);
   expect(p.fps).toBeGreaterThan(0);
@@ -32,7 +32,6 @@ test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, 
   expect(Object.keys(p.caches).sort()).toEqual(["art", "mapBg", "minimap", "paper", "previews", "slotPics"]);
   expect(p.heap === null || p.heap > 0, "the heap where the browser tells it").toBe(true);
   expect(p.dpr, "the 2D layer's ratio").toBeGreaterThan(0);
-  expect(p.glDpr, "the 3D renderer's ratio").toBeGreaterThan(0);
   expect(p.canvas.ui.w > 0 && p.canvas.gl.w > 0).toBe(true);
   expect(p.level).toBe(r.level);
   expect(p.gameRealRatio).toBeGreaterThan(0);
