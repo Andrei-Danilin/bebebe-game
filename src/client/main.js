@@ -20,7 +20,7 @@ import { drainEvents, runFrame, viewTick } from "./fx.js";
 import { audioTick } from "./sound.js";
 import { entitlement, initEntitlement, isOpenNow } from "./entitlement.js";
 import { initInput, pollPads } from "./input.js";
-import { appUpdateTick, initAppUpdate } from "./app-update.js";
+import { appUpdateTick, initAppUpdate, startAppChecks } from "./app-update.js";
 import { initBack } from "./back.js";
 import { initLifecycle, pauseForWall } from "./lifecycle.js";
 import { endTryOn } from "./outfits.js";
@@ -75,7 +75,7 @@ async function boot() {
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
   await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin keeps localStorage)
   await loadSave();
-  await initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });   // SPEC-061 / SPEC-094: the app (only) first starts a game update an earlier run downloaded — the page reloads under the splash, nothing is drawn — then asks for newer game files, now and on every return
+  await initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });   // SPEC-094: the app (only) first starts a game update an earlier run downloaded — the page reloads under the splash, nothing is drawn; it never stops the start
   // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen
   initMove();
   if (!isOpenNow(G.world)) { G.world = WORLDS[0]; G.level = worldProgress().unlocked; }   // SPEC-045: a saved last world the purchase closes (a free device): the menu opens on the Park
@@ -119,6 +119,7 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
+  startAppChecks();                           // SPEC-061: the app (only) asks for newer game files, now and on every return — after the first frame, not over the level build
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b
@@ -148,7 +149,7 @@ function tick(now) {
   // SPEC-014 AC 13: a moved save and a device that has progress of its own — the grown-ups' gate and the choice, once, on the home screen after the first-run screens (the card is the same kind as the tutorial's)
   if (moveDue() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue && !hasOnlineLink() && !cardOpen()) askMove();
   if (hasOnlineLink() && mode === "home" && !document.getElementById("loading") && !ui.introDue && !langDue) { const code = takeOnlineLink(); resumeDue = false; if (code) openOnlineLink(code); }   // SPEC-013: the link ?room=CODE opens the join (after the first-run screens)
-  appUpdateTick();                          // SPEC-061: a downloaded bundle of the app is switched to at the home screen or the map, never in a level
+  appUpdateTick();                          // SPEC-061: notifyAppReady, Play's update at the home screen or the map (a game bundle waits for the next launch, SPEC-094)
   adoptStale();                             // SPEC-071: a newer save of another window, kept back while a level ran, is taken in the first menu frame
   if (inMenus() && !document.getElementById("loading")) showDueNote(now);   // SPEC-025 AC 4 / 4b: a save note, once, in the menus
   ui.T += dt;

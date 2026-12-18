@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
+import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppChecks, startAppUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
@@ -37,7 +37,7 @@ function fakePlugin(log, more, o) {
       if (o.failDownload) throw o.failDownload;
       return `id-${m.version}`;
     },
-    set: async id => { log.push(`set ${id}`); if (o.failSet) throw new Error("no"); },
+    set: async id => { log.push(`set ${id}`); if (o.setHangs) await new Promise(() => {}); if (o.failSet) throw new Error("no"); },
     drop: async id => { more.push(`drop ${id}`); if (o.dropHangs) await new Promise(() => {}); },
     ready: async () => { more.push("ready"); },
     rolledBack: async () => o.rolledBack,
@@ -51,7 +51,7 @@ function fakePlugin(log, more, o) {
   };
   return adapter;
 }
-const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
+const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, setHangs: false, rolledBack: null, store: {}, gate: null };
 function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, wifi = true, getGate = null, ...plugin } = {}) {
   const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 }, net = { ok: wifi };   // net.ok: this network may download in the background (SPEC-082)
   const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
@@ -102,6 +102,16 @@ test("SPEC-094 AC 3: the launch switches only on a fresh \"switch\" for that ver
     assert.deepEqual(sets(r.log), [], what);
     assert.ok(!r.log.includes("flush"), `${what}: no saves are written for a switch that does not happen`);
   }
+  const replayed = rig({ bundles: [WAITING], running: { version: "oldoldold", built: 500 } });
+  replayed.seen.n = 9000;   // the stored highest issued is above this manifest's (5000): an old manifest played again
+  await replayed.u.launch();
+  assert.deepEqual(sets(replayed.log), [], "a replay");
+  const rollback = rig({ answer: JSON.stringify(manifest({ built: 100, rollback: true })), bundles: [WAITING], running: { version: "newer", built: 2000 } });
+  await rollback.u.launch();
+  assert.deepEqual(sets(rollback.log), ["set mine"], "a signed rollback to an older build is switched to too: the verdict is the one rule, not 'newer than the running build'");
+  const running = rig({ bundles: [{ ...WAITING, current: true }], running: { version: "aaaa1111", built: 1000 } });
+  await running.u.launch();
+  assert.deepEqual(running.log, [], "the running version is no candidate");
   const held = rig({ answer: JSON.stringify(manifest({ hold: true })), bundles: [WAITING] });
   await held.u.launch(); await held.u.check();
   assert.deepEqual(held.more.filter(m => m.startsWith("drop")), ["drop mine"], "the check that follows the start drops what the hold stopped");
@@ -116,12 +126,25 @@ test("SPEC-094: the launch waits for the manifest at most BOOT_WAIT: a late answ
   assert.ok(Date.now() - t0 < 2000, "it returned after BOOT_WAIT (0.5 s) although the GET never answered");
   open(); await later(40);
   assert.deepEqual(sets(slow.log), [], "the answer that came too late switches nothing: the game is already starting");
+  assert.deepEqual(slow.lines, ["app update: the launch check was too slow"], "and the log says so, once");
+  await slow.u.launch();
+  assert.equal(slow.lines.length, 1, "once a run");
   const write = rig({ bundles: [WAITING], settled: () => new Promise(() => {}), cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
   await write.u.launch();
   assert.deepEqual(sets(write.log), ["set mine"], "a write that never answers does not hold the update back for ever");
   const broken = rig({ bundles: [WAITING], failSet: true });
   await broken.u.launch();
   assert.deepEqual(broken.more.filter(m => m.startsWith("drop")), ["drop mine"], "a bundle that could not be switched to is not left on the disk");
+  const hangs = rig({ bundles: [WAITING], setHangs: true });
+  const t1 = Date.now();
+  await hangs.u.launch();
+  assert.ok(Date.now() - t1 < 2000, "a set that never answers is given up after BOOT_WAIT: the running files start");
+  assert.deepEqual(hangs.more.filter(m => m.startsWith("drop")), ["drop mine"], "and the bundle is dropped");
+  const noList = rig({ bundles: [WAITING] });
+  noList.adapter.bundles = () => new Promise(() => {});
+  const t2 = Date.now();
+  await noList.u.launch();
+  assert.ok(Date.now() - t2 < 2000 && noList.log.length === 0, "a plugin that never lists its bundles holds the start back for BOOT_WAIT at most");
 });
 
 test("the safe moments: home and map only — not a level, paused, the story, a scene, the shop, a purchase, an online room or the lobby (Play's update uses them; a game update never switches in a session)", () => {
@@ -500,6 +523,7 @@ test("Play: a flexible update that came down is installed at the next safe momen
 test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", async () => {
   assert.equal(globalThis.Capacitor, undefined);
   await initAppUpdate({ settled() { throw new Error("never"); }, issued: {} });
+  startAppChecks();
   appUpdateTick();
   startAppUpdate(() => true);
   assert.deepEqual(appUpdateNow(), { phase: "failed", percent: 0, why: "later" });

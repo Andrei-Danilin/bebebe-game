@@ -68,10 +68,11 @@ export const capgoAdapter = (raw, builtin = null) => ({
 });
 
 const quietly = promise => Promise.resolve(promise).catch(() => { /* a plugin or Play that says no: the next check is the next time */ });
-/** waits for `promise` at most `seconds` (a write that never answers does not hold an update back for ever); a failed one is no reason to hold it back either */
-async function within(promise, seconds) {   // → what the promise gave, or undefined when it was too slow or failed
+/** waits for `promise` at most `seconds` (a plugin or a write that never answers holds nothing back for ever); a failed one is no reason to hold back either. → what the promise gave; SLOW when it was too slow; undefined when it failed (the caller or the save module logs its own failures) */
+const SLOW = Symbol("slow");
+async function within(promise, seconds) {
   let timer;
-  try { return await Promise.race([promise, new Promise(done => { timer = setTimeout(done, seconds * 1000); })]); } catch { /* the save module logs its own failures */ } finally { clearTimeout(timer); }
+  try { return await Promise.race([promise, new Promise(done => { timer = setTimeout(() => done(SLOW), seconds * 1000); })]); } catch { /* a failure is no answer */ } finally { clearTimeout(timer); }
 }
 
 /** Google Play's in-app update: what Play offers (asked with the manifest), and what to do at a safe moment. `settle()` = the saves are written */
@@ -152,12 +153,14 @@ function createBundles({ adapter, reader, cfg, settle }) {
     job.listeners.add(onPercent);
     return job.promise;
   };
-  /** at launch: the id of the bundle an earlier run downloaded when the signed manifest, asked now, still says switch to it; null when none waits (then nothing is asked: a start with no update costs no time) */
-  async function waitingBundle() {
-    const waiting = (await adapter.bundles()).filter(b => usable(b) && !b.current);
+  /** at launch: the id of the bundle an earlier run downloaded when the signed manifest, asked now (GET and signature, at most BOOT_WAIT: `onSlow` says when it was too slow), still says switch to it — the verdict is the one rule (a newer build, a signed rollback, a hold...), so a listed bundle is a candidate only for the manifest's own version; null when none waits (then nothing is asked: a start with no update costs no time) */
+  async function waitingBundle(onSlow) {
+    const listed = await within(adapter.bundles(), cfg.BOOT_WAIT);
+    const waiting = Array.isArray(listed) ? listed.filter(b => usable(b) && !b.current) : [];
     if (!waiting.length) return null;
-    const { m, verdict } = await reader.latest();
-    return verdict === "switch" ? waiting.find(b => b.version === m.version)?.id ?? null : null;
+    const answer = await within(reader.latest(), cfg.BOOT_WAIT);
+    if (answer === SLOW) onSlow();
+    return answer?.verdict === "switch" ? waiting.find(b => b.version === answer.m.version)?.id ?? null : null;
   }
   return {
     drop,
@@ -177,11 +180,12 @@ function createBundles({ adapter, reader, cfg, settle }) {
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
     },
-    /** SPEC-094: behind the splash, before the game draws: switches to the bundle of an earlier run (the saves written first); the page reloads under the splash and this never returns. No answer within BOOT_WAIT, a no or a failure: returns, the running files start (a bundle that could not be switched to goes) */
-    async startDownloaded() {
-      const id = await within(waitingBundle(), cfg.BOOT_WAIT);
+    /** SPEC-094: behind the splash, before the game draws: switches to the bundle of an earlier run (the saves written first); the page reloads under the splash and this never returns. No answer within BOOT_WAIT (the plugin's list, the manifest, `set` itself), a no or a failure: returns, the running files start (a bundle that could not be switched to goes) */
+    async startDownloaded(onSlow) {
+      const id = await waitingBundle(onSlow);
       if (!id) return;
-      try { await settle(); await adapter.set(id); } catch { quietly(adapter.drop(id)); }
+      await settle();
+      if ((await within(adapter.set(id).then(() => true), cfg.BOOT_WAIT)) !== true) quietly(adapter.drop(id));
     },
     /** Update now: switches at once (the saves written first); the page reloads. A failure drops the bundle and throws */
     async switchTo({ id }) {
@@ -233,7 +237,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       await quietly(play.ask());
     },
     /** SPEC-094: at launch, behind the splash (main.js awaits it before the game draws): starts the bundle an earlier run downloaded, or returns at once / within BOOT_WAIT; never returns when the page reloads into the bundle */
-    launch: () => bundles.startDownloaded(),
+    launch: () => bundles.startDownloaded(() => logOnce("app update: the launch check was too slow")),   // a check too slow every launch is in the log; not kept for the next launch (a verdict of this session dies with it)
     networkChanged() { return waiting && network() ? this.check({ force: true }) : undefined; },   // SPEC-082: a bundle that waited for Wi-Fi is fetched now, whatever CHECK_EVERY says (the only way round it)
     tick() {
       if (!ready && booted()) { ready = true; quietly(adapter.ready()); }
@@ -274,7 +278,7 @@ export const onNetworkChange = (updater, connection) => connection?.addEventList
 
 let active = null;
 // called once by main.js and awaited (SPEC-094: after the saves are loaded, before the game draws and the splash goes): settled = save.js savesSettled, issued = save.js's acceptedIssued / setAcceptedIssued. In the app with the
-// updater plugin: first the bundle an earlier run downloaded is switched to (the page reloads under the splash: this never returns), then the first check and one on every return to the app
+// updater plugin: the bundle an earlier run downloaded is switched to (the page reloads under the splash: this never returns); startAppChecks then does the first check and one on every return to the app
 export async function initAppUpdate({ settled, issued }) {
   const raw = nativePlugin("CapacitorUpdater"), app = nativePlugin("App");
   if (!isNative() || !raw || !app) return;
@@ -284,7 +288,11 @@ export async function initAppUpdate({ settled, issued }) {
     get: url => fetch(url).then(r => (r.ok ? r.text() : Promise.reject(new Error("manifest")))),
     booted: () => window.__bbReady === true
   });
-  await active.launch();
+  await active.launch().catch(ports.logError);   // whatever goes wrong, the start goes on with the running files
+}
+// called once by main.js after the first frame (the update work does not overlap the level build): the first check, the downloads and the listeners (a return to the app, a change of network)
+export function startAppChecks() {
+  if (!active) return;
   active.start();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") active.check(); });
   onNetworkChange(active, globalThis.navigator?.connection);

@@ -116,7 +116,7 @@ const pageState = page => page.evaluate(async () => ({ stamp: document.querySele
 /** a page state (pageState) is the page of bundle `id`: its own stamp and the plugin's current bundle both name it, and it is ready at home */
 const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.endsWith(`-${VERSIONS[id]}`)) && state.ready && state.home;
 // SPEC-094: a bundle of version `id` that the plugin finished downloading and does not run
-const downloaded = (page, id) => page.evaluate(async v => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.some(b => b.version?.endsWith(`-${v}`) && ["pending", "success"].includes(b.status)) , VERSIONS[id]);
+const downloaded = (page, id) => page.evaluate(async v => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.some(b => b.version?.endsWith(`-${v}`) && ["pending", "success"].includes(b.status)), VERSIONS[id]);
 /** the stamps of the pages that hid the native splash since the app started, in order (the test build's patchSplash) */
 const splashHiders = page => page.evaluate(() => (sessionStorage.getItem("smoke-splash") ?? "").split(",").filter(Boolean));
 /** the app is killed and started again, and not waited for (the start may be a reload into a bundle behind the splash: `until` attaches whatever page comes) */
@@ -128,10 +128,9 @@ async function restart(ctx) {
 async function downloadedThenRestarted(ctx, id, was) {
   await until(ctx, FAIL_MS, page => downloaded(page, id));
   await pause(10_000);   // the home screen has had its safe moments: the old way would have reloaded by now
-  smoke.must((await current(ctx.page)).id === was && !(await stampIs(ctx.page, id)), `the page changed to ${id} in the session that downloaded it: the update reloaded under the kid`);
+  smoke.must((await current(ctx.page)).id === was && !(await pageState(ctx.page)).stamp.endsWith(`-${VERSIONS[id]}`), `the page changed to ${id} in the session that downloaded it: the update reloaded under the kid`);
   await restart(ctx);
 }
-const stampIs = (page, id) => page.evaluate(v => document.querySelector('meta[name="app-build"]')?.content?.endsWith(v) ?? false, `-${VERSIONS[id]}`);
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
