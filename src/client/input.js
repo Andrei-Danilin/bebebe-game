@@ -288,8 +288,7 @@ function pressOnRelease(e, stale) {
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
   setAfterFit(afterFit);                                      // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
-  // SPEC-099: the 2D layer shows what an input changed in its next frame (a touch device draws a menu screen only when something changed: cadence.js uiCadence)
-  for (const type of ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel"]) window.addEventListener(type, () => { ui.redraw = true; }, { capture: true, passive: true });
+  for (const type of ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel"]) window.addEventListener(type, () => { ui.redraw = true; }, { capture: true, passive: true });   // SPEC-099: the 2D layer shows what an input changed in its next frame (cadence.js uiCadence)
   window.addEventListener("keydown", e => {
     if (nameInput) return;                     // печатают имя: игровые клавиши (WASD, M, L, Esc…) не трогаем
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card
@@ -316,8 +315,7 @@ export function initInput() {
     if (nameInput) { closeNameInput(true); return; }   // тап мимо поля — имя сохраняется
     // SPEC-025 AC 7d: in the frame that changed the screen the drawn buttons (and the screen-wide taps: next comic page, resume,
     // close the card) belong to the old screen — they do nothing; a stick, a swipe or a drag still starts
-    const stale = staleButtons();
-    const p = toGame(e);
+    const stale = staleButtons(), p = toGame(e);
     const hit = stale ? null : hitButton(p);
     // SPEC-017: на карте и в главах истории кнопки срабатывают на отпускании — палец, сдвинутый вбок, листает миры / главы
     if (swipes()) {
