@@ -386,10 +386,7 @@ export function drawSticks() {
   for (const st of activeSticks()) {   // SPEC-038 AC 1: only the newest finger of each player is drawn
     ctx.globalAlpha = base ? P.stickBase : 0.35;
     if (!drawArtFit("phone_stick_base", st.ox, st.oy, SR * 2.1)) { circle(st.ox, st.oy, SR); fillStroke("#fff", 3); }
-    // SPEC-019: внутреннее кольцо — граница «на цыпочках»: внутри него тихо, дальше — бегом (на бумажном основании — тёмное)
-    const ring = SR * CFG.TIPTOE_MAX;
-    ctx.globalAlpha = base ? 0.9 : 0.6; circle(st.ox, st.oy, ring); ctx.lineWidth = base ? 2.5 : 2; ctx.setLineDash([5, 5]); ctx.strokeStyle = base ? P.stickRing : "#fff"; ctx.stroke(); ctx.setLineDash([]);
-    ui.stickMarks.push({ x: st.ox, y: st.oy, R: SR, ring });
+    ui.stickMarks.push({ x: st.ox, y: st.oy, R: SR });
     ctx.globalAlpha = knob ? 0.95 : 0.7;
     const dx = st.x - st.ox, dy = st.y - st.oy, d = Math.hypot(dx, dy), k = d > SR ? SR / d : 1, kx = st.ox + dx * k, ky = st.oy + dy * k;
     if (drawArtFit("phone_stick_knob", kx, ky, P.knob * 2)) { circle(kx, ky, P.knob); ctx.lineWidth = 3; ctx.strokeStyle = P_COLORS[st.player]; ctx.stroke(); }

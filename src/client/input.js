@@ -239,8 +239,8 @@ function onPadButton(b, pad = 0) {
 // игрока 1 — сочетания браузера (Ctrl+W закрывает вкладку). Правый Shift остаётся спасалкой игрока 2.
 const TIPTOE_KEYS = [["ShiftLeft", "ShiftRight"], ["ShiftLeft"], ["Slash"]];
 const tiptoeKey = pi => (G.players === 1 ? TIPTOE_KEYS[0] : TIPTOE_KEYS[pi + 1] || []).some(k => keys.has(k));
-// Длина вектора — доля скорости. Стик/геймпад: наклон t < TIPTOE_MAX — на цыпочках (до TIPTOE_MULT), больше — бегом (t);
-// Shift — не быстрее TIPTOE_MULT. Автопилот — как есть (его длина и есть доля скорости).
+// Длина вектора — доля скорости. Геймпад: наклон t < TIPTOE_MAX — на цыпочках (до TIPTOE_MULT), больше — бегом (t);
+// экранный стик (SPEC-093): любой наклон за мёртвой зоной — бегом на полной скорости, на цыпочках — только кнопка 👣; Shift — не быстрее TIPTOE_MULT. Автопилот — как есть (его длина и есть доля скорости).
 // SPEC-011 AC 3b / SPEC-012 AC 3: ввод игрока l с устройств (клавиши, Shift — на цыпочках; геймпады; джойстики касаний) — в
 // слот игрока (fillInputs); автопилот добавляет игра
 // the keys of player pi (one player: WASD and the arrows; two: WASD and the arrows each); a test may give a Little One its own l.controls
@@ -256,8 +256,8 @@ export function deviceInput(l, pi = l.id) {   // SPEC-013: an online hero is pla
   padSlots.forEach((p, i) => { if (p.connected && (G.players === 1 || i === pi)) { x += p.x; y += p.y; } });
   const s = activeStick(pi);                   // SPEC-038 AC 1: the newest finger of this player's stack
   if (s) {
-    const R = stickR(), dx = (s.x - s.ox) / R, dy = (s.y - s.oy) / R;
-    if (Math.hypot(dx, dy) > 0.15) { x += dx; y += dy; }
+    const R = stickR(), dx = (s.x - s.ox) / R, dy = (s.y - s.oy) / R, m = Math.hypot(dx, dy);
+    if (m > 0.15) { x += dx / m; y += dy / m; }
   }
   const t = Math.min(1, Math.hypot(x, y));
   if (t > 0) {

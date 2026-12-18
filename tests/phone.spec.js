@@ -295,6 +295,7 @@ async function stepCam(page, seconds) {
 }
 const heroScreen = page => page.evaluate(() => { const l = window.__bb.littles[0]; return window.__bb.toScreen(l.x, l.y); });
 const EPS = 0.5;
+const viewRows = page => page.evaluate(() => window.__bb.CFG.PHONE_VIEW_ROWS);   // SPEC-093: 13 rows of the map in the phone camera
 
 test.describe("phone camera", () => {
   test.use(PHONE_CTX);
@@ -302,10 +303,12 @@ test.describe("phone camera", () => {
   test("the camera follows the hero and stops at the map edges", async ({ phonePage: page }) => {
     const errors = await phonePlay(page);
     const ui = await page.evaluate(() => window.__bb.uiSize);
-    // visible ground ≈ 10 rows tall (the bounding box of the visible trapezoid), width from the aspect
+    // visible ground ≈ PHONE_VIEW_ROWS rows tall (SPEC-093: 13; the bounding box of the visible trapezoid), width from the aspect
     let cam = await page.evaluate(() => window.__bb.camera);
     expect(cam.zoom).toBe(0);
-    expect(Math.abs(cam.rect.h / 32 - 10)).toBeLessThan(0.5);
+    const rows = await viewRows(page);
+    expect(rows).toBe(13);
+    expect(Math.abs(cam.rect.h / 32 - rows)).toBeLessThan(0.5);
     expect(cam.rect.w / cam.rect.h).toBeGreaterThan(ui.cssW / ui.cssH * 0.9);
     expect(cam.rect.w / cam.rect.h).toBeLessThan(ui.cssW / ui.cssH * 1.2);
     // at the start the hero is in his house in the top-left corner: the view stops at the edge — 1 cell beyond it, more only
@@ -356,20 +359,20 @@ test.describe("phone camera", () => {
     await phonePlay(page);
     const run = dt => page.evaluate(dt => {
       const b = window.__bb, l = b.littles[0];
-      Object.assign(l, { x: 500, y: 250, moving: false }); b.camSnap();
-      Object.assign(l, { x: 600, y: 400 });
+      Object.assign(l, { x: 450, y: 250, moving: false }); b.camSnap();
+      Object.assign(l, { x: 550, y: 350 });
       for (let i = 0; i < Math.round(0.5 / dt); i++) b.updateCamera(dt);
       return b.camera.target;
     }, dt);
     const a = await run(1 / 30), c = await run(1 / 120);
     expect(Math.abs(a.x - c.x)).toBeLessThan(0.5);
     expect(Math.abs(a.y - c.y)).toBeLessThan(0.5);
-    expect(a.x).toBeGreaterThan(500 + 50);    // and it really moved most of the way (1 - e^-3 ≈ 95 %)
+    expect(a.x).toBeGreaterThan(450 + 50);    // and it really moved most of the way (1 - e^-3 ≈ 95 %)
   });
 
   test("the camera stays on a downed or resting hero (no look-ahead)", async ({ phonePage: page }) => {
     const errors = await phonePlay(page);
-    await placeHero(page, 480, 260);
+    await placeHero(page, 330, 260);
     // walking right: the camera runs ahead of him
     await page.keyboard.down("KeyD");
     await stepCam(page, 1);
@@ -448,7 +451,7 @@ test.describe("phone camera", () => {
     await page.evaluate(() => window.__bb.startGame(1));
     const next = await page.evaluate(() => window.__bb.camera);
     expect(next.zoom).toBe(0);
-    expect(Math.abs(next.rect.h / 32 - 10)).toBeLessThan(0.5);
+    expect(Math.abs(next.rect.h / 32 - await viewRows(page))).toBeLessThan(0.5);
     await frames(page);
     expect(errors).toEqual([]);
   });
@@ -481,12 +484,12 @@ test.describe("phone controls", () => {
     await touch(page, "pointermove", 150 + R * 0.6, 300);           // a bit to the right
     // one evaluate, so the real frame loop does not add steps in between
     const walk = await page.evaluate(() => {
-      const b = window.__bb, l = b.littles[0], x0 = l.x, y0 = l.y, C = b.CFG;
-      for (let i = 0; i < 30; i++) b.update(1 / 60);
-      return { dx: l.x - x0, dy: l.y - y0, share: 0.6 < C.TIPTOE_MAX ? C.TIPTOE_MULT * 0.6 / C.TIPTOE_MAX : 0.6 };   // SPEC-019: tilt below the ring tiptoes
+      const b = window.__bb, l = b.littles[0], x0 = l.x, y0 = l.y;
+      for (let i = 0; i < 20; i++) b.update(1 / 60);
+      return { dx: l.x - x0, dy: l.y - y0, share: 1 };   // SPEC-093: any tilt past the dead zone runs at full speed
     });
-    expect(walk.dx).toBeGreaterThan(150 * 0.5 * walk.share - 2);       // he walks right at the speed the stick says
-    expect(walk.dx).toBeLessThan(150 * 0.5 * walk.share + 2);
+    expect(walk.dx).toBeGreaterThan(150 / 3 * walk.share - 2);         // he walks right at full speed (a third of a second)
+    expect(walk.dx).toBeLessThan(150 / 3 * walk.share + 2);
     expect(Math.abs(walk.dy)).toBeLessThan(2);
     // a far drag: the base follows the finger
     await touch(page, "pointermove", 150 + 300, 300);
@@ -673,25 +676,27 @@ test.describe("phone tiptoe button 667×375", () => {
     const tap = async (id) => { await touch(page, "pointerdown", tip.x + tip.w / 2, tip.y + tip.h / 2, id); await touch(page, "pointerup", tip.x + tip.w / 2, tip.y + tip.h / 2, id); };
     // the speed share and running flag at full tilt of the touch stick (one evaluate: no frame steps in between)
     const R = await page.evaluate(() => window.__bb.stickR());
-    const fullTilt = async () => {
+    const fullTilt = async (tilt = 1) => {
       await placeHero(page, 300, 300);
       await touch(page, "pointerdown", 120, 300, 21);
-      await touch(page, "pointermove", 120 + R, 300, 21);
+      await touch(page, "pointermove", 120 + R * tilt, 300, 21);
       const r = await page.evaluate(() => {
         const b = window.__bb, l = b.littles[0], x0 = l.x, y0 = l.y;
         for (let i = 0; i < 6; i++) b.update(1 / 60);
         return { share: +(Math.hypot(l.x - x0, l.y - y0) / (b.CFG.PLAYER_SPEED * 6 / 60)).toFixed(3), run: b.isRunning(0) };
       });
-      await touch(page, "pointerup", 120 + R, 300, 21);
+      await touch(page, "pointerup", 120 + R * tilt, 300, 21);
       return r;
     };
     const mult = await page.evaluate(() => window.__bb.CFG.TIPTOE_MULT);
     expect(await fullTilt()).toEqual({ share: 1, run: true });               // off: full tilt runs
+    expect(await fullTilt(0.3), "SPEC-093: a small tilt runs too").toEqual({ share: 1, run: true });
     await tap(22);
     expect(await page.evaluate(() => window.__bb.tiptoe)).toEqual([true, false]);
     await frames(page);
     expect((await page.evaluate(() => window.__bb.buttonRects)).find(r => r.id === "tiptoe:0").on, "it glows").toBe(true);
     expect(await fullTilt()).toEqual({ share: mult, run: false });           // on: PLAYER_SPEED × TIPTOE_MULT, silent
+    expect(await fullTilt(0.3), "SPEC-093: the same at a small tilt").toEqual({ share: mult, run: false });
     await tap(23);
     expect(await page.evaluate(() => window.__bb.tiptoe)).toEqual([false, false]);
     expect(await fullTilt()).toEqual({ share: 1, run: true });
