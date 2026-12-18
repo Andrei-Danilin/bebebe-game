@@ -24,8 +24,10 @@
   #codebox p { font-size: 15px; }
   #code { box-sizing: border-box; width: min(520px, 100%); height: 3.6em; resize: none; padding: 6px 8px; border: 3px solid #3d2b1f; border-radius: 10px; background: #fff; color: #3d2b1f; font: 12px/1.2 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; -webkit-user-select: text; user-select: text; }
   #copy { min-width: 200px; background: #ff6fa8; }
+  #privacy { font-size: 13px; font-weight: 600; opacity: .85; }
+  #privacy a { color: #2f3f8f; text-decoration: underline; padding: 6px 4px; }
   [hidden] { display: none !important; }
-  @media (max-height: 420px) { main { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 10px 18px; } img { width: 48px; height: 48px; } h1 { font-size: 22px; } button { min-height: 44px; font-size: 18px; padding: 6px 18px; } p { flex-basis: 100%; font-size: 14px; } #codebox { flex-direction: row; flex-wrap: wrap; justify-content: center; } #codebox p { flex-basis: 100%; font-size: 13px; } #code { width: min(360px, 60%); height: 2.6em; font-size: 10px; } #copy { min-width: 120px; } }
+  @media (max-height: 420px) { main { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 10px 18px; } img { width: 48px; height: 48px; } h1 { font-size: 22px; } button { min-height: 44px; font-size: 18px; padding: 6px 18px; } p { flex-basis: 100%; font-size: 14px; } #privacy { flex-basis: 100%; font-size: 12px; } #codebox { flex-direction: row; flex-wrap: wrap; justify-content: center; } #codebox p { flex-basis: 100%; font-size: 13px; } #code { width: min(360px, 60%); height: 2.6em; font-size: 10px; } #copy { min-width: 120px; } }
 </style>
 </head>
 <body>
@@ -39,6 +41,7 @@
     <textarea id="code" readonly spellcheck="false" aria-label="BB1"></textarea>
     <button id="copy" type="button"></button>
   </section>
+  <p id="privacy"><span class="note"></span> <a href="#"></a></p>
 </main>
 <script>
   // SPEC-014 AC 13 — the farewell page of the old address. Self-contained: no game module, no import map. It reads this address's saves (the same keys
@@ -99,6 +102,10 @@
     try { standalone = !!(window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; } catch (e) { /* a plain tab */ }
     const l = pickLang(), t = TEXTS[l], el = id => document.getElementById(id);
     document.documentElement.lang = l;
+    // RR-52: what a visit means, in the child's language; the link goes to the privacy page of the NEW site (SITE is fixed, so no other host)
+    el("privacy").querySelector(".note").textContent = t.farewellPrivacy;
+    el("privacy").querySelector("a").textContent = t.privacyBtn;
+    el("privacy").querySelector("a").href = SITE + "privacy";
     el("title").textContent = t.siteMoved;
     el("go").textContent = t.tapContinue;
     if (standalone) { el("hint").textContent = t.reinstallHint; el("hint").hidden = false; }

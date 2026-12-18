@@ -7,6 +7,8 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
 ### Added
 
 - Hidden stickers on levels and a sticker album (SPEC-076).
@@ -18,6 +20,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - A privacy policy in four languages, on the site (/privacy) and on the grown-ups screen (SPEC-086).
 - Sleepy dad snores and the goal secret cheers (SPEC-087).
 - A "Who made the game" credit (Kostya, Italo and Marco had the idea; Andrei made it with Claude), the Google Play store texts and answers in four languages, and a CI job that sends the app to Play's test tracks (SPEC-056).
+- The farewell page of the old addresses says, in four languages, that it only moves your saves and links to the privacy page (release 1.0.1).
 
 ### Changed
 

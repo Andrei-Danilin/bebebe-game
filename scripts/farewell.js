@@ -13,10 +13,10 @@ const FILES = ["manifest.webmanifest", "icons"];   // copied as they are
 // the caches of the old game by the names it gave them (sw.js of every build since SPEC-001: `bebebe-v<N>`, `bebebe-<semver>-…`, `bebebe-b<N>-src|assets|audio|tracks-<hash>`, `bebebe-three-<version>`): the page and the
 // worker delete exactly these, never another app's cache of the same origin (github.io is shared; a bare "bebebe-" prefix could be somebody else's)
 const OLD_CACHES = /^bebebe-(?:b\d+-|three-|v\d+|\d+\.\d+\.\d+)/;
-const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint", "moveCodeHint", "moveCopy", "moveCopied"];
+const TEXT_KEYS = ["siteMoved", "tapContinue", "reinstallHint", "moveCodeHint", "moveCopy", "moveCopied", "farewellPrivacy", "privacyBtn"];
 const LANGS = ["en", "es", "pt", "ru"];
 
-/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint, moveCodeHint, moveCopy, moveCopied }, … }, moveMax, room: { alphabet, length } (the game's room codes, for a ?room= link) } */
+/** what the page needs from the game: { siteUrl (with a trailing slash), texts: { en: { siteMoved, tapContinue, reinstallHint, moveCodeHint, moveCopy, moveCopied, farewellPrivacy, privacyBtn }, … }, moveMax, room: { alphabet, length } (the game's room codes, for a ?room= link) } */
 async function farewellInputs(over = {}) {
   const [{ I18N }, { CFG }] = await Promise.all(["src/i18n.js", "src/core/config.js"].map(f => import(pathToFileURL(path.join(ROOT, f)).href)));
   const texts = Object.fromEntries(LANGS.map(l => [l, Object.fromEntries(TEXT_KEYS.map(k => [k, I18N[l][k]]))]));

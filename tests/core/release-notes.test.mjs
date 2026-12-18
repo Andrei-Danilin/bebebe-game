@@ -12,7 +12,10 @@ test("a plain version with no notes folder is refused, naming the folder; a vers
   assert.throws(() => release("9.9.9", { dry: true, status: clean }), /store[\\/]notes[\\/]9\.9\.9: no release notes: .*9\.9\.9 does not exist/);
   assert.doesNotThrow(() => checkNotes("1.0.1"), "the notes this repository has for its first test version");
   assert.doesNotThrow(() => release("9.9.9-dev", { dry: true, status: clean }), "a -dev version is not a release");
-  assert.doesNotThrow(() => release("9.9.9", { dry: true, status: clean, notes: () => {} }), "the notes check is its own step: a stub passes it");
+  // the notes check is its own step: a stub passes it (right after a release the changelog's Unreleased is empty, which is the next check's error, not a notes one)
+  let err = null;
+  try { release("9.9.9", { dry: true, status: clean, notes: () => {} }); } catch (e) { err = e; }
+  assert.ok(!err || !/store[\\/]notes/.test(err.message), `the stub passed the notes check: ${err && err.message}`);
 });
 
 test("the notes are checked before the tree and before anything is written", () => {
