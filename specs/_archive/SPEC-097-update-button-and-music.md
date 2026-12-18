@@ -1,6 +1,6 @@
 # SPEC-097 — The game update is a button; the music starts with the home screen; no picture note on phones
 
-Status: ready
+Status: done (merged by "Merge SPEC-097", see git log)
 Complexity: M
 Branch: SPEC-097-update-button-music
 Decided by: Andrei (2026-12-18, Samsung S20, after SPEC-094..096: "давай может явно делать не в фоне? чтобы пользователь сам решал когда нажать кнопку обновить — неясно просто когда это происходит"; the music starts 20–30 s after the app is open; after ~30 s the note "Picture simplified for smooth play · Change" appears; "по графике я особой разницы восприятия игры не заметил так что можно еще упрощать"). The fixes are Claude's. Part C changes SPEC-075 AC 12–14 for touch devices (Andrei's wish, above).
