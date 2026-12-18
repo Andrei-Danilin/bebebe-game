@@ -213,3 +213,46 @@ test("the touch does not unlock the music elements, the release does: afterwards
   await expect.poll(async () => (await info(page)).playing, { timeout: 10_000 }).toBe(1);   // the old track has faded out and gone
   expect(errors).toEqual([]);
 });
+
+// ---------- SPEC-097 AC 8 / 9 / 10: music at the start ----------
+// every element the game makes, kept for the test (the pool's, whatever its src is at the moment)
+const spyAudios = page => page.addInitScript(() => {
+  window.__audios = [];
+  const A0 = window.Audio;
+  window.Audio = function (...a) { const el = new A0(...a); window.__audios.push(el); return el; };
+  window.Audio.prototype = A0.prototype;
+});
+const errorLines = page => page.evaluate(() => window.__bb.errorLog.map(e => e.message).filter(m => m.startsWith("music:")));
+
+test("SPEC-097 AC 8: an error that is not the theme's own file failing — a stray event, the empty unlock wav, a released element — never marks the track failed", async ({ page }) => {
+  await spyAudios(page);
+  await openGame(page);
+  await gesture(page);
+  await untilTrack(page, "theme");
+  await advancing(page, 0);
+  // an `error` event on every element of the pool with no MediaError behind it (what an element still finishing its unlock, or one just released, can dispatch)
+  await page.evaluate(() => { for (const el of window.__audios) el.dispatchEvent(new Event("error")); });
+  await page.waitForTimeout(500);
+  expect(await info(page), "the theme plays on, not failed").toMatchObject({ track: "theme", failed: false, playing: 1 });
+  expect(await errorLines(page), "and nothing is logged for it").toEqual([]);
+});
+
+test("SPEC-097 AC 9 / 10: a theme that fails to load once plays again within a few seconds, not after 20 s; the failure is in the error log with the media error code and no names", async ({ page }) => {
+  let refused = 0;
+  await page.route("**/assets/audio/theme.mp3", r => { if (refused++ < 1) r.fulfill({ status: 404, body: "no" }); else r.continue(); });
+  await openGame(page);
+  await gesture(page);
+  await page.waitForFunction(() => window.__bb.audio.music.failed === true, null, { timeout: 10_000 });
+  const t0 = Date.now();
+  await untilTrack(page, "theme", 10_000);
+  await advancing(page, 0, 8000);
+  expect(Date.now() - t0, "the retry is 1 s, not MUSIC_RETRY 20 s").toBeLessThan(8000);
+  const lines = await errorLines(page);
+  expect(lines.length, "one line per failure").toBe(1);
+  expect(lines[0]).toMatch(/^music: theme failed to load \(media error \d\)$/);
+});
+
+test("SPEC-097 AC 9: a track that keeps failing is asked again after 1, 2, 5, 10, 20 s and then every 20 s (the numbers are in LOOK)", async ({ page }) => {
+  await openGame(page);
+  expect(await page.evaluate(() => window.__bb.CFG.AUDIO.MUSIC_RETRY)).toEqual([1, 2, 5, 10, 20]);
+});

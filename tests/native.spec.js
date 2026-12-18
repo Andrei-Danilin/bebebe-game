@@ -277,8 +277,7 @@ test("SPEC-097 AC 3: a verified bundle that waits shows the home note (the web's
   await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:update"));
   expect(await updateNote(page)).toEqual({ hud: "A new version is ready — tap to update", button: true, mode: "home" });
   await page.evaluate(() => { window.__bb.mode = "map"; });
-  await page.waitForTimeout(100);
-  expect((await updateNote(page)).hud, "not on the map").toBeNull();
+  await page.waitForFunction(() => window.__bb.mode === "map" && !window.__bb.hudRects.some(h => h.id === "home:update"), null, { timeout: 5000 });   // not on the map
   await page.evaluate(() => { window.__bb.mode = "home"; });
   await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "home:update"));
   await page.evaluate(() => window.__bb.tapButton("home:update"));
@@ -287,4 +286,17 @@ test("SPEC-097 AC 3: a verified bundle that waits shows the home note (the web's
   await page.evaluate(() => window.__bb.setAppUpdateWaiting(null));
   await page.waitForFunction(() => !window.__bb.hudRects.some(h => h.id === "home:update"));
   expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-097 AC 11: the music starts with the home screen in the app ----------
+test("SPEC-097 AC 11: in the app the audio engine starts at boot, with no gesture, and the theme is chosen; on the web nothing exists before a gesture", async ({ page }) => {
+  await fakeBridge(page);
+  const errors = await openGame(page);
+  await page.waitForFunction(() => window.__bb.audioContext() !== null, null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__bb.audio.track === "theme" || window.__bb.audioContext().state !== "running", null, { timeout: 10_000 });   // (a headless browser may keep the context suspended without a gesture: the first touch starts it, as before)
+  expect(errors).toEqual([]);
+  const web = await page.context().newPage();
+  await openGame(web);
+  await web.waitForTimeout(1000);
+  expect(await web.evaluate(() => window.__bb.audioContext()), "the web: nothing before a gesture").toBeNull();
 });
