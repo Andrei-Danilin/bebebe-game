@@ -1,6 +1,6 @@
 # SPEC-094 — A game update starts at the next launch
 
-Status: ready
+Status: done (merged by "Merge SPEC-094", see git log)
 Complexity: S
 Branch: SPEC-094-update-at-next-launch
 Decided by: Andrei reported it (2026-12-18, Samsung S20: "on the first open after an update the app shows the home screen, then a couple of seconds later the loading indicator again"); the fix is Claude's.
