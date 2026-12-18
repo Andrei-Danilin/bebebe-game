@@ -50,6 +50,7 @@ export function reconcile(game, hero, server, ack) {
   // 10 steps on every snapshot made the legs run 3–4 times too fast
   const { walk, dir, moving, speedFrac } = hero;
   hero.x = server.x; hero.y = server.y;
+  // each replayed step is kept out of the Dad drawn now, not the one drawn when it was first predicted (accepted; bounded in pushlab)
   withGame(game, () => {
     for (let k = ack + 1; k <= predictor.n; k++) {
       const s = predictor.log.get(k);

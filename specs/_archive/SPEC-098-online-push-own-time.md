@@ -1,6 +1,6 @@
 # SPEC-098 — Online: Dad pushes a kid in the kid's own time
 
-Status: ready
+Status: done (merged by "Merge SPEC-098", see git log)
 Complexity: M
 Branch: SPEC-098-online-push-own-time
 Decided by: Andrei (2026-12-18, S20 at 230–340 ms ping: "иногда папа просто проталкивает игрока непонятно почему не бьет"); the kids' rule "he sees you, he pushes you" is restored, not changed; the numbers are Claude's.
