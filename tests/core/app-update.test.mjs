@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppUpdate } from "../../src/client/app-update.js";
+import { appUpdateNow, appUpdateTick, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, startAppChecks, startAppUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
@@ -16,7 +16,7 @@ import { verifyManifest } from "../../src/client/app-manifest.js";
 
 const { signBundle } = createRequire(import.meta.url)("../../scripts/app-bundle.js");
 
-const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, SWITCH_RECHECK: 300, PUBLIC_KEY: pair.publicKey };
+const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, BOOT_WAIT: 0.5, PUBLIC_KEY: pair.publicKey };
 const later = (ms = 15) => new Promise(r => setTimeout(r, ms));
 const CURRENT = { version: "aaaa1111", built: 1000 };   // the bundle (or the built-in files) that runs, in the plugin's terms
 
@@ -37,7 +37,7 @@ function fakePlugin(log, more, o) {
       if (o.failDownload) throw o.failDownload;
       return `id-${m.version}`;
     },
-    set: async id => { log.push(`set ${id}`); if (o.failSet) throw new Error("no"); },
+    set: async id => { log.push(`set ${id}`); if (o.setHangs) await new Promise(() => {}); if (o.failSet) throw new Error("no"); },
     drop: async id => { more.push(`drop ${id}`); if (o.dropHangs) await new Promise(() => {}); },
     ready: async () => { more.push("ready"); },
     rolledBack: async () => o.rolledBack,
@@ -51,13 +51,14 @@ function fakePlugin(log, more, o) {
   };
   return adapter;
 }
-const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, rolledBack: null, store: {}, gate: null };
-function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, wifi = true, ...plugin } = {}) {
+const DEFAULTS = { dropHangs: false, running: null, bundles: [], failDownload: null, failSet: false, setHangs: false, rolledBack: null, store: {}, gate: null };
+function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => true, lines = [], settled, shipped = false, wifi = true, getGate = null, ...plugin } = {}) {
   const log = [], more = [], clock = { t: 0 }, texts = [answer], seen = { n: 0, sets: [], slow: 0 }, net = { ok: wifi };   // net.ok: this network may download in the background (SPEC-082)
   const adapter = fakePlugin(log, more, { ...DEFAULTS, ...plugin });
   const get = async url => {
     log.push(`get ${url}`);
     const t = texts[Math.min(log.filter(l => l.startsWith("get")).length - 1, texts.length - 1)];
+    await getGate;   // a test that holds the answer back
     if (t instanceof Error) throw t;
     return t;
   };
@@ -66,55 +67,98 @@ function rig({ answer = JSON.stringify(manifest()), cfg = CFG, booted = () => tr
   return { u, log, more, clock, texts, adapter, lines, seen, net };
 }
 const sets = log => log.filter(l => l.startsWith("set"));
+const WAITING = { id: "mine", version: "aaaa1111", status: "pending", current: false };   // a bundle an earlier run downloaded (SPEC-094: it is switched to at the next launch)
 const downloads = log => log.filter(l => l.startsWith("download"));
 const nothingRan = log => !log.some(l => /^(download|set|flush)/.test(l));
 
-test("a good manifest: downloaded once in the background, then, ready and at the home screen, the saves are written and the bundle is switched to", async () => {
+test("a good manifest: downloaded once in the background; no tick switches to it, on the home screen, the map or anywhere (SPEC-094: it waits for the next launch)", async () => {
   const { u, log } = rig();
   await u.check();
   assert.deepEqual(log, [`get ${CFG.MANIFEST_URL}`, "download aaaa1111"]);
-  u.tick(); await later();
-  assert.deepEqual(log.slice(2), ["flush", "set id-aaaa1111"], "the saves first, then the switch");
-  u.tick(); u.tick(); await later();
-  assert.equal(sets(log).length, 1, "once");
+  for (const m of ["home", "map", "settings", "grownups"]) { setModeValue(m); u.tick(); u.tick(); await later(); }
+  assert.deepEqual(log.slice(2), [], "the page is not reloaded under the kid, and nothing else runs");
 });
 
-test("nothing is switched in a level, paused, the story, a scene, the shop, a purchase, an online room or the lobby, nor before the game is ready; the map and the home screen are the safe moments", async () => {
-  let up = false;
-  const { u, log } = rig({ booted: () => up });
-  await u.check();
-  u.tick(); await later();
-  assert.deepEqual(sets(log), [], "the game has not said it is ready: its bundle is not known to start yet");
-  up = true;
-  for (const m of ["play", "pause", "win", "lose", "story", "scene", "shop", "levelCard", "online", "settings", "grownups", "lang"]) { setModeValue(m); u.tick(); assert.equal(safeMoment(), false, m); }
-  setModeValue("home"); ui.onlinePlay = true; u.tick();
+test("SPEC-094 AC 1: at the next launch the downloaded bundle is switched to, behind the splash: the signed manifest is asked again, the saves are written, then set; the bundle is not downloaded again", async () => {
+  const { u, log } = rig({ bundles: [WAITING] });
+  await u.launch();
+  assert.deepEqual(log, [`get ${CFG.MANIFEST_URL}`, "flush", "set mine"]);
+  const nothing = rig();
+  await nothing.u.launch();
+  assert.deepEqual(nothing.log, [], "no bundle waits: nothing is asked, nothing waits, the start costs no time");
+  const current = rig({ bundles: [{ ...WAITING, current: true }, { id: "bad", version: "bad00001", status: "error", current: false }, { id: "half", version: "aaaa1111", status: "downloading", current: false }] });
+  await current.u.launch();
+  assert.deepEqual(current.log, [], "the running bundle, a rolled-back one and a half-downloaded one are no candidates");
+});
+
+test("SPEC-094 AC 3: the launch switches only on a fresh \"switch\" for that very bundle: a hold, an older build, a needsNative, a replay, a refused signature, a newer version, a failed GET all start the running files", async () => {
+  const answers = {
+    hold: JSON.stringify(manifest({ hold: true })), older: JSON.stringify(manifest({ built: 10 })), needsNative: JSON.stringify(manifest({ minNative: 10002 })),
+    "a bad signature": JSON.stringify(manifest({}, newKeyPair().privateKey)), "not json": "<html>", "another version": JSON.stringify(manifest({ version: "bbbb2222", built: 2000 })), offline: new Error("offline")
+  };
+  for (const [what, answer] of Object.entries(answers)) {
+    const r = rig({ answer, bundles: [WAITING], running: { version: "oldoldold", built: 500 } });
+    await r.u.launch();
+    assert.deepEqual(sets(r.log), [], what);
+    assert.ok(!r.log.includes("flush"), `${what}: no saves are written for a switch that does not happen`);
+  }
+  const replayed = rig({ bundles: [WAITING], running: { version: "oldoldold", built: 500 } });
+  replayed.seen.n = 9000;   // the stored highest issued is above this manifest's (5000): an old manifest played again
+  await replayed.u.launch();
+  assert.deepEqual(sets(replayed.log), [], "a replay");
+  const rollback = rig({ answer: JSON.stringify(manifest({ built: 100, rollback: true })), bundles: [WAITING], running: { version: "newer", built: 2000 } });
+  await rollback.u.launch();
+  assert.deepEqual(sets(rollback.log), ["set mine"], "a signed rollback to an older build is switched to too: the verdict is the one rule, not 'newer than the running build'");
+  const running = rig({ bundles: [{ ...WAITING, current: true }], running: { version: "aaaa1111", built: 1000 } });
+  await running.u.launch();
+  assert.deepEqual(running.log, [], "the running version is no candidate");
+  const held = rig({ answer: JSON.stringify(manifest({ hold: true })), bundles: [WAITING] });
+  await held.u.launch(); await held.u.check();
+  assert.deepEqual(held.more.filter(m => m.startsWith("drop")), ["drop mine"], "the check that follows the start drops what the hold stopped");
+});
+
+test("SPEC-094: the launch waits for the manifest at most BOOT_WAIT: a late answer starts the running files and switches nothing afterwards; a slow write or a failing set is no reason to stay", async () => {
+  let open;
+  const getGate = new Promise(r => { open = r; });
+  const slow = rig({ bundles: [WAITING], getGate });
+  const t0 = Date.now();
+  await slow.u.launch();
+  assert.ok(Date.now() - t0 < 2000, "it returned after BOOT_WAIT (0.5 s) although the GET never answered");
+  open(); await later(40);
+  assert.deepEqual(sets(slow.log), [], "the answer that came too late switches nothing: the game is already starting");
+  assert.deepEqual(slow.lines, ["app update: the launch check was too slow"], "and the log says so, once");
+  await slow.u.launch();
+  assert.equal(slow.lines.length, 1, "once a run");
+  const write = rig({ bundles: [WAITING], settled: () => new Promise(() => {}), cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
+  await write.u.launch();
+  assert.deepEqual(sets(write.log), ["set mine"], "a write that never answers does not hold the update back for ever");
+  const broken = rig({ bundles: [WAITING], failSet: true });
+  await broken.u.launch();
+  assert.deepEqual(broken.more.filter(m => m.startsWith("drop")), ["drop mine"], "a bundle that could not be switched to is not left on the disk");
+  const hangs = rig({ bundles: [WAITING], setHangs: true });
+  const t1 = Date.now();
+  await hangs.u.launch();
+  assert.ok(Date.now() - t1 < 2000, "a set that never answers is given up after BOOT_WAIT: the running files start");
+  assert.deepEqual(hangs.more.filter(m => m.startsWith("drop")), ["drop mine"], "and the bundle is dropped");
+  const noList = rig({ bundles: [WAITING] });
+  noList.adapter.bundles = () => new Promise(() => {});
+  const t2 = Date.now();
+  await noList.u.launch();
+  assert.ok(Date.now() - t2 < 2000 && noList.log.length === 0, "a plugin that never lists its bundles holds the start back for BOOT_WAIT at most");
+});
+
+test("the safe moments: home and map only — not a level, paused, the story, a scene, the shop, a purchase, an online room or the lobby (Play's update uses them; a game update never switches in a session)", () => {
+  for (const m of ["play", "pause", "win", "lose", "story", "scene", "shop", "levelCard", "online", "settings", "grownups", "lang"]) { setModeValue(m); assert.equal(safeMoment(), false, m); }
+  setModeValue("home"); ui.onlinePlay = true;
   assert.equal(safeMoment(), false, "an online level");
-  ui.onlinePlay = false; ui.purchasing = true; u.tick();
+  ui.onlinePlay = false; ui.purchasing = true;
   assert.equal(safeMoment(), false, "a purchase (SPEC-055 sets the flag)");
-  await later();
-  assert.deepEqual(sets(log), [], "no switch so far");
-  ui.purchasing = false; setModeValue("map");
-  u.tick(); await later();
-  assert.equal(sets(log).length, 1, "the map");
+  ui.purchasing = false;
+  assert.equal(safeMoment(), true, "home");
+  setModeValue("map");
+  assert.equal(safeMoment(), true, "the map");
 });
 
-test("the saves are written before the switch, whatever the write takes: set waits for a slow write, and goes on after FLUSH_WAIT when the write never answers", async () => {
-  let release;
-  const slow = rig({ settled: () => new Promise(r => { release = r; }), cfg: { ...CFG, FLUSH_WAIT: 5 } });
-  await slow.u.check();
-  slow.u.tick(); await later();
-  assert.deepEqual(sets(slow.log), [], "the write has not answered: the switch waits");
-  release(); await later();
-  assert.equal(sets(slow.log).length, 1, "it answered: the switch goes");
-  const never = rig({ settled: () => new Promise(() => {}), cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
-  await never.u.check();
-  never.u.tick(); await later(80);
-  assert.equal(sets(never.log).length, 1, "a write that never answers does not hold the update back for ever");
-  const failing = rig({ settled: () => Promise.reject(new Error("disk full")) });
-  await failing.u.check();
-  failing.u.tick(); await later();
-  assert.equal(sets(failing.log).length, 1, "a failed write is logged by the save module, not held against the update");
-});
 
 test("the check runs at most once per CHECK_EVERY, a failed GET counts, two checks at once make one", async () => {
   const { u, log, clock, texts } = rig({ answer: new Error("offline") });
@@ -185,7 +229,7 @@ test("rollback: an older build is refused unless the signed manifest says rollba
   assert.ok(nothingRan(refused.log));
   const back = rig({ running, answer: JSON.stringify(manifest({ built: 1000, rollback: true })) });
   await back.u.check(); back.u.tick(); await later();
-  assert.deepEqual(back.log.slice(1), ["download aaaa1111", "flush", "set id-aaaa1111"]);
+  assert.deepEqual(back.log.slice(1), ["download aaaa1111"], "a signed rollback is downloaded like an update, and waits for the next launch");
   const same = rig({ running: CURRENT });
   await same.u.check(); await later();
   assert.deepEqual(downloads(same.log), []);
@@ -235,23 +279,6 @@ test("a hold is not bypassed through Update now: the verdict of the hold drops t
   assert.deepEqual(sets(log), [], "and nothing is switched to");
 });
 
-test("a hold seen while the download is still coming is not forgotten when it lands: the bundle that arrives after the hold is not switched to", async () => {
-  let open;
-  const gate = new Promise(r => { open = r; });
-  const { u, log, texts } = rig({ gate });
-  setModeValue("online");
-  texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
-  const check = u.check();   // the download starts and stays open
-  await later();
-  const v = { phase: "idle", percent: 0 };
-  await u.updateNow(v, () => true);   // the kid taps Update now: the manifest now says hold
-  assert.equal(v.phase, "failed");
-  open();   // the download lands now, after the hold, and becomes the pending bundle
-  await check; await later();
-  setModeValue("home");
-  u.tick(); await later(); u.tick(); await later();
-  assert.deepEqual(sets(log), [], "the last word was a hold: the switch asks the manifest again, which still says hold");
-});
 
 test("a plugin that never answers a delete does not hold the check: tidy is bounded, and the next check can run", async () => {
   const { u, log, clock } = rig({ dropHangs: true, bundles: [{ id: "stale", version: "stale111", status: "success", current: false }], cfg: { ...CFG, FLUSH_WAIT: 0.03 } });
@@ -262,18 +289,6 @@ test("a plugin that never answers a delete does not hold the check: tidy is boun
   assert.equal(log.filter(l => l.startsWith("get")).length, 2, "and busy was released: an hour later it asks again");
 });
 
-test("a recent hold is no 'verified': the check before the switch is skipped only when the last verdict was a switch for this very version", async () => {
-  const { u, log, texts, clock } = rig();
-  await u.check();
-  texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
-  clock.t = 3600 * 1000;
-  await u.check();   // the hold is seen by the checker itself ... and the bundle is dropped; a second manifest would bring another bundle:
-  texts.push(JSON.stringify(manifest({ issued: 5002 })));
-  clock.t = 2 * 3600 * 1000;
-  await u.check(); u.tick(); await later();
-  assert.deepEqual(sets(log), ["set id-aaaa1111"], "a switch verdict a moment ago: no second question");
-  assert.equal(log.filter(l => l.startsWith("get")).length, 3);
-});
 
 test("a fresh install (nothing stored) is not taken below its own files by a replayed old rollback: the floor is the commit time of what runs", async () => {
   const run = { version: "apk", built: 2000 };
@@ -322,15 +337,13 @@ test("fields of another format still sign: sign takes what build wrote — optio
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test("a download the plugin refuses (the zip's sha256 is not the manifest's) activates nothing, and a switch that fails drops the bundle", async () => {
+test("a download the plugin refuses (the zip's sha256 is not the manifest's) activates nothing, and an Update now switch that fails drops the bundle", async () => {
   const bad = rig({ failDownload: new Error("checksum") });
   await bad.u.check(); bad.u.tick(); await later();
   assert.deepEqual(sets(bad.log), []);
-  const broken = rig({ failSet: true });
-  await broken.u.check(); broken.u.tick(); await later();
-  assert.deepEqual(broken.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"], "a bundle that could not be switched to is not left on the disk");
-  broken.u.tick(); await later();
-  assert.deepEqual(sets(broken.log).length, 1, "and it is not tried again by every frame");
+  const broken = rig({ failSet: true }), v = { phase: "idle", percent: 0 };
+  await broken.u.updateNow(v, () => true);
+  assert.deepEqual([v.phase, broken.more.filter(m => m.startsWith("drop"))], ["failed", ["drop id-aaaa1111"]], "a bundle that could not be switched to is not left on the disk");
 });
 
 test("a version that was rolled back is never tried again: nothing is downloaded, even for a signed rollback", async () => {
@@ -370,8 +383,8 @@ test("orphaned bundles: a listed one of the manifest's version is reused, the ot
   await u.check();
   assert.deepEqual(downloads(log), [], "the bundle of an earlier run is used, not downloaded again");
   assert.deepEqual(more.filter(m => m.startsWith("drop")), ["drop stale"], "only the one nobody uses");
-  u.tick(); await later();
-  assert.deepEqual(sets(log), ["set mine"]);
+  await u.launch();
+  assert.deepEqual(sets(log), ["set mine"], "and the next launch starts it");
 });
 
 test("one download per version: a check and Update now at the same time share it, and Update now takes over the percent", async () => {
@@ -407,7 +420,7 @@ test("Update now: the signature is checked first, then the bundle comes down wit
   assert.ok(nothingRan(refused.log), "an unsigned bundle is never downloaded");
 });
 
-test("Update now never switches under a kid who has gone to a level: the bundle waits, and the next safe moment switches it", async () => {
+test("Update now never switches under a kid who has gone to a level: the bundle waits for the next launch (SPEC-094: no tick switches it)", async () => {
   let open;
   const gate = new Promise(r => { open = r; });
   const { u, log } = rig({ gate }), v = { phase: "idle", percent: 0 };
@@ -423,7 +436,7 @@ test("Update now never switches under a kid who has gone to a level: the bundle 
   assert.deepEqual(sets(log), [], "still in the level");
   setModeValue("home");
   u.tick(); await later();
-  assert.deepEqual(sets(log), ["set id-aaaa1111"], "at home, tick() switches the bundle that waited");
+  assert.deepEqual(sets(log), [], "at home no tick switches it either: it waits for the next launch");
 });
 
 test("Update now: a bundle this app cannot run opens Google Play's immediate update; no internet, a refused download, a replayed or held manifest is failed (try later); a second tap while it works does nothing", async () => {
@@ -452,34 +465,6 @@ test("Update now after a failure can be tried again", async () => {
   assert.ok(log.some(l => l.startsWith("set")));
 });
 
-test("a bundle that waited long is checked again before the switch: a hold published meanwhile drops it; no answer (offline) keeps it and tries later; still good → it switches", async () => {
-  const hold = rig();
-  await hold.u.check();
-  hold.texts.push(JSON.stringify(manifest({ hold: true, issued: 5001 })));
-  hold.clock.t = 400 * 1000;
-  hold.u.tick(); await later();
-  assert.deepEqual(sets(hold.log), []);
-  assert.deepEqual(hold.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
-  const offline = rig();
-  await offline.u.check();
-  offline.texts.push(new Error("offline"));
-  offline.clock.t = 400 * 1000;
-  offline.u.tick(); await later();
-  assert.deepEqual(sets(offline.log), [], "it cannot be confirmed now");
-  assert.deepEqual(offline.more.filter(m => m.startsWith("drop")), [], "and it is not thrown away");
-  offline.u.tick(); await later();
-  assert.equal(offline.log.filter(l => l.startsWith("get")).length, 2, "no asking again at every frame");
-  offline.texts.push(JSON.stringify(manifest({ issued: 5002 })));
-  offline.clock.t = 800 * 1000;
-  offline.u.tick(); await later();
-  assert.deepEqual(sets(offline.log), ["set id-aaaa1111"]);
-  const fresh = rig();
-  await fresh.u.check();
-  fresh.clock.t = 100 * 1000;
-  fresh.u.tick(); await later();
-  assert.equal(fresh.log.filter(l => l.startsWith("get")).length, 1, "a bundle checked a minute ago is not asked about again");
-  assert.deepEqual(sets(fresh.log), ["set id-aaaa1111"]);
-});
 
 // ----- Google Play (AC 9) -----
 const PLAY = { available: true, flexible: true, immediate: true, priority: 0 };
@@ -535,9 +520,10 @@ test("Play: a flexible update that came down is installed at the next safe momen
   assert.ok(slow.log.includes("complete"));
 });
 
-test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", () => {
+test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", async () => {
   assert.equal(globalThis.Capacitor, undefined);
-  initAppUpdate({ settled() { throw new Error("never"); }, issued: {} });
+  await initAppUpdate({ settled() { throw new Error("never"); }, issued: {} });
+  startAppChecks();
   appUpdateTick();
   startAppUpdate(() => true);
   assert.deepEqual(appUpdateNow(), { phase: "failed", percent: 0, why: "later" });
@@ -607,8 +593,6 @@ test("joining Wi-Fi runs a check and downloads: only the network change bypasses
   await u.networkChanged();
   assert.deepEqual(downloads(log), ["download aaaa1111"], "the phone joined Wi-Fi: the check runs now");
   assert.equal(log.filter(l => l.startsWith("get")).length, 2);
-  u.tick(); await later();
-  assert.deepEqual(sets(log), ["set id-aaaa1111"]);
   await u.networkChanged();
   assert.equal(log.filter(l => l.startsWith("get")).length, 2, "nothing waits for Wi-Fi any more: a change is no reason to ask");
 });
@@ -626,7 +610,7 @@ test("the network change handler: a change to Wi-Fi checks, a change on cellular
   assert.doesNotThrow(() => onNetworkChange(u, undefined), "no Network Information API: nothing to listen to");
 });
 
-test("a hold on cellular still drops the waiting bundle; a bundle that is already downloaded still switches on cellular", async () => {
+test("a hold on cellular still drops the waiting bundle; a bundle that is already downloaded still starts at launch on cellular", async () => {
   const hold = rig();
   await hold.u.check();   // downloaded on Wi-Fi, waits
   hold.net.ok = false;
@@ -634,15 +618,9 @@ test("a hold on cellular still drops the waiting bundle; a bundle that is alread
   hold.clock.t = 3600 * 1000; await hold.u.check(); hold.u.tick(); await later();
   assert.deepEqual(hold.more.filter(m => m.startsWith("drop")), ["drop id-aaaa1111"]);
   assert.deepEqual(sets(hold.log), []);
-  const waiting = rig();
-  setModeValue("online");
-  await waiting.u.check();
-  waiting.net.ok = false;
-  setModeValue("home"); waiting.u.tick(); await later();
-  assert.deepEqual(sets(waiting.log), ["set id-aaaa1111"], "the download is done: switching costs no data");
-  const listed = rig({ wifi: false, bundles: [{ id: "mine", version: "aaaa1111", status: "pending", current: false }] });
-  await listed.u.check(); listed.u.tick(); await later();
-  assert.deepEqual([downloads(listed.log), sets(listed.log)], [[], ["set mine"]], "a finished bundle of an earlier run is used, not downloaded");
+  const listed = rig({ wifi: false, bundles: [WAITING] });
+  await listed.u.launch();
+  assert.deepEqual([downloads(listed.log), sets(listed.log)], [[], ["set mine"]], "the download is done: starting it at launch costs no data, on cellular too");
 });
 
 test("the flexible Play offer waits for Wi-Fi; the immediate one does not", async () => {
