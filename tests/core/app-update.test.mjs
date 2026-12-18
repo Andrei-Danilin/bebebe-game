@@ -415,7 +415,7 @@ test("one download per version: a check and Update now at the same time share it
   await later();
   const now = u.updateNow(view, () => true);
   // Update now joins after its own signature check, which takes longer on a busy machine: wait until it listens (a fixed wait was flaky under prepush)
-  for (let i = 0; i < 200 && view.percent !== 40; i++) { tap.emit(40); await later(5); }
+  for (let i = 0; i < 200 && view.percent !== 40; i++) { tap.emit?.(40); await later(5); }
   assert.equal(view.percent, 40, "Update now joined the download in flight");
   assert.equal(downloads(log).length, 1, "the same download");
   assert.equal(view.phase, "working");
