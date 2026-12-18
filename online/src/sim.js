@@ -149,10 +149,9 @@ export class DadTrail {
   }
 }
 // how long ago a kid saw Dad when the Room plays his step: his picture was half a round trip old when it arrived and he draws the others INTERP_MS behind that, and his step took half a round trip
-// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + the delay he draws the others behind + the queue, less the BIG_LEAD_MS the client draws Dad ahead
-// (he is shown that much nearer to now), never more than REWIND_CAP_MS. SPEC-096 AC 4: that delay is the `view` his client reports (it grows with the stalls of his network, INTERP_MS at least); a client that
+// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + the delay he draws the others behind + the queue, never more than REWIND_CAP_MS. SPEC-096 AC 4: that delay is the `view` his client reports (it grows with the stalls of his network, INTERP_MS at least); a client that
 // reports none (an older one) is drawn INTERP_MS behind, as before
-export const rewindMs = (rtt = 0, depth = 0, view = CFG.ONLINE.INTERP_MS) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + clamp(view, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS) + depth * CFG.STEP * 1000 - CFG.ONLINE.BIG_LEAD_MS);
+export const rewindMs = (rtt = 0, depth = 0, view = CFG.ONLINE.INTERP_MS) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + clamp(view, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS) + depth * CFG.STEP * 1000);
 
 // the Room's hook (game.rewind, rules.js checkContacts): Dad as kid l saw him — his view delay ago, from `trail`; `rttOf(slotIndex)` → his smoothed round trip or undefined (then just INTERP_MS),
 // `depthOf(slotIndex)` → the steps waiting in his queue, `viewOf(slotIndex)` → his reported view delay or undefined; a bot gets null (Dad as he is)

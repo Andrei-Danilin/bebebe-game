@@ -1,8 +1,8 @@
 // SPEC-062 AC 5 / 6 / 8a (the core's part): the pickup and hug rules the client also asks are one definition (core/pickup.js); the Room's lag compensation hook (game.rewind) judges a hug
-// against Dad as the kid saw him, and a push only when Dad touches the kid in the present AND in the Dad the kid saw. No rewind (a single game, bots): the rules as before.
+// against Dad as the kid saw him, and a push (and the chase) only when Dad reaches the kid in the Dad the kid saw (SPEC-098: the present Dad does not count). No rewind (a single game, bots): the rules as before.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, GLOVES, catchUpStep, checkContacts, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, step, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
+import { CFG, GLOVES, catchUpStep, checkContacts, separate, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, step, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";
 
 const game = (slots = [{ slot: "p1", kind: "player" }]) => {
   const g = createGame({ world: "park", n: 1, seed: 3, mode: "online-a", slots });
@@ -190,4 +190,62 @@ test("SPEC-067 AC 3: the wide push does not hit a kid the rewound Dad could not 
   assert.deepEqual(wide(null).slice(0, 2), ["down", "down"], "no rewind: both fall, as before");
   const saw = l => (l.slot === "p2" ? { x: 900, y: 500, dir: Math.PI } : { x: 500, y: 500, dir: Math.PI });
   assert.deepEqual(wide(saw).slice(0, 2), ["down", "ok"], "p2 was out of the rewound Dad's reach: he stays up");
+});
+
+// SPEC-098: everything between a human kid and Dad is judged in the kid's own time frame (the Dad he sees), and a bot never moves a human.
+const walked = () => { const g = chasing(); g.rewind = l => (l.kind === "player" ? { x: 420, y: 500, dir: 0 } : null); return g; };   // Dad as the kid saw him: 45 px back, facing him
+
+test("SPEC-098 AC 1: separate() pushes a human kid out of the Dad he sees, not out of the present one", () => {
+  const g = walked();
+  run(g, () => { g.littles[0].x = 440; separate(); });
+  assert.ok(Math.abs(g.littles[0].x - (420 + g.big.r + g.littles[0].r)) < 1e-6, `${g.littles[0].x}: r + R from the rewound Dad`);
+  const local = chasing();
+  run(local, () => { local.littles[0].x = 480; separate(); });
+  assert.ok(Math.abs(local.littles[0].x - (500 - local.big.r - local.littles[0].r)) < 1e-6, "no rewind: out of the present Dad, as before");
+});
+
+test("SPEC-098 AC 1: a kid who stands is pushed by a Dad who walks up to him in the rewound time (the real step), and is not carried", () => {
+  const g = chasing(), x0 = g.littles[0].x;
+  let rx = 400;                                                     // the Dad the kid sees walks up from 65 px; the present one is already on top of him (15 px)
+  g.big.x = 480;
+  g.rewind = l => (l.kind === "player" ? { x: rx, y: 500, dir: 0 } : null);
+  let steps = 0;
+  while (g.littles[0].state === "ok" && steps < 40) { rx += 3; once(g); steps++; }
+  assert.equal(g.littles[0].state, "down", "Dad reached him on the kid's screen: the push");
+  assert.ok(Math.abs(g.littles[0].x - x0) < 5, `moved ${Math.abs(g.littles[0].x - x0)} px before the push`);
+  const never = chasing();
+  never.rewind = l => (l.kind === "player" ? { x: 380, y: 500, dir: Math.PI } : null);
+  for (let i = 0; i < 10; i++) once(never);
+  assert.equal(never.littles[0].state, "ok", "a kid the Dad he saw never reached is not pushed");
+});
+
+test("SPEC-098 AC 1: a hug seen on the kid's screen still wins over the push", () => {
+  const g = chasing();
+  g.rewind = l => (l.kind === "player" ? { x: 500, y: 500, dir: 0 } : null);
+  once(g);
+  assert.equal(g.stats.hugs, 1);
+  assert.equal(g.littles[0].state, "ok");
+});
+
+test("SPEC-098 AC 3: online a bot never moves a human in separate(); a downed bot still gives way; offline both move", () => {
+  const pair = (rewind, botState = "ok") => {
+    const g = game([{ slot: "p1", kind: "player" }]);
+    withGame(g, () => {
+      Object.assign(g.big, { x: 1500, y: 1500 });
+      const bot = g.littles[1];
+      Object.assign(g.littles[0], { x: 300, y: 300 });
+      Object.assign(bot, { x: 310, y: 300, state: botState, hugAnim: 0 });
+      g.littles.forEach((q, i) => { if (i > 1) { q.x = 80 + 40 * i; q.y = 80; q.state = "rest"; } });
+      g.rewind = rewind;
+      separate();
+    });
+    return [g.littles[0].x, g.littles[1].x];
+  };
+  const online = pair(() => null);
+  assert.equal(online[0], 300, "the human keeps his place");
+  assert.ok(online[1] > 310, "the bot gave way");
+  const offline = pair(null);
+  assert.ok(offline[0] < 300 && offline[1] > 310, "offline: both move");
+  const down = pair(() => null, "down");
+  assert.ok(down[0] < 300 && down[1] === 310, "a downed bot does not move: the human gives way");
 });

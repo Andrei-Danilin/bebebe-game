@@ -1,12 +1,11 @@
 // SPEC-062 AC 6 / 8a / 8b (no browser): the hug and the push on a 150 ms connection, on a virtual clock — the Room's game (Dad driven by a script, the kid's input queue, Dad's history and the
-// rewound check of sim.js lagCompensate), a network delay both ways, and the client (the predicted hero, interp.js's drawn Dad with its lead, predicted.js's hug touch).
+// rewound check of sim.js lagCompensate), a network delay both ways, and the client (the predicted hero, interp.js's drawn Dad, predicted.js's hug touch).
 // The kid steers by what he SEES: toward the Dad that is drawn. A try counts as a hug "in time" when the Room hugs no later than a few steps after it could have known of the kid's step that touched
 // Dad's back on his screen (the Room plays his step n at the tick execTick[n]: the network delay plus his input queue); a push "on his screen out of reach" is one that lands while the drawn Dad
 // is nowhere within reach of the kid. The numbers of each setting are printed (the final report of SPEC-062 shows them before and after).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/index.js";
-import { bigLead, interp, pushSnapshot, resetInterp, sample } from "../../src/client/online/interp.js";
 import { run } from "./lab.mjs";
 
 const SPEEDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 0.45, 0.65];
@@ -34,6 +33,19 @@ test("AC 6: a kid who runs into Dad's back on his screen gets the hug in at leas
   tc.diagnostic(`300 ms ping (?lag=150 each way): ${at300.ok}/${at300.valid} with the fix (the rewind is capped at ${CFG.ONLINE.REWIND_CAP_MS} ms)`);
 });
 
+// SPEC-098 AC 5: the bad link of measure-net.mjs (a 340 ms ping ±60 ms, stalls of 220 ms every second) — at most 2 of 10 hugs that were right on the kid's picture are undone (it was 6 with the cap of 450 ms)
+test("SPEC-098 AC 5: on the bad link at most 2 of 10 right hugs are undone", tc => {
+  const sc = { lagMs: 170, jitterMs: 60 }, speeds = [0.3, 0.45, 0.6, 0.8, 1.0];
+  let ok = 0, valid = 0;
+  speeds.forEach((v, i) => [1, 2].forEach(seed => {
+    const r = run({ ...sc, net: { burstEvery: 1, burstMs: 220, seed }, mode: 1, seconds: 3.6, dadSpeed: v, ...(i % 3 === 1 ? { turnAt: 1 + 0.1 * i, bend: 0.9 } : {}) });
+    if (r.touch) { valid++; if (r.inTime) ok++; }
+  }));
+  tc.diagnostic(`bad link: hugs undone ${valid - ok}/${valid}`);
+  assert.ok(valid >= 8, `${valid} tries touched Dad's back on the screen`);
+  assert.ok(valid - ok <= 2, `${valid - ok} of ${valid} hugs undone`);
+});
+
 test("AC 8a: a kid who runs away from the Dad he sees, out of his reach on his screen, is not pushed — and without the fix he was", tc => {
   const rule = (lagMs, mode) => Array.from({ length: 10 }, (_, i) => run({ lagMs, mode, dadSpeed: 1, kidRule: 45 + 2 * i, start: { kid: [400, 320], dad: [180 + 10 * i, 320] }, seconds: 3 }));
   let pushedWithout = 0, pushedWith = 0;
@@ -45,33 +57,6 @@ test("AC 8a: a kid who runs away from the Dad he sees, out of his reach on his s
   }
   assert.equal(pushedWith, 0, "with the fix nobody is pushed out of reach");
   assert.ok(pushedWithout > 0, "(without the fix the lab does produce such pushes: the test can fail)");
-});
-
-test("AC 8b: Dad running straight is drawn about BIG_LEAD_MS ahead of the plain interpolation; a stunned or sliding Dad, a fast turn and a change of speed get no lead", () => {
-  resetInterp();
-  const snap = (tick, x, d = 0, extra = {}) => ({ tick, littles: [], big: { x, y: 100, d, w: 0, stun: 0, slip: 0, ...extra } });
-  const v = 120;                                                          // px/s, a snapshot every 50 ms
-  for (let i = 0; i < 12; i++) pushSnapshot(snap(i * 3, 100 + v * i * 0.05), 1000 + i * 50);
-  const s = sample(1000 + 11 * 50);
-  const L = bigLead(s, { stun: 0, slip: 0 });
-  assert.ok(Math.abs(L.x - v * CFG.ONLINE.BIG_LEAD_MS / 1000) < 1e-6, `${L.x} px ahead: ${v} px/s × ${CFG.ONLINE.BIG_LEAD_MS} ms`);
-  assert.equal(L.y, 0);
-  assert.deepEqual(bigLead(s, { stun: 1, slip: 0 }), { x: 0, y: 0 }, "stunned: none");
-  assert.deepEqual(bigLead(s, { stun: 0, slip: 0.5 }), { x: 0, y: 0 }, "sliding: none");
-  const fresh = (mk) => { resetInterp(); for (let i = 0; i < 12; i++) pushSnapshot(mk(i), 1000 + i * 50); return sample(1000 + 11 * 50); };
-  const turning = fresh(i => snap(i * 3, 100 + v * i * 0.05, i * 0.4));   // 8 rad/s
-  assert.deepEqual(bigLead(turning, { stun: 0, slip: 0 }), { x: 0, y: 0 }, "turning faster than BIG_LEAD_MAX_TURN: none");
-  const calm = fresh(i => snap(i * 3, 100 + v * i * 0.05, i * 0.05));    // 1 rad/s: a lead
-  assert.ok(bigLead(calm, { stun: 0, slip: 0 }).x > 0);
-  const starting = fresh(i => snap(i * 3, i < 10 ? 100 : 100 + v * (i - 10) * 0.05, 0));   // stood, now sets off: the speed of the last two snapshots differs
-  assert.deepEqual(bigLead(starting, { stun: 0, slip: 0 }), { x: 0, y: 0 }, "speed changed by more than half: none");
-  // a jump between two snapshots (Dad sent home, a restart) is no velocity: the lead never passes what Dad can run in BIG_LEAD_MS
-  const J = bigLead(fresh(i => snap(i * 3, 100 + 400 * i * 0.05, 0)), { stun: 0, slip: 0 });
-  assert.ok(J.x > 0 && J.x <= CFG.BIG_CHASE_MAX * CFG.ONLINE.BIG_LEAD_MS / 1000 + 1e-9, `a very fast Dad is led by at most ${(CFG.BIG_CHASE_MAX * CFG.ONLINE.BIG_LEAD_MS / 1000).toFixed(2)} px: ${J.x}`);
-  resetInterp();
-  pushSnapshot(snap(0, 100), 1000);
-  assert.deepEqual(bigLead(sample(1000), { stun: 0, slip: 0 }), { x: 0, y: 0 }, "one snapshot only: none");
-  void interp;
 });
 
 // AC 7 (the bar, deterministic): the adaptive input queue of a kid keeps starved steps at 2 % or less and his queue near its target, in both settings of the lag lab (lag 75 = a 150 ms ping; lag 75 with

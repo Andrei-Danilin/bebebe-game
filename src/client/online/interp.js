@@ -101,28 +101,3 @@ export function lerpList(la, lb, k, fields = ["x", "y"]) {
   if (k >= 0.5) for (const o of lb) if (!aIds.has(o.id)) out.push({ ...o });
   return out;
 }
-// SPEC-062 AC 8b: Dad is drawn a little ahead of the plain interpolation — along his last velocity (the two snapshots around the drawn moment), CFG.ONLINE.BIG_LEAD_MS of it, never more: the kid
-// sees him INTERP_MS + half a round trip late, and a Dad running straight is where the picture says only that long ago. No lead while he is stunned or sliding (his motion is not a walk),
-// while he turns faster than BIG_LEAD_MAX_TURN (rad/s), or when his speed in the last two snapshots differs by more than BIG_LEAD_SPEED_DIFF of the bigger (he is starting or stopping).
-// `big` is the decoded Dad (stun, slip). Only drawing changes. → { x, y }: what to add to the interpolated place
-const speedChanged = (s, speed) => {   // his speed in the snapshots before the two differs by more than BIG_LEAD_SPEED_DIFF of the bigger
-  const dt0 = s.p ? (s.a.tick - s.p.tick) * CFG.STEP : 0;
-  if (!(dt0 > 0)) return false;
-  const before = Math.hypot(s.a.big.x - s.p.big.x, s.a.big.y - s.p.big.y) / dt0, top = Math.max(speed, before);
-  return top > 0 && Math.abs(speed - before) > CFG.ONLINE.BIG_LEAD_SPEED_DIFF * top;
-};
-export function bigLead(s, big) {
-  const none = { x: 0, y: 0 };
-  if (!s || big.stun > 0 || big.slip > 0) return none;
-  const held = s.a === s.b, from = held ? s.p : s.a;      // past the newest snapshot (SPEC-096) he goes on with the lead of the last two: he never steps back as the buffer runs dry
-  if (!from) return none;
-  const dt = (s.b.tick - from.tick) * CFG.STEP;
-  if (!(dt > 0)) return none;
-  const A = from.big, B = s.b.big, vx = (B.x - A.x) / dt, vy = (B.y - A.y) / dt, speed = Math.hypot(vx, vy);
-  const turn = Math.abs(((B.d - A.d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) / dt;
-  if (turn > CFG.ONLINE.BIG_LEAD_MAX_TURN) return none;
-  if (!held && speedChanged(s, speed)) return none;
-  const cap = speed > CFG.BIG_CHASE_MAX ? CFG.BIG_CHASE_MAX / speed : 1;   // never faster than Dad can run (a teleport between two snapshots is no velocity)
-  const lead = CFG.ONLINE.BIG_LEAD_MS / 1000 * cap;
-  return { x: vx * lead, y: vy * lead };
-}

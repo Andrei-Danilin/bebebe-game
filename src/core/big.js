@@ -5,7 +5,7 @@ import { bigSpeeds } from "./difficulty.js";
 import { bigDeaf, hearNoise, stopHearing } from "./hearing.js";
 import { bigReach, cellIdx, randomFreePoint, reachableGoal } from "./grid.js";
 import { moveEntity, steerTo } from "./path.js";
-import { pushHit, seenInReach } from "./rules.js";
+import { inReach, pushHit } from "./rules.js";
 import { bigStepTrick } from "./tricks/index.js";
 import { bigStepItem, slideStep } from "./worlditems.js";
 import { canSee, isPrey } from "./vision.js";
@@ -115,7 +115,7 @@ export function updateBig(dt) {
     G.big.moving = steerTo(G.big, target.x, target.y, speed.chase, dt, false);
     G.big.dir = turnToward(G.big.dir, Math.atan2(target.y - G.big.y, target.x - G.big.x), 7 * dt);
     const reach = G.big.r + target.r + 8;
-    if (td < reach && seenInReach(target, reach)) pushHit(target);   // SPEC-067: the same reach also at the Dad the kid saw (online)
+    if (inReach(target, reach, td)) pushHit(target);   // SPEC-067 / SPEC-098: online the reach is the Dad the kid saw's (td is the present one)
     return;
   }
   hearNoise(dt);
