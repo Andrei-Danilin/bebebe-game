@@ -1,6 +1,6 @@
 # SPEC-092 — Sharp picture on phones
 
-Status: ready
+Status: done (merged by "Merge SPEC-092", see git log)
 Complexity: M
 Branch: SPEC-092-sharp-phone-picture
 Decided by: Andrei (2026-12-18, the first install on a Samsung S20: "the installed app still loads low-quality images"); the approach and numbers are Claude's (check on the S20)
