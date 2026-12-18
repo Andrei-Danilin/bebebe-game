@@ -98,6 +98,13 @@ test("the test-only settings: cleartext to localhost, mixed content, the updater
   assert.ok(!read("android/app/src/main/AndroidManifest.xml").includes("usesCleartextTraffic"));
 });
 
+test("SPEC-094: the splash patch of the test build writes the stamp of the page that hides the splash, and refuses a native.js it does not recognise", () => {
+  const patched = smoke.patchSplash(read("src/client/native.js"));
+  assert.match(patched, /splashDone = true;\n {2}try \{ sessionStorage\.setItem\("smoke-splash"/);
+  assert.equal(patched.split("splashDone = true;").length, read("src/client/native.js").split("splashDone = true;").length, "one line added, nothing replaced");
+  assert.throws(() => smoke.patchSplash("nothing"), /not found/);
+});
+
 test("the network-type check fails when the Network Information API is broken (missing, unknown, none) and passes for wifi, ethernet, cellular", () => {
   for (const type of [undefined, "", "unknown", "none"]) assert.equal(smoke.networkBroken(type), true, String(type));
   for (const type of ["wifi", "ethernet", "cellular"]) assert.equal(smoke.networkBroken(type), false, type);
@@ -115,7 +122,8 @@ test("the switch is done only on the page of bundle B itself: the old page A, wh
   for (const [what, change] of [["not ready", { ready: false }], ["not at home", { home: false }], ["the plugin still says built-in", { version: "1.0.1-dev" }], ["the page of D", { stamp: stamp("D"), version: stamp("D") }], ["no stamp", { stamp: "" }], ["no version", { version: undefined }]]) assert.equal(smoke.switchedTo({ ...page, ...change }, "B"), false, what);
   // the check waits on the state of a page in one `until`, never on current() alone and never on a mark put on a page
   const code = fs.readFileSync(new URL("../../scripts/app-update-smoke.js", import.meta.url), "utf8"), sw = code.slice(code.indexOf('{ id: "switch"'), code.indexOf('{ id: "rollback"'));
-  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/);
+  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await downloadedThenRestarted\(ctx, "B", "builtin"\);\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/, "SPEC-094 AC 4: B is downloaded, nothing reloads, the app is killed and started, and only then B\x27s page is waited for");
+  assert.match(sw, /splashHiders\(ctx\.page\)/, "and the splash was hidden by B\x27s page only");
   assert.ok(!/markPage|__smokeOld/.test(code), "no mark on a page");
   const stampOf = html => /<meta name="app-build" content="([^"]*)">/.exec(html)?.[1];
   const zipB = readZip(fs.readFileSync(path.join(made.serve, "B", `app-bundle-${smoke.VERSIONS.B}.zip`)));

@@ -5,8 +5,9 @@
 //   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
 //                                                    mixed content allowed, the updater's httpsOnly off and its logging on — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
-// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
-// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
+// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and the page does not reload at the home screen (SPEC-094); the app is killed and started again and B runs, switched to at the
+// start behind the native splash (the old page never hid the splash: every page that does writes its stamp into sessionStorage, test build only), the save is kept and it stays (notifyAppReady reached the plugin);
+// D is downloaded and started the same way, boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
 // The run keeps smoke-out/app-update-evidence.txt: the manifest server's requests and the updater's logcat lines. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
 /* global window, document, location */   // the checks run in the page (page.evaluate)
 const fs = require("fs");
@@ -49,6 +50,8 @@ const patchAssetsConfig = text => {
   c.plugins.CapacitorUpdater = { ...c.plugins.CapacitorUpdater, httpsOnly: false, osLogging: true };   // osLogging: the plugin's own lines reach logcat, so the no-cloud check and the evidence file mean something (the shipped config is silent)
   return JSON.stringify(c, null, 2) + "\n";
 };
+/** SPEC-094: the test build's splash hider also writes the stamp of its own page into sessionStorage (it survives the reload into a bundle), so the check can tell that the page of the old bundle never hid the splash — never a home frame of it */
+const patchSplash = text => replaceOnce(text, "  splashDone = true;\n", "  splashDone = true;\n  try { sessionStorage.setItem(\"smoke-splash\", [sessionStorage.getItem(\"smoke-splash\"), document.querySelector(\x27meta[name=\"app-build\"]\x27)?.content].filter(Boolean).join(\",\")); } catch { /* the test build only */ }\n", "splashDone");
 /** the app's AndroidManifest.xml with cleartext allowed (Android blocks http from a targetSdk 28+ app) */
 const patchManifestXml = xml => replaceOnce(xml, "<application", `<application android:usesCleartextTraffic="true"`, "<application");
 
@@ -61,6 +64,8 @@ async function prepare(out, { webDir, port = PORT } = {}) {
   buildSite({ out: site, stamp: "update-smoke" });
   const good = newKeyPair(), other = newKeyPair();
   const deploy = path.join(site, "src", "core", "deploy.js");
+  const native = path.join(site, "src", "client", "native.js");
+  fs.writeFileSync(native, patchSplash(fs.readFileSync(native, "utf8")));
   fs.writeFileSync(deploy, patchDeploy(fs.readFileSync(deploy, "utf8"), { publicKey: good.publicKey, bundleBase: `${origin}/app/` }));
   const shell = path.join(site, "index.html");   // the page's policy lets it ask the server: A and every bundle (made from this site) carry it
   fs.writeFileSync(shell, patchCsp(fs.readFileSync(shell, "utf8"), origin));
@@ -110,6 +115,22 @@ const current = page => page.evaluate(async () => (await window.Capacitor.Plugin
 const pageState = page => page.evaluate(async () => ({ stamp: document.querySelector('meta[name="app-build"]')?.content ?? "", ready: window.__bbReady === true, home: window.__bb?.mode === "home", version: (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle.version }));
 /** a page state (pageState) is the page of bundle `id`: its own stamp and the plugin's current bundle both name it, and it is ready at home */
 const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.endsWith(`-${VERSIONS[id]}`)) && state.ready && state.home;
+// SPEC-094: a bundle of version `id` that the plugin finished downloading and does not run
+const downloaded = (page, id) => page.evaluate(async v => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.some(b => b.version?.endsWith(`-${v}`) && ["pending", "success"].includes(b.status)), VERSIONS[id]);
+/** the stamps of the pages that hid the native splash since the app started, in order (the test build's patchSplash) */
+const splashHiders = page => page.evaluate(() => (sessionStorage.getItem("smoke-splash") ?? "").split(",").filter(Boolean));
+/** the app is killed and started again, and not waited for (the start may be a reload into a bundle behind the splash: `until` attaches whatever page comes) */
+async function restart(ctx) {
+  await smoke.stopApp(ctx.device);
+  await smoke.startApp(ctx.device);
+}
+/** bundle `id` is downloaded and, over the home screen's safe moments, nothing switches to it (SPEC-094): the same bundle still runs; then the app is killed and started again */
+async function downloadedThenRestarted(ctx, id, was) {
+  await until(ctx, FAIL_MS, page => downloaded(page, id));
+  await pause(10_000);   // the home screen has had its safe moments: the old way would have reloaded by now
+  smoke.must((await current(ctx.page)).id === was && !(await pageState(ctx.page)).stamp.endsWith(`-${VERSIONS[id]}`), `the page changed to ${id} in the session that downloaded it: the update reloaded under the kid`);
+  await restart(ctx);
+}
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
@@ -140,11 +161,15 @@ const checksOf = server => [
       smoke.must((await current(ctx.page)).id === "builtin", "the app left its built-in files");
       await until(ctx, 30_000, async page => /signature was refused/.test(await errorLog(page)));
     } },
-  { id: "switch", what: "a signed bundle B is downloaded in the background and switched to at the home screen; the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
+  { id: "switch", what: "a signed bundle B is downloaded in the background and the page does not reload at the home screen; after the app is killed and started again B runs, switched to at the start behind the splash (the old page never hid it); the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
     run: async ctx => {
       server.setPhase("B");
-      await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B, downloads it and reloads into it at the home screen
+      await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B and downloads it
+      await downloadedThenRestarted(ctx, "B", "builtin");
       await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), "B"));
+      const hid = await splashHiders(ctx.page);
+      smoke.must(hid.length > 0 && hid.every(s => s.endsWith(`-${VERSIONS.B}`)), `the splash was hidden by a page other than B's (${hid.join(" then ")}): a frame of the old bundle may have shown`);
+      console.log(`app-update-smoke: the splash was hidden by ${hid.join(" then ")} only`);
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
       await pause(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
@@ -153,7 +178,8 @@ const checksOf = server => [
   { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
     run: async ctx => {
       server.setPhase("D");
-      await smoke.relaunch(ctx);   // starts bundle B; its check finds D, downloads it and switches at the home screen
+      await smoke.relaunch(ctx);   // starts bundle B; its check finds D and downloads it
+      await downloadedThenRestarted(ctx, "D", (await current(ctx.page)).id);
       await until(ctx, FAIL_MS, async page => (await failedBundles(page)).some(v => v.endsWith(`-${VERSIONS.D}`)));
       await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true));
       smoke.must(!(await current(ctx.page)).version?.endsWith(`-${VERSIONS.D}`), "the broken bundle is still the running one");
@@ -208,4 +234,4 @@ if (require.main === module) {
   run().catch(e => { console.error(e.message); process.exit(1); });
 }
 
-module.exports = { switchedTo, PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };
+module.exports = { patchSplash, switchedTo, PORT, VERSIONS, STAYS_MS, updaterLines, until, patchDeploy, patchCsp, patchAssetsConfig, patchManifestXml, prepare, startServer, checksOf, networkBroken };
