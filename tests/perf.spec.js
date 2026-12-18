@@ -1,6 +1,6 @@
 // SPEC-025 phase 3: memory and the perf hook.
 // - AC 15b: __bb.perf() — fps and frame time p50/p95/max over the last LOOK.PERF_LOOK.frames frames, draw calls and triangles,
-//   renderer.info.memory and programs, cache sizes, the JS heap, DPR, canvas sizes, the level, the game/real time ratio.
+//   renderer.info.memory and programs, cache sizes, the JS heap, the 2D pixel ratio, canvas sizes, the level, the game/real time ratio.
 // - AC 15: 30 levels across all six worlds plus 10 wardrobe opens on a rendered page: the three.js geometries, textures and
 //   programs, the preview cache, the art table and the 2D caches come back to their level-5 values ±2 when the game returns to
 //   that level after other levels,
