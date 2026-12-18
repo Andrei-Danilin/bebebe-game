@@ -10,6 +10,7 @@
 //   covered — a full-screen page (story, the comic scenes, Character, the language page, the grown-ups page, the rotate overlay): nothing
 //             (the Character's wardrobe / progress previews keep drawing, on the saved picture);
 //   menu    — home, map, level card, win, lose: at most LOOK.MENU_FPS frames per second.
+// SPEC-099: on a touch device the menus run at LOOK.MENU_FPS_TOUCH (main.js passes the number): the same function, a lower cap.
 // A resized canvas (fit) or a rebuilt scene (a new look, a restored context) is empty or stale: it gets one world frame whatever the screen.
 // Client module (a leaf: imports nothing).
 
@@ -40,3 +41,23 @@ export function cadence(st, s, now) {
   if (answer) st.last = now;
   return answer;
 }
+
+// SPEC-099: when a frame draws the 2D layer (drawUI) — a second pure rule, the same kind of state. The computer, and a level in play on any device, draw it on
+// every frame. A touch device draws every other screen (menus, pages, pause, win) when something changed — another screen (seq), a resized canvas (fit), a
+// tap, a key or a pad press since the last draw (dirty: input.js) — and otherwise at most `fps` times a second, so animations (the map's bouncing stop,
+// sparks, toasts, a picture fading in) go on and a change nobody flagged shows within one period. A frame that is due but could not draw (the screen waits
+// for its pictures) stays due: uiDrew(st, now) says it was drawn.
+export const newUiCadence = () => ({ last: -Infinity, seq: -1, fit: -1, due: true });
+
+/** @param {ReturnType<typeof newUiCadence>} st
+ *  @param {{ touch: boolean, mode: string, rotated: boolean, dirty: boolean, fps: number, seq: number, fit: number }} s
+ *  @param {number} now ms
+ *  @returns {boolean} draw the 2D layer in this frame */
+export function uiCadence(st, s, now) {
+  const live = s.mode === "play" && !s.rotated;
+  if (!s.touch || live || s.seq !== st.seq || s.fit !== st.fit || s.dirty || now - st.last >= 900 / s.fps) st.due = true;
+  st.seq = s.seq; st.fit = s.fit;
+  return st.due;
+}
+/** the frame drew the 2D layer */
+export function uiDrew(st, now) { st.due = false; st.last = now; }

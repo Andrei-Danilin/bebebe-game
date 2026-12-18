@@ -148,7 +148,7 @@ export function pollPads() {
       Object.assign(s, { index, id: p.id, connected: true, prev: btn });   // (re)connected: no edges on this poll
     }
     const pi = padSlots.indexOf(s);
-    for (const b of edge) if (btn[b] && !s.prev[b]) onPadButton(b, pi);
+    for (const b of edge) if (btn[b] && !s.prev[b]) { ui.redraw = true; onPadButton(b, pi); }   // (SPEC-099)
     s.prev = btn;
     let x = p.axes[0] || 0, y = p.axes[1] || 0;
     if (Math.hypot(x, y) < 0.25) { x = 0; y = 0; }
@@ -285,9 +285,11 @@ function pressOnRelease(e, stale) {
   const hit = hitButton(toGame(e));
   if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
 }
+// SPEC-099: the 2D layer shows what an input changed in its next frame (a touch device draws a menu screen only when something changed: cadence.js uiCadence)
+const markRedraws = () => { for (const type of ["pointerdown", "pointermove", "pointerup", "keydown"]) window.addEventListener(type, () => { ui.redraw = true; }, true); };
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
-  setAfterFit(afterFit);                       // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
+  setAfterFit(afterFit); markRedraws();                       // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
   window.addEventListener("keydown", e => {
     if (nameInput) return;                     // печатают имя: игровые клавиши (WASD, M, L, Esc…) не трогаем
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card
