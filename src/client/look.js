@@ -200,6 +200,8 @@ export const LOOK = {
   // p95 ≤ 25 ms). stepDown: in auto mode,
   // in play, the p95 frame time of the last windowS seconds (≥ minFrames frames; a frame over ignoreMs is a hitch, not counted) over p95Ms
   // (D-17: the loosest row, the low-end Android's p95 ≤ 45 ms) for afterS seconds drops one tier; never up during a run.
+  // SPEC-092: UI_DPR_CAP — the 2D layer (menus, texts, pictures, HUD) is drawn at min(devicePixelRatio, this) at every tier; only the 3D renderer takes dprCap from the tier
+  UI_DPR_CAP: 3,
   QUALITY: {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: 2048, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: 1024, grain: true,  decor: 0.75 },
