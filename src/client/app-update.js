@@ -1,11 +1,13 @@
 // SPEC-061 AC 4 / 6 / 7 / 8 / 9 / 10: the Android app gets the game's files by itself, like the site, and Google Play's in-app updates. Native only (isNative(): the web does nothing here).
 // On start and on resume — at most once per CFG.APP_UPDATE.CHECK_EVERY — the app GETs the manifest (app-manifest.js: parsed, its url under CFG.APP_UPDATE.BUNDLE_BASE, the ECDSA P-256 signature verified against
 // CFG.APP_UPDATE.PUBLIC_KEY BEFORE anything is downloaded, then the rules: a replay of an older `issued`, hold, minNative, the running version (the plugin's bundle, or the stamp of the built-in files), a version that was
-// rolled back, an older build only as a signed rollback), downloads a newer bundle in the background (the plugin checks the zip's SHA-256, which the signed manifest names, natively) and switches to it at the next
-// safe moment: the home screen or the map, never a level, the story, a purchase or an online room, once the game said it is ready, the saves written first. The built-in files stay the last fallback and the plugin
+// rolled back, an older build only as a signed rollback) and downloads a newer bundle in the background (the plugin checks the zip's SHA-256, which the signed manifest names, natively). SPEC-094: a downloaded bundle is
+// not switched to under the kid (that reload was a second loading screen on the home screen): at the next safe moment — the home screen or the map, never a level, the story, a purchase or an online room, once the game said
+// it is ready, the saves written first — it is MARKED: the plugin's next bundle with the kill-only delay. The plugin installs it at the first move to the background after the app was started again (a hidden reload), so a
+// child never sees the page reload. A hold or a rollback seen later parks the mark (the plugin cannot clear it). Update now still switches at once. The built-in files stay the last fallback and the plugin
 // rolls a bundle back when the game does not call notifyAppReady() within CFG.APP_UPDATE.READY_WAIT (capacitor.config.json appReadyTimeout, a test pins the two together).
 // Play in-app updates ride on the same plugin: flexible when Play has a newer app and the bundle is fine, immediate when Play marks it high priority or the online game needs a bundle this app cannot run (Update now).
-// The plugin is reached through one adapter ({ current, bundles, download, set, drop, ready, rolledBack, store }): `capgoAdapter` maps @capgo/capacitor-updater (manual mode, our own server, no cloud: capacitor.config.json)
+// The plugin is reached through one adapter ({ current, bundles, download, set, nextId, next, park, drop, ready, rolledBack, store }): `capgoAdapter` maps @capgo/capacitor-updater (manual mode, our own server, no cloud: capacitor.config.json)
 // onto it, the tests give a fake. Nothing here sends an identifier: the check is a plain GET. Client module (main.js calls initAppUpdate once and appUpdateTick every frame).
 
 import { CFG } from "../core/config.js";
@@ -27,6 +29,7 @@ export function setAppUpdateNow(phase, percent = 0, why = "") { Object.assign(vi
 /** SPEC-082: this network may carry a background download — Wi-Fi or a wired network; cellular, unknown, none or no Network Information API means no (CFG.APP_UPDATE.WIFI_ONLY off: any network) */
 export const backgroundNetworkOk = (cfg = CFG.APP_UPDATE, connection = globalThis.navigator?.connection) => !cfg.WIFI_ONLY || BACKGROUND_NETWORKS.includes(connection?.type);
 
+const NEVER = "2999-01-01T00:00:00Z";   // a date that does not come: the delay of a queued bundle that must not start (park)
 const PLAY_UPDATE_AVAILABLE = 2, PLAY_DOWNLOADED = 11;   // the numbers of Play Core's UpdateAvailability.UPDATE_AVAILABLE and InstallStatus.DOWNLOADED, as the plugin returns them
 
 /**
@@ -48,6 +51,12 @@ export const capgoAdapter = (raw, builtin = null) => ({
   },
   /** switches to the bundle and reloads the page */
   set: id => raw.set({ id }),
+  /** the bundle the plugin starts later (null: none); a queued bundle that is already the running one is not reported */
+  nextId: async () => (await raw.getNextBundle())?.id ?? null,
+  /** SPEC-094: queues the bundle to start at a later launch, never at the next move to the background (the kill delay first: a queued bundle is never without it) */
+  next: async id => { await raw.setMultiDelay({ delayConditions: [{ kind: "kill" }] }); await raw.next({ id }); },
+  /** the plugin has no "clear next": the queued bundle waits behind a date that never comes (the next `next` replaces the condition) */
+  park: () => raw.setMultiDelay({ delayConditions: [{ kind: "date", value: NEVER }] }),
   drop: id => raw.delete({ id }),
   /** notifyAppReady: this bundle started */
   ready: () => raw.notifyAppReady(),
@@ -130,18 +139,51 @@ function createManifestReader({ adapter, versionCode, get, issued, now, cfg }) {
   };
 }
 
+/** the bundles of earlier runs that no one uses go (not running, not rolled back, not a finished one of the version the manifest names — a half-downloaded one of that version goes too); once a run, awaited */
+function createTidy({ adapter, cfg }) {
+  let tidied = false;
+  return async (listed, keep) => {   // (bounded: a plugin that never answers a delete must not hold a check, and its busy flag, for ever)
+    if (tidied) return;
+    tidied = true;
+    const useless = listed.filter(x => !x.current && x.status !== "error" && !(x.version === keep && usable(x)));
+    await within(Promise.all(useless.map(b => quietly(adapter.drop(b.id)))), cfg.FLUSH_WAIT);
+  };
+}
+
+/**
+ * SPEC-094: the plugin's queue of the one bundle it starts at a later launch (`next` + the kill-only delay). `marked` = the id this run queued; `parked` = this run parked what the plugin holds.
+ * A bundle the plugin already queues is left alone: queued again at every launch, it would re-arm the kill delay that launch cleared and never start.
+ */
+function createQueue(adapter) {
+  let marked = null, parked = false;
+  return {
+    has: id => marked === id,
+    forget: () => { marked = null; },
+    async mark(id) {
+      if (parked || (await adapter.nextId()) !== id) await adapter.next(id);
+      marked = id; parked = false;
+    },
+    /** the manifest says no to the queued bundle (a hold, a rollback, ...): the plugin would start it at a later launch, so it is parked — once a run, and only when the plugin holds one */
+    async park() {
+      if (parked || !(await quietly(adapter.nextId()))) return;
+      parked = true;
+      await quietly(adapter.park());
+    }
+  };
+}
+
 /**
  * The bundles on the device: the one that is downloaded and waits for a safe moment (`pending`), the downloads in flight (one per version: a second caller joins it and also gets the percent), the leftovers of earlier
  * runs, and the switch itself. `settle()` = the saves are written; `reader` = createManifestReader.
  */
 const usable = b => b.status === "pending" || b.status === "success";   // a bundle the plugin finished: not one still downloading or unpacking, not one deleted halfway
 function createBundles({ adapter, reader, cfg, settle, now }) {
-  let pending = null, tidied = false, retryAt = 0;   // pending: { version, id }
+  let pending = null, retryAt = 0;   // pending: { version, id }
   const downloads = new Map();   // version → { promise, listeners }
-  const drop = () => {
-    if (pending) quietly(adapter.drop(pending.id));
-    pending = null;
-  };
+  const queue = createQueue(adapter);
+  const drop = () => { if (pending) quietly(adapter.drop(pending.id)); pending = null; queue.forget(); };
+  /** a bundle the manifest no longer wants: dropped, and not started at a later launch either */
+  const release = async () => { drop(); await queue.park(); };
   const download = (m, onPercent) => {
     let job = downloads.get(m.version);
     if (!job) {
@@ -153,30 +195,24 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
     job.listeners.add(onPercent);
     return job.promise;
   };
-  /** switches when the check says so again (a bundle that waited long: a hold or a rollback may have been published meanwhile), after the saves are written; a failure drops the bundle and throws */
-  async function recheckedSwitch(version, id, recheck) {
+  /** may the bundle go on? the last check says switch a moment ago, or this one does; false = no answer now (offline: the bundle waits, the next try is later) or given up (a hold or a rollback published meanwhile: released) */
+  async function confirmed(version, recheck) {
     const verified = reader.verified();
     const fresh = verified.verdict === "switch" && verified.version === version && now() - verified.at <= cfg.SWITCH_RECHECK * 1000;   // a recent "no" (a hold) is no reason to skip the check
     if (recheck && !fresh) {
       const again = await reader.latest().catch(() => null);
-      if (!again) { retryAt = now() + cfg.SWITCH_RECHECK * 1000; return false; }   // no answer now (offline): the bundle waits, the next try is later
-      if (again.verdict !== "switch" || again.m.version !== version) { drop(); return false; }
+      if (!again) { retryAt = now() + cfg.SWITCH_RECHECK * 1000; return false; }
+      if (again.verdict !== "switch" || again.m.version !== version) { await release(); return false; }
     }
-    await settle();
-    await adapter.set(id);
     return true;
   }
   return {
     pending: () => pending,
+    marked: bundle => queue.has(bundle.id),
     waiting: () => now() < retryAt,
     drop,
-    /** the bundles of earlier runs that no one uses go (not running, not rolled back, not a finished one of the version the manifest names — a half-downloaded one of that version goes too); once a run, awaited */
-    async tidy(listed, keep) {   // (bounded: a plugin that never answers a delete must not hold a check, and its busy flag, for ever)
-      if (tidied) return;
-      tidied = true;
-      const useless = listed.filter(x => !x.current && x.status !== "error" && !(x.version === keep && usable(x)));
-      await within(Promise.all(useless.map(b => quietly(adapter.drop(b.id)))), cfg.FLUSH_WAIT);
-    },
+    release,
+    tidy: createTidy({ adapter, cfg }),
     /** the bundle of manifest `m` as { version, id }: the one that waits, a listed one that was downloaded earlier, or ONE download (null instead of a download when `mayDownload` is false: not on this network, SPEC-082) */
     ensureDownloaded(m, onPercent, listed = [], mayDownload = true) {
       if (pending?.version === m.version) return Promise.resolve(pending);
@@ -186,9 +222,22 @@ function createBundles({ adapter, reader, cfg, settle, now }) {
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
     },
-    /** → true when the plugin was asked to switch (the page reloads); false when the switch was given up. A failure drops the bundle and throws */
+    /** SPEC-094: queues the bundle to start at a later launch (after the check above and the saves written). A failure drops the bundle and throws */
+    async markNext({ version, id }) {
+      try {
+        if (!(await confirmed(version, true))) return;
+        await settle();
+        await queue.mark(id);
+      } catch (e) { drop(); throw e; }
+    },
+    /** Update now: → true when the plugin was asked to switch (the page reloads); false when the switch was given up. A failure drops the bundle and throws */
     async switchTo({ version, id }, { recheck }) {
-      try { return await recheckedSwitch(version, id, recheck); } catch (e) { drop(); throw e; }
+      try {
+        if (!(await confirmed(version, recheck))) return false;
+        await settle();
+        await adapter.set(id);
+        return true;
+      } catch (e) { drop(); throw e; }
     }
   };
 }
@@ -211,7 +260,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
     const { m, verdict, listed } = await reader.latest();
     if (verdict === "badSignature") logOnce("app update: a manifest signature was refused (or this page has no WebCrypto)");
     if (listed) await bundles.tidy(listed, verdict === "switch" ? m.version : null);
-    if (verdict !== "switch") { bundles.drop(); return false; }
+    if (verdict !== "switch") { await (listed ? bundles.release() : bundles.drop()); return false; }   // a manifest that was refused says nothing about the queued bundle
     return !(await bundles.ensureDownloaded(m, () => {}, listed, network()));
   }
   /** runs `job` as the one thing the updater does now; `applying` stays set when the app is going away (job → true) */
@@ -240,13 +289,13 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       if (!ready && booted()) { ready = true; quietly(adapter.ready()); }
       if (applying || !ready || !safeMoment() || bundles.waiting()) return;
       const bundle = bundles.pending();
-      if (bundle) { exclusive(() => bundles.switchTo(bundle, { recheck: true })); return; }
+      if (bundle && !bundles.marked(bundle)) { exclusive(async () => { await bundles.markNext(bundle); return false; }); return; }
       const job = play.next(ready);
       if (job) exclusive(job);
     },
     /**
      * AC 7: the online game needs a bundle now. `out` = the screen's state ({ phase, percent, why }), `still()` = the kid is still on the screen that asked. Downloads with progress and reloads into the bundle — unless
-     * the kid has gone somewhere else meanwhile (a level): then the bundle waits for tick(), which switches at a safe moment. A bundle this app cannot run → Google Play's immediate update; anything else → failed.
+     * the kid has gone somewhere else meanwhile (a level): then the bundle waits for tick(), which marks it at a safe moment (SPEC-094: it starts at a later launch). A bundle this app cannot run → Google Play's immediate update; anything else → failed.
      */
     async updateNow(out, still = () => false) {
       if (out.phase === "working") return;
@@ -254,7 +303,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       try {
         const { m, verdict, listed } = await reader.latest();
         if (verdict === "needsNative") { await quietly(adapter.store.immediate()); out.phase = "store"; return; }
-        if (verdict !== "switch") { bundles.drop(); throw new Error(verdict); }   // a hold (or any "no") stops the bundle that waits, as a check does
+        if (verdict !== "switch") { await bundles.release(); throw new Error(verdict); }   // a hold (or any "no") stops the bundle that waits, as a check does
         const bundle = await bundles.ensureDownloaded(m, p => { out.percent = p; }, listed);
         if (!still() && !safeMoment()) { out.phase = "idle"; return; }
         applying = true;
@@ -290,7 +339,7 @@ export function initAppUpdate({ settled, issued }) {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") active.check(); });
   onNetworkChange(active, globalThis.navigator?.connection);
 }
-// called every frame by main.js: notifyAppReady once the game is ready, a downloaded bundle switched to at the first safe moment, Play's update at the first safe moment
+// called every frame by main.js: notifyAppReady once the game is ready, a downloaded bundle marked for the next launch at the first safe moment, Play's update at the first safe moment
 export const appUpdateTick = () => active?.tick();
 // the Update now button of the app (ui/online.js; `still` = the kid is still on the screen that asked): without the updater (a test door, a plugin that did not load) it is a plain failure the screen says
 export function startAppUpdate(still) {
