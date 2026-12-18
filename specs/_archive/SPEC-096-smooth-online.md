@@ -1,6 +1,6 @@
 # SPEC-096 — Smooth online at long ping
 
-Status: ready
+Status: done (merged by "Merge SPEC-096", see git log)
 Complexity: L
 Branch: SPEC-096-smooth-online
 Decided by: Andrei (2026-12-18, playing online on a Samsung S20 from Argentina: "лаги серьёзные, играть почти невозможно"; agreed to the plan: adaptive buffer, softer corrections, hugs at long ping, a server-side input reserve); the numbers are Claude's.
