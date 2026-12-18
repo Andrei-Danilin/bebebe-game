@@ -13,9 +13,9 @@ Over several levels and seeds, a game with one player and four bots has a heap (
 
 ## Context
 - Cause (src/core/bots.js `lurk`): every waiting bot's goal was `lurkPoint(back + b.offset * 2.2)`, `offset` a random ±0.5 given at the start (`makeLittle`, src/core/game.js), so two bots often chose angles a few degrees apart; a goal in a wall or on water snapped to the nearest free cell, so several bots' goals became the same cell. Waiting bots also walk to their goals in a row from the same place (the house, a fallen friend) and arrive as a heap.
-- Not harder, not easier: the first try (arc 2.2 rad, step-away 60 px/s) made 12–22 % more falls and fewer won games in 96 autopilot games (Dad sees more of the bots standing at the sides, and a bot pushed sideways walks into his view), so the arc is 1.6 rad and the step-away 20 px/s: falls 813 → 820, won 89 → 87 of 96, heap 5 % (the same 96 games, 12 seeds).
+- Not harder, not easier, measured on all 120 levels × 3 seeds, the careful autopilot, 480 s (360 games): the old game had 3493 falls (810 of the player), 81 s mean time, heap 17 %; the first try (arc 1.6 rad, step-away 20 px/s) 3899 falls (+12 %); a tighter arc is worse, the step-away of 60 px/s too; arc 2.2 rad (the width the random offsets covered) with the step-away 20 px/s: 3703 falls (+6 %), 855 of the player (+5 %), 85 s (+5 %), heap 4.4 %. The small rest is left (waiting bots no longer hide behind each other), and the balance report of the branch lists it.
 - `separate()` (rules.js) only keeps two kids from overlapping (22 px); it does not stop a tight group.
-- **A heap** (definition for the test and the report): at a sample taken every 0.5 s of game time, three or more bots on their feet (`state "ok"`) are within `HEAP_R` = 48 px (1.5 cells) of one of them. Measured on Park 3, Field 4, City 5, School 6, Beach 4, Winter 3 × seeds 11, 22, 33, 150 s each, one autopilot player (careful) and four bots: 23.4 % of the samples before, 3.8 % after.
+- **A heap** (definition for the test and the report): at a sample taken every 0.5 s of game time, three or more bots on their feet (`state "ok"`) are within `HEAP_R` = 48 px (1.5 cells) of one of them. Measured on Park 3, Field 4, City 5, School 6, Beach 4, Winter 3 × seeds 11, 22, 33, 150 s each, one autopilot player (careful) and four bots: 23.4 % of the samples before, 3.3 % after.
 - `CFG.BOT_SPREAD_ON` 0 is the game before (as `TRICKS_ON`, `FINDS_ON`): the recorded-game tests pin it so they keep checking what they were written for; the random `offset` is still drawn (the rng stream is the same) and still used by the hugging bot.
 - Online compatibility (SPEC-060): the probe says "NOT in it: the bots' decisions"; the bots run in the Room only, so an older client with this Room (or the reverse) reads every message as before: no `COMPAT.version` bump.
 
@@ -25,7 +25,7 @@ Over several levels and seeds, a game with one player and four bots has a heap (
 - A heap of Dad and kids, or of kids in the house at the start (spawn spots are the generator's).
 
 ## Acceptance criteria
-1. **Even places.** Waiting bots take places on one arc behind Dad, `BOT_SPREAD_ARC` (1.6 rad), one place per bot of the team by its number (`rank`), not a random angle. → test: `tests/core/bot-spread.test.mjs` (the heap share).
+1. **Even places.** Waiting bots take places on one arc behind Dad, `BOT_SPREAD_ARC` (2.2 rad), one place per bot of the team by its number (`rank`), not a random angle. → test: `tests/core/bot-spread.test.mjs` (the heap share).
 2. **No shared place.** A waiting bot whose place is nearer than `BOT_SPREAD_GAP` (56 px) to the place of a bot before him this step takes the next angle that is free; none free: the first. Deterministic, no rng. → test: the same.
 3. **Giving way.** A waiting bot nearer than `BOT_SPREAD_GAP` to another bot on his feet steps away from him at `BOT_SPREAD_PUSH` (20 px/s), never into a wall. → test: the same.
 4. **Fewer heaps.** The heap share (definition above) after is at most 10 %, and the old game (`BOT_SPREAD_ON` 0) at least 15 % (the measure sees the problem). → test: `tests/core/bot-spread.test.mjs` "AC 1-3".
@@ -42,7 +42,7 @@ Over several levels and seeds, a game with one player and four bots has a heap (
 | CFG key | value |
 |---|---|
 | `BOT_SPREAD_ON` | 1 |
-| `BOT_SPREAD_ARC` | 1.6 rad |
+| `BOT_SPREAD_ARC` | 2.2 rad |
 | `BOT_SPREAD_GAP` | 56 px |
 | `BOT_SPREAD_PUSH` | 20 px/s |
 
