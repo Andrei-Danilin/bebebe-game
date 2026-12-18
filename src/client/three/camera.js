@@ -124,7 +124,7 @@ function applyCamera() {
 export function camSnap() {
   if (!PHONE) return;
   const l = camHero();
-  const g = l ? followGoal(l, focusOf(l).x, focusOf(l).y) : { x: W / 2, y: H / 2 };
+  const f = l && focusOf(l), g = f ? followGoal(l, f.x, f.y) : { x: W / 2, y: H / 2 };
   Object.assign(cam, { x: g.x, y: g.y, lax: 0, lay: 0, zoom: 0 });
   applyCamera();
 }

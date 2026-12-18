@@ -64,7 +64,7 @@ export function startOnlinePlay() {
   Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0, lobbyAt: null, viewAt: 0 });
   resetPredict(hero.x, hero.y);
   resetInterp();
-  net.view = Math.round(interp.delay);
+  net.view = interp.view;
   resetNetStats();
   resetPredicted();
   sendPing();                  // SPEC-062 AC 6: the Room learns this kid's round trip (the ping carries the last one) before the first hug
@@ -222,8 +222,8 @@ function readInput() {
 }
 // SPEC-096 AC 4: the Room rewinds Dad by what this kid sees, so it is told when the delay of the picture (interp.js) has moved by VIEW_REPORT_MS since the last time (at most once a second); the next ping says it
 function reportView(now) {
-  const view = Math.round(interp.delay);
-  if (Math.abs(view - (net.view ?? 0)) < CFG.ONLINE.VIEW_REPORT_MS || now - play.viewAt < 1000) return;
+  const view = interp.view;
+  if (Math.abs(view - (net.view ?? 0)) < CFG.ONLINE.VIEW_REPORT_MS || now - play.viewAt < CFG.ONLINE.VIEW_REPORT_GAP_MS) return;
   net.view = view; play.viewAt = now; sendPing();
 }
 // one game step of this device: the controls (read once per INPUT_STEPS steps and held), the predicted walk, and the message that goes out after the last step of a group

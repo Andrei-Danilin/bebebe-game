@@ -222,6 +222,7 @@ function afterWelcome() {
   if (n) send(n);
   send(lookMsg());
   send(gearMsg());
+  if (net.view !== null) sendPing();   // a welcome in the middle of a level (the line came back): the Room has no round trip or view of this kid yet
 }
 // SPEC-062 AC 6: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts.
 // SPEC-096 AC 4: and, in a level, `view` — the ms the other characters are drawn behind the newest snapshot (interp.js delay): the Room rewinds Dad by what this kid really sees

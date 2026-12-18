@@ -5,6 +5,7 @@
 // buffer still runs dry, a character goes on along his last velocity for EXTRAP_MS and then holds (`ex` of the sample; samplePos); easePos fades the step back when the next snapshot arrives.
 // No drawing here (play.js applies what is sampled).
 import { CFG } from "../../core/config.js";
+import { clamp, meanSd } from "../../core/util.js";
 
 const KEEP = 40;           // snapshots kept (about 1.3 s at 30 per second)
 const OFFSET_WINDOW = 60;  // arrivals the offset's minimum looks over
@@ -14,11 +15,12 @@ const SNAP_S = 1;          // a picture clock further than this from its goal (a
 export const interp = {
   snaps: /** @type {{ t: number, snap: any }[]} */ ([]), delays: /** @type {number[]} */ ([]), gaps: /** @type {number[]} */ ([]), arrived: -1,
   offset: 0,            // s: the clock difference plus the usual travel time (the smallest delay seen lately, smoothed)
-  delay: CFG.ONLINE.INTERP_MS,   // ms: how far behind the newest snapshot the picture is drawn (what the snapshots' stalls ask for)
+  delay: CFG.ONLINE.INTERP_MS,   // ms: how far behind the newest snapshot the picture should be drawn (the goal: what the snapshots' stalls ask for)
+  view: CFG.ONLINE.INTERP_MS,    // ms: how far behind the picture is drawn right now (now − offset − rt, between INTERP_MS and INTERP_MAX_MS; the floor while a character is extrapolated): what the Room rewinds Dad by and the panel shows
   rt: /** @type {number | null} */ (null), at: 0   // the moment drawn (s of the Room's clock) and the client's clock it was last moved at
 };
 const eased = new Map();   // character → the step of an extrapolation that is still fading, and where he was last drawn
-export function resetInterp() { Object.assign(interp, { snaps: [], delays: [], gaps: [], arrived: -1, offset: 0, delay: CFG.ONLINE.INTERP_MS, rt: null, at: 0 }); eased.clear(); }
+export function resetInterp() { Object.assign(interp, { snaps: [], delays: [], gaps: [], arrived: -1, offset: 0, delay: CFG.ONLINE.INTERP_MS, view: CFG.ONLINE.INTERP_MS, rt: null, at: 0 }); eased.clear(); }
 const percentile = (a, p) => [...a].sort((x, y) => x - y)[Math.max(0, Math.ceil(p * a.length) - 1)];
 /** @param {any} snap @param {number} nowMs the client's clock when it arrived */
 export function pushSnapshot(snap, nowMs) {
@@ -29,14 +31,12 @@ export function pushSnapshot(snap, nowMs) {
   if (interp.snaps.length > KEEP) interp.snaps.shift();
   interp.delays.push(nowMs / 1000 - t);
   if (interp.delays.length > OFFSET_WINDOW) interp.delays.shift();
-  const low = Math.min(...interp.delays);                  // the clock difference plus the smallest travel time
-  interp.offset = interp.arrived < 0 ? low : interp.offset + (low - interp.offset) * CFG.ONLINE.OFFSET_SMOOTH;
+  let low = Math.min(...interp.delays);                    // the clock difference plus the smallest travel time
+  if (interp.arrived >= 0 && Math.abs(low - interp.offset) > SNAP_S) { interp.delays = [interp.delays[interp.delays.length - 1]]; low = interp.delays[0]; interp.offset = low; }   // a far one (the welcome of a new connection, a paused tab): the old arrivals say nothing now, like rt it is taken at once
+  else interp.offset = interp.arrived < 0 ? low : interp.offset + (low - interp.offset) * CFG.ONLINE.OFFSET_SMOOTH;
   if (interp.arrived >= 0) { interp.gaps.push(nowMs - interp.arrived); if (interp.gaps.length > GAP_WINDOW) interp.gaps.shift(); }
   interp.arrived = nowMs;
-  if (interp.gaps.length >= 8) {
-    const m = interp.gaps.reduce((s, g) => s + g, 0) / interp.gaps.length, spread = Math.sqrt(interp.gaps.reduce((s, g) => s + (g - m) ** 2, 0) / interp.gaps.length);
-    interp.delay = Math.min(CFG.ONLINE.INTERP_MAX_MS, Math.max(CFG.ONLINE.INTERP_MS, percentile(interp.gaps, CFG.ONLINE.INTERP_PCT) + CFG.ONLINE.INTERP_JITTER_K * spread));
-  }
+  if (interp.gaps.length >= CFG.ONLINE.INTERP_MIN_GAPS) interp.delay = clamp(percentile(interp.gaps, CFG.ONLINE.INTERP_PCT) + CFG.ONLINE.INTERP_JITTER_K * meanSd(interp.gaps).sd, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS);
 }
 /** the two snapshots around the moment drawn and how far between them: { a, b, k, p, rt, ex } (k 0…1; p: the snapshot before a, or null; ex: s the moment is past the newest snapshot, at most EXTRAP_MS — then a = b = the newest); one snapshot only, or the time before them: a = b */
 export function sample(nowMs) {
@@ -46,10 +46,11 @@ export function sample(nowMs) {
   if (interp.rt === null || Math.abs(goal - interp.rt) > SNAP_S) interp.rt = goal;
   else if (nowMs > interp.at) {   // real time passed, and the clock runs a little faster or slower the further it is from its goal
     const dt = (nowMs - interp.at) / 1000, lim = CFG.ONLINE.INTERP_RATE;
-    interp.rt += dt * (1 + Math.max(-lim, Math.min(lim, (goal - interp.rt - dt) * RATE_GAIN)));
+    interp.rt += dt * (1 + clamp((goal - interp.rt - dt) * RATE_GAIN, -lim, lim));
   }
   interp.at = nowMs;
   const rt = interp.rt;
+  interp.view = Math.round(clamp((nowMs / 1000 - interp.offset - rt) * 1000, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS));
   if (rt <= s[0].t) return { a: s[0].snap, b: s[0].snap, k: 0, rt, p: null, ex: 0 };
   const last = s[s.length - 1];
   if (rt >= last.t) return { a: last.snap, b: last.snap, k: 0, rt, p: s.length > 1 ? s[s.length - 2].snap : null, ex: Math.min(rt - last.t, CFG.ONLINE.EXTRAP_MS / 1000) };
@@ -104,21 +105,23 @@ export function lerpList(la, lb, k, fields = ["x", "y"]) {
 // sees him INTERP_MS + half a round trip late, and a Dad running straight is where the picture says only that long ago. No lead while he is stunned or sliding (his motion is not a walk),
 // while he turns faster than BIG_LEAD_MAX_TURN (rad/s), or when his speed in the last two snapshots differs by more than BIG_LEAD_SPEED_DIFF of the bigger (he is starting or stopping).
 // `big` is the decoded Dad (stun, slip). Only drawing changes. → { x, y }: what to add to the interpolated place
+const speedChanged = (s, speed) => {   // his speed in the snapshots before the two differs by more than BIG_LEAD_SPEED_DIFF of the bigger
+  const dt0 = s.p ? (s.a.tick - s.p.tick) * CFG.STEP : 0;
+  if (!(dt0 > 0)) return false;
+  const before = Math.hypot(s.a.big.x - s.p.big.x, s.a.big.y - s.p.big.y) / dt0, top = Math.max(speed, before);
+  return top > 0 && Math.abs(speed - before) > CFG.ONLINE.BIG_LEAD_SPEED_DIFF * top;
+};
 export function bigLead(s, big) {
   const none = { x: 0, y: 0 };
-  if (!s || s.a === s.b || big.stun > 0 || big.slip > 0) return none;
-  const dt = (s.b.tick - s.a.tick) * CFG.STEP;
+  if (!s || big.stun > 0 || big.slip > 0) return none;
+  const held = s.a === s.b, from = held ? s.p : s.a;      // past the newest snapshot (SPEC-096) he goes on with the lead of the last two: he never steps back as the buffer runs dry
+  if (!from) return none;
+  const dt = (s.b.tick - from.tick) * CFG.STEP;
   if (!(dt > 0)) return none;
-  const A = s.a.big, B = s.b.big, vx = (B.x - A.x) / dt, vy = (B.y - A.y) / dt, speed = Math.hypot(vx, vy);
+  const A = from.big, B = s.b.big, vx = (B.x - A.x) / dt, vy = (B.y - A.y) / dt, speed = Math.hypot(vx, vy);
   const turn = Math.abs(((B.d - A.d + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) / dt;
   if (turn > CFG.ONLINE.BIG_LEAD_MAX_TURN) return none;
-  if (s.p) {
-    const dt0 = (s.a.tick - s.p.tick) * CFG.STEP;
-    if (dt0 > 0) {
-      const before = Math.hypot(A.x - s.p.big.x, A.y - s.p.big.y) / dt0, top = Math.max(speed, before);
-      if (top > 0 && Math.abs(speed - before) > CFG.ONLINE.BIG_LEAD_SPEED_DIFF * top) return none;
-    }
-  }
+  if (!held && speedChanged(s, speed)) return none;
   const cap = speed > CFG.BIG_CHASE_MAX ? CFG.BIG_CHASE_MAX / speed : 1;   // never faster than Dad can run (a teleport between two snapshots is no velocity)
   const lead = CFG.ONLINE.BIG_LEAD_MS / 1000 * cap;
   return { x: vx * lead, y: vy * lead };

@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -79,7 +79,7 @@ export class InputQueue {
     let sum = 0, pct = -1, cum = 0;
     this.hist.forEach((h, b) => { sum += h * b; if (pct < 0 && (cum += h) >= rank) pct = b; });
     const mean = sum / n, spread = Math.sqrt(this.hist.reduce((v, h, b) => v + h * (b - mean) ** 2, 0) / n);
-    return Math.max(0, Math.min(Math.ceil(pct + CFG.ONLINE.QUEUE_JITTER_K * spread - 1e-9), CFG.ONLINE.QUEUE_MAX));
+    return clamp(Math.ceil(pct + CFG.ONLINE.QUEUE_JITTER_K * spread - 1e-9), 0, CFG.ONLINE.QUEUE_MAX);   // (the 1e-9: a spread of 0 that float error makes 1e-15 must not ask for one more step)
   }
   noteArrival() {
     if (this.lastPush >= 0) {
@@ -152,14 +152,14 @@ export class DadTrail {
 // to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + the delay he draws the others behind + the queue, less the BIG_LEAD_MS the client draws Dad ahead
 // (he is shown that much nearer to now), never more than REWIND_CAP_MS. SPEC-096 AC 4: that delay is the `view` his client reports (it grows with the stalls of his network, INTERP_MS at least); a client that
 // reports none (an older one) is drawn INTERP_MS behind, as before
-export const rewindMs = (rtt = 0, depth = 0, view = CFG.ONLINE.INTERP_MS) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + Math.min(view, CFG.ONLINE.INTERP_MAX_MS) + depth * CFG.STEP * 1000 - CFG.ONLINE.BIG_LEAD_MS);
+export const rewindMs = (rtt = 0, depth = 0, view = CFG.ONLINE.INTERP_MS) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + clamp(view, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS) + depth * CFG.STEP * 1000 - CFG.ONLINE.BIG_LEAD_MS);
 
 // the Room's hook (game.rewind, rules.js checkContacts): Dad as kid l saw him — his view delay ago, from `trail`; `rttOf(slotIndex)` → his smoothed round trip or undefined (then just INTERP_MS),
 // `depthOf(slotIndex)` → the steps waiting in his queue, `viewOf(slotIndex)` → his reported view delay or undefined; a bot gets null (Dad as he is)
 export const lagCompensate = (game, trail, rttOf, depthOf = () => 0, viewOf = () => undefined) => { game.rewind = l => (l.kind === "player" ? trail.at(rewindMs(rttOf(l.id) ?? 0, depthOf(l.id) ?? 0, viewOf(l.id))) : null); };
 // the next step's controls of kid i from his queue (SPEC-062 AC 7). The Room plays one step per game step, so a backlog in a kid's queue (a client hitch, a burst on the network) would delay every one of
-// his actions for good, and a queue that runs dry stands him still. Adaptive, per kid (q.target(): the 90th percentile of the gaps between his messages in steps, 0…QUEUE_MAX):
-//   - a queue that ran dry is refilled before anything is played again: it waits until it holds the target (counted as starved steps);
+// his actions for good, and a queue that runs dry stands him still. Adaptive, per kid (q.target(): the QUEUE_PCT percentile of the gaps between his messages in steps plus QUEUE_JITTER_K spreads of them, 0…QUEUE_MAX; SPEC-096):
+//   - a queue that ran dry is refilled before anything is played again: it waits until it holds a small cushion, QUEUE_RESUME messages (the target if that is less), and fills up to the target as it plays (counted as starved steps; the long wait for the whole target cost more starved steps than it saved);
 //   - a queue over target + CATCHUP_SLACK (one message) is played down with one extra step of his per game step — the core's catchUpStep, which moves him as the client's replay moves him and does
 //     nothing when the core would not move players this step — until it is at the target. The extra steps are a budget (CATCHUP_RATE a second, CATCHUP_BURST saved up): a client that sends
 //     steps faster than real time gains 10 % at most, never twice the speed.
@@ -170,7 +170,7 @@ export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
   q.credit = Math.min(CFG.ONLINE.CATCHUP_BURST, q.credit + CFG.ONLINE.CATCHUP_RATE * CFG.STEP);
   const target = q.target();
   // (a client gone quiet — a card over his level, a background tab — never brings the target: after QUEUE_MAX steps without a message the steps that are there are played, a press in them included)
-  if (q.waiting) { if (q.depth() >= Math.max(1, target) || (q.depth() > 0 && q.clock - q.lastPush > CFG.ONLINE.QUEUE_MAX)) q.waiting = false; else return applyControls(game, i, q.idle()); }
+  if (q.waiting) { if (q.depth() >= Math.max(1, Math.min(target, CFG.ONLINE.QUEUE_RESUME * CFG.ONLINE.INPUT_STEPS)) || (q.depth() > 0 && q.clock - q.lastPush > CFG.ONLINE.QUEUE_MAX)) q.waiting = false; else return applyControls(game, i, q.idle()); }
   if (q.depth() > target + CFG.ONLINE.CATCHUP_SLACK && q.credit >= 1) {
     q.credit -= 1;
     const c = q.next();

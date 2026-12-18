@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.2-dev-b18";
-const SRC_HASH = "b82e66039a";
+const SRC_HASH = "9020713c74";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -46,9 +46,9 @@ const PRECACHE_SRC = [
   "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=478211ec9a", "./src/client/inset.js?v=78b114314a",
   "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=c25cf5cea3", "./src/client/main.js?v=4d47344abe",
   "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=6b0792bf11",
-  "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=36eca5f5b7",
-  "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=6b90355812",
-  "./src/client/online/netstats.js?v=a4fb18f7bc", "./src/client/online/play.js?v=a736a5a265",
+  "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=88bbb719f9",
+  "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=7ca6f89de3",
+  "./src/client/online/netstats.js?v=edb7554de7", "./src/client/online/play.js?v=d2cae78e61",
   "./src/client/online/predict.js?v=e7b8f3c232", "./src/client/online/predicted.js?v=c61700ef39",
   "./src/client/outfits.js?v=a55bf510cf", "./src/client/perf.js?v=a1d06e227f", "./src/client/ports.js?v=258499b6f3",
   "./src/client/preview-data.js?v=89f11bb2ea", "./src/client/progress.js?v=a11e12b8d7",
@@ -58,7 +58,7 @@ const PRECACHE_SRC = [
   "./src/client/secrets.js?v=d6f805ace9", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=c303c54cb1",
   "./src/client/state.js?v=d9ecd860cf", "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js?v=72814fddc1", "./src/client/three/bosses.js?v=7814dfb8d4",
-  "./src/client/three/camera.js?v=4f5dc5c366", "./src/client/three/characters.js?v=a58ddae48f",
+  "./src/client/three/camera.js?v=d510db6f98", "./src/client/three/characters.js?v=a58ddae48f",
   "./src/client/three/extras.js?v=eecee236e7", "./src/client/three/finds3d.js?v=40d6a491ff",
   "./src/client/three/housekit.js?v=c97a1bd9fd", "./src/client/three/houses-worlds.js?v=43e7dca263",
   "./src/client/three/houses.js?v=5d21b8a0b2", "./src/client/three/look3d.js?v=8af4af5500",
@@ -91,7 +91,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=218e2b37c2", "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30",
   "./src/client/update.js?v=e702121a73", "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=7397a6ce8f", "./src/core/bots.js?v=32defc7e5b",
-  "./src/core/build.js?v=c6e3cba393", "./src/core/compat.js?v=bdb3c0818c", "./src/core/config.js?v=23358234d7",
+  "./src/core/build.js?v=793faebd84", "./src/core/compat.js?v=bdb3c0818c", "./src/core/config.js?v=7e4675c8f3",
   "./src/core/deploy.js?v=49b446a95d", "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=bb1ce3aa67",
   "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=30898101b1", "./src/core/game.js?v=862e8c57b4",
   "./src/core/grid.js?v=a38c7b977b", "./src/core/hearing.js?v=f5acc0f0ca", "./src/core/hooks.js?v=5ceea54c61",
@@ -108,7 +108,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/kit.js?v=d7fcfb99ab", "./src/core/tricks/puddles.js?v=90dd2954c0",
   "./src/core/tricks/query.js?v=f5070ac764", "./src/core/tricks/sprinklers.js?v=d0d67dc091",
   "./src/core/tricks/truck.js?v=6da8d905c4", "./src/core/tricks/waves.js?v=5b1d49c860",
-  "./src/core/util.js?v=0542262dcc", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=dd97682e07",
+  "./src/core/util.js?v=875ad301b6", "./src/core/vision.js?v=17866d5575", "./src/core/wardrobe.js?v=dd97682e07",
   "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=01167a7381", "./src/i18n.js?v=05b24e35b0",
   "./src/story.js?v=6eb77effcc"
 ];

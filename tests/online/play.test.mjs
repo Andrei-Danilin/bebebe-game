@@ -240,7 +240,7 @@ test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his rou
   assert.equal(ra.view, null, "the other kid reported none (an older client): the Room takes INTERP_MS");
   b.c.send({ type: "ping", t: 3, rtt: 240, view: 50_000 });
   await b.c.recv("pong");
-  assert.equal((await ask(b.c)).view, CFG.ONLINE.INTERP_MAX_MS, "an absurd view is cut to what a client can draw behind at most");
+  assert.equal((await ask(b.c)).view, 50_000, "the Room keeps what it is told (the protocol bounds it); rewindMs cuts it to what a client can draw behind (sim.test.mjs)");
   assert.ok(rb.trail >= 10, `Dad's history is filled step by step: ${rb.trail} entries`);
   assert.ok(rb.rewound && typeof rb.rewound.x === "number" && typeof rb.rewound.dir === "number", "the hook gives a Dad as he was");
   await sleep(300);

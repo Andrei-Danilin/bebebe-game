@@ -342,7 +342,7 @@ export class Room extends DurableObject {
     this.mergeFinds(L.slots[slot], msg.finds);
     L.emptySince = null;
     this.touch();
-    delete this.rtts[slot]; delete this.views[slot];                    // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
+    this.forgetClient(slot);                    // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
     ws.serializeAttachment({ slot, token, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
     this.fixLevel();                                                  // a new owner has another map
     if (this.game) {   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
@@ -371,7 +371,7 @@ export class Room extends DurableObject {
     this.dropHeld(L.slots[i]);
     L.slots[i] = null;
     if (this.game) findFreed(this.game, i);                              // SPEC-076: his copy of the sticker goes with him
-    delete this.rtts[i]; delete this.views[i];                         // SPEC-062: the next kid in this slot has his own round trip
+    this.forgetClient(i);                         // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
   // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
@@ -586,12 +586,14 @@ export class Room extends DurableObject {
     this.lastInputAt = Date.now();
   }
   // a slot's queue starts again (a kid joined, left or was removed): what it counted of starved steps stays in the level's total (SPEC-062)
-  freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; delete this.views[i]; }
-  // SPEC-062 AC 6 / SPEC-096 AC 4: what a kid's ping tells the Room — his round trip (smoothed) and the delay his screen draws the others behind (cut to what a client can draw behind at most)
+  freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); this.forgetClient(i); }
+  // a slot's next kid has his own round trip and view: his first pings tell them
+  forgetClient(i) { delete this.rtts[i]; delete this.views[i]; }
+  // SPEC-062 AC 6 / SPEC-096 AC 4: what a kid's ping tells the Room — his round trip (smoothed) and the delay his screen draws the others behind (rewindMs cuts it to what a client can draw behind at most)
   noteClientView(slot, msg) {
     if (slot === null) return;
     if (msg.rtt !== undefined) this.noteRtt(slot, msg.rtt);
-    if (msg.view !== undefined) this.views[slot] = Math.min(msg.view, CFG.ONLINE.INTERP_MAX_MS);
+    if (msg.view !== undefined) this.views[slot] = msg.view;
   }
   // TEST_HOOKS: the answer of `_rewind`
   rewoundReply(slot, l, g) {

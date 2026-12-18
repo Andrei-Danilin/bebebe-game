@@ -1,6 +1,7 @@
 // SPEC-062 AC 1: the numbers of the network panel — what an online level measures about its own connection, over a sliding window of the last second (jitter: the last two). Pure data and arithmetic,
 // no drawing and no DOM (ui/netpanel.js shows them; the lag lab test reads them through __bb.online.play.net). play.js feeds it: a frame (`frame`), a snapshot (`snapshot`) and the predictions
 // it makes or takes back (`count`). Client module.
+import { meanSd } from "../../core/util.js";
 import { LOOK } from "../look.js";
 import { interp } from "./interp.js";
 import { predictor } from "./predict.js";
@@ -36,24 +37,22 @@ export function statsSnapshot(nowMs, q) {
 export function statsCount(what, n = 1) { netStats.counts[what] += n; }
 // the interpolation buffer: the snapshots newer than the moment being drawn (now − offset − INTERP_MS) — what the picture can still move into; 0 = it has run dry and shows the last one
 const ahead = () => (interp.rt === null ? 0 : interp.snaps.filter(x => x.t > interp.rt).length);
-const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 const r1 = v => Math.round(v * 10) / 10;
 
 /** the panel's numbers now (`ping`: net.ping, the last pong's round trip, or null — passed in so this module stays free of the connection): { ping, jitter, maxGap, snapsPerSec, fps, stepsPerFrame, maxSteps, err, maxErr, jumps, queue, starved1s, starvedTotal, buffer, delay, ... } (null: nothing measured yet) */
 export function readNetStats(nowMs, ping = null) {
   const f = netStats.frames.filter(x => nowMs - x.t <= 1000), s = netStats.snaps;
-  const gaps = s.slice(1).map((x, i) => x.t - s[i].t), m = mean(gaps);
-  const jitter = gaps.length > 1 ? Math.sqrt(mean(gaps.map(g => (g - m) ** 2))) : 0;
+  const gaps = s.slice(1).map((x, i) => x.t - s[i].t), jitter = meanSd(gaps).sd;
   const s1 = s.filter(x => nowMs - x.t <= 1000);
   const span = f.length > 1 ? (f[f.length - 1].t - f[0].t) / 1000 : 0, sspan = s1.length > 1 ? (s1[s1.length - 1].t - s1[0].t) / 1000 : 0;
   return {
     ping, jitter: r1(jitter), maxGap: Math.round(gaps.length ? Math.max(...gaps) : 0),
     snapsPerSec: sspan > 0 ? r1((s1.length - 1) / sspan) : 0, fps: span > 0 ? Math.round((f.length - 1) / span) : 0,
-    stepsPerFrame: r1(mean(f.map(x => x.steps))), maxSteps: f.length ? Math.max(...f.map(x => x.steps)) : 0,
+    stepsPerFrame: r1(meanSd(f.map(x => x.steps)).mean), maxSteps: f.length ? Math.max(...f.map(x => x.steps)) : 0,
     err: r1(predictor.error), maxErr: r1(predictor.maxError), jumps: predictor.jumps,
     queue: netStats.depth, starved1s: s1.reduce((t, x) => t + x.starved, 0), starvedTotal: netStats.starvedTotal, snapTotal: netStats.snapTotal,
-    buffer: ahead(), delay: Math.round(interp.delay + (ping ?? 0) / 2),   // the measured age of the drawn picture: the interpolation delay behind the newest snapshot, which was half a round trip on its way
-    view: Math.round(interp.delay), qtarget: netStats.target,   // SPEC-096 AC 5: the interpolation delay alone, and the Room's aim for this kid's input queue
+    buffer: ahead(), delay: Math.round(interp.view + (ping ?? 0) / 2),   // the measured age of the drawn picture: how far behind the newest snapshot it is drawn now (interp.view), which was half a round trip on its way
+    view: interp.view, qtarget: netStats.target,   // SPEC-096 AC 5: that drawn delay alone, and the Room's aim for this kid's input queue
     pick: netStats.counts.pick, pickUndone: netStats.counts.pickUndone, hug: netStats.counts.hug, hugUndone: netStats.counts.hugUndone
   };
 }

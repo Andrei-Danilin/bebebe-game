@@ -371,7 +371,7 @@
         "post": 14
       },
       "tests/online/lab.mjs": {
-        "run": 55
+        "run": 54
       },
       "tests/online/load.test.mjs": {
         "test(\"a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, snapshots flow at about SNAP_HZ, gaps and…~ed5e7a\")": 14
@@ -1330,7 +1330,7 @@
         "test(\"an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the work…~f8fa8c\")": 22
       },
       "tests/online/lab.mjs": {
-        "run": 64
+        "run": 63
       },
       "tests/online/predict.test.mjs": {
         "run": 30
