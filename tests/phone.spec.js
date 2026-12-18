@@ -1602,6 +1602,28 @@ test.describe("phone rotation", () => {
     expect(d).toEqual({ during: 0, after: 1 });
     expect(errors).toEqual([]);
   });
+
+  // SPEC-101: the safe-area insets arrive after the first fit and fire no resize: the play area changed, so the game fits again
+  test("a changed safe area (body padding, no resize event) fits the game again, once", async ({ phonePage: page }) => {
+    const errors = page.sharedErrors;
+    await frames(page);
+    const run = padding => page.evaluate(async pad => {
+      const end = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))), b = window.__bb, n0 = b.fitCount;
+      document.body.style.padding = pad;
+      await end(); await end(); await end();
+      const w = document.getElementById("wrap").getBoundingClientRect();
+      return { fits: b.fitCount - n0, left: w.left, top: w.top, w: w.width, h: w.height, cw: document.getElementById("game").getBoundingClientRect().width, iw: innerWidth, ih: innerHeight };
+    }, padding);
+    try {
+      const a = await run("0 0 0 24px");
+      expect(a).toMatchObject({ fits: 1, left: 24, top: 0, w: a.iw - 24, h: a.ih, cw: a.iw - 24 });
+      const idle = await page.evaluate(async () => { const n0 = window.__bb.fitCount; for (let i = 0; i < 30; i++) await new Promise(r => requestAnimationFrame(r)); return window.__bb.fitCount - n0; });
+      expect(idle, "nothing re-fits on an idle screen").toBe(0);
+      const b = await run("");
+      expect(b).toMatchObject({ fits: 1, left: 0, w: b.iw, h: b.ih });
+    } finally { await page.evaluate(() => { document.body.style.padding = ""; }); }
+    expect(errors).toEqual([]);
+  });
 });
 
 // a touch device that is not in phone mode (?phone=0) with a phone-sized screen still gets the wall, and it blocks every control

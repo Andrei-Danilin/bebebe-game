@@ -75,11 +75,14 @@ function fitSoon() {
   fitFallback = true;
   requestAnimationFrame(() => { fitFallback = false; runQueuedFit(); });
 }
+let fittedArea = "";                    // SPEC-101: the play area the last fit() used
+const areaKey = () => { const a = playArea(); return a.w + "×" + a.h; };
 export function fit() {
   fitCount++;
   const dpr = window.devicePixelRatio || 1;
   UI_DPR = Math.min(dpr, LOOK.UI_DPR_CAP);   // SPEC-092: текст и картинки интерфейса — остро при любом уровне качества
   const area = playArea();
+  fittedArea = areaKey();
   const oldCSSW = CSS_W;
   if (PHONE) {
     // телефон: весь экран без полос; интерфейс — высотой PHONE_UI_H, ширина по соотношению сторон
@@ -112,4 +115,7 @@ export function initScreen() {
   if (PHONE) document.body.classList.add("phone");
   window.addEventListener("resize", fitSoon);
   window.addEventListener("orientationchange", fitSoon);   // iOS обновляет safe-area чуть позже — кадр спустя
+  // SPEC-101: the safe-area insets (display cutout) can arrive after the first fit and fire no resize: fit again whenever the play area moved
+  fittedArea = areaKey();
+  new ResizeObserver(() => { if (areaKey() !== fittedArea) fitSoon(); }).observe(document.body);
 }
