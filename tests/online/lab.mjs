@@ -3,9 +3,9 @@ import { CFG, createGame, newInput, withGame } from "../../src/core/index.js";
 import { hugContact } from "../../src/core/pickup.js";
 import { DadTrail, InputQueue, drainEvents, feedInput, lagCompensate, makeGame, snapshotOf, stepGame } from "../../online/src/sim.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "../../src/client/online/predict.js";
-import { bigLead, interp, lerpAngle, pushSnapshot, resetInterp, sample, samplePos } from "../../src/client/online/interp.js";
+import { interp, lerpAngle, pushSnapshot, resetInterp, sample, samplePos } from "../../src/client/online/interp.js";
 
-const DT = CFG.STEP, MS = DT * 1000;
+const DT = CFG.STEP, MS = DT * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / DT / CFG.ONLINE.SNAP_HZ));   // steps per snapshot, as the Room sends them
 const human = () => ({ name: null, look: null, gear: null, entitlement: "full", joined: 1, tokenHash: "h0", awayUntil: null });
 export const flat = g => withGame(g, () => {   // an empty level: nothing to walk round, nothing to bump into; the other kids asleep; Dad moved by a script
   for (const k of ["moveGrid", "moveGridBig", "blocked", "blockedBig", "seeGrid"]) g[k].fill(0);
@@ -83,10 +83,9 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       noteDry(tally, s, t);
       let shown = null;
       if (s) {
-        const A = s.a.big, B = s.b.big, near = s.k < 0.5 ? A : B;
+        const A = s.a.big, B = s.b.big;
         shown = { ...samplePos(s, sn => sn.big), dir: lerpAngle(A.d, B.d, s.k) };
-        const L = bigLead(s, near);
-        shown.x += L.x; shown.y += L.y;
+        Object.assign(V.big, shown);   // (the view game's Dad is the drawn one: the prediction keeps the kid out of him, SPEC-098)
       }
       const at = shownPosition(0);
       let stick = { mx: 0, my: 0, tiptoe: false };
@@ -121,7 +120,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       if (q.consumed > consumed) { for (let c = consumed + 1; c <= q.consumed; c++) execTick.set(c, step); consumed = q.consumed; }
       if (S.stats.hugs > hugs0 && hugTick === null) hugTick = step;
       if (st0 === "ok" && S.littles[0].state === "down" && pushTick === null) pushTick = step;
-      if (step % 3 === 0) { const d = drainEvents(S), snap = snapshotOf(S, step, d.events); toClient.push({ at: wire.down(t), s: { ...snap, ackSeq: q.consumed } }); }
+      if (step % SNAP_EVERY === 0) { const d = drainEvents(S), snap = snapshotOf(S, step, d.events); toClient.push({ at: wire.down(t), s: { ...snap, ackSeq: q.consumed } }); }
       // ---- the client: what arrived
       let newest = null;
       while (toClient.length && toClient[0].at <= t) { const x = toClient.shift(); pushSnapshot(x.s, x.at); newest = x.s; }

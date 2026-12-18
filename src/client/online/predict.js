@@ -7,6 +7,7 @@
 // place at CFG.ONLINE.CAM_PULL per second, so a correction reaches the screen's background slowly. No drawing here.
 import { CFG } from "../../core/config.js";
 import { movePlayer, withGame } from "../../core/game.js";
+import { keepOutOf } from "../../core/rules.js";
 
 const KEEP_STEPS = 600;   // the steps kept for a replay (10 s at 60 steps/s; a snapshot is never that late)
 export const predictor = {
@@ -26,7 +27,10 @@ export function resetPredict(x = 0, y = 0) {
 export function predictStep(game, hero, input) {
   const { x, y } = predictor.logic;
   hero.x = x; hero.y = y;
-  withGame(game, () => movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP));
+  withGame(game, () => {
+    movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP);
+    if (hero.state === "ok" && hero.hugAnim <= 0) keepOutOf(hero, game.big);   // SPEC-098: the Room keeps him out of the Dad he sees (the one drawn), so a contact shows no correction
+  });
   predictor.logic.x = hero.x; predictor.logic.y = hero.y;
   predictor.cam.x += hero.x - x; predictor.cam.y += hero.y - y;
   const n = ++predictor.n;

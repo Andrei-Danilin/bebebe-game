@@ -183,7 +183,7 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 53
+        "updateBig": 52
       },
       "src/core/bots.js": {
         "updateBots": 61
@@ -235,10 +235,9 @@
         "walkDistances": 21
       },
       "src/core/rules.js": {
-        "checkContacts": 27,
+        "checkContacts": 25,
         "hug": 14,
         "perSlotCounts": 13,
-        "separate": 14,
         "spawnItem": 16,
         "starSpotOk": 13,
         "throwKiss": 13,
@@ -371,7 +370,7 @@
         "post": 14
       },
       "tests/online/lab.mjs": {
-        "run": 54
+        "run": 53
       },
       "tests/online/load.test.mjs": {
         "test(\"a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, snapshots flow at about SNAP_HZ, gaps and…~ed5e7a\")": 14
@@ -1146,7 +1145,7 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 74
+        "updateBig": 73
       },
       "src/core/bots.js": {
         "updateBots": 102
@@ -1193,9 +1192,8 @@
         "walkDistances": 25
       },
       "src/core/rules.js": {
-        "checkContacts": 23,
+        "checkContacts": 22,
         "hug": 16,
-        "separate": 22,
         "spawnItem": 17,
         "updateDowned": 19,
         "updateItems": 34
@@ -1327,7 +1325,7 @@
         "test(\"an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the work…~f8fa8c\")": 22
       },
       "tests/online/lab.mjs": {
-        "run": 63
+        "run": 60
       },
       "tests/online/predict.test.mjs": {
         "run": 30
@@ -1814,12 +1812,6 @@
       "category": "exports",
       "file": "tests/helpers.js",
       "name": "testSeed",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "tests/online/lab.mjs",
-      "name": "flat",
       "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
     },
     {
