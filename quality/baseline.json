@@ -186,7 +186,7 @@
         "updateBig": 52
       },
       "src/core/bots.js": {
-        "updateBots": 61
+        "updateBots": 60
       },
       "src/core/game.js": {
         "buildGame": 14,
@@ -1148,7 +1148,7 @@
         "updateBig": 73
       },
       "src/core/bots.js": {
-        "updateBots": 102
+        "updateBots": 93
       },
       "src/core/game.js": {
         "update": 33

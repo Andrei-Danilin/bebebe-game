@@ -21,6 +21,7 @@ function run({ lagMs, jitterMs = 0, seconds = 10, warm = 1, events = {}, frameEv
   const lobby = { world: "park", n: 1, slots: [human(0), null, null, null, null] };
   const server = makeGame(lobby, { seed: 5 });
   calm(server);
+  server.rewind = () => null;   // as in the Room (SPEC-098 AC 3): a bot gives way to the kid, never the kid to a bot (the client's picture has the bots where the snapshot says; SPEC-100 moves the waiting bots about)
   const view = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, ...[1, 2, 3, 4].map(i => ({ slot: "bot" + i, kind: "bot" }))] });
   calm(view);
   const hero = view.littles[0], sp = server.littles[0];

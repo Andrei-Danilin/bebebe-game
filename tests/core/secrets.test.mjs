@@ -293,14 +293,15 @@ const stateOf = g => JSON.stringify({
 // the same ~10 s (`steps`) twice, with the secrets on and off: the game state at every half second must be the same
 function playTwice(world, n, script, steps = 600) {
   const states = on => {
-    CFG.SECRETS_ON = on;
+    const keep = CFG.BOT_SPREAD_ON;
+    CFG.SECRETS_ON = on; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the scenes (a group hug in 30 s) were written for the bots of the time
     try {
       const g = createGame({ world, n, seed: 9, players: 2, fx: false, stock: { kisses: 9 } });
       useGame(g);
       const out = [];
       for (let i = 0; i < steps && g.phase !== "won"; i++) { script(g, i); step(g, DT); if (i % 30 === 0) out.push(stateOf(g)); }
       return { out, found: found(g).length };
-    } finally { CFG.SECRETS_ON = 1; }
+    } finally { CFG.SECRETS_ON = 1; CFG.BOT_SPREAD_ON = keep; }
   };
   return { on: states(1), off: states(0) };
 }
