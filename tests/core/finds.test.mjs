@@ -76,14 +76,17 @@ test("trick pieces are never the spot (puddles, sprinklers, the truck's lane, th
 });
 
 test("the map is unchanged by finds: the grid, the tricks, the items and the stars of all 36 levels and the game's rng are what they were before the spec", () => {
-  const base = JSON.parse(readFileSync(new URL("../fixtures/finds-map-baseline.json", import.meta.url), "utf8"));
-  for (const f of CFG.FINDS.list) {
-    const g = game(f.world, f.level), want = base[`${f.world}:${f.level}`];
-    const map = { sig: levelSignature(g), blocked: Array.from(g.blocked).join(""), trick: g.trick && { name: g.trick.name, pieces: g.trick.pieces, meta: g.trick.meta }, bushes: g.bushes };
-    for (let i = 0; i < 2400; i++) step(g, CFG.STEP);
-    const now = { ...map, items: g.items.map(it => [it.kind, Math.round(it.x), Math.round(it.y)]), stars: g.bonusStars.map(s => [Math.round(s.x), Math.round(s.y)]), rng: g.rng.s };
-    assert.deepEqual(JSON.parse(JSON.stringify(now)), want, f.id);
-  }
+  const base = JSON.parse(readFileSync(new URL("../fixtures/finds-map-baseline.json", import.meta.url), "utf8")), keep = CFG.BOT_SPREAD_ON;
+  CFG.BOT_SPREAD_ON = 0;   // SPEC-100: recorded with the bots of the time (they pick up the stars and items)
+  try {
+    for (const f of CFG.FINDS.list) {
+      const g = game(f.world, f.level), want = base[`${f.world}:${f.level}`];
+      const map = { sig: levelSignature(g), blocked: Array.from(g.blocked).join(""), trick: g.trick && { name: g.trick.name, pieces: g.trick.pieces, meta: g.trick.meta }, bushes: g.bushes };
+      for (let i = 0; i < 2400; i++) step(g, CFG.STEP);
+      const now = { ...map, items: g.items.map(it => [it.kind, Math.round(it.x), Math.round(it.y)]), stars: g.bonusStars.map(s => [Math.round(s.x), Math.round(s.y)]), rng: g.rng.s };
+      assert.deepEqual(JSON.parse(JSON.stringify(now)), want, f.id);
+    }
+  } finally { CFG.BOT_SPREAD_ON = keep; }
 });
 
 test("finds touch no rng: a game with CFG.FINDS_ON 0 draws the same stream and has no find", () => {
