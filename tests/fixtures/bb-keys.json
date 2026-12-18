@@ -265,6 +265,8 @@
  "updateChecks": "getter",
  "appUpdateNow": "getter",
  "setAppUpdateNow": "function",
+ "appUpdateHome": "getter",
+ "setAppUpdateHome": "function",
  "appUpdateWaiting": "getter",
  "setAppUpdateWaiting": "function",
  "updateReady": "getter",

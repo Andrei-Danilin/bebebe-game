@@ -92,6 +92,7 @@ function newPart(ctx) {
 }
 function trackFailed(t, code) {
   t.failed = true;
+  if (failures.has(t.name)) return;   // (a retry that fails again is no news: one line per run of failures, until the track plays)
   ports.logError(new Error(`music: ${t.name} failed to load (media error ${code})`), true);   // the local error log: the track and the code, nothing else (no console line: offline is no bug)
 }
 // WebKit counts only a release (pointerup, touchend, a key) as a user activation, never the touch itself: so every gesture calls this (sound.js initAudio), and each
@@ -291,7 +292,8 @@ function tick() {
     if (t && t.failed) {
       const wall = performance.now() / 1000;   // (the wall clock, not the audio clock: a context whose clock has not started yet must not hold a retry back)
       if (!t.failedAt) { t.failedAt = wall; failures.set(name, (failures.get(name) ?? 0) + 1); }
-      if (wall - t.failedAt > A.MUSIC_RETRY[Math.min(failures.get(name), A.MUSIC_RETRY.length) - 1]) disposeTrack(t);
+      const waitIndex = Math.min(failures.get(name), A.MUSIC_RETRY.length) - 1;
+      if (wall - t.failedAt > A.MUSIC_RETRY[waitIndex]) disposeTrack(t);
       return null;
     }
     if (t) return t;

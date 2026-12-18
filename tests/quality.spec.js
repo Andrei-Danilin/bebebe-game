@@ -1,6 +1,8 @@
 // SPEC-040 AC 6 / 7 / 8 (RR-43, D-4, D-17): the quality tiers on a rendered page. Every other test pins the high tier (helpers: quality: "high");
 // these ask for the tier they check. The numbers and rules (probe thresholds, decor shares, the step-down rule) are in tests/core/quality.test.mjs.
 const { test, expect } = require("./pw");
+const fs = require("fs");
+const path = require("path");
 const { openGame, frames, step, reloadGame, storedSave, LANGS } = require("./helpers");
 
 // what the renderer and the scene are doing, read through the modules the game itself imports
@@ -189,11 +191,15 @@ test("a step-down in play never interrupts it: the note waits for the home scree
   expect(await noteIds(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
-// SPEC-097 AC 12: the first frame's time is negative (its rAF stamp is earlier than the start's clock): it counts for nothing, so the retry is not postponed by the length of the boot
-test("SPEC-097 AC 12: a negative frame time adds nothing to the idle second of the start's retry", async ({ page }) => {
+// SPEC-097 AC 12: the first frame's time is negative (its rAF stamp is earlier than the start's clock): main.js clamps it once (realS) and gives that to every consumer, so the retry is not postponed by the length of the boot
+test("SPEC-097 AC 12: the frame time is clamped at 0 once, in main.js, for the quality rule and the rest; a zero frame adds nothing to the idle second of the start's retry", async ({ page }) => {
+  const main = fs.readFileSync(path.join(__dirname, "..", "src", "client", "main.js"), "utf8");
+  expect(main).toMatch(/realS = Math\.max\(0, real\)/);
+  expect(main, "everything takes realS, nothing clamps again").toMatch(/qualityFrame\(realS, mode, now\)/);
+  expect(main.match(/Math\.max\(0, real\)/g)).toHaveLength(1);
   await retryAt(page, 40, 3, true);
   await page.evaluate(() => { window.__bbRetryIdleS = 1; });
-  await page.evaluate(() => { window.__bb.qualityFrame(-50, "home", 1); });   // (the old code went 50 s into debt)
+  await page.evaluate(() => { window.__bb.qualityFrame(0, "home", 1); });
   await feed(page, "home", 1.5, 16.7);
   expect(await page.evaluate(() => window.__bb.quality), "the retry ran after its own idle second").toMatchObject({ tier: "high", probeMs: 40, probeMs2: 3, retryDue: false });
 });
@@ -216,6 +222,20 @@ test.describe("a touch device starts at the light picture with no probe and no n
     expect((await down(page)).tier, "medium → low").toBe("low");
     await toHome(page);
     expect(await noteIds(page), "below the start tier: the note").toEqual(["home:quality"]);
+    expect(errors).toEqual([]);
+  });
+  test("a phone shows one note: the new version's wins, and the picture note it hid is not counted as shown — it comes when the new version's note is gone", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await autoGame(page);
+    expect((await down(page)).tier, "medium → low").toBe("low");
+    await page.evaluate(() => { window.__bb.setAppUpdateWaiting(true); });
+    await toHome(page);
+    expect(await noteIds(page), "one note on a phone: the new version's").toEqual(["home:update"]);
+    await page.evaluate(() => { window.__bb.toMap(); });                    // leaving home while only the update note was drawn
+    await frames(page);
+    await page.evaluate(() => { window.__bb.setAppUpdateWaiting(null); });
+    await toHome(page);
+    expect(await noteIds(page), "the picture note was never shown: it shows now").toEqual(["home:quality"]);
     expect(errors).toEqual([]);
   });
 });

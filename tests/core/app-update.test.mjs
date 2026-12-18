@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { appUpdateNow, appUpdateTick, appUpdateWaiting, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateNow, setAppUpdateWaiting, startAppChecks, startAppUpdate } from "../../src/client/app-update.js";
+import { appUpdateHome, appUpdateNow, appUpdateTick, appUpdateWaiting, backgroundNetworkOk, capgoAdapter, createUpdater, initAppUpdate, onNetworkChange, safeMoment, setAppUpdateHome, setAppUpdateNow, setAppUpdateWaiting, startAppChecks, startAppUpdate, startHomeUpdate } from "../../src/client/app-update.js";
 import { setModeValue, ui } from "../../src/client/state.js";
 import { CFG as SHIPPED } from "../../src/core/config.js";
 import { LOOK } from "../../src/client/look.js";
@@ -16,11 +16,11 @@ import { verifyManifest } from "../../src/client/app-manifest.js";
 
 const { signBundle } = createRequire(import.meta.url)("../../scripts/app-bundle.js");
 
-const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, PUBLIC_KEY: pair.publicKey };
+const CFG = { MANIFEST_URL: `${BASE}app-update.json`, BUNDLE_BASE: BASE, CHECK_EVERY: 3600, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 0.05, MANIFEST_WAIT: 0.05, PUBLIC_KEY: pair.publicKey };
 const later = (ms = 15) => new Promise(r => setTimeout(r, ms));
 const CURRENT = { version: "aaaa1111", built: 1000 };   // the bundle (or the built-in files) that runs, in the plugin's terms
 
-afterEach(() => { setModeValue("home"); ui.onlinePlay = false; ui.purchasing = false; setAppUpdateNow("idle"); setAppUpdateWaiting(null); });
+afterEach(() => { setModeValue("home"); ui.onlinePlay = false; ui.purchasing = false; setAppUpdateNow("idle"); setAppUpdateHome("idle"); setAppUpdateWaiting(null); });
 
 // log = the calls that decide what the app runs (get, download, set, flush, complete); more = the plugin's other calls (ready, drop, Play), kept apart so those assertions stay short
 const UNAVAILABLE = { available: false, priority: 0, flexible: false, immediate: false, downloaded: false };
@@ -483,6 +483,44 @@ test("Update now after a failure can be tried again", async () => {
   assert.ok(log.some(l => l.startsWith("set")));
 });
 
+test("Update now never switches when the saves are not safely written: too slow or a failed write → no `set`, the bundle stays for the next press (SPEC-097 review)", async () => {
+  for (const [what, settled] of [["a write that never ends", () => new Promise(() => {})], ["a write that failed", async () => { throw new Error("quota"); }]]) {
+    const r = rig({ settled }), v = { phase: "idle", percent: 0 };
+    await r.u.updateNow(v, () => true);
+    assert.deepEqual([what, sets(r.log), v.phase, v.why], [what, [], "failed", "later"]);
+    assert.equal(r.u.bundleReady(), true, `${what}: the verified bundle was not thrown away`);
+  }
+  let late = false;
+  const again = rig({ settled: async () => { if (!late) await new Promise(() => {}); } }), w = { phase: "idle", percent: 0 };
+  await again.u.updateNow(w, () => true);
+  assert.deepEqual(sets(again.log), []);
+  late = true;
+  await again.u.updateNow(w, () => true);
+  assert.deepEqual(sets(again.log), ["set id-aaaa1111"], "the next press, with the saves written, switches to the same bundle");
+  assert.equal(downloads(again.log).length, 1, "no second download");
+});
+
+test("a manifest request that hangs is a failure after CFG.APP_UPDATE.MANIFEST_WAIT: Update now ends failed (never working for ever) and a check ends (SPEC-097 review)", async () => {
+  const hung = rig({ getGate: new Promise(() => {}) }), v = { phase: "idle", percent: 0 };
+  await hung.u.updateNow(v, () => true);
+  assert.deepEqual([v.phase, v.why], ["failed", "later"]);
+  assert.deepEqual(sets(hung.log), []);
+  assert.ok(SHIPPED.APP_UPDATE.MANIFEST_WAIT > 0, "the shipped number exists");
+  const checked = rig({ getGate: new Promise(() => {}) });
+  await checked.u.check();   // (it returns: the busy flag is not held for ever)
+  assert.equal(checked.u.bundleReady(), false);
+  assert.deepEqual(downloads(checked.log), []);
+});
+
+test("each screen has its own Update now view: a failed press on the home note never shows on the online refusal screen (SPEC-097 review)", async () => {
+  startHomeUpdate(() => true);   // no updater here: the press fails
+  assert.deepEqual([appUpdateHome().phase, appUpdateHome().why], ["failed", "later"]);
+  assert.equal(appUpdateNow().phase, "idle", "the refusal screen has not been pressed");
+  setAppUpdateHome("idle");
+  startAppUpdate(() => true);
+  assert.equal(appUpdateNow().phase, "failed");
+  assert.equal(appUpdateHome().phase, "idle");
+});
 
 // ----- Google Play (AC 9) -----
 const PLAY = { available: true, flexible: true, immediate: true, priority: 0 };

@@ -138,12 +138,12 @@ function frame(now) {
 const view3D = { cadence: newCadence(), settling: false, fit: -1, built: -1 };   // what the last frame knew about the 3D (cadence.js)
 function tick(now) {
   // первая метка rAF бывает раньше performance.now() при запуске: dt < 0 раскачивал тряску камеры (shake − dt) — не меньше 0
-  const real = (now - last) / 1000, dt = Math.max(0, Math.min(LOOK.VIEW_DT_MAX, real));   // dt — the frame time of the view; the game takes real through the accumulator (SPEC-034)
+  const real = (now - last) / 1000, realS = Math.max(0, real), dt = Math.min(LOOK.VIEW_DT_MAX, realS);   // dt — the frame time of the view; the game takes real through the accumulator (SPEC-034)
   last = now;
-  noteFrame(Math.max(0, real), dt);          // SPEC-025 AC 15b: __bb.perf()
+  noteFrame(realS, dt);          // SPEC-025 AC 15b: __bb.perf()
   runQueuedFit();                            // SPEC-038 AC 2: a resize / rotation since the last frame — the canvases are rebuilt before this frame draws
   if (simMode) return;                       // sim: ни логики, ни рисования — игру шагает simRun
-  qualityFrame(Math.max(0, real), mode, now);             // SPEC-040 AC 7: in play, a p95 over the D-17 threshold for 5 s drops a quality tier
+  qualityFrame(realS, mode, now);             // SPEC-040 AC 7: in play, a p95 over the D-17 threshold for 5 s drops a quality tier
   artKeep(mapBgArt(G.world)); artSweep(now);   // SPEC-040 AC 1: фон карты текущего мира в памяти; остальные не постоянные картинки уходят, когда их не рисуют
   if (langDue && mode === "home" && !document.getElementById("loading")) { langDue = false; openLangScreen(); }   // SPEC-032: язык — до комикса
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)
@@ -162,7 +162,7 @@ function tick(now) {
   if (!inWardrobe() && endTryOn()) redress();   // SPEC-009/017: ушли из вкладки «Гардероб» (друзья — её часть) — примерка кончилась
   pauseForWall();                           // SPEC-038 AC 2: the phone turned upright — the sticks go, a level pauses (turned back: the pause menu, no auto-resume)
   mapTick(dt);
-  if (mode === "play") { if (ui.onlinePlay) onlineFrame(Math.max(0, real)); else runFrame(Math.max(0, real)); }           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
+  if (mode === "play") { if (ui.onlinePlay) onlineFrame(realS); else runFrame(realS); }           // SPEC-012 / SPEC-034: devices once → the accumulator's whole 1/60 s steps → their effects (the game); the view ages by the frame time
   else { drainEvents(); viewTick(dt); if (inMenus()) ui.menuSpin += dt * 0.8; }   // SPEC-047: no level, no loops   // SPEC-012 AC 1d: the Big One turns in the menus — a view angle, not game state
   audioTick();                               // SPEC-047: the music follows the screen, the loops follow the level (sound.js: the one owner; a failure is logged once, never stops the frame)
   warmBuild();                               // SPEC-040 AC 4: the game and the 3D of the open card's level, a stage a frame (warm.js; it uses the game's rng, so outside the guard)

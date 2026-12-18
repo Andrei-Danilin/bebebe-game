@@ -33,7 +33,7 @@ export function initAudio() {
   resumeMusic();                                                 // SPEC-047 AC 10: after the background / a call the first gesture plays the paused music again
   nudgeMusic();                                                  // and every gesture plays what should be playing but is not (a refused play(), an element the system paused)
 }
-// SPEC-097: in the app the engine starts at boot (main.js, after the first frame): the WebView plays without a touch, so the theme sounds with the home screen; the web keeps the gesture rule. The first touch starts it anyway where the context did not run
+// called once by main.js — SPEC-097: in the app the engine starts at boot (main.js, once the first frame is asked for): the WebView plays without a touch, so the theme sounds with the home screen; the web keeps the gesture rule. The first touch starts it anyway where the context did not run
 export function initAppAudio() {
   if (isNative()) initAudio();
 }

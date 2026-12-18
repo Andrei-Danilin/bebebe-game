@@ -20,10 +20,15 @@ const SAFE_MODES = ["home", "map"];
 /** the kid is somewhere a restart costs nothing: the home screen or the map, not in a level, the story, a shop, a purchase (SPEC-055 sets ui.purchasing) or an online room */
 export const safeMoment = () => SAFE_MODES.includes(mode) && !ui.onlinePlay && !ui.purchasing;
 
-// what the online error screen draws for the app's Update now (ui/online.js): phase idle · working (percent of the download) · failed (why: "later" = it did not work now, whatever the reason) · store (Google Play has to do it)
-const view = { phase: "idle", percent: 0, why: "" };
+// what a screen draws for the app's Update now: phase idle · working (percent of the download) · failed (why: "later" = it did not work now, whatever the reason) · store (Google Play has to do it).
+// Each screen has its own view, so a failed press on the home note never shows on the online refusal screen before any press there: the online error screen's (ui/online.js) and the home note's (ui/home.js)
+const makeView = () => ({ phase: "idle", percent: 0, why: "" });
+const view = makeView(), homeView = makeView();
+const setView = (v, phase, percent = 0, why = "") => Object.assign(v, { phase, percent, why });
 export const appUpdateNow = () => ({ ...view });
-export function setAppUpdateNow(phase, percent = 0, why = "") { Object.assign(view, { phase, percent, why }); }
+export const appUpdateHome = () => ({ ...homeView });
+export const setAppUpdateNow = (phase, percent, why) => { setView(view, phase, percent, why); };
+export const setAppUpdateHome = (phase, percent, why) => { setView(homeView, phase, percent, why); };
 
 /** SPEC-082: this network may carry a background download — Wi-Fi or a wired network; cellular, unknown, none or no Network Information API means no (CFG.APP_UPDATE.WIFI_ONLY off: any network) */
 export const backgroundNetworkOk = (cfg = CFG.APP_UPDATE, connection = globalThis.navigator?.connection) => !cfg.WIFI_ONLY || BACKGROUND_NETWORKS.includes(connection?.type);
@@ -68,11 +73,11 @@ export const capgoAdapter = (raw, builtin = null) => ({
 });
 
 const quietly = promise => Promise.resolve(promise).catch(() => { /* a plugin or Play that says no: the next check is the next time */ });
-/** waits for `promise` at most `seconds` (a plugin or a write that never answers holds nothing back for ever); a failed one is no reason to hold back either. → what the promise gave; SLOW when it was too slow; undefined when it failed (the caller or the save module logs its own failures) */
+/** waits for `promise` at most `seconds` (a plugin, a write or a request that never answers holds nothing for ever). → what the promise gave, or SLOW; a failed promise throws */
 const SLOW = Symbol("slow");
 async function within(promise, seconds) {
   let timer;
-  try { return await Promise.race([promise, new Promise(done => { timer = setTimeout(() => done(SLOW), seconds * 1000); })]); } catch { /* a failure is no answer */ } finally { clearTimeout(timer); }
+  try { return await Promise.race([promise, new Promise(done => { timer = setTimeout(() => done(SLOW), seconds * 1000); })]); } finally { clearTimeout(timer); }
 }
 
 /** Google Play's in-app update: what Play offers (asked with the manifest), and what to do at a safe moment. `settle()` = the saves are written */
@@ -114,7 +119,9 @@ function createManifestReader({ adapter, versionCode, get, issued, cfg }) {
   let highest = 0;
   return {
     async latest() {
-      const m = parseManifest(await get(cfg.MANIFEST_URL), cfg.BUNDLE_BASE);
+      const text = await within(get(cfg.MANIFEST_URL), cfg.MANIFEST_WAIT);   // (a request that hangs must not leave a check, or the kid's Update now, working for ever)
+      if (text === SLOW) throw new Error("manifest too slow");   // (like a failed request: a bundle that waits stays)
+      const m = parseManifest(text, cfg.BUNDLE_BASE);
       if (!m) return { verdict: "badManifest" };
       if (!(await verifyManifest(m, cfg.PUBLIC_KEY))) return { verdict: "badSignature" };
       const stored = await issued.get(), listed = await adapter.bundles(), running = await adapter.current();
@@ -173,9 +180,11 @@ function createBundles({ adapter, cfg, settle }) {
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
     },
-    /** the switch: the saves written first, then `set`; the page reloads. A failure drops the bundle and throws */
+    /** the switch: the saves written first, then `set`; the page reloads. → false when the saves are not safely written (too slow, or the write failed): nothing is switched and the bundle waits for the next press; a failed `set` drops the bundle and throws */
     async switchTo({ id }) {
-      try { await settle(); await adapter.set(id); } catch (e) { drop(); throw e; }
+      if (!(await settle())) return false;
+      try { await adapter.set(id); } catch (e) { drop(); throw e; }
+      return true;
     }
   };
 }
@@ -189,7 +198,7 @@ function createBundles({ adapter, cfg, settle }) {
 export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
   let last = null, busy = false, applying = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
-  const flushed = () => within(settled(), cfg.FLUSH_WAIT);
+  const flushed = async () => (await within(Promise.resolve().then(settled).then(() => true, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or the write failed: the save module logged it)
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
   const bundles = createBundles({ adapter, cfg, settle: flushed });
   const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
@@ -245,7 +254,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
         const bundle = await bundles.ensureDownloaded(m, p => { out.percent = p; }, listed);
         if (!still() && !safeMoment()) { out.phase = "idle"; return; }
         applying = true;   // the page reloads; the app is going away
-        await bundles.switchTo(bundle);
+        if (!(await bundles.switchTo(bundle))) throw new Error("saves");
       } catch {
         applying = false;
         Object.assign(out, { phase: "failed", why: "later" });
@@ -286,8 +295,10 @@ export function startAppChecks() {
 }
 // called every frame by main.js: notifyAppReady once the game is ready, Play's update at the first safe moment
 export const appUpdateTick = () => active?.tick();
-// the Update now button of the app (ui/online.js; `still` = the kid is still on the screen that asked): without the updater (a test door, a plugin that did not load) it is a plain failure the screen says
-export function startAppUpdate(still) {
-  if (active) active.updateNow(view, still);
-  else setAppUpdateNow("failed", 0, "later");
+// the Update now button of the app (`still` = the kid is still on the screen that asked; `out` = that screen's view): without the updater (a test door, a plugin that did not load) it is a plain failure the screen says
+function pressUpdate(still, out) {
+  if (active) active.updateNow(out, still);
+  else setView(out, "failed", 0, "later");
 }
+export const startAppUpdate = still => pressUpdate(still, view);   // the online refusal screen (ui/online.js)
+export const startHomeUpdate = still => pressUpdate(still, homeView);   // the home note (ui/home.js)

@@ -14,7 +14,7 @@ function screensOf(b) {
   // (SPEC-075: a screen that owns the Full game turns enforcing on, one that picks a picture quality leaves it: the next one starts as the web beta, owning nothing, at the pinned tier — the order of the list never matters)
   const fresh = () => {
     b.setProgress(null); b.CFG.MONETIZATION.enforce = false; b.entitlement.set("free", "test");   // (SPEC-083: a language's later screens must not inherit the Full game the "owned" screen bought in the first)
-    delete window.__bbProbeMs; b.setAppUpdateWaiting(null);
+    delete window.__bbProbeMs; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
   const win = (world, n, lose) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); if (lose) { b.giveReward(false); b.mode = "lose"; } else { b.big.hp = 0; b.giveReward(true); b.mode = "win"; } };
@@ -119,6 +119,7 @@ function screensOf(b) {
     ["grown-ups (undo offered)", () => { fresh(); b.resetMenus(); grownUps(); }, { mode: "grownups", id: "grownups:undo" }],   // (installScreens made a real reset copy: the Undo of a reset that has been done)
     ["home (quality note)", () => { fresh(); b.resetMenus(); simplified(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["home (app update note)", () => { fresh(); b.resetMenus(); b.setAppUpdateWaiting(true); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],   // SPEC-097: the game update that waits for the kid's button (the web's note, in the app)
+    ["home (app update note, the press did not work)", () => { fresh(); b.resetMenus(); b.setAppUpdateWaiting(true); b.setAppUpdateHome("failed"); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],   // SPEC-097 review: the same note says "Didn't work — tap to try again"
     ["home (app update and quality notes)", () => { fresh(); b.resetMenus(); simplified(); b.setAppUpdateWaiting(true); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
