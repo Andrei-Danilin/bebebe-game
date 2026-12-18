@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.2-dev-b18";
-const SRC_HASH = "061bf902a8";
+const SRC_HASH = "8bd1f872e0";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -40,11 +40,11 @@ const PRECACHE_SRC = [
   "./src/client/app-update.js?v=3127d7f525", "./src/client/art-names.js?v=fb1027179d",
   "./src/client/art.js?v=d309bdb915", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=a2e3e5adbc", "./src/client/audio/sfx.js?v=083f8cb375",
-  "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=179691fb7e",
+  "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=160e8c22be", "./src/client/debug.js?v=179691fb7e",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=31efdb51a5", "./src/client/finds.js?v=0561034e50", "./src/client/flow.js?v=7d8f813ea6",
-  "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=478211ec9a", "./src/client/inset.js?v=78b114314a",
-  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=2224409b61", "./src/client/main.js?v=a2c12a9e22",
+  "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=ec15b8b595", "./src/client/inset.js?v=78b114314a",
+  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=09d4e91be2", "./src/client/main.js?v=6fe17421ab",
   "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=6b0792bf11",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=f13439feca",
   "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=7ca6f89de3",
@@ -56,7 +56,7 @@ const PRECACHE_SRC = [
   "./src/client/rewards.js?v=6fa7bf66c1", "./src/client/save.js?v=d676eb2417",
   "./src/client/screen-art.js?v=8eba5dcac4", "./src/client/screen.js?v=6db5cfbf82",
   "./src/client/secrets.js?v=d6f805ace9", "./src/client/shop.js?v=e267f27e8c", "./src/client/sound.js?v=b2d47aa552",
-  "./src/client/state.js?v=d9ecd860cf", "./src/client/storage.js?v=6816f3175c",
+  "./src/client/state.js?v=72f4aeccb0", "./src/client/storage.js?v=6816f3175c",
   "./src/client/three/batch.js?v=b5ae8d82a4", "./src/client/three/blobs.js?v=2a47b2532a",
   "./src/client/three/bosses.js?v=7814dfb8d4", "./src/client/three/camera.js?v=1873f24e83",
   "./src/client/three/characters.js?v=a58ddae48f", "./src/client/three/extras.js?v=eecee236e7",
@@ -90,7 +90,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/sticker.js?v=fec4330182", "./src/client/ui/stop.js?v=44e266c14a",
   "./src/client/ui/story.js?v=a0f05abd65", "./src/client/ui/text.js?v=218e2b37c2",
   "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30", "./src/client/update.js?v=e702121a73",
-  "./src/client/warm.js?v=6a2d57b991", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=8b0b0d900b",
+  "./src/client/warm.js?v=048cd0a295", "./src/core/active.js?v=70aa836ebd", "./src/core/autopilot.js?v=8b0b0d900b",
   "./src/core/big.js?v=01d142b70a", "./src/core/bots.js?v=32defc7e5b", "./src/core/build.js?v=1df37fc30c",
   "./src/core/compat.js?v=6879097400", "./src/core/config.js?v=0a293a741a", "./src/core/deploy.js?v=fcde3e2878",
   "./src/core/difficulty.js?v=72aff2bd1e", "./src/core/economy.js?v=bb1ce3aa67", "./src/core/events.js?v=53a9302cd7",

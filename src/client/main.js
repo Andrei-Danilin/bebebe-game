@@ -12,7 +12,7 @@ import { setHooks } from "../core/hooks.js";
 import { noGameRng, setStrictRng } from "../core/util.js";
 import { earlyQuality, initQuality, qualityFrame } from "./adaptive.js";
 import { artGate, artKeep, artSweep, initArt, mapBgArt } from "./art.js";
-import { cadence, newCadence } from "./cadence.js";
+import { cadence, newCadence, newUiCadence, uiCadence, uiDrew } from "./cadence.js";
 import { installDebug } from "./debug.js";
 import { adoptErrorLog, cardOpen, failStart, initErrors, logError, reportError } from "./errors.js";
 import { mapTick, openScene, redress, resetWorld, seedRandom, syncStock } from "./flow.js";
@@ -44,7 +44,7 @@ import { askMove, initMove, moveDue } from "./move.js";
 import { openFirstTutorial } from "./tutorial.js";
 import { firstTutorial } from "./tutorial-data.js";
 import { initUpdates } from "./update.js";
-import { warmBuild, warmUpload } from "./warm.js";
+import { warmBuild, warmStart, warmUpload } from "./warm.js";
 import { showDueNote } from "./ui/grownups.js";
 import { initOnlinePlay } from "./online/play.js";
 import { hasOnlineLink, initOnline, openOnlineLink, takeOnlineLink } from "./ui/online.js";
@@ -115,6 +115,7 @@ async function boot() {
   tutorialDue = firstTutorial(progress) && window.__bbNoTutorial !== true;
   // SPEC-049: a first-launch tutorial that was left before its end is offered once more: a small card on the home screen, after the language screen
   resumeDue = !tutorialDue && resumeSaved() && window.__bbNoTutorial !== true;
+  await warmStart(() => drawUI(ui.T));        // SPEC-099: the shaders and the first picture (3D and 2D), behind the splash
   window.__bbReady = true;
   hideSplash();                               // SPEC-054 AC 9
   last = performance.now();
@@ -136,6 +137,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   try { tick(now); } catch (e) { clearHold(); reportError(e); }
 }
+const ui2D = newUiCadence();
 const view3D = { cadence: newCadence(), settling: false, fit: -1, built: -1 };   // what the last frame knew about the 3D (cadence.js)
 function tick(now) {
   // первая метка rAF бывает раньше performance.now() при запуске: dt < 0 раскачивал тряску камеры (shake − dt) — не меньше 0
@@ -172,13 +174,15 @@ function tick(now) {
     updateMinimapFade(dt);                  // телефон: мини-карта бледнеет, когда под ней герой или Большой (SPEC-010)
     // SPEC-040 AC 3: the world is drawn only when the screen shows it (cadence.js); drawUI, the logic and the camera run on every frame
     if (fitCount !== view3D.fit || rebuilt.n !== view3D.built) { invalidateSnapshot(); view3D.fit = fitCount; view3D.built = rebuilt.n; }   // the canvas is empty / stale
+    const menuFps = isTouch ? LOOK.MENU_FPS_TOUCH : LOOK.MENU_FPS;       // SPEC-099: a touch device redraws the menus less often
     const previews = previewsShown(), draw = cadence(view3D.cadence, { mode, rotated: rotateWall(), page: !!document.getElementById("grownups"), previews,
-      snap: snapshotValid(), menuFps: LOOK.MENU_FPS, seq: ui.screenSeq, fit: fitCount, builds: rebuilt.n, settling: view3D.settling }, now);
+      snap: snapshotValid(), menuFps, seq: ui.screenSeq, fit: fitCount, builds: rebuilt.n, settling: view3D.settling }, now);
     warmUpload(draw === "world");            // SPEC-040 AC 4: the world of the open card's level, uploaded a few parts a frame (warm.js)
     if (draw === "world") view3D.settling = render3D(ui.T, previews);
     else if (draw === "previews") previewsOverSnapshot(ui.T);
     // SPEC-048: the screen's pictures are asked for (and the next screen's); a change to a screen whose pictures are not in yet keeps the old canvas for ≤ ART_WAIT s
-    if (screenGate(now, fitCount)) drawUI(ui.T);
+    const due = uiCadence(ui2D, { touch: isTouch, mode, rotated: rotateWall(), dirty: ui.redraw, fps: menuFps, seq: ui.screenSeq, fit: fitCount }, now);   // SPEC-099: the 2D layer is drawn when something changed (a touch device), in play every frame
+    if (screenGate(now, fitCount) && due) { drawUI(ui.T); uiDrew(ui2D, now); ui.redraw = false; }
   });
 }
 

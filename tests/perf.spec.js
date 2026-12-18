@@ -333,6 +333,63 @@ test("SPEC-040 AC 3: the menus render at most LOOK.MENU_FPS (30) frames per seco
   for (const [name, o] of Object.entries(out)) expect(o.perSec, `${name} renders ${o.perSec}/s`).toBeLessThanOrEqual(30 * 1.1);
   expect(errors).toEqual([]);
 });
+// SPEC-099 (touch devices): the menus redraw at most 10 times a second — the 3D showcase and the 2D layer — and a change draws at once; the first picture is drawn behind the splash
+test.describe("touch device menus (SPEC-099)", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
+  test("SPEC-099 AC 1 / 2: home and the map render the world and the 2D layer at most LOOK.MENU_FPS_TOUCH (10) times a second", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await openGame(page, { query: "?phone=1" });
+    const cap = await page.evaluate(() => window.__bb.CFG.MENU_FPS_TOUCH);
+    expect(cap).toBe(10);
+    const out = {};
+    for (const [name, go] of [["home", () => { window.__bb.mode = "home"; }], ["map", () => { window.__bb.mode = "map"; }]]) {
+      await page.evaluate(go); await settle(page);
+      out[name] = await page.evaluate(() => new Promise(resolve => {
+        const b = window.__bb, a = b.sim(), t0 = performance.now(); let loop = 0;
+        const tick = () => { loop++; if (performance.now() - t0 < 2500) requestAnimationFrame(tick); else { const s = b.sim(), sec = (performance.now() - t0) / 1000; resolve({ renders: (s.renders - a.renders) / sec, draws: (s.draws - a.draws) / sec, loop: loop / sec }); } };
+        requestAnimationFrame(tick);
+      }));
+    }
+    record("touch menu renders and 2D draws per second", out);
+    // the cap only shows where the frame loop is faster than it
+    test.skip(out.home.loop < 30 || out.map.loop < 30, `the frame loop runs ${round1(out.home.loop)} / ${round1(out.map.loop)} fps: the touch cap cannot be seen here`);
+    for (const [name, o] of Object.entries(out)) { expect(o.renders, `${name} renders ${round1(o.renders)}/s`).toBeLessThanOrEqual(cap * 1.2); expect(o.draws, `${name} draws the 2D layer ${round1(o.draws)}/s`).toBeLessThanOrEqual(cap * 1.2); }
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-099 AC 2: a changed screen, a tap and a key draw the 2D layer in the very next frame", async ({ page }) => {
+    const errors = await openGame(page, { query: "?phone=1" });
+    await settle(page);
+    const r = await page.evaluate(async () => {
+      const b = window.__bb, raf = () => new Promise(res => requestAnimationFrame(res)), out = {};
+      // right after a draw: the periodic redraw is not due, so a draw in the next frame is the change's
+      const afterDraw = async () => { for (let d = b.sim().draws, n = 0; b.sim().draws === d && n < 200; n++) await raf(); };
+      const nextDraw = async change => { await afterDraw(); const d = b.sim().draws; change(); await raf(); return b.sim().draws - d; };
+      out.screen = await nextDraw(() => { b.mode = "map"; });
+      out.tap = await nextDraw(() => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+      out.key = await nextDraw(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })));
+      out.resize = await nextDraw(() => window.dispatchEvent(new Event("resize")));
+      return out;
+    });
+    expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, resize: 1 });
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-099 AC 3: the first world frame and the first 2D screen are drawn before the game says it is ready", async ({ page }) => {
+    // the draw calls of the 3D and the clears of the 2D canvas, counted from the page's first script to the moment __bbReady is set
+    await page.addInitScript(() => {
+      const w = /** @type {any} */ (window), n = { gl: 0, ui: 0 };
+      for (const k of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"]) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { n.gl++; return o.apply(this, a); }; }
+      const oc = CanvasRenderingContext2D.prototype.clearRect;
+      CanvasRenderingContext2D.prototype.clearRect = function (...a) { if (this.canvas.id === "game") n.ui++; return oc.apply(this, a); };
+      let ready;
+      Object.defineProperty(window, "__bbReady", { configurable: true, get: () => ready, set: v => { ready = v; if (v === true) w.__atReady = { ...n }; } });
+    });
+    const errors = await openGame(page, { query: "?phone=1" });
+    const at = await page.evaluate(() => /** @type {any} */ (window).__atReady);
+    expect(at.gl, "3D draw calls before ready (the shaders compiled, the scene drawn once)").toBeGreaterThan(0);
+    expect(at.ui, "the 2D layer drawn before ready").toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+});
 test.describe("rotate overlay", () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 667 } });   // a phone held upright
   test("SPEC-040 AC 3: no render3D under the rotate overlay", async ({ page }) => {
