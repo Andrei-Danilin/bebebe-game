@@ -3,7 +3,7 @@ import { CELL, CFG, COLS, H, W } from "./config.js";
 import { angDiff, clamp, dist, rand, turnToward } from "./util.js";
 import { bossPower } from "./mood.js";
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
-import { steerTo } from "./path.js";
+import { resolveWalls, steerTo } from "./path.js";
 import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickKidCost, trickQuiet } from "./tricks/query.js";
 import { canSee, inCone } from "./vision.js";
@@ -34,6 +34,7 @@ export function updateBots(dt) {
   const downed = G.littles.filter(l => l.state === "down" && l.botWait <= 0)   // боты ждут BOT_RESCUE_DELAY после падения
     .sort((a, b) => ((a.kind === "player" ? 0 : 1) - (b.kind === "player" ? 0 : 1)) || (a.downTimer - b.downTimer));
   const free = new Set(bots), rescueTarget = new Map();
+  const team = G.littles.filter(l => l.kind === "bot"), spots = CFG.BOT_SPREAD_ON ? [] : null;   // SPEC-100: the waiting places taken this step
   for (const d of downed) {
     let best = null, bd = Infinity;
     for (const b of free) { const dd = dist(b, d); if (dd < bd) { bd = dd; best = b; } }
@@ -98,9 +99,8 @@ export function updateBots(dt) {
           moved = steerTo(b, G.big.x + Math.cos(a) * rr, G.big.y + Math.sin(a) * rr, speed * frac, dt, true);
         } else {
           b.task = "lurk";
-          const g = lurkPoint(back + b.offset * 2.2);
-          frac = lurkTip ? CFG.TIPTOE_MULT : CFG.BOT_LURK_MULT;
-          if (Math.hypot(g.x - b.x, g.y - b.y) > 20) moved = steerTo(b, g.x, g.y, speed * frac, dt, true);
+          const w = lurk(b, { back, speed, lurkTip, dt }, team, spots);
+          moved = w.moved; frac = w.frac;
         }
       }
     }
@@ -114,6 +114,16 @@ export function updateBots(dt) {
   G.prevToken = G.attackToken;
 }
 
+// ждёт своей очереди: идёт к своему месту позади Большого (SPEC-100: у каждого бота своё, spots — места, занятые в этом шаге; null — как раньше)
+function lurk(b, { back, speed, lurkTip, dt }, team, spots) {
+  const frac = lurkTip ? CFG.TIPTOE_MULT : CFG.BOT_LURK_MULT;
+  const g = lurkPoint(spots ? back + CFG.BOT_SPREAD_ARC * ((team.indexOf(b) + 0.5) / team.length - 0.5) : back + b.offset * 2.2, spots);
+  if (spots) spots.push(g);
+  const moved = Math.hypot(g.x - b.x, g.y - b.y) > 20 && steerTo(b, g.x, g.y, speed * frac, dt, true);
+  if (spots) giveWay(b, team, dt);
+  return { moved, frac };
+}
+
 // SPEC-022: точка p (бот или упавший, к которому он идёт; o — бот рядом с ним) — перед самым злым папой ближе WIDE_PUSH_R + BOT_WIDE_KEEP
 // клеток, а он может толкнуть (не стоит после толчка, не в шоке, не лежит, не красный, не отдыхает)
 function wideDanger(p, o = null) {
@@ -121,13 +131,26 @@ function wideDanger(p, o = null) {
   const keep = (CFG.WIDE_PUSH_R + CFG.BOT_WIDE_KEEP) * CELL + (o ? o.r * 2 : 0);
   return dist(p, G.big) < keep && angDiff(G.big.dir, Math.atan2(p.y - G.big.y, p.x - G.big.x)) <= CFG.WIDE_PUSH_ARC * Math.PI / 360;
 }
-// Где ждать боту: в 170 px за Большим, но не в его доме; точка в стене или за водой — ближайшая свободная клетка
-function lurkPoint(a0) {
+// Где ждать боту: в 170 px за Большим, но не в его доме; точка в стене или за водой — ближайшая свободная клетка.
+// SPEC-100: spots — места, которые другие ждущие боты заняли в этом шаге; ближе BOT_SPREAD_GAP к ним не встаём (следующий угол), нет места — первое
+function lurkPoint(a0, spots) {
+  let first = null;
   for (const k of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, Math.PI]) {
     const a = a0 + k, p = { x: clamp(G.big.x + Math.cos(a) * 170, 24, W - 24), y: clamp(G.big.y + Math.sin(a) * 170, 24, H - 24) };
-    if (!inDanger(p)) return freePointNear(p);
+    if (inDanger(p)) continue;
+    const q = freePointNear(p);
+    if (!spots || !spots.some(s => dist(s, q) < CFG.BOT_SPREAD_GAP)) return q;
+    first ??= q;
   }
-  return nearestExit(G.big);
+  return first ?? nearestExit(G.big);
+}
+// SPEC-100: a waiting bot steps away from every bot nearer than BOT_SPREAD_GAP (on the way they would walk in a row, a heap)
+function giveWay(b, team, dt) {
+  for (const o of team) {
+    const dx = b.x - o.x, dy = b.y - o.y, d = Math.hypot(dx, dy);
+    if (o !== b && o.state === "ok" && d < CFG.BOT_SPREAD_GAP) { b.x += dx / (d || 1) * CFG.BOT_SPREAD_PUSH * dt; b.y += dy / (d || 1) * CFG.BOT_SPREAD_PUSH * dt; }
+  }
+  resolveWalls(b);
 }
 function freePointNear(p) {
   const i = cellIdx(p.x, p.y);

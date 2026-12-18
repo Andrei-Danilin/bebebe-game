@@ -527,7 +527,7 @@ test("snowball and plane: a bot or the autopilot runs through one that lies near
 });
 test("same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with WORLD_ITEMS_ON 0 none appears", () => {
   const run = on => {
-    const keep = CFG.WORLD_ITEMS_ON; CFG.WORLD_ITEMS_ON = on;
+    const keep = [CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON]; CFG.WORLD_ITEMS_ON = on; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the uses were counted with the bots of the time
     try {
       const sig = [], counts = {}, seen = new Set();
       for (const world of ["field", "city", "school", "beach", "winter"]) for (const seed of [21, 22]) {
@@ -538,7 +538,7 @@ test("same seed, same game: the five world levels play the same twice, with worl
         sig.push(g.events.map(e => e.type + e.t.toFixed(3)).join(), g.big.x, g.big.y);
       }
       return { sig: JSON.stringify(sig), counts, seen };
-    } finally { CFG.WORLD_ITEMS_ON = keep; }
+    } finally { [CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON] = keep; }
   };
   const a = run(1), b = run(1);
   assert.equal(a.sig, b.sig, "deterministic");
