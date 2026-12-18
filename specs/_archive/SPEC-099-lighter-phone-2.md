@@ -1,6 +1,6 @@
 # SPEC-099 — Lighter phone, round 2
 
-Status: ready
+Status: done (merged by "Merge SPEC-099", see git log)
 Complexity: M
 Branch: SPEC-099-lighter-phone-2
 Decided by: Andrei (2026-12-18: "the graphics are cartoonish, it is fine to drop detail", simplify further; and that he also plays on a Samsung Galaxy A20s); the measures and numbers are Claude's.
