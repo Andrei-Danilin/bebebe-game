@@ -30,14 +30,14 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.2-dev-b18";
-const SRC_HASH = "29cec15e24";
+const SRC_HASH = "48c815c129";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
   "./src/client/adaptive.js?v=05850924cf", "./src/client/app-manifest.js?v=cb024fd85b",
-  "./src/client/app-update.js?v=c0b65564ff", "./src/client/art-names.js?v=fb1027179d",
+  "./src/client/app-update.js?v=3127d7f525", "./src/client/art-names.js?v=fb1027179d",
   "./src/client/art.js?v=d309bdb915", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=a2e3e5adbc", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=179691fb7e",

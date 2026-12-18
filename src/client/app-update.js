@@ -96,7 +96,7 @@ function createPlayUpdates({ adapter, cfg, settle, network }) {
     next(ready) {
       if (downloaded) {
         return async () => {
-          await settle();
+          if (!(await settle())) return false;   // the saves did not flush: not now (the next safe moment asks again), like switchTo
           try { await adapter.store.complete(); } catch (e) { downloaded = false; throw e; }
           return true;
         };
@@ -196,7 +196,7 @@ function createBundles({ adapter, cfg, settle }) {
  * @param {{ adapter: any, versionCode: () => Promise<number>, get: (url: string) => Promise<string>, settled: () => Promise<any>, issued?: { get: () => Promise<number>, set: (n: number) => any }, log?: (text: string) => void, booted?: () => boolean, now?: () => number, network?: () => boolean, cfg?: any }} deps
  */
 export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
-  let last = null, busy = false, applying = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
+  let last = null, busy = false, applying = false, pressed = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
   const flushed = async () => (await within(Promise.resolve().then(settled).then(() => true, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or the write failed: the save module logged it)
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
@@ -245,7 +245,8 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
      * the kid has gone somewhere else meanwhile (a level): then the bundle waits for the next press. A bundle this app cannot run → Google Play's immediate update; anything else → failed.
      */
     async updateNow(out, still = () => false) {
-      if (out.phase === "working") return;
+      if (out.phase === "working" || pressed || applying) return;   // one update at a time: a second screen's press (or a repeat) ends here, never a second switch
+      pressed = true;
       Object.assign(out, { phase: "working", percent: 0, why: "" });
       try {
         const { m, verdict, listed } = await reader.latest();
@@ -258,7 +259,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       } catch {
         applying = false;
         Object.assign(out, { phase: "failed", why: "later" });
-      }
+      } finally { pressed = false; }
     }
   };
 }

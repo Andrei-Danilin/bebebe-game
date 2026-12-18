@@ -539,6 +539,18 @@ test("Play: a newer app in Play is a flexible update, asked once, when the bundl
   assert.ok(!early.more.includes("flexible"), "not before the game is ready (the bundle is not known to be fine)");
 });
 
+test("Update now from two screens at once is one switch: the second press ends without a second `set` (SPEC-097 fix check)", async () => {
+  const r = rig(), home = { phase: "idle", percent: 0 }, refusal = { phase: "idle", percent: 0 };
+  await Promise.all([r.u.updateNow(home, () => true), r.u.updateNow(refusal, () => true)]);
+  assert.equal(sets(r.log).length, 1, "one set");
+  assert.equal(refusal.phase, "idle", "the second press changed nothing");
+  const fail = rig({ settled: async () => { throw new Error("quota"); } }), a = { phase: "idle", percent: 0 }, b = { phase: "idle", percent: 0 };
+  await Promise.all([fail.u.updateNow(a, () => true), fail.u.updateNow(b, () => true)]);
+  assert.deepEqual([sets(fail.log), a.phase, b.phase], [[], "failed", "idle"]);
+  await fail.u.updateNow(b, () => true);
+  assert.equal(b.phase, "failed", "once the first press is over, a press runs again");
+});
+
 test("Play: immediate when Play marks the update high priority; nothing when there is none or the update is not allowed; an online room blocks it", async () => {
   const high = playRig({ store: { ...PLAY, priority: 5 } });
   await high.u.check(); high.u.tick(); await later();
@@ -572,8 +584,9 @@ test("Play: a flexible update that came down is installed at the next safe momen
   const slow = playRig({ store: { ...PLAY, downloaded: true }, settled: () => new Promise(r => { release = r; }), cfg: { ...CFG, FLUSH_WAIT: 5 } });
   await slow.u.check(); slow.u.tick(); await later();
   assert.ok(!slow.log.includes("complete"), "the write has not answered");
-  release(); await later();
-  assert.ok(slow.log.includes("complete"));
+  assert.ok(!slow.log.includes("complete"), "a write that did not answer in time: no install (the saves are not safe)");
+  slow.u.tick(); await later(); release(); await later();
+  assert.ok(slow.log.includes("complete"), "the next safe moment asks again, with the write answered");
 });
 
 test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", async () => {
