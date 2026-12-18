@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Online: smoother play on slow or far-away connections (SPEC-096): the other kids and Dad stop freezing and jumping, your own hero is pulled back less, and a hug that looked right counts more often.
 - Menus, texts and pictures are sharp on phones (SPEC-092).
 - On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
 
