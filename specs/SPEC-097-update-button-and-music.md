@@ -1,0 +1,59 @@
+# SPEC-097 — The game update is a button; the music starts with the home screen; no picture note on phones
+
+Status: ready
+Complexity: M
+Branch: SPEC-097-update-button-music
+Decided by: Andrei (2026-12-18, Samsung S20, after SPEC-094..096: "давай может явно делать не в фоне? чтобы пользователь сам решал когда нажать кнопку обновить — неясно просто когда это происходит"; the music starts 20–30 s after the app is open; after ~30 s the note "Picture simplified for smooth play · Change" appears; "по графике я особой разницы восприятия игры не заметил так что можно еще упрощать"). The fixes are Claude's. Part C changes SPEC-075 AC 12–14 for touch devices (Andrei's wish, above).
+
+## Description
+**A.** In the Android app a new game version is still downloaded in the background (Wi-Fi only, signed, unchanged) but is never started by itself. When a downloaded and verified version waits, the home screen shows the yellow note "A new version is ready — tap to update" (the note the web game already has). Tapping it saves the game and starts the new version; the page reloads, once, because the kid asked for it. **B.** The theme plays with the home screen instead of 20–30 s later. **C.** Phones no longer measure their speed at the start and no longer show the picture note: they start at the light setting.
+
+## Goal
+The kid (or the grown-up) decides when the app changes version; nothing reloads by itself. The music is there at the start. The yellow picture note does not appear on a phone that was never slow.
+
+## Context
+- **A.** `src/client/app-update.js` (SPEC-061, SPEC-094): `check()` downloads the bundle into `createBundles` (`pending`); SPEC-094 added `launch()`, which `main.js` awaits behind the native splash and which switches to a waiting bundle at the next start. `updateNow(out, still)` is the one other way to `set` (the online refusal screen's "Update now", `ui/online.js`): it asks the signed manifest again (`reader.latest()`), takes the waiting bundle (`ensureDownloaded` finds `pending`: no second download), writes the saves (`settle`) and switches; a hold / older build / failure drops the bundle. There is no "Update now" on the grown-ups screen. **One way to switch stays: `updateNow`.** The home screen has the web's note `home:update` (`ui/home.js` `homeNotes`, text `updateReady`, `update.js`), drawn only when the service worker has a newer version; the app has no service worker, so the two never meet.
+- **B.** `src/client/audio/music.js`: a track is two `HTMLAudioElement`s from a small pool; the one `error` listener of an element (`newPart`) marks the track that owns the element **now** as failed, whatever that element did before: the empty-wav unlock and the `removeAttribute("src"); load()` of a released element can end in an `error` event that is then blamed on the theme. A failed track is tried again only after `LOOK.AUDIO.MUSIC_RETRY` (20 s): the measured start 20–30 s late. The audio engine starts at the first gesture (`sound.js` `initAudio`); the Android WebView of the app (Capacitor sets `mediaPlaybackRequiresUserGesture` false) may start it without one.
+- **C.** `src/client/adaptive.js`: the start probe draws the home scene and measures; on a slow phone the first probe measures the shader compiling (300–916 ms), says medium, the retry (SPEC-075 AC 13) comes after "the first idle second" and also says medium, and the home screen shows the note (AC 14). Two faults: (1) `main.js` `tick` passes the **unclamped** `real` to `qualityFrame`; the first frame's rAF time is earlier than `last` (set at the end of `boot`), so `real` is negative by the boot's length, `retryProbe` adds it to `retryIdleS` and the retry comes that much later; (2) on a touch device `high` and `medium` (`LOOK.QUALITY`) differ only in decor (1 against 0.75; the same dpr cap 1.5, no shadow map since SPEC-095, MSAA, grain), and Andrei saw no difference.
+
+## Out of scope
+The download rules (Wi-Fi only, signature, hold, rollback, `BOOT_WAIT` numbers of the manifest), Google Play's in-app update (its finished flexible update is still installed at the next safe moment, as SPEC-061 decided; BACKLOG if Andrei wants a button for it too), the online refusal screen's own Update now (unchanged), the web's service-worker note (unchanged), the step-down in play, the PC's probe and note, a new music file, a native change (no `bundleNeeds` raise, no Play build).
+
+## Acceptance criteria
+
+### A. Update by a button
+1. **A verified bundle waiting is known.** `createUpdater().bundleReady()` is true after a check that ended with the manifest saying "switch" and the bundle on the device (just downloaded, or downloaded by an earlier run and still listed), and false when none waits, after a hold / older build / replay / refused signature dropped it, and after a failed switch. A bundle that waits for Wi-Fi is not ready. → core tests (`tests/core/app-update.test.mjs`, fake adapter).
+2. **Nothing switches by itself, ever.** `launch()` and `startDownloaded` are removed; `initAppUpdate` makes the updater and returns at once (`main.js` no longer waits for it); no `tick`, check or start calls `set`. A bundle an earlier run downloaded becomes ready when the first check of the new run has verified it (the signed manifest is asked then, as before). → core tests (the SPEC-094 launch tests are rewritten: the same bundle, the same manifests, no `set`; ready only on "switch for that very bundle").
+3. **The home note.** In the app, when `appUpdateWaiting()` is true the home screen draws the note `home:update` with the existing text `updateReady` (en, es, pt, ru: already there, fits its role size in the audit); its tap is `startAppUpdate(onHome)`. While it works (`phase: working`) a second tap does nothing. The web's note is unchanged (one note: the app's wins; they never coexist). A new line in `tests/audit-screens.js` ("home (app update note)") puts it into the layout audit. → `tests/native.spec.js` / `tests/menus.spec.js` (fake bridge, `__bb.setAppUpdateWaiting`), the audit.
+4. **The press switches safely.** The tap flushes the saves, asks the signed manifest once more and switches to the waiting bundle with no second download; a hold, an older build, a replay or a failing `set` drops the bundle, the note goes away and the game plays on; it switches only while the kid is on the home screen or the map (`still` / `safeMoment`). → core tests (extend "Update now" tests: a waiting bundle gives no `download`; the order get → flush → set).
+5. **The online refusal screen** keeps its Update now button; with a bundle waiting the press switches at once. → core test of AC 4 (the same `updateNow`).
+6. **The smoke proves a switch.** `scripts/app-update-smoke.js` "switch": B is downloaded, the page does not reload; the page shows the note `home:update`; the smoke taps it (`__bb.tapButton("home:update")`); B runs (stamp and plugin agree), the save is kept, it stays after `READY_WAIT`. The kill-and-start before the switch goes (and the old-bundle-never-hid-the-splash check: the reload is now the kid's, so the splash stamp check is dropped for B, kept as "the page of A hid it once"). "rollback" taps the note the same way for D. → `tests/core/app-update-smoke.test.mjs`, the CI job `update-smoke`.
+7. **Web / PWA: unchanged.** The service worker already shows the same note and applies it on a tap (SPEC-038); nothing to add. → existing `tests/pwa.spec.js`.
+
+### B. Music at the start
+8. **An error belongs to the file the element was asked for.** An element's `error` marks its track failed only when the element's `src` is that track's file (not the empty unlock wav, not a released or reused element); the unlock and release of pool elements never fail a track. → `tests/music-resilience.spec.js` (an error event dispatched on an element during its unlock / after its release does not fail the theme; a real 404 of the theme still does).
+9. **A failed track is tried again soon, with backoff.** `LOOK.AUDIO.MUSIC_RETRY` becomes a list of waits `[1, 2, 5, 10, 20]` s (the n-th failure of that track waits the n-th, the last one repeats); the count of a track goes away when it plays. The test of "a world track that failed" keeps passing; a theme that fails once plays within ~2 s after the file is back. → `tests/music-resilience.spec.js`.
+10. **A failure is logged**: one line in the local error log (`bebebe-errors`) per failure with the track name and the media error code (`MediaError.code`), nothing else (no names, no saves). → same file, and `tests/errors.spec.js` rules hold (the log's format).
+11. **In the app the engine starts at boot.** With `isNative()`, `main.js` calls `initAudio()` once after the first frame (the music element pool and the sounds' files start loading then, not before the level build); the Music switch is honoured (`musicOn`); the first touch still starts and unlocks everything as today if the context did not run. The web keeps the gesture rule (nothing starts before a gesture). → `tests/native.spec.js` (fake bridge: the audio context exists without a gesture; without the bridge it does not).
+
+### C. No picture note on phones
+12. **The first frame's time is never negative.** `main.js` `tick` clamps `real` at 0 for `qualityFrame` (the same value `noteFrame` and the game already get), and `retryProbe` ignores a negative or non-finite time. → `tests/quality.spec.js` (`qualityFrame(-0.5, "home", …)` adds nothing to the idle count).
+13. **A touch device skips the probe.** In auto mode on a touch device (`isTouch`) the start picks `LOOK.QUALITY.touchStart` ("medium": decor 0.75) with no probe and no retry (`probeMs` stays null, `retryDue` false); the same when "Auto" is chosen again in Settings. The PC keeps the probe, the retry and everything of SPEC-075 AC 12–14. **This replaces SPEC-075 AC 12–14 for touch devices.** → `tests/quality.spec.js`.
+14. **The note says what is true.** The note and the "Now: … simplified" line of Settings show only when auto runs below the **start tier of the device** (high on a PC, `touchStart` on touch): a step-down in play to low on a phone still tells; a phone at its start tier does not. → `tests/quality.spec.js`, the layout audit's existing "home (quality note)" and Settings lines keep passing.
+
+### Docs
+15. `docs/release-android.md` (when an update starts: the note, never by itself; the first update of apps built before SPEC-094 is as before), `docs/android.md` if it names the launch switch, `docs/architecture.md` (the `app-update.js` row: no `launch`, `bundleReady`, `appUpdateWaiting`, the audio start, the touch start tier; the `__bb` list: `setAppUpdateWaiting`, `appUpdateWaiting`), `docs/security/threat-model.md` E17 ("When it switches": only on a press, after a fresh verified "switch"), `docs/audio.md` if it names the retry, SPEC-075's text in `docs/game-design.md` (the picture quality rule on touch), CHANGELOG under Unreleased: "Android app: a new game version starts when you tap the note, never by itself (SPEC-097)", "Music starts with the home screen (SPEC-097)", "Phones start at the light picture, with no note about it (SPEC-097)".
+
+## Implementation steps
+1. Failing core tests (AC 1, 2, 4), then `app-update.js` (`bundleReady`, `appUpdateWaiting`, the test door, no `launch`) and `main.js`.
+2. Failing Playwright tests (AC 3), the home note, the audit line, `__bb` surface fixture.
+3. Failing music tests (AC 8–10), then `music.js` and `look.js`; the native boot start (AC 11).
+4. Failing quality tests (AC 12–14), then `adaptive.js`, `main.js`, settings line.
+5. The smoke script (AC 6), docs, CHANGELOG, `npm run precache`.
+
+## Numbers and texts
+| key | value |
+|---|---|
+| `LOOK.AUDIO.MUSIC_RETRY` | `[1, 2, 5, 10, 20]` s (was 20) |
+| `LOOK.QUALITY.touchStart` | `"medium"` |
+| texts | none new: the note is `updateReady` in en, es, pt, ru |
