@@ -523,7 +523,8 @@ async function drawnTexts(page, setup, arg) {
     const proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, seen = new Set();
     proto.fillText = function (t, ...a) { seen.add(String(t)); return of.call(this, t, ...a); };
     proto.strokeText = function (t, ...a) { seen.add(String(t)); return os.call(this, t, ...a); };
-    requestAnimationFrame(() => requestAnimationFrame(() => { proto.fillText = of; proto.strokeText = os; res([...seen]); }));
+    const afterDraw = f => { const d0 = window.__bb.sim().draws, w = n => requestAnimationFrame(() => (window.__bb.sim().draws === d0 && n < 120 ? w(n + 1) : f())); w(0); };   // SPEC-099: a touch device draws a menu only now and then: the window of the hook holds a draw
+    afterDraw(() => requestAnimationFrame(() => { proto.fillText = of; proto.strokeText = os; res([...seen]); }));
   }));
 }
 const LEAK_SCREENS = [

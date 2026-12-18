@@ -37,7 +37,8 @@ async function drawnIn(page, name) {
     };
     wrap("fill", function () { triangle(this, "fill", this.fillStyle); });
     wrap("stroke", function () { triangle(this, "stroke", this.strokeStyle); });
-    requestAnimationFrame(() => requestAnimationFrame(() => { for (const fn in orig) P[fn] = orig[fn]; res({ texts, triangles }); }));
+    const afterDraw = f => { const d0 = window.__bb.sim().draws, w = n => requestAnimationFrame(() => (window.__bb.sim().draws === d0 && n < 120 ? w(n + 1) : f())); w(0); };   // SPEC-099: a touch device draws a menu only now and then: the window of the hook holds a draw
+    afterDraw(() => requestAnimationFrame(() => { for (const fn in orig) P[fn] = orig[fn]; res({ texts, triangles }); }));
   }));
 }
 
