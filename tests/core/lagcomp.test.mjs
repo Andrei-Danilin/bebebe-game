@@ -1,5 +1,5 @@
 // SPEC-062 AC 5 / 6 / 8a (the core's part): the pickup and hug rules the client also asks are one definition (core/pickup.js); the Room's lag compensation hook (game.rewind) judges a hug
-// against Dad as the kid saw him, and a push only when Dad touches the kid in the present AND in the Dad the kid saw. No rewind (a single game, bots): the rules as before.
+// against Dad as the kid saw him, and a push (and the chase) only when Dad reaches the kid in the Dad the kid saw (SPEC-098: the present Dad does not count). No rewind (a single game, bots): the rules as before.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, GLOVES, catchUpStep, checkContacts, separate, createGame, hugContact, hugPower, hugReady, hugSound, newInput, pickKey, pickupEffects, pickupKind, spawnStar, step, touchesItem, touchesStar, updateItems, updateStars, withGame } from "../../src/core/index.js";

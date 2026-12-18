@@ -277,7 +277,9 @@ test("SPEC-062 AC 6: Dad's history gives his place N ms ago (at least one step b
   // SPEC-096 AC 4: the delay his client really draws behind (`view`) takes the place of INTERP_MS; the cap and the history are raised for a 340 ms round trip; an absurd view is no way round the cap
   assert.equal(rewindMs(150, 0, 150), 150 * o.REWIND_RTT_SHARE + 150, "his view delay counts");
   assert.equal(rewindMs(340, 1, 120), 340 * o.REWIND_RTT_SHARE + 120 + step, "a 340 ms ping with a stretched picture and a short queue is inside the cap");
-  assert.ok(rewindMs(340, 1, 120) > 250 && o.REWIND_CAP_MS >= 650 && o.REWIND_KEEP_MS >= 700, "beyond the old cap of 250 ms, kept long enough");
+  assert.ok(rewindMs(340, 1, 120) > 250, "beyond the old cap of 250 ms");
+  assert.equal(o.REWIND_CAP_MS, 650, "SPEC-098 AC 5: the cap");
+  assert.equal(o.REWIND_KEEP_MS, 700, "SPEC-098 AC 5: the history kept");
   assert.equal(rewindMs(100, 0, 1e9), Math.min(o.REWIND_CAP_MS, 100 * o.REWIND_RTT_SHARE + o.INTERP_MAX_MS), "an absurd view is cut at INTERP_MAX_MS");
   assert.equal(rewindMs(5000, 0, 1e9), o.REWIND_CAP_MS, "and the cap holds");
   const trail2 = new DadTrail();

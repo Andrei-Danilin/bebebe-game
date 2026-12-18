@@ -213,3 +213,15 @@ test("SPEC-098 AC 2: predictStep stops the hero at r + R from the drawn Dad; a k
   predictStep(view, hero, { mx: 0, my: 0, tiptoe: false });
   assert.equal(hero.x, x0, "a hugging kid is not moved");
 });
+
+// SPEC-098 review: the replay of the unacknowledged steps keeps the hero out of Dad as predictStep does, so a kid who holds the stick into a standing Dad sees no correction
+test("SPEC-098 AC 2: reconcile replays the steps with the same keep-out as predictStep (no correction when walking into a standing Dad)", () => {
+  const view = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, ...[1, 2, 3, 4].map(i => ({ slot: "bot" + i, kind: "bot" }))] });
+  const hero = view.littles[0], min = hero.r + view.big.r;
+  Object.assign(view.big, { x: 900, y: 600, state: "look", timer: 99999, noPush: 99999, pushCd: 0 });
+  Object.assign(hero, { x: 900 + min, y: 600, state: "ok", hugAnim: 0 });
+  resetPredict(hero.x, hero.y);
+  for (let i = 0; i < 10; i++) predictStep(view, hero, { mx: -1, my: 0, tiptoe: false });   // holds the stick into Dad
+  const e = reconcile(view, hero, { x: 900 + min, y: 600 }, 0);   // the Room has him at r + R; ten steps are not acknowledged yet
+  assert.ok(e < CFG.ONLINE.DEAD_ZONE, `a correction of ${e} px for a contact`);
+});

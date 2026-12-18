@@ -599,8 +599,8 @@ export class Room extends DurableObject {
   rewoundReply(slot, l, g) {
     return { type: "_rewound", slot, id: l ? l.id : -1, rtt: this.rtts[slot] ?? null, view: this.views[slot] ?? null, trail: this.trail.list.length, depth: this.queues[slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } };
   }
-  // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading)
-  noteRtt(i, rtt) { const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
+  // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading); SPEC-098: a reading beyond what the rewind can use (REWIND_CAP_MS) is taken as that, so the protocol's bound means nothing
+  noteRtt(i, rtt) { rtt = Math.min(rtt, CFG.ONLINE.REWIND_CAP_MS); const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
   newQueue() { return new InputQueue(this.t.catchup ? Infinity : undefined); }   // (TEST_CATCHUP: a stalled test page's burst of steps is kept, not shed)
   // the timer: the game's clock is the elapsed real time (× TEST_SPEED in tests) in whole steps of CFG.STEP; a backlog beyond MAX_CATCHUP steps is dropped
   onTimer() {

@@ -33,6 +33,19 @@ test("AC 6: a kid who runs into Dad's back on his screen gets the hug in at leas
   tc.diagnostic(`300 ms ping (?lag=150 each way): ${at300.ok}/${at300.valid} with the fix (the rewind is capped at ${CFG.ONLINE.REWIND_CAP_MS} ms)`);
 });
 
+// SPEC-098 AC 5: the bad link of measure-net.mjs (a 340 ms ping ±60 ms, stalls of 220 ms every second) — at most 2 of 10 hugs that were right on the kid's picture are undone (it was 6 with the cap of 450 ms)
+test("SPEC-098 AC 5: on the bad link at most 2 of 10 right hugs are undone", tc => {
+  const sc = { lagMs: 170, jitterMs: 60 }, speeds = [0.3, 0.45, 0.6, 0.8, 1.0];
+  let ok = 0, valid = 0;
+  speeds.forEach((v, i) => [1, 2].forEach(seed => {
+    const r = run({ ...sc, net: { burstEvery: 1, burstMs: 220, seed }, mode: 1, seconds: 3.6, dadSpeed: v, ...(i % 3 === 1 ? { turnAt: 1 + 0.1 * i, bend: 0.9 } : {}) });
+    if (r.touch) { valid++; if (r.inTime) ok++; }
+  }));
+  tc.diagnostic(`bad link: hugs undone ${valid - ok}/${valid}`);
+  assert.ok(valid >= 8, `${valid} tries touched Dad's back on the screen`);
+  assert.ok(valid - ok <= 2, `${valid - ok} of ${valid} hugs undone`);
+});
+
 test("AC 8a: a kid who runs away from the Dad he sees, out of his reach on his screen, is not pushed — and without the fix he was", tc => {
   const rule = (lagMs, mode) => Array.from({ length: 10 }, (_, i) => run({ lagMs, mode, dadSpeed: 1, kidRule: 45 + 2 * i, start: { kid: [400, 320], dad: [180 + 10 * i, 320] }, seconds: 3 }));
   let pushedWithout = 0, pushedWith = 0;

@@ -235,7 +235,7 @@
         "walkDistances": 21
       },
       "src/core/rules.js": {
-        "checkContacts": 25,
+        "checkContacts": 21,
         "hug": 14,
         "perSlotCounts": 13,
         "spawnItem": 16,
@@ -1192,7 +1192,7 @@
         "walkDistances": 25
       },
       "src/core/rules.js": {
-        "checkContacts": 22,
+        "checkContacts": 17,
         "hug": 16,
         "spawnItem": 17,
         "updateDowned": 19,

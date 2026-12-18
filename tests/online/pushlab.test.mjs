@@ -18,11 +18,11 @@ const SCENARIOS = {
 };
 // the Room (Dad's AI) + the kid's client + a link each way; the kid holds a fixed stick (mx; +x is away from Dad)
 const KID = [420, 320];
-function makeLab({ lagMs, jitterMs, net }, mx, seed) {
+function makeLab({ lagMs, jitterMs, net }, mx, seed, noPush) {
   const S = makeGame({ world: "park", n: 1, slots: [human(), null, null, null, null] }, { seed: 5 });
   const V = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }, ...[1, 2, 3, 4].map(i => ({ slot: "bot" + i, kind: "bot" }))] });
   flat(S); flat(V);
-  withGame(S, () => { Object.assign(S.big, { x: 200, y: 320, dir: 0, state: "look", timer: 0.3 }); Object.assign(S.littles[0], { x: KID[0], y: KID[1] }); });
+  withGame(S, () => { Object.assign(S.big, { x: 200, y: 320, dir: 0, state: "look", timer: 0.3 }); if (noPush) S.big.noPush = 1e9; Object.assign(S.littles[0], { x: KID[0], y: KID[1] }); });
   const hero = V.littles[0];
   withGame(V, () => Object.assign(hero, { x: KID[0], y: KID[1] }));
   resetPredict(...KID); resetInterp();
@@ -60,8 +60,8 @@ function arrive(L, t) {
   if (L.pending) { L.hero.state = L.pending.littles[0].st; reconcile(L.V, L.hero, L.pending.littles[0], L.pending.ackSeq); L.pending = null; }
   return shownPosition(CFG.STEP);
 }
-function go(sc, mx, seed = 1) {
-  const L = makeLab(sc, mx, seed);
+function go(sc, mx, seed = 1, noPush = false) {
+  const L = makeLab(sc, mx, seed, noPush);
   for (let step = 1; step <= 6 * 60; step++) {
     const t = step * MS, drawn = clientStep(L, t);
     roomStep(L, step, t);
@@ -85,6 +85,19 @@ for (const [name, sc] of Object.entries(SCENARIOS)) {
         assert.ok(r.slidePx <= 40, `${name} ${what}: carried ${r.slidePx} px`);
         assert.ok(r.overlapFrames <= 6, `${name} ${what}: drawn over him for ${r.overlapFrames} frames`);
       }
+    }
+  });
+}
+
+// Dad who cannot push (noPush) meets the kid: a standing kid is not reached at all (no correction), one who runs into him is kept out of the Dad the Room judges him against (the rewound one) while the
+// client keeps him out of the drawn Dad, which differs by what Dad walks in between: measured 26–41 px at most over the three links, so the bound is half of TELEPORT_PX (a jump). The knock-back
+// after a push (errMax of the tests above, up to ~106 px) is the Room moving him, a jump his client cannot predict: it is not asserted.
+for (const [name, sc] of Object.entries(SCENARIOS)) {
+  test(`SPEC-098 AC 2: ${name} link — Dad who cannot push meets the kid with a bounded correction`, tc => {
+    for (const [what, mx, bound] of [["standing", 0, CFG.ONLINE.DEAD_ZONE], ["running at Dad", -0.5, CFG.ONLINE.TELEPORT_PX / 2]]) {
+      const rows = [1, 2, 3].map(seed => go(sc, mx, seed, true));
+      tc.diagnostic(`${name} ${what}: ${JSON.stringify(rows)}`);
+      for (const r of rows) assert.ok(r.errMax < bound, `${name} ${what}: a correction of ${r.errMax} px at a contact (bound ${bound})`);
     }
   });
 }

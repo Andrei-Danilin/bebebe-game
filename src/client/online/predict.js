@@ -23,14 +23,16 @@ export function resetPredict(x = 0, y = 0) {
   predictor.log.clear();
   predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 }; predictor.cam = { x, y };
 }
+// one step of his walk (inside withGame): the movement, then out of the Dad he sees (SPEC-098: the Room does the same, so a contact shows no correction; the filter mirrors separate() of rules.js)
+function walkStep(game, hero, input) {
+  movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP);
+  if (hero.state === "ok" && hero.hugAnim <= 0) keepOutOf(hero, game.big);
+}
 /** @param {any} game the view game @param {any} hero his Little One @param {{ mx: number, my: number, tiptoe: boolean }} input → the step number just taken */
 export function predictStep(game, hero, input) {
   const { x, y } = predictor.logic;
   hero.x = x; hero.y = y;
-  withGame(game, () => {
-    movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP);
-    if (hero.state === "ok" && hero.hugAnim <= 0) keepOutOf(hero, game.big);   // SPEC-098: the Room keeps him out of the Dad he sees (the one drawn), so a contact shows no correction
-  });
+  withGame(game, () => walkStep(game, hero, input));
   predictor.logic.x = hero.x; predictor.logic.y = hero.y;
   predictor.cam.x += hero.x - x; predictor.cam.y += hero.y - y;
   const n = ++predictor.n;
@@ -51,7 +53,7 @@ export function reconcile(game, hero, server, ack) {
   withGame(game, () => {
     for (let k = ack + 1; k <= predictor.n; k++) {
       const s = predictor.log.get(k);
-      if (s) movePlayer(hero, { mx: s.mx, my: s.my, kiss: false, kit: false, act: false, tiptoe: s.tiptoe }, undefined, CFG.STEP);
+      if (s) walkStep(game, hero, s);
     }
   });
   Object.assign(hero, { walk, dir, moving, speedFrac });
