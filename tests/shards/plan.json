@@ -2,7 +2,7 @@
  "shards": 10,
  "entries": [
   [
-   ["finds.spec.js"],
+   ["balance.spec.js"],
    ["layout-audit.spec.js"],
    ["levels.spec.js"],
    ["move.spec.js"],
@@ -11,8 +11,8 @@
   ],
   [
    ["audio.spec.js"],
-   ["balance.spec.js"],
    ["btnlayout.spec.js"],
+   ["fixedstep.spec.js"],
    ["grownups.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
@@ -158,8 +158,8 @@
    ["wardrobe.spec.js"]
   ],
   [
+   ["finds.spec.js"],
    ["music.spec.js"],
-   ["names.spec.js"],
    ["noflash.spec.js"],
    ["online-compat.spec.js"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in ru, in the spot the lobby keeps for it, nothing cut (667)"],
@@ -195,22 +195,22 @@
    ["secrets.spec.js"]
   ],
   [
+   ["assets.spec.js"],
    ["csp.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["phone.spec.js"],
    ["pwa.spec.js"],
-   ["saves.spec.js"],
-   ["tooling.spec.js"]
+   ["saves.spec.js"]
   ],
   [
    ["accessories.spec.js"],
    ["back.spec.js"],
-   ["fixedstep.spec.js"],
    ["input-surfaces.spec.js"],
    ["music-resilience.spec.js"],
    ["site.spec.js"],
-   ["story.spec.js"]
+   ["story.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["album.spec.js"],
@@ -221,8 +221,8 @@
    ["worlds.spec.js"]
   ],
   [
-   ["arrows.spec.js"],
    ["audio-offline.spec.js"],
+   ["finds-slots.spec.js"],
    ["gameplay.spec.js"],
    ["invariants.spec.js"],
    ["modules.spec.js"],
@@ -232,9 +232,8 @@
   ],
   [
    ["app-bundle-boot.spec.js"],
-   ["assets.spec.js"],
+   ["arrows.spec.js"],
    ["errors.spec.js"],
-   ["finds-slots.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -242,6 +241,7 @@
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["i18n.spec.js"],
    ["lifecycle.spec.js"],
+   ["names.spec.js"],
    ["tutorial.spec.js"]
   ],
   [

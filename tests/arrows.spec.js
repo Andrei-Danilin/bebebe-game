@@ -13,7 +13,8 @@ const SCREENS = {
   win: () => { const b = window.__bb; b.resetMenus(); b.startGame(1); b.giveReward(true); b.mode = "win"; }
 };
 
-// what the 2D layer draws in two frames after `setup`: every text (fillText / strokeText) and every triangle filled (a 3-point path) with the colour under its middle
+// what the 2D layer draws in two frames after `setup`: every text (fillText / strokeText, with the colour and the line it is drawn with), every triangle
+// filled or stroked (a 3-point path) and the colour of the pixel under the middle of a filled one
 async function drawnIn(page, name) {
   await page.evaluate(SCREENS[name]);
   await frames(page);
@@ -23,17 +24,19 @@ async function drawnIn(page, name) {
     let pts = [];
     const wrap = (fn, hook) => { orig[fn] = P[fn]; P[fn] = function (...a) { const r = orig[fn].apply(this, a); hook.call(this, ...a); return r; }; };
     const rgba = s => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
-    wrap("fillText", function (t, x) { texts.push({ t: String(t), x, w: this.measureText(String(t)).width, glyph: this.measureText("\u25B6").width, whole: this.measureText(String(t) + "\u25B6").width, style: this.fillStyle, kind: "fill" }); });
-    wrap("strokeText", function (t) { texts.push({ t: String(t), kind: "stroke" }); });
+    wrap("fillText", function (t, x) { texts.push({ t: String(t), x, w: this.measureText(String(t)).width, glyph: this.measureText("\u25B6").width, whole: this.measureText(String(t) + "\u25B6").width, style: rgba(this.fillStyle), kind: "fill" }); });
+    wrap("strokeText", function (t) { texts.push({ t: String(t), style: rgba(this.strokeStyle), line: this.lineWidth, kind: "stroke" }); });
     wrap("beginPath", () => { pts = []; });
     wrap("moveTo", (x, y) => { pts.push([x, y]); });
     wrap("lineTo", (x, y) => { pts.push([x, y]); });
-    wrap("fill", function () {
+    const triangle = (ctx, kind, style) => {
       if (pts.length !== 3) return;
-      const m = this.getTransform(), mx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, my = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
+      const m = ctx.getTransform(), mx = (pts[0][0] + pts[1][0] + pts[2][0]) / 3, my = (pts[0][1] + pts[1][1] + pts[2][1]) / 3;
       const px = Math.round(m.a * mx + m.c * my + m.e), py = Math.round(m.b * mx + m.d * my + m.f);
-      triangles.push({ minX: Math.min(...pts.map(p => p[0])), maxX: Math.max(...pts.map(p => p[0])), style: rgba(this.fillStyle), pixel: [...this.getImageData(px, py, 1, 1).data] });
-    });
+      triangles.push({ kind, minX: Math.min(...pts.map(p => p[0])), maxX: Math.max(...pts.map(p => p[0])), style: rgba(style), line: ctx.lineWidth, pixel: [...ctx.getImageData(px, py, 1, 1).data] });
+    };
+    wrap("fill", function () { triangle(this, "fill", this.fillStyle); });
+    wrap("stroke", function () { triangle(this, "stroke", this.strokeStyle); });
     requestAnimationFrame(() => requestAnimationFrame(() => { for (const fn in orig) P[fn] = orig[fn]; res({ texts, triangles }); }));
   }));
 }
@@ -51,30 +54,24 @@ test.describe("SPEC-091 arrows", () => {
     expect(errors).toEqual([]);
   });
 
-  test("AC 1: the 'Next ▶' button has the arrow as a triangle in the label's colour, painted on the canvas", async ({ page }) => {
+  test("AC 1, 2: 'Next ▶' has a triangle in the label's colour and outline, in the place the glyph measured", async ({ page }) => {
     const errors = await openGame(page);
     await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
     const d = await drawnIn(page, "scene");
-    const label = d.texts.find(t => t.kind === "fill" && t.t.startsWith("Next"));
-    expect(label, "the label's words are text").toBeTruthy();
-    const colours = await page.evaluate(s => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, label.style);
-    const mine = d.triangles.filter(t => t.minX >= label.x + label.w - 0.01 && t.style.join() === colours.join());
-    expect(mine.length, "a triangle after the words is filled with the label's colour").toBeGreaterThan(0);
-    expect(mine.every(t => t.pixel.join() === colours.join()), "the pixels under the arrow are the label's colour").toBe(true);
-    expect(errors).toEqual([]);
-  });
-
-  test("AC 2: the arrow takes the width the glyph measured, so the label is as wide as before", async ({ page }) => {
-    const errors = await openGame(page);
-    await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
-    const d = await drawnIn(page, "scene");
-    const label = d.texts.find(t => t.kind === "fill" && t.t === "Next ");
-    const arrow = d.triangles.find(t => t.minX >= label.x + label.w - 0.01);
-    expect(arrow, "the arrow follows the words").toBeTruthy();
-    const slotStart = label.x + label.w, slotEnd = slotStart + label.glyph, mid = (arrow.minX + arrow.maxX) / 2;
+    const label = d.texts.find(t => t.kind === "fill" && t.t === "Next "), outline = d.texts.find(t => t.kind === "stroke" && t.t === "Next ");
+    expect(label && outline, "the words are text, filled and outlined").toBeTruthy();
+    const after = d.triangles.filter(t => t.minX >= label.x + label.w - 0.01), filled = after.filter(t => t.kind === "fill"), stroked = after.filter(t => t.kind === "stroke");
+    const drawn = t => d.texts.filter(q => q.kind === t && q.t === "Next ").length;   // the screen was drawn in more than one frame
+    expect(filled.length, "one filled triangle after the words, each time they are drawn").toBe(drawn("fill"));
+    expect(filled[0].style, "in the label's colour").toEqual(label.style);
+    expect(filled[0].pixel, "the pixel under the arrow is that colour").toEqual(label.style);
+    expect(stroked.length, "one outline triangle (strokeT), each time the words are outlined").toBe(drawn("stroke"));
+    expect(stroked[0].style, "in the outline's colour").toEqual(outline.style);
+    expect(stroked[0].line, "as thick as the words' outline").toBe(outline.line);
+    const arrow = filled[0], slotStart = label.x + label.w, slotEnd = slotStart + label.glyph;
     expect(arrow.minX, "inside the glyph's place").toBeGreaterThanOrEqual(slotStart - 0.01);
     expect(arrow.maxX, "inside the glyph's place").toBeLessThanOrEqual(slotEnd + 0.01);
-    expect(mid, "in the middle of it").toBeCloseTo((slotStart + slotEnd) / 2, 1);
+    expect((arrow.minX + arrow.maxX) / 2, "in the middle of it").toBeCloseTo((slotStart + slotEnd) / 2, 1);
     expect(slotEnd - label.x, "words and arrow are as wide as the old text \"Next ▶\" in the same font").toBeCloseTo(label.whole, 0);
     expect(errors).toEqual([]);
   });
@@ -86,12 +83,12 @@ test.describe("SPEC-091 arrows", () => {
     "🏚": "the level preview's fallback face of a messy house, drawn only while its picture is missing",
     "↔": "a hint of the debug panel (debug.js), never in the player's screens"
   };
-  test("AC 3: every emoji-look character with a text form in src/client and i18n is a picture, a shape or on the list with a reason @fast", async () => {
-    const files = [path.join(ROOT, "src", "i18n.js")];
+  test("AC 3: every emoji-look character with a text form in src/client, i18n and story is a picture, a shape or on the list with a reason @fast", async () => {
+    const files = [path.join(ROOT, "src", "i18n.js"), path.join(ROOT, "src", "story.js")], source = gameSource();
     (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (p.endsWith(".js")) files.push(p); } })(path.join(ROOT, "src", "client"));
     const found = new Set();
     for (const f of files) for (const m of fs.readFileSync(f, "utf8").matchAll(/(?![0-9#*])[\p{Emoji}--\p{Emoji_Presentation}]/gv)) found.add(m[0]);
-    const art = gameSource().match(/export const EMOJI_ART = \{([\s\S]*?)\};/)[1], shapes = gameSource().match(/export const ARROW_SHAPES = \{([\s\S]*?)\};/);
+    const art = source.match(/export const EMOJI_ART = \{([\s\S]*?)\};/)[1], shapes = source.match(/export const ARROW_SHAPES = \{([\s\S]*?)\};/);
     expect(shapes, "the shape table is beside EMOJI_ART").toBeTruthy();
     const known = new Set([...art.matchAll(/"([^"]+)":/g), ...shapes[1].matchAll(/"([^"]+)":/g)].map(m => m[1].replace(/\uFE0F/g, "")));
     expect([...found].filter(c => !known.has(c) && !TEXT_OK[c]), "left as a system emoji").toEqual([]);

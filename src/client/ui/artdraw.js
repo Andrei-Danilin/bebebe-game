@@ -76,7 +76,9 @@ export function drawArtFit(name, cx, cy, size) {
 // SPEC-091: ▶ ◀ as a triangle in the current fill (strokeT: the current outline), centred in the place of the glyph (x … x + w) at height cy
 function arrow(dir, { x, w, cy, sz }, stroke) {
   const A = LOOK.PAPER.arrow, h = sz * A.h, hw = Math.min(w, h * A.w) / 2, mid = x + w / 2;
-  ctx.beginPath(); ctx.moveTo(mid + dir * hw, cy); ctx.lineTo(mid - dir * hw, cy - h / 2); ctx.lineTo(mid - dir * hw, cy + h / 2); ctx.closePath();
+  ctx.beginPath();
+  ctx.moveTo(mid + dir * hw, cy); ctx.lineTo(mid - dir * hw, cy - h / 2); ctx.lineTo(mid - dir * hw, cy + h / 2);
+  ctx.closePath();
   if (stroke) ctx.stroke(); else ctx.fill();
 }
 // the pieces of a text: runs of plain text, and the arrows and emoji that have a shape or a picture ({ t, dir } / { t, name }); none → []
@@ -102,17 +104,14 @@ function drawSeg(q, at, stroke) {
   else if (stroke) ctx.strokeText(q.t, at.x, at.y);
   else ctx.fillText(q.t, at.x, at.y);
 }
+const ALIGN_K = { center: -0.5, right: -1, end: -1 };   // where a line starts, in widths from x, by textAlign (left / start: at x)
 function textArt(text, x, y, stroke) {
   text = String(text);
-  const plain = () => (stroke ? ctx.strokeText(text, x, y) : ctx.fillText(text, x, y));
-  EMOJI_RE.lastIndex = 0;
-  if (!EMOJI_RE.test(text)) return plain();   // SPEC-039: холст земли рисуют своим контекстом (canvas.js), сюда он не попадает
-  EMOJI_RE.lastIndex = 0;                                  // matchAll начинает с lastIndex, который сдвинул test()
-  const segs = artSegs(text);
-  if (!segs.length) return plain();
+  const segs = artSegs(text);   // SPEC-039: холст земли рисуют своим контекстом (canvas.js), сюда он не попадает
+  if (!segs.length) return stroke ? ctx.strokeText(text, x, y) : ctx.fillText(text, x, y);
   const ws = segs.map(q => textW(q.t)), total = ws.reduce((a, b) => a + b, 0), align = ctx.textAlign;
   const sz = parseFloat((/(\d+(?:\.\d+)?)px/.exec(ctx.font) || [])[1]) || 16, cy = lineMid(y, sz, ctx.textBaseline);
-  let cx = align === "center" ? x - total / 2 : align === "right" || align === "end" ? x - total : x;
+  let cx = x + total * (ALIGN_K[align] ?? 0);
   ctx.textAlign = "left";
   segs.forEach((q, i) => { drawSeg(q, { x: cx, w: ws[i], y, cy, sz }, stroke); cx += ws[i]; });
   ctx.textAlign = align;

@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.2-dev-b18";
-const SRC_HASH = "0ed3c5bc73";
+const SRC_HASH = "67b1adb76b";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -38,7 +38,7 @@ const PRECACHE_LOCAL = [
 const PRECACHE_SRC = [
   "./src/client/adaptive.js?v=1375b9c285", "./src/client/app-manifest.js?v=cb024fd85b",
   "./src/client/app-update.js?v=de379a2c44", "./src/client/art-names.js?v=fb1027179d",
-  "./src/client/art.js?v=858fa7fc86", "./src/client/audio/engine.js?v=f0713c3094",
+  "./src/client/art.js?v=f7d016bba9", "./src/client/audio/engine.js?v=f0713c3094",
   "./src/client/audio/music.js?v=3dc8b68235", "./src/client/audio/sfx.js?v=083f8cb375",
   "./src/client/back.js?v=0c2c03b240", "./src/client/cadence.js?v=1a9f75f144", "./src/client/debug.js?v=bdafe73cae",
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=882beb7023",
@@ -69,7 +69,7 @@ const PRECACHE_SRC = [
   "./src/client/three/sync.js?v=1bf1cbfffe", "./src/client/three/themes.js?v=4b130c3f66",
   "./src/client/three/tier.js?v=62e247438e", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=cca3901f24",
-  "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=94c652b15d",
+  "./src/client/tutorial.js?v=2d569b27c3", "./src/client/ui/artdraw.js?v=bd6c17c1eb",
   "./src/client/ui/btnlayout.js?v=2e521dbc85", "./src/client/ui/canvas.js?v=697f7d0db5",
   "./src/client/ui/character/album.js?v=68437cfc38", "./src/client/ui/character/items.js?v=ac6a98afe7",
   "./src/client/ui/character/progress.js?v=8b91ad81de", "./src/client/ui/character/tabs.js?v=79b7cd8968",

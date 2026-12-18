@@ -821,8 +821,7 @@
         "tutorialHintText": 2
       },
       "src/client/ui/artdraw.js": {
-        "drawArt9": 4,
-        "textArt": 1
+        "drawArt9": 4
       },
       "src/client/ui/character/tabs.js": {
         "phoneShopBar": 1

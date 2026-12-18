@@ -263,7 +263,7 @@ export function artGate() {
 // надписи (label): картинки не обводятся. Все надписи UI идут через fillT / strokeT (не земля: в groundCanvas картинок не рисуем)
 // SPEC-091: ▶ ◀ (Emoji=Yes, no glyph in Android's fonts → its blue emoji) are shapes drawn by fillT / strokeT: the direction of the triangle
 export const ARROW_SHAPES = { "▶": 1, "◀": -1 };
-export const EMOJI_RE = new RegExp(`(${[...Object.keys(EMOJI_ART), ...Object.keys(ARROW_SHAPES)].join("|")})[\uFE0E\uFE0F]?`, "gu");
+export const EMOJI_RE = new RegExp(`(${[...Object.keys(EMOJI_ART), ...Object.keys(ARROW_SHAPES)].join("|")})(?:\uFE0F|(?<=[${Object.keys(ARROW_SHAPES).join("")}])\uFE0E)?`, "gu");   // U+FE0E (text form) only after an arrow
 // called once by main.js, in the start order of the one-file game
 export function initArt() {
   for (const name of ART_NAMES) { const lazy = !RESIDENT.has(name); artImgs.set(name, { img: null, state: lazy ? "idle" : "loading", own: false, lazy, seen: 0 }); }
