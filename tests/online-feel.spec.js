@@ -13,7 +13,7 @@ const setUrl = (page, url) => page.addInitScript(u => { window.__bbOnlineUrl = u
 const waitView = (page, v, ms = 20000) => page.waitForFunction(x => window.__bb.online.view === x, v, { timeout: ms });
 const tap = async (page, id) => { await page.waitForFunction(k => window.__bb.buttonRects.some(r => r.id === k), id, { timeout: 30000 }); return page.evaluate(k => window.__bb.tapButton(k), id); };
 const labs = {};   // the lab's results by name, "… on" / "… off": the OFF test compares itself with the ON one before it (serial)
-const BROWSER_STARVED = 5;   // % of starved steps a full-speed browser may show with the adaptive queue on (AC 7's 2 % is asserted in tests/online/lagcomp.test.mjs)
+const BROWSER_STARVED = 5;   // % of starved steps a full-speed browser may show with the adaptive queue on (the bars of AC 7 and SPEC-096 AC 1 are asserted in tests/online/lagcomp.test.mjs and smooth.test.mjs); measured on this test machine with the cushion of QUEUE_RESUME: see the SPEC-096 report
 const SLOW_STARVED = 60;     // % — the ceiling for a run whose client was too slow for the bar (a Room that never plays his inputs would show about 100 %). Measured on SwiftShader at 12–13 fps (4.7 steps a frame): queue on 13–43 %, queue off 2–10 % — the Room that plays a burst down at once then waits for the next one: idle steps, and its queue is 2–4 steps against 9–16 (the lab in tests/online/lagcomp.test.mjs has the same trade at heavy jitter)
 const CFG_HZ_FLOOR = 15;   // (snapshots a second: nominal SNAP_HZ 30; a software-GL test page takes the newest of them per frame)
 const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
@@ -136,7 +136,7 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
       expect(view.queue, "this kid's queue depth came with the snapshots").toBeGreaterThanOrEqual(0);
       await on.page.click("#netpanel button");
       const line = await on.page.evaluate(() => document.getElementById("netpanel").dataset.copied);
-      expect(line, "plain numbers: keys and numbers only, no names, no codes").toMatch(/^(ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+( (ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+){13}$/);
+      expect(line, "plain numbers: keys and numbers only, no names, no codes").toMatch(/^(ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs|view|qtarget)=[-\d./]+( (ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs|view|qtarget)=[-\d./]+){15}$/);   // (SPEC-096 AC 5: view= and qtarget= at the end)
       const net = await on.page.evaluate(() => window.__bb.online.play.net);
       expect(net.ping, "the ping shows the lag both ways").toBeGreaterThanOrEqual(70);
       expect(on.errors).toEqual([]);

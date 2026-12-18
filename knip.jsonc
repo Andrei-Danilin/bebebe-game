@@ -15,7 +15,9 @@
         "scripts/farewell/sw.js",
         // Playwright tests (the .spec.js files) and the Node tests (the .test.mjs files): the runners start them
         "tests/**/*.spec.js",
-        "tests/**/*.test.mjs"
+        "tests/**/*.test.mjs",
+        // SPEC-096: the lag lab's measuring command (`node tests/online/measure-net.mjs`, docs/architecture.md "Smooth online at a long ping"), run by a person, never imported
+        "tests/online/measure-net.mjs"
       ],
       // what counts as "ours" (an unused file is reported only inside it); the vendored three.js and the built site are not
       "project": ["src/**/*.js", "scripts/**/*.js", "tests/**/*.{js,mjs}", "sw.js", "*.js"],

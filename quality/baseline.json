@@ -10,8 +10,8 @@
         "Room.drop": 20,
         "Room.helloNow": 28,
         "Room.onTimer": 14,
-        "Room.testHook": 22,
-        "Room.webSocketMessage": 54
+        "Room.testHook": 16,
+        "Room.webSocketMessage": 52
       },
       "online/src/sim.js": {
         "resultsOf": 21
@@ -371,7 +371,7 @@
         "post": 14
       },
       "tests/online/lab.mjs": {
-        "run": 55
+        "run": 54
       },
       "tests/online/load.test.mjs": {
         "test(\"a tiny run: 2 rooms × 2 kids for 6 s — both rooms are made and played, snapshots flow at about SNAP_HZ, gaps and…~ed5e7a\")": 14
@@ -987,8 +987,8 @@
         "Room.drop": 18,
         "Room.helloNow": 37,
         "Room.onTimer": 17,
-        "Room.testHook": 23,
-        "Room.webSocketMessage": 50
+        "Room.testHook": 18,
+        "Room.webSocketMessage": 47
       },
       "online/src/worker.js": {
         "fetch": 16,
@@ -1330,7 +1330,7 @@
         "test(\"an unbounded memory check: 5 s (FUZZ_MEM_SECONDS) of 2 KB garbage at the rate limit on fifteen sockets; the work…~f8fa8c\")": 22
       },
       "tests/online/lab.mjs": {
-        "run": 64
+        "run": 63
       },
       "tests/online/predict.test.mjs": {
         "run": 30
@@ -1836,7 +1836,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.65,
-    "tests": 4.08
+    "tests": 4.06
   },
   "version": 1
 }

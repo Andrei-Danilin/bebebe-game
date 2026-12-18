@@ -53,6 +53,8 @@ export function camRect() {
 export let cam;   // set by initCamera()
 
 export const camHero = () => G.littles.find(l => l.kind === "player") || null;
+// SPEC-096 AC 3: the place the camera follows — an online hero names it himself (focusX / focusY: his own steps, the Room's corrections only slowly); anyone else is where he is drawn
+const focusOf = l => ({ x: l.focusX ?? l.x, y: l.focusY ?? l.y });
 // оси камеры тени (как в three.js: смотрит от солнца на цель, «верх» — +y); смещение солнца от цели постоянно
 let sunOff;   // set by initCamera()
 let LZ, LX, LY;   // set by initCamera()
@@ -123,7 +125,7 @@ function applyCamera() {
 export function camSnap() {
   if (!PHONE) return;
   const l = camHero();
-  const g = l ? followGoal(l, l.x, l.y) : { x: W / 2, y: H / 2 };
+  const f = l && focusOf(l), g = f ? followGoal(l, f.x, f.y) : { x: W / 2, y: H / 2 };
   Object.assign(cam, { x: g.x, y: g.y, lax: 0, lay: 0, zoom: 0 });
   applyCamera();
 }
@@ -136,7 +138,7 @@ export function updateCamera(dt) {
   const ahead = !!l && l.moving && l.state === "ok" && !(l.hugAnim > 0), la = LOOK.CAM_LOOKAHEAD * CELL;
   cam.lax += ((ahead ? Math.cos(l.dir) * la : 0) - cam.lax) * kl;
   cam.lay += ((ahead ? Math.sin(l.dir) * la : 0) - cam.lay) * kl;
-  if (l) { const g = followGoal(l, l.x + cam.lax, l.y + cam.lay); cam.x += (g.x - cam.x) * k; cam.y += (g.y - cam.y) * k; }
+  if (l) { const f = focusOf(l), g = followGoal(l, f.x + cam.lax, f.y + cam.lay); cam.x += (g.x - cam.x) * k; cam.y += (g.y - cam.y) * k; }
   const out = mode !== "play" && mode !== "pause";
   cam.zoom = clamp(cam.zoom + (out ? dt : -dt) / LOOK.CAM_ZOOM_TIME, 0, 1);
   applyCamera();

@@ -187,7 +187,7 @@ SPEC-062 AC 8 asked whether `CFG.ONLINE.SNAP_HZ` 30 (a snapshot every 2nd step) 
 
 So the bill does not change with the snapshot rate: the requests are the kids' inputs, and those are the same 30 messages a second per kid (`rtt` rides on the ping that was already sent; the new `netdebug` message is one message when a grown-up switches the panel). The only things that grow are bytes sent and the Room's CPU. `SNAP_HZ` and `INTERP_MS` stay in `src/core/config.js` (`CORE_BUILD` changes with them, so every client and the Room are replaced together); if the staging check shows slow steps, set them back to 20 and 100.
 
-- **The `q` field** (the network panel): about 12 bytes of a snapshot, only for a kid who asked.
+- **The `q` field** (the network panel): about 12 bytes of a snapshot (SPEC-096: a third number, the input target, +2), only for a kid who asked.
 - **The input queue** (same work, SPEC-062 AC 7): in the lag lab (10 s at lag 75, a software-GL test browser) every kid's queue held **7.2 steps (120 ms) for good** after a hitch of the client's at the start; with the adaptive queue it holds **2.4** steps and the starved steps are 0 % (0.8 % with jitter 40). That is a delay on every pickup, hug and push the Room judges, not a cost.
 
 ## Reconnects after silence count as joins (SPEC-068)
