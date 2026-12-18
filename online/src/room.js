@@ -78,6 +78,7 @@ export class Room extends DurableObject {
     this.playStart = 0; this.lastInputAt = 0; this.inputKeys = [];   // SPEC-072: when the level began, when any kid last changed his input, and each kid's last input (a change of it is activity)
     this.trail = new DadTrail();        // SPEC-062: where Dad was at each of the last REWIND_KEEP_MS ms (the hug and push checks look at Dad as a kid saw him)
     this.rtts = [];                     // SPEC-062: per slot, the running estimate of the kid's round trip in ms (from the `rtt` of his pings)
+    this.views = [];                    // SPEC-096: per slot, the ms the kid's screen draws the others behind the newest snapshot (the `view` of his pings; none from an older client)
     this.queues = [];                   // per slot: the kid's inputs waiting to be played, one per game step (sim.js InputQueue); its `consumed` is the ackSeq of his snapshots
     this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     this.pend = {};                     // counters waiting to go to the Stats object (batched: flushed at most every STATS_FLUSH_MS)
@@ -341,7 +342,7 @@ export class Room extends DurableObject {
     this.mergeFinds(L.slots[slot], msg.finds);
     L.emptySince = null;
     this.touch();
-    delete this.rtts[slot];                                             // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
+    delete this.rtts[slot]; delete this.views[slot];                    // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
     ws.serializeAttachment({ slot, token, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
     this.fixLevel();                                                  // a new owner has another map
     if (this.game) {   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
@@ -370,7 +371,7 @@ export class Room extends DurableObject {
     this.dropHeld(L.slots[i]);
     L.slots[i] = null;
     if (this.game) findFreed(this.game, i);                              // SPEC-076: his copy of the sticker goes with him
-    delete this.rtts[i];                                               // SPEC-062: the next kid in this slot has his own round trip
+    delete this.rtts[i]; delete this.views[i];                         // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
   // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
@@ -435,7 +436,7 @@ export class Room extends DurableObject {
     else if (type === "_findHere") this.hookFind(ws, g, slot, message);
     else if (type === "_rewind") {                                                                // what the lag compensation would use for this kid now
       const l = me.slot === null ? null : g.littles[me.slot];
-      send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } });
+      send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, view: this.views[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } });
     } else return false;
     return true;
   }
@@ -469,6 +470,7 @@ export class Room extends DurableObject {
     if (claimsInput && msg.type !== "input") return send(ws, errorMsg("badMessage"));   // (a message that spent the input bucket must be one)
     if (msg.type === "ping") {
       if (msg.rtt !== undefined && me.slot !== null) this.noteRtt(me.slot, msg.rtt);
+      if (msg.view !== undefined && me.slot !== null) this.views[me.slot] = Math.min(msg.view, CFG.ONLINE.INTERP_MAX_MS);   // (what a client can draw behind at most)
       return send(ws, { type: "pong", ...(msg.t === undefined ? {} : { t: msg.t }) });
     }
     if (!this.lobby) return this.refuse(ws, "roomNotFound");
@@ -562,7 +564,7 @@ export class Room extends DurableObject {
     if (!levelOpenOnMap(this.ownerMap(), L.world, L.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));   // the map may have changed since the choice
     try { this.game = makeGame(L, { seed: crypto.getRandomValues(new Uint32Array(1))[0], auto: this.t.auto, map: this.ownerMap() }); }
     catch { log("start_failed"); this.game = null; return send(ws, errorMsg("startFailed")); }
-    this.tick = 0; this.acc = 0; this.playStart = this.lastInputAt = Date.now(); this.inputKeys = []; this.ignored = 0; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
+    this.tick = 0; this.acc = 0; this.playStart = this.lastInputAt = Date.now(); this.inputKeys = []; this.ignored = 0; this.trail = new DadTrail(); lagCompensate(this.game, this.trail, i => this.rtts[i], i => this.queues[i]?.depth() ?? 0, i => this.views[i]); this.queues = L.slots.map(() => this.newQueue()); this.metrics = { steps: 0, slow: 0, late: 0, dropped: 0, starved: 0 };
     L.phase = "play";
     L.round++;                                                        // which level of the room this is: a client whose level view is from an earlier round starts the running one
     L.play = pinPlay({ ...L, map: this.ownerMap() }, this.hostEntitlement());   // who is paid as the owner at the end, on which map (H1)
@@ -585,7 +587,7 @@ export class Room extends DurableObject {
     this.lastInputAt = Date.now();
   }
   // a slot's queue starts again (a kid joined, left or was removed): what it counted of starved steps stays in the level's total (SPEC-062)
-  freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; }
+  freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; delete this.views[i]; }
   // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading)
   noteRtt(i, rtt) { const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
   newQueue() { return new InputQueue(this.t.catchup ? Infinity : undefined); }   // (TEST_CATCHUP: a stalled test page's burst of steps is kept, not shed)
@@ -647,8 +649,8 @@ export class Room extends DurableObject {
       const a = att(ws);
       if (a.slot === null) continue;
       const q = this.queues[a.slot];
-      // SPEC-062 AC 2: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot] — only for a client that said netdebug in its hello
-      send(ws, { type, tick, ackSeq: q?.consumed ?? 0, ...(a.nd && q ? { q: [q.depth(), q.takeStarved()] } : {}), ...rest });
+      // SPEC-062 AC 2: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot, SPEC-096: the depth it aims at] — only for a client that said netdebug in its hello
+      send(ws, { type, tick, ackSeq: q?.consumed ?? 0, ...(a.nd && q ? { q: [q.depth(), q.takeStarved(), q.target()] } : {}), ...rest });
     }
   }
   // the level is over (won) or nobody is left: the timer off and the lobby again; a win also sends a last snapshot and makes the results (kept in the lobby for the kids who are away; afterWin moves the owner's
