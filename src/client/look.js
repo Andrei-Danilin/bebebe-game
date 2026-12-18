@@ -193,8 +193,7 @@ export const LOOK = {
   UI_DPR_CAP: 3,
   // SPEC-040 AC 6 / 7 (RR-43, D-4, D-17): quality tiers. high = the picture as it was; medium = a lower pixel ratio, a 1024 shadow map, three
   // quarters of the background decor; low (D-4: keeps the outlines and the hatching) = pixel ratio 1, no MSAA, no paper grain, a 512
-  // shadow map — one pass that stays a shadow of the right shape; the blob shadows the spec also allowed would need new
-  // drawing for every character, tree and house — and half the background decor (a seeded, positional thinning: the same decor on every
+  // shadow map — one pass that stays a shadow of the right shape (SPEC-095: touch devices have no shadow map, blob shadows instead) — and half the background decor (a seeded, positional thinning: the same decor on every
   // device of the tier; only what is outside the fence). SPEC-069: every tier uses the soft (PCF) shadow type — the type is part of every shader, so a step
   // down in play changes only the map size (a new target on the next frame), never a program. dprCap: a number, or { desktop, touch }. probe: at start the home scene is drawn
   // 'frames' times at the high tier (the first 'skip' compile the shaders), 'maxMs' at most, the median ms per frame (the GPU waited for)
