@@ -9,6 +9,7 @@ import { levels as busLevels, onContextState, sfxOut, startEngine } from "./audi
 import { currentTrack, musicInfo, musicPaused, musicTick, nudgeMusic, pauseMusic, resumeMusic, seekMusic, unlockMusic } from "./audio/music.js";
 import { cancelPending, decodedBytes, failedNames, loadedNames, loadSfx, loopRegion, loopsPlaying, playLog, playSfx, setLoops, sfxOn, voiceCount } from "./audio/sfx.js";
 import { LOOK } from "./look.js";
+import { isNative } from "./native.js";
 import { simMode } from "./screen.js";
 import { mode, ui } from "./state.js";
 
@@ -31,6 +32,10 @@ export function initAudio() {
   unlockMusic();                                                 // SPEC-047: every gesture unlocks the music elements that are not unlocked yet (WebKit: only a release counts, not the touch)
   resumeMusic();                                                 // SPEC-047 AC 10: after the background / a call the first gesture plays the paused music again
   nudgeMusic();                                                  // and every gesture plays what should be playing but is not (a refused play(), an element the system paused)
+}
+// SPEC-097: in the app the engine starts at boot (main.js, after the first frame): the WebView plays without a touch, so the theme sounds with the home screen; the web keeps the gesture rule. The first touch starts it anyway where the context did not run
+export function initAppAudio() {
+  if (isNative()) initAudio();
 }
 // SPEC-025 AC 14: the app went to the background — silence until the next gesture
 export function suspendAudio() {

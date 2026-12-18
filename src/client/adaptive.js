@@ -97,7 +97,7 @@ export function qualityFrame(realS, mode, nowMs) {
   if (monitorFrame(monitor, realS * 1000, nowMs)) { noteStepDown(); applyTier3D(lowerTier(Q.tier), true); }
 }
 /** the home screen shows the note "Picture simplified for smooth play · Change": auto runs below the device's start tier (high on a computer, touchStart on a touch device: SPEC-097; and the start's retry may not bring high any more), once per session */
-export const qualitySimplified = () => simplified(Q.mode, Q.tier, isTouch);
+const qualitySimplified = () => simplified(Q.mode, Q.tier, isTouch);
 export const qualityNoteOn = () => !noteDone && retryIdleS === null && qualitySimplified();
 /** the tests: the note may show again (a new session) */
 export const resetQualityNote = () => { noteDone = false; };

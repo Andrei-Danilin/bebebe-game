@@ -17,7 +17,7 @@ import { installDebug } from "./debug.js";
 import { adoptErrorLog, cardOpen, failStart, initErrors, logError, reportError } from "./errors.js";
 import { mapTick, openScene, redress, resetWorld, seedRandom, syncStock } from "./flow.js";
 import { drainEvents, runFrame, viewTick } from "./fx.js";
-import { audioTick, initAudio } from "./sound.js";
+import { audioTick, initAppAudio } from "./sound.js";
 import { entitlement, initEntitlement, isOpenNow } from "./entitlement.js";
 import { initInput, pollPads } from "./input.js";
 import { appUpdateTick, initAppUpdate, startAppChecks } from "./app-update.js";
@@ -122,7 +122,7 @@ async function boot() {
   registerServiceWorker();
   // SPEC-061: the app (only) asks for newer game files, now and on every return — after the first frame, not over the level build
   startAppChecks();
-  if (isNative()) initAudio();                 // SPEC-097: in the app the audio engine starts now (the WebView plays without a touch), so the theme sounds with the home screen; the Music switch still rules, and the first touch starts it where the context did not run
+  initAppAudio();                             // SPEC-097: in the app (only) the audio engine starts now, so the theme sounds with the home screen; the Music switch still rules
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b
