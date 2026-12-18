@@ -1776,25 +1776,28 @@ test("tiptoe with Shift, stick tilt and gamepad", { tag: "@fast" }, async ({ pag
 test.describe("tiptoe on a touch screen", () => {
   test.use({ hasTouch: true });
 
-  test("tiptoe with a small push on the touch stick, and the stick shows the tiptoe ring", async ({ page }) => {
+  // SPEC-093 AC 1, 3: the touch stick always runs past its dead zone (a small push is full speed), tiptoe is only the 👣 toggle; no tiptoe ring is drawn
+  test("a small push on the touch stick runs, the 👣 toggle tiptoes at any tilt, and the stick draws no ring", async ({ page }) => {
     await installHearHelpers(page);
     const r = await page.evaluate(() => {
       const b = window.__bb, h = window.__h, c = document.getElementById("game"), bb = c.getBoundingClientRect();
       const spot = h.open();
       h.calm({ x: 900, y: 600 }); b.big.noPush = 999; b.big.stun = 999; window.__t.pin([0]);
       const ev = (type, x, y) => c.dispatchEvent(new PointerEvent(type, { clientX: bb.left + x * bb.width / 960, clientY: bb.top + y * bb.height / 640, pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true }));
-      const R = b.stickR(), out = { R, mult: b.CFG.TIPTOE_MULT, max: b.CFG.TIPTOE_MAX };
+      const R = b.stickR(), out = { mult: b.CFG.TIPTOE_MULT };
       ev("pointerdown", 300, 400);
-      ev("pointermove", 300 + 0.4 * R, 400); out.small = h.speed(0, [], spot);
+      ev("pointermove", 300 + 0.1 * R, 400); out.dead = h.speed(0, [], spot);
+      ev("pointermove", 300 + 0.3 * R, 400); out.small = h.speed(0, [], spot);
       ev("pointermove", 300 + 0.95 * R, 400); out.big = h.speed(0, [], spot);
       return out;
     });
-    expect(r.small).toEqual({ share: +(r.mult * 0.4 / r.max).toFixed(3), run: false });
-    expect(r.big).toEqual({ share: 0.95, run: true });
+    expect(r.dead.share, "inside the dead zone: no move").toBe(0);
+    expect(r.small).toEqual({ share: 1, run: true });
+    expect(r.big).toEqual({ share: 1, run: true });
     await frames(page);
     const marks = await page.evaluate(() => window.__bb.stickMarks);
     expect(marks.length).toBe(1);
-    expect(marks[0].ring).toBeCloseTo(marks[0].R * r.max, 5);              // the inner ring at TIPTOE_MAX of the radius
+    expect(marks[0], "no tiptoe ring on the stick").not.toHaveProperty("ring");
     await page.evaluate(() => {
       const c = document.getElementById("game");
       c.dispatchEvent(new PointerEvent("pointerup", { clientX: 0, clientY: 0, pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true }));

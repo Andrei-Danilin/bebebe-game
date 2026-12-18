@@ -308,7 +308,7 @@ export function installDebug() {
     get kisses() { return G.kisses; }, get shots() { return G.shots; }, throwKiss: kissNow, buyKisses, resetProgress, heartFill, bigBoost, fmtHearts,
     RESCUE_KIT, buyRescueKit, useRescueKit: kitNow, get kitHint() { return ui.kitHintRect; },   // SPEC-007
     // SPEC-019: бежит ли маленький i (true/false); значок над Большим; подсказка «услышал топот» (текст, чья, плашка этого кадра) или null;
-    // джойстики этого кадра с кольцом «на цыпочках»
+    // джойстики этого кадра { x, y, R }
     isRunning: i => isRunning(G.littles[i]), get bigMark() { return bigMark(); },
     // SPEC-032 AC 1: кнопки 👣 игроков (включено ли «на цыпочках»); текст подсказки «услышал топот» по устройству; страницы листа обучения
     get tiptoe() { return [...ui.tiptoe]; }, heardHintText, tutorialPages,

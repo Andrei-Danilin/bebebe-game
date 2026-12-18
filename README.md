@@ -17,7 +17,7 @@ All rights reserved, see `LICENSE`.
   There is no game over — but every rest costs coins (−3 from the win line).
 - **Near Dad — tiptoe!** If you run close to the Big One where he can't see you, he hears you: an 👂 pops up
   over his head, then a ❓ and he turns round to look — but not every time: sometimes he misses it. Tiptoe (hold
-  `Shift`, tap the 👣 button on a touch screen, or push the stick just a little) and he hears nothing — tiptoeing is only a bit slower. Little "tap-tap" lines at your feet mean he can hear you.
+  `Shift`, tap the 👣 button on a touch screen, or tilt a gamepad stick just a little) and he hears nothing — tiptoeing is only a bit slower. Little "tap-tap" lines at your feet mean he can hear you.
   After turning round he can't hear for a few seconds; he never hears while you are invisible or in your house.
 - After a push the Big One rests for 2.5 s (pale vision cone) and pushes nobody.
 - After a hug he is shocked for 2.5 s: he can't move or push, and he can't be hugged again yet.
@@ -124,8 +124,8 @@ The same game as a real Android app (SPEC-054; Google Play comes with a later sp
 On a phone (held sideways) the game switches to **phone mode**; iPads and computers keep the normal view. A tablet or a tall browser window held upright plays **letterboxed** (the game picture centred between paper margins); only a phone asks you to turn it sideways, and a level is paused while it is upright.
 
 - The game fills the whole screen (clear of the notch and the home bar).
-- The camera comes closer — about half of the map, 10 rows tall — and follows your hero, so everyone is
-  twice as big.
+- The camera comes closer — more than half of the map, 13 rows tall — and follows your hero, so everyone is
+  about one and a half times as big.
 - A **mini-map** in the top-right corner shows the whole level: walls, both houses, you, your friends, the Big One
   with his vision cone, stars and items, and a frame of what the screen shows. Fallen friends blink.
 - When the Big One or a fallen friend is off screen, an **arrow at the screen edge** points to them
@@ -133,7 +133,7 @@ On a phone (held sideways) the game switches to **phone mode**; iPads and comput
 - Put a finger anywhere on the **left part** of the screen: the joystick appears right there. The right part is
   for buttons; the 💋 button is bottom right (while you are down, limping or resting, the 🩹 button takes its place).
   Tap the round 👣 button next to 💋 to tiptoe near the Big One (it glows while it's on; tap again to run; it is off
-  at the start of every level). Pushing the joystick just a little — inside its dashed inner ring — tiptoes too.
+  at the start of every level). Without it the joystick always runs, even when pushed just a little.
 - Big buttons and texts; menus laid out for a wide, short screen. On the level map swipe left/right to change
   the world.
 - **One player** only (bots fill the team).

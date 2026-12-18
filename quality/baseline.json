@@ -1101,8 +1101,7 @@
       "src/client/ui/draw.js": {
         "drawFx": 25,
         "drawMarkers": 130,
-        "drawMood": 20,
-        "drawSticks": 18
+        "drawMood": 20
       },
       "src/client/ui/home.js": {
         "drawHome": 38

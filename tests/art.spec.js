@@ -571,7 +571,7 @@ test.describe("phone controls with the art", () => {
     const d = await page.evaluate(() => { const b = window.__bb; return { buttons: b.buttonRects, s: b.uiSize.scale, marks: b.stickMarks }; });
     for (const id of ["kiss:0"]) { const q = d.buttons.find(x => x.id === id); expect(Math.min(q.w, q.h) * d.s, id).toBeGreaterThanOrEqual(44); }
     for (const q of d.buttons) expect(Math.min(q.w, q.h) * d.s, String(q.id || q.text)).toBeGreaterThanOrEqual(44 - 0.01);
-    expect(d.marks.length, "the tiptoe ring is still drawn on the drawn base").toBe(1);
+    expect(d.marks.length, "the stick is drawn on the drawn base").toBe(1);
     // the kit button while the hero is down
     use = await drawn(page, () => { const b = window.__bb, l = b.littles[0]; b.progress.inv.rescues = 1; l.state = "down"; l.downTimer = 10; });
     expect(missing(use, ["phone_kit"])).toEqual([]);
