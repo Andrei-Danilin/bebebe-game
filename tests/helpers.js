@@ -175,11 +175,20 @@ async function frames(page) {
     const raf = () => new Promise(r => requestAnimationFrame(r));
     const drawn = () => (window.__bb ? window.__bb.sim().draws : 0), d0 = drawn();
     await raf(); await raf();
-    // SPEC-099: a touch device draws the 2D layer when something changed (a tap, a key, a screen change draw at once) and otherwise at most 15 times a second — wait for one draw
+    // SPEC-099: a touch device draws the 2D layer when something changed (a tap, a key, a screen change draw at once) and otherwise at most LOOK.MENU_FPS_TOUCH times a second — wait for one draw
     for (const t0 = performance.now(); window.__bb && drawn() === d0 && !window.__bb.artInfo.holding && performance.now() - t0 < 2000;) await raf();
     let waited = false;
     for (const t0 = performance.now(); window.__bb && (window.__bb.artInfo.pending > 0 || window.__bb.artInfo.holding) && performance.now() - t0 < 20000;) { waited = true; await raf(); }   // SPEC-048: and for a screen change that waits for its pictures (it holds the old canvas ≤ ART_WAIT s)
     if (waited) { await raf(); await raf(); }
+  });
+}
+
+// SPEC-099: waits until the 2D layer has drawn once more (at most 120 frames): a touch device draws a menu only now and then, so a hook that
+// must hold one draw is installed first, then this waits, then the hook is taken off. Returns right after the frame that drew.
+async function nextDraw(page) {
+  await page.evaluate(async () => {
+    const raf = () => new Promise(r => requestAnimationFrame(r)), d0 = window.__bb.sim().draws;
+    for (let n = 0; window.__bb.sim().draws === d0 && n < 120; n++) await raf();
   });
 }
 
@@ -399,4 +408,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

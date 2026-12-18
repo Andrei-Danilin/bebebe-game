@@ -1,6 +1,6 @@
 // Every text exists in all four languages (English is the reference). A new string must be added to en, es, pt and ru.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, softly, LANGS, ROOT } = require("./helpers");
+const { openGame, frames, nextDraw, softly, LANGS, ROOT } = require("./helpers");
 const fs = require("fs");
 const path = require("path");
 
@@ -519,13 +519,14 @@ test("the globe cycles through the four languages; pt is pt-BR and is saved", as
 async function drawnTexts(page, setup, arg) {
   await page.evaluate(setup, arg);
   await frames(page);
-  return page.evaluate(() => new Promise(res => {
+  await page.evaluate(() => {
     const proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, seen = new Set();
     proto.fillText = function (t, ...a) { seen.add(String(t)); return of.call(this, t, ...a); };
     proto.strokeText = function (t, ...a) { seen.add(String(t)); return os.call(this, t, ...a); };
-    const afterDraw = f => { const d0 = window.__bb.sim().draws, w = n => requestAnimationFrame(() => (window.__bb.sim().draws === d0 && n < 120 ? w(n + 1) : f())); w(0); };   // SPEC-099: a touch device draws a menu only now and then: the window of the hook holds a draw
-    afterDraw(() => requestAnimationFrame(() => { proto.fillText = of; proto.strokeText = os; res([...seen]); }));
-  }));
+    window.__takeDraw = () => { proto.fillText = of; proto.strokeText = os; delete window.__takeDraw; return [...seen]; };
+  });
+  await nextDraw(page);   // SPEC-099: the hook holds one draw
+  return page.evaluate(() => window.__takeDraw());
 }
 const LEAK_SCREENS = [
   ["home", () => { window.__bb.toHome(); }],

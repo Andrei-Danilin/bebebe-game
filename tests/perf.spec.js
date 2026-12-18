@@ -8,7 +8,7 @@
 // Speed (SwiftShader on CI): the game logic of each level advances with step() (no waiting), and each level draws only two
 // frames — enough to build and upload everything a level creates.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { answerGate, openGame, frames, step } = require("./helpers");
+const { answerGate, openGame, frames, nextDraw, step } = require("./helpers");
 
 test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, async ({ page }) => {
   const errors = await openGame(page);
@@ -359,17 +359,24 @@ test.describe("touch device menus (SPEC-099)", () => {
   test("SPEC-099 AC 2: a changed screen, a tap and a key draw the 2D layer in the very next frame", async ({ page }) => {
     const errors = await openGame(page, { query: "?phone=1" });
     await settle(page);
-    const r = await page.evaluate(async () => {
-      const b = window.__bb, raf = () => new Promise(res => requestAnimationFrame(res)), out = {};
-      // right after a draw: the periodic redraw is not due, so a draw in the next frame is the change's
-      const afterDraw = async () => { for (let d = b.sim().draws, n = 0; b.sim().draws === d && n < 200; n++) await raf(); };
-      const nextDraw = async change => { await afterDraw(); const d = b.sim().draws; change(); await raf(); return b.sim().draws - d; };
-      out.screen = await nextDraw(() => { b.mode = "map"; });
-      out.tap = await nextDraw(() => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
-      out.key = await nextDraw(() => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })));
-      out.resize = await nextDraw(() => window.dispatchEvent(new Event("resize")));
-      return out;
-    });
+    // right after a draw (nextDraw) the periodic redraw is not due, so a draw in the next frame is the change's
+    const drawsAfter = async name => {
+      await nextDraw(page);
+      return page.evaluate(async name => {
+        const b = window.__bb, d = b.sim().draws;
+        const change = {
+          screen: () => { b.mode = "map"; },
+          tap: () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
+          key: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })),
+          resize: () => window.dispatchEvent(new Event("resize"))
+        }[name];
+        change();
+        await new Promise(res => requestAnimationFrame(res));
+        return b.sim().draws - d;
+      }, name);
+    };
+    const r = {};
+    for (const name of ["screen", "tap", "key", "resize"]) r[name] = await drawsAfter(name);
     expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, resize: 1 });
     expect(errors).toEqual([]);
   });
