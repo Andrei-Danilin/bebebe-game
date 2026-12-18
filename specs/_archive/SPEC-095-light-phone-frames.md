@@ -1,6 +1,6 @@
 # SPEC-095 — Light frames on phones
 
-Status: ready
+Status: done (merged by "Merge SPEC-095", see git log)
 Complexity: M
 Branch: SPEC-095-light-phone-frames
 Decided by: Andrei (2026-12-18: "по графике и теням — давай сделаем максимально облегчённый вариант — графика у нас мультяшная, можно пренебречь, особенно тенями"); the measures and numbers are Claude's.
