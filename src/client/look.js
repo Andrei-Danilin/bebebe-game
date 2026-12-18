@@ -189,6 +189,8 @@ export const LOOK = {
   // SPEC-048 AC 7: the anger plate on a computer: padDesk — the padding left of its text and right of the last heart cloud (px), minName — the shortest the name is cut to,
   // gapNext — the gap to the timer's plate; chipW — one chip of the team plate (px); phoneStep — how much the phone's hearts (or the plate's padding, both sides alike) come closer per try (CSS px), phonePadMin — the least that padding gets, phoneHeartFloor — how close (× PHONE_HEART_MIN) the hearts may get before the name is cut
   HUD_PLATE: { padDesk: 8, minName: 20, gapNext: 6, chipW: 32, phoneStep: 0.5, phonePadMin: 5, phoneHeartFloor: 0.75 },
+  // SPEC-092: UI_DPR_CAP — the 2D layer (menus, texts, pictures, HUD) is drawn at min(devicePixelRatio, this) at every tier; only the 3D renderer takes dprCap from the tier
+  UI_DPR_CAP: 3,
   // SPEC-040 AC 6 / 7 (RR-43, D-4, D-17): quality tiers. high = the picture as it was; medium = a lower pixel ratio, a 1024 shadow map, three
   // quarters of the background decor; low (D-4: keeps the outlines and the hatching) = pixel ratio 1, no MSAA, no paper grain, a 512
   // shadow map — one pass that stays a shadow of the right shape; the blob shadows the spec also allowed would need new

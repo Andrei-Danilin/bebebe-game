@@ -1,6 +1,6 @@
 // SPEC-025 phase 3: memory and the perf hook.
 // - AC 15b: __bb.perf() — fps and frame time p50/p95/max over the last LOOK.PERF_LOOK.frames frames, draw calls and triangles,
-//   renderer.info.memory and programs, cache sizes, the JS heap, DPR, canvas sizes, the level, the game/real time ratio.
+//   renderer.info.memory and programs, cache sizes, the JS heap, the 2D pixel ratio, canvas sizes, the level, the game/real time ratio.
 // - AC 15: 30 levels across all six worlds plus 10 wardrobe opens on a rendered page: the three.js geometries, textures and
 //   programs, the preview cache, the art table and the 2D caches come back to their level-5 values ±2 when the game returns to
 //   that level after other levels,
@@ -31,7 +31,7 @@ test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, 
   expect(p.programs).toBeGreaterThan(0);
   expect(Object.keys(p.caches).sort()).toEqual(["art", "mapBg", "minimap", "paper", "previews", "slotPics"]);
   expect(p.heap === null || p.heap > 0, "the heap where the browser tells it").toBe(true);
-  expect(p.dpr).toBeGreaterThan(0);
+  expect(p.dpr, "the 2D layer's ratio").toBeGreaterThan(0);
   expect(p.canvas.ui.w > 0 && p.canvas.gl.w > 0).toBe(true);
   expect(p.level).toBe(r.level);
   expect(p.gameRealRatio).toBeGreaterThan(0);

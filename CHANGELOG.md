@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Menus, texts and pictures are sharp on phones (SPEC-092).
 - On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
 
 ### Fixed

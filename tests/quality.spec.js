@@ -61,6 +61,36 @@ test.describe("the tiers on a screen with twice the pixels", () => {
   });
 });
 
+// SPEC-092 AC 1: the 2D layer is drawn at the screen's pixel density (up to LOOK.UI_DPR_CAP) at every tier; only the 3D renderer follows the tier's cap
+test.describe("a phone with three times the pixels (SPEC-092)", () => {
+  test.use({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
+  test("the 2D canvas keeps the screen's density at every tier, the 3D renderer follows the tier, a tap hits the button that is drawn", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await openGame(page, { query: "?phone=1" });
+    const sizes = () => page.evaluate(async () => {
+      const { renderer } = await import("./src/client/three/setup.js");
+      const c = document.getElementById("game");
+      return { ui: c.width, uiH: c.height, gl: renderer.getPixelRatio(), cap: window.__bb.CFG.UI_DPR_CAP };
+    });
+    for (const [tier, gl] of [["high", 1.5], ["medium", 1.5], ["low", 1]]) {
+      await page.evaluate(t => { window.__bb.setQuality(t); }, tier);
+      await frames(page);
+      const s = await sizes();
+      expect(s, tier).toMatchObject({ ui: 667 * 3, uiH: 375 * 3, gl });
+    }
+    expect((await sizes()).cap, "the cap is a number of the look table").toBeGreaterThanOrEqual(3);
+    // the tap lands where the button is drawn: the Play button of the home screen, pressed by a real touch at its CSS-pixel centre
+    const at = await page.evaluate(() => {
+      const q = window.__bb.buttonRects.find(r => r.id === "home:play"), k = window.__bb.uiSize.scale;
+      return { x: (q.x + q.w / 2) * k, y: (q.y + q.h / 2) * k };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.mode), "the Play button was hit").toBe("map");
+    expect(errors).toEqual([]);
+  });
+});
+
 // auto, the probe's answer given (the tests give it: the tier does not depend on the machine): 5 ms → high, 15 → medium, 40 → medium and never low (SPEC-075 AC 12); the tier's MSAA is in the renderer
 for (const [ms, tier] of [[5, "high"], [15, "medium"], [40, "medium"]]) {
   test(`the start probe's ${ms} ms picks the ${tier} tier and the renderer follows`, async ({ page }) => {

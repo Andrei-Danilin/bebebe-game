@@ -1,4 +1,4 @@
-// SPEC-011: the two canvases, fit() (letterbox / phone full screen, DPR), UW/UH, isTouch, STANDALONE, PHONE, sim mode
+// SPEC-011: the two canvases, fit() (letterbox / phone full screen, the pixel ratios), UW/UH, isTouch, STANDALONE, PHONE, sim mode
 // (simMode, sim()). Client module (moved out of index.html in Phase C).
 
 import { H, W } from "../core/config.js";
@@ -14,7 +14,7 @@ export const wrap = document.getElementById("wrap");
 export const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById("game"));
 export const ctx = canvas.getContext("2d");   // SPEC-039: never swapped (the 3D painters pass their own context, ui/canvas.js)
 export const OUT = "#3d2b1f";        // мультяшный контур
-export let VIEW = 1, CSS_W = W, CSS_H = H, DPR = 1;
+export let VIEW = 1, CSS_W = W, CSS_H = H, UI_DPR = 1;   // SPEC-092: UI_DPR — the 2D layer's pixels per CSS px; the 3D renderer's ratio is the tier's (fit)
 export let UW = W, UH = H;             // логический размер слоя интерфейса (на компьютере = миру; на телефоне — свой, SPEC-005)
 
 export const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
@@ -77,7 +77,8 @@ function fitSoon() {
 }
 export function fit() {
   fitCount++;
-  DPR = Math.min(window.devicePixelRatio || 1, dprCap(isTouch));   // на планшетах чуть меньше пикселей — плавнее; SPEC-040: потолок — по уровню качества
+  const dpr = window.devicePixelRatio || 1;
+  UI_DPR = Math.min(dpr, LOOK.UI_DPR_CAP);   // SPEC-092: текст и картинки интерфейса — остро при любом уровне качества
   const area = playArea();
   const oldCSSW = CSS_W;
   if (PHONE) {
@@ -90,9 +91,12 @@ export function fit() {
   }
   wrap.style.width = CSS_W + "px"; wrap.style.height = CSS_H + "px";
   canvas.style.width = CSS_W + "px"; canvas.style.height = CSS_H + "px";
-  canvas.width = Math.max(1, Math.floor(CSS_W * DPR)); canvas.height = Math.max(1, Math.floor(CSS_H * DPR));
+  canvas.width = Math.max(1, Math.floor(CSS_W * UI_DPR)); canvas.height = Math.max(1, Math.floor(CSS_H * UI_DPR));
   VIEW = canvas.width / UW;
-  if (renderer) { renderer.setPixelRatio(DPR); renderer.setSize(CSS_W, CSS_H, true); }
+  if (renderer) {                                            // SPEC-040: only the 3D follows the quality tier (на планшетах чуть меньше пикселей — плавнее)
+    renderer.setPixelRatio(Math.min(dpr, dprCap(isTouch)));
+    renderer.setSize(CSS_W, CSS_H, true);
+  }
   if (onFit) onFit();
   if (afterFit) afterFit(oldCSSW);                           // SPEC-039: devices.js's name input (телефон повернули — имя сохраняем, поле закрываем)
 }

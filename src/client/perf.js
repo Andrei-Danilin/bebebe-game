@@ -2,7 +2,7 @@
 // main.js's frame loop with each frame's real and game time; perfReport — what __bb.perf() returns: fps and frame time p50 /
 // p95 / max over the last LOOK.PERF_LOOK.frames frames, the draw calls and triangles of the main 3D pass (its shadow pass included:
 // three.js counts both in one render call), renderer.info.memory and programs, the cache sizes, the JS heap (where the browser
-// tells it), DPR, the canvas sizes, the level and the game-time / real-time ratio; SPEC-040 AC 11: the quality tier and its mode, the decoded
+// tells it), the 2D pixel ratio, the canvas sizes (2D and 3D), the level and the game-time / real-time ratio; SPEC-040 AC 11: the quality tier and its mode, the decoded
 // sprite memory, the fps at p50 / p95. The draw counts are those of the LAST world frame: the 3D is not drawn under a cover (menus, pause), so
 // they stay at the last frame drawn — the overlay says so. ?perf=1 shows it as a small overlay with a
 // "copy" button (initPerf). Client module.
@@ -12,7 +12,7 @@ import { artBytes, artImgs } from "./art.js";
 import { paperCache } from "./ui/paper.js";
 import { LOOK } from "./look.js";
 import { Q } from "./quality.js";
-import { canvas, DPR } from "./screen.js";
+import { canvas, UI_DPR } from "./screen.js";
 import { ui } from "./state.js";
 import { previewCount } from "./three/previews.js";
 import { renderer } from "./three/setup.js";
@@ -49,7 +49,7 @@ export function perfReport() {
     programs: info && info.programs ? info.programs.length : 0,
     caches: { previews: previewCount(), art: artImgs.size, paper: paperCache.length, mapBg: ui.mapBgCache ? 1 : 0, minimap: mmBase ? 1 : 0, slotPics: slotPictureCount() },
     heap: mem && mem.usedJSHeapSize ? mem.usedJSHeapSize : null,
-    dpr: DPR,
+    dpr: UI_DPR,                                // the 2D layer's ratio (SPEC-092); the 3D renderer's follows from canvas.gl / canvas.ui
     canvas: { ui: { w: canvas.width, h: canvas.height }, gl: gl ? { w: gl.width, h: gl.height } : null },
     level: G ? `${G.world} ${G.level}` : null,
     gameRealRatio: sumReal > 0 ? round(sumGame / sumReal, 3) : 1,
@@ -79,7 +79,7 @@ export function initPerf() {
 ` +
       `geo ${r.memory && r.memory.geometries} tex ${r.memory && r.memory.textures} prog ${r.programs} · heap ${r.heap ? Math.round(r.heap / 1048576) + " MB" : "?"} · sprites ${(r.artBytes / 1048576).toFixed(1)} MB
 ` +
-      `dpr ${r.dpr} · ${r.canvas.ui.w}×${r.canvas.ui.h} · ${r.level} · game time/real time ${r.gameRealRatio} (${r.gameSec} s / ${r.realSec} s)`;
+      `dpr ${r.dpr} · ${r.canvas.ui.w}×${r.canvas.ui.h} (3D ${r.canvas.gl?.w}×${r.canvas.gl?.h}) · ${r.level} · game time/real time ${r.gameRealRatio} (${r.gameSec} s / ${r.realSec} s)`;
   };
   show();
   setInterval(show, LOOK.PERF_LOOK.overlayMs);
