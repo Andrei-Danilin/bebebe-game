@@ -1,9 +1,9 @@
 // SPEC-061 AC 4 / 6 / 7 / 8 / 9 / 10: the Android app gets the game's files by itself, like the site, and Google Play's in-app updates. Native only (isNative(): the web does nothing here).
 // On start and on resume — at most once per CFG.APP_UPDATE.CHECK_EVERY — the app GETs the manifest (app-manifest.js: parsed, its url under CFG.APP_UPDATE.BUNDLE_BASE, the ECDSA P-256 signature verified against
 // CFG.APP_UPDATE.PUBLIC_KEY BEFORE anything is downloaded, then the rules: a replay of an older `issued`, hold, minNative, the running version (the plugin's bundle, or the stamp of the built-in files), a version that was
-// rolled back, an older build only as a signed rollback), downloads a newer bundle in the background (the plugin checks the zip's SHA-256, which the signed manifest names, natively). SPEC-094: a bundle downloaded in a session is never switched to in that session (the reload was a
-// second loading screen on the home screen): the next launch switches to it at the start, behind the native splash, before the game draws anything (`launch`: the manifest asked again, at most CFG.APP_UPDATE.BOOT_WAIT s, the saves written
-// first; no answer or a no: the running files start). Update now still switches at once. The built-in files stay the last fallback and the plugin
+// rolled back, an older build only as a signed rollback), downloads a newer bundle in the background (the plugin checks the zip's SHA-256, which the signed manifest names, natively). SPEC-097: a bundle is NEVER switched to by
+// itself (SPEC-094's launch step is gone): once it is downloaded and the signed manifest has said "switch" for it, `bundleReady()` is true and the home screen shows the note "a new version is ready — tap to update"
+// (ui/home.js); the tap is `updateNow`, the one way to switch: the manifest asked once more, the saves written first, `set` (the page reloads, once, because the kid asked). The online refusal screen's Update now is the same call. The built-in files stay the last fallback and the plugin
 // rolls a bundle back when the game does not call notifyAppReady() within CFG.APP_UPDATE.READY_WAIT (capacitor.config.json appReadyTimeout, a test pins the two together).
 // Play in-app updates ride on the same plugin: flexible when Play has a newer app and the bundle is fine, immediate when Play marks it high priority or the online game needs a bundle this app cannot run (Update now).
 // The plugin is reached through one adapter ({ current, bundles, download, set, drop, ready, rolledBack, store }): `capgoAdapter` maps @capgo/capacitor-updater (manual mode, our own server, no cloud: capacitor.config.json)
@@ -131,11 +131,11 @@ function createManifestReader({ adapter, versionCode, get, issued, cfg }) {
 }
 
 /**
- * The bundles on the device: the one that is downloaded and waits for the next launch (`pending`), the downloads in flight (one per version: a second caller joins it and also gets the percent), the leftovers of earlier
- * runs, and the switch itself (at launch, or Update now). `settle()` = the saves are written; `reader` = createManifestReader.
+ * The bundles on the device: the one that is downloaded and waits for the kid's button (`pending`), the downloads in flight (one per version: a second caller joins it and also gets the percent), the leftovers of earlier
+ * runs, and the switch itself (Update now). `settle()` = the saves are written; `reader` = createManifestReader.
  */
 const usable = b => b.status === "pending" || b.status === "success";   // a bundle the plugin finished: not one still downloading or unpacking, not one deleted halfway
-function createBundles({ adapter, reader, cfg, settle }) {
+function createBundles({ adapter, cfg, settle }) {
   let pending = null, tidied = false;   // pending: { version, id }
   const downloads = new Map();   // version → { promise, listeners }
   const drop = () => {
@@ -153,17 +153,10 @@ function createBundles({ adapter, reader, cfg, settle }) {
     job.listeners.add(onPercent);
     return job.promise;
   };
-  /** at launch: the id of the bundle an earlier run downloaded when the signed manifest, asked now (GET and signature, at most BOOT_WAIT: `onSlow` says when it was too slow), still says switch to it — the verdict is the one rule (a newer build, a signed rollback, a hold...), so a listed bundle is a candidate only for the manifest's own version; null when none waits (then nothing is asked: a start with no update costs no time) */
-  async function waitingBundle(onSlow) {
-    const listed = await within(adapter.bundles(), cfg.BOOT_WAIT);
-    const waiting = Array.isArray(listed) ? listed.filter(b => usable(b) && !b.current) : [];
-    if (!waiting.length) return null;
-    const answer = await within(reader.latest(), cfg.BOOT_WAIT);
-    if (answer === SLOW) onSlow();
-    return answer?.verdict === "switch" ? waiting.find(b => b.version === answer.m.version)?.id ?? null : null;
-  }
   return {
     drop,
+    /** a verified bundle is on the device and waits for the kid's button */
+    ready: () => pending !== null,
     /** the bundles of earlier runs that no one uses go (not running, not rolled back, not a finished one of the version the manifest names — a half-downloaded one of that version goes too); once a run, awaited */
     async tidy(listed, keep) {   // (bounded: a plugin that never answers a delete must not hold a check, and its busy flag, for ever)
       if (tidied) return;
@@ -180,14 +173,7 @@ function createBundles({ adapter, reader, cfg, settle }) {
       pending = { version: m.version, id: have.id };
       return Promise.resolve(pending);
     },
-    /** SPEC-094: behind the splash, before the game draws: switches to the bundle of an earlier run (the saves written first); the page reloads under the splash and this never returns. No answer within BOOT_WAIT (the plugin's list, the manifest, `set` itself), a no or a failure: returns, the running files start (a bundle that could not be switched to goes) */
-    async startDownloaded(onSlow) {
-      const id = await waitingBundle(onSlow);
-      if (!id) return;
-      await settle();
-      if ((await within(adapter.set(id).then(() => true), cfg.BOOT_WAIT)) !== true) quietly(adapter.drop(id));
-    },
-    /** Update now: switches at once (the saves written first); the page reloads. A failure drops the bundle and throws */
+    /** the switch: the saves written first, then `set`; the page reloads. A failure drops the bundle and throws */
     async switchTo({ id }) {
       try { await settle(); await adapter.set(id); } catch (e) { drop(); throw e; }
     }
@@ -205,7 +191,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
   const flushed = () => within(settled(), cfg.FLUSH_WAIT);
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
-  const bundles = createBundles({ adapter, reader, cfg, settle: flushed });
+  const bundles = createBundles({ adapter, cfg, settle: flushed });
   const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
 
   async function run() {   // → true when a newer bundle waits for Wi-Fi (the manifest was read, nothing was downloaded)
@@ -236,8 +222,8 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       try { waiting = await run(); } catch { /* offline, a bad answer or a failed download: the next check is the next time */ } finally { busy = false; }
       await quietly(play.ask());
     },
-    /** SPEC-094: at launch, behind the splash (main.js awaits it before the game draws): starts the bundle an earlier run downloaded, or returns at once / within BOOT_WAIT; never returns when the page reloads into the bundle */
-    launch: () => bundles.startDownloaded(() => logOnce("app update: the launch check was too slow")),   // a check too slow every launch is in the log; not kept for the next launch (a verdict of this session dies with it)
+    /** SPEC-097: a downloaded bundle, verified by the signed manifest, waits for the kid's button (the home note) */
+    bundleReady: () => bundles.ready(),
     networkChanged() { return waiting && network() ? this.check({ force: true }) : undefined; },   // SPEC-082: a bundle that waited for Wi-Fi is fetched now, whatever CHECK_EVERY says (the only way round it)
     tick() {
       if (!ready && booted()) { ready = true; quietly(adapter.ready()); }
@@ -246,8 +232,8 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       if (job) exclusive(job);
     },
     /**
-     * AC 7: the online game needs a bundle now. `out` = the screen's state ({ phase, percent, why }), `still()` = the kid is still on the screen that asked. Downloads with progress and reloads into the bundle — unless
-     * the kid has gone somewhere else meanwhile (a level): then the bundle waits for the next launch (SPEC-094). A bundle this app cannot run → Google Play's immediate update; anything else → failed.
+     * AC 7 / SPEC-097: the kid pressed Update now (the online refusal screen, the home note): the bundle that waits, or one downloaded now. `out` = the screen's state ({ phase, percent, why }), `still()` = the kid is still on the screen that asked. Downloads with progress and reloads into the bundle — unless
+     * the kid has gone somewhere else meanwhile (a level): then the bundle waits for the next press. A bundle this app cannot run → Google Play's immediate update; anything else → failed.
      */
     async updateNow(out, still = () => false) {
       if (out.phase === "working") return;
@@ -276,10 +262,9 @@ const memoryIssued = () => {
 /** SPEC-082: a download that waited for Wi-Fi starts when the network changes to one that may carry it (`connection` = navigator.connection; none: nothing to listen to) */
 export const onNetworkChange = (updater, connection) => connection?.addEventListener("change", () => updater.networkChanged());
 
-let active = null;
-// called once by main.js and awaited (SPEC-094: after the saves are loaded, before the game draws and the splash goes): settled = save.js savesSettled, issued = save.js's acceptedIssued / setAcceptedIssued. In the app with the
-// updater plugin: the bundle an earlier run downloaded is switched to (the page reloads under the splash: this never returns); startAppChecks then does the first check and one on every return to the app
-export async function initAppUpdate({ settled, issued }) {
+let active = null, waitingDoor = null;
+// called once by main.js (SPEC-097: not awaited; after the saves are loaded): in the app with the updater plugin the updater is made; startAppChecks then does the first check and one on every return to the app. A game update is never started by itself
+export function initAppUpdate({ settled, issued }) {
   const raw = nativePlugin("CapacitorUpdater"), app = nativePlugin("App");
   if (!isNative() || !raw || !app) return;
   const stamp = parseTag(/** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="app-build"]'))?.content);   // the built-in files' identity (scripts/app-web.js)
@@ -288,8 +273,10 @@ export async function initAppUpdate({ settled, issued }) {
     get: url => fetch(url).then(r => (r.ok ? r.text() : Promise.reject(new Error("manifest")))),
     booted: () => window.__bbReady === true
   });
-  await active.launch().catch(ports.logError);   // whatever goes wrong, the start goes on with the running files
 }
+/** a verified game bundle waits for the kid's button: the home screen shows the note (ui/home.js). The test door `setAppUpdateWaiting(true | false | null)` decides it by hand (null: the updater decides) */
+export const appUpdateWaiting = () => waitingDoor ?? active?.bundleReady() ?? false;
+export function setAppUpdateWaiting(on) { waitingDoor = on; }
 // called once by main.js after the first frame (the update work does not overlap the level build): the first check, the downloads and the listeners (a return to the app, a change of network)
 export function startAppChecks() {
   if (!active) return;

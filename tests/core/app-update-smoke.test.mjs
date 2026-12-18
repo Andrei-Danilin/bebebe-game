@@ -122,8 +122,10 @@ test("the switch is done only on the page of bundle B itself: the old page A, wh
   for (const [what, change] of [["not ready", { ready: false }], ["not at home", { home: false }], ["the plugin still says built-in", { version: "1.0.1-dev" }], ["the page of D", { stamp: stamp("D"), version: stamp("D") }], ["no stamp", { stamp: "" }], ["no version", { version: undefined }]]) assert.equal(smoke.switchedTo({ ...page, ...change }, "B"), false, what);
   // the check waits on the state of a page in one `until`, never on current() alone and never on a mark put on a page
   const code = fs.readFileSync(new URL("../../scripts/app-update-smoke.js", import.meta.url), "utf8"), sw = code.slice(code.indexOf('{ id: "switch"'), code.indexOf('{ id: "rollback"'));
-  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await downloadedThenRestarted\(ctx, "B", "builtin"\);\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/, "SPEC-094 AC 4: B is downloaded, nothing reloads, the app is killed and started, and only then B\x27s page is waited for");
-  assert.match(sw, /splashHiders\(ctx\.page\)/, "and the splash was hidden by B\x27s page only");
+  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await downloadedThenPressed\(ctx, "B", "builtin"\);\r?\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/, "SPEC-097 AC 6: B is downloaded, nothing reloads, the home note is tapped, and only then B\x27s page is waited for");
+  assert.match(code, /tapButton\("home:update"\)/, "the smoke taps the note itself");
+  assert.match(sw, /splashHiders\(ctx\.page\)/, "and the splash was hidden by B\x27s page last");
+  assert.ok(!/downloadedThenRestarted|async function restart/.test(code), "SPEC-097: nothing is started by a restart any more");
   assert.ok(!/markPage|__smokeOld/.test(code), "no mark on a page");
   const stampOf = html => /<meta name="app-build" content="([^"]*)">/.exec(html)?.[1];
   const zipB = readZip(fs.readFileSync(path.join(made.serve, "B", `app-bundle-${smoke.VERSIONS.B}.zip`)));

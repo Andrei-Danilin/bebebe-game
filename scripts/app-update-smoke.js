@@ -5,9 +5,9 @@
 //   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
 //                                                    mixed content allowed, the updater's httpsOnly off and its logging on — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
-// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and the page does not reload at the home screen (SPEC-094); the app is killed and started again and B runs, switched to at the
-// start behind the native splash (the old page never hid the splash: every page that does writes its stamp into sessionStorage, test build only), the save is kept and it stays (notifyAppReady reached the plugin);
-// D is downloaded and started the same way, boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
+// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and the page does not reload at the home screen (SPEC-094); the home screen then shows the note "a new version is ready" (SPEC-097: a game
+// update is never started by itself), the smoke TAPS it and B runs, the save is kept and it stays (notifyAppReady reached the plugin); D is downloaded and started the same way (the tap), boots broken, the plugin rolls it back
+// after READY_WAIT, it is logged, and it is not tried again.
 // The run keeps smoke-out/app-update-evidence.txt: the manifest server's requests and the updater's logcat lines. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
 /* global window, document, location */   // the checks run in the page (page.evaluate)
 const fs = require("fs");
@@ -119,17 +119,17 @@ const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.end
 const downloaded = (page, id) => page.evaluate(async v => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.some(b => b.version?.endsWith(`-${v}`) && ["pending", "success"].includes(b.status)), VERSIONS[id]);
 /** the stamps of the pages that hid the native splash since the app started, in order (the test build's patchSplash) */
 const splashHiders = page => page.evaluate(() => (sessionStorage.getItem("smoke-splash") ?? "").split(",").filter(Boolean));
-/** the app is killed and started again, and not waited for (the start may be a reload into a bundle behind the splash: `until` attaches whatever page comes) */
-async function restart(ctx) {
-  await smoke.stopApp(ctx.device);
-  await smoke.startApp(ctx.device);
-}
-/** bundle `id` is downloaded and, over the home screen's safe moments, nothing switches to it (SPEC-094): the same bundle still runs; then the app is killed and started again */
-async function downloadedThenRestarted(ctx, id, was) {
+/** SPEC-097: the home note of a waiting bundle is drawn (the page is the old bundle's, at home) */
+const noteShown = page => page.evaluate(() => window.__bb?.mode === "home" && window.__bb.hudRects.some(h => h.id === "home:update"));
+/** the kid's tap on the note: the page reloads into the bundle, so a context that goes away under the call is the expected end of it */
+const pressNote = page => page.evaluate(() => window.__bb.tapButton("home:update")).catch(() => { /* the WebView reloaded under the call */ });
+/** bundle `id` is downloaded and, over the home screen's safe moments, nothing switches to it (SPEC-094): the same bundle still runs; the home note shows (SPEC-097) and the tap on it starts the bundle */
+async function downloadedThenPressed(ctx, id, was) {
   await until(ctx, FAIL_MS, page => downloaded(page, id));
   await pause(10_000);   // the home screen has had its safe moments: the old way would have reloaded by now
   smoke.must((await current(ctx.page)).id === was && !(await pageState(ctx.page)).stamp.endsWith(`-${VERSIONS[id]}`), `the page changed to ${id} in the session that downloaded it: the update reloaded under the kid`);
-  await restart(ctx);
+  await until(ctx, FAIL_MS, noteShown);
+  await pressNote(ctx.page);
 }
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
@@ -161,15 +161,15 @@ const checksOf = server => [
       smoke.must((await current(ctx.page)).id === "builtin", "the app left its built-in files");
       await until(ctx, 30_000, async page => /signature was refused/.test(await errorLog(page)));
     } },
-  { id: "switch", what: "a signed bundle B is downloaded in the background and the page does not reload at the home screen; after the app is killed and started again B runs, switched to at the start behind the splash (the old page never hid it); the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
+  { id: "switch", what: "a signed bundle B is downloaded in the background and the page does not reload at the home screen; the home note appears, a tap on it starts B (the splash was hidden by B's page last); the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
     run: async ctx => {
       server.setPhase("B");
       await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B and downloads it
-      await downloadedThenRestarted(ctx, "B", "builtin");
+      await downloadedThenPressed(ctx, "B", "builtin");
       await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), "B"));
       const hid = await splashHiders(ctx.page);
-      smoke.must(hid.length > 0 && hid.every(s => s.endsWith(`-${VERSIONS.B}`)), `the splash was hidden by a page other than B's (${hid.join(" then ")}): a frame of the old bundle may have shown`);
-      console.log(`app-update-smoke: the splash was hidden by ${hid.join(" then ")} only`);
+      smoke.must(hid.length > 1 && hid.at(-1).endsWith(`-${VERSIONS.B}`) && hid.slice(0, -1).every(s => !s.endsWith(`-${VERSIONS.B}`)), `the splash was hidden by ${hid.join(" then ")}: the old page, then B's expected`);
+      console.log(`app-update-smoke: the splash was hidden by ${hid.join(" then ")}`);
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
       await pause(STAYS_MS);   // longer than READY_WAIT: a bundle that never said it was ready would be rolled back by now
@@ -178,8 +178,8 @@ const checksOf = server => [
   { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
     run: async ctx => {
       server.setPhase("D");
-      await smoke.relaunch(ctx);   // starts bundle B; its check finds D and downloads it
-      await downloadedThenRestarted(ctx, "D", (await current(ctx.page)).id);
+      await smoke.relaunch(ctx);   // starts bundle B; its check finds D and downloads it, the note waits for the tap
+      await downloadedThenPressed(ctx, "D", (await current(ctx.page)).id);
       await until(ctx, FAIL_MS, async page => (await failedBundles(page)).some(v => v.endsWith(`-${VERSIONS.D}`)));
       await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true));
       smoke.must(!(await current(ctx.page)).version?.endsWith(`-${VERSIONS.D}`), "the broken bundle is still the running one");

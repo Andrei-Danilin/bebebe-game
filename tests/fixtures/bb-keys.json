@@ -265,6 +265,8 @@
  "updateChecks": "getter",
  "appUpdateNow": "getter",
  "setAppUpdateNow": "function",
+ "appUpdateWaiting": "getter",
+ "setAppUpdateWaiting": "function",
  "updateReady": "getter",
  "update": "function",
  "updateCamera": "function",

@@ -265,3 +265,26 @@ test("AC 2: with the purchase enforced, a 'test' Full-game record counts on the 
     return { set, value: b.entitlement.value, source: b.entitlement.info.source, canHost: b.entitlement.canHost() };
   }), "the app: refused, and a planted record is no Full game").toEqual({ set: false, value: "free", source: null, canHost: false });
 });
+
+// ---------- SPEC-097 AC 3: a game update waits for the kid's button on the home screen ----------
+const updateNote = page => page.evaluate(() => { const b = window.__bb; return { hud: b.hudRects.find(h => h.id === "home:update")?.text ?? null, button: b.buttonRects.some(r => r.id === "home:update"), mode: b.mode }; });
+test("SPEC-097 AC 3: a verified bundle that waits shows the home note (the web's words), only on the home screen; its tap starts the update, once; no bundle, no note", async ({ page }) => {
+  await fakeBridge(page);
+  const errors = await openGame(page);
+  await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:title"));
+  expect((await updateNote(page)).hud, "nothing waits: no note").toBeNull();
+  await page.evaluate(() => window.__bb.setAppUpdateWaiting(true));
+  await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:update"));
+  expect(await updateNote(page)).toEqual({ hud: "A new version is ready — tap to update", button: true, mode: "home" });
+  await page.evaluate(() => { window.__bb.mode = "map"; });
+  await page.waitForTimeout(100);
+  expect((await updateNote(page)).hud, "not on the map").toBeNull();
+  await page.evaluate(() => { window.__bb.mode = "home"; });
+  await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "home:update"));
+  await page.evaluate(() => window.__bb.tapButton("home:update"));
+  // this bridge has no updater plugin: the press reaches the update path and says "later" (the core tests drive the switch itself)
+  expect(await page.evaluate(() => window.__bb.appUpdateNow)).toMatchObject({ phase: "failed", why: "later" });
+  await page.evaluate(() => window.__bb.setAppUpdateWaiting(null));
+  await page.waitForFunction(() => !window.__bb.hudRects.some(h => h.id === "home:update"));
+  expect(errors).toEqual([]);
+});
