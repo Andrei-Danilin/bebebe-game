@@ -86,7 +86,7 @@ function artSegs(text) {
   const segs = [];
   let at = 0;
   for (const m of text.matchAll(EMOJI_RE)) {
-    const dir = ARROW_SHAPES[m[1]], name = dir ? null : artPick(EMOJI_ART[m[1]]);
+    const dir = m[2] && ARROW_SHAPES[m[2]], name = dir ? null : artPick(EMOJI_ART[m[1]]);
     if (!dir && !name) continue;
     if (m.index > at) segs.push({ t: text.slice(at, m.index) });
     segs.push({ t: m[0], name, dir });
