@@ -12,21 +12,23 @@
 //    menu, a level just built or a hidden tab do not count); the tier never goes up during a run; the next start probes again. The shadow map
 //    and the pixel ratio change at once; the MSAA and the decor at the next level build or the next pause (nothing freezes a frame of play).
 //  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode): the choice is saved and applied at once, the level goes on.
+//  - SPEC-097: a touch device is never probed — auto starts at LOOK.QUALITY.touchStart (medium: there it differs from high in the decor only), with no retry and no note; the note comes only below that tier (a step-down in play).
 //  - SPEC-075 AC 14: the home screen tells the player once per session, in a yellow note, that auto runs below high (qualityNoteOn): not while the start's retry is
 //    still to come, never after a tier was chosen by hand, and a step-down in play waits for the home screen.
 // Client module.
 
 import { LOOK } from "./look.js";
 import { watchGl } from "./lifecycle.js";
-import { MODES, monitorFrame, newMonitor, noteStepDown, pickTier, lowerTier, Q, setMode, setProbe, setProbe2, setTier } from "./quality.js";
+import { MODES, monitorFrame, newMonitor, noteStepDown, pickTier, lowerTier, Q, setMode, setProbe, setProbe2, setTier, simplified, startTier } from "./quality.js";
 import { qualityChoice, setQualityChoice } from "./save.js";
-import { CSS_H, CSS_W } from "./screen.js";
+import { CSS_H, CSS_W, isTouch } from "./screen.js";
 import { camera, renderer, scene } from "./three/setup.js";
 import { applyPendingTier, applyTier3D, setCanvasHook } from "./three/tier.js";
 
 const monitor = newMonitor();
 let lastMode = "";
-let noteDone = false;   // the quality note: shown this session already (the player left the home screen while it was wanted, or chose a tier by hand)
+let noteDone = false;   // the quality note: shown this session already (the player left the home screen while it was drawn, or chose a tier by hand)
+let noteDrawn = false;  // the home screen drew the note in the frame(s) since the home screen was entered (a phone shows one note: the new version's, ui/home.js, may hide this one)
 /** @type {number | null} */ let retryIdleS = null;   // seconds of the home screen since the start, while the one retry of the start probe is waiting; null: none waits
 
 // before the renderer exists (main.js, after the save is read): the tier the renderer is made with — MSAA is part of it
@@ -62,8 +64,13 @@ function pick(defer, second = false) {
 export function initQuality() {
   setCanvasHook(watchGl);
   if (Q.mode !== "auto") { applyTier3D(Q.mode); return; }   // a pinned or chosen tier (the renderer already has its MSAA; the rest is applied)
-  pick(true);
-  retryIdleS = Q.tier === "high" ? null : 0;           // AC 13: a medium start gets one more probe on the idle home screen
+  autoStart(true);
+}
+// the game picks the tier by itself (the start; "Auto" chosen again: defer false): a touch device is never probed (SPEC-097: no measuring of the shader compiling, no retry, no note), the others probe
+function autoStart(defer) {
+  if (isTouch) { applyTier3D(startTier(true), defer); return; }
+  pick(defer);
+  if (defer) retryIdleS = Q.tier === "high" ? null : 0;   // AC 13: a medium start gets one more probe on the idle home screen
 }
 // the grown-ups page, the tests: a choice (saved unless the tests pinned a tier), applied at once; auto probes again
 export function setQualityMode(m) {
@@ -72,12 +79,12 @@ export function setQualityMode(m) {
   if (!Q.pinned) setQualityChoice(m);
   retryIdleS = null;                                   // a choice by hand, or a re-pick, is never overridden by the start's retry
   noteDone = true;                                     // ... and the player who chose is not told about the picture
-  if (m === "auto") pick(false); else applyTier3D(m);
+  if (m === "auto") autoStart(false); else applyTier3D(m);
   monitor.samples.length = 0; monitor.over = null;
 }
 // AC 13: the first idle second on the home screen (a hitch does not count) → the start's one retry
 function retryProbe(realS, mode) {
-  if (mode !== "home" || realS * 1000 > LOOK.QUALITY.probe.retryHitchMs) return;
+  if (mode !== "home" || realS * 1000 > LOOK.QUALITY.probe.retryHitchMs) return;   // (realS is never negative: main.js clamps the first frame's rAF stamp, which is earlier than the start's clock)
   retryIdleS = (retryIdleS ?? 0) + realS;
   if (retryIdleS < (Number.isFinite(window.__bbRetryIdleS) ? window.__bbRetryIdleS : LOOK.QUALITY.probe.retryIdleS)) return;   // (the tests may hold the retry back: __bbRetryIdleS)
   retryIdleS = null;
@@ -86,16 +93,19 @@ function retryProbe(realS, mode) {
 // once a frame (main.js): the step-down rule
 export function qualityFrame(realS, mode, nowMs) {
   if (mode !== lastMode) {
-    if (lastMode === "home" && qualityNoteOn()) noteDone = true;   // the home screen was left while the note was up: it has been shown
-    lastMode = mode; monitor.samples.length = 0; monitor.over = null;
+    if (lastMode === "home" && noteDrawn) noteDone = true;   // the home screen was left while the note was drawn: it has been shown (a note that was hidden waits)
+    lastMode = mode; noteDrawn = false; monitor.samples.length = 0; monitor.over = null;
   }
   if (retryIdleS !== null) retryProbe(realS, mode);
   if (mode === "pause" && Q.pending) applyPendingTier(true);   // the MSAA and the decor of a step down: now that no frame of play is lost
   if (Q.mode !== "auto" || mode !== "play" || Q.tier === "low") return;
   if (monitorFrame(monitor, realS * 1000, nowMs)) { noteStepDown(); applyTier3D(lowerTier(Q.tier), true); }
 }
-/** the home screen shows the note "Picture simplified for smooth play · Change": auto runs below high (and the start's retry may not bring high any more), once per session */
-export const qualityNoteOn = () => !noteDone && retryIdleS === null && Q.mode === "auto" && Q.tier !== "high";
+/** the home screen shows the note "Picture simplified for smooth play · Change": auto runs below the device's start tier (high on a computer, touchStart on a touch device: SPEC-097; and the start's retry may not bring high any more), once per session */
+const qualitySimplified = () => simplified(Q.mode, Q.tier, isTouch);
+export const qualityNoteOn = () => !noteDone && retryIdleS === null && qualitySimplified();
+/** ui/home.js: the note was drawn this frame */
+export const qualityNoteDrawn = () => { noteDrawn = true; };
 /** the tests: the note may show again (a new session) */
 export const resetQualityNote = () => { noteDone = false; };
-export const qualityInfo = () => ({ tier: Q.tier, mode: Q.mode, probeMs: Q.probeMs, probeMs2: Q.probeMs2, probeTier: Q.probeTier, steps: Q.steps, pending: Q.pending, retryDue: retryIdleS !== null });
+export const qualityInfo = () => ({ tier: Q.tier, mode: Q.mode, probeMs: Q.probeMs, probeMs2: Q.probeMs2, probeTier: Q.probeTier, steps: Q.steps, pending: Q.pending, retryDue: retryIdleS !== null, simplified: qualitySimplified() });

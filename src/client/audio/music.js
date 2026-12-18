@@ -4,7 +4,8 @@
 // own); the check runs on the element's timeupdate and every frame, and the fade itself is scheduled on the audio clock.
 // Which track plays where: wantedTrack() (the table of AC 7). A change of screen crossfades over AUDIO.SCREEN_XFADE (the old track fades out,
 // the new one in); the same track goes on across screens (menu → map → a Park level). A track that is not loaded yet (a world not heard before,
-// offline) plays `theme` until it is, then crossfades; one that fails stays on `theme` (and is tried again after AUDIO.MUSIC_RETRY s). The bus is at MUSIC_MENU in
+// offline) plays `theme` until it is, then crossfades; one that fails stays on `theme` (and is tried again after AUDIO.MUSIC_RETRY[n] s, n = its failures in a row; SPEC-097: 1, 2, 5, 10, 20, and a real failure only — an element's error counts for the
+// file it was asked for, never for the unlock wav or a released element — is logged with its media error code). The bus is at MUSIC_MENU in
 // menus, MUSIC_PLAY in play, MUSIC_PAUSE in pause, and dips to JINGLE_DIP under a jingle. Nothing in sim mode, nothing before the first gesture (no context),
 // nothing in a hidden tab, nothing with the music off (musicOn).
 // iOS plays an element only when a gesture started it once (and counts only a release, not the touch), and refuses play() from a frame or an event: so a small pool of
@@ -13,6 +14,7 @@
 import { G } from "../../core/active.js";
 import { levelsPerWorld } from "../../core/config.js";
 import { LOOK } from "../look.js";
+import { ports } from "../ports.js";
 import { simMode } from "../screen.js";
 import { mode, ui } from "../state.js";
 import { context, musicOut } from "./engine.js";
@@ -20,6 +22,7 @@ import { context, musicOut } from "./engine.js";
 const A = LOOK.AUDIO;
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";   // an empty wav: what the pool's elements play in the gesture
 const tracks = new Map();          // name → a loaded or loading track (see makeTrack)
+const failures = new Map();        // name → how many times in a row that track failed to load (SPEC-097: the retry waits MUSIC_RETRY[n - 1]); it goes when the track can play
 const lengths = new Map();         // name → the shipped length in s (manifest), set by sfx.js when the manifest arrives
 const pool = [];                   // parts (an element + its source node + its gain) unlocked in the first gesture; free ones wait here
 let current = null;                // the track that sounds (fading in or in): its name
@@ -30,6 +33,7 @@ let paused = false;                // the app is in the background (or a call): 
 let ids = 0;                       // every element pair gets its own number (tests: the same track is the same pair)
 let logged = false;                // one error line for an audio failure in musicTick (it never stops the frame)
 
+const fileOf = name => A.dir + name + ".mp3";
 // the Music switch (the home screen, key N, the grown-ups page; saved as settings.music)
 export const musicOn = () => ui.music;
 
@@ -77,11 +81,19 @@ function newPart(ctx) {
   g.gain.value = 0; src.connect(g);
   const part = { el, g, src, want: false, owner: null, free: true, unlocked: false, unlocking: false };
   // one set of listeners for the element's whole life: they act for the track that owns it now
-  el.addEventListener("canplaythrough", () => { if (part.owner && part.owner.parts[0] === part) part.owner.ready = true; });
-  el.addEventListener("error", () => { if (part.owner && part.owner.parts[0] === part) part.owner.failed = true; });
+  el.addEventListener("canplaythrough", () => { if (part.owner && part.owner.parts[0] === part) { part.owner.ready = true; failures.delete(part.owner.name); } });
+  el.addEventListener("error", () => {   // SPEC-097: a failure of the file this track asked for (a media error, on its own src) — not a stray event, the empty unlock wav, or an element that is being reused
+    const t = part.owner;
+    if (t && t.parts[0] === part && el.error && el.getAttribute("src") === fileOf(t.name)) trackFailed(t, el.error.code);
+  });
   el.addEventListener("ended", () => { if (part.owner) part.owner.ended = true; });
   el.addEventListener("timeupdate", () => { if (part.owner) loopCheck(part.owner); });
   return part;
+}
+function trackFailed(t, code) {
+  t.failed = true;
+  if (failures.has(t.name)) return;   // (a retry that fails again is no news: one line per run of failures, until the track plays)
+  ports.logError(new Error(`music: ${t.name} failed to load (media error ${code})`), true);   // the local error log: the track and the code, nothing else (no console line: offline is no bug)
 }
 // WebKit counts only a release (pointerup, touchend, a key) as a user activation, never the touch itself: so every gesture calls this (sound.js initAudio), and each
 // element is played once inside one that works — the pool's free ones with an empty file, one a track already owns (the standby, which no gesture plays) muted — and then
@@ -129,7 +141,7 @@ function makeTrack(name, ctx) {
   const parts = [takePart(ctx), takePart(ctx)];
   const t = { name, id: ++ids, out, parts, active: 0, ready: false, failed: false, failedAt: 0, once: name === "theme_song", ended: false, xfade: 0, loopWait: 0, disposeAt: 0, standby: false };
   for (const p of parts) { p.owner = t; p.g.connect(out); p.g.gain.value = 0; }
-  parts[0].el.src = A.dir + name + ".mp3";
+  parts[0].el.src = fileOf(name);
   return t;
 }
 function disposeTrack(t) {
@@ -143,7 +155,7 @@ const lengthOf = t => lengths.get(t.name) ?? t.parts[t.active].el.duration;
 function prepareStandby(t) {
   if (t.once || t.standby) return;
   t.standby = true;
-  t.parts[1 - t.active].el.src = A.dir + t.name + ".mp3";
+  t.parts[1 - t.active].el.src = fileOf(t.name);
 }
 // the end of the active element is near: the other one starts from 0 and the two cross over (equal power); then the old one rests at 0.
 // A refused play() of the other one takes the crossfade back (the active one goes on) and is tried again after AUDIO.BLOCKED_WAIT s or at the next gesture
@@ -187,7 +199,7 @@ function startTrack(t, ctx, now) {
     p.owner = t; p.g.connect(t.out); p.g.gain.value = 0; t.parts[i] = p; t.standby = false;
   }
   const [a, b] = t.parts;
-  if (!a.el.getAttribute("src")) a.el.src = A.dir + t.name + ".mp3";
+  if (!a.el.getAttribute("src")) a.el.src = fileOf(t.name);
   t.active = 0; t.xfade = 0; t.ended = false; t.disposeAt = 0; t.loopWait = 0;
   for (const p of t.parts) p.g.gain.cancelScheduledValues(now);
   b.want = false; try { b.el.pause(); b.el.currentTime = 0; } catch (e) { /* ok */ }
@@ -274,12 +286,14 @@ function tick() {
     }
     return;
   }
-  // a track that is wanted loads (a failed one is tried again after AUDIO.MUSIC_RETRY s: its record goes with it)
+  // a track that is wanted loads (a failed one is tried again after AUDIO.MUSIC_RETRY[its failures in a row - 1] s: its record goes with it)
   const load = name => {
     const t = tracks.get(name);
     if (t && t.failed) {
-      if (!t.failedAt) t.failedAt = now;
-      if (now - t.failedAt > A.MUSIC_RETRY) disposeTrack(t);
+      const wall = performance.now() / 1000;   // (the wall clock, not the audio clock: a context whose clock has not started yet must not hold a retry back)
+      if (!t.failedAt) { t.failedAt = wall; failures.set(name, (failures.get(name) ?? 0) + 1); }
+      const waitIndex = Math.min(failures.get(name), A.MUSIC_RETRY.length) - 1;
+      if (wall - t.failedAt > A.MUSIC_RETRY[waitIndex]) disposeTrack(t);
       return null;
     }
     if (t) return t;
@@ -309,13 +323,17 @@ export const currentTrack = () => current;
 export const musicPaused = () => paused;
 const withSrc = t => t.parts.filter(p => p.owner === t && p.el.getAttribute("src") && p.el.getAttribute("src") !== SILENT);
 // the sounding pair: { track, id, time (s of the playing element), dur, pair (its elements with a file: 1 while it loads / for the song, else 2), elements (all alive),
-// playing (elements that are playing now, of all tracks), crossing (the loop crossfade is on) }
+// playing (elements that are playing now, of all tracks), crossing (the loop crossfade is on), failed (a track's file did not load, not yet tried again) }
 export function musicInfo() {
   const t = tracks.get(current);
-  let elements = 0, playing = 0;
-  for (const x of tracks.values()) { elements += withSrc(x).length; playing += x.parts.filter(p => p.owner === x && !p.el.paused && p.el.getAttribute("src")).length; }
-  return t ? { track: t.name, id: t.id, time: t.parts[t.active].el.currentTime, dur: lengthOf(t), pair: withSrc(t).length, elements, playing, crossing: !!t.xfade }
-    : { track: null, id: 0, time: 0, dur: 0, pair: 0, elements, playing, crossing: false };
+  let elements = 0, playing = 0, failed = false;
+  for (const x of tracks.values()) {
+    failed ||= x.failed;
+    elements += withSrc(x).length;
+    playing += x.parts.filter(p => p.owner === x && !p.el.paused && p.el.getAttribute("src")).length;
+  }
+  return t ? { track: t.name, id: t.id, time: t.parts[t.active].el.currentTime, dur: lengthOf(t), pair: withSrc(t).length, elements, playing, crossing: !!t.xfade, failed }
+    : { track: null, id: 0, time: 0, dur: 0, pair: 0, elements, playing, crossing: false, failed };
 }
 // seeks the playing element (the ending's song is 80 s long: a test goes to its last seconds)
 export function seekMusic(sec) { const t = tracks.get(current); if (t) t.parts[t.active].el.currentTime = sec; }

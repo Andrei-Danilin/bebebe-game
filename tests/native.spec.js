@@ -2,8 +2,10 @@
 // these tests fake it with an init script (src/client/native.js is the one place that reads it).
 const { test, expect } = require("./pw");
 const { openGame, openGameHttp, reloadGame, fakeBridge, fakePreferences } = require("./helpers");
+const { browserArgs } = require("./test-env");
 
-test.use({ serviceWorkers: "allow" });
+// (the browser lets a page play without a gesture, as the app's WebView does: SPEC-097 AC 11)
+test.use({ serviceWorkers: "allow", launchOptions: { args: [...browserArgs(), "--autoplay-policy=no-user-gesture-required"] } });
 
 // every worker the page asked for (the spy sits before the game's scripts)
 const spyRegister = page => page.addInitScript(() => {
@@ -264,4 +266,48 @@ test("AC 2: with the purchase enforced, a 'test' Full-game record counts on the 
     save.setEntitlementField("full", "test", 1);
     return { set, value: b.entitlement.value, source: b.entitlement.info.source, canHost: b.entitlement.canHost() };
   }), "the app: refused, and a planted record is no Full game").toEqual({ set: false, value: "free", source: null, canHost: false });
+});
+
+// ---------- SPEC-097 AC 3: a game update waits for the kid's button on the home screen ----------
+const updateNote = page => page.evaluate(() => { const b = window.__bb; return { hud: b.hudRects.find(h => h.id === "home:update")?.text ?? null, button: b.buttonRects.some(r => r.id === "home:update"), mode: b.mode }; });
+test("SPEC-097 AC 3: a verified bundle that waits shows the home note (the web's words), only on the home screen; its tap starts the update, once; no bundle, no note", async ({ page }) => {
+  await fakeBridge(page);
+  const errors = await openGame(page);
+  await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:title"));
+  expect((await updateNote(page)).hud, "nothing waits: no note").toBeNull();
+  await page.evaluate(() => window.__bb.setAppUpdateWaiting(true));
+  await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:update"));
+  expect(await updateNote(page)).toEqual({ hud: "A new version is ready — tap to update", button: true, mode: "home" });
+  await page.evaluate(() => { window.__bb.mode = "map"; });
+  await page.waitForFunction(() => window.__bb.mode === "map" && !window.__bb.hudRects.some(h => h.id === "home:update"), null, { timeout: 5000 });   // not on the map
+  await page.evaluate(() => { window.__bb.mode = "home"; });
+  await page.waitForFunction(() => window.__bb.buttonRects.some(r => r.id === "home:update"));
+  await page.evaluate(() => window.__bb.tapButton("home:update"));
+  // this bridge has no updater plugin: the press reaches the update path and says "later" (the core tests drive the switch itself)
+  expect(await page.evaluate(() => window.__bb.appUpdateHome)).toMatchObject({ phase: "failed", why: "later" });
+  expect(await page.evaluate(() => window.__bb.appUpdateNow), "the online refusal screen's own view is not touched").toMatchObject({ phase: "idle" });
+  await page.waitForFunction(() => window.__bb.hudRects.some(h => h.id === "home:update" && h.text === "Didn't work — tap to try again"));   // the note says so (a hint, not silence)
+  await page.evaluate(() => window.__bb.setAppUpdateWaiting(null));
+  await page.waitForFunction(() => !window.__bb.hudRects.some(h => h.id === "home:update"));
+  expect(errors).toEqual([]);
+});
+
+// ---------- SPEC-097 AC 11: the music starts with the home screen in the app ----------
+test("SPEC-097 AC 11: in the app the audio engine starts at boot, with no gesture: the theme really plays; Music off means no theme (also after a restart)", async ({ page }) => {
+  await fakeBridge(page);
+  const errors = await openGame(page);
+  await page.waitForFunction(() => window.__bb.audioContext() !== null, null, { timeout: 10_000 });
+  await page.waitForFunction(() => window.__bb.audio.track === "theme" && window.__bb.audio.music.playing >= 1, null, { timeout: 20_000 });
+  await page.evaluate(() => window.__bb.tapButton("home:music"));   // the Music switch off
+  await page.waitForFunction(() => window.__bb.audio.track === null && window.__bb.audio.music.playing === 0, null, { timeout: 10_000 });
+  await reloadGame(page);   // the app starts again with the music off: the engine runs, the theme does not start
+  await page.waitForFunction(() => window.__bb.audioContext() !== null, null, { timeout: 10_000 });
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => [window.__bb.audio.track, window.__bb.audio.music.playing]), "Music off: no theme").toEqual([null, 0]);
+  expect(errors).toEqual([]);
+});
+test("SPEC-097 AC 11: on the web nothing starts before a gesture", async ({ page }) => {
+  await openGame(page);
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => window.__bb.audioContext()), "the web: nothing before a gesture").toBeNull();
 });

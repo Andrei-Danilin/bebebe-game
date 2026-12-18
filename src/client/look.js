@@ -209,6 +209,7 @@ export const LOOK = {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: { desktop: 2048, touch: 0 }, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: { desktop: 1024, touch: 0 }, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: { desktop: 512,  touch: 0 }, grain: false, decor: 0.5 },
+    touchStart: "medium",   // SPEC-097: the tier auto starts at on a touch device, with no probe (there high and medium differ only in the decor)
     probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500, slowMs: 25, slowShare: 0.25 }
   },
@@ -499,7 +500,7 @@ export const LOOK = {
   // LOAD_PARALLEL — files fetched at once; LOOP_EDGE — a loop buffer's ends under this amplitude (-60 dBFS) are the decoder's padding and stay outside loopStart / loopEnd;
   // LOOP_FADE / STEAL_FADE — s: a loop's fade in / out, the fade of a sound stopped to make room (MAX_VOICES); WIN_COUNT — the win screen's count: first star after start s, a star every star s,
   // a coin every coin s (at most coinMax coins).
-  // Step 3 (music): JINGLE_DIP — the music bus under a jingle; JINGLE_BACK — s to come back; LEVEL_RAMP — s to move to another screen's level; MUSIC_RETRY — s before a track that failed to load is tried again;
+  // Step 3 (music): JINGLE_DIP — the music bus under a jingle; JINGLE_BACK — s to come back; LEVEL_RAMP — s to move to another screen's level; MUSIC_RETRY — s before a track that failed to load is tried again (the n-th failure in a row waits the n-th number, the last repeats; SPEC-097);
   // CURVE_N — points of an equal-power fade curve.
   // Review fixes: DELAY — a sound that starts later than its event (s, by name; the fall comes 0.25 s after the push); OTHER_LOOPS — loops that are not a local player's (Dad's dizzy: × OTHERS);
   // POOL — HTMLAudioElements unlocked in the first gesture and reused for the music (iOS plays only elements a gesture started once); DUCK_IN — s to dip under a jingle; DISPOSE_PAD — s a faded track
@@ -508,7 +509,7 @@ export const LOOK = {
   AUDIO: { MASTER: 0.8, MUSIC_MENU: 0.7, MUSIC_PLAY: 0.35, MUSIC_PAUSE: 0.25, MUSIC_RAIN: 0.12, OTHERS: 0.7, SCREEN_XFADE: 1, LOOP_XFADE: 2, MAX_VOICES: 8, RETRIGGER: 0.05,
     dir: "assets/audio/", GAP: { coin: 0.06 }, LOG_MAX: 50, LOAD_PARALLEL: 4, LOOP_EDGE: 0.001, LOOP_FADE: 0.05, STEAL_FADE: 0.02,
     WIN_COUNT: { start: 0.9, star: 0.45, coin: 0.07, coinMax: 12 },
-    JINGLE_DIP: 0.1, JINGLE_BACK: 0.5, LEVEL_RAMP: 0.3, MUSIC_RETRY: 20, CURVE_N: 64,
+    JINGLE_DIP: 0.1, JINGLE_BACK: 0.5, LEVEL_RAMP: 0.3, MUSIC_RETRY: [1, 2, 5, 10, 20], CURVE_N: 64,
     DELAY: { fall: 0.25 }, OTHER_LOOPS: ["dizzy"], POOL: 8, DUCK_IN: 0.05, DISPOSE_PAD: 0.1, XFADE_MIN: 0.2, XFADE_PAD: 0.05, STANDBY_LAST: 0.2, ABORT_FADE: 0.1, BLOCKED_WAIT: 1,
     DECODED_MAX: 17 * 1024 * 1024,
     JINGLE_MAX: 5, PRECACHE_KINDS: ["sfx", "loop", "jingle"], PRECACHE_MUSIC: ["theme", "story"],

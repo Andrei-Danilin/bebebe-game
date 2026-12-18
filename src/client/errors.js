@@ -54,15 +54,15 @@ export function flushErrorLog(force = true) {
   writeErrorLog(log);
 }
 // into the log only (no card): a new entry is written at once; the same error as the last entry only counts there (written at
-// most every CFG.ERROR_LOG_WRITE_EVERY s, and on hide). → the entry
-export function logError(err) {
+// most every CFG.ERROR_LOG_WRITE_EVERY s, and on hide). `quiet` (SPEC-097: a failure of the network, like a track that did not load offline): no console line. → the entry
+export function logError(err, quiet = false) {
   try {
     if (!log) log = readErrorLog();
     const e = entryOf(err), last = log.at(-1);
     if (sameEntry(last, e)) { last.count = (last.count || 1) + 1; logDirty = true; flushErrorLog(false); return last; }
     log.push(e);
     if (log.length > CFG.ERROR_LOG_MAX) log.splice(0, log.length - CFG.ERROR_LOG_MAX);
-    console.error(err);              // a new error: once to the console (the developers' view)
+    if (!quiet) console.error(err);  // a new error: once to the console (the developers' view)
     logDirty = true; flushErrorLog(true);
     return e;
   } catch (e) { return null; /* the log must never throw */ }
