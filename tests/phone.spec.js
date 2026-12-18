@@ -403,23 +403,29 @@ test.describe("phone camera", () => {
     expect(errors).toEqual([]);
   });
 
-  test("a hero in a top-right house is not hidden under the mini-map, team chips or top bar", async ({ phonePage: page }) => {
-    const errors = page.sharedErrors;
-    await page.evaluate(() => { const b = window.__bb; b.progress.worlds.beach.unlocked = 20; b.world = "beach"; b.level = 12; b.startGame(1); Object.assign(b.big, { stun: 999 }); });   // rooms, the house top-right
-    await frames(page);
-    const d = await page.evaluate(() => {
-      const b = window.__bb, l = b.littles[0];
-      return { z: b.safeZone, feet: b.toScreen(l.x, l.y), head: b.toScreen(l.x, l.y, 72), mm: b.minimap, hud: b.hudRects, ui: b.uiSize };
+  // SPEC-093: the camera sees 13 rows now, so the check runs at the smallest checked phone as well
+  for (const [vw, vh] of [[667, 375], [844, 390]]) {
+    test.describe(`top-right house ${vw}×${vh}`, () => {
+      test.use({ viewport: { width: vw, height: vh } });
+      test(`a hero in a top-right house is not hidden under the mini-map, team chips or top bar (${vw}×${vh})`, async ({ phonePage: page }) => {
+        const errors = page.sharedErrors;
+        await page.evaluate(() => { const b = window.__bb; b.progress.worlds.beach.unlocked = 20; b.world = "beach"; b.level = 12; b.startGame(1); Object.assign(b.big, { stun: 999 }); });   // rooms, the house top-right
+        await frames(page);
+        const d = await page.evaluate(() => {
+          const b = window.__bb, l = b.littles[0];
+          return { z: b.safeZone, feet: b.toScreen(l.x, l.y), head: b.toScreen(l.x, l.y, 72), mm: b.minimap, hud: b.hudRects, ui: b.uiSize };
+        });
+        expect(d.z.x).toBeGreaterThan(600); expect(d.z.y).toBeLessThan(100);        // the house really is top-right
+        const team = d.hud.find(h => h.id === "team"), bar = d.hud.find(h => h.id === "hearts");
+        const cx = Math.min(d.mm.x, team.x);   // SPEC-010: the chips plate is wider than the small mini-map
+        const blocked = [{ x: cx, y: 0, w: d.ui.w - cx, h: team.y + team.h }, { x: 0, y: 0, w: d.ui.w, h: bar.y + bar.h }];
+        for (const p of [d.feet, d.head]) for (const r of blocked) {
+          expect(p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h, `hero point ${JSON.stringify(p)} under ${JSON.stringify(r)}`).toBe(false);
+        }
+        expect(errors).toEqual([]);
+      });
     });
-    expect(d.z.x).toBeGreaterThan(600); expect(d.z.y).toBeLessThan(100);        // the house really is top-right
-    const team = d.hud.find(h => h.id === "team"), bar = d.hud.find(h => h.id === "hearts");
-    const cx = Math.min(d.mm.x, team.x);   // SPEC-010: the chips plate is wider than the small mini-map
-    const blocked = [{ x: cx, y: 0, w: d.ui.w - cx, h: team.y + team.h }, { x: 0, y: 0, w: d.ui.w, h: bar.y + bar.h }];
-    for (const p of [d.feet, d.head]) for (const r of blocked) {
-      expect(p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h, `hero point ${JSON.stringify(p)} under ${JSON.stringify(r)}`).toBe(false);
-    }
-    expect(errors).toEqual([]);
-  });
+  }
 
   test("the follow goal changes smoothly when the hero walks the top-right diagonal", async ({ phonePage: page }) => {
     const errors = await phonePlay(page);
@@ -486,10 +492,10 @@ test.describe("phone controls", () => {
     const walk = await page.evaluate(() => {
       const b = window.__bb, l = b.littles[0], x0 = l.x, y0 = l.y;
       for (let i = 0; i < 20; i++) b.update(1 / 60);
-      return { dx: l.x - x0, dy: l.y - y0, share: 1 };   // SPEC-093: any tilt past the dead zone runs at full speed
+      return { dx: l.x - x0, dy: l.y - y0, full: b.CFG.PLAYER_SPEED * 20 / 60 };   // SPEC-093: any tilt past the dead zone runs at full speed
     });
-    expect(walk.dx).toBeGreaterThan(150 / 3 * walk.share - 2);         // he walks right at full speed (a third of a second)
-    expect(walk.dx).toBeLessThan(150 / 3 * walk.share + 2);
+    expect(walk.dx).toBeGreaterThan(walk.full - 2);                    // he walks right at full speed (a third of a second)
+    expect(walk.dx).toBeLessThan(walk.full + 2);
     expect(Math.abs(walk.dy)).toBeLessThan(2);
     // a far drag: the base follows the finger
     await touch(page, "pointermove", 150 + 300, 300);
