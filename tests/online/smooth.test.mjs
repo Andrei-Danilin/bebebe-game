@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
 import { InputQueue, calmWorld, feedInput, makeGame, stepGame } from "../../online/src/sim.js";
-import { bigLead, easePos, interp, pushSnapshot, resetInterp, sample, samplePos } from "../../src/client/online/interp.js";
+import { easePos, interp, pushSnapshot, resetInterp, sample, samplePos } from "../../src/client/online/interp.js";
 import { predictor, reconcile, resetPredict, shownPosition } from "../../src/client/online/predict.js";
 import { netLine, netStats, readNetStats, resetNetStats, statsSnapshot } from "../../src/client/online/netstats.js";
 import { makeLink, run } from "./lab.mjs";
@@ -76,7 +76,7 @@ function bursty(arrive, seconds = 20) {
     const s = sample(now);
     if (!s) continue;
     const p = samplePos(s, sn => sn.littles[0]), at = easePos("c", p, s.ex > 0, DT);
-    const pb = samplePos(s, sn => sn.big), lead = bigLead(s, { stun: 0, slip: 0 }), bat = easePos("d", { x: pb.x + lead.x, y: pb.y + lead.y }, s.ex > 0, DT);   // Dad, drawn as play.js draws him
+    const pb = samplePos(s, sn => sn.big), bat = easePos("d", pb, s.ex > 0, DT);   // Dad, drawn as play.js draws him
     frames.push({ f, now, x: at.x, bx: bat.x, rt: s.rt, delay: now - (interp.offset + s.rt) * 1000, ex: s.ex, newest: interp.snaps[interp.snaps.length - 1].t });
   }
   return frames;
@@ -99,7 +99,7 @@ test("SPEC-096 AC 2: snapshots that come in bursts of four after gaps of up to 2
   });
   tc.diagnostic(`frames ${frames.length}: still ${still} (of them ${stood} before the extrapolation ran out), backward ${back} (Dad ${backBig}), drawn delay up to ${maxDelay.toFixed(0)} ms (max ${o.INTERP_MAX_MS}), clock rate ${minRate.toFixed(3)}…${maxRate.toFixed(3)}`);
   assert.equal(back, 0, "nobody steps back");
-  assert.equal(backBig, 0, "and Dad (with his lead) does not step back as the buffer runs dry");
+  assert.equal(backBig, 0, "and Dad does not step back as the buffer runs dry");
   assert.equal(stood, 0, "nobody stands still while the picture can still go on");
   assert.ok(still <= frames.length * 0.01, `a held character is rare: ${still} frames`);
   assert.ok(maxDelay <= o.INTERP_MAX_MS + 20, `the drawn delay ${maxDelay.toFixed(0)} ms stays under the max`);

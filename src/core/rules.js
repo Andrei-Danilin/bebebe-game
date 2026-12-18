@@ -24,9 +24,11 @@ const BIG = "big";
 // SPEC-047: every SFX_GROWL_EVERY-th push of a level (a wide push counts once) also growls
 function countPush() { G.stats.pushes = (G.stats.pushes ?? 0) + 1; if (G.stats.pushes % CFG.SFX_GROWL_EVERY === 0) emit("sfx", { name: "growl", slot: BIG }); }
 export const helps = (o, l) => o !== l && o.state === "ok" && dist(o, l) < o.r + l.r + 12;   // o стоит рядом с упавшим l и поднимает его
-// SPEC-067: a kid who sees Dad a little in the past (G.rewind, online only) is not pushed by a Dad he was out of reach of, or whose back he was hugging on his screen
-// (checkContacts' two-Dad rule); the chase's reach (+8, no facing check; updateBig measures it before Dad steps) and the wide push's are unchanged, only judged at both Dads
-export const seenInReach = (l, range) => { const rw = G.rewind ? G.rewind(l) : null; return !rw || (dist(l, rw) < range && !hugContact(l, rw)); };
+// SPEC-067 / SPEC-098: online (G.rewind) a kid sees Dad a little in the past, so a push or a chase reaches him only when it reaches the Dad he saw, and never while he was hugging that Dad's back.
+// Dad as the kid saw him ({ x, y, dir }), or null: bots, a single game
+const rewound = l => G.rewind?.(l) ?? null;
+// does Dad's reach `range` hold on kid l? Online: against the Dad he saw. Offline: `present` < range (his distance to Dad measured before Dad stepped; 0 = the present geometry is already checked)
+export const inReach = (l, range, present = 0) => { const rw = rewound(l); return rw ? dist(l, rw) < range && !hugContact(l, rw) : present < range; };
 // SPEC-022: толчок того, кого Большой поймал: самый злой папа (Школа 20) толкает широко — всех рядом перед собой
 export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); else push(t); }
 // широкий толчок: все маленькие (ok, могут действовать, не неуязвимы, не невидимки, не в домике) ближе WIDE_PUSH_R клеток в угле
@@ -34,7 +36,7 @@ export function pushHit(t) { if (bossPower(G.big.boss) === "wide") widePush(t); 
 function widePush(t) {
   const reach = CFG.WIDE_PUSH_R * CELL, half = CFG.WIDE_PUSH_ARC * Math.PI / 360;
   const hit = G.littles.filter(l => l === t || (canAct(l) && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)
-    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half && seenInReach(l, reach + l.r)));
+    && dist(l, G.big) <= reach + l.r && angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) <= half && inReach(l, reach + l.r)));
   for (const l of hit) push(l, true);
   const down = hit.filter(l => l.state === "down").length;
   if (!down) return;                                       // всех спас щит — как обычный толчок в щит (PUSH_STAND), без «ВЖУХ!»
@@ -316,27 +318,35 @@ export function updateItems(dt) {
   G.items = G.items.filter(it => it.t < it.life);
 }
 
+// SPEC-098: online (G.rewind) a human keeps his place against a bot that is on its feet: the bot gives way, never the kid (the Room moving him is a jump his client cannot predict)
+const firm = (a, b) => !!G.rewind && a.kind === "player" && b.kind !== "player" && b.state === "ok";
+function separatePair(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + b.r;
+  const am = a.state === "ok" && !firm(a, b) ? 1 : 0, bm = b.state === "ok" && !firm(b, a) ? 1 : 0, s = am + bm;
+  if (d >= min || !s) return;
+  const o = min - d;
+  a.x -= dx / d * o * am / s; a.y -= dy / d * o * am / s;
+  b.x += dx / d * o * bm / s; b.y += dy / d * o * bm / s;
+  resolveWalls(a); resolveWalls(b);
+}
+// move m straight away from p until they are `min` apart (nothing if they already are), then out of the walls
+function nudge(m, p, min) {
+  const dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy) || 0.01;
+  if (d >= min) return;
+  m.x += dx / d * (min - d); m.y += dy / d * (min - d); resolveWalls(m);
+}
+// a downed kid is a wall for himself and pushes the present Dad away; a standing one is kept out of the Dad he sees online (SPEC-098: his own time frame)
+function separateBig(l) {
+  if (l.state === "ok") return keepOutOf(l, rewound(l) ?? G.big);
+  nudge(G.big, l, l.r + G.big.r);
+}
 export function separate(withBig = true) {
   const all = G.littles.filter(l => (l.state === "ok" || l.state === "down") && l.hugAnim <= 0);
-  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-    const a = all[i], b = all[j];
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = a.r + b.r;
-    if (d >= min) continue;
-    const am = a.state === "ok" ? 1 : 0, bm = b.state === "ok" ? 1 : 0, s = am + bm;
-    if (!s) continue;
-    const o = min - d;
-    a.x -= dx / d * o * am / s; a.y -= dy / d * o * am / s;
-    b.x += dx / d * o * bm / s; b.y += dy / d * o * bm / s;
-    resolveWalls(a); resolveWalls(b);
-  }
-  if (!withBig) return;                                      // SPEC-051: Dad is inside his house during the coin rain
-  for (const l of all) {
-    const dx = l.x - G.big.x, dy = l.y - G.big.y, d = Math.hypot(dx, dy) || 0.01, min = l.r + G.big.r;
-    if (d >= min) continue;
-    if (l.state === "ok") { l.x += dx / d * (min - d); l.y += dy / d * (min - d); resolveWalls(l); }
-    else { G.big.x -= dx / d * (min - d); G.big.y -= dy / d * (min - d); resolveWalls(G.big); }
-  }
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) separatePair(all[i], all[j]);
+  if (withBig) all.forEach(separateBig);                     // SPEC-051: Dad is inside his house during the coin rain
 }
+// SPEC-098: kid l stays r + R from Dad's place p (the present Dad, or online the Dad he sees); the client's own prediction asks it with the Dad it draws
+export function keepOutOf(l, p) { nudge(l, p, l.r + G.big.r); }
 // SPEC-062: the push geometry of kid l against Dad at `p`: within reach and in front of him
 const pushContact = (l, p) => Math.hypot(l.x - p.x, l.y - p.y) <= G.big.r + l.r + 4 && angDiff(p.dir, Math.atan2(l.y - p.y, l.x - p.x)) < 1.9;
 export function checkContacts() {
@@ -345,15 +355,14 @@ export function checkContacts() {
     if (G.phase === "won") return;
     if (!canAct(l)) continue;   // голова кружится: не обнимает, толкнуть нельзя
     // SPEC-062: the Room gives a kid he sees Dad a little in the past (his connection): the hug is judged against that Dad (G.rewind(l): { x, y, dir } or null — bots, a single game: Dad as he is);
-    // a push needs the contact in the present AND in the Dad the kid saw (no "I ran away and he pushed me")
-    const rw = G.rewind ? G.rewind(l) : null, pose = rw ?? G.big;
+    // SPEC-098: and a push too — the contact is in the Dad the kid saw only (no "I ran away and he pushed me"; separate() keeps the kid out of that Dad, so he is reached)
+    const rw = rewound(l), pose = rw ?? G.big;
     if (!rw && Math.hypot(l.x - G.big.x, l.y - G.big.y) > G.big.r + l.r + 4) continue;
-    if (rw && !hugContact(l, rw) && !pushContact(l, G.big)) continue;
     if (hugContact(l, pose)) {                                          // сзади — или Большой лежит после банана
       const wants = l.kind === "player" || l.task === "attack";   // боты обнимают только когда сами решили
       if (wants && hugReady(l)) hug(l, Math.atan2(l.y - G.big.y, l.x - G.big.x));
     }
-    else if (pushContact(l, G.big) && (!rw || pushContact(l, rw)) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
+    else if (pushContact(l, pose) && G.big.stun <= 0 && G.big.slip <= 0 && G.big.blush <= 0 && G.big.pushCd <= 0 && G.big.noPush <= 0 && l.invuln <= 0 && l.fx.cloak <= 0 && !inSafe(l)) pushHit(l);
   }
 }
 // ---------- Спасалка 🩹 (SPEC-007): игрок сразу встаёт там, где он есть — лёжа, по дороге в домик или отдыхая ----------

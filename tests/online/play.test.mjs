@@ -238,9 +238,11 @@ test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his rou
   assert.equal(ra.rtt, null, "the other kid sent none: no estimate (the rewind is just the interpolation)");
   assert.equal(rb.view, 150, "SPEC-096 AC 4: his view delay is the one his client reported");
   assert.equal(ra.view, null, "the other kid reported none (an older client): the Room takes INTERP_MS");
-  b.c.send({ type: "ping", t: 3, rtt: 240, view: 50_000 });
+  b.c.send({ type: "ping", t: 3, rtt: 60_000, view: 50_000 });
   await b.c.recv("pong");
-  assert.equal((await ask(b.c)).view, 50_000, "the Room keeps what it is told (the protocol bounds it); rewindMs cuts it to what a client can draw behind (sim.test.mjs)");
+  const rb3 = await ask(b.c);
+  assert.equal(rb3.view, 50_000, "the Room keeps what it is told (the protocol bounds it); rewindMs cuts it to what a client can draw behind (sim.test.mjs)");
+  assert.ok(rb3.rtt <= CFG.ONLINE.REWIND_CAP_MS, `a round trip beyond the rewind's cap means nothing: ${rb3.rtt}`);
   assert.ok(rb.trail >= 10, `Dad's history is filled step by step: ${rb.trail} entries`);
   assert.ok(rb.rewound && typeof rb.rewound.x === "number" && typeof rb.rewound.dir === "number", "the hook gives a Dad as he was");
   await sleep(300);

@@ -260,25 +260,27 @@ test("SPEC-062 AC 2: the input queue counts starved steps (no input to play) and
   assert.equal(q.starvedTotal, 5, "the level's total stays");
 });
 
-test("SPEC-062 AC 6: Dad's history gives his place N ms ago (at least one step back, never beyond what is kept); the kid's view delay is the round trip + INTERP_MS + his queue, less the lead Dad is drawn with, capped", () => {
+test("SPEC-062 AC 6: Dad's history gives his place N ms ago (at least one step back, never beyond what is kept); the kid's view delay is the round trip + INTERP_MS + his queue, capped", () => {
   const trail = new DadTrail();
   assert.equal(trail.at(100), null, "nothing recorded yet");
-  for (let i = 1; i <= 40; i++) trail.push({ x: i, y: 0, dir: 0 });          // 40 steps: x = step number
+  for (let i = 1; i <= 60; i++) trail.push({ x: i, y: 0, dir: 0 });          // 60 steps: x = step number
   const step = CFG.STEP * 1000;
-  assert.equal(trail.at(0).x, 40, "at least one step back is the newest recorded place (the present Dad is the one being judged)");
-  assert.equal(trail.at(100).x, 40 - Math.round(100 / step) + 1);
+  assert.equal(trail.at(0).x, 60, "at least one step back is the newest recorded place (the present Dad is the one being judged)");
+  assert.equal(trail.at(100).x, 60 - Math.round(100 / step) + 1);
   assert.equal(trail.list.length, Math.ceil(CFG.ONLINE.REWIND_KEEP_MS / step) + 1, "only REWIND_KEEP_MS ms are kept");
   assert.equal(trail.at(5000).x, trail.list[0].x, "asked for more than is kept: the oldest");
   const o = CFG.ONLINE;
-  assert.equal(rewindMs(0), o.INTERP_MS - o.BIG_LEAD_MS, "no estimate yet: the interpolation, less the lead");
-  assert.equal(rewindMs(150), 150 * o.REWIND_RTT_SHARE + o.INTERP_MS - o.BIG_LEAD_MS);
-  assert.equal(rewindMs(150, 3), Math.min(o.REWIND_CAP_MS, 150 * o.REWIND_RTT_SHARE + o.INTERP_MS + 3 * step - o.BIG_LEAD_MS), "his waiting steps count");
+  assert.equal(rewindMs(0), o.INTERP_MS, "no estimate yet: the interpolation");
+  assert.equal(rewindMs(150), 150 * o.REWIND_RTT_SHARE + o.INTERP_MS);
+  assert.equal(rewindMs(150, 3), Math.min(o.REWIND_CAP_MS, 150 * o.REWIND_RTT_SHARE + o.INTERP_MS + 3 * step), "his waiting steps count");
   assert.equal(rewindMs(5000, 30), o.REWIND_CAP_MS, "never more than REWIND_CAP_MS");
   // SPEC-096 AC 4: the delay his client really draws behind (`view`) takes the place of INTERP_MS; the cap and the history are raised for a 340 ms round trip; an absurd view is no way round the cap
-  assert.equal(rewindMs(150, 0, 150), 150 * o.REWIND_RTT_SHARE + 150 - o.BIG_LEAD_MS, "his view delay counts");
-  assert.equal(rewindMs(340, 1, 120), 340 * o.REWIND_RTT_SHARE + 120 + step - o.BIG_LEAD_MS, "a 340 ms ping with a stretched picture and a short queue is inside the cap");
-  assert.ok(rewindMs(340, 1, 120) > 250 && o.REWIND_CAP_MS >= 450 && o.REWIND_KEEP_MS >= 500, "beyond the old cap of 250 ms, kept long enough");
-  assert.equal(rewindMs(100, 0, 1e9), Math.min(o.REWIND_CAP_MS, 100 * o.REWIND_RTT_SHARE + o.INTERP_MAX_MS - o.BIG_LEAD_MS), "an absurd view is cut at INTERP_MAX_MS");
+  assert.equal(rewindMs(150, 0, 150), 150 * o.REWIND_RTT_SHARE + 150, "his view delay counts");
+  assert.equal(rewindMs(340, 1, 120), 340 * o.REWIND_RTT_SHARE + 120 + step, "a 340 ms ping with a stretched picture and a short queue is inside the cap");
+  assert.ok(rewindMs(340, 1, 120) > 250, "beyond the old cap of 250 ms");
+  assert.equal(o.REWIND_CAP_MS, 650, "SPEC-098 AC 5: the cap");
+  assert.equal(o.REWIND_KEEP_MS, 700, "SPEC-098 AC 5: the history kept");
+  assert.equal(rewindMs(100, 0, 1e9), Math.min(o.REWIND_CAP_MS, 100 * o.REWIND_RTT_SHARE + o.INTERP_MAX_MS), "an absurd view is cut at INTERP_MAX_MS");
   assert.equal(rewindMs(5000, 0, 1e9), o.REWIND_CAP_MS, "and the cap holds");
   const trail2 = new DadTrail();
   for (let i = 1; i <= 100; i++) trail2.push({ x: i, y: 0, dir: 0 });

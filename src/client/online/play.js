@@ -29,7 +29,7 @@ import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSil
 import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, resetStep, slotNameText } from "./lobby.js";
-import { bigLead, easePos, interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample, samplePos } from "./interp.js";
+import { easePos, interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample, samplePos } from "./interp.js";
 import { applyHug, applyPickups, confirmMs, filterEvents, latestKeys, predicted, resetPredicted } from "./predicted.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
 
@@ -202,8 +202,7 @@ function applySample(s, dt) {
   const bp = samplePos(s, sn => sn.big);
   B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
   decodeBig(B, k < 0.5 ? ba : bb);
-  const lead = bigLead(s, B);                              // SPEC-062 AC 8b: Dad is drawn a little ahead along his velocity (never while stunned or sliding)
-  const bat = easePos("big", { x: bp.x + lead.x, y: bp.y + lead.y }, extrapolating, dt);
+  const bat = easePos("big", bp, extrapolating, dt);
   B.x = bat.x; B.y = bat.y;
   const near = k < 0.5 ? a : b;
   g.items = near.items.map(decodeItem);
@@ -246,6 +245,8 @@ export function onlineFrame(frameTime) {
   if (predicted.hug && predicted.serverHug <= 0) hero.hugAnim = 0;   // SPEC-062: a hug only the screen knows of does not stop his predicted walk (it is shown again after the steps)
   const { n, acc } = frameSteps(ui.acc, frameTime, null);   // SPEC-049: no frame lock online — the Room steps in real time, a snapped 59.94 Hz client would run ~0.1 % fast and its input queue would drift
   ui.acc = acc;
+  const s = sample(performance.now());   // SPEC-098: first, so his steps keep him out of the Dad drawn now (the Room keeps him out of the Dad he sees)
+  if (s) applySample(s, dt);
   for (let i = 0; i < n; i++) clientStep();
   statsFrame(performance.now(), n);
   const snap = play.pending;
@@ -259,8 +260,6 @@ export function onlineFrame(frameTime) {
       reconcile(g, hero, { x: me.x, y: me.y }, snap.ackSeq);
     }
   }
-  const s = sample(performance.now());
-  if (s) applySample(s, dt);
   const shown = shownPosition(dt);
   hero.x = shown.x; hero.y = shown.y;
   hero.focusX = predictor.cam.x; hero.focusY = predictor.cam.y;   // SPEC-096 AC 3: the camera follows his own steps, not the corrected drawing
