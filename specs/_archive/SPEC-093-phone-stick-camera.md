@@ -1,6 +1,6 @@
 # SPEC-093 — Phone: the stick always runs, the camera sees more
 
-Status: ready
+Status: done (merged by "Merge SPEC-093", see git log)
 Complexity: S
 Branch: SPEC-093-phone-stick-camera
 Decided by: Andrei with the kids (2026-12-18, after the first install on a Samsung S20: "Dad is fast even on the first level" — "И то и другое"): the on-screen stick runs at any tilt and tiptoe is only the 👣 button; the phone camera shows more of the map. The number 13 rows was proposed by Claude (adjustable; check with the kids).
