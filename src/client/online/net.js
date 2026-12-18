@@ -27,7 +27,7 @@ const PING_EVERY = 4;                          // s between pings of the badge
 export const net = {
   status: "idle", error: /** @type {string | null} */ (null), server: "", code: /** @type {string | null} */ (null), slot: -1,
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
-  ping: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
+  ping: /** @type {number | null} */ (null), view: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   findsOn: false,     // SPEC-076: this connection's welcome said the Room places stickers (a Room of an older build does not: the level shows none)
@@ -223,8 +223,9 @@ function afterWelcome() {
   send(lookMsg());
   send(gearMsg());
 }
-// SPEC-062 AC 6: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts
-export function sendPing() { send({ type: "ping", t: Date.now(), ...(net.ping !== null ? { rtt: net.ping } : {}) }); }
+// SPEC-062 AC 6: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts.
+// SPEC-096 AC 4: and, in a level, `view` — the ms the other characters are drawn behind the newest snapshot (interp.js delay): the Room rewinds Dad by what this kid really sees
+export function sendPing() { send({ type: "ping", t: Date.now(), ...(net.ping !== null ? { rtt: net.ping } : {}), ...(net.view !== null ? { view: net.view } : {}) }); }
 function startPing() {
   clearInterval(pingTimer);
   pingTimer = setInterval(sendPing, PING_EVERY * 1000);
@@ -285,7 +286,7 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { findsOn: false, status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
+  Object.assign(net, { findsOn: false, status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, view: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
   gen++;
   try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
