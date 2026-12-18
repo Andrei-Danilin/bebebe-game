@@ -16,6 +16,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - Android app: a new game version waits for you — the home screen shows "A new version is ready — tap to update" and nothing reloads by itself (SPEC-097).
 - Music starts with the home screen, not 20–30 seconds later; a track that fails to load is tried again after a second (SPEC-097).
 - Phones start at the light picture straight away and no longer show the "Picture simplified" note (SPEC-097).
+- Phones: the menus use much less of the phone (they redraw 10 times a second, and at once when you touch something), and the first screen no longer freezes for seconds at the start (SPEC-099).
 - Menus, texts and pictures are sharp on phones (SPEC-092).
 - On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
 - Phones: a lighter picture — soft round shadows under the characters instead of real shadows, smoother play (SPEC-095).

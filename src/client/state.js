@@ -7,6 +7,7 @@ export const ui = {
   // её шагает __bb.simRun. Счётчики — для теста: сколько раз рисовали 3D, 2D и сколько звуков просили (не в sim).
   renders: 0,
   draws: 0,
+  redraw: false,             // SPEC-099: a tap, a key or a pad press since the 2D layer was last drawn — a touch device draws it in its next frame (cadence.js uiCadence); input.js sets it, main.js clears it
   // SPEC-025 AC 15b: the draw calls and triangles of the last main 3D render (its shadow pass included), for __bb.perf()
   mainPass: { calls: 0, triangles: 0 },
   sounds: 0,

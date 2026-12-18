@@ -17,14 +17,18 @@
 // __bb.startGame) is built as before, and the map and the models of the same level and team are reused (rebuild3D). Client module.
 
 import { G } from "../core/active.js";
+import { noGameRng } from "../core/util.js";
 import { resetWorld } from "./flow.js";
-import { CSS_H, CSS_W } from "./screen.js";
+import { LOOK } from "./look.js";
+import { CSS_H, CSS_W, simMode } from "./screen.js";
 import { mode, ui } from "./state.js";
 import { charGroup, deferRebuild, noteRebuilt, rebuild3D, rebuildChars3D, rebuildMap3D, showWorld } from "./three/characters.js";
 import { compileFadeVariants, setCompileLater } from "./three/map3d.js";
 import { mapGroup } from "./three/mapstate.js";
 import { camera, renderer, scene } from "./three/setup.js";
+import { render3D } from "./three/sync.js";
 import { applyPendingTier } from "./three/tier.js";
+import { within } from "./within.js";
 
 const SLICE = 8;                                  // top-level parts drawn per frame in the upload stage
 const CARD_MODES = ["levelCard", "story", "scene"];   // the card, its story page, the comic before a level
@@ -98,4 +102,15 @@ export function warmUpload(worldFrame) {
   drawSlice(W.queue.slice(W.at, W.at + SLICE));
   W.at += SLICE;
   if (W.at >= W.queue.length) { showWorld(true); noteRebuilt(); W.phase = "done"; }
+}
+
+// SPEC-099: the start (main.js, once, before the game says it is ready and the splash goes): the shaders of the first scene are compiled by the driver — compileAsync polls it, the page stays alive — and the first
+// picture is drawn once (the world, then the 2D screen: `draw2D`, its text pictures are made once), so the programs are linked, the buffers uploaded and the texts made behind the splash; the first frame of the home
+// screen is then an ordinary one (a phone's was a 1–5 s hitch). A driver that never answers is left after WARM_START_MS; an error here is left to the first frame, which meets it again and reports it.
+export async function warmStart(draw2D) {
+  if (simMode || !renderer) return;
+  try {
+    await within(renderer.compileAsync(scene, camera), LOOK.WARM_START_MS / 1000);
+    noGameRng("render", () => { render3D(ui.T, false); draw2D(); });
+  } catch (e) { /* the first frame does it */ }
 }

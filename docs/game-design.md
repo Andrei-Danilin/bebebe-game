@@ -673,6 +673,8 @@
 | CFG | `MINIMAP_UNDER_ALPHA` | 0.2 | вся мини-карта, когда под ней герой или Большой |
 | CFG | `MINIMAP_UNDER_PAD` | 12 | UI px — запас вокруг мини-карты для «под ней» |
 | CFG | `MENU_FPS` | 30 | SPEC-040 AC 3: меню (главная, карта, карточка уровня, победа / поражение) рисуют 3D за собой не чаще MENU_FPS раз в секунду; под полноэкранной страницей (история, Персонаж, заставка, язык, «для взрос… |
+| CFG | `MENU_FPS_TOUCH` | 10 | SPEC-099 (Andrei, 2026-12-18: the graphics are cartoonish, drop detail): a touch device redraws a menu screen — the 3D showcase and the 2D layer — at most this many times a second; a tap, a key, a ch… |
+| CFG | `WARM_START_MS` | 4000 | SPEC-099: the longest the start waits for the shaders to compile behind the splash (a driver that never answers must not hold the game) |
 | CFG | `TEXT_MEMO_MAX` | 6000 | SPEC-040 AC 9: entries of the text-width and text-fit memos (ui/measure.js) before they are emptied |
 | CFG | `FADE_SETTLED` | 0.01 | SPEC-040: roof / tree / bush fade closer than this to its goal is settled — a frozen scene (pause) is no longer redrawn |
 | CFG | `MINIMAP_FADE_TIME` | 0.2 | сек — от полной до бледной (и обратно) |

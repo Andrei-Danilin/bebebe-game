@@ -3,7 +3,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, gameSource, ROOT } = require("./helpers");
+const { openGame, frames, nextDraw, gameSource, ROOT } = require("./helpers");
 
 const SCREENS = {
   scene: () => { const b = window.__bb; b.resetMenus(); b.openScene("intro"); },
@@ -18,7 +18,7 @@ const SCREENS = {
 async function drawnIn(page, name) {
   await page.evaluate(SCREENS[name]);
   await frames(page);
-  return page.evaluate(() => new Promise(res => {
+  await page.evaluate(() => {
     const P = CanvasRenderingContext2D.prototype, orig = {};
     const texts = [], triangles = [];
     let pts = [];
@@ -37,8 +37,10 @@ async function drawnIn(page, name) {
     };
     wrap("fill", function () { triangle(this, "fill", this.fillStyle); });
     wrap("stroke", function () { triangle(this, "stroke", this.strokeStyle); });
-    requestAnimationFrame(() => requestAnimationFrame(() => { for (const fn in orig) P[fn] = orig[fn]; res({ texts, triangles }); }));
-  }));
+    window.__takeDraw = () => { for (const fn in orig) P[fn] = orig[fn]; delete window.__takeDraw; return { texts, triangles }; };
+  });
+  await nextDraw(page);   // SPEC-099: the hook holds one draw
+  return page.evaluate(() => window.__takeDraw());
 }
 
 test.describe("SPEC-091 arrows", () => {

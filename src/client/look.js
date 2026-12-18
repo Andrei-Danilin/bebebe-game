@@ -48,6 +48,8 @@ export const LOOK = {
   // SPEC-040 AC 3: меню (главная, карта, карточка уровня, победа / поражение) рисуют 3D за собой не чаще MENU_FPS раз в секунду; под полноэкранной
   // страницей (история, Персонаж, заставка, язык, «для взрослых», «поверни устройство») 3D не рисуется совсем, на паузе — один раз
   MENU_FPS: 30,
+  MENU_FPS_TOUCH: 10,        // SPEC-099 (Andrei, 2026-12-18: the graphics are cartoonish, drop detail): a touch device redraws a menu screen — the 3D showcase and the 2D layer — at most this many times a second; a tap, a key, a changed screen or a resize draws at once (cadence.js uiCadence)
+  WARM_START_MS: 4000,       // SPEC-099: the longest the start waits for the shaders to compile behind the splash (a driver that never answers must not hold the game)
   TEXT_MEMO_MAX: 6000,       // SPEC-040 AC 9: entries of the text-width and text-fit memos (ui/measure.js) before they are emptied
   FADE_SETTLED: 0.01,        // SPEC-040: roof / tree / bush fade closer than this to its goal is settled — a frozen scene (pause) is no longer redrawn
   MINIMAP_FADE_TIME: 0.2,    // сек — от полной до бледной (и обратно)

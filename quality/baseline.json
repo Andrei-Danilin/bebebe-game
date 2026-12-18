@@ -29,7 +29,7 @@
         "playSfx": 20
       },
       "src/client/cadence.js": {
-        "cadence": 23
+        "cadence": 22
       },
       "src/client/debug.js": {
         "installDebug > capeClear": 15
@@ -994,7 +994,7 @@
         "tick": 47
       },
       "src/client/cadence.js": {
-        "cadence": 23
+        "cadence": 22
       },
       "src/client/flow.js": {
         "goBack": 24
@@ -1825,7 +1825,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.65,
-    "tests": 4.05
+    "tests": 4.04
   },
   "version": 1
 }
