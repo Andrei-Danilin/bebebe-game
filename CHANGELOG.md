@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+### Fixed
+
+- The arrows on buttons look the same on Android as everywhere else (SPEC-091).
+
 ## [1.0.1] - 2026-12-17
 
 ### Added
