@@ -23,6 +23,8 @@ export const tierOf = (name = Q.tier) => LOOK.QUALITY[name] || LOOK.QUALITY.high
 export const tierNumbers = () => tierOf(Q.tier);
 /** the pixel-ratio cap of the tier (touch screens: high already stops at 1.5) */
 export function dprCap(touch) { const c = tierOf(Q.tier).dprCap; return typeof c === "number" ? c : touch ? c.touch : c.desktop; }
+/** the shadow map's size of the tier (touch devices: 0 = no shadow map, SPEC-095) */
+export const shadowSize = touch => tierOf(Q.tier).shadow[touch ? "touch" : "desktop"];
 /** the tier for the ms per frame the probe measured at the high tier: high or medium, never low (SPEC-075 AC 12: low comes from a step-down in play or by hand) */
 export const pickTier = (/** @type {number} */ ms) => ms <= LOOK.QUALITY.probe.highMs ? "high" : "medium";
 export const lowerTier = (/** @type {string} */ t) => TIERS[Math.min(TIERS.length - 1, TIERS.indexOf(t) + 1)];
@@ -38,7 +40,8 @@ export function monitorFrame(m, frameMs, now, S = LOOK.QUALITY.stepDown) {
   while (m.samples.length && now - m.samples[0][0] > S.windowS * 1000) m.samples.shift();
   if (++m.n % 10 !== 0 || m.samples.length < S.minFrames) return false;
   const ms = m.samples.map(s => s[1]).sort((a, b) => a - b), p95 = ms[Math.floor(0.95 * ms.length)];
-  if (p95 <= S.p95Ms) { m.over = null; return false; }
+  const slow = ms.filter(x => x > S.slowMs).length / ms.length;   // SPEC-095: a game that keeps missing frames (60 ↔ 30 fps) has a low p95 but many slow frames
+  if (p95 <= S.p95Ms && slow <= S.slowShare) { m.over = null; return false; }
   if (m.over === null) m.over = now;
   if (now - m.over >= S.afterS * 1000) { m.over = null; m.samples.length = 0; return true; }
   return false;

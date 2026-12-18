@@ -12,6 +12,7 @@ import { inMenus, mode, ui } from "../state.js";
 import { cam, camDist } from "./camera.js";
 import { bossScale, modelOf, setBigFace, setCloak } from "./characters.js";
 import { setFading } from "./batch.js";
+import { initBlobs, syncBlobs } from "./blobs.js";
 import { fadeRoofs } from "./houses.js";
 import { bigHomeMats, fadeBushes, fadeTrees, safeGlow, snow } from "./map3d.js";
 import { waves } from "./mapstate.js";
@@ -321,6 +322,7 @@ function syncScene(t) {
   syncSecrets3D();                                       // SPEC-077: the secrets' poses and props, over the ones just set
   syncItems(t);
   syncStars(t);
+  syncBlobs();                                           // SPEC-095: the soft round shadows (touch devices), once the poses are set
   syncRain(t);                                           // SPEC-051: the coins of the coin rain
   syncKisses(t);
   syncShots(t);
@@ -397,4 +399,5 @@ export function initSync() {
   scene.add(starGroup);
   scene.add(coinGroup);
   scene.add(kissGroup);
+  initBlobs();                                           // SPEC-095: touch devices only
 }

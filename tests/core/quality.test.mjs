@@ -3,24 +3,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LOOK } from "../../src/client/look.js";
-import { keepDecor, lowerTier, monitorFrame, newMonitor, pickTier, Q, TIERS, dprCap, tierOf } from "../../src/client/quality.js";
+import { keepDecor, lowerTier, monitorFrame, newMonitor, pickTier, Q, TIERS, dprCap, shadowSize, tierOf } from "../../src/client/quality.js";
 
 test("the three tiers: high is today's picture, medium and low cut what D-4 allows and keep the outlines and the hatching", () => {
   assert.deepEqual(TIERS, ["high", "medium", "low"]);
   const { high, medium, low } = LOOK.QUALITY;
   // high: the numbers the game had before the tiers (desktop pixel ratio ≤ 2, touch ≤ 1.5, MSAA, a 2048 PCF shadow map, the grain, all the decor)
-  assert.deepEqual(high, { dprCap: { desktop: 2, touch: 1.5 }, msaa: true, shadow: 2048, grain: true, decor: 1 });
+  assert.deepEqual(high, { dprCap: { desktop: 2, touch: 1.5 }, msaa: true, shadow: { desktop: 2048, touch: 0 }, grain: true, decor: 1 });
   // medium: DPR cap 1.5, shadow map 1024, decor 75 %
-  assert.equal(medium.dprCap, 1.5); assert.equal(medium.shadow, 1024); assert.equal(medium.decor, 0.75); assert.equal(medium.msaa, true);
+  assert.equal(medium.dprCap, 1.5); assert.equal(medium.shadow.desktop, 1024); assert.equal(medium.decor, 0.75); assert.equal(medium.msaa, true);
   // low: DPR cap 1, no MSAA, no paper grain, a 512 shadow map (SPEC-069), half the decor
-  assert.equal(low.dprCap, 1); assert.equal(low.msaa, false); assert.equal(low.grain, false); assert.equal(low.shadow, 512); assert.equal(low.decor, 0.5);
+  assert.equal(low.dprCap, 1); assert.equal(low.msaa, false); assert.equal(low.grain, false); assert.equal(low.shadow.desktop, 512); assert.equal(low.decor, 0.5);
   for (const t of [high, medium, low]) assert.equal("shadowType" in t, false, "SPEC-069: one shadow type for every tier — a tier cannot change it");
   for (const t of [high, medium, low]) for (const k of ["outline", "hatch"]) assert.equal(k in t, false, "nothing in a tier switches the outlines or the hatching off");
   // each tier costs no more than the one above
-  assert.ok(medium.shadow <= high.shadow && low.shadow <= medium.shadow && low.decor <= medium.decor && medium.decor <= high.decor);
+  assert.ok(medium.shadow.desktop <= high.shadow.desktop && low.shadow.desktop <= medium.shadow.desktop && low.decor <= medium.decor && medium.decor <= high.decor);
   Q.tier = "high"; assert.equal(dprCap(false), 2); assert.equal(dprCap(true), 1.5);
   Q.tier = "medium"; assert.equal(dprCap(false), 1.5); assert.equal(dprCap(true), 1.5);
   Q.tier = "low"; assert.equal(dprCap(false), 1); assert.equal(dprCap(true), 1);
+  // SPEC-095 AC 1: a touch device has no shadow map at any tier (the blob shadows take its place); the computer keeps the tier's map
+  for (const t of TIERS) { Q.tier = t; assert.equal(shadowSize(true), 0, `${t}: touch has no shadow map`); assert.equal(shadowSize(false), LOOK.QUALITY[t].shadow.desktop); }
   Q.tier = "high";
   assert.equal(tierOf("nope"), high, "an unknown name is high");
 });
@@ -87,4 +89,25 @@ test("there is no step up: the monitor only ever answers 'one tier down'", () =>
   const m = newMonitor();
   assert.equal(typeof monitorFrame(m, 5, 10), "boolean");
   assert.equal(lowerTier("low"), "low");
+});
+
+// SPEC-095 AC 4: a game that keeps missing frames steps down although its p95 stays under 45 ms
+test("step-down: frames flipping between 16.7 and 33.4 ms (a phone at 60 / 30 fps) step down, steady 16.7 ms frames do not", () => {
+  assert.deepEqual([S.slowMs, S.slowShare], [25, 0.25]);
+  // alternating 16.7 / 33.4 ms: the p95 is 33.4 (under 45), half the frames are slow
+  const alt = (m, from, secs) => { let t = from, fired = 0; for (let i = 0, n = Math.round(secs * 1000 / 25); i < n; i++) { const ms = i % 2 ? 33.4 : 16.7; t += ms; if (monitorFrame(m, ms, t)) fired++; } return { t, fired }; };
+  let m = newMonitor();
+  assert.equal(alt(m, 0, 4).fired, 0, "4 s: not 5 s over yet");
+  assert.equal(alt(newMonitor(), 0, 9).fired, 1, "9 s of it: one step down");
+  assert.equal(feed(newMonitor(), 0, 60, 16.7).fired, 0, "a steady 16.7 ms: never");
+  // a few dropped frames are not 'keeps dropping': one slow frame in 8 (12 %) does nothing
+  m = newMonitor(); let t = 0, fired = 0;
+  for (let i = 0; i < 4000; i++) { const ms = i % 8 === 7 ? 33.4 : 16.7; t += ms; if (monitorFrame(m, ms, t)) fired++; }
+  assert.equal(fired, 0, "12 % slow frames: no step down");
+  // a steady 30 fps game is a game that misses every other frame of a 60 Hz screen: it steps down too
+  assert.equal(feed(newMonitor(), 0, 9, 33.4).fired, 1, "every frame 33 ms");
+  // a recovery resets the clock like for the p95
+  m = newMonitor();
+  const a = alt(m, 0, 4), calm = feed(m, a.t, 4, 16.7);
+  assert.equal(alt(m, calm.t, 4).fired, 0, "4 s slow, 4 s calm, 4 s slow: never 5 in a row");
 });

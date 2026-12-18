@@ -70,6 +70,7 @@
   ],
   [
    ["art.spec.js"],
+   ["fixedstep.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -154,8 +155,7 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
    ["storyfit.spec.js"],
    ["sw-hardening.spec.js"],
-   ["tip.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tip.spec.js"]
   ],
   [
    ["music.spec.js"],
@@ -195,68 +195,68 @@
    ["secrets.spec.js"]
   ],
   [
-   ["env.spec.js"],
+   ["modules.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["phone.spec.js"],
    ["pwa.spec.js"],
-   ["saves.spec.js"]
-  ],
-  [
-   ["accessories.spec.js"],
-   ["back.spec.js"],
-   ["input-surfaces.spec.js"],
-   ["music-resilience.spec.js"],
-   ["site.spec.js"],
-   ["story.spec.js"],
+   ["saves.spec.js"],
    ["tooling.spec.js"]
   ],
   [
-   ["album.spec.js"],
-   ["arrows.spec.js"],
-   ["csp.spec.js"],
-   ["entitlement.spec.js"],
-   ["fixedstep.spec.js"],
-   ["input-safety.spec.js"],
-   ["look3d.spec.js"],
-   ["menus.spec.js"]
-  ],
-  [
+   ["accessories.spec.js"],
    ["app-bundle-boot.spec.js"],
-   ["errors.spec.js"],
-   ["finds-slots.spec.js"],
-   ["gameplay.spec.js"],
-   ["invariants.spec.js"],
-   ["native.spec.js"],
-   ["perf.spec.js"],
-   ["tutorial.spec.js"]
-  ],
-  [
-   ["assets.spec.js"],
    ["audio-offline.spec.js"],
-   ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
-   ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
-   ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
-   ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
-   ["i18n.spec.js"],
-   ["modules.spec.js"],
-   ["offline.spec.js"],
+   ["finds-slots.spec.js"],
+   ["invariants.spec.js"],
    ["smoke.spec.js"],
+   ["story.spec.js"],
    ["switches.spec.js"]
   ],
   [
-   ["bosses.spec.js"],
    ["economy.spec.js"],
+   ["errors.spec.js"],
+   ["input-safety.spec.js"],
+   ["look3d.spec.js"],
+   ["menus.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
+   ["album.spec.js"],
+   ["assets.spec.js"],
+   ["back.spec.js"],
+   ["gameplay.spec.js"],
+   ["input-surfaces.spec.js"],
+   ["perf.spec.js"],
+   ["site.spec.js"]
+  ],
+  [
+   ["entitlement.spec.js"],
+   ["env.spec.js"],
+   ["i18n.spec.js"],
+   ["native.spec.js"],
+   ["offline.spec.js"],
+   ["quality.spec.js"],
+   ["tutorial.spec.js"],
+   ["wardrobe.spec.js"]
+  ],
+  [
+   ["arrows.spec.js"],
+   ["bosses.spec.js"],
+   ["csp.spec.js"],
+   ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
+   ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of city draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of field draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 3: each house of park draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of school draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
+   ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
    ["lifecycle.spec.js"],
-   ["quality.spec.js"],
-   ["settings.spec.js"],
-   ["worlds.spec.js"]
+   ["music-resilience.spec.js"],
+   ["settings.spec.js"]
   ]
  ]
 }

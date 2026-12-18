@@ -31,13 +31,13 @@ import { progressReplaced } from "./reset.js";
 import { acceptedIssued, adoptStale, langPending, loadSave, queueSave, readErrorLog, savesSettled, setAcceptedIssued, useNativeStorage } from "./save.js";
 import { openFullCard } from "./ui/grownups.js";
 import { openLangScreen } from "./ui/lang.js";
-import { fit, fitCount, initScreen, rotateWall, runQueuedFit, simMode } from "./screen.js";
+import { fit, fitCount, initScreen, isTouch, rotateWall, runQueuedFit, simMode } from "./screen.js";
 import { inMenus, inWardrobe, mode, ui } from "./state.js";
 import { initCamera, updateCamera } from "./three/camera.js";
 import { initCharacters, rebuild3D, rebuilt } from "./three/characters.js";
 import { initMaterials } from "./three/materials.js";
 import { initPreviews, invalidateSnapshot, previewsOverSnapshot, previewsShown, snapshotValid } from "./three/previews.js";
-import { hasWebGL2, initScene, initThree } from "./three/setup.js";
+import { hasWebGL2, initScene, initThree, setTouchDevice } from "./three/setup.js";
 import { initSync, render3D } from "./three/sync.js";
 import { askTutorialResume, resumeDue as resumeSaved } from "./resume.js";
 import { askMove, initMove, moveDue } from "./move.js";
@@ -85,6 +85,7 @@ async function boot() {
   initOnline();
   initOnlinePlay();
   earlyQuality();                             // SPEC-040 AC 7: the tier the renderer is made with (a pinned or saved one; MSAA is part of it)
+  setTouchDevice(isTouch);                    // SPEC-095: a touch device gets no shadow map (initThree decides it, once)
   initThree();
   fit();
   initScene();
