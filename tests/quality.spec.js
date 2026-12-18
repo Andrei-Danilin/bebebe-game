@@ -564,9 +564,10 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
     await page.evaluate(() => { const g = window.__bb.game; g.littles[1].x += 2 * window.__bb.grid.CELL; });
     await frames(page);
     const b = await read(), moved = near(b.info.blobs, b.lit[1]);
-    expect(b.lit[1].x - a.lit[1].x, "he was moved").toBeGreaterThan(1.5);
+    const walked = b.lit[1].x - a.lit[1].x;   // (a bot walks on its own while the frames pass: the blob is compared with the model, not with the 2 cells)
+    expect(walked, "he was moved").toBeGreaterThan(0.8);
     expect(moved, "the blob went with him").toBeTruthy();
-    expect(moved.x - before.x, "by the same way").toBeGreaterThan(1.4);
+    expect(Math.abs(moved.x - before.x - walked), "by the same way").toBeLessThan(0.5);
     // it shrinks when the character rises: a Little One lying down (his body is lifted) has a smaller blob than one standing
     await page.evaluate(() => { const g = window.__bb.game; g.littles[2].state = "down"; g.littles[3].state = "ok"; });
     await frames(page);
