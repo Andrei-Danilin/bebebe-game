@@ -209,6 +209,7 @@ export const LOOK = {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: { desktop: 2048, touch: 0 }, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: { desktop: 1024, touch: 0 }, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: { desktop: 512,  touch: 0 }, grain: false, decor: 0.5 },
+    touchStart: "medium",   // SPEC-097: the tier auto starts at on a touch device, with no probe (there high and medium differ only in the decor)
     probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500, slowMs: 25, slowShare: 0.25 }
   },

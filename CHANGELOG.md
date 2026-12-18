@@ -10,7 +10,9 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 ### Changed
 
 - Online: smoother play on slow or far-away connections (SPEC-096): the other kids and Dad stop freezing and jumping, your own hero is pulled back less, and a hug that looked right counts more often.
-- Android app: a downloaded game update starts at the next launch, behind the start screen, instead of reloading on the home screen (SPEC-094).
+- Android app: a new game version waits for you — the home screen shows "A new version is ready — tap to update" and nothing reloads by itself (SPEC-097).
+- Music starts with the home screen, not 20–30 seconds later; a track that fails to load is tried again after a second (SPEC-097).
+- Phones start at the light picture straight away and no longer show the "Picture simplified" note (SPEC-097).
 - Menus, texts and pictures are sharp on phones (SPEC-092).
 - On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
 - Phones: a lighter picture — soft round shadows under the characters instead of real shadows, smoother play (SPEC-095).

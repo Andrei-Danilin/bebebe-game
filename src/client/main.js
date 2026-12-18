@@ -143,7 +143,7 @@ function tick(now) {
   noteFrame(Math.max(0, real), dt);          // SPEC-025 AC 15b: __bb.perf()
   runQueuedFit();                            // SPEC-038 AC 2: a resize / rotation since the last frame — the canvases are rebuilt before this frame draws
   if (simMode) return;                       // sim: ни логики, ни рисования — игру шагает simRun
-  qualityFrame(real, mode, now);             // SPEC-040 AC 7: in play, a p95 over the D-17 threshold for 5 s drops a quality tier
+  qualityFrame(Math.max(0, real), mode, now);             // SPEC-040 AC 7: in play, a p95 over the D-17 threshold for 5 s drops a quality tier
   artKeep(mapBgArt(G.world)); artSweep(now);   // SPEC-040 AC 1: фон карты текущего мира в памяти; остальные не постоянные картинки уходят, когда их не рисуют
   if (langDue && mode === "home" && !document.getElementById("loading")) { langDue = false; openLangScreen(); }   // SPEC-032: язык — до комикса
   if (ui.introDue && mode === "home" && !document.getElementById("loading")) { ui.introDue = false; openScene("intro", tutorialDue ? openFirstTutorial : null); }   // SPEC-022: первый запуск (SPEC-029: потом обучение; SPEC-033: сначала карточка «Как играть»)

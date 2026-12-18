@@ -60,7 +60,7 @@ function drawGame(r, f) {
   drawCell(rows.quality, { x: inner.x, y, w: inner.w }, f);
   y += f.B;
   // "Now: Medium · simplified for smooth play" (auto below high), under the picture row
-  lineAt("settings:now", fitLine(L().qualityNow(tierName(q.tier), q.mode === "auto" && q.tier !== "high"), num("line"), minHint(), inner.w), inner.x, y + nowH - num("line") * own("nowK"), M().note, { align: "left", plain: true });
+  lineAt("settings:now", fitLine(L().qualityNow(tierName(q.tier), q.simplified), num("line"), minHint(), inner.w), inner.x, y + nowH - num("line") * own("nowK"), M().note, { align: "left", plain: true });
   y += nowH + gap;
   drawCell(rows.music, { x: inner.x, y, w: pair }, f);
   drawCell(rows.sounds, { x: inner.x + pair + btnGap() * 2, y, w: pair }, f);

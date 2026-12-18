@@ -189,6 +189,36 @@ test("a step-down in play never interrupts it: the note waits for the home scree
   expect(await noteIds(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
+// SPEC-097 AC 12: the first frame's time is negative (its rAF stamp is earlier than the start's clock): it counts for nothing, so the retry is not postponed by the length of the boot
+test("SPEC-097 AC 12: a negative frame time adds nothing to the idle second of the start's retry", async ({ page }) => {
+  await retryAt(page, 40, 3, true);
+  await page.evaluate(() => { window.__bbRetryIdleS = 1; });
+  await page.evaluate(() => { window.__bb.qualityFrame(-50, "home", 1); });   // (the old code went 50 s into debt)
+  await feed(page, "home", 1.5, 16.7);
+  expect(await page.evaluate(() => window.__bb.quality), "the retry ran after its own idle second").toMatchObject({ tier: "high", probeMs: 40, probeMs2: 3, retryDue: false });
+});
+// SPEC-097 AC 13 / 14: on a touch device auto is never probed; it starts at the light picture (decor 0.75) with no retry and no note; a step-down in play to low still tells
+test.describe("a touch device starts at the light picture with no probe and no note (SPEC-097)", () => {
+  test.use({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  test("AC 13: auto starts at medium, never probed, no retry, no note — whatever a probe would say; choosing auto again does the same", async ({ page }) => {
+    await retryAt(page, 3, 3);                                              // (a probing device would say high)
+    await feed(page, "home", 3, 16.7); await frames(page);
+    expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: null, probeMs2: null, retryDue: false, simplified: false });
+    expect(await noteIds(page), "no note: this is the device's own start tier").toEqual([]);
+    await page.evaluate(() => { window.__bb.setQuality("low"); window.__bb.setQuality("auto"); });
+    await frames(page);
+    expect(await page.evaluate(() => window.__bb.quality)).toMatchObject({ mode: "auto", tier: "medium", probeMs: null, simplified: false });
+  });
+  test("AC 14: a step-down in play to low brings the note on the home screen, once", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await autoGame(page);
+    expect((await page.evaluate(() => window.__bb.quality)).tier).toBe("medium");
+    expect((await down(page)).tier, "medium → low").toBe("low");
+    await toHome(page);
+    expect(await noteIds(page), "below the start tier: the note").toEqual(["home:quality"]);
+    expect(errors).toEqual([]);
+  });
+});
 test("a tap on the note opens Settings with the ring on the Picture row", async ({ page }) => {
   await retryAt(page, 40, 40);
   await feed(page, "home", 2, 16.7); await frames(page);

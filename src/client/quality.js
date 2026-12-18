@@ -29,6 +29,10 @@ export const dprCap = touch => byDevice(tierOf(Q.tier).dprCap, touch);
 export const shadowSize = touch => byDevice(tierOf(Q.tier).shadow, touch);
 /** the tier for the ms per frame the probe measured at the high tier: high or medium, never low (SPEC-075 AC 12: low comes from a step-down in play or by hand) */
 export const pickTier = (/** @type {number} */ ms) => ms <= LOOK.QUALITY.probe.highMs ? "high" : "medium";
+/** SPEC-097: the tier auto starts at — a touch device: LOOK.QUALITY.touchStart with no probe; a computer: high, then the probe */
+export const startTier = (/** @type {boolean} */ touch) => (touch ? LOOK.QUALITY.touchStart : "high");
+/** auto runs below the start tier of this device (the home screen's note, Settings' "simplified for smooth play") */
+export const simplified = (/** @type {string} */ mode, /** @type {string} */ tier, /** @type {boolean} */ touch) => mode === "auto" && TIERS.indexOf(tier) > TIERS.indexOf(startTier(touch));
 export const lowerTier = (/** @type {string} */ t) => TIERS[Math.min(TIERS.length - 1, TIERS.indexOf(t) + 1)];
 /** which of the decor (index 0, 1, 2, …) a tier keeps: a share of `frac`, spread evenly (index i is kept when the count of kept ones grows), the same everywhere */
 export const keepDecor = (i, frac) => Math.floor((i + 1) * frac + 1e-9) > Math.floor(i * frac + 1e-9);

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LOOK } from "../../src/client/look.js";
-import { keepDecor, lowerTier, monitorFrame, newMonitor, pickTier, Q, TIERS, dprCap, shadowSize, tierOf } from "../../src/client/quality.js";
+import { keepDecor, lowerTier, monitorFrame, newMonitor, pickTier, Q, simplified, startTier, TIERS, dprCap, shadowSize, tierOf } from "../../src/client/quality.js";
 
 test("the three tiers: high is today's picture, medium and low cut what D-4 allows and keep the outlines and the hatching", () => {
   assert.deepEqual(TIERS, ["high", "medium", "low"]);
@@ -113,4 +113,16 @@ test("step-down: frames flipping between 16.7 and 33.4 ms (a phone at 60 / 30 fp
   m = newMonitor();
   const a = alt(m, 0, 4), calm = feed(m, a.t, 4, 16.7);
   assert.equal(alt(m, calm.t, 4).fired, 0, "4 s slow, 4 s calm, 4 s slow: never 5 in a row");
+});
+
+test("SPEC-097 AC 13 / 14: a touch device starts auto at touchStart — high and medium differ there only in the decor — and a computer at high; the picture is \"simplified\" only below the device's own start tier", () => {
+  assert.equal(LOOK.QUALITY.touchStart, "medium");
+  assert.equal(startTier(true), "medium");
+  assert.equal(startTier(false), "high");
+  const { high, medium } = LOOK.QUALITY, touch = v => (typeof v === "number" ? v : v.touch);
+  assert.deepEqual([touch(high.dprCap), touch(high.shadow), high.msaa, high.grain], [touch(medium.dprCap), touch(medium.shadow), medium.msaa, medium.grain], "on a touch device the two tiers draw the same but the decor");
+  assert.ok(high.decor > medium.decor);
+  for (const [mode, tier, touchDevice, want] of [["auto", "medium", true, false], ["auto", "high", true, false], ["auto", "low", true, true], ["auto", "medium", false, true], ["auto", "high", false, false], ["auto", "low", false, true], ["medium", "medium", false, false], ["low", "low", true, false]]) {
+    assert.equal(simplified(mode, tier, touchDevice), want, `${mode} ${tier} touch=${touchDevice}`);
+  }
 });
