@@ -274,25 +274,42 @@ test("SPEC-062 AC 6: Dad's history gives his place N ms ago (at least one step b
   assert.equal(rewindMs(150), 150 * o.REWIND_RTT_SHARE + o.INTERP_MS - o.BIG_LEAD_MS);
   assert.equal(rewindMs(150, 3), Math.min(o.REWIND_CAP_MS, 150 * o.REWIND_RTT_SHARE + o.INTERP_MS + 3 * step - o.BIG_LEAD_MS), "his waiting steps count");
   assert.equal(rewindMs(5000, 30), o.REWIND_CAP_MS, "never more than REWIND_CAP_MS");
+  // SPEC-096 AC 4: the delay his client really draws behind (`view`) takes the place of INTERP_MS; the cap and the history are raised for a 340 ms round trip; an absurd view is no way round the cap
+  assert.equal(rewindMs(150, 0, 150), 150 * o.REWIND_RTT_SHARE + 150 - o.BIG_LEAD_MS, "his view delay counts");
+  assert.equal(rewindMs(340, 1, 120), 340 * o.REWIND_RTT_SHARE + 120 + step - o.BIG_LEAD_MS, "a 340 ms ping with a stretched picture and a short queue is inside the cap");
+  assert.ok(rewindMs(340, 1, 120) > 250 && o.REWIND_CAP_MS >= 450 && o.REWIND_KEEP_MS >= 500, "beyond the old cap of 250 ms, kept long enough");
+  assert.equal(rewindMs(100, 0, 1e9), Math.min(o.REWIND_CAP_MS, 100 * o.REWIND_RTT_SHARE + o.INTERP_MAX_MS - o.BIG_LEAD_MS), "an absurd view is cut at INTERP_MAX_MS");
+  assert.equal(rewindMs(5000, 0, 1e9), o.REWIND_CAP_MS, "and the cap holds");
+  const trail2 = new DadTrail();
+  for (let i = 1; i <= 100; i++) trail2.push({ x: i, y: 0, dir: 0 });
+  assert.equal(trail2.at(o.REWIND_CAP_MS).x, 100 - Math.round(o.REWIND_CAP_MS / step) + 1, "the history reaches back to the cap");
 });
 
 const msg = (seq, mx = 1) => ({ seq, mx, my: 0, kiss: false, kit: false, tiptoe: false });
 const mkGame = () => { const g = makeGame(lobby([human(0)]), { seed: 4 }); calmWorld(g, 0); return g; };
 
-test("SPEC-062 AC 7: the target of a kid's queue is the 90th percentile of the gaps between his messages in steps over the last QUEUE_WINDOW s, from 0 to QUEUE_MAX", () => {
+test("SPEC-062 AC 7 / SPEC-096 AC 1: the target of a kid's queue is the QUEUE_PCT percentile of the gaps between his messages in steps over the last QUEUE_WINDOW s plus QUEUE_JITTER_K times their spread, from 0 to QUEUE_MAX; it comes down one step per QUEUE_DECAY_S", () => {
   const run = gaps => { const q = new InputQueue(); let seq = 0; q.tick(); q.push(msg(seq += 2)); for (const g of gaps) { for (let i = 0; i < g; i++) q.tick(); q.push(msg(seq += 2)); } return q; };
   assert.equal(new InputQueue().target(), CFG.ONLINE.INPUT_STEPS, "no gaps known: the nominal one");
-  assert.equal(run([2, 2, 2]).target(), CFG.ONLINE.INPUT_STEPS, "fewer than 8 gaps: still the nominal one");
-  assert.equal(run(Array(20).fill(2)).target(), 2, "a steady 2 steps between messages (30 messages a second)");
-  assert.equal(run([...Array(16).fill(2), 3, 3, 3, 3]).target(), 3, "one message in five late: the 90th percentile");
-  assert.equal(run([...Array(10).fill(2), ...Array(10).fill(7)]).target(), CFG.ONLINE.QUEUE_MAX, "a very jittery kid: clamped at QUEUE_MAX");
-  assert.equal(run(Array(20).fill(0)).target(), 0, "everything in one burst: no cushion needed");
-  // the window: old gaps age out
-  const q = run(Array(10).fill(7));
+  assert.equal(run([2, 2, 2]).target(), CFG.ONLINE.INPUT_STEPS, "fewer than QUEUE_MIN_GAPS gaps: still the nominal one");
+  assert.equal(run(Array(40).fill(2)).target(), 2, "a steady 2 steps between messages (30 messages a second)");
+  const late = run([...Array(36).fill(2), 4, 4, 4, 4]).target();
+  assert.ok(late >= 4 && late <= CFG.ONLINE.QUEUE_MAX, `one message in five late by two steps: the longest gap (4) and a little more for the spread: ${late}`);
+  assert.equal(run([...Array(10).fill(2), ...Array(30).fill(10)]).target(), CFG.ONLINE.QUEUE_MAX, "a very jittery kid: clamped at QUEUE_MAX");
+  assert.equal(run(Array(40).fill(0)).wanted(), 0, "everything in one burst: no cushion needed (the target itself would come down at its own pace)");
+  // the window: old gaps age out of what is asked for; the target itself comes down one step per QUEUE_DECAY_S, not at once
+  const q = run(Array(40).fill(10));
+  assert.equal(q.target(), CFG.ONLINE.QUEUE_MAX);
   for (let i = 0; i < Math.round(CFG.ONLINE.QUEUE_WINDOW / CFG.STEP) + 10; i++) q.tick();
   let seq = q.last;
-  for (let n = 0; n < 12; n++) { q.tick(); q.tick(); q.push(msg(seq += 2)); }
-  assert.equal(q.target(), 2, "after QUEUE_WINDOW s of steady messages the old jitter is forgotten");
+  const calm = n => { for (let k = 0; k < n; k++) { q.tick(); q.tick(); q.push(msg(seq += 2)); } };
+  calm(12);
+  assert.equal(q.target(), CFG.ONLINE.QUEUE_MAX, "a few steady messages after the stall: its gap is still in the window");
+  calm(30 * Math.round(CFG.ONLINE.QUEUE_WINDOW));
+  assert.equal(q.wanted(), 2, "after QUEUE_WINDOW s of steady messages the old jitter is forgotten");
+  assert.ok(q.target() > 2 && q.target() < CFG.ONLINE.QUEUE_MAX, `but the target is only ${q.target()}: it comes down one step per QUEUE_DECAY_S, not at once`);
+  calm(30 * 60);
+  assert.equal(q.target(), 2, "and a steady stream gets back to its own gap");
 });
 
 test("SPEC-062 AC 7: a backlog over target + CATCHUP_SLACK is played down with extra steps (the core's catchUpStep) until the queue is at the target; the kid ends where a replay of every step puts him", () => {
@@ -315,7 +332,6 @@ test("SPEC-062 AC 7: a backlog over target + CATCHUP_SLACK is played down with e
 test("SPEC-062 AC 7: a queue that ran dry is refilled to the target before anything is played again (counted as starved steps); with adapt off every step is played as it comes", () => {
   const g = mkGame(), q = new InputQueue();
   q.tick(); for (let s = 2; s <= 20; s += 2) { for (let i = 0; i < 2; i++) q.tick(); q.push(msg(s)); }   // gaps of 2: the target is 2
-  assert.equal(q.target(), 2);
   while (q.depth() > 0) { feedInput(g, 0, q); stepGame(g); }            // played down to nothing: the queue is dry
   q.takeStarved();
   feedInput(g, 0, q); stepGame(g);                                       // a step with nothing: starved, and the queue now waits for its cushion
@@ -352,8 +368,8 @@ test("SPEC-062 AC 7: a client gone quiet (a card over his level, a background ta
   const g = mkGame(), q = new InputQueue();
   let seq = 0;
   q.tick(); q.push(msg(seq += 2));
-  for (let n = 0; n < 20; n++) { q.tick(); q.tick(); q.push(msg(seq += 2)); }
-  for (let n = 0; n < 6; n++) { q.tick(); q.tick(); q.tick(); q.tick(); q.push(msg(seq += 2)); }   // a jittery stretch: the target is QUEUE_MAX
+  for (let n = 0; n < 30; n++) { q.tick(); q.tick(); q.push(msg(seq += 2)); }
+  for (let n = 0; n < 6; n++) { for (let i = 0; i < 10; i++) q.tick(); q.push(msg(seq += 2)); }   // a jittery stretch: the target is QUEUE_MAX
   assert.equal(q.target(), CFG.ONLINE.QUEUE_MAX);
   while (q.depth() > 0) { feedInput(g, 0, q); stepGame(g); }
   feedInput(g, 0, q); stepGame(g);                                       // dry: waiting for the cushion

@@ -197,7 +197,7 @@ test("the lobby survives the whole server restarting; a level in progress ends; 
   back.close(); back2.close();
 });
 
-test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth, starved steps since his last snapshot] in his snapshots, and only he; the level's log line counts starved_steps", async () => {
+test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth, starved steps since his last snapshot, target depth] in his snapshots, and only he; the level's log line counts starved_steps", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who, hello: { netdebug: true } }), b = await join(server, code, { ip: who });
   a.c.send({ type: "start" });
@@ -207,7 +207,8 @@ test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth,
   for (let seq = 2; seq <= 10; seq += 2) { a.c.send(INPUT(seq, { mx: 1 })); await sleep(30); }
   await sleep(600);
   const snaps = drain(a.c, "snapshot"), others = drain(b.c, "snapshot");
-  assert.ok(snaps.length > 5 && snaps.every(s => Array.isArray(s.q) && s.q.length === 2 && s.q.every(Number.isInteger)), "his snapshots carry q");
+  assert.ok(snaps.length > 5 && snaps.every(s => Array.isArray(s.q) && s.q.length === 3 && s.q.every(Number.isInteger)), "his snapshots carry q: depth, starved, target (SPEC-096 AC 5)");
+  assert.ok(snaps.every(s => s.q[2] >= 0 && s.q[2] <= CFG.ONLINE.QUEUE_MAX), "the target is inside 0…QUEUE_MAX");
   assert.ok(others.length > 5 && others.every(s => !("q" in s)), "the other kid's do not: nothing grows without netdebug");
   const starved = snaps.reduce((t, s) => t + s.q[1], 0);
   assert.ok(starved >= 20, `the Room had no input for ${starved} steps of his half second of silence`);
@@ -223,8 +224,8 @@ test("SPEC-062 AC 2: a kid who said netdebug in his hello gets `q` [queue depth,
 test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his round trip estimate under HIS slot; the rewind hook is on, Dad's history grows with every step, and the estimate goes when the slot is freed", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
-  b.c.send({ type: "ping", t: 1, rtt: 240 });
-  b.c.send({ type: "ping", t: 2, rtt: 240 });
+  b.c.send({ type: "ping", t: 1, rtt: 240, view: 150 });
+  b.c.send({ type: "ping", t: 2, rtt: 240, view: 150 });
   await b.c.recv("pong");
   a.c.send({ type: "start" });
   await until(a.c, "roomState", m => m.phase === "play");
@@ -235,6 +236,11 @@ test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his rou
   assert.deepEqual([ra.slot, ra.id], [0, 0]);
   assert.ok(Math.abs(rb.rtt - 240) < 1, `his estimate is his own ping: ${rb.rtt}`);
   assert.equal(ra.rtt, null, "the other kid sent none: no estimate (the rewind is just the interpolation)");
+  assert.equal(rb.view, 150, "SPEC-096 AC 4: his view delay is the one his client reported");
+  assert.equal(ra.view, null, "the other kid reported none (an older client): the Room takes INTERP_MS");
+  b.c.send({ type: "ping", t: 3, rtt: 240, view: 50_000 });
+  await b.c.recv("pong");
+  assert.equal((await ask(b.c)).view, 50_000, "the Room keeps what it is told (the protocol bounds it); rewindMs cuts it to what a client can draw behind (sim.test.mjs)");
   assert.ok(rb.trail >= 10, `Dad's history is filled step by step: ${rb.trail} entries`);
   assert.ok(rb.rewound && typeof rb.rewound.x === "number" && typeof rb.rewound.dir === "number", "the hook gives a Dad as he was");
   await sleep(300);
@@ -247,6 +253,7 @@ test("SPEC-062 AC 6 (the Room's wiring): a kid's ping with `rtt` becomes his rou
   const rc = await ask(c.c);
   assert.equal(rc.slot, 1, "he took the free slot");
   assert.equal(rc.rtt, null, "and not the estimate of the kid who left");
+  assert.equal(rc.view, null, "nor his view delay");
   a.c.close(); c.c.close(); b.c.close();
 });
 

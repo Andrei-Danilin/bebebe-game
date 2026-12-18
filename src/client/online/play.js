@@ -29,7 +29,7 @@ import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSil
 import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, resetStep, slotNameText } from "./lobby.js";
-import { bigLead, interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample } from "./interp.js";
+import { bigLead, easePos, interp, lerp, lerpAngle, lerpList, pushSnapshot, resetInterp, sample, samplePos } from "./interp.js";
 import { applyHug, applyPickups, confirmMs, filterEvents, latestKeys, predicted, resetPredicted } from "./predicted.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "./predict.js";
 
@@ -39,7 +39,7 @@ const DAD_SKIN = BIG_SKINS.findIndex(q => q.id === "dad");
 // what the module keeps (a copy of the readable part is in __bb.online.play)
 // called once by main.js: the hook of the results stays for the whole session — a result can come with no level on this screen (a kid still on his win screen, a result kept for a kid who was away)
 export function initOnlinePlay() { hooks.result = onResult; hooks.found = onFound; }
-const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null) };
+const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null), viewAt: 0 };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now(), net.ping), latestHero: play.latest ? { x: play.latest.littles[play.slot].x, y: play.latest.littles[play.slot].y, ack: play.latest.ackSeq } : null, latestStars: play.latest ? play.latest.stars.map(s => ({ id: s.id, x: s.x, y: s.y })) : [] });   // net: the network panel's numbers (SPEC-062 AC 1)
@@ -61,9 +61,10 @@ export function startOnlinePlay() {
   const hero = game.littles[me];
   hero.controls = KEYS;
   st.slots.forEach((s, i) => { game.littles[i].onlineName = s.kind === "human" ? nameText(s.name) : undefined; });
-  Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0, lobbyAt: null });
+  Object.assign(play, { active: true, game, slot: me, hero, cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: null, latest: null, frames: 0, lobbyAt: null, viewAt: 0 });
   resetPredict(hero.x, hero.y);
   resetInterp();
+  net.view = interp.view;
   resetNetStats();
   resetPredicted();
   sendPing();                  // SPEC-062 AC 6: the Room learns this kid's round trip (the ping carries the last one) before the first hug
@@ -77,7 +78,7 @@ export function startOnlinePlay() {
 // the level is over for this screen (the result, a lost connection, everybody left): the view game goes, the menus' showcase comes back
 function stopPlay() {
   play.active = false; play.game = null; play.hero = null; play.pending = null; play.lobbyAt = null;
-  hooks.snapshot = null;
+  hooks.snapshot = null; net.view = null;
   hideNetPanel();
   ui.onlinePlay = false; ui.onlineSlot = -1; ui.onlinePress = null;
 }
@@ -185,22 +186,25 @@ function onResult(m) {
 
 // ---------- the state of the view game from a snapshot ----------
 // the decoders are core/snapshot.js (the Room encodes with the same file); here only what is sampled between two snapshots is blended
-// the others and everything that moves, sampled at now − INTERP_MS
-function applySample(s) {
-  const g = play.game, { a, b, k } = s;
+// the others and everything that moves, sampled at the moment drawn (interp.js: now − offset − delay); past the newest snapshot a character goes on along his last velocity (SPEC-096 AC 2), and the step back fades
+function applySample(s, dt) {
+  const g = play.game, { a, b, k } = s, extrapolating = s.ex > 0;
   g.littles.forEach((l, i) => {
     const la = a.littles[i], lb = b.littles[i];
     if (!la || !lb) return;
     if (i === play.slot) return;                          // your hero is predicted
-    l.x = lerp(la.x, lb.x, k); l.y = lerp(la.y, lb.y, k); l.dir = lerpAngle(la.d, lb.d, k);
+    const at = easePos("l" + i, samplePos(s, sn => sn.littles[i]), extrapolating, dt);
+    l.x = at.x; l.y = at.y; l.dir = lerpAngle(la.d, lb.d, k);
     const n = k < 0.5 ? la : lb;
     decodeLittle(l, n); l.moving = !!(la.mv || lb.mv); l.speedFrac = Math.max(la.sp, lb.sp); l.walk = lerp(la.w, lb.w, k);   // (moving in either of the two snapshots: one snapshot taken in the step a queue ran dry does not make his legs flicker)
   });
   const ba = a.big, bb = b.big, B = g.big;
-  B.x = lerp(ba.x, bb.x, k); B.y = lerp(ba.y, bb.y, k); B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
+  const bp = samplePos(s, sn => sn.big);
+  B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
   decodeBig(B, k < 0.5 ? ba : bb);
   const lead = bigLead(s, B);                              // SPEC-062 AC 8b: Dad is drawn a little ahead along his velocity (never while stunned or sliding)
-  B.x += lead.x; B.y += lead.y;
+  const bat = easePos("big", { x: bp.x + lead.x, y: bp.y + lead.y }, extrapolating, dt);
+  B.x = bat.x; B.y = bat.y;
   const near = k < 0.5 ? a : b;
   g.items = near.items.map(decodeItem);
   g.bonusStars = near.stars.map(decodeStar);
@@ -215,6 +219,12 @@ function applySample(s) {
 function readInput() {
   const hero = play.hero, v = deviceInput(hero, 0);
   return { mx: v.x, my: v.y, tiptoe: !!(ui.tiptoe[0] || ui.tiptoe[hero.id]) };
+}
+// SPEC-096 AC 4: the Room rewinds Dad by what this kid sees, so it is told when the delay of the picture (interp.js) has moved by VIEW_REPORT_MS since the last time (at most once a second); the next ping says it
+function reportView(now) {
+  const view = interp.view;
+  if (Math.abs(view - (net.view ?? 0)) < CFG.ONLINE.VIEW_REPORT_MS || now - play.viewAt < CFG.ONLINE.VIEW_REPORT_GAP_MS) return;
+  net.view = view; play.viewAt = now; sendPing();
 }
 // one game step of this device: the controls (read once per INPUT_STEPS steps and held), the predicted walk, and the message that goes out after the last step of a group
 function clientStep() {
@@ -250,9 +260,11 @@ export function onlineFrame(frameTime) {
     }
   }
   const s = sample(performance.now());
-  if (s) applySample(s);
+  if (s) applySample(s, dt);
   const shown = shownPosition(dt);
   hero.x = shown.x; hero.y = shown.y;
+  hero.focusX = predictor.cam.x; hero.focusY = predictor.cam.y;   // SPEC-096 AC 3: the camera follows his own steps, not the corrected drawing
+  reportView(performance.now());
   // SPEC-062 AC 5 / 6: his own pickups and hug show at once (he is at predictor.logic: where the Room will have him a moment later; Dad is the one that is drawn)
   const now = performance.now();
   const win = confirmMs(net.ping);
@@ -260,6 +272,7 @@ export function onlineFrame(frameTime) {
   if (applyHug(g, hero, predictor.logic, now, dt, win) && predicted.serverHug <= 0) {   // on Dad's back, as the core puts a hugging kid (rules.js updateHugAnim)
     const B = g.big, back = B.dir + Math.PI;
     hero.x = B.x + Math.cos(back) * (B.r + hero.r + 2); hero.y = B.y + Math.sin(back) * (B.r + hero.r + 2); hero.dir = B.dir; hero.moving = false;
+    hero.focusX = hero.x; hero.focusY = hero.y;
   }
   g.littles.forEach((l, i) => { if (l.hugAnim > 0 && i !== play.slot && vrand() < dt * 6) burst(g.big.x, g.big.y - 20, "heart", "#ff4d8d", 1); });
   drainEvents();

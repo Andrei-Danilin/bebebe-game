@@ -157,12 +157,17 @@ const NORMALISE = {
   netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },
   mismatch() { return {}; },   // SPEC-060 AC 5: this client's own build of the running level is not the Room's (levelSignature): it is leaving
-  // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation)
+  // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation).
+  // SPEC-096 AC 4: `view` — the ms the client draws the others behind the newest snapshot (optional: an older client sends none and the Room takes INTERP_MS)
   ping(m) {
-    const t = m.t === undefined ? undefined : whole(m.t, 0, Number.MAX_SAFE_INTEGER);
-    const rtt = m.rtt === undefined ? undefined : whole(m.rtt, 0, 60_000);
-    if ((m.t !== undefined && t === undefined) || (m.rtt !== undefined && rtt === undefined)) return undefined;
-    return { ...(t === undefined ? {} : { t }), ...(rtt === undefined ? {} : { rtt }) };
+    const out = {};
+    for (const [key, max] of [["t", Number.MAX_SAFE_INTEGER], ["rtt", 60_000], ["view", 60_000]]) {
+      if (m[key] === undefined) continue;
+      const v = whole(m[key], 0, max);
+      if (v === undefined) return undefined;
+      out[key] = v;
+    }
+    return out;
   }
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));

@@ -8,6 +8,11 @@ import { G } from "./active.js";
 // =====================================================================
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// SPEC-096: the mean and the standard deviation of a list of numbers ({ mean: 0, sd: 0 } for an empty one): the panel's jitter, the interpolation delay's spread
+export const meanSd = (a) => {
+  const mean = a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  return { mean, sd: a.length ? Math.sqrt(a.reduce((s, v) => s + (v - mean) ** 2, 0) / a.length) : 0 };
+};
 // SPEC-034: the accumulator of live play. A frame adds its time (at most CFG.MAX_FRAME) to acc; n = whole CFG.STEP steps (at most
 // CFG.MAX_STEPS, the excess is dropped); the sub-step remainder stays. The 1e-9 absorbs float error (20 frames of 0.05 s are 60 steps).
 // SPEC-049: with a lock (newFrameLock()) a screen whose frames sit on a multiple of STEP / 2 on average (59.94 / 60.05 / 60 Hz, 120 Hz, 30 Hz)

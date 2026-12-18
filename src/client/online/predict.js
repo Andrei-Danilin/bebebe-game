@@ -2,7 +2,9 @@
 // your local controls — one step per game step (CFG.STEP), each step numbered (n counts the steps since the level began: it is the `seq` the Room acknowledges).
 // Every snapshot says where the Room has him (x, y) after how many of your steps it played (ackSeq = steps consumed): the client puts him there, replays the steps
 // after that one, and has where he should be now. The difference from where he was drawn (the error) is not jumped over: it is kept as an offset that fades
-// (CFG.ONLINE.CORRECT_RATE per second), and only a difference over CFG.ONLINE.TELEPORT_PX (the Room sent him home, a rescue, the start) is a jump. No drawing here.
+// (CFG.ONLINE.CORRECT_RATE per second), and only a difference over CFG.ONLINE.TELEPORT_PX (the Room sent him home, a rescue, the start) is a jump. SPEC-096 AC 3: a difference under
+// CFG.ONLINE.DEAD_ZONE px is not a correction at all (he stays where he is), and the camera does not follow the drawn, corrected hero: `cam` walks with his own steps and is pulled toward the replay's
+// place at CFG.ONLINE.CAM_PULL per second, so a correction reaches the screen's background slowly. No drawing here.
 import { CFG } from "../../core/config.js";
 import { movePlayer, withGame } from "../../core/game.js";
 
@@ -12,18 +14,21 @@ export const predictor = {
   log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean }>} */ (new Map()),
   logic: { x: 0, y: 0 },                // where the replay says he is (the next step starts here)
   off: { x: 0, y: 0 },                  // what the screen still adds to `logic` (a correction on its way out)
+  cam: { x: 0, y: 0 },                  // where the camera looks (SPEC-096 AC 3): his own steps at once, the corrections slowly
   error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0   // maxWarm: the largest error after the first 20 snapshots (a second): the start is allowed its settling
 };
 export function resetPredict(x = 0, y = 0) {
   Object.assign(predictor, { n: 0, error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0 });
   predictor.log.clear();
-  predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 };
+  predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 }; predictor.cam = { x, y };
 }
 /** @param {any} game the view game @param {any} hero his Little One @param {{ mx: number, my: number, tiptoe: boolean }} input → the step number just taken */
 export function predictStep(game, hero, input) {
-  hero.x = predictor.logic.x; hero.y = predictor.logic.y;
+  const { x, y } = predictor.logic;
+  hero.x = x; hero.y = y;
   withGame(game, () => movePlayer(hero, { mx: input.mx, my: input.my, kiss: false, kit: false, act: false, tiptoe: input.tiptoe }, undefined, CFG.STEP));
   predictor.logic.x = hero.x; predictor.logic.y = hero.y;
+  predictor.cam.x += hero.x - x; predictor.cam.y += hero.y - y;
   const n = ++predictor.n;
   predictor.log.set(n, { mx: input.mx, my: input.my, tiptoe: input.tiptoe });
   predictor.log.delete(n - KEEP_STEPS);
@@ -50,14 +55,17 @@ export function reconcile(game, hero, server, ack) {
   predictor.snaps++;
   predictor.error = err; predictor.errors += err; predictor.maxError = Math.max(predictor.maxError, err);
   if (predictor.snaps > 20) predictor.maxWarm = Math.max(predictor.maxWarm, err);
+  if (err < CFG.ONLINE.DEAD_ZONE) { hero.x = before.x; hero.y = before.y; return err; }   // too small to correct: he stays where he is
   predictor.logic = after;
   // the screen keeps showing where he was: the offset takes the difference; a difference too big to be a correction is a jump (the server moved him)
   predictor.off.x += dx; predictor.off.y += dy;
-  if (Math.hypot(predictor.off.x, predictor.off.y) > CFG.ONLINE.TELEPORT_PX) { predictor.off = { x: 0, y: 0 }; predictor.jumps++; }
+  if (Math.hypot(predictor.off.x, predictor.off.y) > CFG.ONLINE.TELEPORT_PX) { predictor.off = { x: 0, y: 0 }; predictor.cam = { ...after }; predictor.jumps++; }
   return err;
 }
-// every frame: the offset fades; → where the hero is drawn
+// every frame: the offset fades and the camera's place is pulled toward the replay's; → where the hero is drawn
 export function shownPosition(dt) {
+  const c = 1 - Math.exp(-CFG.ONLINE.CAM_PULL * dt);
+  predictor.cam.x += (predictor.logic.x - predictor.cam.x) * c; predictor.cam.y += (predictor.logic.y - predictor.cam.y) * c;
   const k = Math.exp(-CFG.ONLINE.CORRECT_RATE * dt);
   predictor.off.x *= k; predictor.off.y *= k;
   if (Math.abs(predictor.off.x) < 0.01) predictor.off.x = 0;
