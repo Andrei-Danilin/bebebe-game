@@ -240,7 +240,7 @@ test("SPEC-097 AC 8: an error that is not the theme's own file failing — a str
 test("SPEC-097 AC 9 / 10: a theme that fails to load once plays again within a few seconds, not after 20 s; the failure is in the error log with the media error code and no names", async ({ page }) => {
   let refused = 0;
   await page.route("**/assets/audio/theme.mp3", r => { if (refused++ < 1) r.fulfill({ status: 404, body: "no" }); else r.continue(); });
-  await openGame(page);
+  const errors = await openGame(page);
   await gesture(page);
   await page.waitForFunction(() => window.__bb.audio.music.failed === true, null, { timeout: 10_000 });
   const t0 = Date.now();
@@ -250,6 +250,7 @@ test("SPEC-097 AC 9 / 10: a theme that fails to load once plays again within a f
   const lines = await errorLines(page);
   expect(lines.length, "one line per failure").toBe(1);
   expect(lines[0]).toMatch(/^music: theme failed to load \(media error \d\)$/);
+  expect(errors.filter(e => e.includes("music:")), "a track that did not load is in the log, not a console error (offline is no bug)").toEqual([]);
 });
 
 test("SPEC-097 AC 9: a track that keeps failing is asked again after 1, 2, 5, 10, 20 s and then every 20 s (the numbers are in LOOK)", async ({ page }) => {
