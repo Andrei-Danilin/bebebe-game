@@ -2,7 +2,7 @@
 // nine-piece paper buttons) and the labels with the emoji replaced by pictures (fillT / strokeT), with the count of what was drawn
 // (artUse). They sit below the text, the paper and the screens, which all draw sprites; they need only the art and the screen's
 // context. Client module.
-import { art, artFade, artInset, artPick, EMOJI_ART, EMOJI_RE } from "../art.js";
+import { ARROW_SHAPES, art, artFade, artInset, artPick, EMOJI_ART, EMOJI_RE } from "../art.js";
 import { LOOK } from "../look.js";
 import { ctx } from "../screen.js";
 import { textW } from "./measure.js";
@@ -73,33 +73,48 @@ export function drawArtFit(name, cx, cy, size) {
   return drawn;
 }
 
+// SPEC-091: ▶ ◀ as a triangle in the current fill (strokeT: the current outline), centred in the place of the glyph (x … x + w) at height cy
+function arrow(dir, { x, w, cy, sz }, stroke) {
+  const A = LOOK.PAPER.arrow, h = sz * A.h, hw = Math.min(w, h * A.w) / 2, mid = x + w / 2;
+  ctx.beginPath(); ctx.moveTo(mid + dir * hw, cy); ctx.lineTo(mid - dir * hw, cy - h / 2); ctx.lineTo(mid - dir * hw, cy + h / 2); ctx.closePath();
+  if (stroke) ctx.stroke(); else ctx.fill();
+}
+// the pieces of a text: runs of plain text, and the arrows and emoji that have a shape or a picture ({ t, dir } / { t, name }); none → []
+function artSegs(text) {
+  const segs = [];
+  let at = 0;
+  for (const m of text.matchAll(EMOJI_RE)) {
+    const dir = ARROW_SHAPES[m[1]], name = dir ? null : artPick(EMOJI_ART[m[1]]);
+    if (!dir && !name) continue;
+    if (m.index > at) segs.push({ t: text.slice(at, m.index) });
+    segs.push({ t: m[0], name, dir });
+    at = m.index + m[0].length;
+  }
+  if (segs.length && at < text.length) segs.push({ t: text.slice(at) });
+  return segs;
+}
+// the middle of a line of text of size sz written at y, by the baseline the context has
+const MID_OFFSET = { middle: 0, top: 0.5, hanging: 0.5, bottom: -0.5, ideographic: -0.5 };
+const lineMid = (y, sz, baseline) => y + sz * (MID_OFFSET[baseline] ?? -0.35);
+function drawSeg(q, at, stroke) {
+  if (q.dir) arrow(q.dir, at, stroke);
+  else if (q.name) { if (!stroke) drawArtFit(q.name, at.x + at.w / 2, at.cy, Math.min(at.w, at.sz * LOOK.PAPER.emojiArt)); }   // не шире места эмодзи; картинки не обводятся
+  else if (stroke) ctx.strokeText(q.t, at.x, at.y);
+  else ctx.fillText(q.t, at.x, at.y);
+}
 function textArt(text, x, y, stroke) {
   text = String(text);
   const plain = () => (stroke ? ctx.strokeText(text, x, y) : ctx.fillText(text, x, y));
   EMOJI_RE.lastIndex = 0;
   if (!EMOJI_RE.test(text)) return plain();   // SPEC-039: холст земли рисуют своим контекстом (canvas.js), сюда он не попадает
   EMOJI_RE.lastIndex = 0;                                  // matchAll начинает с lastIndex, который сдвинул test()
-  const segs = [];
-  let at = 0;
-  for (const m of text.matchAll(EMOJI_RE)) {
-    const name = artPick(EMOJI_ART[m[1]]);
-    if (!name) continue;
-    if (m.index > at) segs.push({ t: text.slice(at, m.index) });
-    segs.push({ t: m[0], name });
-    at = m.index + m[0].length;
-  }
+  const segs = artSegs(text);
   if (!segs.length) return plain();
-  if (at < text.length) segs.push({ t: text.slice(at) });
-  const ws = segs.map(q => textW(q.t)), total = ws.reduce((a, b) => a + b, 0), align = ctx.textAlign, bl = ctx.textBaseline;
-  const sz = parseFloat((/(\d+(?:\.\d+)?)px/.exec(ctx.font) || [])[1]) || 16;
-  const cy = bl === "middle" ? y : bl === "top" || bl === "hanging" ? y + sz / 2 : bl === "bottom" || bl === "ideographic" ? y - sz / 2 : y - sz * 0.35;
+  const ws = segs.map(q => textW(q.t)), total = ws.reduce((a, b) => a + b, 0), align = ctx.textAlign;
+  const sz = parseFloat((/(\d+(?:\.\d+)?)px/.exec(ctx.font) || [])[1]) || 16, cy = lineMid(y, sz, ctx.textBaseline);
   let cx = align === "center" ? x - total / 2 : align === "right" || align === "end" ? x - total : x;
   ctx.textAlign = "left";
-  segs.forEach((q, i) => {
-    if (!q.name) { if (stroke) ctx.strokeText(q.t, cx, y); else ctx.fillText(q.t, cx, y); }
-    else if (!stroke) drawArtFit(q.name, cx + ws[i] / 2, cy, Math.min(ws[i], sz * LOOK.PAPER.emojiArt));   // не шире места эмодзи
-    cx += ws[i];
-  });
+  segs.forEach((q, i) => { drawSeg(q, { x: cx, w: ws[i], y, cy, sz }, stroke); cx += ws[i]; });
   ctx.textAlign = align;
 }
 export const fillT = (text, x, y) => textArt(text, x, y, false), strokeT = (text, x, y) => textArt(text, x, y, true);

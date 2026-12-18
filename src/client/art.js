@@ -261,7 +261,9 @@ export function artGate() {
 // SPEC-027: надпись, где эмодзи из EMOJI_ART заменены картинками: картинка встаёт в ту же ширину, что заняло бы эмодзи (раскладка,
 // мерки measureText и textW не меняются), остальное — обычным текстом тем же шрифтом; картинки нет — эмодзи. stroke — обводка
 // надписи (label): картинки не обводятся. Все надписи UI идут через fillT / strokeT (не земля: в groundCanvas картинок не рисуем)
-export const EMOJI_RE = new RegExp(`(${Object.keys(EMOJI_ART).join("|")})\uFE0F?`, "gu");
+// SPEC-091: ▶ ◀ (Emoji=Yes, no glyph in Android's fonts → its blue emoji) are shapes drawn by fillT / strokeT: the direction of the triangle
+export const ARROW_SHAPES = { "▶": 1, "◀": -1 };
+export const EMOJI_RE = new RegExp(`(${[...Object.keys(EMOJI_ART), ...Object.keys(ARROW_SHAPES)].join("|")})[\uFE0E\uFE0F]?`, "gu");
 // called once by main.js, in the start order of the one-file game
 export function initArt() {
   for (const name of ART_NAMES) { const lazy = !RESIDENT.has(name); artImgs.set(name, { img: null, state: lazy ? "idle" : "loading", own: false, lazy, seen: 0 }); }

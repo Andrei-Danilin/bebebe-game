@@ -224,7 +224,8 @@ export const LOOK = {
     ink: { text: "#2e2116", good: "#15803d", off: "#64748b", gold: "#b45309", bad: "#b91c1c", line: "rgba(61,43,31,.45)" },
     fxHeart: 0.55, fxStar: 0.45, fxDust: 0.6, fxConfetti: 0.45, popBurst: 1.7, popH: 2.4, winBox: [800, 34, 500], loseBox: [780, 160, 290], pauseBox: [700, 190, 220], stop: 1.12, glow: 1.25, stamp: 0.62, pen: "rgba(40,60,160,.85)", coinLeft: 0.36, coinRight: 0.08,
     darkInk: 0.35, halo: "rgba(255,250,235,.9)", haloW: 0.12,
-    emojiArt: 1.15, iconOnly: 0.78 },   // SPEC-027: картинка вместо эмодзи в надписи (× размера шрифта, не шире места эмодзи); значок на кнопке без надписи (× высоты)
+    emojiArt: 1.15, iconOnly: 0.78,   // SPEC-027: картинка вместо эмодзи в надписи (× размера шрифта, не шире места эмодзи); значок на кнопке без надписи (× высоты)
+    arrow: { h: 0.7, w: 0.87 } },     // SPEC-091: ▶ ◀ as a triangle: its height × the font size, its width × its height (never wider than the glyph's place)
   // SPEC-021: 3D как рисунок фломастером. Контур 3D (свой цвет — OUT остаётся у 2D): цвет, во сколько раз толще, чем просила
   // деталь (до SPEC-021 — 1), дрожание толщины по осям (± доля) и сдвиг оболочки (± доля толщины: одна сторона линии толще), зерно
   OUTLINE_LOOK: { color: "#1b1b1b", k: 2, wobble: 0.22, shift: 0.35, seed: 21 },
