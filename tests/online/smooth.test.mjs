@@ -162,7 +162,8 @@ test("SPEC-096 AC 3: a correction under DEAD_ZONE px is not made; a 10 px one re
 // ---------- AC 4: hugs at a long ping ----------
 test("SPEC-096 AC 4: at a 340 ms ping (170 ms each way, with jitter) a hug that was right on the client's picture counts, with the reported view delay", tc => {
   const SPEEDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 0.45, 0.65];
-  const tries = SPEEDS.map((v, i) => run({ lagMs: 170, jitterMs: 20, mode: o.REWIND_RTT_SHARE, seconds: 3.6, dadSpeed: v, ...(i % 3 === 1 ? { turnAt: 1 + 0.1 * i, bend: i % 2 ? 0.9 : -0.9 } : i % 3 === 2 ? { turnAt: 1 + 0.1 * i, bend: null } : {}) }));
+  const turn = i => [{}, { turnAt: 1 + 0.1 * i, bend: i % 2 ? 0.9 : -0.9 }, { turnAt: 1 + 0.1 * i, bend: null }][i % 3];   // straight on, a bend, a stop
+  const tries = SPEEDS.map((v, i) => run({ lagMs: 170, jitterMs: 20, mode: o.REWIND_RTT_SHARE, seconds: 3.6, dadSpeed: v, ...turn(i) }));
   const valid = tries.filter(t => t.touch), ok = valid.filter(t => t.inTime);
   tc.diagnostic(`340 ms ping: hug in time ${ok.length}/${valid.length}`);
   assert.ok(valid.length >= 8 && ok.length >= Math.ceil(0.9 * valid.length), `${ok.length} of ${valid.length}`);

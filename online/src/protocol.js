@@ -160,11 +160,14 @@ const NORMALISE = {
   // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation).
   // SPEC-096 AC 4: `view` — the ms the client draws the others behind the newest snapshot (optional: an older client sends none and the Room takes INTERP_MS)
   ping(m) {
-    const t = m.t === undefined ? undefined : whole(m.t, 0, Number.MAX_SAFE_INTEGER);
-    const rtt = m.rtt === undefined ? undefined : whole(m.rtt, 0, 60_000);
-    const view = m.view === undefined ? undefined : whole(m.view, 0, 60_000);
-    if ((m.t !== undefined && t === undefined) || (m.rtt !== undefined && rtt === undefined) || (m.view !== undefined && view === undefined)) return undefined;
-    return { ...(t === undefined ? {} : { t }), ...(rtt === undefined ? {} : { rtt }), ...(view === undefined ? {} : { view }) };
+    const out = {};
+    for (const [key, max] of [["t", Number.MAX_SAFE_INTEGER], ["rtt", 60_000], ["view", 60_000]]) {
+      if (m[key] === undefined) continue;
+      const v = whole(m[key], 0, max);
+      if (v === undefined) return undefined;
+      out[key] = v;
+    }
+    return out;
   }
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));

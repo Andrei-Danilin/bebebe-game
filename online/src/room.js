@@ -436,7 +436,7 @@ export class Room extends DurableObject {
     else if (type === "_findHere") this.hookFind(ws, g, slot, message);
     else if (type === "_rewind") {                                                                // what the lag compensation would use for this kid now
       const l = me.slot === null ? null : g.littles[me.slot];
-      send(ws, { type: "_rewound", slot: me.slot, id: l ? l.id : -1, rtt: this.rtts[me.slot] ?? null, view: this.views[me.slot] ?? null, trail: this.trail.list.length, depth: this.queues[me.slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } });
+      send(ws, this.rewoundReply(me.slot, l, g));
     } else return false;
     return true;
   }
@@ -469,8 +469,7 @@ export class Room extends DurableObject {
     const msg = parsed.msg, me = att(ws);
     if (claimsInput && msg.type !== "input") return send(ws, errorMsg("badMessage"));   // (a message that spent the input bucket must be one)
     if (msg.type === "ping") {
-      if (msg.rtt !== undefined && me.slot !== null) this.noteRtt(me.slot, msg.rtt);
-      if (msg.view !== undefined && me.slot !== null) this.views[me.slot] = Math.min(msg.view, CFG.ONLINE.INTERP_MAX_MS);   // (what a client can draw behind at most)
+      this.noteClientView(me.slot, msg);
       return send(ws, { type: "pong", ...(msg.t === undefined ? {} : { t: msg.t }) });
     }
     if (!this.lobby) return this.refuse(ws, "roomNotFound");
@@ -588,6 +587,16 @@ export class Room extends DurableObject {
   }
   // a slot's queue starts again (a kid joined, left or was removed): what it counted of starved steps stays in the level's total (SPEC-062)
   freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); delete this.rtts[i]; delete this.views[i]; }
+  // SPEC-062 AC 6 / SPEC-096 AC 4: what a kid's ping tells the Room — his round trip (smoothed) and the delay his screen draws the others behind (cut to what a client can draw behind at most)
+  noteClientView(slot, msg) {
+    if (slot === null) return;
+    if (msg.rtt !== undefined) this.noteRtt(slot, msg.rtt);
+    if (msg.view !== undefined) this.views[slot] = Math.min(msg.view, CFG.ONLINE.INTERP_MAX_MS);
+  }
+  // TEST_HOOKS: the answer of `_rewind`
+  rewoundReply(slot, l, g) {
+    return { type: "_rewound", slot, id: l ? l.id : -1, rtt: this.rtts[slot] ?? null, view: this.views[slot] ?? null, trail: this.trail.list.length, depth: this.queues[slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } };
+  }
   // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading)
   noteRtt(i, rtt) { const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
   newQueue() { return new InputQueue(this.t.catchup ? Infinity : undefined); }   // (TEST_CATCHUP: a stalled test page's burst of steps is kept, not shed)
