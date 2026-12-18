@@ -119,7 +119,8 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
-  startAppChecks();                           // SPEC-061: the app (only) asks for newer game files, now and on every return — after the first frame, not over the level build
+  // SPEC-061: the app (only) asks for newer game files, now and on every return — after the first frame, not over the level build
+  startAppChecks();
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b
