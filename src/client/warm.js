@@ -28,6 +28,7 @@ import { mapGroup } from "./three/mapstate.js";
 import { camera, renderer, scene } from "./three/setup.js";
 import { render3D } from "./three/sync.js";
 import { applyPendingTier } from "./three/tier.js";
+import { within } from "./within.js";
 
 const SLICE = 8;                                  // top-level parts drawn per frame in the upload stage
 const CARD_MODES = ["levelCard", "story", "scene"];   // the card, its story page, the comic before a level
@@ -109,7 +110,7 @@ export function warmUpload(worldFrame) {
 export async function warmStart(draw2D) {
   if (simMode || !renderer) return;
   try {
-    await Promise.race([renderer.compileAsync(scene, camera), new Promise(done => setTimeout(done, LOOK.WARM_START_MS))]);
+    await within(renderer.compileAsync(scene, camera), LOOK.WARM_START_MS / 1000);
     noGameRng("render", () => { render3D(ui.T, false); draw2D(); });
   } catch (e) { /* the first frame does it */ }
 }

@@ -175,13 +175,13 @@ function tick(now) {
     // SPEC-040 AC 3: the world is drawn only when the screen shows it (cadence.js); drawUI, the logic and the camera run on every frame
     if (fitCount !== view3D.fit || rebuilt.n !== view3D.built) { invalidateSnapshot(); view3D.fit = fitCount; view3D.built = rebuilt.n; }   // the canvas is empty / stale
     const menuFps = isTouch ? LOOK.MENU_FPS_TOUCH : LOOK.MENU_FPS;       // SPEC-099: a touch device redraws the menus less often
-    const previews = previewsShown(), draw = cadence(view3D.cadence, { mode, rotated: rotateWall(), page: !!document.getElementById("grownups"), previews,
+    const rotated = rotateWall(), previews = previewsShown(), draw = cadence(view3D.cadence, { mode, rotated, page: !!document.getElementById("grownups"), previews,
       snap: snapshotValid(), menuFps, seq: ui.screenSeq, fit: fitCount, builds: rebuilt.n, settling: view3D.settling }, now);
     warmUpload(draw === "world");            // SPEC-040 AC 4: the world of the open card's level, uploaded a few parts a frame (warm.js)
     if (draw === "world") view3D.settling = render3D(ui.T, previews);
     else if (draw === "previews") previewsOverSnapshot(ui.T);
     // SPEC-048: the screen's pictures are asked for (and the next screen's); a change to a screen whose pictures are not in yet keeps the old canvas for ≤ ART_WAIT s
-    const due = uiCadence(ui2D, { touch: isTouch, mode, rotated: rotateWall(), dirty: ui.redraw, fps: menuFps, seq: ui.screenSeq, fit: fitCount }, now);   // SPEC-099: the 2D layer is drawn when something changed (a touch device), in play every frame
+    const due = uiCadence(ui2D, { touch: isTouch, mode, rotated, dirty: ui.redraw, fps: menuFps, seq: ui.screenSeq, fit: fitCount }, now);   // SPEC-099: the 2D layer is drawn when something changed (a touch device), in play every frame
     if (screenGate(now, fitCount) && due) { drawUI(ui.T); uiDrew(ui2D, now); ui.redraw = false; }
   });
 }

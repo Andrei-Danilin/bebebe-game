@@ -285,11 +285,11 @@ function pressOnRelease(e, stale) {
   const hit = hitButton(toGame(e));
   if (hit && buttonKey(hit) === pu.id) press(hit);              // тот же жест — фокус в поле, клавиатура на iOS открывается
 }
-// SPEC-099: the 2D layer shows what an input changed in its next frame (a touch device draws a menu screen only when something changed: cadence.js uiCadence)
-const markRedraws = () => { for (const type of ["pointerdown", "pointermove", "pointerup", "keydown"]) window.addEventListener(type, () => { ui.redraw = true; }, true); };
 // called once by main.js, in the start order of the one-file game
 export function initInput() {
-  setAfterFit(afterFit); markRedraws();                       // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
+  setAfterFit(afterFit);                                      // SPEC-039: fit() keeps the name input in place (the hook, so screen.js imports no input)
+  // SPEC-099: the 2D layer shows what an input changed in its next frame (a touch device draws a menu screen only when something changed: cadence.js uiCadence)
+  for (const type of ["pointerdown", "pointermove", "pointerup", "keydown", "keyup", "wheel"]) window.addEventListener(type, () => { ui.redraw = true; }, { capture: true, passive: true });
   window.addEventListener("keydown", e => {
     if (nameInput) return;                     // печатают имя: игровые клавиши (WASD, M, L, Esc…) не трогаем
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card

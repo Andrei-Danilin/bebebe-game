@@ -15,6 +15,7 @@ import { bundleTag, manifestVerdict, parseManifest, parseTag, verifyManifest } f
 import { isNative, nativePlugin } from "./native.js";
 import { ports } from "./ports.js";
 import { mode, ui } from "./state.js";
+import { SLOW, within } from "./within.js";
 
 const SAFE_MODES = ["home", "map"];
 /** the kid is somewhere a restart costs nothing: the home screen or the map, not in a level, the story, a shop, a purchase (SPEC-055 sets ui.purchasing) or an online room */
@@ -73,12 +74,6 @@ export const capgoAdapter = (raw, builtin = null) => ({
 });
 
 const quietly = promise => Promise.resolve(promise).catch(() => { /* a plugin or Play that says no: the next check is the next time */ });
-/** waits for `promise` at most `seconds` (a plugin, a write or a request that never answers holds nothing for ever). → what the promise gave, or SLOW; a failed promise throws */
-const SLOW = Symbol("slow");
-async function within(promise, seconds) {
-  let timer;
-  try { return await Promise.race([promise, new Promise(done => { timer = setTimeout(() => done(SLOW), seconds * 1000); })]); } finally { clearTimeout(timer); }
-}
 
 /** Google Play's in-app update: what Play offers (asked with the manifest), and what to do at a safe moment. `settle()` = the saves are written */
 function createPlayUpdates({ adapter, cfg, settle, network }) {

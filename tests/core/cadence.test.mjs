@@ -93,7 +93,11 @@ test("SPEC-099 AC 1: with the touch number the menus draw the world at most MENU
   }
   const st = newCadence();
   run(60, 1, () => inp({ mode: "home", menuFps: LOOK.MENU_FPS_TOUCH }), st);
-  assert.equal(cadence(st, inp({ mode: "map", menuFps: LOOK.MENU_FPS_TOUCH, seq: 1 }), 5000), "world", "another screen draws in its first frame");
+  // 1 ms after the last draw (the periodic redraw is not due): another screen, a menu to a menu (home to the map, the map to a card) too, draws in its first frame
+  const soon = st.last + 1;
+  assert.equal(cadence(st, inp({ mode: "home", menuFps: LOOK.MENU_FPS_TOUCH }), soon), null, "the same screen waits for its period");
+  assert.equal(cadence(st, inp({ mode: "map", menuFps: LOOK.MENU_FPS_TOUCH, seq: 1 }), soon), "world", "another screen draws in its first frame");
+  assert.equal(cadence(st, inp({ mode: "levelCard", menuFps: LOOK.MENU_FPS_TOUCH, seq: 2 }), soon + 1), "world", "so does the next one");
 });
 
 // a loop at `hz` for `sec` seconds: how many times the 2D layer is drawn; `get(i)` gives the inputs of frame i
