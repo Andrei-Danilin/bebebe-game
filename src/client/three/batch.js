@@ -25,8 +25,14 @@ const retire = o => { o.layers.set(RETIRED); o.userData.batched = true; };
 // retired meshes (a part and its hull, or a whole tree's worth of parts) gets a do-nothing updateMatrixWorld on its top node: the walk stops there and
 // the nodes keep the matrices they had when they were retired (the graph itself is untouched: tests and probes still find every part and hull). A lone
 // hull that is still drawn is not retired, so its parent and the ancestors stay in the walk. Called once the batches of a map or a model are made.
+// A frozen node may still be DRAWN (a fading tree's originals are shown again by setFading) — only its matrices stop. So a frozen subtree must never
+// move or gain a child: whoever needs to change one first un-freezes its top node (`delete o.updateMatrixWorld`).
 const noUpdate = () => {};
-const isDead = o => (o.isMesh ? !!o.userData.batched : o.children.length > 0) && o.children.every(isDead);
+// a retired mesh, or a group of such (a mesh still drawn, or an empty group, is not dead; a retired mesh's own hull children must be dead too)
+function isDead(o) {
+  if (o.isMesh ? !o.userData.batched : o.children.length === 0) return false;
+  return o.children.every(isDead);
+}
 function freezeRetired(o) {
   for (const c of o.children) { if (isDead(c)) c.updateMatrixWorld = noUpdate; else freezeRetired(c); }
 }

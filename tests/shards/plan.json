@@ -192,58 +192,57 @@
    ["online.spec.js","SPEC-060: online compatibility on the screens","the serverOlder (web) screen fits at 667×375 in four languages"],
    ["online.spec.js","the online coin rain on a phone, 667×375","the banner, the countdown and this kid's count come from the snapshot; the coins are drawn; Dad is inside"],
    ["online.spec.js","the online level on a phone, 667×375: the buttons are for this device's hero","a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown"],
-   ["secrets.spec.js"]
+   ["secrets.spec.js"],
+   ["wardrobe.spec.js"]
   ],
   [
-   ["modules.spec.js"],
+   ["app-bundle-boot.spec.js"],
+   ["invariants.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["phone.spec.js"],
    ["pwa.spec.js"],
-   ["saves.spec.js"],
-   ["tooling.spec.js"]
+   ["saves.spec.js"]
   ],
   [
    ["accessories.spec.js"],
-   ["app-bundle-boot.spec.js"],
-   ["audio-offline.spec.js"],
-   ["finds-slots.spec.js"],
-   ["invariants.spec.js"],
-   ["smoke.spec.js"],
-   ["story.spec.js"],
-   ["switches.spec.js"]
-  ],
-  [
-   ["economy.spec.js"],
-   ["errors.spec.js"],
-   ["input-safety.spec.js"],
-   ["look3d.spec.js"],
-   ["menus.spec.js"],
-   ["worlds.spec.js"]
-  ],
-  [
-   ["album.spec.js"],
    ["assets.spec.js"],
-   ["back.spec.js"],
-   ["gameplay.spec.js"],
-   ["input-surfaces.spec.js"],
-   ["perf.spec.js"],
-   ["site.spec.js"]
-  ],
-  [
    ["entitlement.spec.js"],
-   ["env.spec.js"],
-   ["i18n.spec.js"],
-   ["native.spec.js"],
-   ["offline.spec.js"],
-   ["quality.spec.js"],
-   ["tutorial.spec.js"],
-   ["wardrobe.spec.js"]
+   ["finds-slots.spec.js"],
+   ["input-safety.spec.js"],
+   ["modules.spec.js"],
+   ["story.spec.js"],
+   ["tutorial.spec.js"]
   ],
   [
    ["arrows.spec.js"],
    ["bosses.spec.js"],
    ["csp.spec.js"],
+   ["economy.spec.js"],
+   ["errors.spec.js"],
+   ["look3d.spec.js"],
+   ["menus.spec.js"],
+   ["native.spec.js"]
+  ],
+  [
+   ["album.spec.js"],
+   ["back.spec.js"],
+   ["gameplay.spec.js"],
+   ["input-surfaces.spec.js"],
+   ["perf.spec.js"],
+   ["site.spec.js"],
+   ["tooling.spec.js"]
+  ],
+  [
+   ["audio-offline.spec.js"],
+   ["i18n.spec.js"],
+   ["quality.spec.js"],
+   ["smoke.spec.js"],
+   ["switches.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
+   ["env.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -256,6 +255,7 @@
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
    ["lifecycle.spec.js"],
    ["music-resilience.spec.js"],
+   ["offline.spec.js"],
    ["settings.spec.js"]
   ]
  ]

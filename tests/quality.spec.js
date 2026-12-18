@@ -477,13 +477,18 @@ test("a pending tier waits while the context is lost", async ({ page }) => {
 // ---- SPEC-095: the light picture of a touch device — no shadow map, blob shadows, no matrix update of the retired originals ----
 const shadows = page => page.evaluate(() => window.__bb.look3D("shadows").shadows);
 const littlesAt = page => page.evaluate(() => window.__bb.game.littles.map(l => ({ x: l.x / window.__bb.grid.CELL, z: l.y / window.__bb.grid.CELL, hidden: !window.__bb.model(l.id).root.visible })));
+// opens the game (the phone layout when `query` is "?phone=1") on Park 3 with a frame drawn; returns the page's errors
+async function parkGame(page, query) {
+  const errors = await openGame(page, query ? { query } : {});
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
+  await frames(page);
+  return errors;
+}
 test.describe("a touch device draws the light picture (SPEC-095)", () => {
   test.use({ viewport: { width: 667, height: 375 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   test("AC 1: no shadow map at any tier, the sun casts none, nothing casts or receives; a new renderer keeps it so", async ({ page }) => {
     test.setTimeout(120_000);
-    const errors = await openGame(page, { query: "?phone=1" });
-    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
-    await frames(page);
+    const errors = await parkGame(page, "?phone=1");
     for (const tier of ["high", "medium", "low", "high"]) {                  // (low has no MSAA: a new renderer is made, and again at the way back)
       await page.evaluate(t => { window.__bb.setQuality(t); }, tier);
       await frames(page);
@@ -493,9 +498,7 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
   });
   test("AC 2: every Little One, the Big One and the pickups have a blob that follows them; it shrinks as the character rises", async ({ page }) => {
     test.setTimeout(120_000);
-    const errors = await openGame(page, { query: "?phone=1" });
-    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
-    await frames(page);
+    const errors = await parkGame(page, "?phone=1");
     const read = async () => ({ lit: await littlesAt(page), big: await page.evaluate(() => { const g = window.__bb.game.big, c = window.__bb.grid.CELL; return { x: g.x / c, z: g.y / c }; }), info: (await shadows(page)).blobs });
     const near = (list, p) => list.find(q => Math.abs(q.x - p.x) < 0.6 && Math.abs(q.z - p.z) < 0.6);
     const a = await read(), blobs = a.info.blobs;
@@ -521,11 +524,26 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
     expect(down.r, "lying: the lifted body casts a smaller blob").toBeLessThan(standing.r);
     expect(errors).toEqual([]);
   });
+  test("the blob does not blink with the invulnerability blink, and is gone with Dad inside his house or a kid on his back", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = await parkGame(page, "?phone=1");
+    const count = async () => (await shadows(page)).blobs.count;
+    const all = await count();
+    await page.evaluate(() => { const g = window.__bb.game; for (const l of g.littles) l.invuln = 100; });
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) { await step(page, 0.04); await frames(page); seen.add(await count()); }   // (the model blinks every 1/12 s)
+    expect([...seen], "the model blinks, the blob count stays").toEqual([all]);
+    await page.evaluate(() => { window.__bb.game.big.inside = true; });
+    await frames(page);
+    expect(await count(), "Dad inside his house: his blob is gone").toBe(all - 1);
+    await page.evaluate(() => { const g = window.__bb.game; g.big.inside = false; g.littles[1].hugAnim = 1; });
+    await frames(page);
+    expect(await count(), "a kid on Dad's back has none").toBe(all - 1);
+    expect(errors).toEqual([]);
+  });
   test("AC 3: the retired originals take no part in the per-frame matrix update", async ({ page }) => {
     test.setTimeout(120_000);
-    const errors = await openGame(page, { query: "?phone=1" });
-    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
-    await frames(page);
+    const errors = await parkGame(page, "?phone=1");
     const r = await page.evaluate(async () => {
       const { scene } = await import("./src/client/three/setup.js");
       const b = window.__bb.look3D("batch").batch, O3 = Object.getPrototypeOf(Object.getPrototypeOf(scene));
@@ -542,9 +560,7 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
     expect(errors).toEqual([]);
   });
   test("a retired original is still where the tests look for it (its parts and hulls are in the graph)", async ({ page }) => {
-    const errors = await openGame(page, { query: "?phone=1" });
-    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
-    await frames(page);
+    const errors = await parkGame(page, "?phone=1");
     const o = await page.evaluate(() => { const b = window.__bb.look3D("batch").batch; return { hidden: b.hidden, drawn: b.drawn, instanced: b.instanced, hulls: window.__bb.look3D("outline").outline.hulls }; });
     expect(o.hidden).toBeGreaterThan(300); expect(o.instanced).toBeGreaterThan(0); expect(o.hulls).toBeGreaterThan(100);
     expect(errors).toEqual([]);
@@ -552,9 +568,7 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
 });
 test("SPEC-095 AC 1 / 2: the computer keeps the tier's shadow map, its casters, and has no blobs", async ({ page }) => {
   test.setTimeout(120_000);
-  const errors = await openGame(page);
-  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); });
-  await frames(page);
+  const errors = await parkGame(page);
   const s = await shadows(page);
   expect(s).toMatchObject({ map: true, sun: true, blobs: null });
   expect(s.casters, "the characters and the map cast").toBeGreaterThan(20);

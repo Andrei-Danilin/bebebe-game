@@ -22,6 +22,8 @@ test("the three tiers: high is today's picture, medium and low cut what D-4 allo
   Q.tier = "medium"; assert.equal(dprCap(false), 1.5); assert.equal(dprCap(true), 1.5);
   Q.tier = "low"; assert.equal(dprCap(false), 1); assert.equal(dprCap(true), 1);
   // SPEC-095 AC 1: a touch device has no shadow map at any tier (the blob shadows take its place); the computer keeps the tier's map
+  // all or nothing: touch is the same (0) at every tier, so the choice made once at the start is never undone by a tier
+  assert.deepEqual([...new Set(TIERS.map(t => LOOK.QUALITY[t].shadow.touch))], [0], "shadow.touch is the same at every tier");
   for (const t of TIERS) { Q.tier = t; assert.equal(shadowSize(true), 0, `${t}: touch has no shadow map`); assert.equal(shadowSize(false), LOOK.QUALITY[t].shadow.desktop); }
   Q.tier = "high";
   assert.equal(tierOf("nope"), high, "an unknown name is high");
@@ -104,8 +106,9 @@ test("step-down: frames flipping between 16.7 and 33.4 ms (a phone at 60 / 30 fp
   m = newMonitor(); let t = 0, fired = 0;
   for (let i = 0; i < 4000; i++) { const ms = i % 8 === 7 ? 33.4 : 16.7; t += ms; if (monitorFrame(m, ms, t)) fired++; }
   assert.equal(fired, 0, "12 % slow frames: no step down");
-  // a steady 30 fps game is a game that misses every other frame of a 60 Hz screen: it steps down too
-  assert.equal(feed(newMonitor(), 0, 9, 33.4).fired, 1, "every frame 33 ms");
+  // a steady 30 fps is a capped device (30 Hz, Low Power, Energy Saver), not a slow one: no step down (the p95 rule still catches 46 ms and more)
+  assert.equal(feed(newMonitor(), 0, 9, 33.4).fired, 0, "steady 33 ms does not step down");
+  assert.equal(feed(newMonitor(), 0, 9, 50).fired, 1, "steady 50 ms is slow: the p95 rule");
   // a recovery resets the clock like for the p95
   m = newMonitor();
   const a = alt(m, 0, 4), calm = feed(m, a.t, 4, 16.7);

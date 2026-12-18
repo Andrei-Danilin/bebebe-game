@@ -193,17 +193,18 @@ export const LOOK = {
   UI_DPR_CAP: 3,
   // SPEC-040 AC 6 / 7 (RR-43, D-4, D-17): quality tiers. high = the picture as it was; medium = a lower pixel ratio, a 1024 shadow map, three
   // quarters of the background decor; low (D-4: keeps the outlines and the hatching) = pixel ratio 1, no MSAA, no paper grain, a 512
-  // shadow map — one pass that stays a shadow of the right shape (SPEC-095: touch devices have no shadow map, blob shadows instead) — and half the background decor (a seeded, positional thinning: the same decor on every
+  // shadow map — one pass that stays a shadow of the right shape — and half the background decor (a seeded, positional thinning: the same decor on every
   // device of the tier; only what is outside the fence). SPEC-069: every tier uses the soft (PCF) shadow type — the type is part of every shader, so a step
   // down in play changes only the map size (a new target on the next frame), never a program. dprCap: a number, or { desktop, touch }. probe: at start the home scene is drawn
   // 'frames' times at the high tier (the first 'skip' compile the shaders), 'maxMs' at most, the median ms per frame (the GPU waited for)
   // picks the tier: ≤ highMs high, else medium — never low (SPEC-075 AC 12; low is a step-down in play or a hand choice). A medium answer is probed once more (SPEC-075 AC 13) after retryIdleS seconds of the home screen (the page load and the shader compiling are over) and the better of the two wins (high 10 ms keeps a 60 fps phone's frame under the iPhone 8 row of D-17,
   // p95 ≤ 25 ms). stepDown: in auto mode,
   // in play, the p95 frame time of the last windowS seconds (≥ minFrames frames; a frame over ignoreMs is a hitch, not counted) over p95Ms
-  // (D-17: the loosest row, the low-end Android's p95 ≤ 45 ms) for afterS seconds drops one tier; never up during a run. SPEC-095: a window with
-  // more than slowShare of its frames over slowMs counts as over too (a phone flipping between 60 and 30 fps has a p95 of 33 ms and never reached 45).
+  // (D-17: the loosest row, the low-end Android's p95 ≤ 45 ms) for afterS seconds drops one tier; never up during a run.
+  // SPEC-095: a window with a share over slowShare of its frames over slowMs, and a share over slowShare of fast ones, counts as over too (a phone flipping between
+  // 60 and 30 fps has a p95 of 33 ms and never reached 45); a steady 30 fps is a capped device and does not.
   // SPEC-095: shadow is { desktop, touch } like dprCap — the shadow map's size; touch 0 = no shadow map at all (the renderer is made without one, decided once at the
-  // start; the characters stand on blob shadows, BLOB_LOOK).
+  // start, so it is the same at every tier; the characters stand on blob shadows, BLOB_LOOK).
   QUALITY: {
     high:   { dprCap: { desktop: 2, touch: 1.5 }, msaa: true,  shadow: { desktop: 2048, touch: 0 }, grain: true,  decor: 1 },
     medium: { dprCap: 1.5,                         msaa: true,  shadow: { desktop: 1024, touch: 0 }, grain: true,  decor: 0.75 },
@@ -237,8 +238,9 @@ export const LOOK = {
   TOON_LOOK: { tones: [150, 255], sky: 1.15, shadow: 0.5, shadowRadius: 3 },
   // SPEC-095: the soft round shadow under a character where there is no shadow map (touch devices): its radius in cells for a Little One / the Big One
   // (a boss × BOSS_SCALE), the height above the ground (a hair above it, below the rings), how far it sits off the character, to the right and toward the viewer (dx, dz in cells: a top-down view would hide a blob right under the feet), how fast it shrinks as the character rises (radius ÷ (1 + rise × k)),
-  // its darkest alpha and colour (cool dark, so it still shows on the snow), the radial texture's size px, and how much of the radius is the soft edge
-  BLOB_LOOK: { little: 1.0, big: 1.7, y: 0.022, dx: 0.15, dz: 0.25, shrink: 0.8, alpha: 0.55, color: "#2b2a3a", tex: 64, soft: 0.5, item: 0.34 },
+  // its darkest alpha and colour (cool dark, so it still shows on the snow), the radial texture's size px, how much of the radius is the soft edge,
+  // item = the radius (cells) of the blob under a pickup or a bonus star, max = the most blobs at once (kids, Dad, pickups and stars on screen, with room to spare)
+  BLOB_LOOK: { little: 1.0, big: 1.7, y: 0.022, dx: 0.15, dz: 0.25, shrink: 0.8, alpha: 0.55, color: "#2b2a3a", tex: 64, soft: 0.5, item: 0.34, max: 48 },
   PAPER_GRAIN: true,         // SPEC-021: бумажное зерно поверх 3D (false — без него; тест скорости его выключает)
   PAPER_GRAIN_PHONE: false,  // SPEC-021: и на телефоне (по умолчанию нет: на телефоне оно стоило ~+4 % кадра сверх бюджета AC 10)
   // SPEC-021: бумажное зерно (умножение): прозрачность, размер плитки px, зерно случайности, светлый и тёмный тон бумаги,

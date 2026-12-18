@@ -36,10 +36,8 @@ export function hasWebGL2() {
     return true;
   } catch (e) { return false; }
 }
-let touchDevice = false;               // set by setTouchDevice() before initThree(): a touch device draws no shadow map (SPEC-095)
-let shadows = true;                    // ... decided once by initThree(), before the first shader compiles (a change would build every program again, SPEC-069)
+let shadows = true;                    // SPEC-095: a touch device draws no shadow map — decided once by initThree(touch), before the first shader compiles (a change would build every program again, SPEC-069)
 export const shadowsOn = () => shadows;
-export const setTouchDevice = v => { touchDevice = v; };
 let msaa = true;                       // the renderer's MSAA (a property of the WebGL context: changing it means a new canvas and renderer)
 export const msaaOn = () => msaa;
 function makeRenderer(canvas, antialias) {
@@ -53,8 +51,8 @@ function makeRenderer(canvas, antialias) {
   return r;
 }
 // called once by main.js, in the start order of the one-file game
-export function initThree() {
-  shadows = shadowSize(touchDevice) > 0;
+export function initThree(touch) {
+  shadows = shadowSize(touch) > 0;
   glCanvas = document.getElementById("gl");
   renderer = makeRenderer(glCanvas, tierNumbers().msaa);   // SPEC-040: MSAA by the tier chosen so far (a saved or pinned one; the start probe may change it)
 }
@@ -76,7 +74,7 @@ export function recreateRenderer(antialias, onCanvas = null) {
 }
 // the shadow map of the tier: its size (a new target is made on the next frame; no shader depends on it)
 export function setShadowQuality() {
-  const size = shadowSize(touchDevice);
+  const size = shadowSize(false);   // (a shadow map means a computer: touch is 0 at every tier)
   if (!shadows || sun.shadow.mapSize.x === size) return;
   sun.shadow.mapSize.set(size, size);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -91,7 +89,7 @@ export function initScene() {
   sun.position.set(COLS / 2 - 9, 24, ROWS / 2 + 9);
   sun.target.position.copy(camTarget);
   sun.castShadow = shadows;
-  if (shadows) sun.shadow.mapSize.set(shadowSize(touchDevice), shadowSize(touchDevice));
+  if (shadows) sun.shadow.mapSize.set(shadowSize(false), shadowSize(false));
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 17, bottom: -17, near: 1, far: 70 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0006;
