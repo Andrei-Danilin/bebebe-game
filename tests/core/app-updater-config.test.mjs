@@ -29,7 +29,7 @@ test("manual mode, our own server, nothing that phones home: the cloud's three a
   assert.equal(U.osLogging, false, "and nothing into the system log, which a production build lets any app with log access read");
   assert.ok(!/capgo\.app|capgo\.dev/.test(read("capacitor.config.json") + read("src/client/app-update.js") + read("src/core/deploy.js")), "no Capgo address anywhere we write");
   const calls = read("src/client/app-update.js").match(/raw\.(\w+)/g).map(c => c.slice(4)).sort();
-  assert.deepEqual([...new Set(calls)], ["addListener", "completeFlexibleUpdate", "current", "delete", "download", "getAppUpdateInfo", "getFailedUpdate", "getNextBundle", "list", "next", "notifyAppReady", "performImmediateUpdate", "set", "setMultiDelay", "startFlexibleUpdate"], "the adapter calls exactly these: no getLatest, setChannel, setUpdateUrl, setCustomId, reset");
+  assert.deepEqual([...new Set(calls)], ["addListener", "completeFlexibleUpdate", "current", "delete", "download", "getAppUpdateInfo", "getFailedUpdate", "list", "notifyAppReady", "performImmediateUpdate", "set", "startFlexibleUpdate"], "the adapter calls exactly these: no getLatest, setChannel, setUpdateUrl, setCustomId, reset");
 });
 
 test("a bundle that does not call notifyAppReady within CFG.APP_UPDATE.READY_WAIT is rolled back, and the failed one stays listed (so it is remembered as bad)", () => {

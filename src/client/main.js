@@ -75,6 +75,7 @@ async function boot() {
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
   await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin keeps localStorage)
   await loadSave();
+  await initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });   // SPEC-061 / SPEC-094: the app (only) first starts a game update an earlier run downloaded — the page reloads under the splash, nothing is drawn — then asks for newer game files, now and on every return
   // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen
   initMove();
   if (!isOpenNow(G.world)) { G.world = WORLDS[0]; G.level = worldProgress().unlocked; }   // SPEC-045: a saved last world the purchase closes (a free device): the menu opens on the Park
@@ -118,7 +119,6 @@ async function boot() {
   last = performance.now();
   requestAnimationFrame(frame);
   registerServiceWorker();
-  initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });       // SPEC-061: the app (only) asks for newer game files, now and on every return
   installDebug();
 }
 boot().catch(e => failStart(e && e.noWebGL ? "noWebGL" : "startFailed", e));   // SPEC-025 AC 7b
