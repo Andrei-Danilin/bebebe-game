@@ -1,6 +1,6 @@
 # SPEC-101 — The screen fits again when the safe area changes
 
-Status: ready
+Status: done (merged by "Merge SPEC-101", see git log)
 Complexity: S
 Branch: SPEC-101-fit-on-insets
 Decided by: Andrei (2026-12-18, Android app on a phone with a notch: "the home screen sits shifted, a beige gap of 10-15 px at the top and left, gone after a level"); the fix is Claude's.
