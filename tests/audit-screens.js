@@ -24,6 +24,8 @@ function screensOf(b) {
   // SPEC-087: __bb.mode does not open the grown-ups screen; the audit answers the real gate (the card's right answer button) in the page
   const grownUps = () => { b.mode = "settings"; b.grownUps.open(); const g = b.grownUps.gate; [...document.querySelectorAll("#gate button[data-act=answer]")].find(x => x.textContent === String(g.a * g.b)).click(); };
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
+  // SPEC-097: auto below the device's start tier — a computer's probe says medium; a touch device starts at medium (no probe), so only a step-down in play (slow frames fed to the monitor) gets it below
+  const simplified = () => { quality(15); for (let i = 0, t = 0; i < 400 && !b.quality.simplified; i++) b.qualityFrame(0.08, "play", (t += 80)); b.resetQualityNote(); };
   // SPEC-076: the Album tab on the page of `world` with the finds `ids` (`after` — the state the screen is in)
   const albumOf = (ids, world, after) => () => {
     openAll(); b.progress.finds = Object.fromEntries(ids.map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.progress.seen.albumAt = new Date().toISOString();
@@ -111,13 +113,13 @@ function screensOf(b) {
     ["book (a missing secret big)", bookOf(["goal"], () => b.showAlbumSlot(6)), { mode: "shop", id: "album:close" }],
     ["album (a missing sticker big)", albumOf(["park-3"], "park", () => b.showAlbumSlot(1)), { mode: "shop", id: "album:close" }],
     ["settings (auto, high)", () => { fresh(); b.resetMenus(); quality(3); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
-    ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); quality(15); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
+    ["settings (auto, medium: the note line)", () => { fresh(); b.resetMenus(); simplified(); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (a tier by hand)", () => { fresh(); b.resetMenus(); quality(3, "medium"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["settings (full game owned)", () => { fresh(); b.resetMenus(); quality(3); b.CFG.MONETIZATION.enforce = true; b.entitlement.set("full", "test"); b.openSettings(); }, { mode: "settings", id: "settings:back" }],
     ["grown-ups (undo offered)", () => { fresh(); b.resetMenus(); grownUps(); }, { mode: "grownups", id: "grownups:undo" }],   // (installScreens made a real reset copy: the Undo of a reset that has been done)
-    ["home (quality note)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
+    ["home (quality note)", () => { fresh(); b.resetMenus(); simplified(); b.mode = "home"; }, { mode: "home", id: "home:quality", cardless: true }],
     ["home (app update note)", () => { fresh(); b.resetMenus(); b.setAppUpdateWaiting(true); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],   // SPEC-097: the game update that waits for the kid's button (the web's note, in the app)
-    ["home (app update and quality notes)", () => { fresh(); b.resetMenus(); quality(15); b.resetQualityNote(); b.setAppUpdateWaiting(true); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],
+    ["home (app update and quality notes)", () => { fresh(); b.resetMenus(); simplified(); b.setAppUpdateWaiting(true); b.mode = "home"; }, { mode: "home", id: "home:update", cardless: true }],
     ["lang", () => { fresh(); b.resetMenus(); b.openLangScreen(); }, { mode: "lang", id: "lang:en", cardless: true }],
     ["play HUD", () => { fresh(); b.startGame(1); b.mode = "play"; }, { mode: "play", id: "hud:pause", cardless: true }],
     ["play HUD (Found it!)", () => { fresh(); b.world = "park"; b.level = 3; b.startGame(1); b.mode = "play"; const c = b.game.find.cell; Object.assign(b.game.littles[0], { x: (c.x + 0.5) * 32, y: (c.y + 0.5) * 32 }); b.update(1 / 60); }, { mode: "play", id: "hud:pause", cardless: true }],   // SPEC-076: the plate in the place of "Dad heard you"

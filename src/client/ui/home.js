@@ -107,11 +107,14 @@ export function homePad(b) {
 }
 // SPEC-038 AC 5: плашка внизу главного экрана (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана; нажатие — n.act. Две плашки — друг над другом. «Готова новая версия» (applyUpdate, update.js: рабочий воркер берёт
 // управление и страница перезагружается); SPEC-075: «Картинка упрощена…» (откроет Настройки на строке «Картинка»), с глазами слева
-const homeNotes = () => [   // (top to bottom)
-  qualityNoteOn() && { id: "home:quality", text: L().qualityNote, act: () => openSettings("picture"), pic: (x, y, s) => drawArtFit("ui_eyes", x, y, s) },
-  // the same yellow note for both: the web's (a newer service worker, a tap reloads) and the app's (SPEC-097: a verified game bundle waits; a tap flushes the saves and switches to it, only here on the home screen)
-  appUpdateWaiting() ? { id: "home:update", text: L().updateReady, act: () => startAppUpdate(() => mode === "home") } : updateReady() && { id: "home:update", text: L().updateReady, act: applyUpdate }
-].filter(Boolean);
+const homeNotes = () => {   // (top to bottom)
+  const all = [
+    qualityNoteOn() && { id: "home:quality", text: L().qualityNote, act: () => openSettings("picture"), pic: (x, y, s) => drawArtFit("ui_eyes", x, y, s) },
+    // the same yellow note for both: the web's (a newer service worker, a tap reloads) and the app's (SPEC-097: a verified game bundle waits; a tap flushes the saves and switches to it, only here on the home screen)
+    appUpdateWaiting() ? { id: "home:update", text: L().updateReady, act: () => startAppUpdate(() => mode === "home") } : updateReady() && { id: "home:update", text: L().updateReady, act: applyUpdate }
+  ].filter(Boolean);
+  return PHONE ? all.slice(-1) : all;   // SPEC-097: a phone has room under the buttons for one note: the new version's (the lowest) wins, the picture note waits
+};
 function drawNote(n, y, h) {
   const U = LOOK.UPDATE_NOTE, p = homePill(n.id, n.text, h, PHONE ? cpx(U.phoneSize) : U.size, PHONE ? minPx("main") : U.min, n.pic);
   p.bg = U.bg; p.ink = U.ink;
