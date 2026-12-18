@@ -278,8 +278,7 @@ test.describe("on a phone", () => {
 // and sheet 35). Home, map (also the world tabs and a locked world), level card, Character (every tab, the friends page), Story,
 // How to play, Pictures, win, lose, pause, the HUD with Dad's marks, the phone controls. Allow-list: each entry says why.
 const EMOJI_OK = {
-  "▶": "the Play / Next / ▶ arrow is a navigation glyph drawn in the button's ink (font text, not a picture)",
-  "◀": "the Back / previous arrow, the same navigation glyph as ▶",
+  // SPEC-091: ▶ ◀ left this list — fillT / strokeT draw them as triangles (ARROW_SHAPES), they never reach fillText (tests/arrows.spec.js)
   // SPEC-049: 🎵 (ui_music_on / ui_music_off) and ⏭ (ui_skip) have their pictures from art/42 and left this list
 };
 const ANY_EMOJI = /\p{Extended_Pictographic}/gu;

@@ -122,8 +122,7 @@
         "bigWorldPose": 13
       },
       "src/client/ui/artdraw.js": {
-        "drawArt9": 19,
-        "textArt": 17
+        "drawArt9": 19
       },
       "src/client/ui/character/items.js": {
         "itemsPhone": 13
@@ -822,8 +821,7 @@
         "tutorialHintText": 2
       },
       "src/client/ui/artdraw.js": {
-        "drawArt9": 4,
-        "textArt": 3
+        "drawArt9": 4
       },
       "src/client/ui/character/tabs.js": {
         "phoneShopBar": 1
@@ -1091,8 +1089,7 @@
         "syncTrick3D": 25
       },
       "src/client/ui/artdraw.js": {
-        "drawArt9": 48,
-        "textArt": 17
+        "drawArt9": 48
       },
       "src/client/ui/character/items.js": {
         "itemsPhone": 25
