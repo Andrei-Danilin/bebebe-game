@@ -12,6 +12,7 @@ import { inMenus, mode, ui } from "../state.js";
 import { cam, camDist } from "./camera.js";
 import { bossScale, modelOf, setBigFace, setCloak } from "./characters.js";
 import { setFading } from "./batch.js";
+import { initBlobs, syncBlobs } from "./blobs.js";
 import { fadeRoofs } from "./houses.js";
 import { bigHomeMats, fadeBushes, fadeTrees, safeGlow, snow } from "./map3d.js";
 import { waves } from "./mapstate.js";
@@ -24,7 +25,7 @@ import { syncSecrets3D } from "./secrets3d.js";
 import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
 import { previewsShown, renderPreviews, snapshotWorld } from "./previews.js";
-import { BIG_SCALE, camBase, camera, LITTLE_SCALE, P, renderer, scene } from "./setup.js";
+import { BIG_SCALE, camBase, camera, LITTLE_SCALE, P, renderer, scene, shadowsOn } from "./setup.js";
 import { G } from "../../core/active.js";
 import { gloveOf, winDecided } from "../../core/rules.js";
 
@@ -59,7 +60,7 @@ function makeItemMesh(kind) {
       const rm = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }); rm.userData.own = true;
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 24), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; own.add(ring); own.userData.ring = ring;
     }
-    own.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    own.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
     return own;
   }
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
@@ -86,7 +87,7 @@ function makeItemMesh(kind) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 24), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); g.userData.ring = ring;
   }
   g.userData.body = body;
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
   return g;
 }
 function syncItems(t) {
@@ -120,7 +121,7 @@ function makeStarMesh() {
   const rm = new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.6, depthWrite: false }); rm.userData.own = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.48, 5), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
   g.userData.body = body; g.userData.spin = spin; g.userData.ring = ring;
-  body.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  body.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
   return g;
 }
 function syncStars(t) {
@@ -160,7 +161,7 @@ function makeKissMesh() {
     const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.12 - i * 0.017), sm); g.add(s); trail.push(s);
   }
   g.userData.heart = heart; g.userData.trail = trail;
-  heart.castShadow = true;
+  heart.castShadow = shadowsOn();
   return g;
 }
 function syncKisses(t) {
@@ -321,6 +322,7 @@ function syncScene(t) {
   syncSecrets3D();                                       // SPEC-077: the secrets' poses and props, over the ones just set
   syncItems(t);
   syncStars(t);
+  syncBlobs();                                           // SPEC-095: the soft round shadows (touch devices), once the poses are set
   syncRain(t);                                           // SPEC-051: the coins of the coin rain
   syncKisses(t);
   syncShots(t);
@@ -397,4 +399,5 @@ export function initSync() {
   scene.add(starGroup);
   scene.add(coinGroup);
   scene.add(kissGroup);
+  initBlobs();                                           // SPEC-095: touch devices only
 }

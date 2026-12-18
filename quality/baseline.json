@@ -776,9 +776,6 @@
       "src/client/online/net.js": {
         "checkCompat": 1
       },
-      "src/client/quality.js": {
-        "dprCap": 1
-      },
       "src/client/save.js": {
         "settingsOf": 1,
         "snapshotBeforeReset > olds.sort": 1
@@ -1836,7 +1833,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.65,
-    "tests": 4.06
+    "tests": 4.05
   },
   "version": 1
 }

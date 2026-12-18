@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, W } from "../../core/config.js";
 import { LOOK } from "../look.js";
-import { tierNumbers } from "../quality.js";
+import { shadowSize, tierNumbers } from "../quality.js";
 
 export let renderer = null;           // создаёт initThree()
 
@@ -36,20 +36,23 @@ export function hasWebGL2() {
     return true;
   } catch (e) { return false; }
 }
+let shadows = true;                    // SPEC-095: a touch device draws no shadow map — decided once by initThree(touch), before the first shader compiles (a change would build every program again, SPEC-069)
+export const shadowsOn = () => shadows;
 let msaa = true;                       // the renderer's MSAA (a property of the WebGL context: changing it means a new canvas and renderer)
 export const msaaOn = () => msaa;
 function makeRenderer(canvas, antialias) {
   let r;
   try { r = new THREE.WebGLRenderer({ canvas, antialias }); }
   catch (e) { throw Object.assign(new Error("the WebGL renderer cannot be created: " + (e && e.message)), { noWebGL: true }); }   // SPEC-025 AC 7b
-  r.shadowMap.enabled = true;
+  r.shadowMap.enabled = shadows;                           // SPEC-095: off on touch devices — their characters stand on blob shadows (three/blobs.js)
   r.shadowMap.type = THREE.PCFShadowMap;                   // SPEC-069: one type for every tier (a type change would build every shader again)
   r.outputColorSpace = THREE.SRGBColorSpace;
   msaa = antialias;
   return r;
 }
 // called once by main.js, in the start order of the one-file game
-export function initThree() {
+export function initThree(touch) {
+  shadows = shadowSize(touch) > 0;
   glCanvas = document.getElementById("gl");
   renderer = makeRenderer(glCanvas, tierNumbers().msaa);   // SPEC-040: MSAA by the tier chosen so far (a saved or pinned one; the start probe may change it)
 }
@@ -70,8 +73,9 @@ export function recreateRenderer(antialias, onCanvas = null) {
   return cv;
 }
 // the shadow map of the tier: its size (a new target is made on the next frame; no shader depends on it)
-export function setShadowQuality(size) {
-  if (sun.shadow.mapSize.x === size) return;
+export function setShadowQuality() {
+  const size = shadowSize(false);   // (a shadow map means a computer: touch is 0 at every tier)
+  if (!shadows || sun.shadow.mapSize.x === size) return;
   sun.shadow.mapSize.set(size, size);
   if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
 }
@@ -84,8 +88,8 @@ export function initScene() {
   scene.add(new THREE.HemisphereLight(0xffffff, 0x5d7f45, LOOK.TOON_LOOK.sky));
   sun.position.set(COLS / 2 - 9, 24, ROWS / 2 + 9);
   sun.target.position.copy(camTarget);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(tierNumbers().shadow, tierNumbers().shadow);
+  sun.castShadow = shadows;
+  if (shadows) sun.shadow.mapSize.set(shadowSize(false), shadowSize(false));
   Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 17, bottom: -17, near: 1, far: 70 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0006;

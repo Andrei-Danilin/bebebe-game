@@ -23,7 +23,7 @@ export function applyTier3D(name, defer = false) {
   const next = tierOf(name), heavy = next.msaa !== msaaOn() || next.decor !== appliedDecor;
   if (heavy && defer) setPending(true);                    // (the shadow map and the pixel ratio below do not wait)
   else if (heavy) applyHeavy(true);
-  setShadowQuality(next.shadow);
+  setShadowQuality();
   fit();                                                   // the pixel ratio of the tier (and a new renderer's size)
 }
 // the waiting changes: a new renderer for the MSAA, the map built again for the decor (rebuild: now; else the next level build makes it)

@@ -6,7 +6,7 @@ import { CELL, COLS, H, ROWS, W } from "../../core/config.js";
 import { clamp } from "../../core/util.js";
 import { LOOK } from "../look.js";
 import { CSS_H, CSS_W, onFit, PHONE, setOnFit, UH, UW } from "../screen.js";
-import { camBase, camera, camTarget, P, sun, U, WALL_H } from "./setup.js";
+import { camBase, camera, camTarget, P, shadowsOn, sun, U, WALL_H } from "./setup.js";
 import { cpx, minimapRect, phoneTopBar, showMinimap, teamRect } from "../ui/layout.js";
 import { G } from "../../core/active.js";
 import { mode } from "../state.js";
@@ -111,6 +111,7 @@ function applyCamera() {
   camLook.set(P(cam.x) + (cam.full.x - P(cam.x)) * e, 0, P(cam.y) + (cam.full.z - P(cam.y)) * e);
   camBase.copy(camLook).addScaledVector(camDir, camDist);
   camera.position.copy(camBase); camera.updateMatrixWorld();
+  if (!shadowsOn()) return;                         // SPEC-095: no shadow map — nothing to move (the sun's direction stays as it was set)
   // тень едет с камерой: рамка по видимой земле в осях света, центр — на сетке текселей тени (без мерцания при движении)
   const tu = (shadowBox.r - shadowBox.l) / sun.shadow.mapSize.x, tv = (shadowBox.t - shadowBox.b) / sun.shadow.mapSize.y;
   const u = camLook.dot(LX), v = camLook.dot(LY), du = Math.round(u / tu) * tu - u, dv = Math.round(v / tv) * tv - v, k = 1 - e;

@@ -6,7 +6,8 @@ import { CELL, COLS, ROWS, W } from "../../core/config.js";
 import { BIG_SKINS, EXTRAS, indexOfId } from "../../core/wardrobe.js";
 import { makeLook } from "../outfits.js";
 import { buildBigModel, buildLittleModel, charGroup, modelOf } from "./characters.js";
-import { fadeState } from "./batch.js";
+import { fadeState, isFrozen } from "./batch.js";
+import { blobInfo } from "./blobs.js";
 import { HOUSE_BUILDS, houseInfo, houseRoofs } from "./houses.js";
 import { fadeBushes, fadeTrees } from "./map3d.js";
 import { mapGroup } from "./mapstate.js";
@@ -114,7 +115,19 @@ const LOOK_PARTS = {
       if (o.userData.batched) hidden++; else if (vis(o)) drawn++;
       if (o.userData.hull && o.castShadow) castingHulls++;
     });
-    return { batch: { instanced, instances, joined, hidden, drawn, castingHulls } };
+    // SPEC-095 AC 3: what the per-frame matrix update walks (the scene without the frozen subtrees of retired originals) and what it leaves alone
+    let updating = 0, retired = 0;
+    const walk = o => { if (isFrozen(o)) return; updating++; o.children.forEach(walk); };
+    walk(scene);
+    scene.traverse(o => { if (o.userData.batched) retired++; });
+    return { batch: { instanced, instances, joined, hidden, drawn, castingHulls, updating, retired } };
+  },
+  // SPEC-095 AC 1 / 2: the picture without shadow maps — the renderer's switch, the sun, who still casts or receives, and the blob shadows (null: none made)
+  shadows: () => {
+    let casters = 0, receivers = 0;
+    const live = renderer.shadowMap.enabled && sun.castShadow;   // (three.js draws no shadow of a caster's flag while the renderer has no shadow map or the sun casts none)
+    scene.traverse(o => { if (o.isMesh && o.visible && o.layers.test(camera.layers)) { if (live && o.castShadow) casters++; if (o.receiveShadow) receivers++; } });
+    return { shadows: { map: renderer.shadowMap.enabled, sun: sun.castShadow, casters, receivers, blobs: blobInfo() } };
   },
   memory: () => ({ memory: { ...renderer.info.memory } })
 };

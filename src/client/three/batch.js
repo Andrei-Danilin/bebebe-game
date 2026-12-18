@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 import { geoKey, gradTex, OUTLINE, sharedGeo, toon } from "./materials.js";
+import { shadowsOn } from "./setup.js";
 
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // A part that a batch draws is taken off the camera's layer instead of being hidden: an invisible mesh hides its children too, and a part's outline
@@ -20,6 +21,31 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // own, in the colour pass and in the shadow pass.
 const RETIRED = 5;
 const retire = o => { o.layers.set(RETIRED); o.userData.batched = true; };
+// SPEC-095 AC 3: a retired original is never drawn and never moves again, so the per-frame matrix update must not walk it. A subtree that holds only
+// retired meshes (a part and its hull, or a whole tree's worth of parts) gets a do-nothing updateMatrixWorld on its top node: the walk stops there and
+// the nodes keep the matrices they had when they were retired (the graph itself is untouched: tests and probes still find every part and hull). A lone
+// hull that is still drawn is not retired, so its parent and the ancestors stay in the walk. Called once the batches of a map or a model are made.
+// A frozen node may still be DRAWN (a fading tree's originals are shown again by setFading) — only its matrices stop. So a frozen subtree must never
+// move or gain a child: whoever needs to change one first un-freezes its top node (`delete o.updateMatrixWorld`).
+const noUpdate = () => {};
+// a retired mesh, or a group of such (a mesh still drawn, or an empty group, is not dead; a retired mesh's own hull children must be dead too)
+function isDead(o) {
+  if (o.isMesh ? !o.userData.batched : o.children.length === 0) return false;
+  return o.children.every(isDead);
+}
+function freezeRetired(o) {
+  for (const c of o.children) { if (isDead(c)) c.updateMatrixWorld = noUpdate; else freezeRetired(c); }
+}
+/** whether the per-frame matrix update walks this node (false: it is under a frozen subtree's top node, or is one) */
+export const isFrozen = o => o.updateMatrixWorld === noUpdate;
+// SPEC-095: with no shadow map (touch devices) every shadow flag of a map or a model is cleared before it is batched: the flags mean nothing there, yet a
+// receiving and a non-receiving mesh of one material would be two programs and two batches
+function dropShadows(root) {
+  if (!shadowsOn()) root.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+}
+// the outline's instanced hulls and its plain ones are two programs of one material: two materials keep each kind together in the draw order
+const OUTLINE_INST = OUTLINE.clone();
+const instMat = m => (m === OUTLINE ? OUTLINE_INST : m);
 const INSTANCE_MIN = 6;                         // a shape used at least this often (a tree, a fence post) is instanced; fewer are joined by material with the other parts
 const twins = new Map();                        // "colour|side" → the opaque material a fading material goes back to (shared by all objects, never freed)
 function opaqueTwin(mat) {
@@ -57,6 +83,7 @@ const batchable = o => o.isMesh && !o.isInstancedMesh && o.visible && !o.isSkinn
  *  skip — subtrees that are animated or have their own rules (the roofs, the water waves); fades — the trees and bushes
  *  @returns {{ instanced: number, batches: number, hidden: number }} */
 export function batchMap(root, { skip = new Set(), fades = [] } = {}) {
+  dropShadows(root);
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const groups = new Map();                      // key → [{ o, mat, mtx, fade }]
@@ -93,7 +120,7 @@ export function batchMap(root, { skip = new Set(), fades = [] } = {}) {
       }
       continue;
     }
-    const first = list[0], im = new THREE.InstancedMesh(first.o.geometry, first.mat, list.length);
+    const first = list[0], im = new THREE.InstancedMesh(first.o.geometry, instMat(first.mat), list.length);
     im.castShadow = first.o.castShadow; im.receiveShadow = first.o.receiveShadow;
     list.forEach((q, i) => {
       im.setMatrixAt(i, q.mtx);
@@ -107,6 +134,7 @@ export function batchMap(root, { skip = new Set(), fades = [] } = {}) {
   for (const list of singles.values()) if (list.length > 1) instanced += joinMeshes(root, list, inv) && list.length;
   // a fade object whose parts were not all batched (a mirrored one) stays what it was: its own meshes, shown
   for (const f of fades) if (!f.inst.length) { f.fading = true; for (const o of f.own) o.layers.set(0); }
+  freezeRetired(root);
   return { instanced, batches, hidden: instanced };
 }
 
@@ -161,6 +189,7 @@ function joinMeshes(parent, list, inv) {
   return list.length;
 }
 export function mergeModel(m) {
+  dropShadows(m.root);
   m.root.updateMatrixWorld(true);
   const domains = new Set([m.rig, ...m.legs, ...m.arms, m.head, m.cape, m.face && m.face.mouth, ...(m.face ? m.face.brows : [])].filter(Boolean));
   const dyn = new Set([m.cast, m.ghost, m.bubble, m.ring, m.dizzyStars, m.stars, m.sweat, m.blink, m.cheeks, ...(m.gloveParts || []), ...(m.boots || [])].filter(Boolean));
@@ -188,5 +217,6 @@ export function mergeModel(m) {
       joined += joinMeshes(d, list, inv);
     }
   }
+  freezeRetired(m.root);
   return joined;
 }
