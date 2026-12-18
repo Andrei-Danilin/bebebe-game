@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Android app: a downloaded game update starts at the next launch, behind the start screen, instead of reloading on the home screen (SPEC-094).
 - Menus, texts and pictures are sharp on phones (SPEC-092).
 - On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
 
