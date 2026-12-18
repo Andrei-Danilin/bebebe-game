@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Online: Dad pushes a kid he catches even at a long ping instead of carrying him along, and bots no longer shove you in a heap (SPEC-098). Online: older versions must update.
 - Online: smoother play on slow or far-away connections (SPEC-096): the other kids and Dad stop freezing and jumping, your own hero is pulled back less, and a hug that looked right counts more often.
 - Android app: a downloaded game update starts at the next launch, behind the start screen, instead of reloading on the home screen (SPEC-094).
 - Menus, texts and pictures are sharp on phones (SPEC-092).
