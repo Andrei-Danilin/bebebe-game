@@ -1,6 +1,6 @@
 # SPEC-091 — Arrows in the game's look
 
-Status: ready
+Status: done (merged by "Merge SPEC-091", see git log)
 Complexity: S
 Branch: SPEC-091-arrows-in-game-look
 Decided by: Andrei (2026-12-18, the first install on a Samsung S20: the ▶ on "Next" is Android's standard blue emoji); the fix is Claude's
