@@ -22,7 +22,7 @@ const { pause } = require("./cli");
 
 const ROOT = path.resolve(__dirname, "..");
 const PORT = 8099;
-const HOST = "10.0.2.2";   // the emulator's alias of its host's loopback; it is not `localhost`, so the app's CSP keeps it (csp.stripLocal drops only local hosts)
+const HOST = "10.0.2.2";   // the emulator's alias of its host's loopback; it is not `localhost`, so the app's CSP keeps it (patchCsp adds the test server to connect-src)
 const VERSIONS = { B: "smokeb0001", C: "smokec0002", D: "smoked0003" };   // B < C < D by build time: each is newer than the one before
 const APP_ORIGIN = appOrigin();   // the app's own page (capacitor.config.json), the only origin the test server answers
 const MANIFEST_PATH = `/app/${MANIFEST_NAME}`;

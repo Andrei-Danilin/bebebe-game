@@ -32,16 +32,16 @@ test("_headers: the manifest is revalidated, a zip is immutable, /app/ is readab
   assert.match(block(h, "/*"), /Content-Security-Policy/, "the site's own policy block is still there");
 });
 
-test("the app's CSP: connect-src = the page's own without localhost, plus the site's origin; the site's own policy does not get it", () => {
+test("the app's CSP: connect-src = the site's header policy's (self and the production server only), plus the site's origin; the site's own policy does not get it", () => {
   const source = csp.metaPolicy(read("index.html")), site = new URL(CFG.ONLINE.SHARE_BASE).origin;
   const connect = p => p.split("; ").find(d => d.startsWith("connect-src ")).split(" ").slice(1);
   const app = connect(csp.appPolicy(source));
   assert.ok(app.includes(site), "the manifest can be fetched");
-  assert.ok(!app.some(csp.isLocalSource), "no dev server");
+  assert.ok(!app.some(s => /localhost|127\.0\.0\.1|\[::1\]|staging/.test(s)), "no dev server, no staging server");
   assert.deepEqual(app.filter(s => s !== site), connect(csp.headerPolicy(source)), "otherwise the site's header policy, source for source");
   assert.ok(!connect(csp.headerPolicy(source)).includes(site), "the site's own CSP is unchanged ('self' is the site there)");
   assert.equal(csp.appPolicy(source, "https://other.test").includes("https://other.test"), true);
-  assert.equal(csp.appPolicy(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), csp.stripLocal(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), "every other directive unchanged");
+  assert.equal(csp.appPolicy(source).split("; ").filter(d => !d.startsWith("connect-src")).join("; "), csp.headerPolicy(source).split("; ").filter(d => !d.startsWith("connect-src") && !d.startsWith("frame-ancestors")).join("; "), "every other directive unchanged");
 });
 
 test("the farewell build has no /app/ and no bundle headers", async () => {

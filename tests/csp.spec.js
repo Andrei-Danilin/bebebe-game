@@ -23,7 +23,7 @@ const META = metaPolicy(INDEX);
 const sha = text => `'sha256-${crypto.createHash("sha256").update(text).digest("base64")}'`;
 const directive = (policy, name) => (policy.split("; ").find(d => d.startsWith(name + " ")) || "").split(" ").slice(1);
 
-test("the _headers policy is the meta policy minus the local sources plus frame-ancestors (for / and /index.html); /* carries the base policy and X-Frame-Options; localhost is meta-only", { tag: "@fast" }, () => {
+test("the _headers policy is the meta policy minus the local and staging sources plus frame-ancestors (for / and /index.html); /* carries the base policy and X-Frame-Options; localhost is meta-only", { tag: "@fast" }, () => {
   expect(META, "index.html carries the policy").toBeTruthy();
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "bebebe-csp-"));
   try {
@@ -34,14 +34,15 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
     const withCsp = blocks.filter(b => b.some(l => l.trim().startsWith("Content-Security-Policy:")));
     expect(withCsp.map(b => b[0]), "the shell document, the privacy page (SPEC-086: its own policy, tested below) and the all-paths block; the worker, version.txt and the manifest keep just Cache-Control (+ the /* block's)").toEqual(["/", "/index.html", "/privacy", "/privacy.html", "/*"]);
     const want = headerPolicy(META);
-    for (const b of withCsp.filter(b => b[0] === "/" || b[0] === "/index.html")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus localhost plus frame-ancestors`).toBe(want);
-    // the header policy, by hand: the meta text without the local sources of connect-src, and frame-ancestors 'none' at the end
+    for (const b of withCsp.filter(b => b[0] === "/" || b[0] === "/index.html")) expect(line(b, "Content-Security-Policy"), `${b[0]}: the meta policy minus the local and staging servers plus frame-ancestors`).toBe(want);
+    // the header policy, by hand: the meta text without the local and staging sources of connect-src, and frame-ancestors 'none' at the end
     const metaDirs = META.split("; "), headDirs = want.split("; ");
+    const others = Object.entries(deployServersByName()).filter(([name]) => name !== "prod").flatMap(([, s]) => [s, s.replace(/^ws/, "http")]);   // the local and staging servers: meta only (SPEC-090)
     expect(headDirs.at(-1)).toBe("frame-ancestors 'none'");
     expect(headDirs.slice(0, -1).map(d => d.split(" ")[0]), "the same directives in the same order").toEqual(metaDirs.map(d => d.split(" ")[0]));
     for (let i = 0; i < metaDirs.length; i++) {
       const [name, ...vals] = metaDirs[i].split(" ");
-      const kept = name === "connect-src" ? vals.filter(v => !/\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(v)) : vals;
+      const kept = name === "connect-src" ? vals.filter(v => !others.includes(v)) : vals;
       expect(headDirs[i], name).toBe([name, ...kept].join(" "));
     }
     // localhost: in the META policy (the dev server has no _headers), in no header at all
@@ -54,14 +55,15 @@ test("the _headers policy is the meta policy minus the local sources plus frame-
     expect(headers.match(/X-Frame-Options/g), "once: two blocks would be joined into 'DENY, DENY'").toHaveLength(1);
     for (const d of line(all, "Content-Security-Policy").split("; ")) expect(want.split("; "), "the full policy repeats the base one: the combination of the two is the full policy").toContain(d);
     expect(blocks.find(b => b[0] === "/sw.js"), "no policy of its own on the worker").toEqual(["/sw.js", "  Cache-Control: no-cache"]);
-    // every server of CFG.ONLINE.SERVERS except the local one is in both policies, as wss:// and https://
+    // every server of CFG.ONLINE.SERVERS is in the meta policy (the dev server and the tests may use any), as wss:// and https://; SPEC-090 AC 4: the header policy of the live site has only the production server
     for (const [name, s] of Object.entries(deployServersByName())) {
       for (const src of [s, s.replace(/^ws/, "http")]) {
         expect(directive(META, "connect-src"), `${name} ${src}: in the meta policy`).toContain(src);
-        if (name === "local") expect(directive(want, "connect-src"), `${name} ${src}: not in the header policy`).not.toContain(src);
-        else expect(directive(want, "connect-src"), `${name} ${src}: in the header policy`).toContain(src);
+        if (name === "prod") expect(directive(want, "connect-src"), `${name} ${src}: in the header policy`).toContain(src);
+        else expect(directive(want, "connect-src"), `${name} ${src}: not in the header policy (local and staging are for the dev server and the tests)`).not.toContain(src);
       }
     }
+    expect(directive(want, "connect-src"), "the header policy's connect-src is 'self' and the production server, nothing else").toHaveLength(3);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 
   // hashes of the inline parts as the browser sees them (the text between the tags)

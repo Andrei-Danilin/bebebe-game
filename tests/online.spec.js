@@ -241,7 +241,7 @@ test.describe("the server is down, not there yet, or too old", () => {
       const site = L(C.SHARE_BASE), app = L("capacitor://localhost/index.html"), pages = L(C.ORIGINS[0] + "/bebebe-game/?x=1#h"), dev = L("http://localhost:8123/index.html?server=staging&room=OLD");
       return {
         site: net.serverChoice("", site), staging: net.serverChoice("?server=staging", site), prod: net.serverChoice("?server=prod", dev), local: net.serverChoice("", dev), app: net.serverChoice("", app),
-        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L(C.SHARE_BASE + "?server=staging")),
+        links: [site, app, pages, dev].map(l => net.shareLink("K7QX2", l)), stagingLink: net.shareLink("K7QX2", L(C.SHARE_BASE + "?server=staging")), appLink: net.shareLink("K7QX2", L("https://localhost/index.html?server=staging")),
         noBase: net.shareLink("K7QX2", pages, ""), base: C.SHARE_BASE, pagesOrigin: C.ORIGINS[0],
         urls: { rooms: net.serverUrls(net.serverChoice("", site).url).rooms, ws: net.serverUrls(net.serverChoice("", site).url).ws, stagingRooms: net.serverUrls(net.serverChoice("?server=staging", site).url).rooms }
       };
@@ -257,7 +257,8 @@ test.describe("the server is down, not there yet, or too old", () => {
     expect(r.links, "the site, an app and the old Pages address all share the new site's link; localhost keeps its own address").toEqual([
       `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`, `${r.base}?room=K7QX2`,
       "http://localhost:8123/index.html?room=K7QX2&server=staging"]);
-    expect(r.stagingLink, "?server=staging travels with the link").toBe(`${r.base}?room=K7QX2&server=staging`);
+    expect(r.stagingLink, "SPEC-090 AC 2: ?server= never travels with a link of the production host (nor of the app); only a link made on localhost keeps it, above").toBe(`${r.base}?room=K7QX2`);
+    expect(r.appLink).toBe(`${r.base}?room=K7QX2`);
     expect(r.noBase, "without a SHARE_BASE the page's own address is used").toBe(`${r.pagesOrigin}/bebebe-game/?room=K7QX2`);
   });
 

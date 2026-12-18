@@ -4,8 +4,11 @@ export function isNative() {
   try { return !!/** @type {any} */ (globalThis).Capacitor?.isNativePlatform?.(); } catch (e) { return false; }   // a broken bridge object is the web
 }
 
-// SPEC-054 AC 2: the query the debug flags (?sim, ?phone, ?standalone, ?server, ?full, ?perf, ?lag, ?jitter, ?netdebug) are read from: empty in the app, so a flag never changes how a store build plays
-export const debugSearch = () => (isNative() ? "" : location.search);
+// SPEC-054 AC 2: the query the debug flags (?sim, ?phone, ?standalone, ?server, ?full, ?perf, ?lag, ?jitter, ?netdebug, ?app) are read from: empty in the app, so a flag never changes how a store build plays.
+// SPEC-090: it fails closed — the query is given only to a page of this machine (the dev server, the tests, the scripts); on every other host, the production site however it is addressed (a trailing dot, another port)
+// included, it is empty, so a link to the real site can not put a child on staging or in the test modes. Only ?room= is read there (ui/online.js, not through this).
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+export const debugSearch = () => (!isNative() && LOCAL_HOSTS.includes(location.hostname) ? location.search : "");
 
 // a native plugin by its id (the bridge puts every plugin of the app on Capacitor.Plugins, no npm import); undefined on the web or when the app has not got it
 export const nativePlugin = name => (isNative() ? /** @type {any} */ (globalThis).Capacitor.Plugins?.[name] : undefined);
