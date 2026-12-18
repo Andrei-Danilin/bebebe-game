@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+### Changed
+
+- On phones the stick always runs (sneak with 👣), and the camera shows more of the map (SPEC-093).
+
 ### Fixed
 
 - The arrows on buttons look the same on Android as everywhere else (SPEC-091).
