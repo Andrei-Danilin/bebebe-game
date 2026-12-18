@@ -136,7 +136,7 @@ test.describe("SPEC-062 against the real Worker (wrangler dev --local)", () => {
       expect(view.queue, "this kid's queue depth came with the snapshots").toBeGreaterThanOrEqual(0);
       await on.page.click("#netpanel button");
       const line = await on.page.evaluate(() => document.getElementById("netpanel").dataset.copied);
-      expect(line, "plain numbers: keys and numbers only, no names, no codes").toMatch(/^(ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+( (ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs)=[-\d./]+){13}$/);
+      expect(line, "plain numbers: keys and numbers only, no names, no codes").toMatch(/^(ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs|view|qtarget)=[-\d./]+( (ping|jitter|maxgap|snaps\/s|fps|steps\/frame|err|jumps|queue|starved\/s|starved|interp|picked|hugs|view|qtarget)=[-\d./]+){15}$/);   // (SPEC-096 AC 5: view= and qtarget= at the end)
       const net = await on.page.evaluate(() => window.__bb.online.play.net);
       expect(net.ping, "the ping shows the lag both ways").toBeGreaterThanOrEqual(70);
       expect(on.errors).toEqual([]);

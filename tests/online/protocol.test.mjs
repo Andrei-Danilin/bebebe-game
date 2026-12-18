@@ -277,6 +277,10 @@ test("SPEC-062: hello may say netdebug (a flag, only true is kept); ping may car
   bad({ ...HELLO, netdebug: "yes" });
   assert.deepEqual(ok({ type: "ping", t: 5, rtt: 150 }), { type: "ping", t: 5, rtt: 150 });
   assert.deepEqual(ok({ type: "ping", rtt: 0 }), { type: "ping", rtt: 0 });
+  // SPEC-096 AC 4: and `view`, the ms the client draws the others behind the newest snapshot (optional, additive: an older client sends none)
+  assert.deepEqual(ok({ type: "ping", t: 5, rtt: 150, view: 120 }), { type: "ping", t: 5, rtt: 150, view: 120 });
+  assert.deepEqual(ok({ type: "ping", view: 0 }), { type: "ping", view: 0 });
+  bad({ type: "ping", view: -1 }); bad({ type: "ping", view: 1.5 }); bad({ type: "ping", view: "120" }); bad({ type: "ping", view: 60_001 });
   bad({ type: "ping", t: 5, rtt: -1 }); bad({ type: "ping", rtt: 1.5 }); bad({ type: "ping", rtt: "150" }); bad({ type: "ping", rtt: 60_001 });
 });
 

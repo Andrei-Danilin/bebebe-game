@@ -3,7 +3,7 @@ import { CFG, createGame, newInput, withGame } from "../../src/core/index.js";
 import { hugContact } from "../../src/core/pickup.js";
 import { DadTrail, InputQueue, drainEvents, feedInput, lagCompensate, makeGame, snapshotOf, stepGame } from "../../online/src/sim.js";
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "../../src/client/online/predict.js";
-import { bigLead, lerp, lerpAngle, pushSnapshot, resetInterp, sample } from "../../src/client/online/interp.js";
+import { bigLead, interp, lerp, lerpAngle, pushSnapshot, resetInterp, sample } from "../../src/client/online/interp.js";
 
 const DT = CFG.STEP, MS = DT * 1000;
 const human = () => ({ name: null, look: null, gear: null, entitlement: "full", joined: 1, tokenHash: "h0", awayUntil: null });
@@ -13,11 +13,27 @@ export const flat = g => withGame(g, () => {   // an empty level: nothing to wal
   g.littles.forEach((l, i) => { if (i) { l.state = "rest"; l.restTimer = 1e9; l.moving = false; l.x = 40 * i; l.y = 40; } });
 });
 
+// SPEC-096: a one-way link on the virtual clock — lag + a random 0…jitter, order kept, and (burstEvery s on average) a stall of burstMs that holds every message sent in it and releases them together
+// (what a phone network does: a snapshot gap of 140 ms, then four at once). `link(t)` → when a message sent at t ms arrives; t never goes down between calls
+export function makeLink(lagMs, jitterMs, { burstEvery = 0, burstMs = 0, seed = 1 } = {}) {
+  let s = seed;
+  const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const len = () => burstMs * (0.5 + 0.5 * rnd()), gap = () => burstEvery * 1000 * (0.5 + rnd());
+  let start = burstEvery ? gap() : Infinity, end = burstEvery ? start + len() : Infinity, last = 0;
+  return t => {
+    while (burstEvery && t >= end) { start = end + gap(); end = start + len(); }
+    let at = t + lagMs + rnd() * jitterMs;
+    if (t >= start && t < end) at = Math.max(at, end + lagMs);
+    last = Math.max(last, at);
+    return last;
+  };
+}
+
 /**
- * One try. `mode`: "none" (no compensation: Dad as he is), or the REWIND_RTT_SHARE to use (0.5: the spec's half a round trip; 1: the whole round trip).
+ * One try. `net` (SPEC-096): { burstEvery, burstMs, seed } — the link of makeLink instead of lag + jitterMs (the same lag and jitter, plus stalls). `mode`: "none" (no compensation: Dad as he is), or the REWIND_RTT_SHARE to use (0.5: the spec's half a round trip; 1: the whole round trip).
  * Dad walks +x at dadSpeed (× his chase speed); from turnAt (s) he bends to `bend` rad (null: stops). kidRule: "chase" (toward the drawn Dad) or a distance (flees from the drawn Dad inside it).
  */
-export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, adapt = true, frameEvery = 1, stallAt = null, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0 }) {
+export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null, bend = Math.PI, backlog = 0, adapt = true, frameEvery = 1, stallAt = null, start = { kid: [120, 320], dad: [280, 320] }, kidRule = "chase", jitterMs = 0, net = null }) {
   const cfg = CFG.ONLINE, oldShare = cfg.REWIND_RTT_SHARE;
   if (mode !== "none") cfg.REWIND_RTT_SHARE = mode;
   try {
@@ -28,11 +44,15 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
     const hero = V.littles[0];
     withGame(V, () => { Object.assign(V.big, { x: start.dad[0], y: start.dad[1], dir: 0 }); Object.assign(hero, { x: start.kid[0], y: start.kid[1] }); });
     resetPredict(start.kid[0], start.kid[1]); resetInterp();
-    const q = new InputQueue(), trail = new DadTrail(), rtt = 2 * lagMs;
-    if (mode !== "none") lagCompensate(S, trail, () => rtt, () => q.depth());
+    const q = new InputQueue(), trail = new DadTrail();
+    let rtt = 2 * lagMs;                                      // the Room's estimate of the round trip: with a net (SPEC-096) the mean of the delays its messages really had, as pings would tell it
+    const seen = { up: [0, 0], down: [0, 0] }, learn = (dir, ms) => { seen[dir][0] += ms; seen[dir][1]++; rtt = seen.up[0] / seen.up[1] + seen.down[0] / seen.down[1]; };
+    if (mode !== "none") lagCompensate(S, trail, () => (net ? rtt : 2 * lagMs), () => q.depth(), () => Math.round(interp.delay));
     let seed = 11;
     const jit = () => (jitterMs ? ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648) * jitterMs : 0);
+    const up = net && makeLink(lagMs, jitterMs, { ...net, seed: (net.seed ?? 1) * 2 + 1 }), down = net && makeLink(lagMs, jitterMs, { ...net, seed: (net.seed ?? 1) * 2 + 2 });
     const toServer = [], toClient = [], execTick = new Map();
+    let frames = 0, dry = 0;   // the frames after the first second, and the ones where no snapshot is newer than the moment drawn (the others are frozen)
     let owed = 0, depthSum = 0;   // the kid's queue depth at each step, for the mean
     let lastIn = 0, lastOut = 0, pending = null, touch = null, hugTick = null, pushTick = null, minScreen = Infinity, reacted = false, consumed = 0;
     const n = Math.round(seconds * 60);
@@ -40,6 +60,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       const t = step * MS;
       // ---- the client: the picture it draws, the steering from it, the predicted step
       const s = sample(t);
+      if (s && t > 1000) { frames++; if (interp.snaps[interp.snaps.length - 1].t <= s.rt) dry++; }
       let shown = null;
       if (s) {
         const A = s.a.big, B = s.b.big, near = s.k < 0.5 ? A : B;
@@ -63,7 +84,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       owed -= steps;
       for (let k = 0; k < steps; k++) {
         predictStep(V, hero, stick);
-        if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) { lastOut = Math.max(lastOut, t + lagMs + jit()); toServer.push({ at: lastOut, m: { seq: predictor.n, ...stick, kiss: false, kit: false } }); }
+        if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) { lastOut = up ? up(t) : Math.max(lastOut, t + lagMs + jit()); if (up) learn("up", lastOut - t); toServer.push({ at: lastOut, m: { seq: predictor.n, ...stick, kiss: false, kit: false } }); }
       }
       if (shown && !touch && hero.state === "ok" && hugContact({ ...hero, x: predictor.logic.x, y: predictor.logic.y }, shown)) {
         withGame(V, () => { touch = hugContact({ ...hero, x: predictor.logic.x, y: predictor.logic.y }, shown) ? { n: predictor.n, t, kid: [predictor.logic.x, predictor.logic.y], dad: [shown.x, shown.y, shown.dir], real: [S.big.x, S.big.dir] } : null; });
@@ -80,7 +101,7 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       if (q.consumed > consumed) { for (let c = consumed + 1; c <= q.consumed; c++) execTick.set(c, step); consumed = q.consumed; }
       if (S.stats.hugs > hugs0 && hugTick === null) hugTick = step;
       if (st0 === "ok" && S.littles[0].state === "down" && pushTick === null) pushTick = step;
-      if (step % 3 === 0) { const d = drainEvents(S), snap = snapshotOf(S, step, d.events); lastIn = Math.max(lastIn, t + lagMs + jit()); toClient.push({ at: lastIn, s: { ...snap, ackSeq: q.consumed } }); }
+      if (step % 3 === 0) { const d = drainEvents(S), snap = snapshotOf(S, step, d.events); lastIn = down ? down(t) : Math.max(lastIn, t + lagMs + jit()); if (down && seen.up[1]) learn("down", lastIn - t); toClient.push({ at: lastIn, s: { ...snap, ackSeq: q.consumed } }); }
       // ---- the client: what arrived
       let newest = null;
       while (toClient.length && toClient[0].at <= t) { const x = toClient.shift(); pushSnapshot(x.s, x.at); newest = x.s; }
@@ -90,6 +111,6 @@ export function run({ lagMs, mode, seconds = 3.6, dadSpeed = 0.6, turnAt = null,
       void at;
     }
     const exec = touch ? execTick.get(touch.n) ?? null : null;
-    return { starvedPct: 100 * q.starvedTotal / n, queueMean: depthSum / n, touch, hugTick, pushTick, exec, minScreen, inTime: touch !== null && hugTick !== null && exec !== null && hugTick <= exec + 3 && (pushTick === null || pushTick > hugTick), pushed: pushTick !== null, backlog: q.depth() };
+    return { starvedPct: 100 * q.starvedTotal / n, dryPct: frames ? 100 * dry / frames : 0, maxErr: predictor.maxWarm, queueMean: depthSum / n, touch, hugTick, pushTick, exec, minScreen, inTime: touch !== null && hugTick !== null && exec !== null && hugTick <= exec + 3 && (pushTick === null || pushTick > hugTick), pushed: pushTick !== null, backlog: q.depth() };
   } finally { cfg.REWIND_RTT_SHARE = oldShare; }
 }
