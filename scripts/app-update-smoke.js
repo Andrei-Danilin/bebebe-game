@@ -5,8 +5,9 @@
 //   node scripts/app-update-smoke.js configure       the test-only settings of the synced Android project: cleartext to the emulator's host (the manifest server is http://10.0.2.2:8099),
 //                                                    mixed content allowed, the updater's httpsOnly off and its logging on — in the CI workspace only, never committed (tests/core/app.test.mjs pins the committed ones)
 //   node scripts/app-update-smoke.js run <dir>       on the emulator: start on the built-in bundle A, the checks below (each `ok <id>` or `FAIL <id>: <what> — <why>`), the local manifest server on <dir>/serve
-// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and switched to at the home screen, the save is kept and it stays (notifyAppReady reached the plugin);
-// D boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
+// The checks: C (bad signature) is refused and nothing is downloaded; B is downloaded and queued as the plugin's next bundle (SPEC-094) — the page does not reload at the home screen — then the app is killed and started
+// again (A still runs: the kill delay clears at the launch), goes to the background and comes back: B runs, the save is kept and it stays (notifyAppReady reached the plugin);
+// D is queued the same way, boots broken, the plugin rolls it back after READY_WAIT, it is logged, and it is not tried again.
 // The run keeps smoke-out/app-update-evidence.txt: the manifest server's requests and the updater's logcat lines. tests/core/app-update-smoke.test.mjs runs everything that needs no device.
 /* global window, document, location */   // the checks run in the page (page.evaluate)
 const fs = require("fs");
@@ -110,6 +111,26 @@ const current = page => page.evaluate(async () => (await window.Capacitor.Plugin
 const pageState = page => page.evaluate(async () => ({ stamp: document.querySelector('meta[name="app-build"]')?.content ?? "", ready: window.__bbReady === true, home: window.__bb?.mode === "home", version: (await window.Capacitor.Plugins.CapacitorUpdater.current()).bundle.version }));
 /** a page state (pageState) is the page of bundle `id`: its own stamp and the plugin's current bundle both name it, and it is ready at home */
 const switchedTo = (state, id) => [state.stamp, state.version].every(v => v?.endsWith(`-${VERSIONS[id]}`)) && state.ready && state.home;
+// SPEC-094: the plugin's queued bundle (the one it starts at a later launch) is bundle `id`
+const nextIs = async (page, id) => ((await page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.getNextBundle())?.version ?? "")).endsWith(`-${VERSIONS[id]}`));
+const stampIs = (page, id) => page.evaluate(stamp => document.querySelector('meta[name="app-build"]')?.content?.endsWith(stamp) ?? false, `-${VERSIONS[id]}`);
+/** the app goes to the background and comes back: the plugin installs the queued bundle in between (a reload nobody sees); the page that comes back is a new one, attached again by `until` */
+async function toBackgroundAndBack(ctx) {
+  await smoke.sh(ctx.device, "input keyevent KEYCODE_HOME");
+  await pause(6000);
+  await smoke.startApp(ctx.device);
+}
+/** B or D is queued at the home screen and the page did not reload (no tick has switched anything), then the app is started again and is still on the old bundle: only the move to the background installs it */
+async function queuedThenRestarted(ctx, id, was) {
+  await until(ctx, FAIL_MS, page => nextIs(page, id));
+  await pause(10_000);   // the home screen has had its safe moments: a switch would have reloaded by now
+  smoke.must(!(await stampIs(ctx.page, id)) && (await ctx.page.evaluate(() => window.__bb?.mode)) === "home", `the page of ${id} came up (or the home screen was left) before any launch: the update reloaded under the kid`);
+  smoke.must((await current(ctx.page)).id === was, "the running bundle changed before the app was started again");
+  await smoke.relaunch(ctx);   // killed and started: the kill delay clears at this launch, the queued bundle stays queued
+  await until(ctx, FAIL_MS, page => nextIs(page, id));
+  smoke.must(!(await stampIs(ctx.page, id)), `the page of ${id} runs right at the launch: the plugin does not start it before the first move to the background`);
+  await toBackgroundAndBack(ctx);
+}
 const failedBundles = page => page.evaluate(async () => (await window.Capacitor.Plugins.CapacitorUpdater.list()).bundles.filter(b => b.status === "error").map(b => b.version));
 const errorLog = page => page.evaluate(async () => (await window.Capacitor.Plugins.Preferences.get({ key: "bebebe-errors" })).value ?? "");
 const manifestAsked = (server, phase) => server.requests.some(r => r === `${phase} ${MANIFEST_PATH}`);
@@ -140,10 +161,11 @@ const checksOf = server => [
       smoke.must((await current(ctx.page)).id === "builtin", "the app left its built-in files");
       await until(ctx, 30_000, async page => /signature was refused/.test(await errorLog(page)));
     } },
-  { id: "switch", what: "a signed bundle B is downloaded in the background and switched to at the home screen; the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
+  { id: "switch", what: "a signed bundle B is downloaded in the background and queued as the plugin's next bundle (no reload at the home screen); after the app is killed and started again, the first move to the background installs it; the save is kept, the origin is the same, and it stays (notifyAppReady reached the plugin)",
     run: async ctx => {
       server.setPhase("B");
-      await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B, downloads it and reloads into it at the home screen
+      await smoke.relaunch(ctx);   // the built-in page A is running; the check finds B, downloads it and queues it at the home screen
+      await queuedThenRestarted(ctx, "B", "builtin");
       await until(ctx, FAIL_MS + smoke.READY_MS, async page => switchedTo(await pageState(page), "B"));
       smoke.must(await ctx.page.evaluate(() => location.origin) === APP_ORIGIN, "the bundle runs on another origin");
       await smoke.savedCoins(ctx.page);
@@ -153,7 +175,8 @@ const checksOf = server => [
   { id: "rollback", what: "a bundle whose boot throws is rolled back by the plugin after READY_WAIT, the rollback is in the error log, the save is kept, and the bundle is not tried again",
     run: async ctx => {
       server.setPhase("D");
-      await smoke.relaunch(ctx);   // starts bundle B; its check finds D, downloads it and switches at the home screen
+      await smoke.relaunch(ctx);   // starts bundle B; its check finds D, downloads it and queues it at the home screen
+      await queuedThenRestarted(ctx, "D", (await current(ctx.page)).id);
       await until(ctx, FAIL_MS, async page => (await failedBundles(page)).some(v => v.endsWith(`-${VERSIONS.D}`)));
       await until(ctx, smoke.READY_MS, page => page.evaluate(() => window.__bbReady === true));
       smoke.must(!(await current(ctx.page)).version?.endsWith(`-${VERSIONS.D}`), "the broken bundle is still the running one");

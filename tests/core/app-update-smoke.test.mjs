@@ -115,7 +115,7 @@ test("the switch is done only on the page of bundle B itself: the old page A, wh
   for (const [what, change] of [["not ready", { ready: false }], ["not at home", { home: false }], ["the plugin still says built-in", { version: "1.0.1-dev" }], ["the page of D", { stamp: stamp("D"), version: stamp("D") }], ["no stamp", { stamp: "" }], ["no version", { version: undefined }]]) assert.equal(smoke.switchedTo({ ...page, ...change }, "B"), false, what);
   // the check waits on the state of a page in one `until`, never on current() alone and never on a mark put on a page
   const code = fs.readFileSync(new URL("../../scripts/app-update-smoke.js", import.meta.url), "utf8"), sw = code.slice(code.indexOf('{ id: "switch"'), code.indexOf('{ id: "rollback"'));
-  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/);
+  assert.match(sw, /await smoke\.relaunch\(ctx\);[^\n]*\n\s*await queuedThenRestarted\(ctx, "B", "builtin"\);\n\s*await until\(ctx, [^\n]*switchedTo\(await pageState\(page\), "B"\)/, "SPEC-094 AC 4: B is queued, the app restarted and sent to the background before the page of B is waited for");
   assert.ok(!/markPage|__smokeOld/.test(code), "no mark on a page");
   const stampOf = html => /<meta name="app-build" content="([^"]*)">/.exec(html)?.[1];
   const zipB = readZip(fs.readFileSync(path.join(made.serve, "B", `app-bundle-${smoke.VERSIONS.B}.zip`)));
