@@ -13,7 +13,6 @@ export function setMode(v) {
   if (mode === "win" && v !== "win") cancelPending("win");   // the stars and coins of the win screen stop with it
   if (v !== "play") for (const inp of Object.values(G.inputs || {})) { inp.kiss = false; inp.kit = false; inp.act = false; }   // a press never fires after the game left play
   if (v !== "play") sticks.clear();                         // a finger of the level (a lost pointerup too) never steers the next one
-  if (v !== mode) ui.modeAt = performance.now();
   setModeValue(v);
   screenChanged();
   if (mode !== "shop") { ui.shopTab = "items"; ui.wardrobePage = "looks"; }

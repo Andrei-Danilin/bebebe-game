@@ -96,11 +96,13 @@ function fire(list, field, v, pad) {
   for (const a of list) if (a[field]?.includes(v) && (!a.when || a.when(pad))) { if (a.tap) tap(); a.act(v, pad); ran = true; }
   return ran;
 }
+// a key or a pad button on a ring screen: the ring's buttons are those of the drawn frame — none of an older screen is pressed
+const pressRing = (press, v) => { if (!staleButtons() && press(v)) tap(); };
 function onKey(code) {
   const actions = actionsOf();
   if (fire(actions["*"], "keys", code)) return;
   const ring = RINGS[inputMode()];
-  if (ring) { if (!staleButtons() && ring[0](code)) tap(); } else fire(actions[inputMode()] ?? [], "keys", code);
+  if (ring) pressRing(ring[0], code); else fire(actions[inputMode()] ?? [], "keys", code);
 }
 
 export function toGame(e) {
@@ -142,12 +144,11 @@ export function pollPads() {
       Object.assign(s, { index, id: p.id, connected: true, prev: btn });   // (re)connected: no edges on this poll
     }
     const pi = padSlots.indexOf(s);
-    let pressed = false;
-    for (const b of edge) if (btn[b] && !s.prev[b]) { pressed = true; ui.redraw = true; onPadButton(b, pi); }   // (SPEC-099)
+    for (const b of edge) if (btn[b] && !s.prev[b]) { ui.redraw = true; onPadButton(b, pi); }   // (SPEC-099)
     s.prev = btn;
     let x = p.axes[0] || 0, y = p.axes[1] || 0;
     if (Math.hypot(x, y) < 0.25) { x = 0; y = 0; }
-    if (mode === "play" && (pressed || x || y)) s.usedIn = G;   // SPEC-107: this pad plays in this level (a pad that sleeps, unused, pauses nothing when it goes)
+    usePad(pi, Math.abs(x) + Math.abs(y) > 0);
     if (btn[14]) x = -1; if (btn[15]) x = 1; if (btn[12]) y = -1; if (btn[13]) y = 1;
     // SPEC-025: the stick (not the D-pad: its buttons do it above) pushed half-way left / right also moves a card's highlight
     const side = Math.sign(Math.round(p.axes[0] || 0));
@@ -157,6 +158,8 @@ export function pollPads() {
   });
   padSlots.forEach((s, pi) => { if (s.connected && !seen.has(s.index)) { s.connected = false; s.x = 0; s.y = 0; padLost(pi); } });
 }
+// SPEC-107: a pad that steers or presses in a level plays in it (a pad that sleeps, unused, pauses nothing when it goes)
+function usePad(pi, moved = true) { if (mode === "play" && moved && padSlots[pi]) padSlots[pi].usedIn = G; }
 // a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad) — a pad nobody touched in this level is no loss
 function padLost(pi) {
   if (mode !== "play" || padSlots[pi].usedIn !== G) return;
@@ -164,6 +167,7 @@ function padLost(pi) {
 }
 function onPadButton(b, pad = 0) {
   if (nameInput || artHolding()) return;   // SPEC-048 AC 3: nothing while a screen change waits for its pictures
+  usePad(pad);
   if (cardOpen()) {                         // SPEC-025: a card over the game — D-pad ←/→ pick its button, A / Start press it, nothing else
     if (cardStep(b)) { /* a D-pad direction: the highlight moves, a long text scrolls */ }
     else if (b === 0 || b === 9) pressCard();
@@ -172,7 +176,7 @@ function onPadButton(b, pad = 0) {
   }
   initAudio();
   const ring = RINGS[inputMode()];
-  if (ring) { if (!staleButtons() && ring[1](b)) tap(); } else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
+  if (ring) pressRing(ring[1], b); else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
 }
 
 // SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);

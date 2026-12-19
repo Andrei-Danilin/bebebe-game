@@ -115,7 +115,7 @@ export function screenChanged() { ui.screenSeq++; }
 
 // SPEC-039: the screen, one of MODES. Held here so 3D and 2D read it without importing nav.js; nav.js's setMode is the one writer (setModeValue).
 export let mode = "home";
-export function setModeValue(v) { mode = v; return mode; }
+export function setModeValue(v) { if (v !== mode) ui.modeAt = performance.now(); mode = v; return mode; }
 export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "scene", "lang", "online", "settings", "grownups"]);
 const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online", "settings", "grownups"]);
 export const inMenus = () => MENU_MODES.includes(mode);

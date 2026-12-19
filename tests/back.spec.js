@@ -113,7 +113,9 @@ test("a Back elsewhere does what Escape does there, one step per Back", async ({
 
 test("a synthetic popstate on the map goes home; one on home asks", async ({ page }) => {
   const errors = await openGame(page);
-  await page.evaluate(() => { window.__bb.openMap(); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await page.evaluate(() => { window.__bb.openMap(); });
+  await frames(page);                                       // (the map's picture is in: a Back before that does nothing, SPEC-107)
+  await page.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
   expect(await mode(page)).toBe("home");
   await page.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
   expect(await dialog(page)).not.toBe(null);

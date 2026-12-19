@@ -81,11 +81,13 @@ export function decodeTrick(T, ts) {
   else if (ts.n === "truck") Object.assign(T.st, { x: o.x, y: o.y, dir: o.dir, horizontal: !!o.h, stopped: !!o.sp });
   else if (ts.n === "bell") { T.st.ph = o.ph; T.st.rings = o.rings; }
   else if (ts.n === "waves") { T.st.up = !!o.up; T.st.k = o.k; }
-  else if (ts.n === "footprints") {                       // the prints made since the last snapshot join the trail (a print the trail has is not added again: one snapshot may be decoded twice); the old ones age out like the core's
-    const life = CFG.TRICKS.footprints.life, list = T.st.prints ?? (T.st.prints = []), last = list.length ? list[list.length - 1].t : -1;
-    for (const p of o.p ?? []) if (p[2] > last) list.push({ x: p[0], y: p[1], t: p[2], id: p[3], dir: p[4], side: p[5] });
-    while (list.length && T.t - list[0].t > life) list.shift();
-  }
+  else if (ts.n === "footprints") joinTrail(T, o.p ?? []);
+}
+// the prints made since the last snapshot join the trail (a print the trail has is not added again: one snapshot may be decoded twice); the old ones age out like the core's
+function joinTrail(T, fresh) {
+  const life = CFG.TRICKS.footprints.life, list = T.st.prints ?? (T.st.prints = []), last = list.at(-1)?.t ?? -1;
+  for (const p of fresh) if (p[2] > last) list.push({ x: p[0], y: p[1], t: p[2], id: p[3], dir: p[4], side: p[5] });
+  while (list.length && T.t - list[0].t > life) list.shift();
 }
 
 // ---------- the whole picture ----------
