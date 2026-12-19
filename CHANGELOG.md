@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Phones: a level runs lighter — each character is drawn in a few pieces instead of a dozen and the names over heads are pictures made once (SPEC-102).
 - Bots that wait for their turn stand spread out behind Dad instead of gathering in a heap (SPEC-100).
 - Android app: on a phone with a notch the home screen no longer sits shifted with a beige gap on the first open (SPEC-101).
 - Online: Dad pushes a kid he catches even at a long ping instead of carrying him along, and bots no longer shove you in a heap (SPEC-098). Online: older versions must update.

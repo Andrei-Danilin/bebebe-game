@@ -21,10 +21,10 @@ A level is ≈ 50 % `render3D` (141 draw calls, 94 of them the seven characters:
 The map's batching, the computer's picture, the look of the characters (outlines stay: they are the cartoon), the number of characters, the 2D HUD's layout, tier rules (SPEC-075), online.
 
 ## Acceptance criteria
-1. A character's parts are joined across its moving nodes into **skinned meshes** (one skeleton of the model's own nodes, every vertex fully weighted to the node it was made on): a Little One is drawn in at most `LOOK.CHAR_CALLS_MAX.little` (4) meshes, the Big One in at most `.big` (8) meshes, instead of 13 and 25. Every part, hull, node and animation is still there (the originals stay in the graph, hidden by their layer). → test: `tests/look3d.spec.js` "SPEC-102 AC 1: …" (`look3D("models")`).
+1. A character's parts are joined across its moving nodes into **skinned meshes** (one skeleton of the model's own nodes, every vertex fully weighted to the node it was made on): all the models of a level share ONE skeleton (one bone texture a frame); a Little One is drawn in at most 4 meshes (2 plus the hero's ring), the Big One in at most 8, instead of 13 and 25 (the skinned meshes use clones of the vertex-colour toon and outline materials so no material switches between skinned and plain meshes). Every part, hull, node and animation is still there (the originals stay in the graph, hidden by their layer). → test: `tests/look3d.spec.js` "SPEC-102 AC 1: …" (`look3D("models")`).
 2. The same picture: a model drawn from its skinned meshes and the same model drawn from its original parts (the retired originals shown, the skinned ones hidden), in a walking and a lying pose, differ by no more than the render's own noise. The cloak, a new look and the Big One's blush still work on the skinned meshes. → test: `tests/look3d.spec.js` "SPEC-102 AC 2: …".
 3. Name tags are pictures: a tag (text, size, colour) is drawn once into a small canvas and then copied; it is drawn again only when its text, size, colour, the language or the screen's scale changes. Tags with an emoji art picture in them are drawn as before. The tests that read `fillText` / `strokeText` call `dropTextPictures` first, so they see the draw. → test: `tests/perf.spec.js` "SPEC-102 AC 3: …" (a level, the text calls counted over frames); `tests/core/` none.
-4. `drawHUDPhone`: (filled in by the measurement; kept only if a clear waste is found and the fix is safe).
+4. `drawHUDPhone`: looked at, not changed: its ≈ 500 ms of 8 s (S20 ×4) is the team chips, the minimap, the tiptoe button, hearts and plates, each drawn at its own size with nothing repeated for nothing; no clear waste, so no change (listed in "Tried and dropped").
 5. The numbers of both profiles, before and after, are in "Measurements" and `docs/architecture.md` ("Quality tiers" — the level in play). What was tried and dropped is listed there.
 6. The `__bb` surface changes only by added keys (`tests/fixtures/bb-keys.json`), the layout audit and the phone tests are unchanged.
 7. SPEC-099 test leftovers: `tests/perf.spec.js` "SPEC-099 AC 2: a changed screen, a tap and a key …" makes its change in the same evaluate that follows the draw (`nextDraw(page, fn)`), also checks `keyup` and `wheel`, and `nextDraw` throws when no draw happened inside its bound. → test: the test itself (it fails without the helper change by the check on `nextDraw`: `tests/perf.spec.js` "SPEC-102 AC 7: nextDraw throws when nothing is drawn").
@@ -38,9 +38,33 @@ The map's batching, the computer's picture, the look of the characters (outlines
 ## Numbers and texts
 | key | value |
 |---|---|
-| `LOOK.CHAR_CALLS_MAX` | `{ little: 4, big: 8 }` (the most meshes drawn for one model) |
 | `LOOK.TAG_PICTURES_MAX` | 64 (name pictures kept) |
 No player-visible text.
 
 ## Measurements
-(filled in below)
+Scratch scripts (Playwright + CDP `Emulation.setCPUThrottlingRate`, rAF callback time, `__bb.perf().draw.calls`), tier medium, park 1, autopilot, the team and Dad near the camera ("game") or Dad far away ("calm"); A = master 14dd2b1, B = this branch, S = only the skinned models, T = only the name pictures; the median of 3–7 alternating runs, a loaded desktop (the tab is ≈ 99 % busy, so a single run varies by ±15 %).
+
+| profile, scene | | frame callback p50 / p95 ms | fps | draw calls |
+|---|---|---|---|---|
+| S20 ×4, game | A | 26.0 / 44.0 | 24.5 | 165 |
+| | B | 22.8 / 41.2 | 26.4 | 67 |
+| S20 ×4, calm | A | 20.7 / 32.9 | 38.7 | 112 |
+| | S | 23.1 / 39.2 | 40.3 | 65 |
+| | T | 20.3 / 33.3 | 42.0 | 108 |
+| | B | 20.2 / 35.9 | 38.9 | 59 |
+| A20s ×6, game | A | 49.5 / 90.9 | 13.7 | 161 |
+| | B | 41.8 / 95.8 | 14.1 | 82 |
+| A20s ×6, calm | A | 36.7 / 71.1 | 20.7 | 116 |
+| | S | 41.1 / 66.4 | 22.8 | 65 |
+| | T | 37.3 / 70.8 | 22.0 | 117 |
+| | B | 42.0 / 70.2 | 20.4 | 59 |
+
+Per model (`look3D("models")`, park 1): a Little One 13 → 2 drawn meshes (the hero 14 → 3 with the ring), Dad 25 → 7; the whole scene 135 → 67 calls. Name tags: no name is written per frame any more (once, then `drawImage`; `txt.js` count of text calls in a level: only the plates' fixed words, the timer and the hint remain).
+
+What the numbers say, honestly: the draw calls fell by 45–60 %, but on this computer under CPU throttling the frame time did not move beyond the noise (the CPU profile of 8 s at ×4: `render3D` 3248 → 3174 ms, `drawUI` 1483 → 1503 ms). The cost of a call here is three.js's JavaScript (uniforms, matrices), which one skinned mesh of many parts pays for the bone it uses; what falls is the work of the driver and the GPU (state changes, vertex-array switches), which a computer under throttling does not show but a phone's Mali/Adreno does, as SPEC-040 found for the map. The change is the same picture (a pixel test), so it is kept; the phone check is Andrei's: the S20 and the A20s.
+
+## Tried and dropped
+- **Start in tier low when `navigator.deviceMemory` ≤ 2**: only a GPU gain, not measurable here, and Chrome reports 2 for a 3 GB phone like the A20s; SPEC-075 AC 12 keeps "low" for a step-down or a hand choice. Dropped (open point for Andrei: try it by hand on the A20s via the quality setting first).
+- **Skinned meshes per model with a skeleton each**: one bone texture per model cost 1–2.7 ms of the frame at ×4 (six skeletons updated and uploaded); one shared skeleton brought it to ≈ 0.1 ms.
+- **One material for skinned and plain meshes**: a program re-lookup at every change of kind; `SKIN_MAT` clones remove it.
+- **`drawHUDPhone` changes**: no clear waste (above).

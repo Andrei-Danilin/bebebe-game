@@ -2,8 +2,8 @@
  "shards": 10,
  "entries": [
   [
-   ["bosses.spec.js"],
    ["env.spec.js"],
+   ["fixedstep.spec.js"],
    ["layout-audit.spec.js"],
    ["levels.spec.js"],
    ["music-resilience.spec.js"],
@@ -12,9 +12,10 @@
   ],
   [
    ["audio.spec.js"],
+   ["bosses.spec.js"],
    ["btnlayout.spec.js"],
+   ["csp.spec.js"],
    ["grownups.spec.js"],
-   ["modules.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -67,11 +68,11 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["tooling.spec.js"],
    ["tricks.spec.js"]
   ],
   [
    ["art.spec.js"],
+   ["invariants.spec.js"],
    ["names.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
@@ -157,12 +158,11 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
    ["storyfit.spec.js"],
    ["sw-hardening.spec.js"],
-   ["tip.spec.js"],
-   ["wardrobe.spec.js"]
+   ["tip.spec.js"]
   ],
   [
-   ["app-bundle-boot.spec.js"],
-   ["invariants.spec.js"],
+   ["arrows.spec.js"],
+   ["assets.spec.js"],
    ["music.spec.js"],
    ["noflash.spec.js"],
    ["online-compat.spec.js"],
@@ -199,8 +199,8 @@
    ["secrets.spec.js"]
   ],
   [
-   ["csp.spec.js"],
-   ["fixedstep.spec.js"],
+   ["app-bundle-boot.spec.js"],
+   ["finds.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["phone.spec.js"],
@@ -209,42 +209,41 @@
   ],
   [
    ["accessories.spec.js"],
-   ["album.spec.js"],
    ["back.spec.js"],
+   ["economy.spec.js"],
    ["input-surfaces.spec.js"],
-   ["site.spec.js"],
-   ["story.spec.js"]
+   ["perf.spec.js"],
+   ["site.spec.js"]
   ],
   [
-   ["balance.spec.js"],
+   ["album.spec.js"],
+   ["errors.spec.js"],
+   ["gameplay.spec.js"],
+   ["lifecycle.spec.js"],
+   ["offline.spec.js"],
+   ["story.spec.js"],
+   ["tooling.spec.js"]
+  ],
+  [
+   ["audio-offline.spec.js"],
    ["finds-slots.spec.js"],
    ["look3d.spec.js"],
    ["menus.spec.js"],
    ["move.spec.js"],
+   ["native.spec.js"],
+   ["wardrobe.spec.js"]
+  ],
+  [
+   ["balance.spec.js"],
+   ["i18n.spec.js"],
+   ["modules.spec.js"],
+   ["quality.spec.js"],
    ["settings.spec.js"],
+   ["smoke.spec.js"],
    ["switches.spec.js"]
   ],
   [
-   ["audio-offline.spec.js"],
-   ["economy.spec.js"],
-   ["gameplay.spec.js"],
-   ["native.spec.js"],
-   ["perf.spec.js"],
-   ["worlds.spec.js"]
-  ],
-  [
-   ["assets.spec.js"],
    ["entitlement.spec.js"],
-   ["i18n.spec.js"],
-   ["input-safety.spec.js"],
-   ["offline.spec.js"],
-   ["quality.spec.js"],
-   ["smoke.spec.js"]
-  ],
-  [
-   ["arrows.spec.js"],
-   ["errors.spec.js"],
-   ["finds.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -255,8 +254,9 @@
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["lifecycle.spec.js"],
-   ["tutorial.spec.js"]
+   ["input-safety.spec.js"],
+   ["tutorial.spec.js"],
+   ["worlds.spec.js"]
   ]
  ]
 }
