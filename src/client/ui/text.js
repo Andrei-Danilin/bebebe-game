@@ -5,6 +5,7 @@
 import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { paperUI } from "./paper.js";
+import { artVersion } from "../art.js";
 import { LOOK } from "../look.js";
 import { CSS_H, CSS_W, ctx, fitCount, OUT, PHONE, VIEW } from "../screen.js";
 import { cpx, hudFont, minPx, textFont } from "./layout.js";
@@ -57,26 +58,30 @@ export function label(text, x, y, size, color, align = "center") {
   if (PHONE) noteText("drawn", size);
 }
 // SPEC-102: a name over a head is a picture. A tag is the same text at the same size and colour on every frame of a level, and writing it (an outline and a
-// fill of glyphs) was a sixth of a phone's frame: it is written once into a canvas of its own (at the layer's density: one UI px = VIEW pixels) and copied, at
-// a whole device pixel. The pictures are made again when the screen is refitted (VIEW) and are never more than LOOK.TAG_PICTURES_MAX. A text with an emoji
-// picture in it is drawn as before. Tests that hook fillText / strokeText call dropTextPictures first (every draw is then the first).
-const pictures = new Map();   // "size|colour|text" → { cv, w, h } (UI px), or null: this text is drawn by label()
-let picturesFit = -1;
+// fill of glyphs) was a sixth of a phone's frame: it is written once into a canvas of its own (at the layer's density: one canvas pixel = one device pixel)
+// and copied, at a whole device pixel. The pictures are made again when the screen is refitted (VIEW), when a sprite arrives (an emoji of the text may now be
+// a picture: label() draws it so), on leaving a level (dropTextPictures) and are never more than LOOK.TAG_PICTURES_MAX. A text with an emoji picture in it
+// is drawn as before. Only stable text (a name, a fixed word) goes through here: a changing text (a timer) would make a picture per value.
+// Tests that hook fillText / strokeText call dropTextPictures first (every draw is then the first).
+const pictures = new Map();   // "size|colour|text" → { cv, w, h } (UI px: cv.width / VIEW, cv.height / VIEW), or null: this text is drawn by label()
+let picturesFit = -1, picturesArt = -1;
 export const dropTextPictures = () => pictures.clear();
 function makePicture(text, size, color) {
   if (hasArtGlyph(text)) return null;
-  ctx.font = hudFont(size);
-  const w = Math.ceil(textW(text) + labelStroke(size) + 2), h = Math.ceil(size * LOOK.NAME_TAG.box), cv = document.createElement("canvas");
+  ctx.font = hudFont(size); ctx.textBaseline = "middle";
+  const m = ctx.measureText(text), pad = Math.max(labelStroke(size), size * LOOK.PAPER.haloW);   // the outline: half of pad beyond the glyphs on each side
+  const w = Math.ceil(labelInk(text, size) + pad - labelStroke(size) + 2), h = Math.ceil(2 * (Math.max(m.actualBoundingBoxAscent, m.actualBoundingBoxDescent) + pad / 2 + 1));
+  const cv = document.createElement("canvas");
   cv.width = Math.ceil(w * VIEW); cv.height = Math.ceil(h * VIEW);
-  const c = cv.getContext("2d");
+  const pw = cv.width / VIEW, ph = cv.height / VIEW, c = cv.getContext("2d");   // (the picture is drawn at its own size: a canvas pixel is a device pixel, never resampled)
   c.scale(VIEW, VIEW); c.font = ctx.font; c.textAlign = "center"; c.textBaseline = "middle";
-  if (labelPen(c, size, color)) c.strokeText(text, w / 2, h / 2);
-  c.fillStyle = color; c.fillText(text, w / 2, h / 2);
-  return { cv, w, h };
+  if (labelPen(c, size, color)) c.strokeText(text, pw / 2, ph / 2);
+  c.fillStyle = color; c.fillText(text, pw / 2, ph / 2);
+  return { cv, w: pw, h: ph };
 }
 /** label() of the same look, drawn from a picture made once (centred at x, y) */
 export function labelPicture(text, x, y, size, color) {
-  if (fitCount !== picturesFit || pictures.size >= LOOK.TAG_PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; }
+  if (fitCount !== picturesFit || artVersion !== picturesArt || pictures.size >= LOOK.TAG_PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
   const key = size + "|" + color + "|" + text;
   let p = pictures.get(key);
   if (p === undefined) pictures.set(key, p = makePicture(text, size, color));

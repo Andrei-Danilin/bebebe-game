@@ -12,6 +12,7 @@
 // Client module.
 
 import * as THREE from "three";
+import { LOOK } from "../look.js";
 import { geoKey, gradTex, OUTLINE, sharedGeo, toon } from "./materials.js";
 import { shadowsOn } from "./setup.js";
 
@@ -164,9 +165,8 @@ const VERTEX_TOON = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap
 const SKIN_MAT = new Map([[VERTEX_TOON, VERTEX_TOON.clone()], [OUTLINE, OUTLINE.clone()]]);
 const plainToon = m => m.isMeshToonMaterial && !m.userData.own && !m.userData.hatch && !m.transparent && m.side === THREE.FrontSide && m.gradientMap === gradTex && m.emissive.getHex() === 0 && !m.map;
 const joinKey = o => (plainToon(o.material) ? "vc" : o.material.uuid) + "|" + (o.castShadow ? 1 : 0) + "|" + (o.receiveShadow ? 1 : 0);
-// joins the meshes of one material into one mesh of `parent` (inv: the inverse of the parent's world matrix: the vertices go into its space);
-// the originals are hidden. `skin` (the pending skinning of mergeModels: bone — mesh → the index of its bone, meshes — the SkinnedMeshes made, bound later): a SkinnedMesh,
-// each part's vertices weighted to its own bone.
+// joins the meshes of one material into one mesh of `parent` (inv: the inverse of the parent's world matrix: the vertices go into its space); the originals are hidden.
+// `skin` (the pending skinning of mergeModels: bone — mesh → the index of its bone, meshes — the SkinnedMeshes made, bound later): a SkinnedMesh, each part's vertices weighted to its own bone.
 // Returns the number of meshes joined
 function joinMeshes(parent, list, inv, skin = null) {
   const first = list[0], vc = plainToon(first.material), geo = joinedGeometry(list, inv, vc);
@@ -175,7 +175,6 @@ function joinMeshes(parent, list, inv, skin = null) {
   if (skin) {
     weigh(geo, list, skin.bone);
     mesh = new THREE.SkinnedMesh(geo, SKIN_MAT.get(material) || material);
-    mesh.frustumCulled = false;                       // the bounding sphere would be the pose of the build: the model is on the screen or not drawn at all (hidden)
     skin.meshes.push(mesh);
   } else mesh = new THREE.Mesh(geo, material);
   parent.add(mesh);
@@ -223,25 +222,26 @@ function weigh(geo, list, bone) {
 function mergeModel(m, skin) {
   dropShadows(m.root);
   m.root.updateMatrixWorld(true);
-  const bones = [...new Set([m.rig, ...m.legs, ...m.arms, m.head, m.cape, m.face && m.face.mouth, ...(m.face ? m.face.brows : [])].filter(Boolean))];
+  const bones = new Map();                          // bone → its number among this model's bones
+  for (const b of [m.rig, ...m.legs, ...m.arms, m.head, m.cape, m.face && m.face.mouth, ...(m.face ? m.face.brows : [])]) if (b && !bones.has(b)) bones.set(b, bones.size);
   const dyn = new Set([m.cast, m.ghost, m.bubble, m.ring, m.dizzyStars, m.stars, m.sweat, m.blink, m.cheeks, ...(m.gloveParts || []), ...(m.boots || [])].filter(Boolean));
   const lists = new Map();                          // key → [mesh]
   const first = skin.bones.length;                  // (this model's bones are the ones from here)
   const visit = (o, d) => {
     if (dyn.has(o) || !o.visible) return;
-    if (bones.includes(o)) d = o;
+    if (bones.has(o)) d = o;
     if (o.isMesh && d && !o.isInstancedMesh && o.material && !Array.isArray(o.material) && !o.material.transparent && !o.material.isShaderMaterial
         && o.matrixWorld.determinant() > 0 && o.geometry.attributes.position) {
       const key = joinKey(o);
       let a = lists.get(key);
       if (!a) lists.set(key, a = []);
       a.push(o);
-      skin.bone.set(o, first + bones.indexOf(d));
+      skin.bone.set(o, first + bones.get(d));
     }
     for (const c of o.children) visit(c, d);
   };
   visit(m.root, null);
-  for (const b of bones) { b.userData.bone = true; skin.bones.push(b); skin.inverses.push(new THREE.Matrix4().copy(b.matrixWorld).invert()); }
+  for (const b of bones.keys()) { b.userData.bone = true; skin.bones.push(b); skin.inverses.push(new THREE.Matrix4().copy(b.matrixWorld).invert()); }
   const inv = new THREE.Matrix4().copy(m.root.matrixWorld).invert();
   let joined = 0;
   for (const list of lists.values()) {
@@ -250,12 +250,23 @@ function mergeModel(m, skin) {
   }
   return joined;
 }
+// the pose a skinned mesh can reach is not the pose of the build: its sphere (the one three.js culls it by) is a fixed one in the space of the model's root, centred on the root
+// and big enough for the farthest vertex of the build pose lifted by the rig's largest offset (on Dad's back, a hop) and its pulse (LOOK.CHAR_SPHERE)
+function poseSphere(mesh) {
+  mesh.geometry.computeBoundingSphere();
+  const g = mesh.geometry.boundingSphere, { lift, scale } = LOOK.CHAR_SPHERE;
+  return new THREE.Sphere(new THREE.Vector3(), (g.center.length() + g.radius + lift) * scale);
+}
+// called once by buildCharacters with ALL the models of the level: a model never joins or leaves the shared skeleton alone (the bones and their inverses are one list; rebuild them all)
 export function mergeModels(models) {
   const skin = { bones: [], inverses: [], bone: new Map(), meshes: [] };
   let joined = 0;
   for (const m of models) joined += mergeModel(m, skin);
   const skeleton = new THREE.Skeleton(skin.bones, skin.inverses);
-  for (const mesh of skin.meshes) mesh.bind(skeleton, mesh.parent.matrixWorld);   // (the vertices are in the space of the model's root; the bone inverses are those of the build pose)
+  for (const mesh of skin.meshes) {
+    mesh.bind(skeleton, mesh.parent.matrixWorld);   // (the vertices are in the space of the model's root; the bone inverses are those of the build pose)
+    mesh.boundingSphere = poseSphere(mesh);
+  }
   for (const m of models) freezeRetired(m.root);
   return joined;
 }

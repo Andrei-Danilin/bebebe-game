@@ -16,6 +16,8 @@ import { camera, renderer, scene, sun } from "./setup.js";
 import { HATCHED } from "./themes.js";
 import { G } from "../../core/active.js";
 
+// whether an object and every parent of it are visible
+const visibleUp = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
 // луч от камеры к голове героя: упирается ли в непрозрачную крышу
 function roofHides(e) {
   const m = modelOf(e);
@@ -108,11 +110,10 @@ const LOOK_PARTS = {
   // SPEC-040 AC 2: how the map is drawn — instanced batches (and the parts they replace), joined meshes, meshes still drawn one by one
   batch: () => {
     let instanced = 0, instances = 0, joined = 0, hidden = 0, drawn = 0, castingHulls = 0;
-    const vis = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
     mapGroup.traverse(o => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) { instanced++; instances += o.count; } else if (o.userData.joined) joined++;
-      if (o.userData.batched) hidden++; else if (vis(o)) drawn++;
+      if (o.userData.batched) hidden++; else if (visibleUp(o)) drawn++;
       if (o.userData.hull && o.castShadow) castingHulls++;
     });
     // SPEC-095 AC 3: what the per-frame matrix update walks (the scene without the frozen subtrees of retired originals) and what it leaves alone
@@ -132,7 +133,7 @@ const LOOK_PARTS = {
   memory: () => ({ memory: { ...renderer.info.memory } }),
   // SPEC-102: how each model is drawn — the meshes drawn for it now (visible, on the camera's layer; skinned: the joined ones), the parts retired in its favour
   models: () => {
-    const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return o.layers.test(camera.layers); };
+    const shown = o => visibleUp(o) && o.layers.test(camera.layers);
     return { models: [...models].map(([id, m]) => {
       let drawn = 0, skinned = 0, retired = 0;
       m.root.traverse(o => { if (!o.isMesh) return; if (o.userData.batched) retired++; else if (shown(o)) { drawn++; if (o.isSkinnedMesh) skinned++; } });

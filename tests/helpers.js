@@ -188,10 +188,12 @@ async function frames(page) {
 // nothing was drawn in its bound (a hook that held no draw must not read as "nothing happened"). `after` (a function of the page; `arg` goes to it) runs in the
 // same evaluate, right after the draw — the next periodic redraw is a tenth of a second away, so a draw in the frame after `after` is its own — and its result is returned.
 async function nextDraw(page, after = null, arg = undefined) {
-  const wait = `const raf = () => new Promise(r => requestAnimationFrame(r)), d0 = window.__bb.sim().draws;
+  return page.evaluate(async ({ src, arg }) => {      // (only `after` is evaluated from its source: a function cannot be sent to the page)
+    const raf = () => new Promise(r => requestAnimationFrame(r)), d0 = window.__bb.sim().draws;
     for (let n = 0; window.__bb.sim().draws === d0 && n < 120; n++) await raf();
-    if (window.__bb.sim().draws === d0) throw new Error("nextDraw: the 2D layer drew nothing in 120 frames");`;
-  return page.evaluate(`(async arg => { ${wait} return ${after ? `await (${String(after)})(arg)` : "undefined"}; })(${JSON.stringify(arg) ?? "undefined"})`);
+    if (window.__bb.sim().draws === d0) throw new Error("nextDraw: the 2D layer drew nothing in 120 frames");
+    return src ? await (0, eval)(`(${src})`)(arg) : undefined;
+  }, { src: after && String(after), arg });
 }
 
 async function step(page, seconds) {

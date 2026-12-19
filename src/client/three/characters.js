@@ -122,6 +122,8 @@ function addHair(head, look) {
 }
 const CLOAK_MAT = new THREE.MeshToonMaterial({ color: "#c4b5fd", gradientMap: gradTex, transparent: true, opacity: 0.28, depthWrite: false });
 const CLOAK_OUT = new THREE.MeshBasicMaterial({ color: "#7c3aed", side: THREE.BackSide, transparent: true, opacity: 0.18, depthWrite: false });
+// SPEC-102: the skinned meshes of a model wear twins of the two (a program is made per material: one drawn by skinned and plain meshes in one frame is looked up again at each switch)
+const CLOAK_SKIN_MAT = CLOAK_MAT.clone(), CLOAK_SKIN_OUT = CLOAK_OUT.clone();
 export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
   const legs = [], arms = [], boots = [], gloveParts = [];
@@ -231,7 +233,7 @@ export function setCloak(m, on) {
   m.cloaked = on;
   m.root.traverse(o => {
     if (!o.isMesh || o === m.ring || o === m.bubble) return;
-    if (on) { o.userData.mat0 = o.material; o.material = o.material.side === THREE.BackSide ? CLOAK_OUT : CLOAK_MAT; }
+    if (on) { o.userData.mat0 = o.material; o.material = (o.material.side === THREE.BackSide ? [CLOAK_OUT, CLOAK_SKIN_OUT] : [CLOAK_MAT, CLOAK_SKIN_MAT])[+!!o.isSkinnedMesh]; }
     else if (o.userData.mat0) o.material = o.userData.mat0;
   });
 }

@@ -334,12 +334,12 @@ test("SPEC-102 AC 1: a Little One is drawn in at most 4 meshes and the Big One i
   levels["boss"] = await models();
   for (const [name, list] of Object.entries(levels)) {
     expect(list.length, name).toBeGreaterThan(1);
-    const drawnMax = name === "park 1" ? 1 : 99;      // (a stunned Dad shows his dizzy stars: more at the boss start, so drawn is checked in the park only)
+    const stars = name === "park 1" ? 0 : 6;          // (a stunned Dad shows his three dizzy stars, a colour mesh and a hull each: at the boss start)
     for (const q of list) {
-      const cap = q.id === "big" ? { skinned: 8, drawn: 8, retired: 20 } : { skinned: 3, drawn: 4, retired: 12 };   // (the ring of the player's own kid is one drawn mesh)
+      const cap = q.id === "big" ? { skinned: 8, drawn: 8 + stars, retired: 20 } : { skinned: 3, drawn: 4, retired: 12 };   // (the ring of the player's own kid is one drawn mesh)
       expect(q.skinned, `${name}: skinned meshes of ${q.id}`).toBeGreaterThanOrEqual(2);
       expect(q.skinned, `${name}: skinned meshes of ${q.id}`).toBeLessThanOrEqual(cap.skinned);
-      expect(q.drawn, `${name}: meshes drawn for ${q.id}`).toBeLessThanOrEqual(cap.drawn * drawnMax);
+      expect(q.drawn, `${name}: meshes drawn for ${q.id}`).toBeLessThanOrEqual(cap.drawn);
       expect(q.retired, `${name}: parts of ${q.id} still in the graph, retired`).toBeGreaterThan(cap.retired);
     }
   }
@@ -401,6 +401,34 @@ test("SPEC-102 AC 2: a model drawn from its skinned meshes looks like the model 
   expect(r.joined.cloaked, "skinned meshes drawn with the cloak's transparent materials").toBeGreaterThanOrEqual(2);
   delete r.joined;
   for (const [name, q] of Object.entries(r)) expect(q.bad, `${name}: pixels that differ (of ${q.of})`).toBeLessThanOrEqual(20);
+  expect(errors).toEqual([]);
+});
+
+// SPEC-102 (review): the skinned meshes keep their frustum culling (a fixed sphere in the model's root space, big enough for every pose): a character far off the screen
+// costs no draw call, and one at the edge in a pose that lifts it (on Dad's back) is still drawn (the pixel test of AC 2 would miss it otherwise)
+test("SPEC-102 AC 9: a character far off the screen is culled; one near is drawn", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await play(page, "park", 1);
+  await frames(page);
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    const { renderer, scene, camera } = await import("./src/client/three/setup.js");
+    const { models } = await import("./src/client/three/characters.js");
+    const { render3D } = await import("./src/client/three/sync.js");
+    const p = b.littles[0], bot = b.littles[1], skinned = [...models.get("L" + bot.id).root.children].filter(o => o.isSkinnedMesh);
+    b.mode = "pause";
+    b.littles.forEach((l, i) => { if (i) { l.x = p.x + Math.cos(i * 1.2) * 50; l.y = p.y + Math.sin(i * 1.2) * 40 + 20; } });
+    const calls = () => { render3D(1.3); renderer.render(scene, camera); return renderer.info.render.calls; };
+    const near = calls();
+    bot.x = p.x + 4000; bot.y = p.y;
+    const far = calls();
+    bot.x = p.x + 40; bot.y = p.y + 20;
+    return { near, far, back: calls(), skinned: skinned.length };
+  });
+  expect(r.skinned, "the bot's skinned meshes").toBeGreaterThanOrEqual(2);
+  expect(r.near - r.far, "draw calls saved by a bot far off the screen").toBeGreaterThanOrEqual(r.skinned);
+  expect(r.back, "the bot is drawn again when it comes back").toBe(r.near);
   expect(errors).toEqual([]);
 });
 

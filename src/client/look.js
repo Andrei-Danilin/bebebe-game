@@ -489,6 +489,7 @@ export const LOOK = {
   // кегль (на телефоне не мельче PHONE_TEXT.main), подпись отдыхающего ниже на rest px мира. SPEC-021: сама точка — nameTagH()
   // (верх головы с шапкой по CFG.KID_LOOK). SPEC-048 AC 8: below — имя Большого под его ногами (× кегль), box — высота его рамки (× кегль), beside — зазор,
   // когда имя мешает и сверху и снизу и встаёт сбоку от кружков команды (px)
+  CHAR_SPHERE: { lift: 2, scale: 1.15 },   // SPEC-102: the culling sphere of a skinned character (batch.js poseSphere): the rig's largest offset in a pose (Dad's back 1.9) and its pulse
   TAG_PICTURES_MAX: 64,      // SPEC-102: name pictures kept (ui/text.js labelPicture) before they are made again
   NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, beside: 4, maxW: 135, minDesk: 11, lineK: 1.15 },   // SPEC-063 AC 8a: maxW — the widest a name over a head is (UI px; a phone: CSS px); a longer one goes on two lines (the first word above the rest), minDesk — the smallest it shrinks to on a computer
   CARD_SCROLL: 28,           // SPEC-086: px — a step of ↑/↓ and the D-pad on a card with a long text (the Privacy card: input.js, errors.js scrollCard); about a line

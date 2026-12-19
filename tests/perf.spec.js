@@ -430,6 +430,48 @@ test("SPEC-102 AC 3: a name tag is written once, then drawn from its picture; a 
   expect(second.Zed, "the new name is written once").toBe(1);
   expect(errors).toEqual([]);
 });
+// SPEC-102 (review): a name picture is the same ink as label() writes — not resampled (a canvas pixel is a device pixel, VIEW is fractional on a phone) and not cut
+// (accented capitals, Й, descenders, the outline): its drawImage size is its canvas over VIEW, and the box of the ink it draws is the box label() draws, within a device pixel
+test.describe("SPEC-102 name pictures on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 });
+  test("SPEC-102 AC 3: a name picture is not resampled and its ink is label()'s ink, for es and ru names, 667×375 at 2×", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openGame(page, { query: "?phone=1" });
+    await frames(page);
+    const r = await page.evaluate(async () => {
+      const S = await import("./src/client/screen.js"), T = await import("./src/client/ui/text.js");
+      const { ctx } = S, names = ["Álvaro", "Épsilon Ñandú", "Ángela", "Йосиф", "Ёжик Щука", "gypsy Jorge", "ÁÉÍ"], out = { view: S.VIEW, ratio: [], boxes: [] };
+      const ink = (x, y, size) => {
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const X = Math.max(0, Math.floor((x - 130) * S.VIEW)), Y = Math.max(0, Math.floor((y - size * 2) * S.VIEW)), w = Math.ceil(260 * S.VIEW), h = Math.ceil(size * 4 * S.VIEW);
+        const d = ctx.getImageData(X, Y, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+        ctx.clearRect(X, Y, w, h); ctx.restore();
+        return [x0, y0, x1, y1];
+      };
+      ink(200.3, 100.6, 20);   // (clears the game's own drawing off the place)
+      const draw = ctx.drawImage, seen = [];
+      ctx.drawImage = function (img, ...a) { if (img !== S.ctx.canvas && a.length === 4) seen.push([img.width / a[2], img.height / a[3]]); return draw.call(this, img, ...a); };
+      try {
+        for (const size of [12, 15, 20]) for (const color of ["#ffffff", "#ff4d4d", "#222222"]) for (const name of names) {
+          const x = 200.3, y = 100.6;
+          T.dropTextPictures(); seen.length = 0;
+          T.label(name, x, y, size, color); const a = ink(x, y, size);
+          T.labelPicture(name, x, y, size, color); const b = ink(x, y, size);
+          out.ratio.push(...seen); out.boxes.push({ name, size, color, label: a, picture: b });
+        }
+      } finally { ctx.drawImage = draw; }
+      return out;
+    });
+    expect(r.view % 1, "VIEW is fractional here (the case that blurred)").not.toBe(0);
+    expect(r.ratio.length).toBeGreaterThan(20);
+    for (const [w, h] of r.ratio) { expect(w).toBeCloseTo(r.view, 6); expect(h).toBeCloseTo(r.view, 6); }
+    const bad = r.boxes.filter(q => q.label.some((v, i) => Math.abs(v - q.picture[i]) > 2)).map(q => `${q.name} ${q.size} ${q.color}: label ${q.label} picture ${q.picture}`);
+    expect(bad, "the ink box of a picture differs from label()'s by more than 2 device pixels").toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
 test.describe("rotate overlay", () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 667 } });   // a phone held upright
   test("SPEC-040 AC 3: no render3D under the rotate overlay", async ({ page }) => {
