@@ -796,6 +796,7 @@ test("a page restored from the cache, or shown again, adopts the newer save", as
   await page.evaluate(() => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
   expect([await parkStars(page, 4) > 0, await notes(page)], "pageshow with persisted").toEqual([true, ["savedElsewhere"]]);
   await winLevel(b, "park", 6);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("bebebe-save") || "{}").progress?.worlds?.park?.stars?.["6"] > 0);   // B's write has reached this window's storage (it crosses processes): the page reads it with peek
   await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });   // the state pinned: with a second window open, CI may report this page as hidden (onHide, not onShow)
   expect(await parkStars(page, 6) > 0, "visibilitychange to visible").toBe(true);
   await b.close();
