@@ -34,7 +34,6 @@ export function updateBigPlayer(dt) {
 // не копится, пока он стоял иначе: шаг без вызова сбрасывает его
 function bigStuck(dt) {
   const b = G.big, now = G.stats.time, p = b.prog;
-  if (!(CFG.BIG_UNSTUCK_TIME > 0)) return false;
   if (now - p.last > 2 * dt || dist(b, p) >= CFG.BIG_UNSTUCK_MOVE * CELL) { p.x = b.x; p.y = b.y; p.t = 0; p.last = now; return false; }
   p.t += dt; p.last = now;
   return p.t >= CFG.BIG_UNSTUCK_TIME;
@@ -59,11 +58,9 @@ function learnBlocked() {
 const ARRIVE = 12;   // px — ближе к цели прогулки — дошёл
 function newGoal() {
   let p = randomFreePoint();
-  if (CFG.BIG_UNSTUCK_TIME > 0 || CFG.BIG_DETOUR_COST > 0) {
-    let q = reachableGoal(p.x, p.y);
-    if (dist(q, G.big) < 2 * CELL) q = reachableGoal(p.x, p.y, true);
-    if (dist(q, G.big) >= 2 * CELL) p = q;
-  }
+  let q = reachableGoal(p.x, p.y);
+  if (dist(q, G.big) < 2 * CELL) q = reachableGoal(p.x, p.y, true);
+  if (dist(q, G.big) >= 2 * CELL) p = q;
   return p;
 }
 export function updateBig(dt) {

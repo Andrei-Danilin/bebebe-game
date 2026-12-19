@@ -2,10 +2,10 @@
  "shards": 10,
  "entries": [
   [
+   ["app-bundle-boot.spec.js"],
    ["balance.spec.js"],
    ["layout-audit.spec.js"],
    ["levels.spec.js"],
-   ["modules.spec.js"],
    ["music-resilience.spec.js"],
    ["rain.spec.js"],
    ["worlditems.spec.js"]
@@ -72,7 +72,8 @@
   ],
   [
    ["art.spec.js"],
-   ["names.spec.js"],
+   ["invariants.spec.js"],
+   ["modules.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -157,12 +158,11 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
    ["storyfit.spec.js"],
    ["sw-hardening.spec.js"],
-   ["tip.spec.js"],
-   ["tooling.spec.js"]
+   ["tip.spec.js"]
   ],
   [
    ["arrows.spec.js"],
-   ["invariants.spec.js"],
+   ["fixedstep.spec.js"],
    ["music.spec.js"],
    ["noflash.spec.js"],
    ["online-compat.spec.js"],
@@ -199,13 +199,13 @@
    ["secrets.spec.js"]
   ],
   [
-   ["app-bundle-boot.spec.js"],
    ["finds.spec.js"],
    ["native-phone.spec.js"],
    ["online-feel.spec.js"],
    ["phone.spec.js"],
    ["pwa.spec.js"],
-   ["saves.spec.js"]
+   ["saves.spec.js"],
+   ["tooling.spec.js"]
   ],
   [
    ["accessories.spec.js"],
@@ -234,8 +234,8 @@
   ],
   [
    ["env.spec.js"],
-   ["fixedstep.spec.js"],
    ["i18n.spec.js"],
+   ["names.spec.js"],
    ["native.spec.js"],
    ["quality.spec.js"],
    ["settings.spec.js"],

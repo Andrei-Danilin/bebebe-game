@@ -26,18 +26,25 @@ function samples(world, n, seed) {
   return [heap, all];
 }
 // the share of samples with a heap over every level and seed
-function heapShare(spread) {
-  const keep = CFG.BOT_SPREAD_ON;
-  CFG.BOT_SPREAD_ON = spread;
-  try {
-    const runs = LEVELS.flatMap(([world, n]) => SEEDS.map(seed => samples(world, n, seed)));
-    return runs.reduce((s, r) => s + r[0], 0) / runs.reduce((s, r) => s + r[1], 0);
-  } finally { CFG.BOT_SPREAD_ON = keep; }
+function heapShare() {
+  const runs = LEVELS.flatMap(([world, n]) => SEEDS.map(seed => samples(world, n, seed)));
+  return runs.reduce((s, r) => s + r[0], 0) / runs.reduce((s, r) => s + r[1], 0);
 }
 
-test("AC 1-3: bots that wait spread out — the share of time with a heap (3+ bots within 48 px) is at most 10 %, and the old game's was well above it", () => {
-  const before = heapShare(0), after = heapShare(1);
-  console.log(`heap share: before ${(before * 100).toFixed(1)} %, after ${(after * 100).toFixed(1)} %`);
-  assert.ok(before >= 0.15, `the old game's heap share ${before}: the measure sees the problem`);
-  assert.ok(after <= 0.1, `after ${after}`);
+test("AC 1-3: bots that wait spread out — the share of time with a heap (3+ bots within 48 px) is at most 10 %", () => {
+  const share = heapShare();
+  console.log(`heap share: ${(share * 100).toFixed(1)} %`);
+  assert.ok(share <= 0.1, `heap share ${share}`);
+});
+
+test("the heap measure sees a heap: three bots on their feet within 48 px of one another", () => {
+  setProgress(null);
+  const g = createGame({ world: "park", n: 3, seed: 1, fx: false, slots: [{ slot: "p1", kind: "player" }] });
+  const bots = g.littles.filter(l => l.kind === "bot");
+  bots.forEach((b, i) => Object.assign(b, { x: 100 + 150 * i, y: 300, state: "ok" }));
+  assert.ok(!heaped(g), "bots far apart are no heap");
+  bots.slice(0, 3).forEach((b, i) => Object.assign(b, { x: 300 + 10 * i, y: 300 }));
+  assert.ok(heaped(g));
+  bots[2].state = "down";
+  assert.ok(!heaped(g), "a bot on the ground does not count");
 });

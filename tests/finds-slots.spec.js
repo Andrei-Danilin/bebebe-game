@@ -24,9 +24,6 @@ test("the level card shows the sticker's silhouette while it hides, the sticker 
     c = await card(page, "park", n);
     expect([n, c.card.find, c.hud], "no slot on a level without a sticker").toEqual([n, null, null]);
   }
-  await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 0; });
-  try { c = await card(page, "park", 3); expect([c.card.find, c.hud], "FINDS_ON 0: nothing").toEqual([null, null]); }
-  finally { await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 1; }); }
   expect(errors).toEqual([]);
 });
 
@@ -44,9 +41,6 @@ test("the map: a found level has the sticker corner, a hiding one nothing; the w
   r = await map(page, "field");
   expect(r.title.text).toMatch(/🔍 1\/6$/);
   expect(r.m.stops.filter(q => q.find).map(q => q.n)).toEqual([3]);
-  await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 0; });
-  try { r = await map(page, "park"); expect([r.title.text.includes("🔍"), r.m.stops.some(q => q.find)], "FINDS_ON 0: no counter, no corner").toEqual([false, false]); }
-  finally { await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 1; }); }
   expect(errors).toEqual([]);
 });
 

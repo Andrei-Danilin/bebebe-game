@@ -1,6 +1,6 @@
 // SPEC-032 AC 2–4: Dad does not always hear running feet. When the noise reaches NOISE_TURN he turns only with chance
 // HEAR_CHANCE (the game's seeded rng: repeatable); a miss resets the noise and waits HEAR_MISS_COOLDOWN; the turn takes
-// HEAR_TURN_TIME; practice game 1 keeps chance CFG.TUTORIAL.hearChance (1). HEAR_CHANCE 1 draws no rng (the old game).
+// HEAR_TURN_TIME; practice game 1 keeps chance CFG.TUTORIAL.hearChance (1). a chance of 1 draws no rng (practice 1).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CELL, CFG, createGame, hearNoise, inSafe, los, seeSolidAt, withGame } from "../../src/core/index.js";
@@ -53,7 +53,7 @@ test("Dad turns with chance HEAR_CHANCE; a miss resets the noise and waits HEAR_
   assert.notDeepEqual(run(6).map(r => r.turned), a.map(r => r.turned), "another seed, other misses");
 });
 
-test("HEAR_CHANCE 1 draws no rng and always turns (the old game); practice 1 hears always, practice 2 not", () => {
+test("a chance of 1 draws no rng and always turns (practice 1 hears like this); practice 1 hears always, practice 2 not", () => {
   const keep = CFG.HEAR_CHANCE;
   try {
     CFG.HEAR_CHANCE = 1;

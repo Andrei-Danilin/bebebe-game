@@ -185,7 +185,7 @@
         "updateBig": 52
       },
       "src/core/bots.js": {
-        "updateBots": 60
+        "updateBots": 59
       },
       "src/core/game.js": {
         "buildGame": 14,
@@ -237,10 +237,10 @@
         "checkContacts": 21,
         "hug": 14,
         "perSlotCounts": 13,
-        "spawnItem": 16,
+        "spawnItem": 15,
         "starSpotOk": 13,
         "throwKiss": 13,
-        "updateDowned": 14,
+        "updateDowned": 13,
         "updateItems": 19
       },
       "src/core/snapshot.js": {
@@ -461,9 +461,6 @@
       },
       "tests/core/level-preview.test.mjs": {
         "test(\"the preview's cells equal the cells of the generated level (every world, a sample of levels)\")": 6
-      },
-      "tests/core/world-items.test.mjs": {
-        "test(\"same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with …~4dbc85\") > run": 5
       },
       "tests/economy.spec.js": {
         "skinsProblems": 7,
@@ -1146,7 +1143,7 @@
         "updateBig": 73
       },
       "src/core/bots.js": {
-        "updateBots": 93
+        "updateBots": 92
       },
       "src/core/game.js": {
         "update": 33
@@ -1192,8 +1189,8 @@
       "src/core/rules.js": {
         "checkContacts": 17,
         "hug": 16,
-        "spawnItem": 17,
-        "updateDowned": 19,
+        "spawnItem": 16,
+        "updateDowned": 18,
         "updateItems": 34
       },
       "src/core/snapshot.js": {
@@ -1233,9 +1230,6 @@
       },
       "tests/core/level-preview.test.mjs": {
         "test(\"the preview's cells equal the cells of the generated level (every world, a sample of levels)\")": 39
-      },
-      "tests/core/world-items.test.mjs": {
-        "test(\"same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with …~4dbc85\") > run": 17
       },
       "tests/economy.spec.js": {
         "skinsProblems": 87,

@@ -34,7 +34,7 @@ export function updateBots(dt) {
   const downed = G.littles.filter(l => l.state === "down" && l.botWait <= 0)   // боты ждут BOT_RESCUE_DELAY после падения
     .sort((a, b) => ((a.kind === "player" ? 0 : 1) - (b.kind === "player" ? 0 : 1)) || (a.downTimer - b.downTimer));
   const free = new Set(bots), rescueTarget = new Map();
-  const team = G.littles.filter(l => l.kind === "bot"), spots = CFG.BOT_SPREAD_ON ? [] : null;   // SPEC-100: the waiting places taken this step
+  const team = G.littles.filter(l => l.kind === "bot"), spots = [];   // SPEC-100: the waiting places taken this step
   for (const d of downed) {
     let best = null, bd = Infinity;
     for (const b of free) { const dd = dist(b, d); if (dd < bd) { bd = dd; best = b; } }
@@ -114,13 +114,13 @@ export function updateBots(dt) {
   G.prevToken = G.attackToken;
 }
 
-// ждёт своей очереди: идёт к своему месту позади Большого (SPEC-100: у каждого бота своё, spots — места, занятые в этом шаге; null — как раньше)
+// ждёт своей очереди: идёт к своему месту позади Большого (SPEC-100: у каждого бота своё, spots — места, занятые в этом шаге)
 function lurk(b, { back, speed, lurkTip, dt }, team, spots) {
   const frac = lurkTip ? CFG.TIPTOE_MULT : CFG.BOT_LURK_MULT;
-  const g = lurkPoint(spots ? back + CFG.BOT_SPREAD_ARC * ((team.indexOf(b) + 0.5) / team.length - 0.5) : back + b.offset * 2.2, spots);
-  if (spots) spots.push(g);
+  const g = lurkPoint(back + CFG.BOT_SPREAD_ARC * ((team.indexOf(b) + 0.5) / team.length - 0.5), spots);
+  spots.push(g);
   const moved = Math.hypot(g.x - b.x, g.y - b.y) > 20 && steerTo(b, g.x, g.y, speed * frac, dt, true);
-  if (spots) giveWay(b, team, dt);
+  giveWay(b, team, dt);
   return { moved, frac };
 }
 
@@ -139,7 +139,7 @@ function lurkPoint(a0, spots) {
     const a = a0 + k, p = { x: clamp(G.big.x + Math.cos(a) * 170, 24, W - 24), y: clamp(G.big.y + Math.sin(a) * 170, 24, H - 24) };
     if (inDanger(p)) continue;
     const q = freePointNear(p);
-    if (!spots || !spots.some(s => dist(s, q) < CFG.BOT_SPREAD_GAP)) return q;
+    if (!spots.some(s => dist(s, q) < CFG.BOT_SPREAD_GAP)) return q;
     first ??= q;
   }
   return first ?? nearestExit(G.big);

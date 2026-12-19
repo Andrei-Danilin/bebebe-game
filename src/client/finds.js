@@ -26,16 +26,16 @@ export const stickerName = id => "sticker_" + id.replace("-", "_");
  * @returns {AlbumPage[]}
  */
 export const albumPages = () => [...WORLDS.map(world => /** @type {const} */ ({ kind: "world", world })), /** @type {const} */ ({ kind: "secrets", dot: SECRETS_ART })];
-/** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level, or FINDS_ON 0) — the level card, the map and the lobby's chip draw by it */
+/** the sticker a level hides and whether this device has it: { id, found }, or null (no sticker on the level) — the level card, the map and the lobby's chip draw by it */
 export function levelFind(world, n) {
-  const f = CFG.FINDS_ON ? findOf(world, n) : null;
+  const f = findOf(world, n);
   return f && { id: f.id, found: !!progress.finds[f.id] };
 }
 /** the picture a level's sticker slot draws, found or not (the silhouette is made of it): the screens list it in screen-art.js */
 export const levelFindArt = (world, n) => { const f = levelFind(world, n); return f ? [stickerName(f.id)] : []; };
 /** the pictures of a world's map page now: the magnifier of the counter and the stickers found (their corners) — and, to have ready for the level cards, all its stickers */
-export const worldFindArt = world => (CFG.FINDS_ON ? ["ui_magnifier", ...worldFindList(world).filter(f => progress.finds[f.id]).map(f => stickerName(f.id))] : []);
-export const worldStickerArt = world => (CFG.FINDS_ON ? worldFindList(world).map(f => stickerName(f.id)) : []);
+export const worldFindArt = world => ["ui_magnifier", ...worldFindList(world).filter(f => progress.finds[f.id]).map(f => stickerName(f.id))];
+export const worldStickerArt = world => worldFindList(world).map(f => stickerName(f.id));
 /** how many of the world's stickers the device has */
 export const worldFinds = w => worldFindList(w).filter(f => progress.finds[f.id]).length;
 /** the worlds whose page is full (`__bb.finds.full`): from the save, whatever way the stickers came (a pickup, a merge, a code, a restored copy) — SPEC-078 grants the accessories from the same state (`grantRewards`, in `addFind` and at every load) */

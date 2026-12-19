@@ -1,6 +1,6 @@
 // SPEC-011: index.html split into ES modules (core / client). The checks of the module layout and of what must stay the
 // same through the move. Phase A: the __bb surface (AC 5c), service workers blocked (8b), the import map (1b), the lint config (11b);
-// Phase B: the references recorded on the unchanged game (same game, AC 7; saves load the same, AC 5b), then the layout,
+// Phase B: the saves load the same (AC 5b; the same-game reference of AC 7 is tests/core/determinism.test.mjs since SPEC-104), then the layout,
 // dependency and Node checks; Phase C: the shell without game code (AC 1), the client tree (AC 2, 2e), only main.js starts the game.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const fs = require("fs");
@@ -106,127 +106,18 @@ test("lint config covers src/", { tag: "@fast" }, () => {
   expect(fs.readFileSync(path.join(ROOT, ".github", "workflows", "tests.yml"), "utf8"), "every Tests run lints").toMatch(/run: npm run lint/);
 });
 
-// ---------- Phase B references, recorded on the unchanged one-file game (step B1, master 1cdda42) ----------
-// They are compared exactly after every move of Phase B and C. Recording: BB_RECORD_REFERENCE=1 npx playwright test
-// tests/modules.spec.js -g "after the split|after a real reload" — refused once src/core/ exists: a reference is never
-// re-recorded to make moved code pass.
+// ---------- the saves the first game loaded (SPEC-011 AC 5b), kept as the save-compatibility fixture ----------
+// tests/fixtures/saves-loaded.json was recorded on the one-file game (master 1cdda42) and is not re-recorded: every save fixture must
+// keep loading into the same state. (The frozen reference game of SPEC-011 AC 7 is gone, SPEC-104: tests/core/determinism.test.mjs.)
 const FIXTURES = path.join(ROOT, "tests", "fixtures"), SAVES_DIR = path.join(FIXTURES, "saves");
-const RECORD = process.env.BB_RECORD_REFERENCE === "1";
 const readJson = f => JSON.parse(fs.readFileSync(f, "utf8"));
-const writeRef = (file, text) => {
-  if (fs.existsSync(path.join(ROOT, "src", "core"))) throw new Error("references are recorded on the unchanged game only (src/core/ exists)");
-  fs.writeFileSync(file, text.replace(/\r\n/g, "\n"));
-};
 // a save fixture's keys as localStorage holds them (a string as is, an object as JSON), like invariants.spec.js
 const asStored = keys => Object.fromEntries(Object.entries(keys).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
-
-// AC 7: the SPEC-008 event log of fixed runs, plus (orchestrator, Phase A review) the rng draws and a line of every actor's
-// state every snapEvery s of game time, so a reordered rng() draw that does not change the events is caught too (the rng
-// draws are counted from the seed on, so a draw added or dropped anywhere shows in the first snapshot after it).
-// The runs follow scripts/balance.js runLevel (progress → autopilot → seedRandom → world/level → startGame → step), with the
-// stocked save tests/fixtures/saves/baseline-stocked.json and the level cache cleared first; Beach and Winter (locked bonus
-// worlds since SPEC-030) through the __bb.world setter. The loop is simRun's, cut at every snapshot: update(dt) while the
-// level plays and the time is not up, then simRun(0) plays a started win to its end (as simRun does). runLevel itself is
-// checked too (its summary of Park 1).
-// The reference was recorded on the one-file game at its fixed step of 1/30 s (the old CFG.BALANCE.SIM_DT). SPEC-034 made the one game
-// step CFG.STEP = 1/60 s everywhere, but this test checks the split of the code, not the step size, so it keeps stepping at the
-// recorded dt (an explicit number, the same in the page and here); the reference is not re-recorded (and cannot be).
-const REF_DT = 1 / 30;
-const BASELINE_FILE = path.join(FIXTURES, "events-baseline.json");
-// Snapshots every 2 s (finer than the 10 s asked for: the stocked runs win in 6–64 s). [world, level, players]: the spec's three
-// runs and its 2-player run, plus City 18 — the spec's runs win before anyone needs a rescue kit; City 18 uses one.
-const BASELINE = { seed: 7, style: "careful", seconds: 120, snapEvery: 2 };
-const BASELINE_RUNS = [["park", 1, 1], ["beach", 9, 1], ["winter", 18, 1], ["park", 1, 2], ["city", 18, 1]];
-function baselineRun({ world, n, players, style, seed, seconds, snapEvery, save, dt }) {   // runs in the page; plain data only
-  const b = window.__bb, f2 = v => v.toFixed(2);
-  b.clearLevelCache();
-  b.setProgress(save);
-  b.autopilot(true, style); b.seedRandom(seed);
-  const draws0 = b.rngDraws;
-  b.world = world; b.level = n; b.startGame(players);
-  const snap = () => {
-    const g = b.big, s = b.stats;
-    return `t${f2(s.time)} d${b.rngDraws - draws0} h${s.hugs} i${b.items.length} k${b.kisses.length} s${b.stars.length} | ` +
-      `B ${f2(g.x)},${f2(g.y)},${f2(g.dir)},${g.state},${g.hp},${f2(g.stun)} | ` +
-      b.littles.map(l => `${f2(l.x)},${f2(l.y)},${l.state},${l.task}`).join(" ; ");
-  };
-  const steps = Math.round(seconds / dt), every = Math.round(snapEvery / dt), snaps = [];
-  let i = 0;
-  for (; b.mode === "play" && i < steps; i++) { if (i % every === 0) snaps.push(snap()); b.update(dt); }
-  const res = b.simRun(0, dt);
-  snaps.push(snap());
-  const out = { world, n, players, steps: i, win: res.win, ended: res.ended, time: res.time, rngDraws: b.rngDraws - draws0,
-    hp: b.big.hp, inv: { ...b.progress.inv }, coins: b.progress.coins, snaps, events: b.events };
-  b.autopilot(false); b.seedRandom(); b.mode = "home";
-  return out;
-}
-// the first difference of two lists, for a readable failure
-const firstDiff = (want, got, name) => {
-  const show = v => JSON.stringify(v);
-  for (let i = 0; i < Math.max(want.length, got.length); i++) if (show(want[i]) !== show(got[i])) return `${name}[${i}] (of ${want.length} / ${got.length}): want ${show(want[i])}, got ${show(got[i])}`;
-  return null;
-};
-// SPEC-012: spent (a kiss, a kit, a glove charge), result (a level won) and practiceWin are new gameplay events (AC 6b, 6, 10)
-const NEW_EVENT_TYPES = ["spent", "result", "practiceWin"];
-// SPEC-012 AC 6b (review): the star's coins event now names the slot that picked the star — compared without that one new field
-const withoutStarSlot = e => { if (e.type !== "coins" || e.reason !== "star") return e; const { slot, ...rest } = e; return rest; };
-// SPEC-032 changed hearing on purpose (HEAR_CHANCE 0.6, HEAR_TURN_TIME 0.35): the recorded game is played with the old hearing,
-// which CFG still reaches (HEAR_CHANCE 1 draws no rng) — so the reference stays the same and proves nothing else changed.
-// SPEC-036 (kids' rule) too: the fallen kid's timer stops while a friend helps (DOWN_PAUSE_HELPED 1); 0 is the old rule
-// SPEC-037: Dad no longer stands stuck (re-path after BIG_UNSTUCK_TIME s; BIG_DETOUR_COST: a lying friend is a wall for his patrol and search path); 0 and 0 are the game before
-// SPEC-042: TRICKS_ON 0 — the worlds have no trick (puddles in the Park would change the recorded game); 0 is the game before
-const OLD_RULES = { HEAR_CHANCE: 1, HEAR_TURN_TIME: 0.15, DOWN_PAUSE_HELPED: 0, BIG_UNSTUCK_TIME: 0, BIG_DETOUR_COST: 0, TRICKS_ON: 0, WORLD_ITEMS_ON: 0, FINDS_ON: 0, SECRETS_ON: 0, BOT_SPREAD_ON: 0 };   // SPEC-076: the autopilot walks over a hidden sticker and logs "found"; SPEC-077: a recorded game may log a "secret" (a double kiss); SPEC-100: BOT_SPREAD_ON 0 — the waiting bots stand as they stood (random angle, one cell for two)
-test("same seed, same game after the split", async ({ page }) => {
-  test.setTimeout(180_000);
-  const errors = await openGame(page, { sim: true });
-  const keep = await page.evaluate(old => { const C = window.__bb.CFG, k = {}; for (const n of Object.keys(old)) { k[n] = C[n]; C[n] = old[n]; } return k; }, OLD_RULES);
-  try { await sameGame(page, errors); } finally { await page.evaluate(k => { Object.assign(window.__bb.CFG, k); }, keep); }
-});
-async function sameGame(page, errors) {
-  const save = readJson(path.join(SAVES_DIR, "baseline-stocked.json")).keys["bebebe-progress"];
-  const runs = [];
-  for (const [world, n, players] of BASELINE_RUNS) runs.push(await page.evaluate(baselineRun, { world, n, players, save, dt: REF_DT, ...BASELINE }));
-  // and scripts/balance.js runLevel itself (its whole level, the balance summary) on the stocked save: Park 1
-  const { runLevel } = require(path.join(ROOT, "scripts", "balance.js"));
-  const summary = await page.evaluate(runLevel, { world: "park", n: 1, style: BASELINE.style, seed: BASELINE.seed, progress: save, dt: REF_DT });
-  // SPEC-012 AC 6 / 10: the events the client acts on that the recorded game did not log (it spent and paid in place) — compared
-  // without exactly these types: every recorded event must still come in the same order with the same data
-  delete summary.noHug;   // SPEC-037: the longest no-hug stretch, new in the summary; the recorded one does not have it
-  summary.events -= await page.evaluate(types => window.__bb.events.filter(e => types.includes(e.type)).length, NEW_EVENT_TYPES);
-  expect(errors).toEqual([]);
-  if (RECORD) {
-    const run = r => {
-      const { snaps, events, ...head } = r, list = a => "[\n" + a.map(x => "    " + JSON.stringify(x)).join(",\n") + "\n   ]";
-      return "  {\n   " + JSON.stringify(head).slice(1, -1) + ",\n   \"snaps\": " + list(snaps) + ",\n   \"events\": " + list(events) + "\n  }";
-    };
-    writeRef(BASELINE_FILE, "{\n \"about\": " + JSON.stringify("SPEC-011 AC 7: recorded on the unchanged one-file game (master 1cdda42) by tests/modules.spec.js " +
-      "\"same seed, same game after the split\" (BB_RECORD_REFERENCE=1). Per run: the SPEC-008 event log, the rng draws, every actor's state each snapEvery s; " +
-      "summary = scripts/balance.js runLevel on Park 1. Never re-recorded: the moved code must play exactly this.") +
-      ",\n \"settings\": " + JSON.stringify(BASELINE) + ",\n \"summary\": " + JSON.stringify(summary) + ",\n \"runs\": [\n" + runs.map(run).join(",\n") + "\n ]\n}\n");
-    return;
-  }
-  const ref = readJson(BASELINE_FILE);
-  expect(ref.settings).toEqual(BASELINE);
-  expect(ref.runs.map(r => [r.world, r.n, r.players])).toEqual(BASELINE_RUNS);
-  const bad = [];
-  ref.runs.forEach((want, k) => {
-    const got = runs[k], name = `${want.world} ${want.n} (${want.players}P)`;
-    const gotEvents = got.events.filter(e => !NEW_EVENT_TYPES.includes(e.type)).map(withoutStarSlot);
-    for (const d of [firstDiff(want.snaps, got.snaps, "state"), firstDiff(want.events, gotEvents, "event")]) if (d) bad.push(`${name}: ${d}`);
-    const { snaps: s1, events: e1, ...wantHead } = want, { snaps: s2, events: e2, ...gotHead } = got;
-    if (JSON.stringify(wantHead) !== JSON.stringify(gotHead)) bad.push(`${name}: want ${JSON.stringify(wantHead)}, got ${JSON.stringify(gotHead)}`);
-  });
-  if (JSON.stringify(ref.summary) !== JSON.stringify(summary)) bad.push(`runLevel summary: want ${JSON.stringify(ref.summary)}, got ${JSON.stringify(summary)}`);
-  expect(bad, "the game plays differently from the recorded baseline").toEqual([]);
-  // a reference that tests something: the stock and the main rules are used
-  const types = new Set(ref.runs.flatMap(r => r.events.map(e => e.type)));
-  expect(["hug", "push", "down", "item", "kiss", "kit"].filter(t => !types.has(t)), "event types the baseline never saw").toEqual([]);
-}
 
 // AC 5b: every save fixture through a real page reload (the game's own start-up load) gives what it gave on the unchanged
 // game: progress, the outfits shown and saved, the names, the language, the world and level the menu is on, the screen,
 // and every bebebe-* key in storage after the start (what the start wrote back: a migrated save, adopted clothes).
-// A new save fixture needs its loaded state here (recorded on the code that adds it, never on moved code).
+// A new save fixture needs its loaded state added to saves-loaded.json by hand (what the code that adds it loads, never what moved code loads).
 const LOADED_FILE = path.join(FIXTURES, "saves-loaded.json");
 function loadedState() {                       // runs in the page; plain data only
   const b = window.__bb, plain = v => JSON.parse(JSON.stringify(v)), stored = {};
@@ -255,12 +146,6 @@ test("every save fixture loads the same after a real reload", async ({ page }) =
     got[f.slice(0, -5)] = await page.evaluate(loadedState);
   }
   expect(errors).toEqual([]);
-  if (RECORD) {
-    writeRef(LOADED_FILE, "{\n \"about\": " + JSON.stringify("SPEC-011 AC 5b: what every file in tests/fixtures/saves/ loads into after a real page reload, recorded on the " +
-      "unchanged one-file game (master 1cdda42) by tests/modules.spec.js \"every save fixture loads the same after a real reload\" (BB_RECORD_REFERENCE=1).") +
-      ",\n \"saves\": {\n" + Object.entries(got).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(",\n") + "\n }\n}\n");
-    return;
-  }
   const ref = readJson(LOADED_FILE).saves;
   expect(Object.keys(got), "a loaded state recorded for every save fixture").toEqual(Object.keys(ref).sort());
   const soft = softly();

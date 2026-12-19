@@ -20,9 +20,9 @@ const bossMul = () => (G.big.boss ? CFG.WORLD_ITEMS.bossMul : 1);
 // Dad may be affected: not walking home kind, not lying or shocked already, never in a practice game
 const canHit = () => !G.tutorialGame && !G.big.kind && G.big.slip <= 0 && G.big.stun <= 0;
 
-// the world's own item (CFG.WORLD_ITEM) or null — the Park's is the banana that every world has; none in a practice game or with WORLD_ITEMS_ON 0
+// the world's own item (CFG.WORLD_ITEM) or null — the Park's is the banana that every world has; none in a practice game
 export function worldItemKind() {
-  const k = CFG.WORLD_ITEMS_ON && !G.tutorialGame ? CFG.WORLD_ITEM[G.world] : null;
+  const k = !G.tutorialGame ? CFG.WORLD_ITEM[G.world] : null;
   return k && k !== "banana" ? k : null;
 }
 // how long an item lies before it is gone: the ones that lie and wait for Dad (the banana, the watermelon, the cupcake) stay longer

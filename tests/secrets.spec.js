@@ -56,7 +56,6 @@ const SCENARIOS = [
 // the page's side of a scenario: a fresh seeded game of its world and level (n 0: the first level whose trick or map has what the scenario needs), the scene calm, the scenario, then what to look at
 function play({ src, sc, on }) {
   const b = window.__bb, dt = b.CFG.STEP, g = () => b.game;
-  b.CFG.SECRETS_ON = on;
   for (const k of Object.keys(b.progress.secrets)) delete b.progress.secrets[k];
   b.progress.inv.kisses = sc.kisses ?? 0;
   const ok = { puddles: q => q.trick.pieces.length >= 5, goal: q => q.obstacles.some(o => o.kind === "pond"), icecream: q => q.trick.pieces.length > 0, surf: q => q.trick.pieces.length > 0 };
@@ -65,6 +64,7 @@ function play({ src, sc, on }) {
   const place = (l, x, y, dir) => Object.assign(l, { x, y, kx: 0, ky: 0, ...(dir === undefined ? {} : { dir }) });
   if (sc.n) startLevel(sc.n);
   else for (let n = 1; n <= 20; n++) { startLevel(n); if (ok[sc.id](g())) break; }
+  if (!on) g().secrets = null;   // no watchers: the same game with the secret off
   if (sc.calm !== false) {
     for (const l of g().littles) if (l.kind !== "player") Object.assign(l, { state: "rest", restTimer: 1e9, x: 40, y: 40 });
     Object.assign(g().big, { x: 480, y: 320, dir: 0, state: "look", timer: 1e9, noPush: 1e9 });
@@ -80,7 +80,6 @@ function play({ src, sc, on }) {
     kids: q.littles.map(l => pick(l, ["x", "y", "dir", "state", "speedFrac", "downTimer", "dizzy", "invuln", "dangerT", "hugCd", "kissCd", "hugAnim", "moving"]))
   });
   const fired = b.events.filter(e => e.type === "secret").map(e => e.id);
-  b.CFG.SECRETS_ON = 1;
   return { fired, found: { ...b.secrets.found }, state, level: q.level };
 }
 const playSrc = sc => ({ sc: { ...sc, run: undefined }, src: String(sc.run) });

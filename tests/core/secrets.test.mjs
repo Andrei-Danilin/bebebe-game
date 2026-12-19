@@ -28,7 +28,6 @@ test("twelve secrets: six in any world, one each in the six worlds; the numbers 
   assert.deepEqual(S.list.map(s => s.id), IDS);
   assert.deepEqual(S.list.filter(s => !s.world).map(s => s.id), IDS.slice(0, 6));
   assert.deepEqual(S.list.filter(s => s.world).map(s => s.world), WORLDS);
-  assert.equal(CFG.SECRETS_ON, 1);
   assert.deepEqual([S.sleepy.quietTime, S.dizzy.turns, S.dizzy.spinTime, S.dizzy.cooldown, S.grouphug.groupGap, S.puddles.puddleCount, S.icecream.truckTime, S.statues.bells, S.surf.waves, S.snowdad.hits], [20, 5, 6, 10, 1.5, 5, 3, 3, 3, 3]);
 });
 
@@ -271,12 +270,9 @@ test("bots count only for the group hug, and Dad's slips and snowballs: a bot's 
   assert.equal(found(g).length, 0);
 });
 
-test("no secrets in a practice game, an online room, with SECRETS_ON 0, or once the level is won", () => {
+test("no secrets in a practice game, an online room, or once the level is won", () => {
   assert.equal(createGame({ world: "park", n: 1, practice: 2, seed: 1, fx: false }).secrets, null);
   assert.equal(createGame({ world: "park", n: 1, mode: "online-a", seed: 1, fx: false }).secrets, null);
-  const on = CFG.SECRETS_ON;
-  CFG.SECRETS_ON = 0;
-  try { assert.equal(createGame({ world: "park", n: 1, seed: 1, fx: false }).secrets, null); } finally { CFG.SECRETS_ON = on; }
   assert.ok(createGame({ world: "park", n: 1, seed: 1, fx: false }).secrets);
   const spin = phase => { const g = scene("park", 3); g.phase = phase; g.pendingWin = 99; let a = 0; run(g, 6, () => { a += 8 * DT; Object.assign(g.inputs.p1, { mx: Math.cos(a), my: Math.sin(a) }); }); return found(g).length; };
   assert.equal(spin("play"), 1);
@@ -290,18 +286,15 @@ const stateOf = g => JSON.stringify({
   big: ["x", "y", "dir", "state", "stun", "slip", "blush", "timer", "noPush", "pushCd", "hugCd", "noise", "hearCd", "patrolT"].map(k => g.big[k]),
   kids: g.littles.map(l => ["x", "y", "dir", "state", "speedFrac", "downTimer", "dizzy", "invuln", "dangerT", "hugCd", "kissCd", "hugAnim", "rescue", "moving"].map(k => l[k]))
 });
-// the same ~10 s (`steps`) twice, with the secrets on and off: the game state at every half second must be the same
+// the same ~10 s (`steps`) twice, with the secrets on and off (no watchers: g.secrets null): the game state at every half second must be the same
 function playTwice(world, n, script, steps = 600) {
   const states = on => {
-    const keep = CFG.BOT_SPREAD_ON;
-    CFG.SECRETS_ON = on; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the scenes (a group hug in 30 s) were written for the bots of the time
-    try {
-      const g = createGame({ world, n, seed: 9, players: 2, fx: false, stock: { kisses: 9 } });
-      useGame(g);
-      const out = [];
-      for (let i = 0; i < steps && g.phase !== "won"; i++) { script(g, i); step(g, DT); if (i % 30 === 0) out.push(stateOf(g)); }
-      return { out, found: found(g).length };
-    } finally { CFG.SECRETS_ON = 1; CFG.BOT_SPREAD_ON = keep; }
+    const g = createGame({ world, n, seed: 9, players: 2, fx: false, stock: { kisses: 9 } });
+    if (!on) g.secrets = null;
+    useGame(g);
+    const out = [];
+    for (let i = 0; i < steps && g.phase !== "won"; i++) { script(g, i); step(g, DT); if (i % 30 === 0) out.push(stateOf(g)); }
+    return { out, found: found(g).length };
   };
   return { on: states(1), off: states(0) };
 }

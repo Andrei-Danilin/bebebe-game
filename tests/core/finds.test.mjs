@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { CELL, CFG, COLS, WORLDS, addFind, clearLevelCache, createGame, findOf, findPath, findSeed, findSpot, generateLevel, levelSignature, levelsPerWorld, loadProgress, freshProgress, pathFromKids, progress, setProgress, step, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, WORLDS, addFind, createGame, findOf, findPath, findSeed, findSpot, generateLevel, levelSignature, levelsPerWorld, loadProgress, freshProgress, pathFromKids, progress, setProgress, step, withGame } from "../../src/core/index.js";
 
 const FIND_LEVELS = [3, 6, 9, 12, 15, 18];
 const ids = CFG.FINDS.list.map(f => f.id);
@@ -75,30 +75,22 @@ test("trick pieces are never the spot (puddles, sprinklers, the truck's lane, th
   }
 });
 
-test("the map is unchanged by finds: the grid, the tricks, the items and the stars of all 36 levels and the game's rng are what they were before the spec", () => {
-  const base = JSON.parse(readFileSync(new URL("../fixtures/finds-map-baseline.json", import.meta.url), "utf8")), keep = CFG.BOT_SPREAD_ON;
-  CFG.BOT_SPREAD_ON = 0;   // SPEC-100: recorded with the bots of the time (they pick up the stars and items)
-  try {
-    for (const f of CFG.FINDS.list) {
-      const g = game(f.world, f.level), want = base[`${f.world}:${f.level}`];
-      const map = { sig: levelSignature(g), blocked: Array.from(g.blocked).join(""), trick: g.trick && { name: g.trick.name, pieces: g.trick.pieces, meta: g.trick.meta }, bushes: g.bushes };
-      for (let i = 0; i < 2400; i++) step(g, CFG.STEP);
-      const now = { ...map, items: g.items.map(it => [it.kind, Math.round(it.x), Math.round(it.y)]), stars: g.bonusStars.map(s => [Math.round(s.x), Math.round(s.y)]), rng: g.rng.s };
-      assert.deepEqual(JSON.parse(JSON.stringify(now)), want, f.id);
-    }
-  } finally { CFG.BOT_SPREAD_ON = keep; }
+// the level's static map (grid, tricks, bushes) of all 36 find levels is what it was before the spec: a find changes nothing of it (the play itself is tests/fixtures/determinism.json)
+test("the map is unchanged by finds: the grid, the tricks and the bushes of all 36 levels are what they were recorded", () => {
+  const base = JSON.parse(readFileSync(new URL("../fixtures/finds-map-baseline.json", import.meta.url), "utf8"));
+  for (const f of CFG.FINDS.list) {
+    const g = game(f.world, f.level);
+    const map = { sig: levelSignature(g), blocked: Array.from(g.blocked).join(""), trick: g.trick && { name: g.trick.name, pieces: g.trick.pieces, meta: g.trick.meta }, bushes: g.bushes };
+    assert.deepEqual(JSON.parse(JSON.stringify(map)), base[`${f.world}:${f.level}`], f.id);
+  }
 });
 
-test("finds touch no rng: a game with CFG.FINDS_ON 0 draws the same stream and has no find", () => {
-  const a = game("park", 3);
-  CFG.FINDS_ON = 0;
-  try {
-    clearLevelCache();
-    const b = game("park", 3);
-    assert.equal(b.find, null);
-    assert.equal(b.rng.draws, a.rng.draws);
-    assert.equal(b.rng.s, a.rng.s);
-  } finally { CFG.FINDS_ON = 1; clearLevelCache(); }
+test("finds touch no rng: a game whose device owns the sticker draws the same stream and has no find", () => {
+  const a = game("park", 3), b = game("park", 3, { finds: ["park-3"] });
+  assert.ok(a.find, "the sticker is placed");
+  assert.equal(b.find, null);
+  assert.equal(b.rng.draws, a.rng.draws);
+  assert.equal(b.rng.s, a.rng.s);
 });
 
 test("findSeed is a number per world and level", () => {

@@ -70,12 +70,12 @@ export function findSpot() {
 const openSlots = id => Object.fromEntries(Object.entries(G.findSlots ?? {}).filter(([, owned]) => !owned.includes(id)).map(([slot]) => [slot, "open"]));
 /** is the sticker still there for somebody: a local game has one shared copy (`taken`), an online one a copy per kid (`parts`: slot → "open" | "taken") */
 export const findShown = (f = G.find) => !!f && (f.parts ? Object.values(f.parts).includes("open") : !f.taken);
-// buildGame's call: the level's find, unless there is none to place (the switch, a practice game, a sticker the device owns; an online game of a side that does not place stickers: no `findSlots`).
+// buildGame's call: the level's find, unless there is none to place (a practice game, a sticker the device owns; an online game of a side that does not place stickers: no `findSlots`).
 // An online game always has the find of its level, at the spot of the level as it is built — whoever takes part, even nobody (`parts` {}): the spot never depends on when it is computed, so a kid who comes later only adds his part
 export function placeFind() {
   const f = findOf(G.world, G.level), online = G.net !== "local", parts = online ? openSlots(f?.id) : null;
   G.find = null;
-  if (!CFG.FINDS_ON || !f || G.tutorialGame || (online ? !G.findSlots : G.ownedFinds.includes(f.id))) return;
+  if (!f || G.tutorialGame || (online ? !G.findSlots : G.ownedFinds.includes(f.id))) return;
   const spot = findSpot();
   if (spot) G.find = { id: f.id, cell: { x: spot.x, y: spot.y }, taken: false, ...(parts ? { parts } : {}) };
 }

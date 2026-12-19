@@ -266,13 +266,14 @@ test("touch: a tap beside the New here! card closes only it", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test("with the tricks switched off (TRICKS_ON 0) no card comes by itself", async ({ page }) => {
+test("a world with no trick: no card comes by itself", async ({ page }) => {
   const errors = await openGame(page, { tips: true });
   await page.evaluate(openAll);
-  await page.evaluate(() => { window.__bb.CFG.TRICKS_ON = 0; });
-  expect((await playTip(page, "park")).open, "no trick, no card: Play starts the level").toBeNull();
-  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.progress.seen.trick_park]), "and nothing is marked seen").toEqual(["play", false]);
-  await page.evaluate(() => { const b = window.__bb; b.CFG.TRICKS_ON = 1; b.clearLevelCache(); b.resetMenus(); b.mode = "map"; });
+  const trick = await page.evaluate(() => { const T = window.__bb.CFG.WORLD_TRICK, keep = T.park; T.park = null; return keep; });
+  try {
+    expect((await playTip(page, "park")).open, "no trick, no card: Play starts the level").toBeNull();
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.progress.seen.trick_park]), "and nothing is marked seen").toEqual(["play", false]);
+  } finally { await page.evaluate(t => { const b = window.__bb; b.CFG.WORLD_TRICK.park = t; b.clearLevelCache(); b.resetMenus(); b.mode = "map"; }, trick); }
   expect((await playTip(page, "park")).open).toBe("park");
   expect(errors).toEqual([]);
 });
