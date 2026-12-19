@@ -188,7 +188,7 @@ Its state is plain data in **`G.trick`** = `{ name, pieces, meta, st, fx, t }` (
 
 ### The "New here!" card
 
-- `flow.js showCard(1)` opens it the first time (`tipDue(world)`: the world is open and `progress.seen.trick_<world>` is false). The key is a field of `seen` (`story.js TRICK_SEEN_IDS` in `SEEN_IDS`), so old saves load it as false and a newer save's unknown keys are kept.
+- `menus.js playCard(1)` opens it the first time (`tipDue(world)`: the world is open and `progress.seen.trick_<world>` is false). The key is a field of `seen` (`story.js TRICK_SEEN_IDS` in `SEEN_IDS`), so old saves load it as false and a newer save's unknown keys are kept.
 - The level card's **?** button (`card:tip`, next to the story button) opens it again (`openTip`); OK / the close button / Back close it (`closeTip`, `goBack`).
 - Texts: `I18N.newIn`, `tipTrick[world]`, `tipItem[world]` (the item lines follow the [World items](#world-items) table).
 - Tests set `window.__bbNoTips` (`openGame` does, `{ tips: true }` does not), as for the intro and the tutorial. Probe `__bb.tipCard` (`{ open, info }`).
@@ -262,7 +262,7 @@ Each world has its own item next to the banana: `CFG.WORLD_ITEM` (park banana, f
 
 ### Reward
 
-The reward is computed by the pure **`computeReward(p, result, entitlement)`** (`src/core/progress-rules.js`: progress `p` is not changed, `result` is the level's `levelResult`) and applied by the client's `payLevel` (`flow.js`; `giveReward(win)` = `payLevel(levelResult(win))`).
+The reward is computed by the pure **`computeReward(p, result, entitlement)`** (`src/core/progress-rules.js`: progress `p` is not changed, `result` is the level's `levelResult`) and applied by the client's `payLevel` (`payout.js`; `giveReward(win)` = `payLevel(levelResult(win))`).
 It returns `{ reward, lines, world }`: `reward` is what the client keeps as `lastReward`, `lines` go to the ledger through `addCoins` in order (each saved), `world` is the change a win makes in the world (`{ name, n, stars, unlocked }`, applied by `applyGain`, never lowering what is there).
 
 - `rewardBase(world, n)` = `REWARD.BASE + PER_LEVEL × n + PER_WORLD × worldDifficulty(world)` (the difficulty index, 0-4).
@@ -305,12 +305,12 @@ It returns `{ reward, lines, world }`: `reward` is what the client keeps as `las
 
 ### The Character screen: shop tabs
 
-- The screen is called **Character**; its mode stays `shop`. **`shopTab`** = `"progress"` | `"album"` | `"items"` | `"wardrobe"` | `"upgrades"` (`SHOP_TABS` in `flow.js`, Progress first, the Album second).
+- The screen is called **Character**; its mode stays `shop`. **`shopTab`** = `"progress"` | `"album"` | `"items"` | `"wardrobe"` | `"upgrades"` (`SHOP_TABS` in `menus.js`, Progress first, the Album second).
   - The row shows only **`ROW_TABS`** (`SHOP_TABS` without the Album); `rowTab()` is the one drawn as chosen (Progress while the Album is open).
   - The Album is opened by the Progress buttons (`progress:album:open`, `progress:secrets:open` calls `openSecretsBook()`: the Album at `bookPage()`). The keys and the pad (`switchShopTab`) still walk all five views, so left / right go Progress, the Album's pages, Book, Items.
   - `setShopTab("album")` and `openShop(..., "album")` call `finds.js openAlbum()` — the page of the last world played (the Book of secrets when the newest entry not shown yet is a secret), nothing big, the new finds and secrets seen. `closeShop` first closes a sticker shown big.
     `albumTurn(d)` turns the page and says false at the first or last page, where left / right go on to the next tab through `switchShopTab`.
-- **`openShop(back, tab = "items")`** starts on `tab`: the home button passes `"progress"`, win / lose keep `items`. `setShopTab` and `openShop` also disarm Reset (`resetArmed = false`); `drawUI` sets the tab back to `items` outside the shop. `setShopTab(k)` closes a name input and resets `wardrobePage`.
+- **`openShop(back, tab = "items")`** starts on `tab`: the home button passes `"progress"`, win keeps `items`. `setShopTab` and `openShop` also disarm Reset (`resetArmed = false`); `drawUI` sets the tab back to `items` outside the shop. `setShopTab(k)` closes a name input and resets `wardrobePage`.
   `switchShopTab(d)` cycles the tabs round, from left / right and D-pad 14/15.
 - **`shopTabs(x, y, h, size, min, gap, icons)`** draws the tab buttons (ids `tab:progress|items|wardrobe|upgrades`). Desktop: with `SHOP_TAB_ICONS` 🏆/📦/👕/⭐ and `SHOP_TAB_ART` star_gold/..., squeezed evenly into `maxW` up to the coins. At the `small` role, and when their words still do not fit the room, the tabs that are not chosen show only their picture, as on a phone.
 - **Layout**:

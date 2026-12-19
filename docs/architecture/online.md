@@ -273,7 +273,7 @@ Everything else (the Room's rules, numbers, texts, the Big One's and bots' decis
     A type without an example makes the probe throw, so a new one cannot be skipped; a new message or field moves the probe.
 - **results:** `resultsOf` of `online/src/sim.js` on a fixed won level 20 with an owner, two friends, a bot and coin rain, and on a lost one:
   the set of line reasons (`lines[].reason`, `reward.parts[].reason`: `onlineLevel`, `onlineBonus`, `onlineToFriends`, `onlineShare`, `hugs`, `rain`) and the key tree of each result, keys only.
-  The client words them in `flow.js` `ONLINE_LINES` and `ui/win.js` `RW_TEXT`.
+  The client words them in `ui/win.js` `RW_TEXT`; the lines that go into a save are `ONLINE_LINES` of `core/snapshot.js` (`decodeResult`).
 - **`CFG.ONLINE.PROTOCOL`.**
 
 The Room's other replies (`welcome`, `roomState`, `pong`, errors) are built inline in `room.js`, not by a pure function, so their fields are not derived from code.
@@ -367,6 +367,7 @@ A deploy never ends a running level with an update error when `COMPAT.version` i
 `src/core/snapshot.js`: ONE codec for both ends.
 - The Room side: `encodeSnapshot` and the per-part encoders. The client side: `decodeLittle` / `decodeBig` / `decodeItem` / `decodeStar` / `decodeKiss` / `decodeShot` / `decodeTrick` / `decodeRain` / `decodeHud`.
 - Pure; a field is added in one place, and `tests/online/snapshot.test.mjs` round-trips every field the client draws.
+- The two other messages the client reads are decoded in the same file, once, in `online/net.js` (SPEC-106): `decodeRoomState(m)` and `decodeResult(m, problems)` return the checked shape or `null` (a message that is no object, or has no world or slots, is dropped); a wrong field is left out or put back to its default, a number is range-checked, a result line of an unknown kind is dropped (`problems` gets `line`), a huge one is cut (`amount`), a world change out of range is dropped (`gain`); `net.js` logs each problem as `online result: <what>`. `lobby.js`, `play.js`, `payout.js applyOnlineResult` and the win screen read only the decoded shape. Nothing changed on the wire (`tests/core/online-decode.test.mjs`).
 
 Shape: `{ type, tick, ackSeq, q?, littles[], big, items[], stars[], kisses[], shots[], hud { t, hugs, hp, mhp, ph }, trick?, rain?, events[], lost? }`.
 - `ackSeq` is per client, added by the Room.
@@ -588,7 +589,7 @@ A returning kid gets the write, then the `roomState`, then his result.
 
 ### One online level has no local path
 
-A lost gamepad (`padLost` → `pauseGame`), the Oops card, `toMap` / `toHome` / `startGame` (`onlineHolds` in `flow.js`) all ask "Leave the room?" (`ui.onlineBack`) or, on the result screen, go back to the room (`ui.onlineDone`, which `showResult` always sets).
+A lost gamepad (`padLost` → `pauseGame`), the Oops card, `toMap` / `toHome` / `startGame` (`onlineHolds` in `level.js`) all ask "Leave the room?" (`ui.onlineBack`) or, on the result screen, go back to the room (`ui.onlineDone`, which `showResult` always sets).
 `net.awaitLobby` holds the round whose result came, so another round running is joined.
 
 Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room does not wait); `pauseGame()` asks "Leave the room?"; a 💋 / 🩹 press goes to the Room (`ui.onlinePress`);
@@ -599,7 +600,7 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 - `online/lobby.js`: what the lobby shows, the host's map and the share control.
 - `online/play.js`: `startOnlinePlay` builds the **view game** (`createGame` of the room's world and level with `fx: true`).
   Only your own hero is a `player`; the other humans are drawn as the bot kind with their picked names, Dad with the default skin. `onlineFrame` replaces `runFrame` while it plays.
-- `onResult` puts the result into the save (`applyOnlineResult` in `flow.js`) and opens the win screen (`ui/win.js`): the owner's lines Level / Friends bonus / To friends / Hugs / total, a friend's Your share / Hugs / total, and the opened-level note.
+- `onResult` puts the result into the save (`applyOnlineResult` in `payout.js`; the message came through `decodeResult` in `net.js` first: a world change that lies, a line of an unknown kind and a huge one are dropped or cut there and logged, SPEC-106) and opens the win screen (`ui/win.js`): the owner's lines Level / Friends bonus / To friends / Hugs / total, a friend's Your share / Hugs / total, and the opened-level note.
   - The lines are `onlineLevel` / `onlineShare` / `hugs`, positive only, each cut to `CFG.ONLINE.RESULT_LINE_MAX`.
   - A world change that is out of range or names no world is dropped; both are logged. The Room's word is checked where it enters.
   - The owner's world gain goes through `applyWorldGain` = `applyGain` of `progress-rules.js`.
@@ -619,7 +620,7 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 
 - The room's two steps (`ui.online.step` for the owner, `roomState.step` for a friend): on step 1 the owner taps a world chip (its next unplayed level) or a level of the chosen world, then Invite friends → (Start when friends are in already). A friend has no map, only the level's card.
 - The share control is saved as `online.share` and sent as `setShare` (and with `create`); `shareChanged` is a toast for everybody (`hooks.share`).
-- `myHeroes()` (`flow.js`) is the Little Ones this device plays (online his one hero, never `littles[0]`) and feeds the phone buttons (🩹, 💋), the glove badge and the stock badges (`gloveLeft`).
+- `myHeroes()` (`level.js`) is the Little Ones this device plays (online his one hero, never `littles[0]`) and feeds the phone buttons (🩹, 💋), the glove badge and the stock badges (`gloveLeft`).
 - **Share** (Web Share / copy link) is behind the parents' gate (`parentGate`). The link `…/?room=CODE` is read by `initOnline` and opens the join only when `main.js` is past the first-run screens (language, intro).
 - **Save:** the field `online` = `{ name: { adj, animal }, share }`. The picked name is written by `setOnlineNameField`; `share` = the percent for friends, 0…100 in steps of 10, written by `setOnlineShareField`, read by `onlineShareField` as `SHARE_DEFAULT` when missing or damaged. Typed local names are never sent.
   See [Save data](saves.md#save-data).

@@ -6,10 +6,10 @@ The full reference of every state machine of the game. The hub keeps a short sum
 
 ### Game `mode` (the screen)
 
-`MODES` in `src/client/state.js`; the screen is written only by `setMode` in `flow.js` (a test checks it).
+`MODES` in `src/client/state.js`; the screen is written only by `setMode` in `nav.js` (a test checks it).
 
-- `home` · `map` · `levelCard` (an overlay over the map) · `story` · `shop` (the Character screen; its tabs; the Wardrobe tab has the `wardrobePage` `looks` | `friends`) · `play` · `pause` · `win` · `lose` · `scene` (a story scene over the menus, `storyScene`) · `lang` (the first-launch language screen) · `online` (the online screens, a menu mode: [online.md](online.md#online-rooms)).
-- `lose` exists but is not reached: the game has no game over.
+- `home` · `map` · `levelCard` (an overlay over the map) · `story` · `shop` (the Character screen; its tabs; the Wardrobe tab has the `wardrobePage` `looks` | `friends`) · `play` · `pause` · `win` · `scene` (a story scene over the menus, `storyScene`) · `lang` (the first-launch language screen) · `online` (the online screens, a menu mode: [online.md](online.md#online-rooms)).
+- There is no `lose` mode: the game has no game over (SPEC-106 removed the unreachable screen).
 - Start mode: `home`. On the first launch it is `lang`, then `scene` `intro` ([client.md](client.md#screens-and-menus)).
 
 ### Game phase (`G.phase`, set only by the core)

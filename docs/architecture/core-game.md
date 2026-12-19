@@ -17,7 +17,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 - **The active game** (`src/core/active.js`): the core works on `G`. `useGame(g)` sets it (one assignment), `withGame(g, fn)` runs `fn` on `g` and restores the previous game (also on a throw), `step(g, dt)` = `useGame(g); update(dt)`. Every core and client read goes through `G.<field>`.
   - Allowed module-level state in `src/core/` is exactly: `G`, the hooks, `rngOff` / `strictRng` (test switches), `levelCache` (pure per level key, shared) and `economy.js`'s `progress` / `ledger` (session data), plus constant tables. `tests/modules.spec.js` "no mutable module-level containers in core" lists them.
 - **Phase vs screen**: the game has `G.phase`, set only by the core and never naming `mode`: `"play"` → the last hug `"hugEnd"` → the walk home `"kindWalk"` → `"won"`; on a level 20 `"kindWalk"` → `"rain"` → `"won"`.
-  - The screen (`mode`, `setMode`) and the last reward are the client's (`flow.js`).
+  - The screen (`mode`, `setMode`) and the last reward are the client's (`nav.js`, `payout.js`).
   - Pause = the client does not step the game. The 💋 / 🩹 keys and buttons work only on the play screen, and a press still waiting when the screen leaves play is dropped (`setMode`).
 - **Slots**: `createGame({ world, n, seed | rng, mode: "local" | "online-a" | "online-b", slots, stock, practice, fx, replay, keep, finds, findSlots })`.
   - Little One slots are `{ slot: "p1".."p5" | "bot1".."bot4", kind: "player" | "bot", look, name, glove, gloveCharges, kisses, kits, upgrades }` in their order, at most `teamSize()` (5; a practice game: the player + bots). Missing ones are bots (`fillSlots`).
@@ -40,7 +40,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - A practice game spends from its own stock and logs no `coins` / `spent` / `result`. See also [Coins economy](core-systems.md#coins-economy).
 - **Practice games**: `createGame({ practice: step | { step, map, hearts, bots, stock, script } })` → `G.practice` (plain data; `script` is an id: `"game1"` is the scripted push of practice 1 in `practice.js`).
   - A practice win logs `practiceWin` and the game goes straight to `"won"`; the client's tutorial goes on after the step (`tutorialNext`), no hook re-enters the core. The client keeps the step of the next local game in `tutorial.js` `practiceStep`. See [Tutorial](client.md#tutorial).
-- **The client's games**: every build is a new game object made active (`flow.js` `buildLocal`).
+- **The client's games**: every build is a new game object made active (`level.js` `buildLocal`).
   - `playWorld` (startGame, selectWorld, the end of a practice game) continues the **local rng stream** `localRng` (`seedRandom`, `window.__bbSeed`). `resetWorld` builds the menus' **showcase** from a copy of that stream's state and never draws it.
   - The session's carry-over (`KEEP`: the event log until the next level starts, ids, the autopilot switches) is passed with `createGame({ keep })`; `rewardDue` is set by `startGame`.
   - Wardrobe, glove and try-on changes re-dress the shown game (`redress`), never rebuild it. The Big One's turn in the menus is the client's view angle `ui.menuSpin`.
@@ -117,7 +117,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `buildGame` takes `big.maxHp` from `difficulty(world, n).hearts` (a practice game from its own `hearts`). `bigDifficulty()` = `difficulty(G.world, G.level, big.maxHp − big.hp)`; `bigSpeeds()` → `{ chase, search, patrol }` used by `updateBig` (a practice game: Park 1's speeds × `CFG.TUTORIAL.speedMult`, no anger boost); `bigBoost()` = its `boost`.
 - **Win screen**: it draws `drawBonusNote(cx, cy, maxW, h, css)` under the star lines. The notes are a pill "🎁 " + `bonusUnlocked` when `lastReward.bonusUnlocked` (`hudRects` id `bonus-note`, `ui.bonusNote` `{ text, x, y, w, h, size, textW }`, reset each frame) and, in an online result, "🔓 " + `ui.onlineNote` (id `online-note`).
   - `winText()` sets `ui.winLine` = `worldDone(worlds[w], w)` after the last level (Russian gender by key), else `winSub`.
-  - `endActions("win")` = Next level · 🗺 Map (`toMap`) · 🎒 Character (`shopAfterWin`); after level 20 it returns 🗺 Map (green, also Enter / pad A) + Character only. `endActions("lose")` = Try again (`retryLevel`) · Character (`shopAfterLose`) · Map. `pauseActions()` = Continue (`resumeGame`) · Map (`toMap`) · Home (`toHome`); in a practice game: Continue · Again · Skip.
+  - `endActions()` = Next level · 🗺 Map (`toMap`) · 🎒 Character (`shopAfterWin`); after level 20 it returns 🗺 Map (green, also Enter / pad A) + Character only. `pauseActions()` = Continue (`resumeGame`) · Map (`toMap`) · Home (`toHome`); in a practice game: Continue · Again · Skip.
 
 ## Level types and the generator
 
@@ -250,4 +250,3 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 - `big.hp` holds 0.5 steps (hug power is whole, kiss damage 0.5, both exact in floating point).
 - `heartFill(i, hp)` (`ui/hud.js`) = `clamp(hp - i, 0, 1)` (1 full, 0.5 half, 0 empty). The hearts bar draws each heart as a little cloud picture by its fill; the code-drawn fallback `drawHpHeart(x, y, s, f)` draws a half as left red / right grey.
 - Only whole hearts lost speed him up: `difficulty(…, lost)` adds `Math.floor(lost) * CFG.BIG_SPEED_PER_HIT`; `bigBoost()` returns that boost, `updateBig` uses the capped `bigSpeeds()`.
-- `fmtHearts(n)` (`ui/text.js`): 2.5 → `2½`, 0.5 → `½`, 0 → `0`; the lose screen passes it to `loseSub`.
