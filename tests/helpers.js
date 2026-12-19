@@ -184,12 +184,16 @@ async function frames(page) {
 }
 
 // SPEC-099: waits until the 2D layer has drawn once more (at most 120 frames): a touch device draws a menu only now and then, so a hook that
-// must hold one draw is installed first, then this waits, then the hook is taken off. Returns right after the frame that drew.
-async function nextDraw(page) {
-  await page.evaluate(async () => {
+// must hold one draw is installed first, then this waits, then the hook is taken off. Returns right after the frame that drew. SPEC-102: it throws when
+// nothing was drawn in its bound (a hook that held no draw must not read as "nothing happened"). `after` (a function of the page; `arg` goes to it) runs in the
+// same evaluate, right after the draw — the next periodic redraw is a tenth of a second away, so a draw in the frame after `after` is its own — and its result is returned.
+async function nextDraw(page, after = null, arg = undefined) {
+  return page.evaluate(async ({ src, arg }) => {      // (only `after` is evaluated from its source: a function cannot be sent to the page)
     const raf = () => new Promise(r => requestAnimationFrame(r)), d0 = window.__bb.sim().draws;
     for (let n = 0; window.__bb.sim().draws === d0 && n < 120; n++) await raf();
-  });
+    if (window.__bb.sim().draws === d0) throw new Error("nextDraw: the 2D layer drew nothing in 120 frames");
+    return src ? await (0, eval)(`(${src})`)(arg) : undefined;
+  }, { src: after && String(after), arg });
 }
 
 async function step(page, seconds) {

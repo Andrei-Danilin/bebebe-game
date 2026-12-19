@@ -19,6 +19,7 @@ async function drawnIn(page, name) {
   await page.evaluate(SCREENS[name]);
   await frames(page);
   await page.evaluate(() => {
+    window.__bb.dropTextPictures();   // SPEC-102: a name picture made before the hook is not written again
     const P = CanvasRenderingContext2D.prototype, orig = {};
     const texts = [], triangles = [];
     let pts = [];

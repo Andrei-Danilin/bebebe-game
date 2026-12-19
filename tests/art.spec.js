@@ -177,6 +177,7 @@ const missing = (use, names) => names.filter(n => !use[n]);
 async function drawnTexts(page, setup, arg) {
   if (setup) { await page.evaluate(setup, arg); await frames(page); }
   await page.evaluate(() => {
+    window.__bb.dropTextPictures();   // SPEC-102: a name over a head is copied from a picture, written once: the hook must see that write
     const proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, seen = new Set();
     proto.fillText = function (t, ...a) { seen.add(String(t)); return of.call(this, t, ...a); };
     proto.strokeText = function (t, ...a) { seen.add(String(t)); return os.call(this, t, ...a); };
@@ -513,6 +514,7 @@ test("shop, story and the end screens are drawn with the art", async ({ page }) 
 // (canvas gives colours back as "#rrggbb" or "rgba(r, g, b, a)")
 async function hudTexts(page) {
   return page.evaluate(() => new Promise(res => {
+    window.__bb.dropTextPictures();   // SPEC-102: see drawnTexts
     const proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, seen = new Map();
     const rec = t => { t = String(t); if (!seen.has(t)) seen.set(t, { text: t }); return seen.get(t); };
     proto.strokeText = function (t, ...a) { Object.assign(rec(t), { stroke: String(this.strokeStyle), lw: this.lineWidth }); return os.call(this, t, ...a); };

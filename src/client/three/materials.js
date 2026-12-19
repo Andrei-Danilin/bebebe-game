@@ -121,6 +121,7 @@ export function disposeTree(root) {
   root.traverse(o => {
     if (o.geometry) o.geometry.dispose();
     if (o.isInstancedMesh) o.dispose();                  // буфер матриц InstancedMesh
+    if (o.isSkinnedMesh) o.skeleton.dispose();           // SPEC-102: the bone texture of a model
     if (o.material && o.material.userData && o.material.userData.own) {
       for (const k of TEX_SLOTS) { const t = o.material[k]; if (t && t.isTexture && !t.userData.shared) t.dispose(); }
       o.material.dispose();

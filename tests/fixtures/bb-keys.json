@@ -86,6 +86,7 @@
  "detectLang": "function",
  "difficulty": "function",
  "disposeCheck": "function",
+ "dropTextPictures": "function",
  "drawNow": "function",
  "downDrawn": "getter",
  "edgeArrows": "getter",

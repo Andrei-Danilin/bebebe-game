@@ -5,11 +5,12 @@
 import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { paperUI } from "./paper.js";
+import { artVersion } from "../art.js";
 import { LOOK } from "../look.js";
-import { CSS_H, CSS_W, ctx, OUT, PHONE } from "../screen.js";
+import { CSS_H, CSS_W, ctx, fitCount, OUT, PHONE, VIEW } from "../screen.js";
 import { cpx, hudFont, minPx, textFont } from "./layout.js";
 import { ui } from "../state.js";
-import { fillT, strokeT } from "./artdraw.js";
+import { fillT, hasArtGlyph, strokeT } from "./artdraw.js";
 import { fits, syncTextMemo, textW } from "./measure.js";
 
 export const fmtHearts = n => (Math.floor(n) || (n % 1 ? "" : "0")) + (n % 1 ? "½" : "");   // 2.5 → «2½», 0.5 → «½»
@@ -42,15 +43,49 @@ function colorLum(c) {
   lumCache.set(c, v);
   return v;
 }
+// the outline of a label on the context c (and whether it has one): SPEC-020: чернила на бумажном экране (LOOK.PAPER.ink) — без обводки; a dark label (таймер, ×N, имя Большого на плашке) — светлый ореол
+function labelPen(c, size, color) {
+  if (INK.has(color) && paperUI()) return false;
+  const P = LOOK.PAPER, dark = colorLum(color) < P.darkInk;
+  c.lineJoin = "round"; c.lineWidth = dark ? size * P.haloW : labelStroke(size); c.strokeStyle = dark ? P.halo : OUT;
+  return true;
+}
 export function label(text, x, y, size, color, align = "center") {
   ctx.font = hudFont(size);
   ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle";
-  if (!(INK.has(color) && paperUI())) {        // SPEC-020: чернила на бумажном экране (LOOK.PAPER.ink) — без обводки
-    const P = LOOK.PAPER, dark = colorLum(color) < P.darkInk;   // тёмная надпись (таймер, ×N, имя Большого на плашке) — светлый ореол
-    ctx.lineJoin = "round"; ctx.lineWidth = dark ? size * P.haloW : labelStroke(size); ctx.strokeStyle = dark ? P.halo : OUT;
-    strokeT(text, x, y);
-  }
+  if (labelPen(ctx, size, color)) strokeT(text, x, y);
   ctx.fillStyle = color; fillT(text, x, y);
+  if (PHONE) noteText("drawn", size);
+}
+// SPEC-102: a name over a head is a picture. A tag is the same text at the same size and colour on every frame of a level, and writing it (an outline and a
+// fill of glyphs) was a sixth of a phone's frame: it is written once into a canvas of its own (at the layer's density: one canvas pixel = one device pixel)
+// and copied, at a whole device pixel. The pictures are made again when the screen is refitted (VIEW), when a sprite arrives (an emoji of the text may now be
+// a picture: label() draws it so), on leaving a level (dropTextPictures) and are never more than LOOK.TAG_PICTURES_MAX. A text with an emoji picture in it
+// is drawn as before. Only stable text (a name, a fixed word) goes through here: a changing text (a timer) would make a picture per value.
+// Tests that hook fillText / strokeText call dropTextPictures first (every draw is then the first).
+const pictures = new Map();   // "size|colour|text" → { cv, w, h } (UI px: cv.width / VIEW, cv.height / VIEW), or null: this text is drawn by label()
+let picturesFit = -1, picturesArt = -1;
+export const dropTextPictures = () => pictures.clear();
+function makePicture(text, size, color) {
+  if (hasArtGlyph(text)) return null;
+  ctx.font = hudFont(size);
+  const w = Math.ceil(labelInk(text, size) + Math.max(0, size * LOOK.PAPER.haloW - labelStroke(size)) + 2), h = Math.ceil(size * LOOK.NAME_TAG.pictureH);   // the ink and its outline; pictureH: the accents, the descenders and the outline above and below the middle line
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(w * VIEW); cv.height = Math.ceil(h * VIEW);
+  const pw = cv.width / VIEW, ph = cv.height / VIEW, c = cv.getContext("2d");   // (the picture is drawn at its own size: a canvas pixel is a device pixel, never resampled)
+  c.scale(VIEW, VIEW); c.font = ctx.font; c.textAlign = "center"; c.textBaseline = "middle";
+  if (labelPen(c, size, color)) c.strokeText(text, pw / 2, ph / 2);
+  c.fillStyle = color; c.fillText(text, pw / 2, ph / 2);
+  return { cv, w: pw, h: ph };
+}
+/** label() of the same look, drawn from a picture made once (centred at x, y) */
+export function labelPicture(text, x, y, size, color) {
+  if (fitCount !== picturesFit || artVersion !== picturesArt || pictures.size >= LOOK.TAG_PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
+  const key = size + "|" + color + "|" + text;
+  let p = pictures.get(key);
+  if (p === undefined) pictures.set(key, p = makePicture(text, size, color));
+  if (!p) return label(text, x, y, size, color);
+  ctx.drawImage(p.cv, Math.round((x - p.w / 2) * VIEW) / VIEW, Math.round((y - p.h / 2) * VIEW) / VIEW, p.w, p.h);
   if (PHONE) noteText("drawn", size);
 }
 export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, scaled = false) {

@@ -34,6 +34,7 @@ import { camSnap } from "./three/camera.js";
 import { practiceStep, setPracticeStep, setTutorial, tutorialPages } from "./tutorial-data.js";
 import { rebuild3D } from "./three/characters.js";
 import { applyPendingTier } from "./three/tier.js";
+import { dropTextPictures } from "./ui/text.js";
 
 // SPEC-012 AC 1c: the screen is the client's (the core has only the game's phase, G.phase). mode — one of MODES; lastReward — the
 // reward of the last level paid (payLevel's result: the win screen shows it), null after a new game is built
@@ -141,6 +142,7 @@ export function openMapTab() {
 // выход из идущего уровня до победы (пауза → Меню, перезапуск или другой уровень): платим только обнимашки.
 // Последнее сердечко уже снято (pendingWin идёт) — это победа: засчитываем её, как если бы досмотрели (правило детей: обнял — победил)
 function leaveLevel() {
+  dropTextPictures();   // SPEC-102: the names of this level are not needed any more
   // SPEC-051: a win settled on hide, the rain went on, and the kid leaves in it: what he collected since is paid now (the result event will not come); settledRain makes a second call pay nothing
   if (!G.tutorialGame && settledGame === G && G.phase === "rain" && (mode === "play" || mode === "pause")) payRainLate({ stats: { rainCoins: G.stats.rainCoins } });
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause")) return;   // SPEC-029: тренировка не платит

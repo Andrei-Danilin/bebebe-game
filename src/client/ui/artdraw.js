@@ -104,6 +104,8 @@ function drawSeg(q, at, stroke) {
   else if (stroke) ctx.strokeText(q.t, at.x, at.y);
   else ctx.fillText(q.t, at.x, at.y);
 }
+/** whether a text has an emoji or an arrow that is drawn as a picture or a shape (fillT / strokeT write it in pieces) */
+export const hasArtGlyph = text => artSegs(String(text)).length > 0;
 const ALIGN_K = { center: -0.5, right: -1, end: -1 };   // where a line starts, in widths from x, by textAlign (left / start: at x)
 function textArt(text, x, y, stroke) {
   text = String(text);

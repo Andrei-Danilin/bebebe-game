@@ -356,28 +356,37 @@ test.describe("touch device menus (SPEC-099)", () => {
     for (const [name, o] of Object.entries(out)) { expect(o.renders, `${name} renders ${round1(o.renders)}/s`).toBeLessThanOrEqual(cap * 1.2); expect(o.draws, `${name} draws the 2D layer ${round1(o.draws)}/s`).toBeLessThanOrEqual(cap * 1.2); }
     expect(errors).toEqual([]);
   });
-  test("SPEC-099 AC 2: a changed screen, a tap and a key draw the 2D layer in the very next frame", async ({ page }) => {
+  test("SPEC-099 AC 2: a changed screen, a tap, a key, a release, a wheel turn and a resize draw the 2D layer in the very next frame", async ({ page }) => {
     const errors = await openGame(page, { query: "?phone=1" });
     await settle(page);
-    // right after a draw (nextDraw) the periodic redraw is not due, so a draw in the next frame is the change's
-    const drawsAfter = async name => {
-      await nextDraw(page);
-      return page.evaluate(async name => {
-        const b = window.__bb, d = b.sim().draws;
-        const change = {
-          screen: () => { b.mode = "map"; },
-          tap: () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
-          key: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })),
-          resize: () => window.dispatchEvent(new Event("resize"))
-        }[name];
-        change();
-        await new Promise(res => requestAnimationFrame(res));
-        return b.sim().draws - d;
-      }, name);
-    };
+    // the change is made in the same evaluate that follows a draw (SPEC-102 AC 7): the periodic redraw is a tenth of a second away, so a draw in the next frame is the change's
+    const drawsAfter = name => nextDraw(page, async name => {
+      const b = window.__bb, d = b.sim().draws;
+      const change = {
+        screen: () => { b.mode = "map"; },
+        tap: () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
+        key: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })),
+        keyup: () => window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft", bubbles: true })),
+        wheel: () => window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true })),
+        resize: () => window.dispatchEvent(new Event("resize"))
+      }[name];
+      change();
+      await new Promise(res => requestAnimationFrame(res));
+      return b.sim().draws - d;
+    }, name);
     const r = {};
-    for (const name of ["screen", "tap", "key", "resize"]) r[name] = await drawsAfter(name);
-    expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, resize: 1 });
+    for (const name of ["screen", "tap", "key", "keyup", "wheel", "resize"]) r[name] = await drawsAfter(name);
+    expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, keyup: 1, wheel: 1, resize: 1 });
+    expect(errors).toEqual([]);
+  });
+  // SPEC-102 AC 7: nextDraw says so when the 2D layer draws nothing in its bound (sim mode draws nothing), and runs `after` right after a draw
+  test("SPEC-102 AC 7: nextDraw throws when nothing is drawn, and runs its function right after a draw", async ({ page }) => {
+    const errors = await openGame(page, { query: "?phone=1" });
+    await settle(page);
+    expect(await nextDraw(page, async n => n + 1, 41), "the function's result").toBe(42);
+    await page.evaluate(() => { window.__bb.sim(true); });
+    await expect(nextDraw(page)).rejects.toThrow(/drew nothing/);
+    await page.evaluate(() => { window.__bb.sim(false); });
     expect(errors).toEqual([]);
   });
   test("SPEC-099 AC 3: the first world frame and the first 2D screen are drawn before the game says it is ready", async ({ page }) => {
@@ -394,6 +403,72 @@ test.describe("touch device menus (SPEC-099)", () => {
     const at = await page.evaluate(() => /** @type {any} */ (window).__atReady);
     expect(at.gl, "3D draw calls before ready (the shaders compiled, the scene drawn once)").toBeGreaterThan(0);
     expect(at.ui, "the 2D layer drawn before ready").toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  });
+});
+// SPEC-102 AC 3: a name over a head is written (fillText) once and then copied; another name is written once more
+test("SPEC-102 AC 3: a name tag is written once, then drawn from its picture; a new name is written again", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.seedRandom(5); b.startGame(1); });
+  await frames(page);
+  const count = (names, draws) => page.evaluate(async ([names, draws]) => {
+    const b = window.__bb, proto = CanvasRenderingContext2D.prototype, of = proto.fillText, seen = Object.fromEntries(names.map(n => [n, 0]));
+    proto.fillText = function (t, ...a) { if (t in seen) seen[t]++; return of.call(this, t, ...a); };
+    try {
+      b.dropTextPictures();                      // (every tag is then new)
+      for (let d0 = b.sim().draws; b.sim().draws - d0 < draws;) await new Promise(r => requestAnimationFrame(r));
+    } finally { proto.fillText = of; }
+    return seen;
+  }, [names, draws]);
+  const names = await page.evaluate(() => { const b = window.__bb; return [...b.littles.filter((l, i) => i > 0).map(l => b.nameOf(l)), b.names.big]; });
+  expect(names.length).toBeGreaterThan(2);
+  const first = await count(names, 30);
+  expect(first, "each name is written once in 30 draws").toEqual(Object.fromEntries(names.map(n => [n, 1])));
+  await page.evaluate(() => window.__bb.setName("big", "Zed"));
+  const second = await count(["Zed", ...names], 30);
+  expect(second.Zed, "the new name is written once").toBe(1);
+  expect(errors).toEqual([]);
+});
+// SPEC-102 (review): a name picture is the same ink as label() writes — not resampled (a canvas pixel is a device pixel, VIEW is fractional on a phone) and not cut
+// (accented capitals, Й, descenders, the outline): its drawImage size is its canvas over VIEW, and the box of the ink it draws is the box label() draws, within a device pixel
+test.describe("SPEC-102 name pictures on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 });
+  test("SPEC-102 AC 3: a name picture is not resampled and its ink is label()'s ink, for es and ru names, 667×375 at 2×", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openGame(page, { query: "?phone=1" });
+    await frames(page);
+    const r = await page.evaluate(async () => {
+      const S = await import("./src/client/screen.js"), T = await import("./src/client/ui/text.js");
+      const { ctx } = S, names = ["Álvaro", "Épsilon Ñandú", "Ángela", "Йосиф", "Ёжик Щука", "gypsy Jorge", "ÁÉÍ"], out = { view: S.VIEW, ratio: [], boxes: [] };
+      const ink = (x, y, size) => {
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const X = Math.max(0, Math.floor((x - 130) * S.VIEW)), Y = Math.max(0, Math.floor((y - size * 2) * S.VIEW)), w = Math.ceil(260 * S.VIEW), h = Math.ceil(size * 4 * S.VIEW);
+        const d = ctx.getImageData(X, Y, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+        ctx.clearRect(X, Y, w, h); ctx.restore();
+        return [x0, y0, x1, y1];
+      };
+      ink(200.3, 100.6, 20);   // (clears the game's own drawing off the place)
+      const draw = ctx.drawImage, seen = [];
+      ctx.drawImage = function (img, ...a) { if (img !== S.ctx.canvas && a.length === 4) seen.push([img.width / a[2], img.height / a[3]]); return draw.call(this, img, ...a); };
+      try {
+        for (const size of [12, 15, 20]) for (const color of ["#ffffff", "#ff4d4d", "#222222"]) for (const name of names) {
+          const x = 200.3, y = 100.6;
+          T.dropTextPictures(); seen.length = 0;
+          T.label(name, x, y, size, color); const a = ink(x, y, size);
+          T.labelPicture(name, x, y, size, color); const b = ink(x, y, size);
+          out.ratio.push(...seen); out.boxes.push({ name, size, color, label: a, picture: b });
+        }
+      } finally { ctx.drawImage = draw; }
+      return out;
+    });
+    expect(r.view % 1, "VIEW is fractional here (the case that blurred)").not.toBe(0);
+    expect(r.ratio.length).toBeGreaterThan(20);
+    for (const [w, h] of r.ratio) { expect(w).toBeCloseTo(r.view, 6); expect(h).toBeCloseTo(r.view, 6); }
+    const bad = r.boxes.filter(q => q.label.some((v, i) => Math.abs(v - q.picture[i]) > 2)).map(q => `${q.name} ${q.size} ${q.color}: label ${q.label} picture ${q.picture}`);
+    expect(bad, "the ink box of a picture differs from label()'s by more than 2 device pixels").toEqual([]);
     expect(errors).toEqual([]);
   });
 });

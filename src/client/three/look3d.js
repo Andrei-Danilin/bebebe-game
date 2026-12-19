@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { CELL, COLS, ROWS, W } from "../../core/config.js";
 import { BIG_SKINS, EXTRAS, indexOfId } from "../../core/wardrobe.js";
 import { makeLook } from "../outfits.js";
-import { buildBigModel, buildLittleModel, charGroup, modelOf } from "./characters.js";
+import { buildBigModel, buildLittleModel, charGroup, modelOf, models } from "./characters.js";
 import { fadeState, isFrozen } from "./batch.js";
 import { blobInfo } from "./blobs.js";
 import { HOUSE_BUILDS, houseInfo, houseRoofs } from "./houses.js";
@@ -16,6 +16,8 @@ import { camera, renderer, scene, sun } from "./setup.js";
 import { HATCHED } from "./themes.js";
 import { G } from "../../core/active.js";
 
+// whether an object and every parent of it are visible
+const visibleUp = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
 // луч от камеры к голове героя: упирается ли в непрозрачную крышу
 function roofHides(e) {
   const m = modelOf(e);
@@ -108,11 +110,10 @@ const LOOK_PARTS = {
   // SPEC-040 AC 2: how the map is drawn — instanced batches (and the parts they replace), joined meshes, meshes still drawn one by one
   batch: () => {
     let instanced = 0, instances = 0, joined = 0, hidden = 0, drawn = 0, castingHulls = 0;
-    const vis = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
     mapGroup.traverse(o => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) { instanced++; instances += o.count; } else if (o.userData.joined) joined++;
-      if (o.userData.batched) hidden++; else if (vis(o)) drawn++;
+      if (o.userData.batched) hidden++; else if (visibleUp(o)) drawn++;
       if (o.userData.hull && o.castShadow) castingHulls++;
     });
     // SPEC-095 AC 3: what the per-frame matrix update walks (the scene without the frozen subtrees of retired originals) and what it leaves alone
@@ -129,7 +130,16 @@ const LOOK_PARTS = {
     scene.traverse(o => { if (o.isMesh && o.visible && o.layers.test(camera.layers)) { if (live && o.castShadow) casters++; if (o.receiveShadow) receivers++; } });
     return { shadows: { map: renderer.shadowMap.enabled, sun: sun.castShadow, casters, receivers, blobs: blobInfo() } };
   },
-  memory: () => ({ memory: { ...renderer.info.memory } })
+  memory: () => ({ memory: { ...renderer.info.memory } }),
+  // SPEC-102: how each model is drawn — the meshes drawn for it now (visible, on the camera's layer; skinned: the joined ones), the parts retired in its favour
+  models: () => {
+    const shown = o => visibleUp(o) && o.layers.test(camera.layers);
+    return { models: [...models].map(([id, m]) => {
+      let drawn = 0, skinned = 0, retired = 0;
+      m.root.traverse(o => { if (!o.isMesh) return; if (o.userData.batched) retired++; else if (shown(o)) { drawn++; if (o.isSkinnedMesh) skinned++; } });
+      return { id, drawn, skinned, retired };
+    }) };
+  }
 };
 // SPEC-025 AC 15 (tests): disposeTree on a test group — an own material with its own texture map, an own material on the shared
 // ground texture (and the shared toon gradient): which of them were freed (three.js "dispose" events)

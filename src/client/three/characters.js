@@ -10,7 +10,7 @@ import { P_COLORS } from "../outfits.js";
 import { simMode } from "../screen.js";
 import { dressBoss } from "./bosses.js";
 import { addDadExtra, addKidExtra } from "./extras.js";
-import { mergeModel } from "./batch.js";
+import { mergeModels } from "./batch.js";
 import { buildMap3D, builtKey, forgetMap, mapKey } from "./map3d.js";
 import { mapGroup } from "./mapstate.js";
 import { capsule, disposeTree, gradTex, INK3, ownMat, part, sphere, toon, wobbleSeed } from "./materials.js";
@@ -122,6 +122,8 @@ function addHair(head, look) {
 }
 const CLOAK_MAT = new THREE.MeshToonMaterial({ color: "#c4b5fd", gradientMap: gradTex, transparent: true, opacity: 0.28, depthWrite: false });
 const CLOAK_OUT = new THREE.MeshBasicMaterial({ color: "#7c3aed", side: THREE.BackSide, transparent: true, opacity: 0.18, depthWrite: false });
+// SPEC-102: the skinned meshes of a model wear twins of the two (a program is made per material: one drawn by skinned and plain meshes in one frame is looked up again at each switch)
+const CLOAK_SKIN_MAT = CLOAK_MAT.clone(), CLOAK_SKIN_OUT = CLOAK_OUT.clone();
 export function buildLittleModel(look, isPlayer, pid = 0, glove = null) {
   const root = new THREE.Group(), rig = new THREE.Group(); root.add(rig);
   const legs = [], arms = [], boots = [], gloveParts = [];
@@ -231,7 +233,7 @@ export function setCloak(m, on) {
   m.cloaked = on;
   m.root.traverse(o => {
     if (!o.isMesh || o === m.ring || o === m.bubble) return;
-    if (on) { o.userData.mat0 = o.material; o.material = o.material.side === THREE.BackSide ? CLOAK_OUT : CLOAK_MAT; }
+    if (on) { o.userData.mat0 = o.material; o.material = (o.material.side === THREE.BackSide ? [CLOAK_OUT, CLOAK_SKIN_OUT] : [CLOAK_MAT, CLOAK_SKIN_MAT])[+!!o.isSkinnedMesh]; }
     else if (o.userData.mat0) o.material = o.userData.mat0;
   });
 }
@@ -353,11 +355,12 @@ function buildCharacters() {
   charGroup = new THREE.Group(); scene.add(charGroup);
   wobbleSeed(1);                         // SPEC-021: контуры героев дрожат одинаково при каждой постройке
   models.clear();
+  const made = [];
   for (const l of G.littles) {
     const m = buildLittleModel(l.look, l.kind === "player", l.id, l.kind === "player" ? gloveOf(l.id) : null);
     m.rig.scale.setScalar(LITTLE_SCALE); m.ghost.scale.setScalar(LITTLE_SCALE);
     charGroup.add(m.root, m.ghost);
-    mergeModel(m);                       // SPEC-040 AC 2: a draw call per moving node and material, not per part
+    made.push(m);
     models.set("L" + l.id, m);
   }
   // SPEC-022: босс уровня — папа в образе босса (BOSS_LOOKS), крупнее (bossScale)
@@ -365,8 +368,9 @@ function buildCharacters() {
   if (G.big.boss) dressBoss(bm, G.big.boss);
   bm.rig.scale.setScalar(BIG_SCALE * bossScale(G.big));
   charGroup.add(bm.root);
-  mergeModel(bm);
+  made.push(bm);
   models.set("big", bm);
+  mergeModels(made);                     // SPEC-040 AC 2, SPEC-102: a draw call per material (skinned meshes on one skeleton), not per part
 }
 // SPEC-040 AC 3: how many times the scene was rebuilt (a new look, a new level, a restored context): main.js draws the world once after each,
 // even under a full-screen page (the picture on the canvas is stale)
