@@ -163,6 +163,9 @@ async function openGameHttp(page, { lang = "en", query = "", clearStorage = true
   return errors;
 }
 
+// SPEC-107: the win screen takes no Space / Enter / Q for LOOK.WIN_KEY_GUARD_MS after it opens: a test that presses a key there waits first
+async function winKeysOpen(page) { await page.waitForTimeout(await page.evaluate(() => window.__bb.CFG.WIN_KEY_GUARD_MS) + 50); }
+
 // Waits for two animation frames and one draw of the 2D layer, so it has redrawn after a state change.
 // SPEC-023 AC 5: in sim mode the frame loop draws nothing (and plays no logic), so waiting for frames there means the
 // test checks drawing on a page that does not draw — it throws.
@@ -412,4 +415,4 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
   navigator.serviceWorker.addEventListener("controllerchange", () => { clearTimeout(t); res(); }, { once: true });
 }));
 
-module.exports = { fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, winKeysOpen, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

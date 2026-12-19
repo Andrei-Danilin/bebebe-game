@@ -44,6 +44,7 @@ export const LOOK = {
   // SPEC-040: меню рисуют 3D не чаще MENU_FPS раз в сек; под полноэкранной страницей — не рисуют
   MENU_FPS: 30,
   MENU_FPS_TOUCH: 10,        // SPEC-099 (Andrei): a touch device redraws a menu at most this often; a tap, key or resize draws at once
+  WIN_KEY_GUARD_MS: 600,     // SPEC-107: ms — the win screen takes no Space / Enter / Q for this long (the kiss and kit keys of play are the same keys)
   WARM_START_MS: 4000,       // SPEC-099: ms — the longest the start waits for shader compile behind the splash
   TEXT_MEMO_MAX: 6000,       // entries of the text-width / text-fit memos before they are emptied
   FADE_SETTLED: 0.01,        // roof / tree / bush fade closer than this to its goal is settled (a frozen scene is not redrawn)
