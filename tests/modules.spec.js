@@ -466,7 +466,7 @@ test("no module over 900 lines", { tag: "@fast" }, () => {
 const ARCH = path.join(ROOT, "docs", "architecture.md");
 const SPEC_CORE = ["index", "config", "util", "hooks", "world", "level/layouts", "level/generate", "level/build", "level/validate", "path",
   "difficulty", "rules", "bots", "big", "game", "mood", "hearing", "autopilot", "practice", "progress-rules", "economy"].map(n => `src/core/${n}.js`);
-// AC 2 / 2e (Phase C): the client tree of the spec. Two names of AC 2 are not files,: three/skins.js
+// AC 2 / 2e (Phase C): the client tree of the spec. Two names of AC 2 are not files: three/skins.js
 // (the wardrobe previews are three/previews.js, AC 2e) and ui/overlay.js / ui/overlay-phone.js (replaced by the screen modules)
 const SPEC_CLIENT = ["main", "state", "debug", "screen", "input", "sound", "progress", "outfits", "art", "flow", "tutorial",
   "ui/draw", "ui/text", "ui/hud", "ui/phone", "ui/minimap", "ui/home", "ui/map", "ui/story", "ui/win",

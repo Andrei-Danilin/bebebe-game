@@ -43,7 +43,7 @@ export const LOOK = {
   MINIMAP_UNDER_PAD: 12,     // UI px — запас вокруг мини-карты для «под ней»
   // SPEC-040: меню рисуют 3D не чаще MENU_FPS раз в сек; под полноэкранной страницей — не рисуют
   MENU_FPS: 30,
-  MENU_FPS_TOUCH: 10,        // SPEC-099: a touch device redraws a menu at most this often; a tap, key or resize draws at once
+  MENU_FPS_TOUCH: 10,        // SPEC-099 (Andrei): a touch device redraws a menu at most this often; a tap, key or resize draws at once
   WARM_START_MS: 4000,       // SPEC-099: ms — the longest the start waits for shader compile behind the splash
   TEXT_MEMO_MAX: 6000,       // entries of the text-width / text-fit memos before they are emptied
   FADE_SETTLED: 0.01,        // roof / tree / bush fade closer than this to its goal is settled (a frozen scene is not redrawn)
@@ -54,7 +54,7 @@ export const LOOK = {
     ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
   ARROW_D: 30,               // CSS px — кружок стрелки у края экрана (диаметр)
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
-  // SPEC-032: кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
+  // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
   TIPTOE_BTN: { phone: 64, desk: 56, gap: 0.1, icon: 0.62, glow: "#facc15", glowW: 0.09, pulseMin: 0.55, pulseAmp: 0.35, pulseSpeed: 4, glowOut: 0.6, emoji: 0.8 },
   STICK_ZONE: 0.55,          // доля ширины слева, где касание создаёт джойстик
   // SPEC-038: плашка «Готова новая версия»: h, size / min — кегль, maxW — доля ширины, wait — сек
@@ -65,21 +65,21 @@ export const LOOK = {
   HEADBAND_LOOK: { band: "#1b1b1f", tailColor: "#ef4444", tail: 0.16 },
   // SPEC-041: лямки комбинезона — дуга arc × π, segs — отрезков дуги
   STRAP_LOOK: { arc: 0.6, segs: 10 },
-  // SPEC-041: картинка на карточке уровня — вид сверху: холст, рамка, домики и босс, закрытый уровень
+  // SPEC-041 (придумал Claude): картинка на карточке уровня — вид сверху: холст, рамка, домики и босс, закрытый уровень
   LEVEL_PREVIEW_LOOK: { px: 480, pxMin: 160, pxMax: 720, cache: 8, frame: 5, corner: 0.06, line: 3, paper: "#fffdf5", house: 0.9, boss: 1.15, dim: "rgba(255,255,255,.62)", lock: 0.42,
     deskFrac: 0.42, phoneFrac: 0.36, lines: 4 },
-  // SPEC-041: страница «Улучшения» — картинка, искорки после покупки, лента «Максимум», desk / phone
+  // SPEC-041 (придумал Claude): страница «Улучшения» — картинка, искорки после покупки, лента «Максимум», desk / phone
   UPG_PAGE_LOOK: { pic: 1.6, phone: { name: 17, effect: 14, gapMax: 14 }, spark: { time: 0.8, n: 6, size: 0.3, radius: 0.55, spin: 2, r0: 0.55, rGrow: 0.6, squash: 0.85, s0: 1.1, sShrink: 0.4, star: 0.35 },
     ribbon: { text: 0.42, textW: 0.86, ink: "#3d2b1f", fill: "#fbbf24", corner: 0.3, plateLine: 3, minLine: 2, line: 0.2, dy: 1 },
     desk: { top: 92, h: 372, pic: 86, picY: 74, nameY: 138, nameSz: 22, dotsY: 186, dotR: 9, effY: 206, effSz: 19, effLines: 2, btnY: 284, btnH: 54, noY: 346, noteY: 488, noteSz: 17 } },
   PHONE_BTN_MIN: 44,         // CSS px — кнопка на телефоне не меньше
   PHONE_HEART_MIN: 9,        // CSS px — шаг облачек злости на телефоне не меньше (сначала теснятся облачка, подпись целиком)
-  // SPEC-064 / 074 (Андрей): BTN — padX / gap — поле надписи и промежуток, minDesk / minIcon — наименьшие, text — кегль по роли (phone CSS px, desk UI px), одна строка; CARD — линия и поле
+  // SPEC-064 / 074 (Андрей; значения придумал Claude): BTN — padX / gap — поле надписи и промежуток, minDesk / minIcon — наименьшие, text — кегль по роли (phone CSS px, desk UI px), одна строка; CARD — линия и поле
   BTN: { padX: 12, gap: 8, minDesk: 14, minIcon: 44, step: 0.5,
     text: { main: { phone: 22, desk: 24 }, normal: { phone: 16, desk: 20 }, small: { phone: 15, desk: 16 }, homePlay: { phone: 26, desk: 34 }, homeSub: { phone: 20, desk: 26 } } },
   CARD: { border: 3, pad: 12, phonePad: 9 },
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
-  // SPEC-031 (Андрей): на телефоне текст истории × min(ширина / ref[0], высота / ref[1]) в пределах min…max; компьютер ×1
+  // SPEC-031 (Андрей; числа — Claude): на телефоне текст истории × min(ширина / ref[0], высота / ref[1]) в пределах min…max; компьютер ×1
   STORY_TEXT_SCALE: { ref: [844, 390], min: 0.72, max: 1.1 },
   // SPEC-032: the language screen — button size and gap, ring — glow ring of the highlighted button
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
@@ -95,7 +95,7 @@ export const LOOK = {
   RING_LOOK: { color: "#facc15", w: 4, r: 0.4 },
   // SPEC-062: the network panel of an online level — refresh / jitterWindow / copiedFor: s; font / left / top / width: CSS px
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
-  // SPEC-013: экраны онлайна (ui/online.js), UI px на компьютере, phone* — CSS px; card* — карточка ребёнка, toast — сек
+  // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js), UI px на компьютере, phone* — CSS px; card* — карточка ребёнка, toast — сек
   ONLINE_UI: { updateW: 280, phoneUpdateW: 260, updateGap: 16, phoneUpdateGap: 8, barH: 22, phoneBarH: 16, tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
     codeH: 66, phoneCodeH: 46, cardGap: 8, cardLine: 3, cardR: 14, card: "#fffdf5", cardOwner: "#fef3c7", cardYou: "#16a34a", cardBot: "#e2e8f0", ink: "#3d2b1f", soft: "#64748b", pill: "#ffffff", banner: "#fde68a",
     cardMinH: 88, preview: 0.9, toast: 2.2, kidSkin: "#cbd5e1", kidInk: "#1b1b1b",
@@ -298,9 +298,9 @@ export const LOOK = {
       bubbles: [[255 / 1024, 28 / 765, 177 / 1024, 87 / 765, 270 / 1024, 136 / 765], [785 / 1024, 43 / 765, 155 / 1024, 87 / 765, 867 / 1024, 150 / 765],
         [132 / 1024, 412 / 765, 113 / 1024, 78 / 765, 241 / 1024, 502 / 765], [633 / 1024, 396 / 765, 176 / 1024, 84 / 765, 664 / 1024, 516 / 765]],
       bubbleIn: [0.92, 0.86], bubbleLines: 3, bubbleLh: 1.15, bubbleScale: 0.75, bubbleInk: "#1b1b1b",
-      // SPEC-033: карточка «Как играть» после комикса — кегли (desk / phone), btnGrow — запас ширины «Учимся!» на широкие шрифты (CI ~ ×1.15)
+      // SPEC-033 (придумал Claude): карточка «Как играть» после комикса — кегли (desk / phone), btnGrow — запас ширины «Учимся!» на широкие шрифты (CI ~ ×1.15)
       card: { title: 52, phoneTitle: 30, line: 26, phoneLine: 18, titleLines: 2, phonePic: 0.58, btnGrow: 1.15 } },
-    // SPEC-033 / 032 / 074: picBig — доля ширины под клетку 1; rules — «Как играть»: share — доля ширины под правила, icon* — значок × кегль, frame* — рамка листа A;
+    // SPEC-033 / 032 / 074 (придумал Claude): picBig — доля ширины под клетку 1; rules — «Как играть»: share — доля ширины под правила, icon* — значок × кегль, frame* — рамка листа A;
     // rulesBtnMax — самая широкая кнопка «Как играть» верхней строки истории (доля строки)
     story: { rulesBtnMax: 0.44, pic: 0.47, picBig: 0.6, text: 22, phoneText: 18, rule: 17, phoneRule: 15, dot: 6, dotPic: [3.6, 2.8], paper: "#fffdf5", pencil: "#94a3b8", heart: "#f9a8d4", backW: 170,
       rules: { share: 0.55, phoneShare: 0.64, phoneShareMax: 0.8, icon: 1.6, iconMin: 1.3, iconGap: 0.35, rowGap: 4, phoneRowGap: 1.5, phoneLh: 1.1, ctl: 0.85, ctlGap: 6, btnIcon: 1.4,

@@ -1,7 +1,7 @@
 // SPEC-012 AC 8: how fast the core steps games side by side (the server of SPEC-013 runs many rooms in one Node process).
 // 100 games (1 autopilot player + 4 bots, levels spread over the worlds) stepped in turn at CFG.STEP (60 steps per
 // game-second) for 60 game-seconds; prints ms per game step (median, p95). Not a test gate: the numbers go into
-// docs/architecture.md. Target (spec): p95 ≤ 1 ms per game step.
+// docs/architecture/core-game.md "Headless core". Target (spec): p95 ≤ 1 ms per game step.
 //   npm run bench:core  [-- --games 100 --seconds 60]
 const path = require("path");
 const { pathToFileURL } = require("url");

@@ -22,7 +22,7 @@ export const ui = {
   dots: /** @type {string[]} */ ([]), albumInfo: /** @type {any} */ (null),   // SPEC-076: probes
   album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: Album state
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: sticker just picked up
-  secretNote: /** @type {null | { id: string, t: number, place?: any }} */ (null),   // SPEC-077
+  secretNote: /** @type {null | { id: string, t: number, place?: any }} */ (null),   // SPEC-077: the "New secret!" note (a secret new on this device) and the seconds since
   secrets: { jokes: /** @type {{ id: string, slot: string, t: number, drip: number }[]} */ ([]), cone: /** @type {Record<string, boolean>} */ ({}), cap: false },   // SPEC-077: reset per game by flow.js
   tip: /** @type {null | string} */ (null), tipInfo: null,   // SPEC-042: "New here!" card
   bigTag: /** @type {null | { x: number, y: number, w: number, h: number, below: boolean, sz: number, blocks: { x: number, y: number, w: number, h: number }[] }} */ (null),   // SPEC-048: Dad's name tag, this frame
@@ -46,20 +46,20 @@ export const ui = {
   // SPEC-013: online screens (ui/online.js): joining — code being typed; focus / ring as `settings`; shared — last Share (probe)
   online: { joining: false, step: /** @type {"choosing" | "waiting"} */ ("choosing"), mapInfo: /** @type {any} */ (null), focus: /** @type {null | number} */ (null), ring: false, code: "", toast: /** @type {null | { text: string, t: number }} */ (null), view: "", shared: /** @type {null | { how: string, url: string, text: string }} */ (null) },
   onlineBack: /** @type {null | (() => void)} */ (null),
-  // SPEC-013 (online/play.js): an online level is on this device (nothing pauses; presses go to the Room)
   purchasing: false,   // SPEC-061: the app's game update waits (app-update.js)
+  // SPEC-013 (online/play.js): an online level is on this device (nothing pauses; presses go to the Room)
   onlinePlay: false, onlineSlot: -1, onlineResult: false, onlineNote: /** @type {null | string} */ (null), onlinePress: /** @type {null | ((k: string) => void)} */ (null), onlineDone: /** @type {null | (() => void)} */ (null), onlineStop: /** @type {null | (() => void)} */ (null),
   // SPEC-050: host started the next level while this friend is on the win screen
   onlineNext: /** @type {null | { at: number, join: () => void, leave: () => void }} */ (null),
   homeBack: /** @type {null | (() => void)} */ (null),   // SPEC-033: back.js sets it
   kitHintRect: null,
   heardHintRect: null,
-  tutorialHintRect: null,
+  tutorialHintRect: null,   // the tutorial hint plates of this frame (drawing)
   // баннер уровня: при перезапуске < BANNER_REPEAT сек не повторяется
   banner: null,
   bannerShownAt: -Infinity,
   shopTab: "items",
-  upgSpark: /** @type {null | { k: string, t0: number }} */ (null),   // SPEC-041
+  upgSpark: /** @type {null | { k: string, t0: number }} */ (null),   // SPEC-041: sparks on upgrade card k, bought at ui.T = t0
   wardrobePage: "looks",
   // ---------- SPEC-017: карта уровней ----------
   // мир карты — G.world (selectWorld); mapSel — остановка с кольцом, null — следующий уровень; mapSwipe — смена мира на отпускании

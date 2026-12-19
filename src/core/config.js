@@ -37,18 +37,18 @@ export const CFG = {
   BEHIND_ANGLE: 2.2,         // насколько «сзади» надо быть для обнимашки (~126°)
   // SPEC-019: на цыпочках или бегом; Большой слышит бегущих рядом (решение детей: «иногда оборачивается на топот»)
   TIPTOE_MAX: 0.85,          // доля скорости (и наклона стика): до неё — на цыпочках (тихо), больше — бегом
-  TIPTOE_MULT: 0.8,          // на цыпочках (Shift / неполный наклон стика) — эта доля скорости
-  // SPEC-047: каждый SFX_GROWL_EVERY-й толчок уровня ещё и рычит (growl); числа звука — LOOK.AUDIO
+  TIPTOE_MULT: 0.8,          // на цыпочках (Shift / неполный наклон стика) — эта доля скорости (с сапогами тоже)
+  // SPEC-047 (звук; придумал Claude): каждый SFX_GROWL_EVERY-й толчок уровня ещё и рычит (growl); числа звука — LOOK.AUDIO
   SFX_GROWL_EVERY: 3,
   HEAR_RADIUS: 5,            // клеток — ближе этого Большой слышит бегущих вне своего взгляда
   NOISE_RATE: 1,             // шума в сек от одного бегущего рядом
   NOISE_DECAY: 0.8,          // шум тает в сек, пока рядом никто не бежит
-  NOISE_TURN: 0.3,           // шума — и Большой оборачивается на топот
+  NOISE_TURN: 0.3,           // шума (~0.3 с бега) — и Большой оборачивается на топот
   NOISE_WARN: 0.15,          // шума — над Большим 👂 (пора идти тише); ниже NOISE_TURN
   HEAR_WALL: 0.5,            // через стену шум считается с этой долей
-  HEAR_TURN_TIME: 0.35,      // сек — поворачивается на топот за это время (❓)
-  HEAR_CHANCE: 0.6,          // SPEC-032: шум дошёл до NOISE_TURN — оборачивается лишь с этой вероятностью (1 — всегда: тренировка 1)
-  HEAR_MISS_COOLDOWN: 1.5,   // SPEC-032: сек — «не расслышал»: шум сброшен, столько сек снова не слышит
+  HEAR_TURN_TIME: 0.35,      // SPEC-032 (придумал Claude): сек — поворачивается на топот за это время (❓)
+  HEAR_CHANCE: 0.6,          // SPEC-032 (придумал Claude): шум дошёл до NOISE_TURN — оборачивается лишь с этой вероятностью (1 — всегда: тренировка 1)
+  HEAR_MISS_COOLDOWN: 1.5,   // SPEC-032 (придумал Claude): сек — «не расслышал»: шум сброшен, столько сек снова не слышит
   HEAR_COOLDOWN: 4.5,        // сек после поворота на топот (от начала поворота) — снова не слышит
   HEAR_LOOK: [1, 1.5],       // сек — после поворота стоит и смотрит туда (не крутится)
   TIPTOE_NEAR: 1,            // клеток сверх HEAR_RADIUS — ближе боты и осторожный автопилот идут на цыпочках
@@ -61,7 +61,7 @@ export const CFG = {
   BOT_ATTACK_PAUSE: [20, 30], // сек — как часто боты сами идут обнимать (главное для них — спасать)
   HUG_CD: 1.5,               // SPEC-062: сек — после обнимашки тот же маленький не обнимает ещё HUG_CD + HUG_ANIM
   HUG_ANIM: 1.0,             // сек — маленький висит на спине у Большого (анимация обнимашки)
-  // SPEC-022: злость кончилась — папа добреет и идёт к двери своего дома, потом экран победы
+  // SPEC-022 (придумал Claude): злость кончилась — папа добреет и идёт к двери своего дома, потом экран победы
   KIND_WALK: 3,              // сек — дольше не идёт (дошёл раньше — победа сразу); часы уровня стоят
   // SPEC-037: Большой не стоит на месте: не сдвинулся за BIG_UNSTUCK_TIME — новая цель; лежащий друг для него «стена»
   BIG_UNSTUCK_TIME: 1,       // сек — идёт, а не сдвинулся (стена, лежащий друг) — меняет цель
@@ -71,12 +71,12 @@ export const CFG = {
   KIND_TURN: 6,              // рад/с — как быстро он поворачивается по дороге (и маленькие — к нему)
   KIND_ARRIVE: 12,           // px — ближе к точке у двери — дошёл
   KIND_HEARTS: 30,           // сердечек-частиц, когда добреет
-  // SPEC-051 (решение Кости и Андрея): монетный дождь после босса, уровень 20 каждого мира; числа — Claude
+  // SPEC-051 (решение Кости и Андрея): монетный дождь после босса, уровень 20 каждого мира; числа придумал Claude
   // WAIT / TIME / DROP / FADE — сек до дождя, дождя, падения, угасания; BASE + PER_WORLD × сложность — монет за первую победу, REPLAY_SHARE — при повторе;
   // RADIUS — клеток ХОДЬБЫ от игрока (мало места — +RADIUS_GROW), SPACING — между монетками; BURST, COLOR — подбор
   RAIN: { WAIT: 3, TIME: 5, DROP: 1, FADE: 0.3, BASE: 20, PER_WORLD: 4, VALUE: 1, REPLAY_SHARE: 0.5, RADIUS: 6.5, RADIUS_GROW: 2, SPACING: 1, BURST: 8, COLOR: "#fde047" },
   WIDE_PUSH_SHAKE: 0.4,      // сек — тряска экрана от широкого толчка
-  BOSS_EXTRA_HP: 2,          // злости у босса Парка, Поля, Города больше обычной на столько
+  BOSS_EXTRA_HP: 2,          // злости у босса Парка, Поля, Города больше обычной на столько (может быть больше BIG_HP_MAX)
   MAIN_BOSS_EXTRA_HP: 3,     // у самого злого папы (Школа 20)
   BOSS_SPEED: 5,             // px/с — босс быстрее (погоня, поиск, обход), но не быстрее BIG_CHASE_MAX
   WIDE_PUSH_R: 2.5,          // клеток — широкий толчок самого злого папы: все маленькие так близко перед ним…
@@ -84,8 +84,8 @@ export const CFG = {
   WIDE_PUSH_STAND: 1.5,      // сек — после широкого толчка стоит дольше обычного (PUSH_STAND): можно обнять
   BOT_WIDE_KEEP: 1,          // клеток — боты не подходят спереди к самому злому папе ближе WIDE_PUSH_R + столько
   WAVE_TIME: 0.6,            // сек — кольцо широкого толчка расходится
-  // SPEC-029: обучение — только для него, настоящие уровни эти числа не трогают (решение Андрея)
-  // вид тренировок: где папа стоит в начале (клетки), кусты, деревья, камни, лужи [x, y, w], цветочки
+  // SPEC-029: обучение — только для него, настоящие уровни эти числа не трогают (решение Андрея; числа придумал Claude)
+  // вид тренировок (придумал Claude): где папа стоит в начале (клетки), кусты, деревья, камни, лужи [x, y, w], цветочки
   TUTORIAL_LOOK: { dadStart: [12.5, 6.5], bushes: [[10, 2], [7, 9], [2, 10], [13, 3]], trees: [[19, 2], [12, 12], [5, 8]], rocks: [[16, 4]],
     ponds: [[6, 11, 3]], outStep: 3, flowerSeed: 29, flowers: 30, flowerColors: ["#fff27a", "#ff9ecb", "#ffffff", "#b5e3ff"],
     fallbackFig: 0.55, fallbackIcon: 0.85, fallbackPad: 8,   // запасная страница: доля ширины под фигурку, размер значка (доля места), поля (px)
@@ -98,7 +98,7 @@ export const CFG = {
       d: [["kids", "ui_magnifier", "fx_sparkle"], ["kids", "ui_album", "fx_hearts"], ["dad", "ui_sleep", "fx_dust"], ["kids", "ui_secrets", "fx_sparkle"]],   // SPEC-088: look for stickers and secrets
       ready: ["kindDad", "fx_hearts", "fx_confetti"]
     } },
-  TUTORIAL: {                // SPEC-029: обучение — тренировки 1 и 2 (только они)
+  TUTORIAL: {                // SPEC-029 (придумал Claude): обучение — тренировки 1 и 2 (только они)
     hearts1: 3, hearts2: 5,    // сердечек у папы в тренировке 1 и в тренировке 2
     hearChance: 1,             // SPEC-032: тренировка 1 — папа слышит топот всегда (урок «на цыпочках»); тренировка 2 — HEAR_CHANCE
     speedMult: 0.6,            // скорости папы (прогулка, погоня) — × от Парка 1
@@ -207,7 +207,7 @@ export const CFG = {
   // SPEC-008: автопилот игроков (только для баланса), px и сек: радиусы и таймеры его поведения (путь, предметы, спасение, обход, подход к спине, 🩹, 💋)
   AUTOPILOT: { repath: 0.35, itemReach: 120, pickSafe: 160, rescueSafe: 110, sneakNear: 200, orbit: 180, orbitStep: 0.9, orbitR: 60,
     arrive: 6, backNear: 95, backDist: 75, hugIn: 3, minStep: 1, kitWait: 6, kissAim: 0.15, kissReach: 0.9 },
-  // SPEC-042: у каждого мира своя хитрость (src/core/tricks/<имя>.js); в тренировках и обучении их нет; сменили число — clearLevelCache()
+  // SPEC-042: у каждого мира своя хитрость (src/core/tricks/<имя>.js; придумал Claude); в тренировках и обучении их нет; сменили число — clearLevelCache()
   WORLD_TRICK: { park: "puddles", field: "sprinklers", city: "truck", school: "bell", beach: "waves", winter: "footprints" },   // хитрость мира
   // SPEC-045 (решение Андрея): Парк бесплатный, одна покупка «Полная игра» открывает все миры и онлайн-комнаты (друзьям с бесплатной версией она не нужна).
   // enforce false — веб-бета, всё открыто; freeWorlds — миры без покупки; debugParam — ?full=0|1 (в релизе false)
@@ -216,14 +216,14 @@ export const CFG = {
   // QUICK_DROP — слот, ничего не приславший после hello, освобождается сразу; TELEPORT_PX — поправка героя больше — прыжок, меньше — гасится (CORRECT_RATE, 1/сек); PROTOCOL_HISTORY — версии с днём (UTC), когда сервер начал их требовать; LIVE_* — тишина до переподключения по токену; RESULT_LINE_MAX — больше монет за строку клиент не принимает
   ONLINE: { CODE_LEN: 5, CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789", MAX_LITTLES: 5, SNAP_HZ: 30, INTERP_MS: 70, MAX_MSG: 2048,
     REJOIN_TIME: 60, FRIEND_BONUS: 0.5, FRIEND_BONUS_MAX: 1.0, SHARE_STEP: 10, SHARE_DEFAULT: 50, EMPTY_ROOM_TTL: 120, IDLE_ROOM_TTL: 900, ROOMS_PER_IP_MIN: 5, JOINS_PER_IP_MIN: 20, SLOW_STEP_MS: 8, NAME_PARTS: 16, INPUT_STEPS: 2, TELEPORT_PX: 96, CORRECT_RATE: 5, DEAD_ZONE: 3, CAM_PULL: 2, PROTOCOL: 1, HELLO_TIMEOUT: 10, LOBBY_WRITE_MS: 10000, RESULT_WAIT: 2, JOIN_COUNTDOWN: 5, QUICK_DROP: 5, LIVE_MS: 3000, LIVE_PINGS: 3, LIVE_TRIES: 3, LIVE_STABLE: 3, RECONNECT_JITTER: 0.25, RESULT_LINE_MAX: 1000,
-    // SPEC-062 / SPEC-096 (online feel): REWIND_* — история Большого и откат для обнимашки и толчка; QUEUE_* — подстройка очереди ввода ребёнка (QUEUE_PCT-й перцентиль промежутков + QUEUE_JITTER_K разбросов, 0…QUEUE_MAX шагов), CATCHUP_* — доигрывание лишним шагом (CATCHUP_SLACK = INPUT_STEPS); INTERP_* — то же для снимков чужих;
+    // SPEC-062 / SPEC-096 (online feel; придумал Claude): REWIND_* — история Большого и откат для обнимашки и толчка; QUEUE_* — подстройка очереди ввода ребёнка (QUEUE_PCT-й перцентиль промежутков + QUEUE_JITTER_K разбросов, 0…QUEUE_MAX шагов), CATCHUP_* — доигрывание лишним шагом (CATCHUP_SLACK = INPUT_STEPS); INTERP_* — то же для снимков чужих;
     // PICK_CONFIRM_MS (+ пинг, CONFIRM_MARGIN_MS) — сколько ждёт подтверждения подбора; LATE_WORD_MUL — как долго помнит отменённую обнимашку; DEAD_ZONE (px), CAM_PULL (1/сек) — свой герой; VIEW_REPORT_* — как часто сообщать задержку картинки
     REWIND_KEEP_MS: 700, REWIND_CAP_MS: 650, REWIND_RTT_SHARE: 1, QUEUE_ADAPT: 1, QUEUE_MAX: 8, QUEUE_PCT: 0.98, QUEUE_JITTER_K: 1, QUEUE_DECAY_S: 2, QUEUE_MIN_GAPS: 30, INTERP_MAX_MS: 220, INTERP_PCT: 0.98, INTERP_JITTER_K: 1, INTERP_RATE: 0.05, OFFSET_SMOOTH: 0.05, EXTRAP_MS: 100, EASE_RATE: 8, VIEW_REPORT_MS: 20, VIEW_REPORT_GAP_MS: 1000, QUEUE_RESUME: 2, INTERP_MIN_GAPS: 8, QUEUE_WINDOW: 5, CATCHUP_SLACK: 2, LATE_WORD_MUL: 2, CATCHUP_RATE: 6, CATCHUP_BURST: 30, CONFIRM_MARGIN_MS: 50, RTT_SMOOTH: 0.3, PICK_CONFIRM_MS: 400,
     // SPEC-072 (стоимость сервера; «2 мин / 30 мин» одобрил Андрей): PLAY_IDLE_TTL — сек без изменения ввода у всех — уровень кончается без результата; PLAY_MAX — потолок уровня; INPUT_* / MSG_* — вёдра сообщений (в сек и запас), перерасход закрывает сокет; LEASE_* — аренда места; *_WRITE_MS, COUNTS_SEND_MS — как редко пишутся счётчики
     PLAY_IDLE_TTL: 120, PLAY_MAX: 1800, INPUT_RATE: 40, INPUT_BURST: 120, MSG_RATE: 10, MSG_BURST: 20, FLOOD_FACTOR: 3, ROOMS_OPEN_PER_IP: 6, LEASE_S: 1800, LEASE_RENEW_S: 600, STATS_WRITE_MS: 60000, COUNTS_SEND_MS: 60000,
     HEALTH_TIMEOUT: 4, HEALTH_RETRY: 15,   // SPEC-060: сек — ожидание GET /health (нет ответа — идём как раньше) и повтор на «сервер обновляется»
     ...DEPLOY.ONLINE },   // ORIGINS, SERVERS, SHARE_BASE, PROTOCOL_*: deploy.js (вне CORE_BUILD)
-  // SPEC-043: в каждом мире свой предмет рядом с бананом (в тренировках нет); числа — в WORLD_ITEMS
+  // SPEC-043: в каждом мире свой предмет рядом с бананом (придумал Claude; в тренировках нет); числа — в WORLD_ITEMS
   WORLD_ITEM: { park: "banana", field: "football", city: "cupcake", school: "plane", beach: "watermelon", winter: "snowball" },   // предмет мира
   // SPEC-043: shares — доли предметов в мирах со своим (в Парке — как раньше); lyingLife / bananaLife — на сколько сек дольше лежат арбуз, кекс / банан; bossMul — множитель эффекта у босса; cells, speed, hit, time, touch — клеток полёта, клеток/сек, px попадания, сек эффекта, px касания
   WORLD_ITEMS: {
@@ -341,7 +341,7 @@ export const GLOVES = {
 export const KISSES = { price: 20, pack: 5 };
 // Спасалка 🩹 (решение детей: 3 штуки; решение Андрея: цена 50), один запас на обоих игроков
 export const RESCUE_KIT = { price: 50, pack: 3 };
-// Монетки за уровень (числа — Claude, подбираются по отчёту баланса). Основа уровня n мира со сложностью d (0–4):
+// Монетки за уровень (числа придумал Claude, подбираются по отчёту баланса). Основа уровня n мира со сложностью d (0–4):
 // BASE + PER_LEVEL × n + PER_WORLD × d. Первая победа — вся основа, повтор — половина (решение детей: повтор дешевле).
 export const REWARD = {
   BASE: 15,                  // основа награды за уровень

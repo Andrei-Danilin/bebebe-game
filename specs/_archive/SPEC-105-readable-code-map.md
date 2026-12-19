@@ -1,6 +1,6 @@
 # SPEC-105 — A code map an agent can read whole, and a comment rule
 
-Status: ready
+Status: done (merged by "Merge SPEC-105", see git log)
 Complexity: M
 Branch: SPEC-105-readable-code-map
 Decided by: Andrei (2026-12-19, from the Fable whole-code review, findings Q2 and Q3 of `docs/reviews/2026-12-fable.md`: "the main thing is not to lose context"). No game rule, number or code changes: documentation, a docs guard, and comments only.
