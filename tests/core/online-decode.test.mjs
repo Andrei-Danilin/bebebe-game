@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, decodeResult, decodeRoomState } from "../../src/core/index.js";
 
-const human = (i, extra = {}) => ({ kind: "human", name: { adj: i, animal: 3 }, look: { hair: i }, connected: true, ...extra });
+const human = (i, extra = {}) => ({ kind: "human", name: { adj: i, animal: 3 }, look: { hair: i, hat: 0, jacket: 1, pants: 2 }, connected: true, ...extra });
 const state = (extra = {}) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 2, phase: "lobby", round: 1, locked: false, share: 50, step: "choosing", map: null,
   slots: [human(0), human(1), { kind: "bot" }, { kind: "bot" }, { kind: "bot" }], ...extra });
 const world = { open: true, reason: "start", unlocked: 3, won: 3, stars: "31" };
@@ -75,4 +75,21 @@ test("decodeResult: the reward keeps only known fields and part reasons; numbers
   assert.deepEqual(d.reward, { stars: 2, win: true, parts: [{ reason: "hugs", amount: 2 }], worldOpened: null });
   assert.deepEqual(d.coins, { hugs: 2 });
   assert.equal(decodeResult(result({ reward: "x" })).reward, null);
+});
+
+test("decodeRoomState: a look is four whole numbers inside the wardrobe's lists and known accessories, else null (a hair that is not there would make makeLook throw)", () => {
+  const look = (extra = {}) => decodeRoomState(state({ slots: [human(0, { look: { hair: 0, hat: 0, jacket: 0, pants: 0, ...extra } }), { kind: "bot" }] })).slots[0].look;
+  assert.deepEqual(look(), { hair: 0, hat: 0, jacket: 0, pants: 0 });
+  for (const bad of [{ hair: 999 }, { hat: -1 }, { jacket: 1.5 }, { pants: "1" }, { hair: null }]) assert.equal(look(bad), null, JSON.stringify(bad));
+  assert.deepEqual(look({ extra: "nope", dadExtra: "x".repeat(500) }), { hair: 0, hat: 0, jacket: 0, pants: 0 }, "an accessory that is not on its list is none");
+  assert.equal(decodeRoomState(state({ slots: [human(0, { look: [] }), { kind: "bot" }] })).slots[0].look, null);
+});
+
+test("decodeResult: more lines or parts than there are reasons are not honest: the rest is dropped and told; a slot or host out of the room is put back", () => {
+  const lines = Array.from({ length: 9 }, () => ({ reason: "hugs", amount: 1 })), problems = [];
+  const d = decodeResult(result({ lines, slot: CFG.ONLINE.MAX_LITTLES, host: CFG.ONLINE.MAX_LITTLES, opened: { world: "park", n: 2, by: CFG.ONLINE.MAX_LITTLES }, reward: { parts: Array.from({ length: 40 }, () => ({ reason: "hugs", amount: 1 })) } }), problems);
+  assert.equal(d.lines.length, 4);
+  assert.deepEqual(problems, ["line", "line", "line", "line", "line"]);
+  assert.deepEqual([d.slot, d.host, d.opened.by], [0, null, null]);
+  assert.equal(d.reward.parts.length, 11);
 });
