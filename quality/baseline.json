@@ -35,11 +35,11 @@
         "installDebug > capeClear": 15
       },
       "src/client/flow.js": {
-        "goBack": 19
+        "goBack": 17
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 31,
-        "initInput > window.addEventListener(\"keydown\")": 17,
+        "initInput > window.addEventListener(\"keydown\")": 15,
         "pollPads > list.forEach": 22
       },
       "src/client/main.js": {
@@ -49,8 +49,7 @@
         "setMode": 14
       },
       "src/client/online/lobby.js": {
-        "presenceChanges": 17,
-        "stepFromRoom": 14
+        "presenceChanges": 15
       },
       "src/client/online/net.js": {
         "createRoom": 23,
@@ -58,7 +57,7 @@
         "serverChoice": 13
       },
       "src/client/online/play.js": {
-        "onResult": 16,
+        "onResult": 15,
         "onlineFrame": 14,
         "onlineTick": 24
       },
@@ -995,7 +994,7 @@
         "cadence": 22
       },
       "src/client/flow.js": {
-        "goBack": 24
+        "goBack": 20
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 34,
@@ -1379,12 +1378,6 @@
     }
   },
   "knip": [
-    {
-      "category": "exports",
-      "file": "online/src/protocol.js",
-      "name": "MAP_REASONS",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
     {
       "category": "exports",
       "file": "online/src/protocol.js",

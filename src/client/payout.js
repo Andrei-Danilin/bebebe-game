@@ -1,6 +1,6 @@
 // What a level pays: the game's events into the saves (`applyGameEvent`: star coins, spent charges, found stickers and secrets, the result), the reward of a level
 // (`payLevel` by `computeReward`), leaving a level early, a win settled when the app is hidden, and an online result (`applyOnlineResult`). `lastReward` is what the win screen shows
-// (SPEC-106: split out of flow.js). Client module.
+// Client module.
 
 import { G } from "../core/active.js";
 import { addCoins, progress } from "../core/economy.js";

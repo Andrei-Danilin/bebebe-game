@@ -1,4 +1,4 @@
-// The DOM cards over the game (SPEC-106: one builder instead of two; the keys and the pad of an open card live here too). A card is `<div id class=bb-card><div>lines… <div class=row>buttons</div></div></div>`:
+// The DOM cards over the game (the keys and the pad of an open card live here too). A card is `<div id class=bb-card><div>lines… <div class=row>buttons</div></div></div>`:
 // the Oops and context-loss cards, the Leave dialog, the room questions, the parents' gate, the grown-ups' sub-views and the Full game card. Keys and pad reach the open card, not the game under it (input.js). Client module.
 
 import { LOOK } from "../look.js";

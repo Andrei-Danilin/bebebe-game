@@ -15,7 +15,6 @@ One line each: what, where it came from. The spec author turns a line into a spe
 - (SPEC-047 review, decided during the run, check with the kids/Andrei) The decoded sounds take ~12.5 MB (`__bb.audio.decodedBytes`; the jingles are stereo and 4–5 s): decode the jingles on demand, or play them through an element like the music, to cut it.
 - (SPEC-047 review, decided during the run, check with the kids/Andrei) Dad's sounds (push, wide push, growl, alert, heard, slip, kind, the dizzy loop) play at `AUDIO.OTHERS` (0.7) like the bots': the spec read literally — check in the listening check whether Dad should be as loud as the players.
 - Hug visibility when the Big One faces the camera (the Little One on his shoulders is partly hidden).
-- The lose screen code is unreachable since "no game over" — remove it or reuse it for a "Give up" button.
 - Progress between Safari and the installed iPhone app (separate storage on iOS) — out of scope in SPEC-001.
 - ~~`navigator.storage.persist()` once, so iOS is less likely to clear the home-screen app's progress when the phone is low on space (SPEC-001 architect review).~~ — done in SPEC-025 phase 2 (AC 5: asked once where it never prompts; the answer is kept in `bebebe-save.persist`).
 - ~~(SPEC-038 review) Name the sprite cache by `ASSETS_HASH` alone (`bebebe-assets-<ASSETS_HASH>`): every `SW_BUILD` bump renames it and installed apps fetch all sprites again today.~~ — done in SPEC-039: the sprite and the code caches are named `bebebe-b<SW_BUILD>-assets-<ASSETS_HASH>` / `-src-<SRC_HASH>` (a rebuild with the same sprites keeps them; a release changes neither).
@@ -744,3 +743,12 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-104 review) `__bb.simRun`'s `dt` argument: `tests/balance.spec.js` is its last caller that passes 1/30; move it to `CFG.STEP`, then drop the argument.
 - (SPEC-105 review) A guard for `docs/architecture/*.md`: fail on "AC \d" or "before SPEC-" (history belongs in the spec and the CHANGELOG), cap each file at about 100 KB, and trim the 11 SPEC mentions of `deployment.md` and the 7 of `tests-ci.md` in the same spec.
 - (SPEC-105 review) Move the comments-only check (the acorn token streams of `origin/master:<path>` and the file, comments and whitespace ignored) into `scripts/` for the next comment-trimming spec; SPEC-105 ran it from a scratch folder.
+- (SPEC-106 review, simplicity) `openShop(back, tab)` and `setShopTab` both set the tab and the page: `openShop` should call `setShopTab` for the part they share.
+- (SPEC-106 review, simplicity) The "clear the tip" pair (`ui.tip = null; ui.tipPlay = null`) is written in `closeCard`, `resetShopAndMap` and `closeTip`: one `clearTip()` helper.
+- (SPEC-106 review, simplicity) `if (ui.onlineDone) ui.onlineDone()` is written in several places: `ui.onlineDone?.()`.
+- (SPEC-106 review, simplicity) `withScene` (`scenes.js`) and the "scene first, then go" lines of `toMap` / `toHome` / `shopAfterWin` / `nextLevel` repeat one shape: one helper.
+- (SPEC-106 review, simplicity) `beginLevelView`: `startGame`, `retryLevel` and `openOnlineLevel` end with the same few lines that put a built game on screen.
+- (SPEC-106 review, simplicity, needs a spec) Pad B means "Escape" on every screen: the table could drop the `pad: [1]` entries and call `goBack`; a few screens (Pause: B = the map) differ today, so the kids' rule must be named first.
+- (SPEC-106 review, simplicity) Export `div` of `ui/card.js` (it is written again in `ui/grownups.js` and the Oops card).
+- (SPEC-106 review, simplicity) One `isObj` for `save.js` (`plainObj`) and `core/snapshot.js` (which the Worker's message check already shares since SPEC-106).
+- (SPEC-106 review, simplicity) The room-creation path of the Worker should use `validCode` (`online/src/limits.js`) instead of its own code check.

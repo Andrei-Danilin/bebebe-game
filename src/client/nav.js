@@ -1,5 +1,5 @@
 // The screen change: `setMode` is the one writer of the screen (state.js holds `mode`, `setModeValue` is called only here) and it resets the menus'
-// state that belongs to the screen left; `openSettings`. Everything that moves between screens imports it (SPEC-106: split out of flow.js). Client module.
+// state that belongs to the screen left; `openSettings`. Everything that moves between screens imports it. Client module.
 
 import { G } from "../core/active.js";
 import { closeNameInput, nameInput, sticks } from "./devices.js";

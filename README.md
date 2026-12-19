@@ -95,7 +95,7 @@ pencil sketch says "Comic coming soon". **❓ How to play** on the story screen 
 pictures, the tutorial's first picture sheet and the controls; its **Pictures** button pages through all the tutorial
 pictures, and **Practice** plays the two practice games.
 
-After a level: the win screen offers the next level, the **Map** and **Character** (its Items tab; the lose screen too); the pause
+After a level: the win screen offers the next level, the **Map** and **Character** (its Items tab); the pause
 menu offers Continue, Map and Home.
 
 ## Install on iPhone

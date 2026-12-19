@@ -67,7 +67,7 @@ const closeSub = () => hideCard("grownups");
 // `hl`: the button the highlight (Enter / pad A) starts on
 const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];
 function subView(lines, buttons, text = null, hl = 0) {
-  const el = showCard("grownups", [L().forGrownUps, ...lines], buttons.map(([label, name, fn]) => [label, fn, name]), { page: true, title: true, back: WAYS_OUT, hl }), box = el.firstChild, row = el.querySelector(".row");
+  const el = showCard("grownups", [L().forGrownUps, ...lines], buttons, { page: true, title: true, back: WAYS_OUT, hl }), box = el.firstChild, row = el.querySelector(".row");
   let area = null;
   if (text !== null) {
     area = document.createElement("textarea");
@@ -80,26 +80,26 @@ function subView(lines, buttons, text = null, hl = 0) {
 }
 // copy: the code into the clipboard (codeCopied) and always as selected text to copy by hand (the fallback)
 export function copyCode() {
-  const code = saveCode(), v = subView([], [[L().ok, "back", closeSub]], code);
+  const code = saveCode(), v = subView([], [[L().ok, closeSub, "back"]], code);
   v.area.readOnly = true; v.area.select();
   const done = () => { if (v.el.isConnected) { const m = document.createElement("div"); m.className = "note"; m.dataset.note = "codeCopied"; m.textContent = L().codeCopied; v.el.firstChild.insertBefore(m, v.area); } };
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => { /* the selected text is the fallback */ }); } catch (e) { /* no clipboard */ }
 }
 // paste: a text field (navigator.clipboard.readText would prompt on iOS), then the code is checked and confirmed
 export function pasteCode(msg = null) {
-  const v = subView(msg ? [msg] : [], [[L().ok, "importCode", () => checkCode(v.area.value)], ["✕", "back", closeSub]], "");
+  const v = subView(msg ? [msg] : [], [[L().ok, () => checkCode(v.area.value), "importCode"], ["✕", closeSub, "back"]], "");
   v.area.focus();
 }
 function checkCode(text) {
   const r = readCode(text);
   if (!r.ok) { pasteCode(L()[r.error]); return; }
-  subView([L().importConfirm], [[L().ok, "importYes", () => { if (importSave(r.save)) { progressReplaced(); closeSub(); } else pasteCode(L().codeBad); }], [L().resetCancel, "importNo", closeSub]]);
+  subView([L().importConfirm], [[L().ok, () => { if (importSave(r.save)) { progressReplaced(); closeSub(); } else pasteCode(L().codeBad); }, "importYes"], [L().resetCancel, closeSub, "importNo"]]);
 }
 const when = at => { try { return new Date(at).toLocaleString(lang === "pt" ? "pt-BR" : lang === "es" ? "es-AR" : lang); } catch (e) { return String(at); } };
 // the stored copies (newest kinds first) → a button each: the date, the stars and the coins it holds
 export async function showCopies() {
   const list = await listCopies();
-  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, "copy:" + q.name, () => restoreAndClose(q.name)])).concat([["✕", "back", closeSub]]));
+  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, () => restoreAndClose(q.name), "copy:" + q.name])).concat([["✕", closeSub, "back"]]));
   v.el.dataset.copies = list.map(q => q.name).join(",");
 }
 export async function restoreAndClose(name) {
@@ -108,14 +108,14 @@ export async function restoreAndClose(name) {
 }
 export function showLog() {
   const text = errorLog().map(e => `${e.message}${e.count > 1 ? " ×" + e.count : ""} · ${e.mode} · ${e.level} · ${e.version}${e.stack ? "\n" + e.stack : ""}`).join("\n\n");
-  const v = subView([L().errorLog], [[L().copy, "copyLog", () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }], [L().ok, "back", closeSub]], text);
+  const v = subView([L().errorLog], [[L().copy, () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }, "copyLog"], [L().ok, closeSub, "back"]], text);
   v.area.readOnly = true;
 }
 // SPEC-086: the privacy policy — the text of src/i18n.js (privacyDoc: the site's page and the facts table copy the same text), scrollable, with the page's address as plain text (no link out of the app: Families policy). Reached only from the grown-ups screen
 export function showPrivacy() {
-  const doc = privacyDoc(lang), v = subView([doc.title], [[L().ok, "back", closeSub]]);
+  const doc = privacyDoc(lang), v = subView([doc.title], [[L().ok, closeSub, "back"]]);
   const text = document.createElement("div"), web = document.createElement("div");
-  text.className = "legal-text"; text.tabIndex = 0;   // (index.html: .bb-card .legal-text; focusable; ↑ / ↓ and the D-pad scroll it: input.js scrollCard)
+  text.className = "legal-text"; text.tabIndex = 0;   // (index.html: .bb-card .legal-text; focusable; ↑ / ↓ and the D-pad scroll it: ui/card.js scrollCard)
   const add = (kind, t) => { const d = document.createElement("div"); d.className = kind; d.textContent = t; text.append(d); };
   for (const s of doc.sections) {
     add("h", s.h);
@@ -145,7 +145,7 @@ function showFullGame() {
   const owned = fullOwned();
   const lines = [L().fullGame, L().fullGameOpens.map(t => "✔ " + t).join("   "), L().fullGameTerms, L().fullGameFriends];   // (the three things on one line: the phone page must not scroll)
   if (owned) lines.push(L().fullGameOwned);
-  const v = subView(lines, [[L().getFull, "getFull", () => { /* the store comes later */ }], [L().restorePurchase, "restorePurchase", () => { /* the store comes later */ }], [L().ok, "back", closeSub]]);
+  const v = subView(lines, [[L().getFull, () => { /* the store comes later */ }, "getFull"], [L().restorePurchase, () => { /* the store comes later */ }, "restorePurchase"], [L().ok, closeSub, "back"]]);
   for (const name of ["getFull", "restorePurchase"]) {
     const b = /** @type {HTMLButtonElement} */ (v.el.querySelector(`[data-act=${name}]`));
     b.disabled = true;   // (index.html: .bb-card.tight button:disabled)
@@ -166,7 +166,7 @@ function cancelReset() { if (ui.resetArmed) armReset(); }
 export function askReset() {
   cancelReset();
   armReset();
-  const v = subView([L().resetAsk], [[L().resetConfirm, "resetYes", doReset], [L().resetCancel, "resetNo", () => { cancelReset(); closeSub(); }]], null, 1);   // the highlight (Enter / pad A) starts on "No, keep it"
+  const v = subView([L().resetAsk], [[L().resetConfirm, doReset, "resetYes"], [L().resetCancel, () => { cancelReset(); closeSub(); }, "resetNo"]], null, 1);   // the highlight (Enter / pad A) starts on "No, keep it"
   const yes = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetYes]"));
   yes.style.opacity = "0.5";
   setTimeout(() => { yes.style.opacity = ""; }, CFG.RESET_CONFIRM_DELAY * 1000);   // a detached card just ignores it
@@ -181,7 +181,7 @@ function doReset() {
 export const askErase = () => askGate(confirmErase, false);
 // the highlight (Enter / pad A) starts on "No, keep it"
 function confirmErase() {
-  subView([L().eraseAll + "?"], [[L().resetConfirm, "eraseYes", () => { eraseAll().then(() => location.reload()); }], [L().resetCancel, "eraseNo", closeSub]], null, 1);
+  subView([L().eraseAll + "?"], [[L().resetConfirm, () => { eraseAll().then(() => location.reload()); }, "eraseYes"], [L().resetCancel, closeSub, "eraseNo"]], null, 1);
 }
 
 // ---------- the save notes ----------

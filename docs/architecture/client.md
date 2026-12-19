@@ -75,7 +75,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 
 ### Where the one-file game's blocks live
 
-- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (pointer sticks and pads in `devices.js`); client effects: `fx.js`.
+- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (one `ACTIONS` table for the screens, `RINGS` for the menus with a ring and the home screen: the keys and the pad look the press up there; pointer sticks and pads in `devices.js`); client effects: `fx.js`.
 - Saves, wardrobe, names, worlds: `progress.js`, `outfits.js`, `names.js`, `shop.js`, `menus.js`; the storage itself: `save.js` + `storage.js`.
 - Screens, map, story, scenes: `nav.js` (the screen change), `menus.js` (map, level card, Character), `scenes.js` (story and scenes), `level.js` (the level's life), `payout.js` (what a level pays), `flow.js` (`goBack`, `resetMenus`); the tutorial machine: `tutorial.js` + `tutorial-data.js` (the practice games' rules are in the core, `src/core/practice.js`).
 - The 2D layer: `ui/**`; the 3D layer: `three/**`; the main loop: `main.js`; `window.__bb`: `debug.js`.

@@ -94,7 +94,7 @@ export function drainEvents() {
   const list = g.fx;
   g.fx = [];
   for (const e of list) {
-    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in payout.js)
+    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial
       if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e);
       // a secret has two handlers: applyGameEvent records it (the save, the note, the long part), and the one-off part (word, burst, sound) is drawn here, in the client's visual randomness
       if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e));

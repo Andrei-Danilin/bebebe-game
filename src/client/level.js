@@ -1,5 +1,5 @@
 // The client's games and the life of a level: every build makes a new game object (createGame) and makes it the active game G (what the scene shows and __bb reads);
-// start, restart and pause; the 💋 / 🩹 presses; the level banner; the stock and the looks of the kids; an online level's view game (SPEC-106: split out of flow.js). Client module.
+// start, restart and pause; the 💋 / 🩹 presses; the level banner; the stock and the looks of the kids; an online level's view game. Client module.
 
 import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";

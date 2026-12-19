@@ -277,7 +277,7 @@ test.describe("on a phone", () => {
 
 // SPEC-032 AC 18–20: with the art loaded no screen draws an emoji as text — every one has its picture (EMOJI_ART: the older art
 // and sheet 35). Home, map (also the world tabs and a locked world), level card, Character (every tab, the friends page), Story,
-// How to play, Pictures, win, lose, pause, the HUD with Dad's marks, the phone controls. Allow-list: each entry says why.
+// How to play, Pictures, win, pause, the HUD with Dad's marks, the phone controls. Allow-list: each entry says why.
 const EMOJI_OK = {
   // SPEC-091: ▶ ◀ left this list — fillT / strokeT draw them as triangles (ARROW_SHAPES), they never reach fillText (tests/arrows.spec.js)
   // SPEC-049: 🎵 (ui_music_on / ui_music_off) and ⏭ (ui_skip) have their pictures from art/42 and left this list
