@@ -1,6 +1,6 @@
 # SPEC-102 — A lighter level on weak phones
 
-Status: ready
+Status: done (merged by "Merge SPEC-102", see git log)
 Complexity: M
 Branch: SPEC-102-lighter-play
 Decided by: Andrei (2026-12-18, after SPEC-099 on his Galaxy A20s and S20: "Если безопасно сделать еще для оптимизации давай делать" — if it is safe to do more for optimisation, do it; the graphics are cartoonish and may be simplified); the measures and numbers are Claude's. No rule or gameplay change.
@@ -59,6 +59,21 @@ Scratch scripts (Playwright + CDP `Emulation.setCPUThrottlingRate`, rAF callback
 | | T | 37.3 / 70.8 | 22.0 | 117 |
 | | B | 42.0 / 70.2 | 20.4 | 59 |
 
+After the review fixes (frustum culling back on with a fixed sphere; "spread" = the bots where the autopilot leaves them, some off the screen; median of 3 alternating runs, a machine that was busier than before: the S20 "game" A row ran at 10 fps):
+
+| profile, scene | | frame callback p50 / p95 ms | fps | draw calls |
+|---|---|---|---|---|
+| S20 ×4, game | A | 63.5 / 140 | 10.1 | 129 |
+| | B | 34.9 / 61.9 | 19.2 | 81 |
+| S20 ×4, spread | A | 30.3 / 45.4 | 28.8 | 106 |
+| | B | 28.1 / 45.3 | 30.7 | 67 |
+| A20s ×6, game | A | 70.1 / 110.4 | 10.5 | 137 |
+| | B | 68.3 / 114.2 | 11.0 | 80 |
+| A20s ×6, spread | A | 53.4 / 99.7 | 15.8 | 106 |
+| | B | 57.4 / 96.7 | 15.8 | 58 |
+
+The draw calls with bots off the screen are the same as before the culling fix for the near ones; the calls of the "spread" rows are lower than the "game" ones by the characters outside the frustum (a culled character costs no call). The frame times are inside the noise again, except the one S20 "game" pair where A hit a slow patch.
+
 Per model (`look3D("models")`, park 1): a Little One 13 → 2 drawn meshes (the hero 14 → 3 with the ring), Dad 25 → 7; the whole scene 135 → 67 calls. Name tags: no name is written per frame any more (once, then `drawImage`; `txt.js` count of text calls in a level: only the plates' fixed words, the timer and the hint remain).
 
 What the numbers say, honestly: the draw calls fell by 45–60 %, but on this computer under CPU throttling the frame time did not move beyond the noise (the CPU profile of 8 s at ×4: `render3D` 3248 → 3174 ms, `drawUI` 1483 → 1503 ms). The cost of a call here is three.js's JavaScript (uniforms, matrices), which one skinned mesh of many parts pays for the bone it uses; what falls is the work of the driver and the GPU (state changes, vertex-array switches), which a computer under throttling does not show but a phone's Mali/Adreno does, as SPEC-040 found for the map. The change is the same picture (a pixel test), so it is kept; the phone check is Andrei's: the S20 and the A20s.
@@ -66,5 +81,6 @@ What the numbers say, honestly: the draw calls fell by 45–60 %, but on this co
 ## Tried and dropped
 - **Start in tier low when `navigator.deviceMemory` ≤ 2**: only a GPU gain, not measurable here, and Chrome reports 2 for a 3 GB phone like the A20s; SPEC-075 AC 12 keeps "low" for a step-down or a hand choice. Dropped (open point for Andrei: try it by hand on the A20s via the quality setting first).
 - **Skinned meshes per model with a skeleton each**: one bone texture per model cost 1–2.7 ms of the frame at ×4 (six skeletons updated and uploaded); one shared skeleton brought it to ≈ 0.1 ms.
+- **Frustum culling off for the skinned meshes** (the first version): an off-screen character was still drawn; now each keeps culling with a fixed sphere (`LOOK.CHAR_SPHERE`).
 - **One material for skinned and plain meshes**: a program re-lookup at every change of kind; `SKIN_MAT` clones remove it.
 - **`drawHUDPhone` changes**: no clear waste (above).
