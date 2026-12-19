@@ -17,6 +17,7 @@ import { setMode } from "./nav.js";
 import { lastReward, leaveLevel, takeUnlockDue } from "./payout.js";
 import { ports } from "./ports.js";
 import { saveProgress } from "./progress.js";
+import { clearTutorial } from "./tutorial-data.js";
 import { openedWardrobe } from "./rewards.js";
 import { setLastWorld } from "./save.js";
 import { openScene, sceneBefore, withScene } from "./scenes.js";
@@ -168,7 +169,7 @@ const endingDue = () => !!lastReward && lastReward.win && lastReward.world === M
 // the level is left (a win settled or paid), the ending scene first when it is due, then the showcase game is built and the screen opens
 export function toMap() {
   if (onlineHolds()) return;
-  leaveLevel();
+  leaveLevel(); clearTutorial();
   if (endingDue()) { openScene("ending", toMap); return; }
   const w = ui.openedWorld;                                     // a win opened a world: the map goes to it (selectWorld builds its level)
   if (!(w && w !== G.world && isOpenNow(w))) resetWorld(G.players);
@@ -177,7 +178,7 @@ export function toMap() {
 }
 export function toHome() {
   if (onlineHolds()) return;
-  leaveLevel();
+  leaveLevel(); clearTutorial();   // (a practice left by Home or the Oops card must not come back as the next level or the next "Practice")
   if (endingDue()) { openScene("ending", toHome); return; }
   resetWorld(G.players); setMode("home"); ui.worldBanner = null;
 }

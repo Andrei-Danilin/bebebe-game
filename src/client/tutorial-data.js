@@ -62,3 +62,5 @@ export const tutorialHintOn = () => mode === "play" && G.pendingWin <= 0 && !G.b
 // setters (SPEC-011 AC 5: other modules change this module's state only through them)
 export function setTutorial(v) { tutorial = v; }
 export function setPracticeStep(v) { practiceStep = v; }
+// the tutorial is over or left for good (the map, Home, the Oops card's Home, a reset): no steps and no practice game for the next one
+export function clearTutorial() { tutorial = null; practiceStep = 0; }

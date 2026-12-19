@@ -11,7 +11,7 @@ import { answerLang, setSoundSetting } from "./save.js";
 import { resetStory, sceneSkip, storyBackKey } from "./scenes.js";
 import { playSound } from "./sound.js";
 import { mode, ringReset, ui } from "./state.js";
-import { setPracticeStep, setTutorial } from "./tutorial-data.js";
+import { clearTutorial } from "./tutorial-data.js";
 
 // today's Escape per screen: play → pause, pause → play, a menu → its parent, win → the map; the home screen: the Leave dialog
 const BACK_TO = { map: "home", settings: "home", grownups: "settings" };   // the screens whose back is one fixed screen
@@ -32,7 +32,7 @@ export function goBack() {
 // every menu's state as at launch (tests: resetGame); and no practice
 export function resetMenus() {
   document.getElementById("leave")?.remove();   // the Leave dialog (back.js) is not left over a reset menu
-  closeNameInput(false); resetShopAndMap(); resetStory(); setTutorial(null); setPracticeStep(0);
+  closeNameInput(false); resetShopAndMap(); resetStory(); clearTutorial();
   ringReset(ui.settings); ui.settings.pick = null; ringReset(ui.grown);
 }
 export const nextLang = () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
