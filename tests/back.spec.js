@@ -342,3 +342,24 @@ test("Escape closes the top card: a grown-ups card (its ✕), and an Oops card o
   await page.keyboard.press("Escape");
   expect(await dialog(page), "Escape on the Leave dialog alone is its No").toBe(null);
 });
+
+// SPEC-107 (B11): Escape and the pad drop a press while a screen change waits for its pictures; the system Back did not
+test("a system Back while a screen waits for its picture does nothing (as Escape does), and works once the picture is there", async ({ page }) => {
+  let release = () => {};
+  const gate = new Promise(r => { release = r; });
+  await page.route(/\/assets\/map_bg_[a-z]*\.webp$/, async route => { await gate; await route.continue(); });
+  await openGame(page);
+  await touch(page);
+  const wait = await page.evaluate(() => window.__bb.CFG.ART_WAIT);
+  await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 30; window.__bb.openMap(); });
+  try {
+    await page.waitForFunction(() => window.__bb.artInfo.holding === true, null, { polling: 20, timeout: 15000 });
+    await page.evaluate(() => { window.__popped = false; window.addEventListener("popstate", () => setTimeout(() => { window.__popped = true; }, 0), { once: true }); history.back(); });
+    await page.waitForFunction(() => window.__popped === true);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.artInfo.holding]), "held: the Back changed no screen").toEqual(["map", true]);
+    expect(await guard(page), "and the guard is back").toBe(true);
+  } finally { release(); await page.evaluate(w => { window.__bb.CFG.ART_WAIT = w; }, wait); }
+  await frames(page);
+  await systemBack(page);
+  expect(await mode(page), "the picture is there: Back goes home").toBe("home");
+});
