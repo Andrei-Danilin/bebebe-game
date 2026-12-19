@@ -1,6 +1,6 @@
 # SPEC-107 — Small bug fixes from the whole-code review
 
-Status: ready
+Status: done (merged by "Merge SPEC-107", see git log)
 Complexity: M
 Branch: SPEC-107-small-bugs
 Decided by: Andrei (2026-12-19: the order of the Fable review's fix specs — small bugs first). Claude chose each fix inside the review's suggestion. No kids' rule changes, no number of the game changes, no wire change (`COMPAT` and `PROTOCOL` stay).
