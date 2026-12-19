@@ -149,7 +149,7 @@ Details: `docs/release-android.md`. The app gets the game's files from signed bu
 - `android/native-version.json` (`bundleNeeds` → the manifest's `minNative`, and the native fingerprint; `scripts/native-version.js`) says when a store release is needed.
 - The plugin is `@capgo/capacitor-updater` in manual mode (no cloud address, logging off; `capacitor.config.json` `CapacitorUpdater`); it also carries Play in-app updates.
 - The bundle leaves the privacy page out (`SITE_ONLY` of `scripts/app-bundle.js`).
-- `window.__bb` has `appUpdateNow` / `setAppUpdateNow` (see [window.__bb](debug-bb.md#windowbb)).
+- `window.__bb` has `appUpdateNow` / `setAppUpdateNow` (see [window.__bb](debug-bb.md#window__bb)).
 
 ### Privacy, capacity, costs
 
