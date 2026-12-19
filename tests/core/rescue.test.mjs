@@ -76,17 +76,6 @@ test("a fallen kid with no helper still goes home when the timer runs out", () =
   assert.equal(g.stats.rests, 1);
 });
 
-test("DOWN_PAUSE_HELPED 0 is the old rule (the timer runs while a friend helps; kept for the recorded baseline game)", () => {
-  const keep = CFG.DOWN_PAUSE_HELPED;
-  try {
-    CFG.DOWN_PAUSE_HELPED = 0;
-    const { g, l0, back } = setup();
-    back(); run(g, 2);
-    near(l0.downTimer, CFG.DOWN_TIME - 2);
-  } finally { CFG.DOWN_PAUSE_HELPED = keep; }
-  assert.equal(keep, 1, "the kids' rule is on");
-});
-
 test("practice games keep no timer at all (unchanged)", () => {
   const g = createGame({ world: "park", n: 1, seed: 3, practice: { step: 2 }, slots: [{ slot: "p1", kind: "player" }], fx: false });
   const l = g.littles[0];

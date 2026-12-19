@@ -230,7 +230,7 @@ export function spawnItem() {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
     const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
-    if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || (CFG.WORLD_ITEMS_ON && trickKeepsDadOut(p.x, p.y))) continue;   // SPEC-043: not where a spray or a wave keeps Dad out (WORLD_ITEMS_ON 0: the game before the spec)
+    if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y)) continue;   // SPEC-043: not where a spray or a wave keeps Dad out
     G.items.push({ id: (G.itemSeq = G.itemSeq + 1), kind, x: p.x, y: p.y, t: 0, life: itemLife(kind) });
     return;
   }
@@ -397,7 +397,7 @@ export function updateDowned(dt) {
     const helper = G.littles.find(o => o.kind === "player" && helps(o, l)) || G.littles.find(o => helps(o, l));
     l.helped = !!helper;                                    // SPEC-036: клиент рисует «ему помогают» (зелёное кольцо, свечение)
     // SPEC-036 (решение детей): пока помощник рядом — таймер «домой» стоит; отошёл — идёт дальше с того же места
-    if (timed && !(helper && CFG.DOWN_PAUSE_HELPED)) l.downTimer -= dt;
+    if (timed && !helper) l.downTimer -= dt;
     l.rescueNeed = CFG.RESCUE_TIME * (1 - (helper ? playerBonus(helper, "quickHelp") : 0));
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {

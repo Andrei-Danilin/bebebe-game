@@ -16,9 +16,9 @@ import { waves } from "./waves.js";
 
 // SPEC-042 AC 1: the tricks by name (a test may swap one for a fake; the world → name table is CFG.WORLD_TRICK)
 export const TRICK_MODS = { puddles, sprinklers, truck, bell, waves, footprints };
-// a world's trick name, or null: switched off (TRICKS_ON 0), a world with none, a name no module has
+// a world's trick name, or null: a world with none, a name no module has
 export function trickOf(world) {
-  const n = CFG.TRICKS_ON ? CFG.WORLD_TRICK[world] : null;
+  const n = CFG.WORLD_TRICK[world];
   return n && TRICK_MODS[n] ? n : null;
 }
 // the generator's call (build.js layoutLevel): the pieces of the world's trick for this attempt, in cells of the finished (mirrored) map,

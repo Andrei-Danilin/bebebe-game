@@ -9,6 +9,12 @@ import { CELL, CFG, COLS, ROWS, TRICK_MODS, NO_HOOKS, WORLDS, anyArea, audible, 
 
 const DT = CFG.STEP;
 const ALL = WORLDS.flatMap(w => Array.from({ length: levelsPerWorld() }, (_, i) => [w, i + 1]));
+// fn in a world that has no trick (its WORLD_TRICK entry empty for the time of the call; the level cache is the caller's)
+const withoutTrick = (world, fn) => {
+  const keep = CFG.WORLD_TRICK[world];
+  CFG.WORLD_TRICK[world] = null;
+  try { return fn(); } finally { CFG.WORLD_TRICK[world] = keep; }
+};
 // run fn with TRICK_MODS.puddles replaced (and the level cache cleared before and after); everything restored
 function withFake(mod, fn) {
   const keep = TRICK_MODS.puddles;
@@ -47,24 +53,21 @@ test("the tables: each of the six worlds has its trick, each trick its module an
 test("AC 2: all 120 levels build fair with tricks on — a trick fail rejects an attempt, never the level — and the layout is the same with tricks off", () => {
   assert.equal(ALL.length, 120);
   clearLevelCache();
-  const keep = CFG.TRICKS_ON;
   try {
     for (const [w, lv] of ALL) {
-      CFG.TRICKS_ON = 1;
       const on = withGame(newGame({ world: w, n: lv }), () => buildLevel(w, lv));
       assert.equal(on.fallback, false, `${w} ${lv} is fair`);
       assert.ok(!on.rejects.some(r => r.includes("trick:")), `${w} ${lv}: no attempt thrown out by its trick (${on.rejects.join(" ")})`);
       const gen = generateLevel(w, lv, on.attempt);
       assert.equal(gen.trick.name, CFG.WORLD_TRICK[w], `${w} ${lv}: the world's trick is placed`);
       assert.ok(Array.isArray(gen.trick.pieces), "its pieces");
-      CFG.TRICKS_ON = 0;
-      const off = generateLevel(w, lv, on.attempt);
-      assert.equal(off.trick, null, "TRICKS_ON 0: no trick");
+      const off = withoutTrick(w, () => generateLevel(w, lv, on.attempt));
+      assert.equal(off.trick, null, "a world with no trick has none");
       const { trick, ...rest } = gen, { trick: none, ...restOff } = off;
       assert.deepEqual(rest, restOff, `${w} ${lv}: the layout does not depend on the trick`);
       assert.ok(trick && none === null);
     }
-  } finally { CFG.TRICKS_ON = keep; clearLevelCache(); }
+  } finally { clearLevelCache(); }
 });
 
 test("pieces are placed by the generator from the level seed: same level, same pieces; another level, others; never in a house or its door apron", () => {
@@ -115,10 +118,9 @@ test("a trick that keeps Dad out (blocksDad) never cuts the path between the hou
     withFake(wall, () => {
       const rep = withGame(newGame({ world: "park", n: 3 }), () => buildLevel("park", 3));
       assert.equal(rep.fallback, false);
-      const keep = CFG.TRICKS_ON;
-      CFG.TRICKS_ON = 0; clearLevelCache();
-      const off = withGame(newGame({ world: "park", n: 3 }), () => buildLevel("park", 3));
-      CFG.TRICKS_ON = keep; clearLevelCache();
+      clearLevelCache();
+      const off = withoutTrick("park", () => withGame(newGame({ world: "park", n: 3 }), () => buildLevel("park", 3)));
+      clearLevelCache();
       assert.equal(rep.attempt, off.attempt, "no attempt lost to the trick");
       const g = createGame({ world: "park", n: 3, seed: 1, fx: false });
       assert.equal(g.trick.pieces.length, 0, "the piece that closes the way is dropped");
@@ -186,16 +188,15 @@ test("AC 4: practice games and the tutorial have no trick, nothing of it runs", 
   });
 });
 
-test("TRICKS_ON 0 and a world with no trick: G.trick is null and nothing runs", () => {
-  const keep = CFG.TRICKS_ON;
+test("a world with no trick: G.trick is null and nothing runs", () => {
   try {
-    CFG.TRICKS_ON = 0; clearLevelCache();
-    assert.equal(createGame({ world: "park", n: 2, seed: 1, fx: false }).trick, null);
-    CFG.TRICKS_ON = 1; clearLevelCache();
+    clearLevelCache();
+    withoutTrick("park", () => assert.equal(createGame({ world: "park", n: 2, seed: 1, fx: false }).trick, null));
+    clearLevelCache();
     assert.notEqual(createGame({ world: "park", n: 2, seed: 1, fx: false }).trick, null);
     assert.equal(trickOf("nowhere"), null);
     assert.equal(generateLevel("nowhere", 2, 0).trick, null, "an unknown world has none");
-  } finally { CFG.TRICKS_ON = keep; clearLevelCache(); }
+  } finally { clearLevelCache(); }
 });
 
 test("a trick's bigStep that returns true takes Dad's step (he stays put); false lets him go on", () => {

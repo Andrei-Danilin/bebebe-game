@@ -20,9 +20,9 @@ const fire = (id, slot, extra) => logEcon("secret", { id, slot, ...extra });
 const trickIs = name => G.trick?.name === name;
 const playersOf = () => G.littles.filter(l => l.kind === "player");
 
-/** buildGame's call: the game's watchers — none in a practice game, an online room, or with SECRETS_ON 0 */
+/** buildGame's call: the game's watchers — none in a practice game, or an online room */
 export function initSecrets() {
-  G.secrets = CFG.SECRETS_ON && G.net === "local" && !G.tutorialGame
+  G.secrets = G.net === "local" && !G.tutorialGame
     ? { seq: G.eventSeq, done: {}, kids: {}, quiet: 0, lastHug: null, prevBlush: 0, slips: 0, hits: 0, goalShots: {}, ph: "idle", waveUp: false, waveN: 0 }
     : null;
 }

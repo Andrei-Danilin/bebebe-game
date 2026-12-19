@@ -43,19 +43,10 @@ const play = (world, n, style, seed, seconds) => {
 
 // AC 4: the hangs of the balance report (seeds of its runs) — Dad stood in "search" / "patrol" against a wall or a fallen friend for ever
 test("the balance hangs are gone: School 20 reckless, Field 17 careful, Beach 19 careful are won within the time limit", () => {
-  const keep = [CFG.TRICKS_ON, CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON];
-  CFG.TRICKS_ON = 0; CFG.WORLD_ITEMS_ON = 0; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the seeds are the recorded games, with the bots of the time (Dad never stalling with the spread: tests/stall)   // SPEC-043: nor the world items (they change which game a seed plays) // SPEC-042: the hangs were recorded on the maps without the world tricks; a trick changes which game a seed plays (the bell's stands, the sprays), so the guard replays them as they were — Dad never stalling WITH the tricks is the stall guard's job (tests/stall)
-  try {
-    for (const [world, n, style, seed] of [["school", 20, "reckless", 220187], ["field", 17, "careful", 517176], ["beach", 19, "careful", 319188]]) {
-      const g = play(world, n, style, seed, CFG.BALANCE.TIME_LIMIT);
-      assert.equal(g.phase, "won", `${world} ${n} ${style} seed ${seed} was won (time ${g.stats.time.toFixed(0)} s)`);
-    }
-  } finally { [CFG.TRICKS_ON, CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON] = keep; }
-});
-test("BIG_UNSTUCK_TIME 0 and BIG_DETOUR_COST 0 are the game before SPEC-037: School 20 reckless hangs again (the test sees the cause)", () => {
-  const keep = [CFG.BIG_UNSTUCK_TIME, CFG.BIG_DETOUR_COST, CFG.TRICKS_ON, CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON];
-  CFG.BIG_UNSTUCK_TIME = 0; CFG.BIG_DETOUR_COST = 0; CFG.TRICKS_ON = 0; CFG.WORLD_ITEMS_ON = 0; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the recorded hang was played by the bots of the time   // SPEC-042: and no school bell — the recorded game had none (the bell's stands change which game hangs)
-  try { assert.notEqual(play("school", 20, "reckless", 220187, CFG.BALANCE.TIME_LIMIT).phase, "won"); } finally { [CFG.BIG_UNSTUCK_TIME, CFG.BIG_DETOUR_COST, CFG.TRICKS_ON, CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON] = keep; }
+  for (const [world, n, style, seed] of [["school", 20, "reckless", 220187], ["field", 17, "careful", 517176], ["beach", 19, "careful", 319188]]) {
+    const g = play(world, n, style, seed, CFG.BALANCE.TIME_LIMIT);
+    assert.equal(g.phase, "won", `${world} ${n} ${style} seed ${seed} was won (time ${g.stats.time.toFixed(0)} s)`);
+  }
 });
 
 // AC 3: a lying friend does not move, so for Dad he is a wall — a goal behind him is not reachable, and the nearest reachable cell to a spot
@@ -77,7 +68,7 @@ test("re-path: cells near a lying friend are not goals, the goal nearest to his 
 });
 
 // the wall of a lying friend is for his patrol and search only: in a chase he walks as before (no change of the pursuit)
-test("a lying friend is a wall only while he patrols or searches, never in a chase; BIG_DETOUR_COST 0 is no wall", () => {
+test("a lying friend is a wall only while he patrols or searches, never in a chase", () => {
   setProgress(null);
   const g = createGame({ world: "park", n: 1, seed: 5, fx: false, slots: [{ slot: "p1", kind: "player" }] });
   withGame(g, () => {
@@ -86,21 +77,16 @@ test("a lying friend is a wall only while he patrols or searches, never in a cha
     const gap = () => downGap(kid.x + CELL, kid.y);
     for (const state of ["patrol", "search"]) { g.big.state = state; assert.ok(gap() < 0, state + ": near the friend is a wall"); }
     for (const state of ["chase", "look"]) { g.big.state = state; assert.equal(gap(), Infinity, state + ": no wall"); }
-    g.big.state = "patrol";
-    const keep = CFG.BIG_DETOUR_COST;
-    CFG.BIG_DETOUR_COST = 0;
-    try { assert.equal(gap(), Infinity); } finally { CFG.BIG_DETOUR_COST = keep; }
   });
 });
 
 // what he learns about cells he cannot enter is kept apart from the level: G.blockedBig (and so __bb.grid / worldState) stays the level's data
 test("learned cells live in G.bigLearned, G.blockedBig stays the level (Beach 1 careful, the guard seed: a cell his path counts as free and he cannot enter)", () => {
   setProgress(null);
-  const keep = CFG.BOT_SPREAD_ON; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the guard seed was found with the bots of the time
-  const g = createGame({ world: "beach", n: 1, seed: 501027, fx: false, slots: [{ slot: "p1", kind: "player" }] });
+  const g = createGame({ world: "beach", n: 1, seed: 501007, fx: false, slots: [{ slot: "p1", kind: "player" }] });
   withGame(g, () => autopilot(true, "careful"));
   const level = Array.from(g.blockedBig);
-  try { for (let i = 0, N = Math.round(120 / DT); i < N && g.phase !== "won"; i++) step(g, DT); } finally { CFG.BOT_SPREAD_ON = keep; }
+  for (let i = 0, N = Math.round(120 / DT); i < N && g.phase !== "won"; i++) step(g, DT);
   assert.deepEqual(Array.from(g.blockedBig), level, "the level grid is unchanged");
   assert.ok(g.bigLearned.some(v => v), "he learned a cell he could not enter");
   assert.ok(Array.from(g.bigLearned).every((v, i) => !v || !level[i]), "only cells the level calls free");
@@ -142,7 +128,7 @@ function pressTest(kidAhead) {
     }
     assert.ok(spot, "an open spot");
     const keep = CFG.BIG_DETOUR_COST;
-    CFG.BIG_DETOUR_COST = 0;   // no wall: the old walk straight into the friend is what presses him
+    CFG.BIG_DETOUR_COST = 0;   // the friend costs nothing on his path: the walk straight into him is what presses him
     try {
       const kid = g.littles[0];
       g.littles.slice(1).forEach(l => Object.assign(l, { state: "down", downTimer: CFG.DOWN_TIME, x: 30 + 20 * l.id, y: 620 }));

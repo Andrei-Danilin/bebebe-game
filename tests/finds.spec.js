@@ -55,13 +55,10 @@ test("a find survives a lost level and leaving to the map; a found sticker is no
   expect(errors).toEqual([]);
 });
 
-test("none in the coin rain level, with FINDS_ON 0, and the level 1 of the kids' drawing", { tag: "@fast" }, async ({ page }) => {
+test("none in the coin rain level and the level 1 of the kids' drawing", { tag: "@fast" }, async ({ page }) => {
   const errors = await openGame(page, { sim: true });
   expect(await start(page, "park", 20)).toBeNull();
   expect(await start(page, "park", 1)).toBeNull();
-  await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 0; window.__bb.clearLevelCache(); });
-  try { expect(await start(page, "park", 3)).toBeNull(); }
-  finally { await page.evaluate(() => { window.__bb.CFG.FINDS_ON = 1; window.__bb.clearLevelCache(); }); }
   expect(await start(page, "park", 3)).not.toBeNull();
   expect(errors).toEqual([]);
 });

@@ -336,7 +336,7 @@ export function showCard(n) {
   ui.tip = null; ui.tipPlay = null;   // SPEC-048 AC 6: the "New here!" card no longer comes with the level card: it comes after Play (playCard), alone
 }
 // SPEC-042 AC 11: the world's trick card has not been shown yet (tests set window.__bbNoTips, like __bbNoIntro: only the tests of the card itself see it)
-export const tipDue = w => window.__bbNoTips !== true && trickOf(w) !== null && isOpenNow(w) && !progress.seen["trick_" + w];   // (TRICKS_ON 0: no trick, no card)
+export const tipDue = w => window.__bbNoTips !== true && trickOf(w) !== null && isOpenNow(w) && !progress.seen["trick_" + w];
 // the ? button of the level card shows it again; OK / ✕ / Back close it (back to the level card)
 // SPEC-048 AC 6: after Play on a world's level 1 (playCard) it comes alone — the level card closed first, the level loads behind it (ui.warm stays): OK
 // (okTip) starts the level; Back / Esc / ✕ (closeTip) go to the map and the tip stays due (seen is taken back: the kids did not see it)

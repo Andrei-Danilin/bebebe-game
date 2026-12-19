@@ -571,10 +571,14 @@ test.describe("a touch device draws the light picture (SPEC-095)", () => {
     // it shrinks when the character rises: a Little One lying down (his body is lifted) has a smaller blob than one standing
     // (the two kids are put 3 cells apart, so each blob is found under its own kid, and the lie pose gets a few frames to lift the body)
     await page.evaluate(() => { const g = window.__bb.game, c = window.__bb.grid.CELL; g.littles[2].state = "down"; g.littles[3].state = "ok"; g.littles[3].x = g.littles[2].x + 3 * c; g.littles[3].y = g.littles[2].y; });
-    const closest = (list, p) => list.reduce((b, q) => (!b || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? q : b), null);
+    const closest = (list, p) => {   // the blob nearest the kid, none farther than 0.6 cell (it is his own, not a neighbour's)
+      const b = list.reduce((m, q) => (!m || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z) ? q : m), null);
+      return b && Math.hypot(b.x - p.x, b.z - p.z) <= 0.6 ? b : null;
+    };
     let lie = null;
-    for (let i = 0; i < 5; i++) { await frames(page); lie = await read(); if (closest(lie.info.blobs, lie.lit[2]).r < closest(lie.info.blobs, lie.lit[3]).r) break; }
+    for (let i = 0; i < 5; i++) { await frames(page); lie = await read(); if ((closest(lie.info.blobs, lie.lit[2])?.r ?? Infinity) < (closest(lie.info.blobs, lie.lit[3])?.r ?? 0)) break; }
     const standing = closest(lie.info.blobs, lie.lit[3]), down = closest(lie.info.blobs, lie.lit[2]);
+    expect([!!standing, !!down], "each kid has his own blob within 0.6 cell").toEqual([true, true]);
     expect(down.r, "lying: the lifted body casts a smaller blob").toBeLessThan(standing.r);
     expect(errors).toEqual([]);
   });

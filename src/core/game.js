@@ -77,7 +77,7 @@ export function newGame(opts = {}) {
     moveGrid: new Uint8Array(N_FINE), seeGrid: new Uint8Array(N_FINE), moveGridBig: new Uint8Array(N_FINE),
     scratch: null,                                           // SPEC-040 AC 10: the searches' reusable buffers (grid.js), made on first use
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
-    secrets: /** @type {any} */ (null),                      // SPEC-077: the watchers of the joke secrets (secrets.js initSecrets), null: none — practice, online, SECRETS_ON 0
+    secrets: /** @type {any} */ (null),                      // SPEC-077: the watchers of the joke secrets (secrets.js initSecrets), null: none — practice, online
     find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
     findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again

@@ -37,16 +37,18 @@ for (const world of WORLDS.filter(w => w !== "park")) {
   });
 }
 
-test("shares: a practice game never spawns a world item; WORLD_ITEMS_ON 0 switches them off in every world", () => {
+// no world has its own item: every world's item is the banana, the Park's (the table is restored)
+const withoutWorldItems = fn => {
+  const keep = { ...CFG.WORLD_ITEM };
+  for (const w of WORLDS) CFG.WORLD_ITEM[w] = "banana";
+  try { return fn(); } finally { Object.assign(CFG.WORLD_ITEM, keep); }
+};
+test("shares: a practice game never spawns a world item; a world whose item is the banana has none of its own", () => {
   for (const p of [2]) {
     const { out } = sample("field", 400, { practice: p });
     assert.ok(Object.keys(out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), JSON.stringify(out));
   }
-  const on = CFG.WORLD_ITEMS_ON;
-  CFG.WORLD_ITEMS_ON = 0;
-  try {
-    for (const w of WORLDS) assert.ok(Object.keys(sample(w, 300).out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), w);
-  } finally { CFG.WORLD_ITEMS_ON = on; }
+  withoutWorldItems(() => { for (const w of WORLDS) assert.ok(Object.keys(sample(w, 300).out).every(k => ["banana", "boots", "cloak", "shield"].includes(k)), w); });
 });
 
 test("spawns: no item lies where a spray or a wave keeps Dad out (the Field's sprinklers, the Beach's waves)", () => {
@@ -525,27 +527,27 @@ test("snowball and plane: a bot or the autopilot runs through one that lies near
     }
   }
 });
-test("same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with WORLD_ITEMS_ON 0 none appears", () => {
-  const run = on => {
-    const keep = [CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON]; CFG.WORLD_ITEMS_ON = on; CFG.BOT_SPREAD_ON = 0;   // SPEC-100: the uses were counted with the bots of the time
-    try {
-      const sig = [], counts = {}, seen = new Set();
-      for (const world of ["field", "city", "school", "beach", "winter"]) for (const seed of [21, 22]) {
-        const g = createGame({ world, n: 3, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
-        withGame(g, () => autopilot(true, "careful"));
-        for (let i = 0; i < 5400; i++) { step(g, DT); for (const it of g.items) seen.add(it.kind); }
-        for (const e of g.events) if (e.type === "worldItem") counts[e.kind + ":" + e.effect] = (counts[e.kind + ":" + e.effect] || 0) + 1;
-        sig.push(g.events.map(e => e.type + e.t.toFixed(3)).join(), g.big.x, g.big.y);
-      }
-      return { sig: JSON.stringify(sig), counts, seen };
-    } finally { [CFG.WORLD_ITEMS_ON, CFG.BOT_SPREAD_ON] = keep; }
+test("same seed, same game: the five world levels play the same twice, with world items used (counted per kind); with none of their own none appears", () => {
+  // one game: the autopilot plays 90 s; the item kinds that lay on the map, the uses logged, the event times and Dad's place
+  const play = (world, seed) => {
+    const g = createGame({ world, n: 3, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] }), seen = new Set(), counts = {};
+    withGame(g, () => autopilot(true, "careful"));
+    for (let i = 0; i < 5400; i++) { step(g, DT); for (const it of g.items) seen.add(it.kind); }
+    for (const e of g.events) if (e.type === "worldItem") counts[e.kind + ":" + e.effect] = (counts[e.kind + ":" + e.effect] || 0) + 1;
+    return { seen, counts, sig: [g.events.map(e => e.type + e.t.toFixed(3)).join(), g.big.x, g.big.y] };
   };
-  const a = run(1), b = run(1);
+  const run = () => {
+    const games = ["field", "city", "school", "beach", "winter"].flatMap(world => [21, 23, 26].map(seed => play(world, seed)));   // (seeds where the autopilot meets every kind of item, and uses one)
+    const counts = {};
+    for (const q of games) for (const [k, v] of Object.entries(q.counts)) counts[k] = (counts[k] || 0) + v;
+    return { sig: JSON.stringify(games.map(q => q.sig)), counts, seen: new Set(games.flatMap(q => [...q.seen])) };
+  };
+  const a = run(), b = run();
   assert.equal(a.sig, b.sig, "deterministic");
   assert.deepEqual(a.counts, b.counts, "the same uses");
   assert.ok(Object.values(a.counts).reduce((x, y) => x + y, 0) > 0, `world items were used: ${JSON.stringify(a.counts)}`);
   for (const k of ["football", "cupcake", "plane", "watermelon", "snowball"]) assert.ok(a.seen.has(k), `${k} showed up`);
-  const off = run(0);
+  const off = withoutWorldItems(run);
   assert.deepEqual(off.counts, {});
-  for (const k of ["football", "cupcake", "plane", "watermelon", "snowball"]) assert.ok(!off.seen.has(k), `${k} never with WORLD_ITEMS_ON 0`);
+  for (const k of ["football", "cupcake", "plane", "watermelon", "snowball"]) assert.ok(!off.seen.has(k), `${k} never without a world item of their own`);
 });
