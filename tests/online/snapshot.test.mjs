@@ -88,3 +88,21 @@ test("SPEC-062: Dad's hug cooldown goes in the snapshot (`hc`) when it is not ze
   decodeBig(view.big, z.big);
   assert.equal(view.big.hugCd, 0);
 });
+
+// SPEC-107 (P6): the client decodes a snapshot's trick on arrival and again in every drawn frame that shows it; the prints of a snapshot join the trail once
+test("Winter's footprints: a snapshot decoded again (a frame shows it twice) adds no print; every arrived snapshot's prints are in the trail whatever the frames drew", () => {
+  const server = makeGame({ world: "winter", n: 1, slots: [0, 1, 2, 3, 4].map(i => human(i)), owner: 0 }, { seed: 31, auto: true });
+  const view = viewOf("winter", 1), arrived = [];
+  for (let step = 1; step <= 60 * 12; step++) {
+    stepGame(server);
+    if (step % 3) continue;
+    const d = drainEvents(server), snap = JSON.parse(JSON.stringify(snapshotOf(server, step, d.events, d.lost)));
+    arrived.push(snap);
+    decodeTrick(view.trick, snap.trick);                               // on arrival
+    if (arrived.length % 2) for (let i = 0; i < 3; i++) decodeTrick(view.trick, snap.trick);   // the frames that draw it (some snapshots are never drawn: 15 fps)
+  }
+  const sent = arrived.flatMap(s => s.trick.st.p.map(p => p[2])), kept = view.trick.st.prints.map(p => p.t);
+  assert.ok(sent.length > 5, "kids ran: prints were sent");
+  const life = CFG.TRICKS.footprints.life, expected = sent.filter(t => view.trick.t - t <= life);
+  assert.deepEqual(kept, expected, "each print once, in the order it was made, none lost, none doubled (the old ones aged out)");
+});

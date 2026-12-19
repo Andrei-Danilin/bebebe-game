@@ -138,6 +138,7 @@ function onSnapshot(m) {
   statsSnapshot(performance.now(), m.q);
   play.pending = m; play.latest = m;
   const mine = "p" + (play.slot + 1), g = play.game;
+  if (g.trick && m.trick) decodeTrick(g.trick, m.trick);   // every snapshot's new prints join the trail as it arrives (a drawn frame may skip a snapshot or show one twice)
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
     if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
