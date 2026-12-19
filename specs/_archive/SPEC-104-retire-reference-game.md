@@ -1,6 +1,6 @@
 # SPEC-104 — Retire the frozen reference game, delete the old-rule switches
 
-Status: ready
+Status: done (merged by "Merge SPEC-104", see git log)
 Complexity: M
 Branch: SPEC-104-retire-reference-game
 Decided by: Andrei (2026-12-19, from the Fable whole-code review, finding Q1 of `docs/reviews/2026-12-fable.md`). No kids' rule changes: the game plays exactly as it does today.
