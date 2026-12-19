@@ -81,9 +81,9 @@ export const LOOK = {
   PHONE_TEXT: { title: 24, main: 15, hint: 13, input: 16 },   // CSS px — самый мелкий текст на телефоне
   // SPEC-031 (Андрей; числа — Claude): на телефоне текст истории × min(ширина / ref[0], высота / ref[1]) в пределах min…max; компьютер ×1
   STORY_TEXT_SCALE: { ref: [844, 390], min: 0.72, max: 1.1 },
-  // SPEC-032: the language screen — button size and gap, ring — glow ring of the highlighted button
+  // SPEC-032 (Claude): the language screen — button size and gap, ring — glow ring of the highlighted button
   LANG_SCREEN: { w: 0.34, maxW: 300, h: 76, gap: 22, ring: 5, glow: "#facc15", ringR: 0.4 },
-  // SPEC-075: panel screens on one card (Settings, grown-ups): UI px on a computer, phone — CSS px
+  // SPEC-075 (the numbers are Claude's): panel screens on one card (Settings, grown-ups): UI px on a computer, phone — CSS px
   PANEL: { title: 34, head: 22, line: 16, minDesk: 12, minHintDesk: 11, pad: 16, r: 20, outline: 3, gap: 16, iconTitle: 40, backW: 140, headK: 1.3, sp: 8,
     phone: { title: 22, head: 16, line: 13, pad: 6, r: 14, outline: 2, gap: 8, iconTitle: 28, backW: 100 } },
   // SPEC-075: Settings and the grown-ups boxes — row name / pictures, spacing, box colours
@@ -93,7 +93,7 @@ export const LOOK = {
     phone: { name: 15, icon: 28, iconBig: 32, chipMax: 140, rowGap: 4 } },
   // SPEC-013 / 075: the ring of the keyboard and gamepad round the focused button (width, corner = share of the shorter side)
   RING_LOOK: { color: "#facc15", w: 4, r: 0.4 },
-  // SPEC-062: the network panel of an online level — refresh / jitterWindow / copiedFor: s; font / left / top / width: CSS px
+  // SPEC-062 (Claude): the network panel of an online level — refresh / jitterWindow / copiedFor: s; font / left / top / width: CSS px
   NET_PANEL: { refresh: 0.5, jitterWindow: 2, font: 11, phoneFont: 10, left: 6, top: 44, phoneTop: 74, width: 190, phoneWidth: 164, bg: "rgba(20,30,25,.72)", ink: "#f8fafc", copiedFor: 1.5 },
   // SPEC-013 (придумал Claude, проверить с детьми): экраны онлайна (ui/online.js), UI px на компьютере, phone* — CSS px; card* — карточка ребёнка, toast — сек
   ONLINE_UI: { updateW: 280, phoneUpdateW: 260, updateGap: 16, phoneUpdateGap: 8, barH: 22, phoneBarH: 16, tagPic: 1.25, tagGap: 0.25, emojiArt: 1.15, colMax: 420, title: 34, phoneTitle: 22, code: 54, phoneCode: 30, text: 20, phoneText: 15, entryH: 84, phoneEntryH: 58, joinH: 68, phoneJoinH: 50, fieldH: 64, phoneFieldH: 52,
@@ -117,7 +117,7 @@ export const LOOK = {
   CAM_PREVIEW_KID: { wardrobe: { y: 1.0, z: 3.2, lookY: 0.66 }, progress: { y: 1.0, z: 3.5, lookY: 0.78 } },
   // SPEC-063 / 064: a look's hero as a picture in the lobby slots: aspect of its box, pose, camera, MSAA samples, maxH (px), retryMs
   HERO_PIC: { aspect: 0.52, turn: 0, arm: 0.08, cape: 0.4, camY: 0.72, camZ: 4.3, lookY: 0.82, samples: 4, maxH: 256, perFrame: 5, retryMs: 3000 },
-  BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032: самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
+  BUBBLE_MIN: { phone: 8, desk: 9 },   // SPEC-032 (придумал Claude): самый мелкий текст в облачках комикса — CSS px на телефоне, px на компьютере
   STORY_TEXT_MIN: 12,        // CSS px — самый мелкий текст глав, подписей заставок и облачков на телефоне
   // SPEC-033: экран победы / проигрыша (заголовок и строка под ним не слипаются)
   WIN_NOTES_TWO: 0.8,                      // SPEC-046: two win notes (bonus worlds + an opened level) on a computer — each this part of the usual height
@@ -268,7 +268,7 @@ export const LOOK = {
     tabRow: { y: 41, h: 46 },   // SPEC-089: tab row of the Character screen on a computer (UI px): top and height; the page under it starts a button gap below
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
       playH: 84, subH: 62, iconW: 56, langW: 100, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
-      btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032: значок — от левого края кнопки на btnIconGap × высоты, размер btnIcon × высоты; надпись не ближе btnLabelGap
+      btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 (придумал Claude): значок — от левого края кнопки на btnIconGap × высоты, размер btnIcon × высоты; надпись не ближе btnLabelGap
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82 },
     // SPEC-078: computer rows — deskPanelH — 3D window height, plateH — plate saying what earns a locked accessory; phone: bigK — Big One's window
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46, deskPanelH: 110, plateH: 44, rowTop: 310, rowPitch: 46, bigK: 0.8,
@@ -345,7 +345,7 @@ export const LOOK = {
   CARD_SCROLL: 28,           // SPEC-086: px — a step of ↑/↓ and the D-pad on a card with a long text (scrollCard); about a line
   BANNER_SAVE_NOTE: 6,       // SPEC-025: сек — заметка о сохранении (восстановили / новая игра / не сохраняет) внизу меню
   PERF_LOOK: { frames: 300, overlayMs: 500 },   // __bb.perf(): frames — кадров в окне; ?perf=1 — обновление панели (мс)
-  // SPEC-047: audio engine and pipeline (scripts/audio.js reads JINGLE_MAX, tests/audio the budgets). MASTER / MUSIC_*: bus gains; OTHERS: bots' and Dad's sounds as a share of the local players'
+  // SPEC-047 (numbers are Claude's, the kids tune the volumes after listening): audio engine and pipeline (scripts/audio.js reads JINGLE_MAX, tests/audio the budgets). MASTER / MUSIC_*: bus gains; OTHERS: bots' and Dad's sounds as a share of the local players'
   // *_XFADE, LOOP_FADE, STEAL_FADE — s; MAX_VOICES / RETRIGGER — polyphony and same-sound gap (s); GAP — a name's own gap; LOOP_EDGE — amplitude (-60 dBFS) under which a loop buffer's ends are decoder padding
   // JINGLE_DIP / JINGLE_BACK — music bus under a jingle, s to come back; MUSIC_RETRY — s before a failed track is tried again (the n-th failure waits the n-th number, the last repeats; SPEC-097)
   // DELAY — a sound that starts later than its event (s, by name); OTHER_LOOPS — loops that are not a local player's (× OTHERS); POOL — HTMLAudioElements unlocked in the first gesture, reused for music (iOS)
