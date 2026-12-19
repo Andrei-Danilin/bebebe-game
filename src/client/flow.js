@@ -1,16 +1,16 @@
 // What crosses every screen: the one "back" (Escape, the back buttons, `__bb.goBack`, the system Back), the reset of every menu, and the corner switches (language, sounds, music).
-// The moves themselves are in nav.js (screen change), level.js, payout.js, scenes.js and menus.js (SPEC-106: what is left of the old flow.js). Client module.
+// The moves themselves are in nav.js (screen change), level.js, payout.js, scenes.js and menus.js. Client module.
 
 import { LANGS, lang } from "../i18n.js";
 import { closeNameInput } from "./devices.js";
 import { pauseGame, resumeGame } from "./level.js";
-import { backToWardrobe, closeCard, closeShop, closeTip, resetShopAndMap, toMap } from "./menus.js";
+import { closeCard, closeTip, resetShopAndMap, shopBackKey, toMap } from "./menus.js";
 import { setMode } from "./nav.js";
 import { setLang } from "./progress.js";
 import { answerLang, setSoundSetting } from "./save.js";
 import { resetStory, sceneSkip, storyBackKey } from "./scenes.js";
 import { playSound } from "./sound.js";
-import { inWardrobe, mode, ringReset, ui } from "./state.js";
+import { mode, ringReset, ui } from "./state.js";
 import { setPracticeStep, setTutorial } from "./tutorial-data.js";
 
 // today's Escape per screen: play → pause, pause → play, a menu → its parent, win → the map; the home screen: the Leave dialog
@@ -21,7 +21,7 @@ export function goBack() {
   else if (mode === "levelCard") { if (ui.tip) closeTip(); else closeCard(); }
   else if (mode === "story") storyBackKey();
   else if (mode === "scene") sceneSkip();
-  else if (mode === "shop") { if (inWardrobe() && ui.wardrobePage === "friends") backToWardrobe(); else closeShop(); }
+  else if (mode === "shop") shopBackKey();
   else if (mode === "play") pauseGame();
   else if (mode === "pause") resumeGame();
   else if (mode === "win") toMap();

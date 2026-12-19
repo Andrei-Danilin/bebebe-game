@@ -1,7 +1,7 @@
 // The story and its scenes: the chapters and the How to play page, the comic cards (before a boss or a bonus world level, the beginning, the ending) over the menus, and the practice cards.
-// The `story` / `scene` screens' state and moves (SPEC-106: split out of flow.js). Client module.
+// The `story` / `scene` screens' state and moves. Client module.
 
-import { BONUS_WORLDS, BOSSES, levelsPerWorld, MAIN_WORLDS, WORLDS } from "../core/config.js";
+import { BONUS_WORLDS, BOSSES, levelsPerWorld, WORLDS } from "../core/config.js";
 import { progress } from "../core/economy.js";
 import { bossFor } from "../core/mood.js";
 import { clamp } from "../core/util.js";
@@ -11,7 +11,6 @@ import { STORY_ART } from "./art.js";
 import { isOpenNow } from "./entitlement.js";
 import { LOOK } from "./look.js";
 import { setMode } from "./nav.js";
-import { lastReward } from "./payout.js";
 import { saveProgress } from "./progress.js";
 import { playSound } from "./sound.js";
 import { screenChanged, ui } from "./state.js";
@@ -75,8 +74,6 @@ export function sceneBefore(world, n) {
   return id && !progress.seen[id] ? id : null;
 }
 export function withScene(id, go) { if (id) openScene(id, go, { play: true }); else go(); }
-// the ending: after the first win of level 20 of the School (the win screen, or leaving through the pause that counted the win) — "How it all ended" and "Thanks" before the map, the home screen or the Character screen
-export const endingDue = () => !!lastReward && lastReward.win && lastReward.world === MAIN_WORLDS.at(-1) && lastReward.worldDone && !progress.seen.ending;
 // a chapter → its scene (to watch again); after it — this chapter again
 const chapterScene = c => (c.id === "began" ? "intro" : c.id === "ended" ? "ending" : Object.hasOwn(BOSSES, c.id) ? "boss_" + c.id : "bonus_" + c.id);
 export function watchChapter() {

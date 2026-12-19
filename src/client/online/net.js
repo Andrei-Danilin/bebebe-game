@@ -210,7 +210,7 @@ function onRoomState(raw) {
   if (!shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); }
 }
 // a result that lies is dropped in part and told (SPEC-068: each lie is logged, with no content); the OWNER's map goes after every result (the reward is applied first); a guest's map is of no use to the room
-function onResult(raw) {
+function takeResult(raw) {
   const problems = [], m = decodeResult(raw, problems);
   for (const what of problems) ports.logError(new Error("online result: " + what));
   if (!m) return;
@@ -225,7 +225,7 @@ function onMessage(m) {
     case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.findsOn = m.finds === true; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
     case "roomState": onRoomState(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
-    case "result": onResult(m); break;
+    case "result": takeResult(m); break;
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
     case "removed": net.removed = true; net.state = null; net.status = "error"; net.error = null; intent = "closed"; token = null; stopTimers(); break;
     case "updateRequired": fail("updateRequired"); break;

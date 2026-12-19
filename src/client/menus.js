@@ -1,8 +1,8 @@
 // The menus' moves: the world choice and the level map (the selection ring, the world tabs, the "opened" banner), the level card and the "New here!" tip, the Character screen's tabs
-// and pages (SPEC-106: split out of flow.js). Client module.
+// and pages. Client module.
 
 import { G } from "../core/active.js";
-import { levelsPerWorld, worldIndex, WORLDS } from "../core/config.js";
+import { levelsPerWorld, MAIN_WORLDS, worldIndex, WORLDS } from "../core/config.js";
 import { progress, worldProgress } from "../core/economy.js";
 import { worldComplete } from "../core/progress-rules.js";
 import { trickOf } from "../core/tricks/index.js";
@@ -14,14 +14,14 @@ import { bookPage, openAlbum } from "./finds.js";
 import { onlineHolds, playWorld, resetWorld, startGame } from "./level.js";
 import { LOOK } from "./look.js";
 import { setMode } from "./nav.js";
-import { leaveLevel, takeUnlockDue } from "./payout.js";
+import { lastReward, leaveLevel, takeUnlockDue } from "./payout.js";
 import { ports } from "./ports.js";
 import { saveProgress } from "./progress.js";
 import { openedWardrobe } from "./rewards.js";
 import { setLastWorld } from "./save.js";
-import { endingDue, openScene, sceneBefore, withScene } from "./scenes.js";
+import { openScene, sceneBefore, withScene } from "./scenes.js";
 import { playSound } from "./sound.js";
-import { mode, screenChanged, ui } from "./state.js";
+import { inWardrobe, mode, screenChanged, ui } from "./state.js";
 
 // ---------- the world choice and the level map ----------
 // the world on the map is G.world; the world choice (a card, ↑/↓, the D-pad) is remembered and shows the world's newest open level. A closed world cannot be chosen (`__bb.world` sets it unchecked, for tests and the balance report)
@@ -155,12 +155,16 @@ export function openSecretsBook() { setShopTab("album"); ui.album.page = bookPag
 export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); else if (ui.shopTab === "wardrobe") openedWardrobe(); }
 export function closeShop() { if (ui.album.big !== null) { ui.album.big = null; screenChanged(); return; }   // (a sticker shown big closes first: Back, Escape, B)
   closeNameInput(true); if (shopBack === "map") { ui.mapSel = null; setMode("map"); showOpenedWorld(); } else setMode("home"); }
+// Back / B / Escape on the Character screen: the friends' names go back to the wardrobe, anything else is done
+export const shopBackKey = () => (inWardrobe() && ui.wardrobePage === "friends" ? backToWardrobe() : closeShop());
 export function openFriends() { closeNameInput(true); ui.wardrobePage = "friends"; screenChanged(); }
 export function backToWardrobe() { closeNameInput(true); ui.wardrobePage = "looks"; screenChanged(); }
 // the menus start again as at launch (tests: resetGame)
 export function resetShopAndMap() { ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; shopBack = "home"; ui.mapSel = null; ui.toast = null; ui.cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null; }
 
 // ---------- to the map, to the home screen, to the next level ----------
+// the ending: after the first win of level 20 of the School (the win screen, or leaving through the pause that counted the win) — "How it all ended" and "Thanks" before the map, the home screen or the Character screen
+const endingDue = () => !!lastReward && lastReward.win && lastReward.world === MAIN_WORLDS.at(-1) && lastReward.worldDone && !progress.seen.ending;
 // the level is left (a win settled or paid), the ending scene first when it is due, then the showcase game is built and the screen opens
 export function toMap() {
   if (onlineHolds()) return;

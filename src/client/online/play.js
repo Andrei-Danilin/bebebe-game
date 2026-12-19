@@ -158,7 +158,7 @@ const showResult = m => {
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
   ui.onlineDone ||= backToRoom;               // SPEC-068 AC 4: a result with no level on this screen has its way back too
   ui.onlineNote = openedNote(m);
-  setLastReward(m.reward ?? null);
+  setLastReward(m.reward);
   ui.onlineResult = true;
   setMode("win");
 };
@@ -179,7 +179,7 @@ function onResult(m) {
   }
   applyOnlineResult(m);
   if (net.state && net.state.phase === "play" && mode !== "win") {
-    if (m.coins && m.coins.total > 0) ui.online.toast = { text: L().lateCoins(m.coins.total), t: ui.T };
+    if (m.coins.total > 0) ui.online.toast = { text: L().lateCoins(m.coins.total), t: ui.T };
     return;
   }
   if (play.active) stopPlay();

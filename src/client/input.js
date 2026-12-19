@@ -2,7 +2,7 @@
 // (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
 
 import { CFG } from "../core/config.js";
-import { albumTurn, backToWardrobe, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, switchShopTab, toMap } from "./menus.js";
+import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, shopBackKey, switchShopTab, toMap } from "./menus.js";
 import { pauseGame, pressKiss, pressKit, resumeGame } from "./level.js";
 import { goBack, nextLang, toggleMusic, toggleSound } from "./flow.js";
 import { openStory, sceneNext, scenePrev, sceneSkip, setStoryPage, storyBackKey, storyStep, watchChapter } from "./scenes.js";
@@ -17,6 +17,7 @@ import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
 import { albumKey, albumPad } from "./ui/character/album.js";
 import { homeKey, homePad } from "./ui/home.js";
+import { OK } from "./ui/ring.js";
 import { chooseLang, moveLangSel } from "./ui/lang.js";
 import { onlineKey, onlinePad } from "./ui/online.js";
 import { grownupsKey, grownupsPad } from "./ui/grownups-screen.js";
@@ -32,23 +33,23 @@ import { artHolding } from "./screen-art.js";
 const keys = new Set();
 
 // SPEC-106: ONE table of what a key and a pad button do on each screen. An action is { keys, pad, act, tap?, when? }: the key codes and pad buttons that press it, what it does (act(code | button, pad)),
-// whether the press sounds like a menu button, and when it applies. onKey and onPadButton only look it up. The Enter keys are one set (OK): the numeric keypad's Enter works wherever Enter does.
-const OK = ["Enter", "NumpadEnter", "Space"];
-const PREV = LOOK.PAD_PREV_WORLD, NEXT = LOOK.PAD_NEXT_WORLD;   // the bumpers of the map and the story
+// whether the press sounds like a menu button, and when it applies. onKey and onPadButton only look it up. The Enter keys are one set (OK, ui/ring.js): the numeric keypad's Enter works wherever Enter does.
+// The screens with a ring (and the home screen) are not in this table: they use RINGS below.
 const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
+const padPlayer = pad => (G.players === 1 ? 0 : pad);
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
 const okTipCard = () => { if (ui.tipPlay) tap(); okTip(); };   // SPEC-048: after Play OK starts the level (the sound is the Play press's)
-const ACTIONS = {
+const actionsOf = () => ({   // (built at each press: the pad numbers are read from LOOK then, not when the module loads)
   // the keys that change no screen and Escape, on every screen (M, N: the sounds and the music, L: the language — not under the language screen; Escape: the one back)
   "*": [
-    { keys: ["KeyM"], act: toggleSound }, { keys: ["KeyN"], act: toggleMusic },
-    { keys: ["KeyL"], when: () => mode !== "lang", act: nextLang }, { keys: ["Escape"], act: goBack }],
+    { keys: ["KeyM"], toggle: true, act: toggleSound }, { keys: ["KeyN"], toggle: true, act: toggleMusic },
+    { keys: ["KeyL"], toggle: true, when: () => mode !== "lang", act: nextLang }, { keys: ["Escape"], act: goBack }],
   lang: [   // SPEC-032: the arrows and the cross move, Enter / Space / A / Start pick
     { keys: ["ArrowLeft"], pad: [14], act: () => moveLangSel(-1) }, { keys: ["ArrowRight"], pad: [15], act: () => moveLangSel(1) },
     { keys: ["ArrowUp", "ArrowDown"], pad: [12, 13], act: () => moveLangSel(2) }, { keys: OK, pad: [0, 9], tap: true, act: () => chooseLang() }],   // (chooseLang takes a language: not the key)
   map: [   // SPEC-017: ←/→ and the bumpers — worlds, ↑/↓ — the stop with the ring, Enter / A — its card (on a 🎁 tab, SPEC-045: the Full game card), B — home
-    { keys: ["ArrowLeft"], pad: [14, PREV], act: () => cycleWorld(-1) }, { keys: ["ArrowRight"], pad: [15, NEXT], act: () => cycleWorld(1) },
+    { keys: ["ArrowLeft"], pad: [14, LOOK.PAD_PREV_WORLD], act: () => cycleWorld(-1) }, { keys: ["ArrowRight"], pad: [15, LOOK.PAD_NEXT_WORLD], act: () => cycleWorld(1) },
     { keys: ["ArrowUp"], pad: [12], act: () => moveMapSel(-1) }, { keys: ["ArrowDown"], pad: [13], act: () => moveMapSel(1) },
     { keys: OK, pad: [0], tap: true, act: mapOk }, { pad: [1], act: () => setMode("home") }],
   levelCard: [   // Play (1 player), the two-player Play (on a phone startGame keeps one), the world's chapter (📖), what is new in this world (?)
@@ -57,25 +58,25 @@ const ACTIONS = {
   tip: [   // SPEC-042: the "New here!" card stands in the level card's place: OK closes it, B goes back; nothing else acts under it
     { keys: [...OK, "KeyH"], pad: [0, 9, LOOK.PAD_TIP], act: okTipCard }, { pad: [1], act: closeTip }],
   story: [   // SPEC-017 / 022: ←/→ the chapters, V / X — watch the chapter's scene, Y — How to play
-    { keys: ["ArrowLeft"], pad: [14, PREV], act: () => storyStep(-1) }, { keys: ["ArrowRight", ...OK], pad: [15, NEXT, 0], act: () => storyStep(1) },
+    { keys: ["ArrowLeft"], pad: [14, LOOK.PAD_PREV_WORLD], act: () => storyStep(-1) }, { keys: ["ArrowRight", ...OK], pad: [15, LOOK.PAD_NEXT_WORLD, 0], act: () => storyStep(1) },
     { keys: ["KeyV"], pad: [2], act: watchChapter }, { pad: [1], act: storyBackKey }, { pad: [3], act: () => setStoryPage("rules") }],
   storyRules: [   // SPEC-029 / 032: How to play — Enter / A: the practice (the games only), V / X: the pictures, Y: the chapters
     { keys: OK, pad: [0], act: openPractice }, { keys: ["KeyV"], pad: [2], act: openPictures }, { pad: [1], act: storyBackKey }, { pad: [3], act: () => setStoryPage("chapters") }],
   scene: [   // SPEC-022: the comic — Enter / Space / → / A / Start: on, ← : back, B: skip
     { keys: ["ArrowLeft"], pad: [14], act: scenePrev }, { keys: [...OK, "ArrowRight"], pad: [0, 9, 15], act: sceneNext }, { pad: [1], act: sceneSkip }],
   shop: [   // the Character screen: Enter / A / Start / B — done (B in the friends' names — back to the wardrobe), ←/→ the tabs, R / X (Y: player 2, not on a phone) — a random outfit
-    { keys: OK, pad: [0, 9], act: closeShop }, { pad: [1], act: () => (ui.wardrobePage === "friends" ? backToWardrobe() : closeShop()) },
+    { keys: OK, pad: [0, 9], act: closeShop }, { pad: [1], act: shopBackKey },
     { keys: ["ArrowLeft"], pad: [14], act: () => switchShopTab(-1) }, { keys: ["ArrowRight"], pad: [15], act: () => switchShopTab(1) },
     { keys: ["KeyR"], pad: [2], when: inLooks, act: () => randomOutfit("p1") }, { pad: [3], when: () => inLooks() && !PHONE, act: () => randomOutfit("p2") }],
   play: [   // P / Start — pause; a kiss: E (one player: Space too; two players: player 2 Enter) / X; a kit: Q (player 2 right Shift) / Y — the pad of player n presses for player n
     { keys: ["KeyP"], pad: [9], act: pauseGame },
-    { keys: ["KeyE", "Space", "Enter", "NumpadEnter"], act: code => { const kp = kissKeyPlayer(code); if (kp >= 0) pressKiss(kp); } },
-    { keys: ["KeyQ", "ShiftRight"], act: code => { const rp = kitKeyPlayer(code); if (rp >= 0) pressKit(rp); } },
-    { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(G.players === 1 ? 0 : pad) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(G.players === 1 ? 0 : pad) }],
+    { keys: ["KeyE"], act: () => pressKiss(0) }, { keys: ["Space"], when: () => G.players === 1, act: () => pressKiss(0) }, { keys: ["Enter", "NumpadEnter"], when: () => G.players !== 1, act: () => pressKiss(1) },
+    { keys: ["KeyQ"], act: () => pressKit(0) }, { keys: ["ShiftRight"], when: () => G.players === 2, act: () => pressKit(1) },
+    { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(padPlayer(pad)) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(padPlayer(pad)) }],
   pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
     { keys: ["KeyP"], pad: [9, 0], act: resumeGame }, { keys: ["KeyQ"], pad: [1], act: () => (G.tutorialGame ? tutorialSkip : toMap)() }],
   win: [{ keys: OK, pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], pad: [1], act: toMap }],
-};
+});
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
 const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };
 // the table's name of the screen: the Album is a screen of its own for the keys and the pad (←/→ turn its pages) and for a swipe (SPEC-076); the "New here!" card and How to play too
@@ -86,7 +87,7 @@ function inputMode() {
 }
 const SWIPE = { map: cycleWorld, story: storyStep, shop: albumTurn };
 const swipes = () => mode === "map" || mode === "story" && ui.storyPage === "chapters" || inputMode() === "album";
-const TOGGLE_KEYS = ["KeyM", "KeyN", "KeyL"];   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
+const toggleKeys = () => actionsOf()["*"].filter(a => a.toggle).flatMap(a => a.keys);   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
 // the actions of `list` that `field` (keys / pad) names for `v` and whose `when` holds; → whether one ran
 function fire(list, field, v, pad) {
   let ran = false;
@@ -94,22 +95,10 @@ function fire(list, field, v, pad) {
   return ran;
 }
 function onKey(code) {
-  if (fire(ACTIONS["*"], "keys", code)) return;
+  const actions = actionsOf();
+  if (fire(actions["*"], "keys", code)) return;
   const ring = RINGS[inputMode()];
-  if (ring) { if (ring[0](code)) tap(); } else fire(ACTIONS[inputMode()] ?? [], "keys", code);
-}
-
-// Воздушный поцелуй: один игрок — E или пробел; двое — игрок 1 E, игрок 2 Enter
-function kissKeyPlayer(code) {
-  if (code === "KeyE") return 0;
-  if (G.players === 1) return code === "Space" ? 0 : -1;
-  return code === "Enter" || code === "NumpadEnter" ? 1 : -1;
-}
-
-// Спасалка 🩹 (SPEC-007): один игрок — Q; двое — игрок 1 Q, игрок 2 правый Shift
-function kitKeyPlayer(code) {
-  if (code === "KeyQ") return 0;
-  return G.players === 2 && code === "ShiftRight" ? 1 : -1;
+  if (ring) { if (ring[0](code)) tap(); } else fire(actions[inputMode()] ?? [], "keys", code);
 }
 
 export function toGame(e) {
@@ -179,7 +168,7 @@ function onPadButton(b, pad = 0) {
   }
   initAudio();
   const ring = RINGS[inputMode()];
-  if (ring) { if (ring[1](b)) tap(); } else fire(ACTIONS[inputMode()] ?? [], "pad", b, pad);
+  if (ring) { if (ring[1](b)) tap(); } else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
 }
 
 // SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);
@@ -242,14 +231,14 @@ export function initInput() {
     if (cardOpen()) {                          // SPEC-025: a card over the game — keys do not reach the game; Enter / Space press the card
       if (e.code === "Escape" && !e.repeat && cardCancel()) { keys.add(e.code); return; }   // SPEC-033: Escape on the Leave dialog = No (holding it must not close what it just opened); SPEC-050: any card with a [data-back] button
       if (cardStep(e.code)) e.preventDefault();
-      else if (e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") { e.preventDefault(); if (!keys.has(e.code)) pressCard(); }   // the highlighted (or Tab-focused) button
+      else if (OK.includes(e.code)) { e.preventDefault(); if (!keys.has(e.code)) pressCard(); }   // the highlighted (or Tab-focused) button
       keys.add(e.code);
       return;
     }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     if (e.code === "Slash" && mode === "play") e.preventDefault();   // SPEC-019: «/» — на цыпочках игрока 2 (в Firefox «/» — быстрый поиск)
     initAudio();
-    if (!keys.has(e.code) && (!artHolding() || TOGGLE_KEYS.includes(e.code))) onKey(e.code);   // SPEC-048 AC 3: a screen change is waiting for its pictures — a key goes to nothing (no double press into the next screen); M / N / L change no screen, so they always work
+    if (!keys.has(e.code) && (!artHolding() || toggleKeys().includes(e.code))) onKey(e.code);   // SPEC-048 AC 3: a screen change is waiting for its pictures — a key goes to nothing (no double press into the next screen); M / N / L change no screen, so they always work
     keys.add(e.code);
   });
   window.addEventListener("keyup", e => keys.delete(e.code));

@@ -19,6 +19,7 @@ import { qualityNoteDrawn, qualityNoteOn } from "../adaptive.js";
 import { appUpdateHome, appUpdateWaiting, startHomeUpdate } from "../app-update.js";
 import { applyUpdate, updateReady } from "../update.js";
 import { fitButton, homeButton, iconGroup } from "./btnlayout.js";
+import { OK } from "./ring.js";
 import { fillStroke, regButton, rr } from "./draw.js";
 import { drawArt, drawArtCover, drawArtFit } from "./artdraw.js";
 import { menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
@@ -57,7 +58,7 @@ export function drawPill(p, x, y, maxW) {
 const homeActions = () => {
   const M = LOOK.MENU_LOOK;
   return [
-    { id: "home:play", icon: "menu_play", emoji: "▶ ", text: L().play, color: M.play, act: openMap, keys: ["Enter", "NumpadEnter", "Space"], pad: [0, 9] },
+    { id: "home:play", icon: "menu_play", emoji: "▶ ", text: L().play, color: M.play, act: openMap, keys: OK, pad: [0, 9] },
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
     { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
