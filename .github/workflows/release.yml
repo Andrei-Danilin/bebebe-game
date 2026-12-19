@@ -71,7 +71,7 @@ jobs:
   # SPEC-025 AC 13 (review): the commit of this run, resolved once — the pushed sha, or the commit the `ref` input names at the start. Tests, build, the
   # deploys and the live check all use this sha, so a branch or tag that moves mid-run cannot deploy an untested commit.
   # `online`: does the server have to be deployed? Decided from what production RUNS (scripts/release-scope.js reads its /health: core, protocol, the commit it was deployed from),
-  # never from the diff of the last push: a red train, a skipped run or a series of pushes must not leave the live site newer than the live server (docs/architecture.md "Deployment")
+  # never from the diff of the last push: a red train, a skipped run or a series of pushes must not leave the live site newer than the live server (docs/architecture/deployment.md "Deployment")
   # SPEC-058 AC 5: `tested` — this push merges a branch head whose tree was already tested by a FULL Tests run (scripts/release-tested.js: a push, two parents, the merge's tree = the
   # second parent's tree, a successful Tests run of that parent whose report job succeeded). Then the `test` job below is skipped and every job after it accepts that skip, nothing else.
   # It reads the Actions API with the workflow's own token, so this job (only this one) has `actions: read`. Anything else (a revert, a Dependabot merge, a dispatch, an API error) is false.

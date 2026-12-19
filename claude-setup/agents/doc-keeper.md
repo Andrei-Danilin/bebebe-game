@@ -10,7 +10,7 @@ Input: the spec path and `git diff master...<branch>`. You edit documentation on
 
 ## Update
 - `docs/game-design.md` (Russian, the rules as Andrei and the kids agreed them): every changed rule or number, with who decided it ("решение детей" / "придумал Claude"), the `CFG` name in brackets. Remove rules that no longer apply; keep the section order.
-- `docs/architecture.md`: new or changed modules (a row in the module table between `<!-- modules:start -->` and `<!-- modules:end -->`: file, what it owns, its module-level `let`s, its setters — a test reads it), states, `window.__bb` fields, save keys; name modules and symbols, never line numbers.
+- `docs/architecture.md` is a map: a new or changed module needs one row in the module table between `<!-- modules:start -->` and `<!-- modules:end -->` (file, what it is for in at most 250 characters, its module-level `let`s; a test reads it and a second test fails on a longer row or a file over 80 KB). Details of a section go into the file under `docs/architecture/` that covers it (core-game, core-systems, states, client, look-art, online, saves, deployment, tests-ci, debug-bb) as how things are now, never as what a spec did. Name modules and symbols, never line numbers; no SPEC-narration, no AC numbers.
 - `README.md` (English, for players and parents): new player-facing features, items, places, controls, commands.
 - `specs/BACKLOG.md`: open points the run reported (one line each, with the spec they came from).
 - `CLAUDE.md`: only if a hard rule, command or workflow step changed.

@@ -466,7 +466,7 @@ test("no module over 900 lines", { tag: "@fast" }, () => {
 const ARCH = path.join(ROOT, "docs", "architecture.md");
 const SPEC_CORE = ["index", "config", "util", "hooks", "world", "level/layouts", "level/generate", "level/build", "level/validate", "path",
   "difficulty", "rules", "bots", "big", "game", "mood", "hearing", "autopilot", "practice", "progress-rules", "economy"].map(n => `src/core/${n}.js`);
-// AC 2 / 2e (Phase C): the client tree of the spec. Two names of AC 2 are not files, as architecture.md says: three/skins.js
+// AC 2 / 2e (Phase C): the client tree of the spec. Two names of AC 2 are not files,: three/skins.js
 // (the wardrobe previews are three/previews.js, AC 2e) and ui/overlay.js / ui/overlay-phone.js (replaced by the screen modules)
 const SPEC_CLIENT = ["main", "state", "debug", "screen", "input", "sound", "progress", "outfits", "art", "flow", "tutorial",
   "ui/draw", "ui/text", "ui/hud", "ui/phone", "ui/minimap", "ui/home", "ui/map", "ui/story", "ui/win",
@@ -503,6 +503,16 @@ test("every module listed in architecture.md exists", { tag: "@fast" }, () => {
   expect(allSrc().filter(f => !listed.includes(f)), "in src/ but not in the table").toEqual([]);
   expect(["src/client/look.js", "src/client/art-names.js", ...SPEC_CLIENT].filter(f => !listed.includes(f)), "the spec's client modules").toEqual([]);
   tableCovers(rows, allSrc().filter(f => f.startsWith("src/client/")));
+});
+
+// SPEC-105: the code map stays a map. A row says what a module is for in one line; history goes to the spec, the commit and CHANGELOG.
+const ROW_MAX = 250, ARCH_MAX_KB = 80;
+test("the code map stays a map", { tag: "@fast" }, () => {
+  const why = "docs/architecture.md is a map: one short line per module (what it is for, key exports). Why a module changed and what a spec did belongs in the spec, the commit message and CHANGELOG.md.";
+  const long = Object.entries(moduleTable()).map(([f, rest]) => [f, rest.split(" | ")[0].trim().length]).filter(([, n]) => n > ROW_MAX);
+  expect(long, `module rows over ${ROW_MAX} characters (file, length). ${why}`).toEqual([]);
+  const kb = Math.ceil(fs.statSync(ARCH).size / 1024);
+  expect(kb, `docs/architecture.md is ${kb} KB, the cap is ${ARCH_MAX_KB} KB. ${why}`).toBeLessThanOrEqual(ARCH_MAX_KB);
 });
 
 // AC 5: the live-bindings rule — a module's `let` is reassigned only in that module; others call its setter. ESLint's

@@ -14,7 +14,7 @@ model: sonnet
   - `step(page, seconds)` → advances the game logic at 60 fps without waiting; `frames(page)` → two real frames (throws in sim; the drawn getters of `__bb` are listed in `SIM_DRAWN`, `src/client/debug.js`);
   - `sharedPage()` / `resetGame()`; `setupHug(page)`; `softly()`.
 - Shared-page specs have two fixtures: `page` (rendered) and `simPage` (sim). `levels.spec.js`: `levelPage` is a sim page; `page` is a fresh rendered page.
-- The game is driven through `window.__bb` (fields in `docs/architecture.md`, "Tests and CI" for the test architecture).
+- The game is driven through `window.__bb` (fields in `docs/architecture/tests-ci.md`, "Tests and CI" for the test architecture).
 
 ## What to do
 1. First time on the machine: `npm run setup`.

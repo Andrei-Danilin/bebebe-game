@@ -26,6 +26,7 @@
 | numbers | `CFG` (`src/core/config.js`), looks and sizes `LOOK` (`src/client/look.js`) |
 | a network message | `online/src/protocol.js` validators on the server; checked decoders in `src/core/snapshot.js` on the client |
 | a script's `--name value` / `--name` options, a pause | `scripts/cli.js`: `arg`, `flag`, `pause` (SPEC-087) |
+| a promise that must not wait for ever | `within(promise, seconds)` (`src/client/within.js`): the one timeout helper; `storage.js` still has its own for the native plugin, to be replaced at its next change |
 | timers | `dt`-based, in the owning module's tick (never frame counts or `setInterval` in game code) |
 | texts | `I18N` + `L()` (`src/i18n.js`), four languages |
 
@@ -44,7 +45,10 @@
   - a lookup table over a long `switch`.
 - **Names say what a thing is in the game's words** (`littles`, `big`, `hug`, `room`), the same word everywhere for the same thing.
 - **Export only what other modules use.** A module is "deep": a small interface over its work. Unused exports are dead code (knip finds them).
-- **Comments say why**, and name the spec or decision behind a rule. A comment that repeats the code is removed. A long comment is a sign the code should be simpler.
+- **Comments say why, in one short line.** At most a spec id as the pointer to the long reason: `// SPEC-036: the helped kid's timer stops`. A comment that repeats the code is removed. A long comment is a sign the code should be simpler, or that the reason belongs in the spec.
+  - Not in a comment: chains of AC numbers (`AC 3b; SPEC-012 AC 6`), "before SPEC-x it was ...", "moved from ...", the story of a past version, a list of what changed. The spec (`specs/_archive/`), the commit message and `CHANGELOG.md` keep that history; code and `docs/architecture/` say how things are now.
+  - Stay in a comment: a unit, a range, what a number means, an invariant, a kids' or Andrei's decision as a short tag (`решение детей`, `Andrei`), a workaround's reason.
+  - Config files (`config.js`, `look.js`): a trailing comment is the number's meaning and unit, one line.
 
 ## 4. Safe by default
 - **Validate at the edge, once:** every network message, URL parameter, fragment, imported save and stored value is checked where it enters (protocol validators, `save.js`). Inner code trusts checked data and does not re-check it everywhere.
