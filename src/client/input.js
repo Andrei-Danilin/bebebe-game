@@ -46,7 +46,7 @@ const ACTIONS = {
     { keys: ["KeyL"], when: () => mode !== "lang", act: nextLang }, { keys: ["Escape"], act: goBack }],
   lang: [   // SPEC-032: the arrows and the cross move, Enter / Space / A / Start pick
     { keys: ["ArrowLeft"], pad: [14], act: () => moveLangSel(-1) }, { keys: ["ArrowRight"], pad: [15], act: () => moveLangSel(1) },
-    { keys: ["ArrowUp", "ArrowDown"], pad: [12, 13], act: () => moveLangSel(2) }, { keys: OK, pad: [0, 9], tap: true, act: chooseLang }],
+    { keys: ["ArrowUp", "ArrowDown"], pad: [12, 13], act: () => moveLangSel(2) }, { keys: OK, pad: [0, 9], tap: true, act: () => chooseLang() }],   // (chooseLang takes a language: not the key)
   map: [   // SPEC-017: ←/→ and the bumpers — worlds, ↑/↓ — the stop with the ring, Enter / A — its card (on a 🎁 tab, SPEC-045: the Full game card), B — home
     { keys: ["ArrowLeft"], pad: [14, PREV], act: () => cycleWorld(-1) }, { keys: ["ArrowRight"], pad: [15, NEXT], act: () => cycleWorld(1) },
     { keys: ["ArrowUp"], pad: [12], act: () => moveMapSel(-1) }, { keys: ["ArrowDown"], pad: [13], act: () => moveMapSel(1) },
