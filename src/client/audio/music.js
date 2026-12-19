@@ -148,6 +148,7 @@ function disposeTrack(t) {
   for (const p of t.parts) if (p.owner === t) releasePart(p);
   try { t.out.disconnect(); } catch (e) { /* gone */ }
   tracks.delete(t.name);
+  if (current === t.name) current = null;   // (a failed track that was sounding: its name must not stay "playing", or the next one of that name is never started)
 }
 const lengthOf = t => lengths.get(t.name) ?? t.parts[t.active].el.duration;
 
