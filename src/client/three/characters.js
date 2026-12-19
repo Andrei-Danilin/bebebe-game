@@ -10,7 +10,7 @@ import { P_COLORS } from "../outfits.js";
 import { simMode } from "../screen.js";
 import { dressBoss } from "./bosses.js";
 import { addDadExtra, addKidExtra } from "./extras.js";
-import { mergeModel } from "./batch.js";
+import { mergeModels } from "./batch.js";
 import { buildMap3D, builtKey, forgetMap, mapKey } from "./map3d.js";
 import { mapGroup } from "./mapstate.js";
 import { capsule, disposeTree, gradTex, INK3, ownMat, part, sphere, toon, wobbleSeed } from "./materials.js";
@@ -353,11 +353,12 @@ function buildCharacters() {
   charGroup = new THREE.Group(); scene.add(charGroup);
   wobbleSeed(1);                         // SPEC-021: контуры героев дрожат одинаково при каждой постройке
   models.clear();
+  const made = [];
   for (const l of G.littles) {
     const m = buildLittleModel(l.look, l.kind === "player", l.id, l.kind === "player" ? gloveOf(l.id) : null);
     m.rig.scale.setScalar(LITTLE_SCALE); m.ghost.scale.setScalar(LITTLE_SCALE);
     charGroup.add(m.root, m.ghost);
-    mergeModel(m);                       // SPEC-040 AC 2: a draw call per moving node and material, not per part
+    made.push(m);
     models.set("L" + l.id, m);
   }
   // SPEC-022: босс уровня — папа в образе босса (BOSS_LOOKS), крупнее (bossScale)
@@ -365,8 +366,9 @@ function buildCharacters() {
   if (G.big.boss) dressBoss(bm, G.big.boss);
   bm.rig.scale.setScalar(BIG_SCALE * bossScale(G.big));
   charGroup.add(bm.root);
-  mergeModel(bm);
+  made.push(bm);
   models.set("big", bm);
+  mergeModels(made);                     // SPEC-040 AC 2, SPEC-102: a draw call per material (skinned meshes on one skeleton), not per part
 }
 // SPEC-040 AC 3: how many times the scene was rebuilt (a new look, a new level, a restored context): main.js draws the world once after each,
 // even under a full-screen page (the picture on the canvas is stale)

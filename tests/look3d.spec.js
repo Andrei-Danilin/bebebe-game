@@ -2,7 +2,7 @@
 // shadows, a paper grain over the picture. Rendered pages only (the 3D scene is not built in sim mode); the scene is read
 // through __bb.look3D() (drawn state, in SIM_DRAWN).
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, putOldSave, storedSave } = require("./helpers");
+const { openGame, frames, putOldSave, storedSave, startBoss } = require("./helpers");
 
 const play = (page, world, level) => page.evaluate(([w, n]) => { const b = window.__bb; b.world = w; b.level = n; b.startGame(1); }, [world, level]);
 
@@ -317,6 +317,90 @@ test("SPEC-040 AC 2: the map is drawn in batches, hulls cast no shadow, geometri
   }
   // an unrelated hull-casting write cannot switch a hull's shadow on again
   expect(await page.evaluate(() => { const b = window.__bb; let n = 0; b.look3D("outline"); const m = b.model(0); m.root.traverse(o => { if (o.isMesh) o.castShadow = true; }); m.root.traverse(o => { if (o.userData.hull && o.castShadow) n++; }); return n; })).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+// SPEC-102 AC 1 (SPEC-040 AC 2 went per moving node: a Little One was 13 meshes, Dad 25): a model's parts are joined across its moving nodes into
+// skinned meshes — a draw call per material (the colours of every part, the outline hulls of every part). Every part, hull and node is still in the graph.
+test("SPEC-102 AC 1: a Little One is drawn in at most 4 meshes and the Big One in at most 8, as a few skinned meshes; every part stays in the graph", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  const models = () => page.evaluate(() => window.__bb.look3D("models").models);
+  await play(page, "park", 1);
+  await frames(page);
+  const levels = { "park 1": await models() };
+  await startBoss(page);
+  await frames(page);
+  levels["boss"] = await models();
+  for (const [name, list] of Object.entries(levels)) {
+    expect(list.length, name).toBeGreaterThan(1);
+    const drawnMax = name === "park 1" ? 1 : 99;      // (a stunned Dad shows his dizzy stars: more at the boss start, so drawn is checked in the park only)
+    for (const q of list) {
+      const cap = q.id === "big" ? { skinned: 8, drawn: 8, retired: 20 } : { skinned: 3, drawn: 4, retired: 12 };   // (the ring of the player's own kid is one drawn mesh)
+      expect(q.skinned, `${name}: skinned meshes of ${q.id}`).toBeGreaterThanOrEqual(2);
+      expect(q.skinned, `${name}: skinned meshes of ${q.id}`).toBeLessThanOrEqual(cap.skinned);
+      expect(q.drawn, `${name}: meshes drawn for ${q.id}`).toBeLessThanOrEqual(cap.drawn * drawnMax);
+      expect(q.retired, `${name}: parts of ${q.id} still in the graph, retired`).toBeGreaterThan(cap.retired);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+// SPEC-102 AC 2: the same picture. The retired originals are shown again (their matrices un-frozen) and the skinned meshes hidden: the whole canvas, drawn in the
+// same task from the same poses (walking, lying, at home, on Dad's back, resting, in the cloak; Dad lying, blushing), differs by no more than a few edge pixels
+test("SPEC-102 AC 2: a model drawn from its skinned meshes looks like the model drawn from its parts, in every pose", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await openGame(page);
+  await play(page, "park", 1);
+  await frames(page);
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    const { renderer, scene, camera } = await import("./src/client/three/setup.js");
+    const { models } = await import("./src/client/three/characters.js");
+    const { render3D } = await import("./src/client/three/sync.js");
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, A = new Uint8Array(w * h * 4), B = new Uint8Array(w * h * 4);
+    const grab = out => { renderer.render(scene, camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out); };
+    const p = b.littles[0], put = (l, i) => { l.x = p.x + Math.cos(i * 1.2) * 50; l.y = p.y + Math.sin(i * 1.2) * 40 + 20; };
+    b.mode = "pause";
+    b.littles.slice(1).forEach((l, i) => put(l, i + 1));
+    Object.assign(b.big, { x: p.x + 70, y: p.y + 10, state: "look", timer: 999 });
+    // un-freeze the originals once: a retired part is never moved after the merge
+    const skinned = [], retired = [];
+    for (const m of models.values()) m.root.traverse(o => {
+      if (Object.prototype.hasOwnProperty.call(o, "updateMatrixWorld")) delete o.updateMatrixWorld;
+      if (o.isSkinnedMesh) skinned.push(o); else if (o.userData.batched) retired.push(o);
+    });
+    const poses = [
+      ["walking", () => { b.littles.forEach(l => { l.moving = true; l.walk = 1.1; l.dir = 0.7; }); }],
+      ["lying, at home, on Dad's back", () => { b.littles[1].state = "down"; b.littles[2].state = "home"; b.littles[3].hugAnim = 1; b.big.slip = 3; b.big.moving = false; }],
+      ["resting, still", () => { b.littles.forEach(l => { l.state = "ok"; l.hugAnim = 0; l.moving = false; }); b.littles[2].state = "rest"; b.big.slip = 0; }],
+      ["cloaked, Dad blushing", () => { b.littles[1].state = "ok"; b.littles[1].fx.cloak = 5; b.big.blush = 5; }]
+    ];
+    const out = { joined: { bad: 0, of: 1, skinned: skinned.length, retired: retired.length } };
+    for (const [name, pose] of poses) {
+      pose();
+      render3D(1.3);
+      grab(A);
+      for (const o of skinned) o.visible = false;
+      for (const o of retired) o.layers.set(0);
+      grab(B);
+      for (const o of skinned) o.visible = true;
+      for (const o of retired) o.layers.set(5);
+      let bad = 0;
+      for (let i = 0; i < A.length; i += 4) {
+        const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]));
+        if (d > 40) bad++;
+      }
+      out[name] = { bad, of: w * h };
+    }
+    out.joined.cloaked = skinned.filter(o => o.material.transparent).length;   // (the last pose is the cloaked one)
+    return out;
+  });
+  expect(r.joined.skinned, "skinned meshes of the models").toBeGreaterThanOrEqual(12);
+  expect(r.joined.retired, "retired parts of the models").toBeGreaterThan(80);
+  expect(r.joined.cloaked, "skinned meshes drawn with the cloak's transparent materials").toBeGreaterThanOrEqual(2);
+  delete r.joined;
+  for (const [name, q] of Object.entries(r)) expect(q.bad, `${name}: pixels that differ (of ${q.of})`).toBeLessThanOrEqual(20);
   expect(errors).toEqual([]);
 });
 

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { CELL, COLS, ROWS, W } from "../../core/config.js";
 import { BIG_SKINS, EXTRAS, indexOfId } from "../../core/wardrobe.js";
 import { makeLook } from "../outfits.js";
-import { buildBigModel, buildLittleModel, charGroup, modelOf } from "./characters.js";
+import { buildBigModel, buildLittleModel, charGroup, modelOf, models } from "./characters.js";
 import { fadeState, isFrozen } from "./batch.js";
 import { blobInfo } from "./blobs.js";
 import { HOUSE_BUILDS, houseInfo, houseRoofs } from "./houses.js";
@@ -129,7 +129,16 @@ const LOOK_PARTS = {
     scene.traverse(o => { if (o.isMesh && o.visible && o.layers.test(camera.layers)) { if (live && o.castShadow) casters++; if (o.receiveShadow) receivers++; } });
     return { shadows: { map: renderer.shadowMap.enabled, sun: sun.castShadow, casters, receivers, blobs: blobInfo() } };
   },
-  memory: () => ({ memory: { ...renderer.info.memory } })
+  memory: () => ({ memory: { ...renderer.info.memory } }),
+  // SPEC-102: how each model is drawn — the meshes drawn for it now (visible, on the camera's layer; skinned: the joined ones), the parts retired in its favour
+  models: () => {
+    const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return o.layers.test(camera.layers); };
+    return { models: [...models].map(([id, m]) => {
+      let drawn = 0, skinned = 0, retired = 0;
+      m.root.traverse(o => { if (!o.isMesh) return; if (o.userData.batched) retired++; else if (shown(o)) { drawn++; if (o.isSkinnedMesh) skinned++; } });
+      return { id, drawn, skinned, retired };
+    }) };
+  }
 };
 // SPEC-025 AC 15 (tests): disposeTree on a test group — an own material with its own texture map, an own material on the shared
 // ground texture (and the shared toon gradient): which of them were freed (three.js "dispose" events)

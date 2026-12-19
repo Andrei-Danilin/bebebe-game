@@ -80,8 +80,7 @@
       },
       "src/client/three/batch.js": {
         "batchMap": 18,
-        "joinMeshes": 15,
-        "mergeModel > visit": 16
+        "mergeModel > visit": 15
       },
       "src/client/three/characters.js": {
         "addHair": 29,
@@ -1034,8 +1033,7 @@
         "screenGate": 20
       },
       "src/client/three/batch.js": {
-        "batchMap": 24,
-        "joinMeshes": 21
+        "batchMap": 24
       },
       "src/client/three/camera.js": {
         "followGoal": 20
@@ -1554,12 +1552,6 @@
       "category": "exports",
       "file": "src/client/sound.js",
       "name": "SFX",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/three/characters.js",
-      "name": "models",
       "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
     },
     {
