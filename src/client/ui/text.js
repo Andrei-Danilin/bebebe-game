@@ -6,10 +6,10 @@ import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { paperUI } from "./paper.js";
 import { LOOK } from "../look.js";
-import { CSS_H, CSS_W, ctx, OUT, PHONE } from "../screen.js";
+import { CSS_H, CSS_W, ctx, fitCount, OUT, PHONE, VIEW } from "../screen.js";
 import { cpx, hudFont, minPx, textFont } from "./layout.js";
 import { ui } from "../state.js";
-import { fillT, strokeT } from "./artdraw.js";
+import { fillT, hasArtGlyph, strokeT } from "./artdraw.js";
 import { fits, syncTextMemo, textW } from "./measure.js";
 
 export const fmtHearts = n => (Math.floor(n) || (n % 1 ? "" : "0")) + (n % 1 ? "½" : "");   // 2.5 → «2½», 0.5 → «½»
@@ -42,15 +42,46 @@ function colorLum(c) {
   lumCache.set(c, v);
   return v;
 }
+// the outline of a label on the context c (and whether it has one): SPEC-020: чернила на бумажном экране (LOOK.PAPER.ink) — без обводки; a dark label (таймер, ×N, имя Большого на плашке) — светлый ореол
+function labelPen(c, size, color) {
+  if (INK.has(color) && paperUI()) return false;
+  const P = LOOK.PAPER, dark = colorLum(color) < P.darkInk;
+  c.lineJoin = "round"; c.lineWidth = dark ? size * P.haloW : labelStroke(size); c.strokeStyle = dark ? P.halo : OUT;
+  return true;
+}
 export function label(text, x, y, size, color, align = "center") {
   ctx.font = hudFont(size);
   ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle";
-  if (!(INK.has(color) && paperUI())) {        // SPEC-020: чернила на бумажном экране (LOOK.PAPER.ink) — без обводки
-    const P = LOOK.PAPER, dark = colorLum(color) < P.darkInk;   // тёмная надпись (таймер, ×N, имя Большого на плашке) — светлый ореол
-    ctx.lineJoin = "round"; ctx.lineWidth = dark ? size * P.haloW : labelStroke(size); ctx.strokeStyle = dark ? P.halo : OUT;
-    strokeT(text, x, y);
-  }
+  if (labelPen(ctx, size, color)) strokeT(text, x, y);
   ctx.fillStyle = color; fillT(text, x, y);
+  if (PHONE) noteText("drawn", size);
+}
+// SPEC-102: a name over a head is a picture. A tag is the same text at the same size and colour on every frame of a level, and writing it (an outline and a
+// fill of glyphs) was a sixth of a phone's frame: it is written once into a canvas of its own (at the layer's density: one UI px = VIEW pixels) and copied, at
+// a whole device pixel. The pictures are made again when the screen is refitted (VIEW) and are never more than LOOK.TAG_PICTURES_MAX. A text with an emoji
+// picture in it is drawn as before. Tests that hook fillText / strokeText call dropTextPictures first (every draw is then the first).
+const pictures = new Map();   // "size|colour|text" → { cv, w, h } (UI px), or null: this text is drawn by label()
+let picturesFit = -1;
+export const dropTextPictures = () => pictures.clear();
+function makePicture(text, size, color) {
+  if (hasArtGlyph(text)) return null;
+  ctx.font = hudFont(size);
+  const w = Math.ceil(textW(text) + labelStroke(size) + 2), h = Math.ceil(size * LOOK.NAME_TAG.box), cv = document.createElement("canvas");
+  cv.width = Math.ceil(w * VIEW); cv.height = Math.ceil(h * VIEW);
+  const c = cv.getContext("2d");
+  c.scale(VIEW, VIEW); c.font = ctx.font; c.textAlign = "center"; c.textBaseline = "middle";
+  if (labelPen(c, size, color)) c.strokeText(text, w / 2, h / 2);
+  c.fillStyle = color; c.fillText(text, w / 2, h / 2);
+  return { cv, w, h };
+}
+/** label() of the same look, drawn from a picture made once (centred at x, y) */
+export function labelPicture(text, x, y, size, color) {
+  if (fitCount !== picturesFit || pictures.size >= LOOK.TAG_PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; }
+  const key = size + "|" + color + "|" + text;
+  let p = pictures.get(key);
+  if (p === undefined) pictures.set(key, p = makePicture(text, size, color));
+  if (!p) return label(text, x, y, size, color);
+  ctx.drawImage(p.cv, Math.round((x - p.w / 2) * VIEW) / VIEW, Math.round((y - p.h / 2) * VIEW) / VIEW, p.w, p.h);
   if (PHONE) noteText("drawn", size);
 }
 export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, scaled = false) {

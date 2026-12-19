@@ -356,28 +356,37 @@ test.describe("touch device menus (SPEC-099)", () => {
     for (const [name, o] of Object.entries(out)) { expect(o.renders, `${name} renders ${round1(o.renders)}/s`).toBeLessThanOrEqual(cap * 1.2); expect(o.draws, `${name} draws the 2D layer ${round1(o.draws)}/s`).toBeLessThanOrEqual(cap * 1.2); }
     expect(errors).toEqual([]);
   });
-  test("SPEC-099 AC 2: a changed screen, a tap and a key draw the 2D layer in the very next frame", async ({ page }) => {
+  test("SPEC-099 AC 2: a changed screen, a tap, a key, a release, a wheel turn and a resize draw the 2D layer in the very next frame", async ({ page }) => {
     const errors = await openGame(page, { query: "?phone=1" });
     await settle(page);
-    // right after a draw (nextDraw) the periodic redraw is not due, so a draw in the next frame is the change's
-    const drawsAfter = async name => {
-      await nextDraw(page);
-      return page.evaluate(async name => {
-        const b = window.__bb, d = b.sim().draws;
-        const change = {
-          screen: () => { b.mode = "map"; },
-          tap: () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
-          key: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })),
-          resize: () => window.dispatchEvent(new Event("resize"))
-        }[name];
-        change();
-        await new Promise(res => requestAnimationFrame(res));
-        return b.sim().draws - d;
-      }, name);
-    };
+    // the change is made in the same evaluate that follows a draw (SPEC-102 AC 7): the periodic redraw is a tenth of a second away, so a draw in the next frame is the change's
+    const drawsAfter = name => nextDraw(page, async name => {
+      const b = window.__bb, d = b.sim().draws;
+      const change = {
+        screen: () => { b.mode = "map"; },
+        tap: () => window.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })),
+        key: () => window.dispatchEvent(new KeyboardEvent("keydown", { code: "ShiftLeft", bubbles: true })),
+        keyup: () => window.dispatchEvent(new KeyboardEvent("keyup", { code: "ShiftLeft", bubbles: true })),
+        wheel: () => window.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true })),
+        resize: () => window.dispatchEvent(new Event("resize"))
+      }[name];
+      change();
+      await new Promise(res => requestAnimationFrame(res));
+      return b.sim().draws - d;
+    }, name);
     const r = {};
-    for (const name of ["screen", "tap", "key", "resize"]) r[name] = await drawsAfter(name);
-    expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, resize: 1 });
+    for (const name of ["screen", "tap", "key", "keyup", "wheel", "resize"]) r[name] = await drawsAfter(name);
+    expect(r, "2D draws in the frame after each change").toEqual({ screen: 1, tap: 1, key: 1, keyup: 1, wheel: 1, resize: 1 });
+    expect(errors).toEqual([]);
+  });
+  // SPEC-102 AC 7: nextDraw says so when the 2D layer draws nothing in its bound (sim mode draws nothing), and runs `after` right after a draw
+  test("SPEC-102 AC 7: nextDraw throws when nothing is drawn, and runs its function right after a draw", async ({ page }) => {
+    const errors = await openGame(page, { query: "?phone=1" });
+    await settle(page);
+    expect(await nextDraw(page, async n => n + 1, 41), "the function's result").toBe(42);
+    await page.evaluate(() => { window.__bb.sim(true); });
+    await expect(nextDraw(page)).rejects.toThrow(/drew nothing/);
+    await page.evaluate(() => { window.__bb.sim(false); });
     expect(errors).toEqual([]);
   });
   test("SPEC-099 AC 3: the first world frame and the first 2D screen are drawn before the game says it is ready", async ({ page }) => {
@@ -396,6 +405,30 @@ test.describe("touch device menus (SPEC-099)", () => {
     expect(at.ui, "the 2D layer drawn before ready").toBeGreaterThan(0);
     expect(errors).toEqual([]);
   });
+});
+// SPEC-102 AC 3: a name over a head is written (fillText) once and then copied; another name is written once more
+test("SPEC-102 AC 3: a name tag is written once, then drawn from its picture; a new name is written again", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await openGame(page);
+  await page.evaluate(() => { const b = window.__bb; b.seedRandom(5); b.startGame(1); });
+  await frames(page);
+  const count = (names, draws) => page.evaluate(async ([names, draws]) => {
+    const b = window.__bb, proto = CanvasRenderingContext2D.prototype, of = proto.fillText, seen = Object.fromEntries(names.map(n => [n, 0]));
+    proto.fillText = function (t, ...a) { if (t in seen) seen[t]++; return of.call(this, t, ...a); };
+    try {
+      b.dropTextPictures();                      // (every tag is then new)
+      for (let d0 = b.sim().draws; b.sim().draws - d0 < draws;) await new Promise(r => requestAnimationFrame(r));
+    } finally { proto.fillText = of; }
+    return seen;
+  }, [names, draws]);
+  const names = await page.evaluate(() => { const b = window.__bb; return [...b.littles.filter((l, i) => i > 0).map(l => b.nameOf(l)), b.names.big]; });
+  expect(names.length).toBeGreaterThan(2);
+  const first = await count(names, 30);
+  expect(first, "each name is written once in 30 draws").toEqual(Object.fromEntries(names.map(n => [n, 1])));
+  await page.evaluate(() => window.__bb.setName("big", "Zed"));
+  const second = await count(["Zed", ...names], 30);
+  expect(second.Zed, "the new name is written once").toBe(1);
+  expect(errors).toEqual([]);
 });
 test.describe("rotate overlay", () => {
   test.use({ hasTouch: true, viewport: { width: 375, height: 667 } });   // a phone held upright

@@ -86,7 +86,7 @@ import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { fmtHearts, labelInk, storyPx } from "./ui/text.js";
+import { dropTextPictures, fmtHearts, labelInk, storyPx } from "./ui/text.js";
 import { winTitle, loseTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
@@ -319,7 +319,7 @@ export function installDebug() {
     GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007 AC 10
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
-    levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); },   // SPEC-041: the card previews live with the level cache
+    levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); }, dropTextPictures,   // SPEC-102: a test that hooks fillText / strokeText drops the name pictures first, so the next draw writes them   // SPEC-041: the card previews live with the level cache
      CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-078: extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)

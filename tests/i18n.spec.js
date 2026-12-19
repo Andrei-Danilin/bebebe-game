@@ -520,6 +520,7 @@ async function drawnTexts(page, setup, arg) {
   await page.evaluate(setup, arg);
   await frames(page);
   await page.evaluate(() => {
+    window.__bb.dropTextPictures();   // SPEC-102: a name over a head is copied from a picture, written once: the hook must see that write
     const proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, seen = new Set();
     proto.fillText = function (t, ...a) { seen.add(String(t)); return of.call(this, t, ...a); };
     proto.strokeText = function (t, ...a) { seen.add(String(t)); return os.call(this, t, ...a); };

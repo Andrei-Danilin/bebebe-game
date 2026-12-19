@@ -23,7 +23,7 @@ import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.j
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
 import { drawSticker } from "./sticker.js";
-import { fitText, fmtTime, fz, label, labelInk, labelStroke, nameFit, noteText, scaledW } from "./text.js";
+import { fitText, fmtTime, fz, label, labelInk, labelPicture, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
@@ -147,7 +147,7 @@ export function tagFit(name, size, cat, prefix = "") {
 }
 export function nameLabel(name, x, y, size, color, cat, prefix = "") {
   const b = tagFit(name, size, cat, prefix), lh = b.sz * LOOK.NAME_TAG.lineK;
-  b.rows.forEach((r, i) => label(i === 0 ? prefix + r : r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
+  b.rows.forEach((r, i) => labelPicture(i === 0 ? prefix + r : r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
   if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: prefix + name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });
   return b;
 }
@@ -290,7 +290,7 @@ export function drawMarkers(t) {
       if (!hits(beneath.x, beneath.y)) { at = beneath; under = true; }
       else { const b = hits(above.x, above.y); at = { x: Math.min(above.x, b.x - LOOK.NAME_TAG.beside - w / 2), y: above.y }; }   // both are on them: beside them, left
     }
-    label(nm, at.x, at.y, sz, "#ff4d4d");
+    labelPicture(nm, at.x, at.y, sz, "#ff4d4d");
     ui.bigTag = { x: at.x - w / 2, y: at.y - h / 2, w, h, below: under, sz, blocks: blocks.map(b => ({ x: b.x, y: b.y, w: b.w, h: b.h })) };   // (blocks, sz: what the test moves the place below onto)
     ctx.restore();
   }
