@@ -64,6 +64,8 @@ let seenRev = 0;                           // SPEC-071: the rev this window last
 let stale = false;                         // SPEC-071: another window's change waits for a safe moment — "save": a newer save to take, "erase": the device was erased on purpose (reload)
 let refused = "";                          // SPEC-071: the stored text the loader threw on — not adopted again, never a backup ("" is no save text)
 let lastWrite = Promise.resolve(true);     // the backend's answer to the last write (the start awaits it before the read-back)
+const unanswered = new Set();              // the answers still to come of every write (a native bridge answers them in any order)
+let mainFailed = false;                    // the last write of the main key was not stored
 const pending = new Map();                 // key → text: only the last write per key waits
 let held = emptyHeld();                    // parts of the stored save written back unchanged (unknown fields, a newer version's shapes)
 let future = false, futureVersion = SAVE_VERSION;
@@ -225,9 +227,11 @@ function noteDue(key) { if (!saveInfo.notes.includes(key) && !saveInfo.shown.inc
 function write(key, text) {
   if (erased || (saveInfo.saveOff && key.startsWith(SAVE_KEYS.save))) return Promise.resolve(false);
   if (key in COPY_KEY_NAME) saveInfo.copies[COPY_KEY_NAME[key]] = true;
-  const go = () => backend.set(key, text).then(ok => { if (!ok) storageFailed(); return ok; });
-  lastWrite = backend.sync ? go() : lastWrite.then(go);
-  return lastWrite;
+  const go = () => backend.set(key, text).then(ok => { if (!ok) storageFailed(); if (key === SAVE_KEYS.save) mainFailed = !ok; return ok; });
+  const answer = lastWrite = backend.sync ? go() : lastWrite.then(go);
+  unanswered.add(answer);
+  answer.then(() => unanswered.delete(answer));
+  return answer;
 }
 const COPY_KEY_NAME = Object.fromEntries(COPY_NAMES.map(n => [SAVE_KEYS[n], n]));
 function remove(key) { if (saveInfo.saveOff && key.startsWith(SAVE_KEYS.save)) return Promise.resolve(false); if (key in COPY_KEY_NAME) saveInfo.copies[COPY_KEY_NAME[key]] = false; return backend.remove(key); }
@@ -298,10 +302,12 @@ export function queueSave() {
 const UPDATE_ISSUED = "native-update-issued";
 export const acceptedIssued = async () => { try { return Number(await backend.get(UPDATE_ISSUED)) || 0; } catch { return 0; } };
 export const setAcceptedIssued = n => backend.set(UPDATE_ISSUED, String(n));
-// every pending key written now, and a promise that the backend has answered the last write (app-update.js waits for it, a bounded time, before it switches bundle or installs an update: the page is about to go away)
-export function savesSettled() {
+// every pending key written now, and a promise that the backend has answered every write: true when each was stored and the main key is not left unstored (app-update.js waits for it, a bounded time,
+// before it switches bundle or installs an update: the page is about to go away)
+export async function savesSettled() {
   flushSaves();
-  return lastWrite;
+  const answers = await Promise.all([...unanswered]);
+  return answers.every(Boolean) && !mainFailed;
 }
 // writes every pending key now (the localStorage backend is synchronous: done when this returns) — also on hide and pagehide
 export function flushSaves() {
@@ -626,6 +632,7 @@ export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() 
 // SPEC-071 AC 5: the one key it keeps is the marker { rev } — "erased on purpose", so another open window follows instead of writing its save back
 // every key of a store that "Erase all data" removes: the stored bebebe-* keys and every name the game ever wrote
 const eraseKeys = async b => new Set([...(await b.keys()), ...Object.values(SAVE_KEYS), ...OLD_KEYS, "bebebe-place", "bebebe-skins"]);
+// → true when the save is gone from every store that held it (read back), false when a store kept it: nothing was erased for sure, and the game goes on saving until the next try
 export async function eraseAll() {
   erased = true; pending.clear();
   await lastWrite;                         // review fix: the writes already started finish first (call order), then everything goes
@@ -634,12 +641,18 @@ export async function eraseAll() {
   keys.delete(SAVE_KEYS.marker);
   // SPEC-054: in the app the WebView's localStorage is the old store (the move empties it, a start with no plugin answer may have left a copy): it goes too, whole, the erase marker with it (web-only: the app has one window)
   if (backend !== localBackend) await Promise.all([...(await eraseKeys(localBackend))].map(k => localBackend.remove(k)));
-  if (await backend.set(SAVE_KEYS.marker, marker)) { await Promise.all([...keys].map(k => backend.remove(k))); return; }
-  // no room for one more key: the others go first, then the marker, and the save last — a window that sees the save gone finds the marker
-  keys.delete(SAVE_KEYS.save);
-  await Promise.all([...keys].map(k => backend.remove(k)));
-  await backend.set(SAVE_KEYS.marker, marker);
-  await backend.remove(SAVE_KEYS.save);
+  if (await backend.set(SAVE_KEYS.marker, marker)) await Promise.all([...keys].map(k => backend.remove(k)));
+  else {
+    // no room for one more key: the others go first, then the marker, and the save last — a window that sees the save gone finds the marker
+    keys.delete(SAVE_KEYS.save);
+    await Promise.all([...keys].map(k => backend.remove(k)));
+    await backend.set(SAVE_KEYS.marker, marker);
+    await backend.remove(SAVE_KEYS.save);
+  }
+  const gone = await Promise.all([backend, localBackend].map(async b => (await b.get(SAVE_KEYS.save)) === null));   // (unreadable is not gone)
+  if (gone.every(Boolean)) return true;
+  erased = false;
+  return false;
 }
 
 // ---------- AC 6c: the parents' code ----------

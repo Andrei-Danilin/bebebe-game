@@ -185,7 +185,7 @@ function createBundles({ adapter, cfg, settle }) {
 }
 
 /**
- * The checker. `adapter` as above; `versionCode()` → the installed app's code; `get(url)` → the manifest text; `settled()` → a promise that the saves are written; `issued` = { get, set } for the highest `issued`
+ * The checker. `adapter` as above; `versionCode()` → the installed app's code; `get(url)` → the manifest text; `settled()` → a promise that the saves are written (false: one was not stored); `issued` = { get, set } for the highest `issued`
  * accepted (kept outside the save's family, save.js); `log(text)` → one line of the error log (versions and numbers only); `booted()` → the game is ready (notifyAppReady); `now()` → ms; `network()` → this network may carry a background download (SPEC-082: Wi-Fi only; Update now ignores it).
  * check() and start() never throw; tick() is cheap and is called every frame.
  * @param {{ adapter: any, versionCode: () => Promise<number>, get: (url: string) => Promise<string>, settled: () => Promise<any>, issued?: { get: () => Promise<number>, set: (n: number) => any }, log?: (text: string) => void, booted?: () => boolean, now?: () => number, network?: () => boolean, cfg?: any }} deps
@@ -193,7 +193,7 @@ function createBundles({ adapter, cfg, settle }) {
 export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
   let last = null, busy = false, applying = false, pressed = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
-  const flushed = async () => (await within(Promise.resolve().then(settled).then(() => true, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or the write failed: the save module logged it)
+  const flushed = async () => (await within(Promise.resolve().then(settled).then(ok => ok !== false, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or the write failed: the save module logged it)
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
   const bundles = createBundles({ adapter, cfg, settle: flushed });
   const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });
