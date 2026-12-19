@@ -931,7 +931,7 @@ test("an online result is paid on the newest save", async ({ page }) => {
   await inLevel(page);
   await winLevel(b, "park", 5);
   await page.waitForFunction(() => window.__bb.save.info.stale);
-  await page.evaluate(async () => { (await import("./src/client/flow.js")).applyOnlineResult({ gain: { name: "park", n: 1, stars: 2, unlocked: 2 }, lines: [{ reason: "onlineLevel", amount: 7 }] }); });
+  await page.evaluate(async () => { (await import("./src/client/payout.js")).applyOnlineResult({ gain: { name: "park", n: 1, stars: 2, unlocked: 2 }, lines: [{ reason: "onlineLevel", amount: 7 }] }); });
   const s = await storedSave(page);
   expect([s.progress.worlds.park.stars["5"] > 0, s.progress.worlds.park.stars["1"], s.progress.coins >= 7], "B's win and the online result, both stored").toEqual([true, 2, true]);
   await b.close();

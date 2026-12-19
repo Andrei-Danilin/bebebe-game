@@ -15,7 +15,7 @@ import { upgPicture } from "./upgrades.js";
 import { drawStarArt, fillStroke, itemPicture, regButton, rr, SHOP_PICTURES } from "../draw.js";
 import { artOr, drawArtFit, fillT } from "../artdraw.js";
 import { mainStars, worldsFinished } from "../home.js";
-import { lockedText, tapWorldTab } from "../../flow.js";
+import { lockedText, tapWorldTab } from "../../menus.js";
 import { worldPicture, worldStarsOf } from "../menu.js";
 import { fitLine, noteRows, noteText, plainText, rowsAt } from "../text.js";
 import { minPx, progressGeom } from "../layout.js";

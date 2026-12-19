@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- The numeric keypad's Enter works on every screen where Enter does: the Character screen, the win screen and the story chapters too (SPEC-106).
 - Phones: a level runs lighter — each character is drawn in a few pieces instead of a dozen and the names over heads are pictures made once (SPEC-102).
 - Bots that wait for their turn stand spread out behind Dad instead of gathering in a heap (SPEC-100).
 - Android app: on a phone with a notch the home screen no longer sits shifted with a beige gap on the first open (SPEC-101).

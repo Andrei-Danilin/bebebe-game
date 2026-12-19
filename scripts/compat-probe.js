@@ -10,7 +10,7 @@
 //   vocabulary  item kinds, trick kinds, the effect events the core can emit (sfx names, pop keys, burst and hint kinds…), the economy events, and the I18N key paths a pop names (keys, never texts);
 //               the data fields of the shared pickup effects (`pk`) and the client messages of online/src/protocol.js (every type, owner-only ones, the field tree of an all-fields example of EACH type)
 //   results     the online result message (online/src/sim.js resultsOf) on a fixed won game with an owner, two friends, a bot and coin rain, and on a lost one: the set of line reasons (`lines[].reason`,
-//               `reward.parts[].reason`) and the key tree of each result (keys only: values vary) — the client reads them (flow.js ONLINE_LINES, ui/win.js RW_TEXT)
+//               `reward.parts[].reason`) and the key tree of each result (keys only: values vary) — the client reads them (snapshot.js ONLINE_LINES, ui/win.js RW_TEXT)
 //   protocol    CFG.ONLINE.PROTOCOL
 // NOT in it: texts, prices, rewards, the Big One's and the bots' decisions, the timings only the Room uses. When unsure whether something is shared, it is in; the per-level check (levelSignature in
 // the roomState) catches what the probe misses, but only after a kid has entered a level.
@@ -240,7 +240,7 @@ function mergeTree(a, b) {
   return a === "*" ? b : a;
 }
 // SPEC-060 review: what the Room's `result` message carries (online/src/sim.js resultsOf: the line reasons onlineLevel, onlineBonus, onlineToFriends, onlineShare, hugs, rain…, and every field of the
-// result) — the client words them (flow.js ONLINE_LINES, ui/win.js RW_TEXT) and reads the fields, so a changed or new one is a change of the shared game. Fixed lobby (an owner, two friends, a bot's
+// result) — the client words them (snapshot.js ONLINE_LINES, ui/win.js RW_TEXT) and reads the fields, so a changed or new one is a change of the shared game. Fixed lobby (an owner, two friends, a bot's
 // slot), a won level 20 with hugs, stars and coin rain, and a lost level: only keys and reasons are recorded, never values
 async function resultsSection() {
   const { forceWin, makeGame, pinPlay, resultsOf } = await load("online/src/sim.js");

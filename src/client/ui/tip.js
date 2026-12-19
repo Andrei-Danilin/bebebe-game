@@ -1,11 +1,11 @@
 // SPEC-042 AC 11–13: the "New here!" card of a world — the world's tip picture (a panel of art/40 or 41), "New in the …!", two lines (the world's trick and
-// its item, SPEC-043), OK. Opened the first time a world's level 1 card shows (flow.js showCard, `progress.seen.trick_<world>`) and from the level card's
+// its item, SPEC-043), OK. Opened the first time a world's level 1 card shows (menus.js openLevelCard, `progress.seen.trick_<world>`) and from the level card's
 // ? button (openTip). It stands in the level card's place while it is open (ui.tip = the world). Without the tip art it shows the world's map preview
 // (SPEC-041) with the trick's icon. Client module.
 import { CFG, H, W } from "../../core/config.js";
 import { L } from "../../i18n.js";
 import { itemEmoji, TIP_ART, tipPics, TRICK_EMOJI } from "../art.js";   // (the pictures it draws come from tipPics: the one definition screen-art.js lists too)
-import { closeTip, okTip } from "../flow.js";
+import { closeTip, okTip } from "../menus.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, UH } from "../screen.js";
 import { ui } from "../state.js";

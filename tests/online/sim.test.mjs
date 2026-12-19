@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { computeReward, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
+import { computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
 import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
@@ -398,4 +398,19 @@ test("SPEC-062 (test hook): dropStar puts a star on open ground and refuses one 
   const wall = withGame(g, () => { for (let y = 8; y < 640; y += 16) for (let x = 8; x < 960; x += 16) if (moveSolidAt(x, y)) return [x, y]; return null; });
   assert.ok(wall, "the level has a solid cell");
   assert.equal(dropStar(g, 0, { dx: wall[0] - l.x, dy: wall[1] - l.y }), null, "inside a wall, a house or the water: refused");
+});
+
+// SPEC-106 AC 2: what the Room really sends passes the client's decoder unchanged in everything the client reads (a decoder that dropped a real field would show here, not in a live room)
+test("the Room's results pass decodeResult as they are (no problem told)", () => {
+  const world = (unlocked, won, stars) => ({ open: true, reason: "start", unlocked, won, stars });
+  const lob = { ...lobby([human(0), human(1), human(2)]), n: 3, owner: 0, map: { park: world(3, 0b11, "31") } };
+  lob.play = pinPlay(lob);
+  const g = makeGame(lob, { seed: 11 });
+  forceWin(g, { hugs: [2, 3, 0], stars: [1, 2, 0] });
+  const { results } = resultsOf(g, lob, { id: 7 });
+  for (const r of [...results.slice(0, 3), ...resultsOf(makeGame(lob, { seed: 12 }), lob).results.slice(0, 1)]) {
+    const problems = [], d = decodeResult(JSON.parse(JSON.stringify(r)), problems);
+    assert.deepEqual(problems, []);
+    for (const k of ["id", "slot", "world", "n", "win", "owner", "host", "friends", "coins", "lines", "opened", "gain", "reward", "mine", "stats"]) assert.deepEqual(d[k], r[k] ?? { lines: [], coins: {}, host: null, opened: null, gain: null, reward: null }[k], `${k} of slot ${r.slot}`);
+  }
 });

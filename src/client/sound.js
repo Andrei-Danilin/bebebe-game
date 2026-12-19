@@ -80,7 +80,6 @@ export const SFX = {
   thrown: () => { beep(520, 0.1, "triangle", 0.07); beep(260, 0.25, "triangle", 0.07, 0.08); },
   slip: () => { if (!canBeep()) return; const t0 = actx.currentTime; const o = actx.createOscillator(), g = actx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(900, t0); o.frequency.exponentialRampToValueAtTime(180, t0 + 0.45); g.gain.setValueAtTime(0.09, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5); o.connect(g); g.connect(sfxOut()); o.start(t0); o.stop(t0 + 0.52); },
   win: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.22, "triangle", 0.08, i * 0.15)),
-  lose: () => [392, 330, 262].forEach((f, i) => beep(f, 0.3, "triangle", 0.08, i * 0.25))
 };
 // SPEC-047: the beep a sound plays when its file is not loaded (yet), failed to load or failed to decode: an old beep, or none (the sounds that
 // are new in SPEC-047 and have no beep play nothing). The names that SPEC-042 / 043 have no file for (munch, kick, bonk, whee, freeze, bell,

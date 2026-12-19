@@ -343,7 +343,7 @@ test("no `L()` / `I18N` use in src/core/", { tag: "@fast" }, () => {
 // AC 2c: CFG is split by meaning — src/core/config.js holds the rules, generator and balance, src/client/look.js (LOOK) the look/UI
 // keys; key names did not change. No key in both; no look-named key in the core config except these (each with why); the core
 // never reads a LOOK key.
-const LOOK_NAME = /^(CARD_SCROLL$|ONLINE_UI$|HERO_PIC$|NET_PANEL$|MENU_FPS(_TOUCH)?$|WARM_START_MS$|TEXT_MEMO_MAX$|TAG_PICTURES_MAX$|CHAR_SPHERE$|QUALITY$|UI_DPR_CAP$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|LOSE_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$|BTN$|CARD$|PANEL$|SAVE_NATIVE_TIMEOUT$|WEBVIEW_MIN_CHROME$|SPLASH_MAX_S$)|_LOOK$/;   // SPEC-054: + SAVE_NATIVE_TIMEOUT, WEBVIEW_MIN_CHROME, SPLASH_MAX_S (client numbers, no rule: it is not in the core config, so a change of it never changes CORE_BUILD or redeploys the server); SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
+const LOOK_NAME = /^(CARD_SCROLL$|ONLINE_UI$|HERO_PIC$|NET_PANEL$|MENU_FPS(_TOUCH)?$|WARM_START_MS$|TEXT_MEMO_MAX$|TAG_PICTURES_MAX$|CHAR_SPHERE$|QUALITY$|UI_DPR_CAP$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$|BTN$|CARD$|PANEL$|SAVE_NATIVE_TIMEOUT$|WEBVIEW_MIN_CHROME$|SPLASH_MAX_S$)|_LOOK$/;   // SPEC-054: + SAVE_NATIVE_TIMEOUT, WEBVIEW_MIN_CHROME, SPLASH_MAX_S (client numbers, no rule: it is not in the core config, so a change of it never changes CORE_BUILD or redeploys the server); SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
 const CONFIG_LOOK_ALLOW = {
   TUTORIAL_LOOK: "the practice game reads TUTORIAL_LOOK.dadStart (where Dad stands in practice 1): gameplay, so the whole table stays in core config",
   HEAR_LOOK: "a rule, not a look: how many seconds the Big One keeps looking where he heard running feet (hearing.js)"
@@ -734,11 +734,55 @@ test("the client's import graph has no cycle", { tag: "@fast" }, () => {
   expect(modules, "the scan sees the client").toBeGreaterThan(45);
   expect(cycles, "modules that import each other round (a cycle)").toEqual([]);
 });
-// SPEC-039 review: the screen is written by one function, setMode in flow.js (it also resets the menus' state of the screen left); state.js only
+// SPEC-039 review: the screen is written by one function, setMode in nav.js (it also resets the menus' state of the screen left); state.js only
 // holds it. Another module calling setModeValue would change the screen without that reset.
-test("only flow.js calls setModeValue", { tag: "@fast" }, () => {
+test("only nav.js calls setModeValue", { tag: "@fast" }, () => {
   const users = allSrc().filter(f => f !== "src/client/state.js" && /\bsetModeValue\b/.test(codeOnly(readRoot(f))));
-  expect(users, "modules that name setModeValue besides state.js").toEqual(["src/client/flow.js"]);
+  expect(users, "modules that name setModeValue besides state.js").toEqual(["src/client/nav.js"]);
+});
+
+// SPEC-106 AC 1 / 4: flow.js was split (nav, payout, level, scenes, menus): every name lives in one module, the importers import it from there (no re-export shim),
+// and the two cards are two names (the DOM card is `showCard` of ui/card.js, the level card `openLevelCard` of menus.js)
+test("the old flow.js names live in one module each", { tag: "@fast" }, () => {
+  const exportsOf = f => [...noComments(readRoot(f)).matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z0-9_$]+)/gm)].map(m => m[1]);
+  const client = allSrc().filter(f => f.startsWith("src/client/"));
+  const owners = name => client.filter(f => exportsOf(f).includes(name));
+  const WHERE = { setMode: "nav", openSettings: "nav", applyGameEvent: "payout", applyOnlineResult: "payout", lastReward: "payout", giveReward: "payout", leaveLevel: "payout", startGame: "level", resetWorld: "level", playWorld: "level", redress: "level", pauseGame: "level", openOnlineLevel: "level",
+    openScene: "scenes", openStory: "scenes", chapterOpen: "scenes", openMap: "menus", openShop: "menus", openLevelCard: "menus", toMap: "menus", nextLevel: "menus", goBack: "flow", resetMenus: "flow", showCard: "ui/card", hideCard: "ui/card" };
+  for (const [name, mod] of Object.entries(WHERE)) expect(owners(name), `${name} is exported by one module`).toEqual([`src/client/${mod}.js`]);
+  const flow = exportsOf("src/client/flow.js");
+  expect(flow.sort(), "flow.js keeps only what crosses every screen").toEqual(["goBack", "nextLang", "resetMenus", "toggleMusic", "toggleSound"]);
+  for (const f of ["flow", "nav", "payout", "level", "scenes", "menus"].map(m => `src/client/${m}.js`)) expect(noComments(readRoot(f)), `${f}: no re-export of another module`).not.toMatch(/^export\s*(\*|\{[^}]*\})\s*from\b/m);
+});
+
+// SPEC-106 AC 5: the core has no lost phase ("no game over" is the kids' rule), so no screen for it is drawn, audited, translated or sounded
+test("the lose screen is gone: no mode, no draw, no text, no look number, no jingle", { tag: "@fast" }, () => {
+  const strings = f => readRoot(f);
+  expect(strings("src/client/state.js"), "MODES").not.toMatch(/"lose"/);
+  const users = allSrc().filter(f => /"lose"|loseDesktop|shopAfterLose|loseTitle|LOSE_TITLE_DESK|loseBox/.test(noComments(strings(f))));
+  expect(users, "modules that still name the lose screen").toEqual([]);
+  expect(noComments(strings("src/i18n.js")), "the lose / loseSub / forHugs / starCoins texts").not.toMatch(/\b(lose|loseSub|forHugs|starCoins):/);
+  expect(strings("scripts/audio.json"), "the jingle is not in the audio list").not.toMatch(/"lose"/);
+  expect(fs.existsSync(path.join(ROOT, "assets", "audio", "lose.mp3")) || fs.existsSync(path.join(ROOT, "audio", "src", "lose.mp3")), "no lose.mp3").toBe(false);
+});
+
+// SPEC-106 AC 3: the keys and the pad buttons of every screen are one table in input.js (ACTIONS); the Enter keys are one set, so no screen can take Enter and miss the keypad's
+test("input.js has one key table: no Enter without NumpadEnter, onKey and onPadButton only look it up", { tag: "@fast" }, () => {
+  const src = noComments(readRoot("src/client/input.js"));
+  const lone = [...src.matchAll(/"Enter"/g)].filter(m => !/^"Enter"[,\s|=)]*((?:e\.)?code ===\s*)?"NumpadEnter"/.test(src.slice(m.index, m.index + 40)));
+  expect(lone.length, "an \"Enter\" with no \"NumpadEnter\" next to it").toBe(0);
+  for (const name of ["onKey", "onPadButton"]) {
+    const body = src.slice(src.indexOf(`function ${name}(`)).split(/\n}\n/)[0];
+    expect(body, `${name} names no screen (the table does)`).not.toMatch(/\bmode === |"home"|"map"|"shop"/);
+  }
+});
+
+// SPEC-106 AC 4: the DOM cards (class bb-card: Oops, Leave, the room questions, the gate, the grown-ups' sub-views, the Full game card) are built in one place, ui/card.js
+test("one module builds the DOM cards", { tag: "@fast" }, () => {
+  const builders = allSrc().filter(f => /\bbb-card\b/.test(noComments(readRoot(f))) && /createElement\(/.test(noComments(readRoot(f))));
+  expect(builders, "modules that make a bb-card element").toEqual(["src/client/ui/card.js"]);
+  const keys = allSrc().filter(f => /\bcardOpen\b|\bpressCard\b|\bcardCancel\b|\bmoveCardFocus\b/.test(codeOnly(readRoot(f))) && f !== "src/client/ui/card.js" && !/from "(\.\.?\/)+(ui\/)?card\.js"/.test(readRoot(f)));
+  expect(keys, "modules that use the card's keys without importing them from card.js").toEqual([]);
 });
 
 // SPEC-039 review: the "by depth" lists of architecture.md (longest import path down to a module with no import) are computed here and

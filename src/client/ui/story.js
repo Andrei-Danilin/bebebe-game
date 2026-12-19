@@ -6,7 +6,9 @@ import { L, lang } from "../../i18n.js";
 import { RULE_ICONS, STORY, TUTORIAL_SCENES } from "../../story.js";
 import { art, artFile, artImgs, RULE_ART, STORY_ART } from "../art.js";
 import { tape } from "./paper.js";
-import { cardLevel, chapterOpen, goBack, lockedText, sceneBack, sceneNext, scenePages, sceneSkip, setStoryPage, storyBack, storyCh, storyStep, watchChapter } from "../flow.js";
+import { chapterOpen, sceneBack, sceneNext, scenePages, sceneSkip, setStoryPage, storyBack, storyCh, storyStep, watchChapter } from "../scenes.js";
+import { goBack } from "../flow.js";
+import { lockedText } from "../menus.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
@@ -65,7 +67,7 @@ export function drawStory() {
   const { X0, X1, Y0, Y1, g, B } = menuFrame();
   const c = STORY[storyCh], open = chapterOpen(c), rules = ui.storyPage === "rules";
   // верхний ряд: ◀ назад, заголовок, «❓ Как играть» / «📖 История»
-  const backText = PHONE ? "◀" : "◀ " + (storyBack === "levelCard" ? L().level + " " + cardLevel : L().home);
+  const backText = PHONE ? "◀" : "◀ " + (storyBack === "levelCard" ? L().level + " " + ui.cardLevel : L().home);
   const bw = PHONE ? B : btnWide(S.backW, backText, "normal", B);   // SPEC-074: as wide as its words need (the title beside it is text and gives way)
   fitButton(X0, Y0, bw, B, backText, M.back, goBack, "normal").id = "back:story";
   const tText = rules ? "❓ " + L().howToPlay : "📖 " + L().story;

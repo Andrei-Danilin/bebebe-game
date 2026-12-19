@@ -29,7 +29,12 @@ import { warmInfo } from "./warm.js";
 import { artHolding, frameLog, recordFrames, screenArt } from "./screen-art.js";
 import { art, ART_FALLBACK, artBytes, artCount, artLazy, artLoad, artDone, artVersion, EMOJI_ART, FX_ART, HEART_ART, ITEM_ART, mapBgArt, PAPER_BTN, POP_ART, SHOP_TAB_ART, STORY_ART, UPG_ART, WARDROBE_ART, worldArt } from "./art.js";
 import { logEcon, orderedEvents } from "../core/events.js";
-import { bannerAlpha, chapterOpen, chooseStop, cycleWorld, goBack, myHeroes, nextLevel, closeShop, giveReward, lastReward, mapTick, openFriends, openMap, openScene, openSettings, openShop, openStory, openTip, closeTip, okTip, playCard, tipDue, resetMenus, resetWorld, rngDraws, sceneNext, scenePageCount, scenePages, sceneSkip, seedRandom, selectWorld, setLastReward, setMode, setShopTab, shopAfterWin, showBanner, showCard, startGame, tapWorldTab, toHome, toMap } from "./flow.js";
+import { bannerAlpha, myHeroes, resetWorld, rngDraws, seedRandom, showBanner, startGame } from "./level.js";
+import { chapterOpen, openScene, openStory, sceneNext, scenePageCount, scenePages, sceneSkip } from "./scenes.js";
+import { chooseStop, cycleWorld, nextLevel, closeShop, mapTick, openFriends, openMap, openShop, openTip, closeTip, okTip, playCard, tipDue, selectWorld, setShopTab, shopAfterWin, openLevelCard, tapWorldTab, toHome, toMap } from "./menus.js";
+import { goBack, resetMenus } from "./flow.js";
+import { giveReward, lastReward, setLastReward } from "./payout.js";
+import { openSettings, setMode } from "./nav.js";
 import { errorLog, reportError } from "./errors.js";
 import { glRestored } from "./lifecycle.js";
 import { audioContext, audioDebug, clickSound } from "./sound.js";
@@ -86,8 +91,8 @@ import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { dropTextPictures, fmtHearts, labelInk, storyPx } from "./ui/text.js";
-import { winTitle, loseTitle } from "./ui/win.js";
+import { dropTextPictures, labelInk, storyPx } from "./ui/text.js";
+import { winTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
 // для отладки и тестов
@@ -178,7 +183,7 @@ export function installDebug() {
     TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s.startsWith("game") ? Number(s.slice(4)) : 0, hint: G.tutorialGame ? G.tut.hint : 0, back: tutorial.back }; },
     FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032 AC 8: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
-    get tutorialMapRect() { return tutorialMapRect(); }, timerText, loseTitle, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
+    get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
     get bigTag() { return ui.bigTag && { ...ui.bigTag, blocks: ui.bigTag.blocks.map(b => ({ ...b })) }; }, get sceneInfo() { return ui.sceneInfo && { ...ui.sceneInfo }; }, drawNow() { drawUI(ui.T); }, bossFor,   // SPEC-031: drawNow — нарисовать слой интерфейса сейчас (тест раскладки рисует много экранов за один evaluate)
     BOSSES, BOSS_LOOKS, bigCalm, KID_HEAD_R, LITTLE_SCALE,   // SPEC-021 размеры героев (тест look3d)
     // SPEC-022: вид Большого в 3D (для тестов): образ, босс и его детали, масштаб, цвета футболки и штанов
@@ -305,7 +310,7 @@ export function installDebug() {
     // сетка карты (до SPEC-006 называлась world)
     grid: { COLS, ROWS, CELL, get blocked() { return Array.from(G.blocked); }, get blockedBig() { return Array.from(G.blockedBig); }, seeSolid: seeSolidAt, get bushes() { return G.bushes.map(q => ({ ...q })); },
       get obstacles() { return G.obstacles.map(o => ({ kind: o.kind, shape: o.shape, x: o.x, y: o.y, w: o.w, h: o.h, r: o.r, move: o.move, sight: o.sight })); } },
-    get kisses() { return G.kisses; }, get shots() { return G.shots; }, throwKiss: kissNow, buyKisses, resetProgress, heartFill, bigBoost, fmtHearts,
+    get kisses() { return G.kisses; }, get shots() { return G.shots; }, throwKiss: kissNow, buyKisses, resetProgress, heartFill, bigBoost,
     RESCUE_KIT, buyRescueKit, useRescueKit: kitNow, get kitHint() { return ui.kitHintRect; },   // SPEC-007
     // SPEC-019: бежит ли маленький i (true/false); значок над Большим; подсказка «услышал топот» (текст, чья, плашка этого кадра) или null;
     // джойстики этого кадра { x, y, R }
@@ -318,7 +323,7 @@ export function installDebug() {
     get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; },
     GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007 AC 10
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
-    showCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
+    showCard: openLevelCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
     levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); }, dropTextPictures,   // SPEC-041: the card previews live with the level cache; SPEC-102: a test that hooks fillText / strokeText drops the name pictures first, so the next draw writes them
      CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-078: extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,

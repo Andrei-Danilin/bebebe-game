@@ -4,7 +4,7 @@
 import { CFG, GLOVES, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop } from "../../src/core/config.js";
 import { COMPAT } from "../../src/core/compat.js";
 import { validShare } from "../../src/core/online-reward.js";
-import { DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS } from "../../src/core/wardrobe.js";
+import { isObj, isWhole, lookOf, mapWorld } from "../../src/core/snapshot.js";
 
 export const PROTOCOL = CFG.ONLINE.PROTOCOL;   // defined once, in CFG.ONLINE (the client reads the same number)
 /**
@@ -36,10 +36,8 @@ export const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
 export const PHASES = Object.freeze(["lobby", "play"]);
-// why a world is open or closed on the owner's map (progress-rules.js worldOpen: start, previous, bonus, played, locked; SPEC-045: purchase)
 // SPEC-063 AC 7: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
 export const STEPS = Object.freeze(["choosing", "waiting"]);
-export const MAP_REASONS = Object.freeze(["start", "previous", "bonus", "played", "locked", "purchase"]);
 export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
 const MAX_SEQ = 2 ** 31 - 1;
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -47,8 +45,7 @@ const VERSION_RE = /^[\w.+-]{1,32}$/;
 const CORE_RE = /^[0-9a-f]{10}$/;
 
 // helpers: each returns the normalised value, or `undefined` for a wrong type / out of range (the caller refuses the message)
-const plain = v => !!v && typeof v === "object" && !Array.isArray(v);
-const whole = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : undefined);
+const whole = (v, min, max) => (isWhole(v, min, max) ? v : undefined);
 const finite = v => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const flag = (v, dflt = false) => (v === undefined ? dflt : typeof v === "boolean" ? v : undefined);
 const oneOf = (v, list) => (list.includes(v) ? v : undefined);
@@ -69,18 +66,9 @@ export function clampVector(mx, my) {
   return len > 1 ? { mx: mx / len, my: my / len } : { mx, my };
 }
 
-// SPEC-078: an accessory id of ITS list — the kid's `extra` (EXTRAS), the host's Dad's `dadExtra` (DAD_EXTRAS): an id that is not in that list (unknown, or the other slot's) is none, never a refusal (an old client sends no field); none is no field
-const extraId = (v, list) => (typeof v === "string" && v !== "none" && list.some(q => q.id === v) ? v : undefined);
-function look(v) {
-  if (!plain(v)) return undefined;
-  const hair = whole(v.hair, 0, HAIRS.length - 1), hat = whole(v.hat, 0, HATS.length - 1);
-  const jacket = whole(v.jacket, 0, JACKETS.length - 1), pants = whole(v.pants, 0, PANTS.length - 1);
-  if ([hair, hat, jacket, pants].includes(undefined)) return undefined;
-  return { hair, hat, jacket, pants, ...maybe("extra", extraId(v.extra, EXTRAS)), ...maybe("dadExtra", extraId(v.dadExtra, DAD_EXTRAS)) };
-}
 function upgrades(v) {
   if (v === undefined) return Object.fromEntries(Object.keys(UPGRADES).map(k => [k, 0]));
-  if (!plain(v)) return undefined;
+  if (!isObj(v)) return undefined;
   const out = {};
   for (const k of Object.keys(UPGRADES)) {
     const n = v[k] === undefined ? 0 : count(v[k], upgTop(k));
@@ -90,18 +78,14 @@ function upgrades(v) {
   return out;
 }
 // the owner's map, compact (SPEC-013 AC 12): per world { open, reason, unlocked, won (a bit mask of the won levels: bit n-1), stars (a string, one
-// digit 0…STARS_PER_LEVEL per level) }; unknown worlds and fields are dropped. Six worlds fit in about 400 bytes
+// digit 0…STARS_PER_LEVEL per level) } (core/snapshot.js mapWorld); unknown worlds and fields are dropped, a world that is not well formed refuses the message. Six worlds fit in about 400 bytes
 function worlds(v) {
-  if (!plain(v)) return undefined;
-  const out = {}, levels = levelsPerWorld();
+  if (!isObj(v)) return undefined;
+  const out = {};
   for (const w of WORLDS) {
     if (v[w] === undefined) continue;
-    const q = v[w];
-    if (!plain(q)) return undefined;
-    const open = flag(q.open), reason = oneOf(q.reason, MAP_REASONS), unlocked = whole(q.unlocked, 1, levels), won = whole(q.won, 0, 2 ** levels - 1);
-    const stars = typeof q.stars === "string" && q.stars.length <= levels && new RegExp(`^[0-${CFG.STARS_PER_LEVEL}]*$`).test(q.stars) ? q.stars : undefined;
-    if ([open, reason, unlocked, won, stars].includes(undefined)) return undefined;
-    out[w] = { open, reason, unlocked, won, stars };
+    out[w] = mapWorld(v[w]);
+    if (!out[w]) return undefined;
   }
   return out;
 }
@@ -125,7 +109,7 @@ const NORMALISE = {
     return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...maybe("finds", finds), ...maybe("token", token), ...maybe("ownerKey", ownerKey) };
   },
   foundAck(m) { const id = findId(m.id); return id === undefined ? undefined : { id }; },   // SPEC-076 AC 7d: the client has the sticker of a `found` message in its save
-  setLook(m) { const l = look(m.look); return l && { look: l }; },
+  setLook(m) { const look = lookOf(m.look); return look ? { look } : undefined; },   // (SPEC-078: an accessory id that is not in its list is none, never a refusal)
   setName(m) {
     const adj = whole(m.adj, 0, NAME_PARTS - 1), animal = whole(m.animal, 0, NAME_PARTS - 1);
     return adj === undefined || animal === undefined ? undefined : { adj, animal };
@@ -191,7 +175,7 @@ export function parseClientMessage(text, cfg = CFG.ONLINE, now = Date.now()) {
   if (text.length > cfg.MAX_MSG || bytes(text) > cfg.MAX_MSG) return { ok: false, error: "tooBig" };
   let raw;
   try { raw = JSON.parse(text); } catch { return { ok: false, error: "badJson" }; }
-  if (!plain(raw) || typeof raw.type !== "string") return { ok: false, error: "badMessage" };
+  if (!isObj(raw) || typeof raw.type !== "string") return { ok: false, error: "badMessage" };
   if (!Object.hasOwn(NORMALISE, raw.type)) return { ok: false, error: "unknownType" };
   if (raw.type === "hello" && typeof raw.protocol === "number" && !acceptedProtocol(raw.protocol, now, cfg)) return { ok: false, error: "updateRequired" };
   const fields = NORMALISE[raw.type](raw, cfg, now);

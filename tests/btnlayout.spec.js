@@ -185,7 +185,7 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
     expect(r.otherAfter).toEqual(["other"]);
   });
 
-  test("a win, lose or pause button that is too long steps its screen down (the end cards are covered), and the text is restored", async ({ page }) => {
+  test("a win or pause button that is too long steps its screen down (the end cards are covered), and the text is restored", async ({ page }) => {
     await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
     await installScreens(page);
     const r = await page.evaluate(() => {
@@ -194,7 +194,7 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
       I.again = long; I.resume = long; I.next = n => long + " " + n;
       try {
         b.setLang("en");
-        for (const [name, mode] of [["win", "win"], ["lose", "lose"], ["pause", "pause"]]) {
+        for (const [name, mode] of [["win", "win"], ["pause", "pause"]]) {
           window.__auditScreens(b).find(s => s[0] === name)[1](); b.drawNow(); b.drawNow();
           out[name] = { mode: b.mode, shrunk: b.layoutShrunk && { screen: b.layoutShrunk.screen, steps: b.layoutShrunk.steps } };
           if (b.mode !== mode) out[name].wrong = true;
@@ -202,7 +202,7 @@ test.describe("SPEC-074 AC 5: the safety net", () => {
       } finally { Object.assign(I, was); }
       return out;
     });
-    for (const m of ["win", "lose", "pause"]) { expect(r[m].wrong, `${m}: the right screen`).toBeUndefined(); expect(r[m].shrunk, m).toMatchObject({ screen: m }); expect(r[m].shrunk.steps, m).toBeGreaterThan(0); }
+    for (const m of ["win", "pause"]) { expect(r[m].wrong, `${m}: the right screen`).toBeUndefined(); expect(r[m].shrunk, m).toMatchObject({ screen: m }); expect(r[m].shrunk.steps, m).toBeGreaterThan(0); }
   });
 
   test("wired into the real game: a real screen with a label that cannot fit steps every role down, and every label is drawn at the role size less the steps", async ({ page }) => {

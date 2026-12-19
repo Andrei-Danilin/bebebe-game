@@ -1,11 +1,14 @@
 // SPEC-011: the tutorial step machine (SPEC-029): openTutorial, tutorialNext (after a practiceWin event after the step), tutorialEnd —
-// the actions, which open the screens and build the practice games (flow.js). SPEC-039: the state, the steps, the pages and the hint
-// texts are in tutorial-data.js, below flow.js, which reads them. Client module.
+// the actions, which open the screens and build the practice games (level.js, scenes.js, menus.js). SPEC-039: the state, the steps, the pages and the hint
+// texts are in tutorial-data.js, below menus.js, which reads them. Client module.
 
 import { WORLDS } from "../core/config.js";
 import { progress } from "../core/economy.js";
 import { TUTORIAL_STOPS } from "../story.js";
-import { openMap, openScene, playWorld, setMode, startGame } from "./flow.js";
+import { openMap } from "./menus.js";
+import { openScene } from "./scenes.js";
+import { playWorld, startGame } from "./level.js";
+import { setMode } from "./nav.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
 import { FIRST_STEPS, PRACTICE_STEPS, practiceStep, setPracticeStep, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep } from "./tutorial-data.js";

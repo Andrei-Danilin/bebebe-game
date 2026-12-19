@@ -3,7 +3,7 @@
 
 import { L } from "../../i18n.js";
 import { paperCache, paperUI } from "./paper.js";
-import { backToWardrobe, closeShop, openFriends } from "../flow.js";
+import { backToWardrobe, closeShop, openFriends } from "../menus.js";
 import { nameInput, placeNameInput } from "../devices.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, rotateWall, UH, UW, VIEW } from "../screen.js";
@@ -32,7 +32,7 @@ import { menuFrame, phoneFrame } from "./menu.js";
 import { drawScene, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
 import { btnGap, cpx } from "./layout.js";
-import { endPhone, loseDesktop, pauseDesktop, pausePhone, winDesktop } from "./win.js";
+import { endPhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
@@ -63,7 +63,7 @@ function drawOverlayPhone() {
     page();
     characterDots();
   } else if (mode === "pause") pausePhone();
-  else if (mode === "win" || mode === "lose") { endPhone(); if (mode === "win" && ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
+  else if (mode === "win") { endPhone(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
 }
 
 function drawOverlay() {
@@ -93,10 +93,9 @@ function drawOverlay() {
     }
   } else if (mode === "pause") pauseDesktop();
   else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
-  else if (mode === "lose") loseDesktop();
 }
 
-// SPEC-074 AC 5: every screen but the game (the menus, pause, win, lose) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
+// SPEC-074 AC 5: every screen but the game (the menus, pause, win) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
 // effects, markers and mood only draw, and the lists they fill are emptied at the start of each pass); the game screen is drawn once
 export function drawUI(t) {
   ui.draws++;

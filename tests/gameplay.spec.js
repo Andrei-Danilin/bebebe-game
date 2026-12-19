@@ -694,13 +694,12 @@ test("star coins are added to the reward", async ({ page }) => {
   await installTestHelpers(page);
   const before = await page.evaluate(() => window.__bb.progress.coins);
   expect(await take()).toBe(before + 3);
-  const lost = await page.evaluate(() => { const b = window.__bb; b.stats.playerHugs = 2; b.giveReward(false); b.mode = "lose"; return { r: b.lastReward, coins: b.progress.coins }; });
+  const lost = await page.evaluate(() => { const b = window.__bb; b.stats.playerHugs = 2; b.giveReward(false); return { r: b.lastReward, coins: b.progress.coins }; });
   expect(lost.r.win).toBe(false);
   expect(lost.r.starCoins).toBe(3);
   const PH = await page.evaluate(() => window.__bb.REWARD.PER_HUG);
   expect(lost.r.coins).toBe(2 * PH + 3);            // hugs + star coins
   expect(lost.coins).toBe(before + 3 + 2 * PH);
-  await page.waitForTimeout(300);                   // the lose screen draws without errors
 });
 
 test("a danger zone without exits throws out to the nearest free cell", async ({ simPage: page }) => {
@@ -1279,14 +1278,12 @@ test("hearts bar shows half hearts", async ({ simPage: page }) => {
   const r = await page.evaluate(() => {
     const b = window.__bb, f = b.heartFill, big = b.big, out = {};
     out.fill = [f(0, 2.5), f(1, 2.5), f(2, 2.5), f(3, 2.5), f(5, 6), f(0, 0), f(0, 0.5)];
-    out.lose = [2.5, 0.5, 0, 3].map(b.fmtHearts);
     big.hp = big.maxHp - 0.5; out.boostHalf = b.bigBoost();
     big.hp = big.maxHp - 1.5; out.boostOneHalf = b.bigBoost();
     big.hp = big.maxHp; out.boost0 = b.bigBoost();
     return out;
   });
   expect(r.fill).toEqual([1, 1, 0.5, 0, 1, 0, 0.5]);
-  expect(r.lose).toEqual(["2½", "½", "0", "3"]);       // "Hearts taken" on the lose screen
   expect(r.boost0).toBe(0);                          // level 1
   expect(r.boostHalf).toBe(0);                       // half a heart is not a whole heart lost
   expect(r.boostOneHalf).toBe(4);                    // one whole heart: BIG_SPEED_PER_HIT

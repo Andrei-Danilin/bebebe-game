@@ -18,7 +18,7 @@
 
 import { G } from "../core/active.js";
 import { noGameRng } from "../core/util.js";
-import { resetWorld } from "./flow.js";
+import { resetWorld } from "./level.js";
 import { LOOK } from "./look.js";
 import { CSS_H, CSS_W, simMode } from "./screen.js";
 import { mode, ui } from "./state.js";

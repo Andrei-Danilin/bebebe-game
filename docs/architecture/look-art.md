@@ -75,7 +75,7 @@ Never edit them by hand; `tests/assets.spec.js` fails when they are stale.
 - `iconOnlyButton`: a paper button with only a picture (`CFG.PAPER.iconOnly` x its height), else the emoji button.
 - `homeButton`: the icon sits `MENU_LOOK.home.btnIconGap` x the common height (Story / Character) from the left edge, `btnIcon` x it in size. The label fits the whole width first, is centred, shifts right only to clear icon + gap, and shrinks further only if the shift is not enough. Geometry is in `homeInfo.buttons`.
 - Also: `paperPanel(x, y, w, h, r)` (a piece of the notebook page, cached per size in `paperCache`, cap `CFG.PAPER.cache`, cleared outside paper screens; outline; code-drawn tape), `regButton` (a button whose picture the caller drew), `iconButton`, `drawStarArt`, `coinIcon`, `hpHeart`.
-- `endInk(key, dark)`: win/lose texts in `CFG.PAPER.ink` on paper. `label()` skips its outline for ink colours, and gives any other dark text (brightness `colorLum` below `CFG.PAPER.darkInk`: the HUD timer, xN, the red name) a thin light halo `PAPER.halo` instead of the dark `OUT` outline.
+- `endInk(key, dark)`: win texts in `CFG.PAPER.ink` on paper. `label()` skips its outline for ink colours, and gives any other dark text (brightness `colorLum` below `CFG.PAPER.darkInk`: the HUD timer, xN, the red name) a thin light halo `PAPER.halo` instead of the dark `OUT` outline.
 - All sizes are in `CFG.PAPER` (and `CFG.ART`). Button and card layout: [How a screen is built](client.md#how-a-screen-is-built).
 
 ### Paper screens and always-on art
@@ -89,7 +89,7 @@ Never edit them by hand; `tests/assets.spec.js` fails when they are stale.
 - Home: the `menu_bg` page (the whole page on a phone too), `logo`, paper buttons with `menu_play` / `menu_story` / `menu_character`, `ui_globe`, `ui_sound_on/off`.
 - Character -> Progress: the `tab_progress` tab, world badges, `stamp_done`, `padlock`, item and upgrade pictures.
 - Map: the `map_bg_<w>` cover with a blue-pen path, `stop_*`, `star_*`, `stamp_done`, `world_*` tabs, `padlock`.
-- Level card, shop, story, rules, win, lose and pause on paper panels; shop item / tab / upgrade icons; wardrobe thumbnails in the 3D preview window; story comics in a paper frame (the placeholder is the fallback); the HUD and phone controls as above.
+- Level card, shop, story, rules, win and pause on paper panels; shop item / tab / upgrade icons; wardrobe thumbnails in the 3D preview window; story comics in a paper frame (the placeholder is the fallback); the HUD and phone controls as above.
 - `story_win` and several other sprites are not shown yet (BACKLOG).
 
 ### Screen changes wait for their pictures
@@ -116,7 +116,7 @@ A big picture (the comics, the tutorial sheets, `howto_card`, the map pages, the
 - `playCard` on a world's level 1 with `tipDue(world)` does not start the level. It sets `ui.tip = world` and `ui.tipPlay = players`, marks `progress.seen.trick_<world>` and returns. The level card is not drawn (`drawLevelCard` draws the tip alone on the dimmed map) and `ui.warm` stays, so the level builds behind it.
 - `okTip` (OK, Enter / Space / H, pad A / Start / RB) starts the level (`startCardLevel`: the boss / bonus scene first).
 - `closeTip` (the close button, Esc, pad B, a tap beside the card) with `ui.tipPlay` takes `seen.trick_<world>` back and goes to the map (the tip stays due).
-- The ? button's card (`openTip`, `ui.tipPlay` null) returns to the level card. `showCard` does not open the tip.
+- The ? button's card (`openTip`, `ui.tipPlay` null) returns to the level card. `openLevelCard` does not open the tip.
 
 ### The HUD
 
@@ -215,7 +215,7 @@ How the pieces fit, and where the numbers are. The [module table](../architectur
 **The 2D layer** (`uiCadence`):
 
 - A computer, and a level in play on any device, draw `drawUI` on every frame.
-- A touch device draws every other screen (menus, pages, pause, win, lose, the rotate prompt) when something changed: another screen (`ui.screenSeq`), a resized canvas, or `ui.redraw` (set by `input.js` on every pointer down / move / up, key down and pad press; cleared when drawn).
+- A touch device draws every other screen (menus, pages, pause, win, the rotate prompt) when something changed: another screen (`ui.screenSeq`), a resized canvas, or `ui.redraw` (set by `input.js` on every pointer down / move / up, key down and pad press; cleared when drawn).
   Otherwise it draws at most `LOOK.MENU_FPS_TOUCH` times a second, so a timer, a toast, a bouncing map stop or a picture fading in goes on, and a change nobody flagged shows within one period (about 90 ms at 10 a second).
 - A frame that is due but whose screen waits for its pictures (`screenGate`) stays due (`uiDrew` says it was drawn).
 - Tests: `frames()` (`tests/helpers.js`) waits for one 2D draw (`__bb.sim().draws`); `nextDraw(page)` waits for the next one.

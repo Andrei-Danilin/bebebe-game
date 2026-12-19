@@ -10,7 +10,9 @@ import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, O
 import { albumArt, albumStartPage, bookPage, levelFindArt, SECRETS_ART, worldFindArt, worldStickerArt } from "./finds.js";
 import { chosen } from "./online/lobby.js";
 import { wardrobeArt } from "./rewards.js";
-import { cardLevel, chapterOpen, lastReward, scenePages, storyCh, tipDue } from "./flow.js";
+import { chapterOpen, scenePages, storyCh } from "./scenes.js";
+import { lastReward } from "./payout.js";
+import { tipDue } from "./menus.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
 import { mode, ui } from "./state.js";
@@ -56,7 +58,7 @@ export function screenArt() {
   if (mode === "map") return { sig: "map", now: [mapBgArt(G.world), ...worldFindArt(G.world)], next: [...cardArt(G.world), ...levelArt(G.world), ...worldStickerArt(G.world), ...(tipDue(G.world) ? tipArt(G.world) : [])] };
   if (mode === "levelCard") {
     if (ui.tip) return { sig: `tip:${ui.tip}`, now: [mapBgArt(ui.tip), ...worldFindArt(ui.tip), ...tipArt(ui.tip)], next: [] };   // (the map page is under the dimmed card)
-    return { sig: `levelCard:${G.world}:${cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, cardLevel)], next: [...levelArt(G.world), ...(cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
+    return { sig: `levelCard:${G.world}:${ui.cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, ui.cardLevel)], next: [...levelArt(G.world), ...(ui.cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
   if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the stickers the map draws in its corners (lazy pictures: asked for here so the map does not wait for them)

@@ -35,7 +35,7 @@ function paperPanel(x, y, w, h, r) {
 }
 /**
  * SPEC-064 AC 6: a card — the paper (a page of the notebook; without the pictures a plain card in MENU_LOOK.card), recorded for the layout audit (ui.cards) → the card's content box (layout.js cardBox): the only
- * place the card's rows, texts and buttons are laid out in. `bare`: with no paper picture nothing is drawn (the pause / win / lose cards, which then sit on the dimmed world).
+ * place the card's rows, texts and buttons are laid out in. `bare`: with no paper picture nothing is drawn (the pause / win cards, which then sit on the dimmed world).
  * @param {number} x @param {number} y @param {number} w @param {number} h @param {number} r @param {boolean} [bare]
  */
 export function drawCard(x, y, w, h, r, bare = false) {

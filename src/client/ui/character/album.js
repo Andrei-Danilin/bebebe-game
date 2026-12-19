@@ -1,7 +1,7 @@
 // SPEC-076 AC 10–15, SPEC-077 AC 16: the Character screen's Album (SPEC-089: a view of Progress, opened by its Album and Secrets buttons, no tab of the row) — one page per world, then the Book of secrets (the last page) (the notebook page, the world's picture and name, "n / 6", six slots in a 3 × 2 grid): a found sticker sits in its slot, slightly tilted, with tape at its
 // corners; a missing one is its silhouette with "Level 6" under it (a world the Full game opens: the 🎁 picture instead); a tap shows a sticker big, with its name or where it hides. A full page gets the gold stamp "Complete!" and
 // "Reward: soon" (SPEC-078). ◀ ▶, ← →, a swipe, LB / RB and the D-pad turn the pages (the first and last page hand ← → on to the next tab), ↑ ↓ move the ring over the six slots, Enter / A show one big, Escape / B close it, then
-// go back (flow.js closeShop). The dot: a red dot on the Character button, the Progress tab and the Album or Secrets button of Progress while a find or secret is newer than seen.albumAt. Client module.
+// go back (menus.js closeShop). The dot: a red dot on the Character button, the Progress tab and the Album or Secrets button of Progress while a find or secret is newer than seen.albumAt. Client module.
 import { CFG, worldFindList } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
 import { pageFull } from "../../../core/progress-rules.js";
@@ -14,7 +14,8 @@ import { worldArt } from "../../art.js";
 import { worldOpenNow } from "../../entitlement.js";
 import { albumPages, findName, SECRETS_ART, worldFinds } from "../../finds.js";
 import { secretName, secretsFound } from "../../secrets.js";
-import { albumTurn, closeShop, goBack, lockedText, openSecretsBook, setShopTab, switchShopTab, tapWorldTab } from "../../flow.js";
+import { albumTurn, closeShop, lockedText, openSecretsBook, setShopTab, switchShopTab, tapWorldTab } from "../../menus.js";
+import { goBack } from "../../flow.js";
 import { LOOK } from "../../look.js";
 import { ctx, PHONE, UH } from "../../screen.js";
 import { ui } from "../../state.js";
@@ -24,7 +25,7 @@ import { fillStroke, regButton, rr } from "../draw.js";
 import { progressGeom, px as c } from "../layout.js";
 import { dialogCard, dialogGeom } from "../menu.js";
 import { M, minHint, minMain, num, pick } from "../panel.js";
-import { ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
+import { OK, ringDraw, ringHides, ringKey, ringList, ringPad } from "../ring.js";
 import { drawFindSlot, drawStickerPicture, drawStickerShadow } from "../sticker.js";
 import { drawUnknownCard, secretPicture } from "../secrets-draw.js";
 import { pageDots } from "../story.js";
@@ -270,7 +271,7 @@ export function albumButtons() {
 // ← → turn the page (past the first or last: the next tab), ↑ ↓ move the ring over the slots, Enter / Space show the ringed one big (with no ring: the first); with a sticker big, Enter / Space close it
 // (Escape does too: goBack → closeShop). → whether a press sound goes with it
 export function albumKey(code) {
-  if (st().big !== null) { if (code === "Enter" || code === "NumpadEnter" || code === "Space") closeShop(); return false; }
+  if (st().big !== null) { if (OK.includes(code)) closeShop(); return false; }
   if (code === "ArrowLeft" || code === "ArrowRight") { const d = code === "ArrowLeft" ? -1 : 1; albumTurn(d) || switchShopTab(d); return false; }
   return ringKey(code, st(), "album:slot:");
 }

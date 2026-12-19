@@ -4,7 +4,7 @@
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";
 import { SHOP_TAB_ART } from "../../art.js";
-import { backToWardrobe, closeShop, openFriends, ROW_TABS, rowTab, setShopTab } from "../../flow.js";
+import { backToWardrobe, closeShop, openFriends, ROW_TABS, rowTab, setShopTab } from "../../menus.js";
 import { LOOK } from "../../look.js";
 import { ctx, OUT } from "../../screen.js";
 import { ui } from "../../state.js";

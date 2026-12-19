@@ -57,7 +57,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 - `progress.js` `saveProgress` (after every change of progress the client makes: the game's economy events, the shop, the wardrobe, the screens),
 - `writeOutfits` (`outfits.js`), `writeNames` (`names.js`), `setLang`.
 
-`errors.js` stores `bebebe-errors` through `save.js`. The stored save is read only by `loadSave()`, once at start (`tests/modules.spec.js` "only the storage backend touches localStorage; loadSave once at start"). See [Save data](saves.md#save-data).
+`errors.js` stores `bebebe-errors` through `save.js` (its Oops card is made by `ui/card.js`). The stored save is read only by `loadSave()`, once at start (`tests/modules.spec.js` "only the storage backend touches localStorage; loadSave once at start"). See [Save data](saves.md#save-data).
 
 ### `window.__bb`
 
@@ -70,14 +70,14 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 ### Module names worth knowing
 
 - `state.js`: the `ui` object. `names.js`: players' names (their own save key and helpers). `shop.js`: the Character screen's buy actions, used by several tabs. `fx.js`: the effect hooks `pop` / `burst` / `fx` / `banner`.
-- `ui/menu.js`: frame and button helpers shared by every menu screen. `ui/screens.js`: `drawUI` and the per-mode dispatch `drawOverlay` / `drawOverlayPhone`; the screens themselves are their own modules (Items in `ui/character/items.js`, pause / win / lose in `ui/win.js`, home in `ui/home.js`, map in `ui/map.js`, story in `ui/story.js`).
+- `ui/menu.js`: frame and button helpers shared by every menu screen. `ui/screens.js`: `drawUI` and the per-mode dispatch `drawOverlay` / `drawOverlayPhone`; the screens themselves are their own modules (Items in `ui/character/items.js`, pause / win in `ui/win.js`, home in `ui/home.js`, map in `ui/map.js`, story in `ui/story.js`).
 - `ui/character/tabs.js`: the Character screen's tab bar, shared by its tabs. `three/look3d.js`: `look3D()`, the tests' view of the 3D scene. `three/previews.js`: the wardrobe previews.
 
 ### Where the one-file game's blocks live
 
-- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (pointer sticks and pads in `devices.js`); client effects: `fx.js`.
-- Saves, wardrobe, names, worlds: `progress.js`, `outfits.js`, `names.js`, `shop.js`, `flow.js`; the storage itself: `save.js` + `storage.js`.
-- Screens, map, story, scenes: `flow.js`; the tutorial machine: `tutorial.js` + `tutorial-data.js` (the practice games' rules are in the core, `src/core/practice.js`).
+- Pictures: `art.js` (+ the canvas helpers in `ui/draw.js`); screen size: `screen.js`; sound: `sound.js`; input: `input.js` (one `ACTIONS` table for the screens, `RINGS` for the menus with a ring and the home screen: the keys and the pad look the press up there; pointer sticks and pads in `devices.js`); client effects: `fx.js`.
+- Saves, wardrobe, names, worlds: `progress.js`, `outfits.js`, `names.js`, `shop.js`, `menus.js`; the storage itself: `save.js` + `storage.js`.
+- Screens, map, story, scenes: `nav.js` (the screen change), `menus.js` (map, level card, Character), `scenes.js` (story and scenes), `level.js` (the level's life), `payout.js` (what a level pays), `flow.js` (`goBack`, `resetMenus`); the tutorial machine: `tutorial.js` + `tutorial-data.js` (the practice games' rules are in the core, `src/core/practice.js`).
 - The 2D layer: `ui/**`; the 3D layer: `three/**`; the main loop: `main.js`; `window.__bb`: `debug.js`.
 
 ## Phone mode
@@ -131,7 +131,7 @@ Since UI px = CSS px × 420 / CSS_H, a phone where the height binds draws the st
 
 ### Camera
 
-`three/camera.js`: `cam = { x, y, lax, lay, zoom, dFollow, dFull, full }`. `cam.zoom` 0 = follow the hero, 1 = whole map; it goes to 1 outside `play` / `pause` (menu screens, win, lose) and back to 0 in play over `CFG.CAM_ZOOM_TIME` (smoothstep).
+`three/camera.js`: `cam = { x, y, lax, lay, zoom, dFollow, dFull, full }`. `cam.zoom` 0 = follow the hero, 1 = whole map; it goes to 1 outside `play` / `pause` (menu screens, win) and back to 0 in play over `CFG.CAM_ZOOM_TIME` (smoothstep).
 
 - **`updateCamera(dt)`** is called from `frame()` after the logic, **not** from `update` (the tests' `step()` does not move the camera; they call `__bb.updateCamera`). It eases the look-ahead (`CFG.CAM_LOOKAHEAD`, `CAM_LOOKAHEAD_RATE`; only while the hero walks in state `ok`, not hugging) and the target (`CFG.CAM_FOLLOW`, frame-rate independent `1 − e^(−k·dt)`), then `applyCamera()`.
 - **`camSnap()`** (from `startGame`) puts the camera on the hero at once, zoom 0. `camHero()` = the first `player`.
@@ -200,7 +200,7 @@ Plates are recorded in `hudRects` `{ id, x, y, w, h }`. `phoneTopBar()` / `teamR
 ### Phone screens
 
 `drawOverlay` → **`drawOverlayPhone()`** (`ui/screens.js`) for home (`drawHome`, the same layout as desktop), story (`drawStory`), map / level card (`drawMap`, `drawLevelCard`), Character (`phoneShopBar` + `progressPage` / Items cards / `wardrobePhone` / `upgradeCardsPhone`), pause, win / lose. Helpers:
-`pLabel` / `pText` / `pWrap` (text shrinks to fit but never below its `PHONE_TEXT` kind) and `phoneFrame`. Content shared with desktop: **`shopCards()`** (the four shop cards), **`endActions(m)`** (win / lose buttons), `chipText`, `timerText`, `restText`.
+`pLabel` / `pText` / `pWrap` (text shrinks to fit but never below its `PHONE_TEXT` kind) and `phoneFrame`. Content shared with desktop: **`shopCards()`** (the four shop cards), **`endActions()`** (win buttons), `chipText`, `timerText`, `restText`.
 
 **Phone shop (the Items tab)**: four cards in a row. The other tabs are in [Coins economy](core-systems.md#coins-economy) and Screens and menus below.
 
@@ -238,7 +238,7 @@ On a phone a touch in play that is not on a button starts a stick only if `x ≤
 
 ### Modes
 
-`MODES` (`state.js`, frozen) = `home`, `map`, `levelCard`, `story`, `shop`, `play`, `pause`, `win`, `lose`, `scene`, `lang`, `online`, `settings`, `grownups`. `MENU_MODES` is the menu ones (`inMenus()`): all but `play`, `pause`, `win`, `lose`. `__bb.mode` accepts only a value of `MODES`.
+`MODES` (`state.js`, frozen) = `home`, `map`, `levelCard`, `story`, `shop`, `play`, `pause`, `win`, `scene`, `lang`, `online`, `settings`, `grownups`. `MENU_MODES` is the menu ones (`inMenus()`): all but `play`, `pause`, `win`. `__bb.mode` accepts only a value of `MODES`.
 
 The game starts on `home`. Start order on the very first launch:
 
@@ -264,7 +264,7 @@ Back everywhere (Escape, pad B, the system Back): card → grown-ups → Setting
 
 ### Transitions
 
-Functions of `flow.js` (and the screens' modules).
+Functions of `nav.js`, `level.js`, `payout.js`, `scenes.js`, `menus.js`, `flow.js` (and the screens' modules).
 
 **Home.** The buttons come from **`homeActions()`** (`ui/home.js`): one list `{ id, text, color, act, keys, pad }` for both layouts and for the keyboard / gamepad (the first is the big one).
 
@@ -285,13 +285,12 @@ Functions of `flow.js` (and the screens' modules).
 
 **Story.** `storyBackKey()` (◀, Esc, pad B): on the rules page → chapters, else `closeStory()` → `levelCard` (when `storyBack === "levelCard"`) or `home`. ←/→, Enter / Space (next), pad D-pad / shoulders / A, swipe → `storyStep(d)`; pad Y toggles the rules page.
 
-**Shop.** OK / Enter / Space / Esc → `closeShop()` → `shopBack` (`"map"` after a win or a loss, with `mapSel = null`; else `home`); a sticker shown big closes first. Esc / pad B on the friends page → `backToWardrobe()`.
+**Shop.** OK / Enter / Space / Esc → `closeShop()` → `shopBack` (`"map"` after a win, with `ui.mapSel = null`; else `home`); a sticker shown big closes first. Esc / pad B on the friends page → `backToWardrobe()`.
 
-**Pause, win, lose.**
+**Pause, win.** (There is no lose screen: the game has no game over, SPEC-106.)
 
 - Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map).
 - Win: `nextLevel()` (after level 20 → `toMap()`; it never goes past `unlocked`: then the map), `toMap()`, `shopAfterWin()` (level + 1 clamped to `unlocked`, `resetWorld`, `openShop("map")`).
-- Lose: `retryLevel()`, `shopAfterLose()`, `toMap()`.
 
 ### State
 
@@ -306,7 +305,7 @@ The Music and Sounds switches (`ui.music` / `ui.sfx`) are not reset: they are a 
 
 ### Character screen tabs
 
-The Character screen (`shopTab`) has the tabs `progress`, `album`, `items`, `wardrobe`, `upgrades` (`SHOP_TABS` in `flow.js`; `ROW_TABS` = the same without the album, the tabs of the top row). The shop's tab bar and top bar are in `ui/character/tabs.js` (`shopTabs`, `phoneShopBar`); the buy flow is in [Coins economy](core-systems.md#coins-economy).
+The Character screen (`shopTab`) has the tabs `progress`, `album`, `items`, `wardrobe`, `upgrades` (`SHOP_TABS` in `menus.js`; `ROW_TABS` = the same without the album, the tabs of the top row). The shop's tab bar and top bar are in `ui/character/tabs.js` (`shopTabs`, `phoneShopBar`); the buy flow is in [Coins economy](core-systems.md#coins-economy).
 
 ### Map logic
 
@@ -343,7 +342,7 @@ The Character screen (`shopTab`) has the tabs `progress`, `album`, `items`, `war
 ### Story
 
 **`STORY`** (`src/story.js`; content, not code): 8 chapters `{ id, image, text: { en, es, pt, ru } }` in order `began`, `park`, `field`, `city`, `school`, `beach`, `winter`, `ended` (world chapters use the world name as `id`). It is a module, not a fetched file: a `file://` page cannot fetch one (hard rule 1).
-**`chapterOpen(c)`** (`flow.js`): `began` always; a world when `isOpen`; `ended` when `progress.worlds.school.won[20]`. `tests/i18n.spec.js` checks every text in every language (`LANGS`).
+**`chapterOpen(c)`** (`scenes.js`): `began` always; a world when `isOpen`; `ended` when `progress.worlds.school.won[20]`. `tests/i18n.spec.js` checks every text in every language (`LANGS`).
 
 **Story images** (`storyInfo.load` = `storyLoad(c)`: `none` | `loading` | `ok` | `bad`): a chapter shows its comic from `assets/` (`STORY_ART`); a chapter's own `image` path wins and loads through the art loader (`artFile`); no picture or a broken one → `storyPlaceholder` (a paper frame and "Comic coming soon"), never an exception. `storyInfo.art` = `image` | `placeholder` | `locked`.
 
@@ -415,7 +414,7 @@ What the screen shows comes from the game's state (`ui`, `progress`, the lobby, 
 
 ### 2. Card
 
-A card (the paper of a menu frame, the level and tip cards, the pause / win / lose cards, the friend's "next level started" card) is made by `drawCard` (`ui/paper.js`), which draws it, records it in `ui.cards` and returns its **content box**: the paper minus `LOOK.CARD.border` minus `pad` / `phonePad`
+A card (the paper of a menu frame, the level and tip cards, the pause / win cards, the friend's "next level started" card) is made by `drawCard` (`ui/paper.js`), which draws it, records it in `ui.cards` and returns its **content box**: the paper minus `LOOK.CARD.border` minus `pad` / `phonePad`
 (`cardBox` / `cardInset()` of `ui/layout.js`; the menu frames `menuFrameGeom` / `phoneFrameGeom` and the dialog shell `dialogCard` of `ui/menu.js` are built on it).
 
 - Rows, texts and buttons are laid out only inside that box; a screen never computes its own inset.
@@ -452,7 +451,7 @@ A row that has free room beside it gives it to the button whose words need it: `
 (`src/client/inset.js`, run by `artInset` on the canvas pixels and by `scripts/scan-insets.js` on the files, pinned in `tests/fixtures/button-insets.json`) finds where the paint really starts (the first column / row at which `LOOK.PAPER.insetCover` of the middle third is opaque).
 `art9Visible` gives the visible box, `b.vis` records it, `paperGap(h)` is the margin both sides pay, and the label is centred in `b.vis`.
 
-**The safety net.** `drawUI` draws every screen but the game (the menus, pause, win, lose, the friend's next-level card) through `layoutPass` (`ui/btnlayout.js`; the screen under the "turn the phone" notice is not drawn at all).
+**The safety net.** `drawUI` draws every screen but the game (the menus, pause, win, the friend's next-level card) through `layoutPass` (`ui/btnlayout.js`; the screen under the "turn the phone" notice is not drawn at all).
 
 - If something did not fit at the role sizes, the screen is drawn again with every role stepped down together (`LOOK.BTN.step`, 0.5 in the platform's unit, a step; the fewest steps that fit, found by bisection; never below the readable floor `btnMin`).
 - The result is remembered per screen, size and language: the next frame draws at the remembered steps and one below (two passes; one when nothing stepped) and searches again only when that no longer holds.
@@ -599,9 +598,9 @@ The texts are inline in en / es / pt / ru (language: the save, then `bebebe-lang
 
 ### `goBack()`
 
-`goBack()` (`flow.js`) is the one "back": Escape, the back buttons, the system Back (`back.js`) and `__bb.goBack()` call it.
+`goBack()` (`flow.js`; the moves it calls are in `menus.js`, `scenes.js`, `level.js`) is the one "back": Escape, the back buttons, the system Back (`back.js`) and `__bb.goBack()` call it.
 
-- map → home; level card → map (a tip card closes first); story → its back (`storyBackKey`); scene → skip; shop → friends page back / close; play → pause; pause → play; win / lose → map.
+- map → home; level card → map (a tip card closes first); story → its back (`storyBackKey`); scene → skip; shop → friends page back / close; play → pause; pause → play; win → map.
 - home → the "Leave the game?" dialog (`ui.homeBack`, `back.js`; decision D-14). Online screens go back one step (`ui.onlineBack`). The language screen: Escape keeps English (`answerLang`) and goes home.
 
 ### Gamepads

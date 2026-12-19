@@ -22,7 +22,7 @@ export const myName = () => ensureName();
 // what the screen draws: the stored name, never a new pick (a name is picked when the online screens open or the hello goes out — see openOnline, afterWelcome — and never while drawing)
 export const shownName = () => onlineNameField() ?? { adj: 0, animal: 0 };
 // the name in this client's language ("Fast Penguin" / "Pingüino Rápido" / "Pinguim Rápido" / "Быстрый Пингвин"); null (not chosen yet) → "…"
-export const nameText = n => (n && Number.isInteger(n.adj) && Number.isInteger(n.animal) ? L().onlineName(n.adj, n.animal) : "…");
+export const nameText = n => (n ? L().onlineName(n.adj, n.animal) : "…");   // (n: a decoded name or null)
 export const namePartText = (part, n) => L()[part === "adj" ? "onlineAdj" : "onlineAnimal"][n[part]];
 const store = (adj, animal) => { setOnlineNameField(adj, animal); const m = nameMsg(); if (m) send(m); };   // saved, and told to the room when we are in one
 export function cycleName(part, d) { const n = myName(); store(part === "adj" ? wrap(n.adj + d, PARTS()) : n.adj, part === "animal" ? wrap(n.animal + d, PARTS()) : n.animal); }
@@ -33,7 +33,7 @@ export function diceName() { store(Math.floor(vrand() * PARTS()), Math.floor(vra
 export function slotsView() {
   const s = net.state;
   if (!s) return [];
-  return s.slots.map((q, i) => ({ i, kind: q.kind, name: q.kind === "human" ? nameText(q.name) : L().botName, look: q.look ? netLook(q.look) : null, owner: s.owner === i, you: net.slot === i, away: q.kind === "human" && q.connected === false }));
+  return s.slots.map((q, i) => ({ i, kind: q.kind, name: q.kind === "human" ? nameText(q.name) : L().botName, look: q.look ? netLook(q.look) : null, owner: s.owner === i, you: net.slot === i, away: q.kind === "human" && !q.connected }));
 }
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };
@@ -46,7 +46,7 @@ export function removeKid(i) { if (isOwner() && live() && i !== net.slot && net.
 // The owner's screen is on step 1 ("choosing": the map and the share) or step 2 ("waiting": the code and the slots filling). The owner's own step is `ui.online.step` (his screen is the truth for him); every change is
 // told to the Room (`setStep`) so a friend's screen says "{owner} is choosing a level…" or "Waiting for {owner} to start…". A friend's step is the owner's, from the Room's roomState. The Room keeps nothing else.
 const STEPS = ["choosing", "waiting"];
-export const step = () => (isOwner() ? (ui.online.step === "waiting" ? "waiting" : "choosing") : net.state && net.state.step === "waiting" ? "waiting" : "choosing");
+export const step = () => (isOwner() ? ui.online.step : net.state ? net.state.step : "choosing");
 // the owner's own step; another step is another screen, so the ring of the keys and the pad is put back (its index means nothing there)
 function setLocal(next) {
   if (ui.online.step === next) return;
@@ -66,8 +66,8 @@ export function stepFromRoom(prev, next) {
   const resync = net.resync;
   net.resync = false;
   if (!next || next.owner !== net.slot || net.slot < 0) return;
-  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) { setLocal(next.phase === "lobby" && next.step === "waiting" ? "waiting" : "choosing"); return; }
-  if (resync && next.phase === "lobby" && (next.step === "waiting" ? "waiting" : "choosing") !== step()) send({ type: "setStep", step: step() });
+  if (!prev || prev.owner !== next.owner || prev.phase !== next.phase || prev.round !== next.round) { setLocal(next.phase === "lobby" ? next.step : "choosing"); return; }
+  if (resync && next.phase === "lobby" && next.step !== step()) send({ type: "setStep", step: step() });
 }
 export const start = () => { if (isOwner() && live() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
@@ -77,8 +77,8 @@ export const start = () => { if (isOwner() && live() && net.state && net.state.p
 /** @returns {{ joined: number, left: number }} the counts */
 export function presenceChanges(prev, next, me = net.slot) {
   const out = { joined: 0, left: 0 };
-  if (!prev || !next || prev.phase !== "lobby" || next.phase !== "lobby" || !Array.isArray(prev.slots) || !Array.isArray(next.slots)) return out;
-  const live = q => !!q && q.kind === "human" && q.connected !== false;
+  if (!prev || !next || prev.phase !== "lobby" || next.phase !== "lobby") return out;
+  const live = q => !!q && q.kind === "human" && q.connected;
   const same = (a, b) => !!a && !!b && a.kind === "human" && b.kind === "human" && JSON.stringify(a.name) === JSON.stringify(b.name);
   for (let i = 0; i < next.slots.length; i++) {
     if (i === me) continue;
@@ -127,7 +127,7 @@ export function pickStop(n) {
 
 // ---------- the coins for friends (SPEC-046 AC 8 / 9) ----------
 // the share the Room holds (0…100, steps of CFG.ONLINE.SHARE_STEP; before the first roomState: the default)
-export const sharePct = () => (net.state && Number.isInteger(net.state.share) ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
+export const sharePct = () => (net.state ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
 // − / +: one step, saved as online.share and told to the Room (the lobby only: a level in play has its split already; the Room refuses it too)
 export function stepShare(d) {
   if (!inLobby()) return;

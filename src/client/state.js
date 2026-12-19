@@ -23,7 +23,7 @@ export const ui = {
   album: { page: 0, big: /** @type {null | number} */ (null), focus: /** @type {null | number} */ (null), ring: false },   // SPEC-076: Album state
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: sticker just picked up
   secretNote: /** @type {null | { id: string, t: number, place?: any }} */ (null),   // SPEC-077: the "New secret!" note (a secret new on this device) and the seconds since
-  secrets: { jokes: /** @type {{ id: string, slot: string, t: number, drip: number }[]} */ ([]), cone: /** @type {Record<string, boolean>} */ ({}), cap: false },   // SPEC-077: reset per game by flow.js
+  secrets: { jokes: /** @type {{ id: string, slot: string, t: number, drip: number }[]} */ ([]), cone: /** @type {Record<string, boolean>} */ ({}), cap: false },   // SPEC-077: reset per game by level.js
   tip: /** @type {null | string} */ (null), tipInfo: null,   // SPEC-042: "New here!" card
   bigTag: /** @type {null | { x: number, y: number, w: number, h: number, below: boolean, sz: number, blocks: { x: number, y: number, w: number, h: number }[] }} */ (null),   // SPEC-048: Dad's name tag, this frame
   introDue: false,   // SPEC-048: main.js sets and clears
@@ -62,8 +62,10 @@ export const ui = {
   upgSpark: /** @type {null | { k: string, t0: number }} */ (null),   // SPEC-041: sparks on upgrade card k, bought at ui.T = t0
   wardrobePage: "looks",
   // ---------- SPEC-017: карта уровней ----------
-  // мир карты — G.world (selectWorld); mapSel — остановка с кольцом, null — следующий уровень; mapSwipe — смена мира на отпускании
+  // мир карты — G.world (selectWorld); mapSel — остановка с кольцом { world, n }, null — следующий уровень; cardLevel — уровень открытой карточки; mapSwipe — смена мира на отпускании
   toast: null,
+  mapSel: /** @type {null | { world: string, n: number }} */ (null),
+  cardLevel: 1,
   mapSwipe: null,
   mapTab: null,   // SPEC-045: keys / pad stand on a 🎁 (locked) world tab; null: the page's world
   // ---------- SPEC-017: история ----------
@@ -105,15 +107,15 @@ export const ui = {
   progressInfo: null,
   T: 0
 };
-// SPEC-075: here, not in ring.js: flow.js resets rings too and may not import the 2D layer
+// SPEC-075: here, not in ring.js: nav.js and flow.js reset rings too and may not import the 2D layer
 export function ringReset(s) { s.focus = null; s.ring = false; }
 // SPEC-025: the button list drawn before is stale until the next frame
 export function screenChanged() { ui.screenSeq++; }
 
-// SPEC-039: the screen, one of MODES. Held here so 3D and 2D read it without importing flow.js; flow.js's setMode is the one writer (setModeValue).
+// SPEC-039: the screen, one of MODES. Held here so 3D and 2D read it without importing nav.js; nav.js's setMode is the one writer (setModeValue).
 export let mode = "home";
 export function setModeValue(v) { mode = v; return mode; }
-export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings", "grownups"]);
+export const MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "scene", "lang", "online", "settings", "grownups"]);
 const MENU_MODES = Object.freeze(["home", "map", "levelCard", "story", "shop", "scene", "lang", "online", "settings", "grownups"]);
 export const inMenus = () => MENU_MODES.includes(mode);
 export const inWardrobe = () => mode === "shop" && ui.shopTab === "wardrobe";

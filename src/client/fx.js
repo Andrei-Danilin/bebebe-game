@@ -17,7 +17,8 @@ import { simMode } from "./screen.js";
 import { isOther, playSound } from "./sound.js";
 import { tutorialNext } from "./tutorial.js";
 import { mode, ui } from "./state.js";
-import { applyGameEvent, syncStock } from "./flow.js";
+import { applyGameEvent } from "./payout.js";
+import { syncStock } from "./level.js";
 
 // ---------- Эффекты клиента ----------
 // meaning — что случилось (SPEC-020: "bang" | "hug" | "mega" | "kiss" | "out"): под надписью рисуется свой взрыв (POP_ART), необязательно
@@ -93,7 +94,7 @@ export function drainEvents() {
   const list = g.fx;
   g.fx = [];
   for (const e of list) {
-    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial (SPEC-039: here, not in flow.js)
+    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial
       if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e);
       // a secret has two handlers: applyGameEvent records it (the save, the note, the long part), and the one-off part (word, burst, sound) is drawn here, in the client's visual randomness
       if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e));

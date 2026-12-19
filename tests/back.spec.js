@@ -323,7 +323,7 @@ test("a closed shop menu or a reset leaves no Leave dialog behind (resetMenus)",
   expect(errors).toEqual([]);
 });
 
-// SPEC-050 AC 8 (review fix): one generic card cancel (errors.js cardCancel) — Escape presses the way out of the TOP card
+// SPEC-050 AC 8 (review fix): one generic card cancel (ui/card.js cardCancel) — Escape presses the way out of the TOP card
 test("Escape closes the top card: a grown-ups card (its ✕), and an Oops card over a Leave dialog does nothing (it has no way out)", async ({ page }) => {
   await openGame(page);
   await page.evaluate(() => { window.__bb.mode = "home"; window.__bb.grownUps.open(); });

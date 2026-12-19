@@ -2,7 +2,7 @@
 // message, the counters) and a restart that keeps the version. The server runs as COMPAT version 5 (TEST_COMPAT, test servers only), so "older" and "newer" clients are real numbers.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { COMPAT, CORE_BUILD, createGame } from "../../src/core/index.js";
+import { COMPAT, CORE_BUILD, createGame, decodeRoomState } from "../../src/core/index.js";
 import { levelSignature } from "../../src/core/compat.js";
 import { compatOf, compatVerdict, parseClientMessage, serverCompat } from "../../online/src/protocol.js";
 import { HELLO, connect, drain, join, newRoom, post, sleep, startServer, until } from "./harness.mjs";
@@ -101,8 +101,10 @@ test("roomState.sig is the signature of the level the Room built — the one a c
   const who = ip(), code = await newRoom(server, who, "full", undefined, SERVER);
   const a = await join(server, code, { ip: who, hello: hello() });
   assert.equal("sig" in a.state, false, "no level, no signature");
+  assert.deepEqual(decodeRoomState(a.state), a.state, "SPEC-106: the client's decoder keeps every field of what the Room sends (a new field must be added to it)");
   a.c.send({ type: "start" });
   const st = await until(a.c, "roomState", m => m.phase === "play");
+  assert.deepEqual(decodeRoomState(st), st);
   assert.match(st.sig, /^[0-9a-f]{14}$/);
   assert.equal(st.sig, levelSignature(createGame({ world: st.world, n: st.n, seed: 1, players: 1, fx: true })), "another seed, another kids: the same level");
   a.c.close();

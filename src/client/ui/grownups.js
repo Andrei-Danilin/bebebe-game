@@ -14,12 +14,13 @@ import { vrand } from "../../core/util.js";
 import { L, lang, privacyDoc } from "../../i18n.js";
 import { worldArt } from "../art.js";
 import { fullOwned } from "../entitlement.js";
-import { setMode } from "../flow.js";
-import { errorLog, hideCard } from "../errors.js";
+import { setMode } from "../nav.js";
+import { errorLog } from "../errors.js";
 import { armReset, confirmReset, progressReplaced, resetConfirmReady } from "../reset.js";
 import { eraseAll, importSave, listCopies, readCode, restoreCopy, saveCode, takeNote } from "../save.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { mode, ringReset, ui } from "../state.js";
+import { hideCard, setHighlight, showCard } from "./card.js";
 
 // ---------- the gate ----------
 let gate = null;                             // the open question { a, b, answers, wait } (or null)
@@ -43,54 +44,30 @@ export function parentGate(onPass) {
 function askGate(onPass, wrong) {
   if (gate) clearTimeout(gate.wait);
   gate = newQuestion();
-  const el = card("gate", [wrong ? L().gateWrong : null, L().parentsGate(word(gate.a), word(gate.b))]);
-  const row = el.querySelector(".row"), answers = [];
-  for (const v of gate.answers) answers.push(button(row, String(v), () => {
+  const buttons = gate.answers.map(v => [String(v), () => {
     if (v === gate.a * gate.b) { closeGate(); onPass(); } else askGate(onPass, true);
-  }, "answer"));
-  const x = button(row, "✕", closeGate, "close");
+  }, "answer"]);
+  const el = showCard("gate", [wrong ? L().gateWrong : null, L().parentsGate(word(gate.a), word(gate.b))], [...buttons, ["✕", closeGate, "close"]], { hl: -1 });
   if (wrong) {
-    for (const b of answers) b.disabled = true;
-    gate.wait = setTimeout(() => { for (const b of answers) b.disabled = false; }, CFG.GATE_WRONG_WAIT * 1000);
+    const answers = [...el.querySelectorAll("[data-act=answer]")];
+    for (const b of answers) /** @type {HTMLButtonElement} */ (b).disabled = true;
+    gate.wait = setTimeout(() => { for (const b of answers) /** @type {HTMLButtonElement} */ (b).disabled = false; }, CFG.GATE_WRONG_WAIT * 1000);
   }
-  x.classList.add("hl"); x.focus({ preventScroll: true });
+  setHighlight(el, wrong ? 0 : buttons.length);   // on ✕ (while the answers wait it is the only enabled button)
 }
 function closeGate() { if (gate) clearTimeout(gate.wait); gate = null; hideCard("gate"); }
 export const gateState = () => (gate && document.getElementById("gate") ? { a: gate.a, b: gate.b, answers: [...gate.answers] } : null);
-
-// ---------- DOM helpers ----------
-// a card (#id, class bb-card) with lines of text and an empty button row
-function card(id, lines, page = false) {
-  hideCard(id);
-  const wrap = document.getElementById("wrap") || document.body;
-  const el = document.createElement("div"), box = document.createElement("div"), row = document.createElement("div");
-  el.id = id; el.className = "bb-card" + (page ? " page" : ""); row.className = "row";
-  for (const t of lines) if (t) { const m = document.createElement("div"); m.textContent = t; box.append(m); }
-  box.append(row); el.append(box);
-  el.addEventListener("pointerdown", e => e.stopPropagation());
-  wrap.append(el);
-  return el;
-}
-function button(parent, label, act, act2) {
-  const b = document.createElement("button");
-  b.textContent = label;
-  if (act2) b.dataset.act = act2;
-  b.addEventListener("click", e => { e.stopPropagation(); act(); });
-  parent.append(b);
-  return b;
-}
-function focusFirst(el) { const b = el.querySelector("button:not(:disabled)"); if (b) { b.classList.add("hl"); b.focus({ preventScroll: true }); } }
 
 // ---------- the grown-ups screen's way in and out ----------
 // from Settings, behind the gate: the canvas screen (ui/grownups-screen.js)
 export function openGrownUps() { parentGate(() => { ringReset(ui.grown); setMode("grownups"); }); }
 // a sub-view's Back (and the end of what it did): the card goes, the screen is under it
 const closeSub = () => hideCard("grownups");
-// a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back, importNo, resetNo or eraseNo is the card's way out (Escape, pad B, the system Back: errors.js cardCancel)
+// a sub-view over the screen: its lines, a text area (optional) and buttons [[label, name, act]]; a button named back, importNo, resetNo or eraseNo is the card's way out (Escape, pad B, the system Back: card.js cardCancel);
+// `hl`: the button the highlight (Enter / pad A) starts on
 const WAYS_OUT = ["back", "importNo", "resetNo", "eraseNo"];
-function subView(lines, buttons, text = null) {
-  const el = card("grownups", [L().forGrownUps, ...lines], true), box = el.firstChild, row = el.querySelector(".row");
-  /** @type {HTMLElement} */ (box.firstChild).className = "title";
+function subView(lines, buttons, text = null, hl = 0) {
+  const el = showCard("grownups", [L().forGrownUps, ...lines], buttons, { page: true, title: true, back: WAYS_OUT, hl }), box = el.firstChild, row = el.querySelector(".row");
   let area = null;
   if (text !== null) {
     area = document.createElement("textarea");
@@ -99,32 +76,30 @@ function subView(lines, buttons, text = null) {
     area.addEventListener("keydown", e => { if (e.code !== "Escape") e.stopPropagation(); });   // typing: the arrows, Enter and Space stay in the field (not the card's keys); Escape is the card's way out (SPEC-075)
     box.insertBefore(area, row);
   }
-  for (const [label, name, fn] of buttons) { const b = button(row, label, fn, name); if (WAYS_OUT.includes(name)) b.dataset.back = "1"; }
-  focusFirst(el);
   return { el, area, box, row };
 }
 // copy: the code into the clipboard (codeCopied) and always as selected text to copy by hand (the fallback)
 export function copyCode() {
-  const code = saveCode(), v = subView([], [[L().ok, "back", closeSub]], code);
+  const code = saveCode(), v = subView([], [[L().ok, closeSub, "back"]], code);
   v.area.readOnly = true; v.area.select();
   const done = () => { if (v.el.isConnected) { const m = document.createElement("div"); m.className = "note"; m.dataset.note = "codeCopied"; m.textContent = L().codeCopied; v.el.firstChild.insertBefore(m, v.area); } };
   try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => { /* the selected text is the fallback */ }); } catch (e) { /* no clipboard */ }
 }
 // paste: a text field (navigator.clipboard.readText would prompt on iOS), then the code is checked and confirmed
 export function pasteCode(msg = null) {
-  const v = subView(msg ? [msg] : [], [[L().ok, "importCode", () => checkCode(v.area.value)], ["✕", "back", closeSub]], "");
+  const v = subView(msg ? [msg] : [], [[L().ok, () => checkCode(v.area.value), "importCode"], ["✕", closeSub, "back"]], "");
   v.area.focus();
 }
 function checkCode(text) {
   const r = readCode(text);
   if (!r.ok) { pasteCode(L()[r.error]); return; }
-  subView([L().importConfirm], [[L().ok, "importYes", () => { if (importSave(r.save)) { progressReplaced(); closeSub(); } else pasteCode(L().codeBad); }], [L().resetCancel, "importNo", closeSub]]);
+  subView([L().importConfirm], [[L().ok, () => { if (importSave(r.save)) { progressReplaced(); closeSub(); } else pasteCode(L().codeBad); }, "importYes"], [L().resetCancel, closeSub, "importNo"]]);
 }
 const when = at => { try { return new Date(at).toLocaleString(lang === "pt" ? "pt-BR" : lang === "es" ? "es-AR" : lang); } catch (e) { return String(at); } };
 // the stored copies (newest kinds first) → a button each: the date, the stars and the coins it holds
 export async function showCopies() {
   const list = await listCopies();
-  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, "copy:" + q.name, () => restoreAndClose(q.name)])).concat([["✕", "back", closeSub]]));
+  const v = subView([L().restoreCopy], /** @type {any[]} */ (list.map(q => [`📅 ${when(q.at)} · ⭐ ${q.stars} · 🪙 ${q.coins}`, () => restoreAndClose(q.name), "copy:" + q.name])).concat([["✕", closeSub, "back"]]));
   v.el.dataset.copies = list.map(q => q.name).join(",");
 }
 export async function restoreAndClose(name) {
@@ -133,14 +108,14 @@ export async function restoreAndClose(name) {
 }
 export function showLog() {
   const text = errorLog().map(e => `${e.message}${e.count > 1 ? " ×" + e.count : ""} · ${e.mode} · ${e.level} · ${e.version}${e.stack ? "\n" + e.stack : ""}`).join("\n\n");
-  const v = subView([L().errorLog], [[L().copy, "copyLog", () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }], [L().ok, "back", closeSub]], text);
+  const v = subView([L().errorLog], [[L().copy, () => { v.area.select(); try { navigator.clipboard.writeText(text).catch(() => { /* selected */ }); } catch (e) { /* no clipboard */ } }, "copyLog"], [L().ok, closeSub, "back"]], text);
   v.area.readOnly = true;
 }
 // SPEC-086: the privacy policy — the text of src/i18n.js (privacyDoc: the site's page and the facts table copy the same text), scrollable, with the page's address as plain text (no link out of the app: Families policy). Reached only from the grown-ups screen
 export function showPrivacy() {
-  const doc = privacyDoc(lang), v = subView([doc.title], [[L().ok, "back", closeSub]]);
+  const doc = privacyDoc(lang), v = subView([doc.title], [[L().ok, closeSub, "back"]]);
   const text = document.createElement("div"), web = document.createElement("div");
-  text.className = "legal-text"; text.tabIndex = 0;   // (index.html: .bb-card .legal-text; focusable; ↑ / ↓ and the D-pad scroll it: input.js scrollCard)
+  text.className = "legal-text"; text.tabIndex = 0;   // (index.html: .bb-card .legal-text; focusable; ↑ / ↓ and the D-pad scroll it: ui/card.js scrollCard)
   const add = (kind, t) => { const d = document.createElement("div"); d.className = kind; d.textContent = t; text.append(d); };
   for (const s of doc.sections) {
     add("h", s.h);
@@ -153,8 +128,8 @@ export function showPrivacy() {
 // ---------- SPEC-045: the Full game ----------
 // the child's card (a locked world was tapped): the pictures of the worlds waiting, a friendly line, no price, no buy button — one button to the grown-ups, behind the gate
 export function openFullCard() {
-  const el = card("fullgame", [L().fullGame, L().moreWorlds]), box = /** @type {HTMLElement} */ (el.firstChild), row = el.querySelector(".row");
-  /** @type {HTMLElement} */ (box.firstChild).className = "title";
+  // the highlight only, no DOM focus: this card can open on a key press (Enter / Space on a 🎁 tab) and a focused button would take that key's own click (straight into the gate)
+  const el = showCard("fullgame", [L().fullGame, L().moreWorlds], [[L().forGrownUps, () => { hideCard("fullgame"); parentGate(showFullGame); }, "forGrownUps"], ["✕", () => hideCard("fullgame"), "close"]], { title: true, focus: false }), box = /** @type {HTMLElement} */ (el.firstChild);
   const pics = document.createElement("div");
   pics.className = "worlds";   // (index.html: .bb-card .worlds)
   for (const w of WORLDS.filter(x => !CFG.MONETIZATION.freeWorlds.includes(x))) {
@@ -164,17 +139,13 @@ export function openFullCard() {
     pics.append(img);
   }
   box.insertBefore(pics, box.children[1]);
-  button(row, L().forGrownUps, () => { hideCard("fullgame"); parentGate(showFullGame); }, "forGrownUps");
-  button(row, "✕", () => hideCard("fullgame"), "close");
-  // the highlight only, no DOM focus: this card can open on a key press (Enter / Space on a 🎁 tab) and a focused button would take that key's own click (straight into the gate)
-  el.querySelector("button").classList.add("hl");
 }
 // the grown-ups' section (behind the gate): what it opens, the terms, and the two store buttons — disabled until the store spec ("Available in the app soon")
 function showFullGame() {
   const owned = fullOwned();
   const lines = [L().fullGame, L().fullGameOpens.map(t => "✔ " + t).join("   "), L().fullGameTerms, L().fullGameFriends];   // (the three things on one line: the phone page must not scroll)
   if (owned) lines.push(L().fullGameOwned);
-  const v = subView(lines, [[L().getFull, "getFull", () => { /* the store comes later */ }], [L().restorePurchase, "restorePurchase", () => { /* the store comes later */ }], [L().ok, "back", closeSub]]);
+  const v = subView(lines, [[L().getFull, () => { /* the store comes later */ }, "getFull"], [L().restorePurchase, () => { /* the store comes later */ }, "restorePurchase"], [L().ok, closeSub, "back"]]);
   for (const name of ["getFull", "restorePurchase"]) {
     const b = /** @type {HTMLButtonElement} */ (v.el.querySelector(`[data-act=${name}]`));
     b.disabled = true;   // (index.html: .bb-card.tight button:disabled)
@@ -195,12 +166,10 @@ function cancelReset() { if (ui.resetArmed) armReset(); }
 export function askReset() {
   cancelReset();
   armReset();
-  const v = subView([L().resetAsk], [[L().resetConfirm, "resetYes", doReset], [L().resetCancel, "resetNo", () => { cancelReset(); closeSub(); }]]);
-  const yes = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetYes]")), no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetNo]"));
+  const v = subView([L().resetAsk], [[L().resetConfirm, doReset, "resetYes"], [L().resetCancel, () => { cancelReset(); closeSub(); }, "resetNo"]], null, 1);   // the highlight (Enter / pad A) starts on "No, keep it"
+  const yes = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=resetYes]"));
   yes.style.opacity = "0.5";
   setTimeout(() => { yes.style.opacity = ""; }, CFG.RESET_CONFIRM_DELAY * 1000);   // a detached card just ignores it
-  v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));   // the highlight (Enter / pad A) starts on "No, keep it"
-  no.focus({ preventScroll: true });
 }
 // the confirm: ignored while resetConfirmReady() is false; then the progress is wiped (a copy is kept first) and the page comes back with the undo
 function doReset() {
@@ -212,10 +181,7 @@ function doReset() {
 export const askErase = () => askGate(confirmErase, false);
 // the highlight (Enter / pad A) starts on "No, keep it"
 function confirmErase() {
-  const v = subView([L().eraseAll + "?"], [[L().resetConfirm, "eraseYes", () => { eraseAll().then(() => location.reload()); }], [L().resetCancel, "eraseNo", closeSub]]);
-  const no = /** @type {HTMLElement} */ (v.el.querySelector("[data-act=eraseNo]"));
-  v.el.querySelectorAll("button").forEach(b => b.classList.toggle("hl", b === no));
-  no.focus({ preventScroll: true });
+  subView([L().eraseAll + "?"], [[L().resetConfirm, () => { eraseAll().then(() => location.reload()); }, "eraseYes"], [L().resetCancel, closeSub, "eraseNo"]], null, 1);
 }
 
 // ---------- the save notes ----------

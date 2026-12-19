@@ -37,12 +37,14 @@ function ringPress(s, prefix) {
   if (s.focus === focus) s.ring = ring;   // (an act that moved the ring — another step is another screen — has put it where it wants it: not put back)
   return true;
 }
+/** the keys that press: Enter, the numeric keypad's Enter and Space — one set for every screen */
+export const OK = Object.freeze(["Enter", "NumpadEnter", "Space"]);
 /** a key on such a screen: the arrows move the ring, Enter / Space press → whether a button was pressed
  * @param {string} code @param {{ focus: number | null, ring: boolean }} s @param {string} prefix */
 export function ringKey(code, s, prefix) {
   if (code === "ArrowRight" || code === "ArrowDown") ringMove(s, ringList(prefix), 1);
   else if (code === "ArrowLeft" || code === "ArrowUp") ringMove(s, ringList(prefix), -1);
-  else if (code === "Enter" || code === "NumpadEnter" || code === "Space") return ringPress(s, prefix);
+  else if (OK.includes(code)) return ringPress(s, prefix);
   return false;
 }
 /** a gamepad button on such a screen: the D-pad moves the ring, A / Start press, B does `back` → whether a button was pressed
