@@ -17,7 +17,7 @@ function screensOf(b) {
     delete window.__bbProbeMs; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
-  const win = (world, n, lose) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); if (lose) { b.giveReward(false); b.mode = "lose"; } else { b.big.hp = 0; b.giveReward(true); b.mode = "win"; } };
+  const win = (world, n) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
@@ -69,11 +69,10 @@ function screensOf(b) {
     ["map park (stickers found)", () => { openAll(); b.progress.finds = Object.fromEntries(["park-3", "park-6", "park-12"].map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
     ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
     ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
-    ["win", win("park", 3, false), { mode: "win", id: "nextLevel" }],
-    ["win (world done)", win("park", 20, false), { mode: "win", id: "toMap" }],
-    ["win (boss, school)", win("school", 20, false), { mode: "win", id: "toMap" }],
-    ["win (a friend started the next level)", () => { win("park", 3, false)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
-    ["lose", win("park", 3, true), { mode: "lose", id: "retryLevel" }],
+    ["win", win("park", 3), { mode: "win", id: "nextLevel" }],
+    ["win (world done)", win("park", 20), { mode: "win", id: "toMap" }],
+    ["win (boss, school)", win("school", 20), { mode: "win", id: "toMap" }],
+    ["win (a friend started the next level)", () => { win("park", 3)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
     // SPEC-089: Progress has the Album and Secrets buttons (the longest counts: every sticker and every secret found; the dots: a new find) — the tabs are four, the Album a view the Album button opens
     ["shop progress", () => { openAll(); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:secrets:open" }],
     ["shop progress (every sticker and secret found)", () => { openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.map(f => [f.id, new Date(Date.now() - 60_000).toISOString()])); b.progress.secrets = Object.fromEntries(b.CFG.SECRETS.list.map(q => [q.id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:album:open" }],

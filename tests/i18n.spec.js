@@ -111,26 +111,6 @@ test("SPEC-035: the How to play rules speak of Dad and the kids (en, es, pt, ru)
   for (const l of LANGS) expect(r.out[l].rules, l).toEqual([...want[l], r.out[l].tiptoe]);
 });
 
-// SPEC-035 AC 2: the lose title uses the Big One's current name (default Dad / Papá / Papai / Папа); the subtitle is unchanged
-test("SPEC-035: the lose title is '<Dad> is still grumpy…', with the typed name when there is one", { tag: "@fast" }, async ({ page }) => {
-  await openGame(page, { sim: true });
-  const r = await page.evaluate(() => {
-    const b = window.__bb, out = {};
-    for (const l of b.LANGS) {
-      b.setLang(l); b.setName("big", "");
-      const dflt = b.loseTitle(); b.setName("big", "Max");
-      out[l] = { dflt, typed: b.loseTitle(), sub: b.I18N[l].loseSub(2, 3) };
-    }
-    b.setName("big", ""); b.setLang("en");
-    return out;
-  });
-  const want = { en: ["Dad is still grumpy…", "Max is still grumpy…"], es: ["Papá sigue enojado…", "Max sigue enojado…"], pt: ["Papai ainda está bravo…", "Max ainda está bravo…"], ru: ["Папа всё ещё сердится…", "Max всё ещё сердится…"] };
-  for (const l of LANGS) expect([r[l].dflt, r[l].typed], l).toEqual(want[l]);
-  expect(r.en.sub).toBe("Hearts taken: 2 of 3. Try again?");
-  expect(r.es.sub).toBe("Corazones: 2 de 3. ¿Otra vez?");
-  expect(r.pt.sub).toBe("Corações: 2 de 3. Mais uma vez?");
-  expect(r.ru.sub).toBe("Сердечек забрали: 2 из 3. Ещё разок?");
-});
 
 // SPEC-035 AC 3: the wardrobe's third column is "Grumpy dad" (the name field under it is unchanged)
 test("SPEC-035: the wardrobe column of the Big One is titled Grumpy dad (en, es, pt, ru)", { tag: "@fast" }, async ({ page }) => {
@@ -139,7 +119,7 @@ test("SPEC-035: the wardrobe column of the Big One is titled Grumpy dad (en, es,
   expect(r).toEqual({ en: "Grumpy dad", es: "Papá gruñón", pt: "Papai bravo", ru: "Злой папа" });
 });
 
-// SPEC-035 AC 5: How to play (every rules line) and the lose screen title fit at 640×360, 667×375 and 1280×720 in all four languages,
+// SPEC-035 AC 5: How to play (every rules line) fits at 640×360, 667×375 and 1280×720 in all four languages,
 // with the font scales of the other fit tests (×1, ×1.15 like CI's fonts, ×1.3 as a margin): nothing overflows, nothing leaves the screen.
 // (SPEC-049: 640×360 is the smallest checked phone; it runs ×1 and ×1.15 only — ×1.3 on top of CI's already wider font is not asked of it)
 for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true, query: "?phone=1", scales: [1, 1.15] }],
@@ -147,7 +127,7 @@ for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 
   ["1280×720 desktop", { viewport: { width: 1280, height: 720 }, query: "", scales: [1, 1.15, 1.3] }]]) {
   test.describe(`SPEC-035 fit ${name}`, () => {
     test.use({ viewport: ctx.viewport, hasTouch: !!ctx.hasTouch, isMobile: !!ctx.isMobile });
-    test(`How to play and the lose title fit in en, es, pt and ru, font scales ${ctx.scales.join(" / ")} (${name})`, async ({ page }) => {
+    test(`How to play fits in en, es, pt and ru, font scales ${ctx.scales.join(" / ")} (${name})`, async ({ page }) => {
       test.setTimeout(180_000);
       const errors = await openGame(page, { query: ctx.query });
       await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
@@ -163,28 +143,6 @@ for (const [name, ctx] of [["640×360 phone", { viewport: { width: 640, height: 
         soft(d.rules.length, `${at}: every rule drawn`).toBe(d.n);
         for (const r of d.rules) soft(r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= d.ui.w + 0.5 && r.y + r.h <= d.ui.h + 0.5, `${at}: ${r.id} on screen`).toBe(true);
         soft(d.over, `${at}: How to play, every text fits`).toEqual([]);
-        await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 2; b.startGame(1); b.giveReward(false); b.mode = "lose"; });
-        await frames(page);
-        const e = await page.evaluate(() => { const b = window.__bb; return { title: b.hudRects.find(h => h.id === "lose:title"), want: b.loseTitle(), over: b.textOverflows, ui: b.uiSize }; });
-        soft(e.title && e.title.text, `${at}: the lose title text`).toBe(e.want);
-        soft(!!e.title && e.title.x >= -0.5 && e.title.x + e.title.w <= e.ui.w + 0.5, `${at}: the lose title on screen ${JSON.stringify(e.title)}`).toBe(true);
-        soft(e.over, `${at}: lose screen, every text fits`).toEqual([]);
-        // the longest name (CFG.NAME_MAX = 12 characters) in the longest languages: the title stays in its column, at most two rows,
-        // and ends above the buttons (so it cannot grow into the line under it)
-        if (lang === "ru" || lang === "pt") {
-          await page.evaluate(() => { const b = window.__bb; b.setName("big", "Maximiliano!"); });
-          await frames(page);
-          const f = await page.evaluate(() => { const b = window.__bb; return { title: b.hudRects.find(h => h.id === "lose:title"), ui: b.uiSize, tops: b.buttonRects.filter(q => q.y > b.hudRects.find(h => h.id === "lose:title").y).map(q => q.y), max: b.CFG.NAME_MAX, room: b.CFG.PAPER.loseBox[0] - b.CFG.LOSE_TITLE_DESK.pad }; });
-          const t = f.title, atN = `${at} typed name`;
-          soft("Maximiliano!".length, `${atN}: 12 characters = CFG.NAME_MAX`).toBe(f.max);
-          soft(!!t && t.text.startsWith("Maximiliano!"), `${atN}: the title uses the typed name ${t && t.text}`).toBe(true);
-          soft(!!t && t.x >= -0.5 && t.x + t.w <= f.ui.w + 0.5, `${atN}: on screen ${JSON.stringify(t)}`).toBe(true);
-          if (ctx.query) soft(!!t && t.w <= 0.44 * f.ui.w + 0.5, `${atN}: not wider than its column ${t && t.w} > ${0.44 * f.ui.w}`).toBe(true);
-          else soft(!!t && t.w <= f.room + 0.5, `${atN}: not wider than the paper's room ${t && t.w} > ${f.room}`).toBe(true);
-          soft(!!t && t.h <= 2 * 1.25 * t.size + 0.5, `${atN}: at most two rows ${t && t.h}`).toBe(true);
-          soft(!!t && t.y + t.h <= Math.min(...f.tops) + 0.5, `${atN}: ends above the buttons ${t && t.y + t.h} > ${Math.min(...f.tops)} (${f.tops.length} buttons below it)`).toBe(true);
-          await page.evaluate(() => { window.__bb.setName("big", ""); });
-        }
       }
       await page.evaluate(() => { const b = window.__bb; b.CFG.TEXT_TEST_SCALE = 1; b.setLang("en"); b.mode = "home"; });
       soft.done();
@@ -560,7 +518,6 @@ const LEAK_SCREENS = [
   ["level", () => { const b = window.__bb; b.world = "field"; b.level = 8; b.resetBannerTimer(); b.startGame(2); b.mode = "play"; }],
   ["win", () => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); b.stats.playerHugs = 2; b.giveReward(true); b.mode = "win"; }],
   ["win world", () => { const b = window.__bb; b.world = "city"; b.progress.worlds.city.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.mode = "win"; }],
-  ["lose", () => { const b = window.__bb; b.world = "park"; b.level = 2; b.startGame(1); b.giveReward(false); b.mode = "lose"; }],
   ["pause", () => { const b = window.__bb; b.startGame(1); b.mode = "pause"; }]
 ];
 async function leaks(page) {

@@ -86,7 +86,7 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   expect(d.hint, "the install hint is gone (Andrei: remove it completely)").toEqual([false, false, false, false]);
   expect(d.hintShown, "no installHintShown in __bb").toBe(false);
   expect(d.texts.some(t => /Skins|🎨/.test(t)), "no Skins button").toBe(false);
-  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "lose", "scene", "lang", "online", "settings", "grownups"]);   // SPEC-075: + the Settings and grown-ups screens; SPEC-013: + the online screens; SPEC-022: + the story scenes; SPEC-032: + the language screen
+  expect(d.modes, "no skins / names modes").toEqual(["home", "map", "levelCard", "story", "shop", "play", "pause", "win", "scene", "lang", "online", "settings", "grownups"]);   // SPEC-075: + the Settings and grown-ups screens; SPEC-013: + the online screens; SPEC-022: + the story scenes; SPEC-032: + the language screen
   // one centred column, in this order: Play (green), Story (pink), Character (orange); Play the biggest
   const btn = id => d.rects.find(q => q.id === id), col = ["home:play", "home:story", "home:shop"].map(btn);
   for (const q of col) {
@@ -325,14 +325,11 @@ test("SPEC-026: Character — tabs Progress · Items · Wardrobe · Upgrades (SP
   expect(d.tabs.every((q, i) => !i || q.x > d.tabs[i - 1].x + d.tabs[i - 1].w), "left to right, apart").toBe(true);
   expect(d.tabs.at(-1).x + d.tabs.at(-1).w, "the tabs end before the coins").toBeLessThan((await page.evaluate(() => window.__bb.hudRects.find(h => h.id === "coins"))).x);
   await page.keyboard.press("Escape");
-  // a win → Character opens on Items (as before); a loss too; __bb.mode = "shop" too
-  for (const [setup, btn] of [[() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); b.giveReward(true); b.mode = "win"; }, "shopAfterWin"],
-    [() => { const b = window.__bb; b.startGame(1); b.giveReward(false); b.mode = "lose"; }, "shopAfterLose"]]) {
-    await page.evaluate(setup); await frames(page);
-    expect(await page.evaluate(n => window.__bb.tapButton(n), btn), btn).toBe(true);
-    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.shopTab]), btn).toEqual(["shop", "items"]);
-    await page.keyboard.press("Escape");
-  }
+  // a win → Character opens on Items (as before); __bb.mode = "shop" too
+  await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 3; b.startGame(1); b.giveReward(true); b.mode = "win"; }); await frames(page);
+  expect(await page.evaluate(n => window.__bb.tapButton(n), "shopAfterWin"), "shopAfterWin").toBe(true);
+  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.shopTab]), "shopAfterWin").toEqual(["shop", "items"]);
+  await page.keyboard.press("Escape");
   await page.evaluate(() => { window.__bb.mode = "shop"; }); await frames(page);
   expect(await page.evaluate(() => window.__bb.shopTab), "__bb.mode = shop keeps the old default").toBe("items");
   await page.evaluate(() => { window.__bb.mode = "home"; });
@@ -454,7 +451,7 @@ test("SPEC-026: the Progress page fits one screen (phone 667×375), every langua
 });
 
 // ---------- AC 11: the end screens and the pause lead to the map, the shop and home ----------
-test("win, lose and pause lead to the map, the shop and home", async ({ page }) => {
+test("win and pause lead to the map, the shop and home", async ({ page }) => {
   // the screen's own buttons (the desktop HUD's pause and full-screen buttons are drawn under the end screens too)
   const end = async (setup) => {
     await page.evaluate(setup); await frames(page);
@@ -479,15 +476,6 @@ test("win, lose and pause lead to the map, the shop and home", async ({ page }) 
   expect(e.names).toEqual(["toMap", "shopAfterWin"]);
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world])).toEqual(["map", "city"]);
-  // lose: Try again · Shop · Map; Escape = Map
-  e = await end(() => { const b = window.__bb; b.world = "park"; b.level = 2; b.startGame(1); b.giveReward(false); b.mode = "lose"; });
-  expect(e.names).toEqual(["retryLevel", "shopAfterLose", "toMap"]);
-  expect(e.texts).toEqual([I.again, "🎒 " + I.character, "🗺 " + I.map]);
-  await page.keyboard.press("Escape");
-  expect(await page.evaluate(() => window.__bb.mode)).toBe("map");
-  await end(() => { const b = window.__bb; b.world = "park"; b.level = 2; b.startGame(1); b.giveReward(false); b.mode = "lose"; });
-  await click(page, "retryLevel");
-  expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world, window.__bb.level])).toEqual(["play", "park", 2]);
   // pause: Continue · Map · Home; Escape = continue, Q = Map; the Home button goes home
   e = await end(() => { const b = window.__bb; b.startGame(1); b.mode = "pause"; });
   expect(e.names).toEqual(["resumeGame", "toMap", "toHome"]);

@@ -741,6 +741,17 @@ test("only flow.js calls setModeValue", { tag: "@fast" }, () => {
   expect(users, "modules that name setModeValue besides state.js").toEqual(["src/client/flow.js"]);
 });
 
+// SPEC-106 AC 5: the core has no lost phase ("no game over" is the kids' rule), so no screen for it is drawn, audited, translated or sounded
+test("the lose screen is gone: no mode, no draw, no text, no look number, no jingle", { tag: "@fast" }, () => {
+  const strings = f => readRoot(f);
+  expect(strings("src/client/state.js"), "MODES").not.toMatch(/"lose"/);
+  const users = allSrc().filter(f => /"lose"|loseDesktop|shopAfterLose|loseTitle|LOSE_TITLE_DESK|loseBox/.test(noComments(strings(f))));
+  expect(users, "modules that still name the lose screen").toEqual([]);
+  expect(noComments(strings("src/i18n.js")), "the lose / loseSub / forHugs / starCoins texts").not.toMatch(/\b(lose|loseSub|forHugs|starCoins):/);
+  expect(strings("scripts/audio.json"), "the jingle is not in the audio list").not.toMatch(/"lose"/);
+  expect(fs.existsSync(path.join(ROOT, "assets", "audio", "lose.mp3")) || fs.existsSync(path.join(ROOT, "audio", "src", "lose.mp3")), "no lose.mp3").toBe(false);
+});
+
 // SPEC-039 review: the "by depth" lists of architecture.md (longest import path down to a module with no import) are computed here and
 // compared — a new module or a moved import that changes a depth makes the doc say so.
 test("the depth lists in architecture.md are the real depths", { tag: "@fast" }, () => {

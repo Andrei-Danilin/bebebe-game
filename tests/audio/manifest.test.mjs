@@ -25,7 +25,7 @@ test("the manifest is fresh: every srcHash matches audio/src/ + scripts/audio.js
 const NEW_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
 test("every file is listed and exists, and the kinds match the config", () => {
   const sources = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
-  assert.equal(sources.length, 65, "audio/src/ holds the 49 sources of SPEC-047, the 14 of SPEC-052 and the 2 of SPEC-087 (snore, cheer)");
+  assert.equal(sources.length, 64, "audio/src/ holds the 49 sources of SPEC-047 (less the lose jingle, SPEC-106), the 14 of SPEC-052 and the 2 of SPEC-087 (snore, cheer)");
   assert.deepEqual(config.sounds.map(s => s.name).sort(), sources, "one config entry per source file, no entry without a file");
   assert.deepEqual([...byName.keys()].sort(), sources, "one manifest entry per source");
   const onDisk = fs.readdirSync(OUT).filter(f => f.endsWith(".mp3")).sort();
@@ -43,7 +43,7 @@ test("every file is listed and exists, and the kinds match the config", () => {
   const kinds = k => config.sounds.filter(s => s.kind === k).map(s => s.name).sort();
   assert.deepEqual(kinds("sfx").filter(n => NEW_052.includes(n)), NEW_052, "SPEC-052 AC 1: the 14 new sources are sounds (one per event, not loops)");
   assert.deepEqual(kinds("loop"), ["danger_tick", "dizzy", "rescue_loop", "run_steps", "tiptoe_steps"]);
-  assert.deepEqual(kinds("jingle"), ["boss_sting", "lose", "win", "world_open"]);
+  assert.deepEqual(kinds("jingle"), ["boss_sting", "win", "world_open"]);
   assert.deepEqual(kinds("music"), ["boss", "story", "theme", "world_beach", "world_city", "world_field", "world_school", "world_winter"]);
   assert.deepEqual(kinds("song"), ["theme_song"]);
 });

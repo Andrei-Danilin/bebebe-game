@@ -236,7 +236,7 @@ for (const [vw, vh] of [[667, 375], [844, 390], [932, 430]]) {
       await page.touchscreen.tap((pause.x + pause.w / 2) * ui.scale, (pause.y + pause.h / 2) * ui.scale);
       expect(await page.evaluate(() => window.__bb.mode)).toBe("pause");
       // every screen draws without errors (layouts come in step 6)
-      for (const m of ["home", "map", "story", "shop", "play", "pause", "win", "lose"]) {
+      for (const m of ["home", "map", "story", "shop", "play", "pause", "win"]) {
         await page.evaluate(v => { window.__bb.mode = v; }, m);
         await frames(page);
       }
@@ -1123,9 +1123,6 @@ const PHONE_SCENES = {
       Object.assign(b.stats, { time: 50, starCoins: 3, rests: 1 });
       b.giveReward(true); b.mode = "win";
     });
-  },
-  lose: async page => {
-    await page.evaluate(() => { const b = window.__bb; b.startGame(1); b.stats.starCoins = 3; b.stats.playerHugs = 2; b.giveReward(false); b.mode = "lose"; });
   }
 };
 

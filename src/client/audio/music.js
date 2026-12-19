@@ -52,7 +52,7 @@ export function wantedTrack() {
     return id === "ending" ? (songFor === ui.storyScene ? "theme" : "theme_song") : "story";
   }
   if (mode === "story") return "story";                       // How to play, the Story chapters
-  if (mode === "play" || mode === "pause" || mode === "win" || mode === "lose") return G.tutorialGame ? "story" : levelTrack();   // practice games: story; a level: its world's track
+  if (mode === "play" || mode === "pause" || mode === "win") return G.tutorialGame ? "story" : levelTrack();   // practice games: story; a level: its world's track
   return "theme";                                             // home, map, level card, character, grown-ups, language
 }
 const levelFor = () => (mode === "play" ? (G.phase === "rain" ? A.MUSIC_RAIN : A.MUSIC_PLAY) :   // SPEC-051 (MUSIC_RAIN: the music stays dipped through the coin rain, after the win jingle)

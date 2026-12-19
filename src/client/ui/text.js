@@ -1,5 +1,5 @@
 // SPEC-011: text drawing and fitting: label, fitText, wrapText, labelFit, noteRows, sideFit, the phone text sizes (cpx,
-// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime, fmtHearts. Client module (moved out of
+// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime. Client module (moved out of
 // index.html in Phase C).
 
 import { clamp } from "../../core/util.js";
@@ -13,7 +13,6 @@ import { ui } from "../state.js";
 import { fillT, hasArtGlyph, strokeT } from "./artdraw.js";
 import { fits, syncTextMemo, textW } from "./measure.js";
 
-export const fmtHearts = n => (Math.floor(n) || (n % 1 ? "" : "0")) + (n % 1 ? "½" : "");   // 2.5 → «2½», 0.5 → «½»
 export const fmtTime = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export const labelStroke = size => Math.max(3, size / 4.5);   // толщина обводки надписи label()

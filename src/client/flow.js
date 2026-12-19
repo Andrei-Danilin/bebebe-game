@@ -44,7 +44,6 @@ export let lastReward = null;
 // card, the name input outside the wardrobe
 export function setMode(v) {
   if (mode === "win" && v !== "win") cancelPending("win");   // SPEC-047: the stars and coins of the win screen stop with it
-  if (v === "lose" && mode !== "lose") playSound("lose");   // SPEC-047: the lose jingle (the game has no loss today: this screen is only opened by tests)
   if (v !== "play") for (const inp of Object.values(G.inputs || {})) { inp.kiss = false; inp.kit = false; inp.act = false; }   // a press never fires after the game left play
   if (v !== "play") sticks.clear();                         // SPEC-038: a finger of the level (a lost pointerup too) never steers the next one
   setModeValue(v);
@@ -171,7 +170,7 @@ export function settleDecidedWin() {
   return true;
 }
 // SPEC-025 AC 14d: the one "back" (Escape, the back buttons, __bb.goBack; later the system Back of a native wrapper) — today's
-// Escape per screen: play → pause, pause → play, a menu → its parent, win / lose → the map; the home screen: the Leave dialog (SPEC-033, D-14)
+// Escape per screen: play → pause, pause → play, a menu → its parent, win → the map; the home screen: the Leave dialog (SPEC-033, D-14)
 const BACK_TO = { map: "home", settings: "home", grownups: "settings" };   // the screens whose back is one fixed screen (SPEC-075: Settings → home, the grown-ups screen → Settings)
 export function goBack() {
   if (mode !== "play" && mode !== "home") playSound("back");   // SPEC-047: a menu goes back, and so does leaving the pause (playing the level is not a back, the home screen opens the Leave dialog)
@@ -182,7 +181,7 @@ export function goBack() {
   else if (mode === "shop") { if (inWardrobe() && ui.wardrobePage === "friends") backToWardrobe(); else closeShop(); }
   else if (mode === "play") pauseGame();
   else if (mode === "pause") resumeGame();
-  else if (mode === "win" || mode === "lose") toMap();
+  else if (mode === "win") toMap();
   else if (mode === "home") { if (ui.homeBack) ui.homeBack(); }   // SPEC-033: "Leave the game?" (back.js)
   else if (mode === "online") { if (ui.onlineBack) ui.onlineBack(); }   // SPEC-013: the online screens go back one step (ui/online.js)
   else if (mode === "lang") { answerLang(); setMode("home"); }   // SPEC-032: Escape on the language screen keeps English (the default) — answered
@@ -482,7 +481,6 @@ export function shopAfterWin() {
   if (endingDue()) { openScene("ending", shopAfterWin); return; }   // SPEC-022: сначала финал истории
   G.level = clamp(G.level + 1, 1, worldProgress().unlocked); resetWorld(G.players); openShop("map");
 }
-export function shopAfterLose() { resetWorld(G.players); openShop("map"); }
 export const nextLang = () => setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
 export const toggleSound = () => setSoundSetting("sfx", !ui.sfx);     // SPEC-047 AC 9: the Sounds switch (key M)
 export const toggleMusic = () => setSoundSetting("music", !ui.music);   // the Music switch (key N)

@@ -266,7 +266,7 @@ test("the sixteen sprites are lazy: none resident, all named, and the album page
 });
 
 // AC 8: the end screens show the game's own models — the kid's accessory and Dad's stay on them (a boss level has none)
-test("the win and the lose screens: the kid's accessory and Dad's are still worn", async ({ page }) => {
+test("the win screen: the kid's accessory and Dad's are still worn", async ({ page }) => {
   const errors = await openGame(page);
   const r = await page.evaluate(() => {
     const b = window.__bb, tag = who => { const m = b.model(who); return m && m.extra ? m.extra.userData.extra : null; }, out = {};
@@ -274,10 +274,9 @@ test("the win and the lose screens: the kid's accessory and Dad's are still worn
     b.cycleOutfit("p1", "extra", 6); b.cycleBig(5, "dadExtra");
     b.world = "park"; b.level = 3; b.startGame(1);
     b.giveReward(true); b.mode = "win"; b.drawNow(); out.win = [tag(0), tag("big")];
-    b.startGame(1); b.giveReward(false); b.mode = "lose"; b.drawNow(); out.lose = [tag(0), tag("big")];
     return out;
   });
-  expect(r, "the scarf and the garland on both").toEqual({ win: ["scarf", "lei"], lose: ["scarf", "lei"] });
+  expect(r, "the scarf and the garland on both").toEqual({ win: ["scarf", "lei"] });
   expect(errors).toEqual([]);
 });
 

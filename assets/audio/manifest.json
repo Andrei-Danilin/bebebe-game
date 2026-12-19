@@ -309,17 +309,6 @@
       "rms": -16.4
     },
     {
-      "name": "lose",
-      "kind": "jingle",
-      "file": "lose.mp3",
-      "dur": 4.135,
-      "bytes": 58879,
-      "loop": false,
-      "srcHash": "1d5c88d5aa24b175",
-      "peak": -2.4,
-      "rms": -16.8
-    },
-    {
       "name": "munch",
       "kind": "sfx",
       "file": "munch.mp3",

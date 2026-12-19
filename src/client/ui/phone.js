@@ -23,7 +23,7 @@ import { drawRainPlate } from "./rain.js";
 // верхняя полоса телефона: слева имя Большого и сердечки, дальше уровень/время, пауза, «во весь экран»;
 // справа сверху мини-карта, под ней кружки команды; внизу справа 💋 и рядом рукавицы
 export function drawHUDPhone(t) {
-  if (mode === "win" || mode === "lose") return;   // итоги — свой экран
+  if (mode === "win") return;   // итоги — свой экран
   const m = cpx(8), gap = cpx(LOOK.BTN.gap), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
   const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038 AC 4
   const plate = (id, x, y, w, h) => { rr(x, y, w, h, cpx(14)); fillStroke("rgba(255,255,255,.85)", 3); ui.hudRects.push({ id, x, y, w, h }); };

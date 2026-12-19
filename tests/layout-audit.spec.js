@@ -26,7 +26,7 @@ const VARIANTS = [
 function auditAll([langs, current]) {
   const b = window.__bb, ui = b.uiSize, s = ui.scale, phone = b.phone, out = { fails: [], buttons: 0, cases: 0, sizes: {} };
   const BTN = b.CFG.BTN, CARD = b.CFG.CARD, k = phone ? 1 / s : 1, floor = phone ? b.CFG.PHONE_TEXT.main / s : BTN.minDesk, pad = BTN.padX * k * 0.9, inset = (CARD.border + (phone ? CARD.phonePad : CARD.pad)) * k, tol = 0.5;
-  const HUD_IDS = new Set(["hud:pause", "toggleFullscreen"]);   // (the play HUD's icons stay under the pause / win / lose cards: they are the screen's, not the card's)
+  const HUD_IDS = new Set(["hud:pause", "toggleFullscreen"]);   // (the play HUD's icons stay under the pause / win cards: they are the screen's, not the card's)
   const ov = (p, q) => p.x < q.x + q.w - tol && p.x + p.w > q.x + tol && p.y < q.y + q.h - tol && p.y + p.h > q.y + tol;
   const inside = (p, c) => p.x >= c.x - tol && p.y >= c.y - tol && p.x + p.w <= c.x + c.w + tol && p.y + p.h <= c.y + c.h + tol;
   const screen = { x: 0, y: 0, w: ui.w, h: ui.h }, centreIn = (q, c) => q.x + q.w / 2 >= c.x && q.x + q.w / 2 <= c.x + c.w && q.y + q.h / 2 >= c.y && q.y + q.h / 2 <= c.y + c.h;

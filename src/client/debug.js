@@ -86,8 +86,8 @@ import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { dropTextPictures, fmtHearts, labelInk, storyPx } from "./ui/text.js";
-import { winTitle, loseTitle } from "./ui/win.js";
+import { dropTextPictures, labelInk, storyPx } from "./ui/text.js";
+import { winTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
 // для отладки и тестов
@@ -178,7 +178,7 @@ export function installDebug() {
     TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s.startsWith("game") ? Number(s.slice(4)) : 0, hint: G.tutorialGame ? G.tut.hint : 0, back: tutorial.back }; },
     FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032 AC 8: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
-    get tutorialMapRect() { return tutorialMapRect(); }, timerText, loseTitle, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
+    get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
     get bigTag() { return ui.bigTag && { ...ui.bigTag, blocks: ui.bigTag.blocks.map(b => ({ ...b })) }; }, get sceneInfo() { return ui.sceneInfo && { ...ui.sceneInfo }; }, drawNow() { drawUI(ui.T); }, bossFor,   // SPEC-031: drawNow — нарисовать слой интерфейса сейчас (тест раскладки рисует много экранов за один evaluate)
     BOSSES, BOSS_LOOKS, bigCalm, KID_HEAD_R, LITTLE_SCALE,   // SPEC-021 размеры героев (тест look3d)
     // SPEC-022: вид Большого в 3D (для тестов): образ, босс и его детали, масштаб, цвета футболки и штанов
@@ -305,7 +305,7 @@ export function installDebug() {
     // сетка карты (до SPEC-006 называлась world)
     grid: { COLS, ROWS, CELL, get blocked() { return Array.from(G.blocked); }, get blockedBig() { return Array.from(G.blockedBig); }, seeSolid: seeSolidAt, get bushes() { return G.bushes.map(q => ({ ...q })); },
       get obstacles() { return G.obstacles.map(o => ({ kind: o.kind, shape: o.shape, x: o.x, y: o.y, w: o.w, h: o.h, r: o.r, move: o.move, sight: o.sight })); } },
-    get kisses() { return G.kisses; }, get shots() { return G.shots; }, throwKiss: kissNow, buyKisses, resetProgress, heartFill, bigBoost, fmtHearts,
+    get kisses() { return G.kisses; }, get shots() { return G.shots; }, throwKiss: kissNow, buyKisses, resetProgress, heartFill, bigBoost,
     RESCUE_KIT, buyRescueKit, useRescueKit: kitNow, get kitHint() { return ui.kitHintRect; },   // SPEC-007
     // SPEC-019: бежит ли маленький i (true/false); значок над Большим; подсказка «услышал топот» (текст, чья, плашка этого кадра) или null;
     // джойстики этого кадра { x, y, R }

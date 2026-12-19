@@ -20,8 +20,8 @@ test("a level in play draws the world on every frame, at any frame rate", () => 
   for (const hz of [20, 60, 144]) assert.equal(count(run(hz, 1, () => inp({ mode: "play" }))), hz, `${hz} Hz`);
 });
 
-test("the menus draw the world at most LOOK.MENU_FPS times a second: home, map, level card, win, lose", () => {
-  for (const mode of ["home", "map", "levelCard", "win", "lose"]) {
+test("the menus draw the world at most LOOK.MENU_FPS times a second: home, map, level card, win", () => {
+  for (const mode of ["home", "map", "levelCard", "win"]) {
     for (const hz of [30, 60, 90, 120, 144, 240]) {
       const n = count(run(hz, 4, () => inp({ mode })));
       assert.ok(n <= 4 * LOOK.MENU_FPS + 1, `${mode} at ${hz} Hz: ${n} frames in 4 s`);

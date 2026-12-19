@@ -53,7 +53,6 @@
     { "name": "run_steps", "kind": "loop", "gain": 0 },
     { "name": "tiptoe_steps", "kind": "loop", "gain": 0 },
     { "name": "boss_sting", "kind": "jingle", "gain": 0 },
-    { "name": "lose", "kind": "jingle", "gain": 0 },
     { "name": "win", "kind": "jingle", "gain": 0 },
     { "name": "world_open", "kind": "jingle", "gain": 0 },
     { "name": "boss", "kind": "music", "gain": 0 },

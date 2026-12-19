@@ -166,7 +166,7 @@ test("SPEC-097 AC 4 / 5: the press on a waiting bundle: the signed manifest is a
 
 
 test("the safe moments: home and map only — not a level, paused, the story, a scene, the shop, a purchase, an online room or the lobby (Play's update uses them; a game update never switches in a session)", () => {
-  for (const m of ["play", "pause", "win", "lose", "story", "scene", "shop", "levelCard", "online", "settings", "grownups", "lang"]) { setModeValue(m); assert.equal(safeMoment(), false, m); }
+  for (const m of ["play", "pause", "win", "story", "scene", "shop", "levelCard", "online", "settings", "grownups", "lang"]) { setModeValue(m); assert.equal(safeMoment(), false, m); }
   setModeValue("home"); ui.onlinePlay = true;
   assert.equal(safeMoment(), false, "an online level");
   ui.onlinePlay = false; ui.purchasing = true;

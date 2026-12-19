@@ -9,7 +9,7 @@
 //             change of screen), then nothing;
 //   covered — a full-screen page (story, the comic scenes, Character, the language page, the grown-ups page, the rotate overlay): nothing
 //             (the Character's wardrobe / progress previews keep drawing, on the saved picture);
-//   menu    — home, map, level card, win, lose: at most LOOK.MENU_FPS frames per second; a changed screen (another kind or seq) draws at once.
+//   menu    — home, map, level card, win: at most LOOK.MENU_FPS frames per second; a changed screen (another kind or seq) draws at once.
 // SPEC-099: on a touch device the menus run at LOOK.MENU_FPS_TOUCH (main.js passes the number): the same function, a lower cap.
 // A resized canvas (fit) or a rebuilt scene (a new look, a restored context) is empty or stale: it gets one world frame whatever the screen.
 // Client module (a leaf: imports nothing).

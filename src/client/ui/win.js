@@ -6,16 +6,16 @@ import { bossFor } from "../../core/mood.js";
 import { L } from "../../i18n.js";
 import { art } from "../art.js";
 import { drawCard, paperUI } from "./paper.js";
-import { lastReward, nextLevel, resumeGame, retryLevel, shopAfterLose, shopAfterWin, toHome, toMap } from "../flow.js";
+import { lastReward, nextLevel, resumeGame, shopAfterWin, toHome, toMap } from "../flow.js";
 import { LOOK } from "../look.js";
 import { nameFor } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
-import { mode, ui } from "../state.js";
+import { ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
 import { rowButtons } from "./btnlayout.js";
 import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
 import { phoneFrame } from "./menu.js";
-import { clipRows, fitLine, fitText, fmtHearts, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, pWrap, titleRows } from "./text.js";
+import { fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, titleRows } from "./text.js";
 import { cpx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW as measuredW } from "./measure.js";
@@ -25,8 +25,6 @@ import { textW as measuredW } from "./measure.js";
 // =====================================================================
 // SPEC-022: заголовок экрана победы: «<имя> снова добрый!» — босс уровня по имени босса, иначе набранное имя или «Папа»
 export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
-// SPEC-035: заголовок проигрыша — «<имя> всё ещё сердится…»: имя папы (набранное или по умолчанию), без слов «Большой победил»
-export const loseTitle = () => L().lose(nameFor("big"));
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
 // SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
 // the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins
@@ -85,21 +83,17 @@ function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
   ui.hudRects.push({ id: "win-line:total", x, y: ty - h / 2, w: 2 * r + gap + name.w, h, text: name.text });
 }
 // кнопки экрана итогов (компьютер и телефон): [надпись, цвет, действие]. SPEC-017: победа — «Дальше» · Карта · Персонаж (SPEC-032: был «Магазин»)
-// (после последнего уровня мира — Карта · Персонаж), проигрыш — Ещё раз · Персонаж · Карта
-function endActions(m) {
+// (после последнего уровня мира — Карта · Персонаж)
+function endActions() {
   const M = LOOK.MENU_LOOK, map = ["🗺 " + L().map, M.back, toMap];
   if (ui.onlineResult) return [["◀ " + L().backToRoom, M.ok, () => { if (ui.onlineDone) ui.onlineDone(); }]];   // SPEC-013: an online level ends back in the room
-  if (m === "win") {
-    const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032 AC 17: «Персонаж» (значок menu_character), не «Магазин»
-    if (G.level >= levelsPerWorld()) return [["🗺 " + L().map, M.ok, toMap], shop];   // мир пройден: дальше — карта
-    return [[L().next(G.level + 1), M.ok, nextLevel], map, shop];
-  }
-  return [[L().again, M.shop, retryLevel], ["🎒 " + L().character, M.shop, shopAfterLose], map];
+  const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032 AC 17: «Персонаж» (значок menu_character), не «Магазин»
+  if (G.level >= levelsPerWorld()) return [["🗺 " + L().map, M.ok, toMap], shop];   // мир пройден: дальше — карта
+  return [[L().next(G.level + 1), M.ok, nextLevel], map, shop];
 }
-// what the win screen shows when there is no reward yet; its three ✔ / ✘ lines; the coins of a lost level [for hugs, from stars]
+// what the win screen shows when there is no reward yet; its three ✔ / ✘ lines
 const NO_REWARD = { stars: 1, coins: 0, nobodyOut: false, fast: false, target: 0, parts: [] };
 const winChecks = rw => [[true, L().victory], [rw.nobodyOut, L().nobodyOut], [rw.fast, L().fast(fmtTime(rw.target))]];
-const loseCoins = () => { const sc = lastReward ? lastReward.starCoins || 0 : 0; return [lastReward ? lastReward.coins - sc : 0, sc]; };
 // пауза (SPEC-017): Продолжить · Карта · Главная
 // SPEC-029: в тренировке — Продолжить · Ещё раз · Пропустить (обучение)
 const pauseActions = () => (G.tutorialGame ? [[L().resume, LOOK.MENU_LOOK.ok, resumeGame], ["🔁 " + L().again, LOOK.MENU_LOOK.back, restartTutorialGame], ["⏭ " + L().sceneSkip, LOOK.MENU_LOOK.back, tutorialSkip]]
@@ -112,55 +106,41 @@ export function pausePhone() {
 }
 // the buttons of an end card in one row inside the card's content box [x, x + w]: [label, colour, action, preferred width] each, the first one the card's main button (btnlayout decides the rest); `up`: y is the bottom row's top
 const endRow = (x, w, y, h, acts, up = false) => rowButtons({ x, y, w }, acts.map(([text, color, act, pref], i) => ({ text, color, act, pref, role: i ? "normal" : "main" })), { role: "normal", h, up });
-// SPEC-009/017: победа и проигрыш на телефоне
+// SPEC-009/017: победа на телефоне
 export function endPhone() {
   const c = cpx;
   // слева — заголовок и звёзды, справа — итоги и монетки, внизу — кнопки
   const onPaper = paperUI() && !!art("menu_bg"), { X0, X1, Y0, Y1, g } = phoneFrame(onPaper), lx = X0 + (X1 - X0) * 0.27, rx = X0 + (X1 - X0) * 0.72, colW = (X1 - X0) * 0.44;
   const rw = lastReward || NO_REWARD, bh = c(56);
-  let acts;
-  if (mode === "win") {
-    // слева: заголовок, строка под ним, звёзды и за что они; справа — строки награды и итог (SPEC-009)
-    // SPEC-022: «Папа снова добрый!» — до двух строк, строка под ним — сразу под заголовком
-    // SPEC-033 AC 12: между заголовком и строкой — не меньше WIN_GAP × кегль строки; заголовок мельчает первым (до своего самого мелкого,
-    // потом остаётся как есть) так, чтобы заголовок, зазор и строка уместились над звёздами
-    const sub = pRows(winText(), "main", 16, colW, 2, 900), ty0 = Y0 + c(4), gap = Math.max(c(2), LOOK.WIN_GAP * sub.sz), room = Y0 + c(LOOK.WIN_STARS.y) - c(LOOK.WIN_STARS.r) - c(LOOK.WIN_STARS.gap) - ty0 - sub.h - gap;
-    let tb = pRows(winTitle(), "title", 32, colW, 2, 900);
-    for (let css = 31; tb.h > room && css >= LOOK.PHONE_TEXT.title; css--) tb = pRows(winTitle(), "title", css, colW, 2, 900);
-    tb.rows.forEach((r, i) => label(r, lx, ty0 + tb.lh * (i + 0.5), tb.sz, "#ffcf33"));
-    noteText("title", tb.sz);
-    ui.hudRects.push({ id: "win:title", x: lx - tb.w / 2, y: ty0, w: tb.w, h: tb.h, text: tb.rows.join(" ") });
-    const sy = ty0 + tb.h + gap;
-    pDraw(sub, lx, sy, endInk("text", "#fff"));
-    ui.hudRects.push({ id: "win:sub", x: lx - sub.w / 2, y: sy, w: sub.w, h: sub.h, text: sub.rows.join(" "), size: sub.sz });
-    for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - c(56) + k * c(56), Y0 + c(LOOK.WIN_STARS.y), c(LOOK.WIN_STARS.r), k < rw.stars);
-    winChecks(rw).forEach(([okk, txt], i) => {
-      pLabel((okk ? "✔ " : "✘ ") + txt, lx, Y0 + c(178) + i * c(26), "main", 15, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"), "center", colW);
-    });
-    drawRewardLines(rw, rx - colW / 2, Y0 + c(14), colW, c(28), c(17), cpx(LOOK.PHONE_TEXT.main), c(26), cpx(LOOK.PHONE_TEXT.title));
-    acts = endActions("win").map((a, i) => [...a, c([200, 150, 150][i])]);
-    // SPEC-016: под строками звёзд и наградой, над кнопками, по центру экрана — во всю ширину (испанский текст в левую колонку не влезал)
-    drawBonusNote(UW / 2, Math.min(Y0 + c(262), Y1 - bh - g - c(15)), X1 - X0 - 2 * g, c(28), 15);
-  } else {
-    // SPEC-035: «<имя> всё ещё сердится…» — до двух строк (в одну колонку не влезало), строка под ним — сразу под заголовком
-    const ty0 = Y0 + c(14), tb = clipRows(pRows(loseTitle(), "title", 32, colW, 2, 900), 2);   // не больше двух строк и не шире колонки: длинное имя не залезет на строку под ним
-    tb.rows.forEach((r, i) => label(r, lx, ty0 + tb.lh * (i + 0.5), tb.sz, "#fca5a5"));
-    noteText("title", tb.sz);
-    ui.hudRects.push({ id: "lose:title", x: lx - tb.w / 2, y: ty0, w: tb.w, h: tb.h, text: tb.rows.join(" "), size: tb.sz });
-    pWrap(L().loseSub(fmtHearts(G.big.maxHp - G.big.hp), G.big.maxHp), lx, ty0 + tb.h + c(8), "main", 17, colW, 3, endInk("text", "#fff"), 900);
-    const [hugCoins, sc] = loseCoins();
-    if (hugCoins > 0) { coinIcon(rx - c(70), Y0 + c(60), c(12)); pLabel(L().forHugs(hugCoins), rx - c(50), Y0 + c(60), "main", 18, endInk("gold", "#fde047"), "left", colW - c(30)); }
-    if (sc > 0) pLabel("✨ " + L().starCoins(sc), rx, Y0 + c(90), "main", 16, endInk("gold", "#fde047"), "center", colW);
-    acts = endActions("lose").map((a, i) => [...a, c([180, 150, 150][i])]);
-  }
+  // слева: заголовок, строка под ним, звёзды и за что они; справа — строки награды и итог (SPEC-009)
+  // SPEC-022: «Папа снова добрый!» — до двух строк, строка под ним — сразу под заголовком
+  // SPEC-033 AC 12: между заголовком и строкой — не меньше WIN_GAP × кегль строки; заголовок мельчает первым (до своего самого мелкого,
+  // потом остаётся как есть) так, чтобы заголовок, зазор и строка уместились над звёздами
+  const sub = pRows(winText(), "main", 16, colW, 2, 900), ty0 = Y0 + c(4), gap = Math.max(c(2), LOOK.WIN_GAP * sub.sz), room = Y0 + c(LOOK.WIN_STARS.y) - c(LOOK.WIN_STARS.r) - c(LOOK.WIN_STARS.gap) - ty0 - sub.h - gap;
+  let tb = pRows(winTitle(), "title", 32, colW, 2, 900);
+  for (let css = 31; tb.h > room && css >= LOOK.PHONE_TEXT.title; css--) tb = pRows(winTitle(), "title", css, colW, 2, 900);
+  tb.rows.forEach((r, i) => label(r, lx, ty0 + tb.lh * (i + 0.5), tb.sz, "#ffcf33"));
+  noteText("title", tb.sz);
+  ui.hudRects.push({ id: "win:title", x: lx - tb.w / 2, y: ty0, w: tb.w, h: tb.h, text: tb.rows.join(" ") });
+  const sy = ty0 + tb.h + gap;
+  pDraw(sub, lx, sy, endInk("text", "#fff"));
+  ui.hudRects.push({ id: "win:sub", x: lx - sub.w / 2, y: sy, w: sub.w, h: sub.h, text: sub.rows.join(" "), size: sub.sz });
+  for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - c(56) + k * c(56), Y0 + c(LOOK.WIN_STARS.y), c(LOOK.WIN_STARS.r), k < rw.stars);
+  winChecks(rw).forEach(([okk, txt], i) => {
+    pLabel((okk ? "✔ " : "✘ ") + txt, lx, Y0 + c(178) + i * c(26), "main", 15, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"), "center", colW);
+  });
+  drawRewardLines(rw, rx - colW / 2, Y0 + c(14), colW, c(28), c(17), cpx(LOOK.PHONE_TEXT.main), c(26), cpx(LOOK.PHONE_TEXT.title));
+  const acts = endActions().map((a, i) => [...a, c([200, 150, 150][i])]);
+  // SPEC-016: под строками звёзд и наградой, над кнопками, по центру экрана — во всю ширину (испанский текст в левую колонку не влезал)
+  drawBonusNote(UW / 2, Math.min(Y0 + c(262), Y1 - bh - g - c(15)), X1 - X0 - 2 * g, c(28), 15);
   endRow(X0, X1 - X0, Y1 - bh, bh, acts, true);
 }
 
 // SPEC-020: на бумаге надписи итогов — чернилами (LOOK.PAPER.ink[key]), без картинок — светлые, как раньше (dark)
 const endInk = (key, dark) => (paperUI() && art("menu_bg") ? LOOK.PAPER.ink[key] : dark);
-// SPEC-020: бумажный лист под экраном паузы / победы / проигрыша на компьютере: box = [ширина, верх, высота] (UI px) → the card's content box
+// SPEC-020: бумажный лист под экраном паузы / победы на компьютере: box = [ширина, верх, высота] (UI px) → the card's content box
 const endPaper = box => drawCard(UW / 2 - box[0] / 2, box[1], box[0], box[2], 30, true);
-// пауза, победа и проигрыш на компьютере
+// пауза и победа на компьютере
 export function pauseDesktop() {
   const f = endPaper(LOOK.PAPER.pauseBox);
   label(L().pause, UW / 2, UH / 2 - 70, 56, "#fff");
@@ -189,15 +169,6 @@ export function winDesktop() {
   });
   drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
   drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
-  const acts = endActions("win");
+  const acts = endActions();
   endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]));
-}
-export function loseDesktop() {
-  const f = endPaper(LOOK.PAPER.loseBox);
-  lineRect("lose:title", labelFit(loseTitle(), UW / 2, UH / 2 - 100, LOOK.LOSE_TITLE_DESK.size, LOOK.PAPER.loseBox[0] - LOOK.LOSE_TITLE_DESK.pad, "#fca5a5", "center", LOOK.LOSE_TITLE_DESK.min), UW / 2, UH / 2 - 100);   // SPEC-035: the title shrinks to the paper's width
-  label(L().loseSub(fmtHearts(G.big.maxHp - G.big.hp), G.big.maxHp), UW / 2, UH / 2 - 35, 24, endInk("text", "#fff"));
-  const [hugCoins, sc] = loseCoins();
-  if (hugCoins > 0) { coinIcon(UW / 2 - 70, UH / 2 - 2, 13); label(L().forHugs(hugCoins), UW / 2 - 50, UH / 2 - 2, 20, endInk("gold", "#fde047"), "left"); }
-  if (sc > 0) label("✨ " + L().starCoins(sc), UW / 2, UH / 2 + (hugCoins > 0 ? 22 : 0), 16, endInk("gold", "#fde047"));
-  endRow(f.x, f.w, UH / 2 + 40, 66, endActions("lose").map((a, i) => [...a, i === 1 ? 200 : 240]));
 }

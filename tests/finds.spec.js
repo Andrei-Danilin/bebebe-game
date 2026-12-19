@@ -45,7 +45,7 @@ test("a find survives a lost level and leaving to the map; a found sticker is no
   const c = await start(page);
   await stand(page, 0, c);
   await step(page, 0.1);
-  await page.evaluate(() => { window.__bb.giveReward(false); window.__bb.mode = "lose"; });   // the level is lost
+  await page.evaluate(() => { window.__bb.giveReward(false); });   // the kid leaves the level early
   await page.evaluate(() => window.__bb.toMap());
   expect((await storedSave(page)).progress.finds["park-3"]).toBeTruthy();
   await reloadGame(page);

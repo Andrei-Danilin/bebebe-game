@@ -26,7 +26,7 @@ test("every art name the game can draw is a sprite of the manifest @fast", async
   expect([...new Set([...r.table, ...lit, ...lit2])].filter(n => !r.names.includes(n) && !sounds.includes(n))).toEqual([]);
 });
 
-// Every screen once (desktop): home, map, level card, story, the shop tabs, play, pause, win, lose.
+// Every screen once (desktop): home, map, level card, story, the shop tabs, play, pause, win.
 async function everyScreen(page) {
   const seen = [];
   const show = async (name, fn, arg) => { await page.evaluate(fn, arg); await frames(page); seen.push([name, await page.evaluate(() => window.__bb.mode)]); };
@@ -39,7 +39,6 @@ async function everyScreen(page) {
   await step(page, 1);
   await show("pause", () => { window.__bb.mode = "pause"; });
   await show("win", () => { const b = window.__bb; b.startGame(1); b.giveReward(true); b.mode = "win"; });
-  await show("lose", () => { const b = window.__bb; b.startGame(1); b.giveReward(false); b.mode = "lose"; });
   await show("home", () => { window.__bb.toHome(); });
   return seen;
 }
@@ -59,7 +58,7 @@ test("the game works without art: assets/ missing → every screen draws as befo
   expect(await page.evaluate(() => window.__bb.art("logo"))).toBe(null);
   await page.evaluate(() => window.__bb.resetArtUse());
   const seen = await everyScreen(page);
-  expect(seen.map(s => s[1])).toEqual(["home", "map", "levelCard", "story", "shop", "shop", "shop", "shop", "play", "pause", "win", "lose", "home"]);
+  expect(seen.map(s => s[1])).toEqual(["home", "map", "levelCard", "story", "shop", "shop", "shop", "shop", "play", "pause", "win", "home"]);
   expect(await page.evaluate(() => window.__bb.artUse), "no sprite drawn: every screen used its code drawing").toEqual({});
   expect(asked, "the screens asked for their pictures (story, tutorial, maps): none was requested from the network, the first failure is final").toEqual(["logo.webp"]);
   expect(await page.evaluate(() => window.__bb.artInfo), "nothing is loading or loaded").toMatchObject({ loaded: 0, pending: 0, bytes: 0 });
@@ -230,7 +229,7 @@ test("home, the Progress tab and the Story buttons use the comic menu icons; the
 });
 
 // SPEC-027 2a: with the art loaded no screen writes these emoji any more — 34_small_icons and the pictures the game already had
-// replace them (desktop and phone: home, map, level card, every Character tab and the friends page, the Story screen, win / lose / pause)
+// replace them (desktop and phone: home, map, level card, every Character tab and the friends page, the Story screen, win / pause)
 const ARTED_EMOJI = ["👥", "🎲", "❓", "✏", "📦", "👂", "🗺", "✔", "✘", "✕", "🔒", "🩹", "💋", "⭐", "🪙", "📖"];
 async function emojiLeft(page) {
   const screens = [
@@ -248,7 +247,6 @@ async function emojiLeft(page) {
     ["story (closed chapter)", () => { window.__bb.openStory("ended", "home"); }],
     ["story rules", () => { window.__bb.tapButton("story:rules"); }],
     ["win", () => { const b = window.__bb; b.startGame(1); b.stats.playerHugs = 2; b.giveReward(true); b.mode = "win"; }],
-    ["lose", () => { const b = window.__bb; b.startGame(1); b.giveReward(false); b.mode = "lose"; }],
     ["pause", () => { const b = window.__bb; b.startGame(1); b.mode = "pause"; }]
   ];
   const art = await page.evaluate(() => window.__bb.art("ui_dice") !== null && window.__bb.art("padlock") !== null);
@@ -305,7 +303,6 @@ async function anyEmojiLeft(page, phone) {
     ["pictures", () => { window.__bb.openPictures(); }],
     ["win", () => { const b = window.__bb; b.startGame(1); Object.assign(b.stats, { playerHugs: 2, rests: 1 }); b.giveReward(true); b.mode = "win"; }],
     ["win replay", () => { const b = window.__bb; b.startGame(1); Object.assign(b.stats, { playerHugs: 2, rests: 1 }); b.giveReward(true); b.mode = "win"; }],
-    ["lose", () => { const b = window.__bb; b.startGame(1); b.giveReward(false); b.mode = "lose"; }],
     ["pause", () => { const b = window.__bb; b.startGame(1); b.mode = "pause"; }],
     ["play", () => { const b = window.__bb; b.startGame(1); b.progress.inv.kisses = 3; b.progress.inv.rescues = 1; }],
     ["play: rest", () => { const b = window.__bb; Object.assign(b.littles[0], { state: "rest", restTimer: 9 }); }],
@@ -471,7 +468,7 @@ test("home, level map and level card are drawn with the art", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-// SPEC-020 step 4 (AC 5): paper panels and drawn icons on the map frame, shop tabs, story, win / lose / pause
+// SPEC-020 step 4 (AC 5): paper panels and drawn icons on the map frame, shop tabs, story, win / pause
 test("shop, story and the end screens are drawn with the art", async ({ page }) => {
   const errors = await openGame(page, { lang: "ru" });
   await page.waitForFunction(() => window.__bb.artInfo.done, null, { timeout: 15_000 });
@@ -500,11 +497,9 @@ test("shop, story and the end screens are drawn with the art", async ({ page }) 
   expect(await page.evaluate(() => window.__bb.storyInfo.art)).toBe("image");
   use = await drawn(page, () => { window.__bb.openStory("park", "home"); });
   expect(missing(use, ["story_park"])).toEqual([]);
-  // win, lose, pause: on a paper sheet; the win screen's stars and coin are drawn
+  // win, pause: on a paper sheet; the win screen's stars and coin are drawn
   use = await drawn(page, () => { const b = window.__bb; b.startGame(1); b.stats.playerHugs = 2; b.giveReward(true); b.mode = "win"; });
   expect(missing(use, ["menu_bg", "item_coin", "btn_green"]).concat(use.star_gold || use.star_empty ? [] : ["star"])).toEqual([]);
-  use = await drawn(page, () => { const b = window.__bb; b.startGame(1); b.giveReward(false); b.mode = "lose"; });
-  expect(missing(use, ["menu_bg", "btn_orange"])).toEqual([]);
   use = await drawn(page, () => { const b = window.__bb; b.startGame(1); b.mode = "pause"; });
   expect(missing(use, ["menu_bg", "btn_green", "btn_grey"])).toEqual([]);
   expect(errors).toEqual([]);
