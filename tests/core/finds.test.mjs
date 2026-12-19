@@ -75,15 +75,13 @@ test("trick pieces are never the spot (puddles, sprinklers, the truck's lane, th
   }
 });
 
-// (the map part of the fixture — grid, tricks, bushes — was recorded before the spec; its items, stars and rng after 40 s were re-recorded with the bots of SPEC-100 in SPEC-104)
-test("the map is unchanged by finds: the grid, the tricks, the items and the stars of all 36 levels and the game's rng are what they were recorded", () => {
+// the level's static map (grid, tricks, bushes) of all 36 find levels is what it was before the spec: a find changes nothing of it (the play itself is tests/fixtures/determinism.json)
+test("the map is unchanged by finds: the grid, the tricks and the bushes of all 36 levels are what they were recorded", () => {
   const base = JSON.parse(readFileSync(new URL("../fixtures/finds-map-baseline.json", import.meta.url), "utf8"));
   for (const f of CFG.FINDS.list) {
-    const g = game(f.world, f.level), want = base[`${f.world}:${f.level}`];
+    const g = game(f.world, f.level);
     const map = { sig: levelSignature(g), blocked: Array.from(g.blocked).join(""), trick: g.trick && { name: g.trick.name, pieces: g.trick.pieces, meta: g.trick.meta }, bushes: g.bushes };
-    for (let i = 0; i < 2400; i++) step(g, CFG.STEP);
-    const now = { ...map, items: g.items.map(it => [it.kind, Math.round(it.x), Math.round(it.y)]), stars: g.bonusStars.map(s => [Math.round(s.x), Math.round(s.y)]), rng: g.rng.s };
-    assert.deepEqual(JSON.parse(JSON.stringify(now)), want, f.id);
+    assert.deepEqual(JSON.parse(JSON.stringify(map)), base[`${f.world}:${f.level}`], f.id);
   }
 });
 

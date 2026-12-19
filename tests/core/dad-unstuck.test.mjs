@@ -42,6 +42,7 @@ const play = (world, n, style, seed, seconds) => {
 };
 
 // AC 4: the hangs of the balance report (seeds of its runs) — Dad stood in "search" / "patrol" against a wall or a fallen friend for ever
+// (these seeds were the hangs of the balance report in the game before the SPEC-100 bots; in the current game they no longer press against a friend — the real guard against Dad standing still is tests/stall)
 test("the balance hangs are gone: School 20 reckless, Field 17 careful, Beach 19 careful are won within the time limit", () => {
   for (const [world, n, style, seed] of [["school", 20, "reckless", 220187], ["field", 17, "careful", 517176], ["beach", 19, "careful", 319188]]) {
     const g = play(world, n, style, seed, CFG.BALANCE.TIME_LIMIT);
@@ -128,7 +129,7 @@ function pressTest(kidAhead) {
     }
     assert.ok(spot, "an open spot");
     const keep = CFG.BIG_DETOUR_COST;
-    CFG.BIG_DETOUR_COST = 0;   // the friend costs nothing on his path: the walk straight into him is what presses him
+    CFG.BIG_DETOUR_COST = 0;   // TEST-ONLY scaffolding (the game never plays with 0): with the friend free on his path he walks straight into him, which is the press this test needs
     try {
       const kid = g.littles[0];
       g.littles.slice(1).forEach(l => Object.assign(l, { state: "down", downTimer: CFG.DOWN_TIME, x: 30 + 20 * l.id, y: 620 }));
