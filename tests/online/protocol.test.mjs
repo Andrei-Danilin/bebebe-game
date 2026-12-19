@@ -295,3 +295,11 @@ test("SPEC-063 AC 7: setStep takes choosing or waiting and nothing else; owner o
   for (const step of ["start", "play", "", "Choosing", 1, null, undefined, true]) bad({ type: "setStep", step });
   assert.ok(OWNER_TYPES.includes("setStep"), "owner only");
 });
+
+// SPEC-107 (S7): docs/server-privacy.md says the session token is never kept: not in the socket's attachment either (only its hash is in the slot)
+test("the Room puts no session token in a socket's attachment", () => {
+  const src = readFileSync(new URL("../../online/src/room.js", import.meta.url), "utf8");
+  const calls = [...src.matchAll(/serializeAttachment\(([^;]*)\);/g)].map(m => m[1]);
+  assert.ok(calls.length >= 5, "the attachment calls were found");
+  for (const c of calls) assert.ok(!/\btoken\b/.test(c), `an attachment with the token: ${c}`);
+});
