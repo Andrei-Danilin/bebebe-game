@@ -1,6 +1,6 @@
 # SPEC-106 — Flow split, one input table, one card module, messages decoded once, no lose screen
 
-Status: ready
+Status: done (merged by "Merge SPEC-106", see git log)
 Complexity: M
 Branch: SPEC-106-flow-input-cards
 Decided by: Andrei (2026-12-19, from the Fable whole-code review, findings Q4, Q5, Q7, Q8 and Q9 of `docs/reviews/2026-12-fable.md`; the lose screen is removed because "no game over" is a kids' rule and the core has no lost phase). No game rule and no number changes. The one change a player can meet: NumpadEnter now works on every screen where Enter works.
