@@ -145,6 +145,6 @@ all outside play. Loops are not counted in the 8 voices.
 
 ## For the tests
 
-`__bb.audio` = `{ log, track, music, levels, loaded, failed, loops, voices, settings, musicPaused, loopRegion, seekMusic }` (`docs/architecture.md`). Tests: `tests/audio/*.test.mjs` (Node, in `npm run test:core`:
+`__bb.audio` = `{ log, track, music, levels, loaded, failed, loops, voices, settings, musicPaused, loopRegion, seekMusic }` (`docs/architecture/debug-bb.md`). Tests: `tests/audio/*.test.mjs` (Node, in `npm run test:core`:
 the manifest and sw.js block are fresh, budgets, event names, the pipeline's DSP and, where ffmpeg exists, encode / loudnorm / a whole build), `tests/core/sfx-events.test.mjs` (the core's events and loops),
 and Playwright: `audio.spec.js` (engine, sounds), `music.spec.js`, `switches.spec.js`, `audio-offline.spec.js`, `perf.spec.js` (no music AudioBuffer).

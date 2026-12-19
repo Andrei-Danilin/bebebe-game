@@ -199,7 +199,7 @@ function effectFields(core) {
 // SPEC-062 / SPEC-063 / SPEC-060 review: the messages a client may send (online/src/protocol.js is pure and reads only the core): the types, the owner-only ones, and the field tree of an
 // all-fields example of EACH type, parsed by the Room's own normaliser. EVERY type of CLIENT_TYPES must have an example (a new type fails here until it gets one) and the example must be accepted.
 // The Room's own replies (welcome, roomState, pong, errors) are built inline in room.js, not by a pure function, so their fields are not derived from code: the snapshot and the result are in their
-// own sections, the rest is additive and the Room's and the client's tests hold it (docs/architecture.md "Online compatibility").
+// own sections, the rest is additive and the Room's and the client's tests hold it (docs/architecture/online.md "Online compatibility").
 const EXAMPLES = {
   hello: P => ({ protocol: P.PROTOCOL, clientVersion: "1.0.0", platform: "web", entitlement: "free", core: "0123456789", compat: 1, token: "A".repeat(32), ownerKey: "B".repeat(32), netdebug: true, finds: ["park-3"] }),
   setLook: () => ({ look: { hair: 0, hat: 0, jacket: 0, pants: 0, extra: "starshades", dadExtra: "partyhat" } }), setName: () => ({ adj: 0, animal: 0 }),

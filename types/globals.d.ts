@@ -1,5 +1,5 @@
 // SPEC-025 AC 9: types for `npm run typecheck` only (tsc --noEmit --checkJs; nothing here ships or runs).
-// The page's own globals: the debug object and the flags the tests set before the game starts (docs/architecture.md
+// The page's own globals: the debug object and the flags the tests set before the game starts (docs/architecture/debug-bb.md
 // "window.__bb"), the inline script's boot hooks, and the vendor-prefixed browser APIs the client feature-tests.
 interface Window {
   __bb: any;
