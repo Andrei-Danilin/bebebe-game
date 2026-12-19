@@ -62,7 +62,7 @@ export const bookPage = () => albumPages().length - 1;
 export function albumStartPage() {
   return albumDotAt() === "secrets" ? bookPage() : Math.max(0, albumPages().findIndex(p => p.world === progress.lastWorld));
 }
-/** the Album opens (flow.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
+/** the Album opens (menus.js setShopTab / openShop): on its start page, nothing shown big, the new finds seen (saved) */
 export function openAlbum() {
   Object.assign(ui.album, { page: albumStartPage(), big: null, focus: null, ring: false });
   if (albumDot()) markSeen("albumAt");

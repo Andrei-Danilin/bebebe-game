@@ -501,6 +501,21 @@ test("win and pause lead to the map, the shop and home", async ({ page }) => {
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.levelCard && window.__bb.levelCard.n]), "win → Map → Enter: the next level's card").toEqual(["levelCard", 2]);
 });
 
+// SPEC-106 AC 3: one key table — the numeric keypad's Enter does what Enter does on every screen (it did on most; the Character screen, the win screen and the story chapters ignored it)
+test("NumpadEnter does what Enter does on the Character screen, the win screen and the story chapters", async ({ page }) => {
+  const press = async (code, setup) => { await page.evaluate(setup); await frames(page); await page.keyboard.press(code); await frames(page); return page.evaluate(() => [window.__bb.mode, window.__bb.world, (window.__bb.storyInfo || {}).index]); };
+  const shop = () => { const b = window.__bb; b.openShop("home", "items"); };
+  const win = () => { const b = window.__bb; b.world = "city"; b.progress.worlds.city.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.mode = "win"; };
+  const chapters = () => { const b = window.__bb; b.openStory("began", "home"); };
+  for (const [name, setup] of [["Character", shop], ["win", win], ["story", chapters]]) {
+    const enter = await press("Enter", setup), pad = await press("NumpadEnter", setup);
+    expect(pad, `${name}: NumpadEnter = Enter`).toEqual(enter);
+  }
+  expect((await press("NumpadEnter", shop))[0], "the Character screen is closed").toBe("home");
+  expect((await press("NumpadEnter", win))[0], "the win screen of the last level goes to the map").toBe("map");
+  expect((await press("NumpadEnter", chapters))[2], "the story chapters turn the page").toBe(1);
+});
+
 // ---------- SPEC-012 AC 1f: drawing changes no state ----------
 // The menus' resets (shop tab and wardrobe page outside the shop, the map hint outside the map, the world page background outside
 // the map and its card, the name input outside the wardrobe) happen on the screen change itself, so a sim page (nothing drawn)

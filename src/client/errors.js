@@ -4,14 +4,16 @@
 // the game is running, shows the "Oops" card once: the game pauses; Continue goes on, Restart level starts the level again
 // (an online level counts as elsewhere, SPEC-068: it never pauses, there is no Restart, Home asks "Leave the room?").
 // The same error repeating (every frame) is counted in its log entry and does not show the card again until Continue.
-// showCard / hideCard — the DOM cards over the game (also the context-loss card, lifecycle). failStart — a start that cannot
+// The Oops card is a DOM card (ui/card.js). failStart — a start that cannot
 // go on: logged, and the loading screen says why (index.html's __bbBoot.fail). Client module.
 
 import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
-import { resumeGame, retryLevel, setMode, toHome } from "./flow.js";
-import { LOOK } from "./look.js";
+import { resumeGame, retryLevel } from "./level.js";
+import { setMode } from "./nav.js";
+import { toHome } from "./menus.js";
+import { hideCard, showCard } from "./ui/card.js";
 import { mode, ui } from "./state.js";
 import { mergeLogs, readErrorLog, writeErrorLog } from "./save.js";
 import { restartTutorialGame } from "./tutorial.js";
@@ -70,44 +72,6 @@ export function logError(err, quiet = false) {
 // SPEC-025 phase 2: the stored log arrives with loadSave (async storage) — errors logged before it are joined to it
 export function adoptErrorLog(stored) { if (log) log = mergeLogs(stored, log); }
 export const errorLog = () => { flushErrorLog(true); return (log || readErrorLog()).map(e => ({ ...e })); };
-// a card is over the game (Oops, context loss): keys and pad buttons do not reach the game under it (input.js)
-export const cardOpen = () => !!document.querySelector(".bb-card");
-// Keyboard and gamepad on an open card: ←/→ (D-pad, stick) move the highlight between its buttons (it starts on the first);
-// Enter / Space / pad A press the highlighted one — or the button the player focused with Tab — or the card itself (no buttons)
-const cardButtons = el => [...el.querySelectorAll("button")].filter(b => !b.disabled);   // a disabled button (the gate's wait) is skipped
-function highlighted(el) {
-  const bs = cardButtons(el), f = bs.indexOf(document.activeElement);
-  return f >= 0 ? f : Math.max(0, bs.findIndex(b => b.classList.contains("hl")));
-}
-function setHighlight(el, i) {
-  const bs = cardButtons(el);
-  bs.forEach((b, k) => b.classList.toggle("hl", k === i));
-  if (bs[i]) bs[i].focus({ preventScroll: true });
-}
-export function moveCardFocus(d) {
-  const el = document.querySelector(".bb-card"), n = el ? cardButtons(el).length : 0;
-  if (n) setHighlight(el, (highlighted(el) + d + n) % n);
-}
-// SPEC-086: ↑ / ↓ and the D-pad up / down scroll the long text of a card (the Privacy card's .legal-text, else a page card's own scroll box) by about a line
-function scrollCard(dir) {
-  const box = document.querySelector(".bb-card .legal-text") || document.querySelector(".bb-card.page > div");
-  if (box) box.scrollTop += dir * LOOK.CARD_SCROLL;
-}
-// a direction on an open card — a key (ArrowLeft…) or a D-pad button (14 left, 15 right, 12 up, 13 down): ← / → move the highlight, ↑ / ↓ scroll; false for anything else
-const CARD_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], 14: [-1, 0], 15: [1, 0], 12: [0, -1], 13: [0, 1] };
-export function cardStep(key) {
-  const step = CARD_STEPS[key];
-  if (!step) return false;
-  if (step[0]) moveCardFocus(step[0]); else scrollCard(step[1]);
-  return true;
-}
-export function pressCard() {
-  const el = document.querySelector(".bb-card");
-  if (!el) return false;
-  const b = cardButtons(el)[highlighted(el)];
-  (b || el).click();
-  return true;
-}
 // an error of the running game: logged, and the Oops card (once while it is open — the DOM is the truth, so a card closed any
 // way can show again); before the game is ready only logged
 export function reportError(err) {
@@ -130,41 +94,6 @@ function openOops(e) {
   const tryAgain = window.__bbBoot && window.__bbBoot.tryAgain;
   if (again && tryAgain) buttons.push([tryAgain, () => { flushErrorLog(true); location.reload(); }]);
   showCard("oops", L().oops, buttons);
-}
-
-// ---------- the cards ----------
-// a card over the game (#id, class bb-card): its text and its buttons [[label, act]]; tapping the card itself → onTap
-export function showCard(id, text, buttons = [], onTap = null) {
-  hideCard(id);
-  const wrap = document.getElementById("wrap") || document.body;
-  const el = document.createElement("div"), box = document.createElement("div"), row = document.createElement("div");
-  el.id = id; el.className = "bb-card"; row.className = "row";
-  const msg = document.createElement("div"); msg.textContent = text;
-  box.append(msg);
-  for (const [label, act] of buttons) {
-    const b = document.createElement("button");
-    b.textContent = label;
-    b.addEventListener("click", e => { e.stopPropagation(); act(); });
-    row.append(b);
-  }
-  if (buttons.length) box.append(row);
-  el.append(box);
-  if (onTap) el.addEventListener("click", onTap);
-  el.addEventListener("pointerdown", e => e.stopPropagation());
-  wrap.append(el);
-  setHighlight(el, 0);                      // keyboard / gamepad: the highlight starts on the first button
-  return el;
-}
-export function hideCard(id) { const el = document.getElementById(id); if (el) el.remove(); }
-// SPEC-050 AC 8: Escape, pad B (input.js) and the system Back (back.js) on an open card press the way out of the TOP card (the last .bb-card: the one drawn over the others) — its [data-back]
-// button ("No", "Later", "No, keep it") or its ✕ / OK ([data-act=close]); one place instead of a branch per card. False when the top card has neither (the Oops card has none and stays, even over a card that has).
-// A card marks its way out with `button.dataset.back = "1"`
-export function cardCancel() {
-  const cards = document.querySelectorAll(".bb-card"), top = cards[cards.length - 1];
-  const b = /** @type {HTMLElement | null} */ (top ? top.querySelector("[data-act=close], [data-back]") : null);
-  if (!b) return false;
-  b.click();
-  return true;
 }
 
 // a start that cannot go on (kind: "noWebGL" | "startFailed"): logged, and the loading screen says it (index.html)

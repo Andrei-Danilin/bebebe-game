@@ -3,7 +3,7 @@
 
 import { L } from "../../i18n.js";
 import { paperCache, paperUI } from "./paper.js";
-import { backToWardrobe, closeShop, openFriends } from "../flow.js";
+import { backToWardrobe, closeShop, openFriends } from "../menus.js";
 import { nameInput, placeNameInput } from "../devices.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, rotateWall, UH, UW, VIEW } from "../screen.js";

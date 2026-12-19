@@ -4,7 +4,7 @@ import { CFG } from "../../core/config.js";
 import { clamp } from "../../core/util.js";
 import { G } from "../../core/active.js";
 import { L } from "../../i18n.js";
-import { myHeroes } from "../flow.js";
+import { myHeroes } from "../level.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";

@@ -5,10 +5,10 @@
 // screen), Escape / B go back. What each view decides is online/lobby.js's; the connection is online/net.js's. Client module.
 import { L } from "../../i18n.js";
 import { openCodeInput } from "../devices.js";
-import { hideCard, showCard } from "../errors.js";
+import { hideCard, showCard } from "./card.js";
 import { levelFind } from "../finds.js";
 import { canHost } from "../entitlement.js";
-import { setMode } from "../flow.js";
+import { setMode } from "../nav.js";
 import { LOOK } from "../look.js";
 import * as lobby from "../online/lobby.js";
 import { CFG } from "../../core/config.js";
@@ -125,9 +125,7 @@ export function onlineBack() {
 // "Leave the room?" over the level or the lobby (a card: Yes / No; Enter and the pad press the highlighted button like on the other cards; Escape and B are No). Yes frees the kid's slot (a bot plays it) and goes home
 function askLeaveRoom() {
   if (document.getElementById("leaveRoom")) return;
-  showCard("leaveRoom", L().leaveRoomAsk, [[L().yes, () => { hideCard("leaveRoom"); leaveRoom(); if (ui.onlineStop) ui.onlineStop(); setMode("home"); }], [L().no, () => hideCard("leaveRoom")]]);
-  const no = document.querySelectorAll("#leaveRoom button")[1];
-  if (no) /** @type {HTMLElement} */ (no).dataset.back = "1";
+  showCard("leaveRoom", L().leaveRoomAsk, [[L().yes, () => { hideCard("leaveRoom"); leaveRoom(); if (ui.onlineStop) ui.onlineStop(); setMode("home"); }, "yes"], [L().no, () => hideCard("leaveRoom"), "no"]], { back: ["no"] });
 }
 // the ping in the corner of an online level (the badge of the online HUD), and the toast of a result kept for a kid who was away (SPEC-046: "from the level you missed: +N")
 export function drawOnlineBadge() {
@@ -492,9 +490,7 @@ function drawLobby() {
 function pressStart() {
   if (!lobby.live()) return;   // (after a drop nothing is asked or sent: the pill says why)
   if (lobby.friends().length) { lobby.start(); return; }
-  showCard("nobodyHere", L().nobodyAsk(net.code || ""), [[L().waitBtn, () => hideCard("nobodyHere")], [L().playBots, () => { if (!lobby.live()) return; hideCard("nobodyHere"); lobby.start(); }]]);   // (a press lost to a drop keeps the card open)
-  const first = document.querySelector("#nobodyHere button");
-  if (first) /** @type {HTMLElement} */ (first).dataset.back = "1";
+  showCard("nobodyHere", L().nobodyAsk(net.code || ""), [[L().waitBtn, () => hideCard("nobodyHere"), "wait"], [L().playBots, () => { if (!lobby.live()) return; hideCard("nobodyHere"); lobby.start(); }, "bots"]], { back: ["wait"] });   // (a press lost to a drop keeps the card open)
 }
 
 // ---------- the frame ----------

@@ -1,13 +1,14 @@
 // SPEC-011 / SPEC-039 (from progress.js): the reset of the progress (SPEC-033: its buttons are on the grown-ups page, behind the gate) and
 // "a whole save replaced the progress". The reset (AC 6b): the first tap arms it (the button shows resetCancel — a tap there cancels)
 // and a separate resetConfirm button appears at another place, which ignores taps for CFG.RESET_CONFIRM_DELAY s; before wiping, the
-// save is kept as bebebe-save-before-reset (undo on the grown-ups page, next to the reset). They rebuild the game on screen (flow.js),
+// save is kept as bebebe-save-before-reset (undo on the grown-ups page, next to the reset). They rebuild the game on screen (level.js),
 // so they sit above it. Client module.
 import { G } from "../core/active.js";
 import { CFG, WORLDS } from "../core/config.js";
 import { progress, setProgress, worldProgress } from "../core/economy.js";
 import { isOpenNow } from "./entitlement.js";
-import { resetWorld, setLastReward } from "./flow.js";
+import { resetWorld } from "./level.js";
+import { setLastReward } from "./payout.js";
 import { fitOutfitsToOwned } from "./outfits.js";
 import { saveProgress } from "./progress.js";
 import { forgetHeldProgress, snapshotBeforeReset } from "./save.js";

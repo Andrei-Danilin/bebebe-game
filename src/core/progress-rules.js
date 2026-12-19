@@ -238,7 +238,7 @@ export const fastTarget = (world, n) => CFG.FAST_TIME(n) + worldDifficulty(world
 // SPEC-012 AC 6: чистая — computeReward(p, result): прогресс p (не меняется) и итог уровня (levelResult в rules.js) →
 // { reward — награда (клиент хранит её как lastReward), lines — строки в книгу (addCoins по порядку; кроме звёздочек — они уже в
 // копилке с подбора; нулевых нет), world — что победа меняет в мире { name, n, stars, unlocked } (или null) }. Клиент применяет
-// её (flow.js payLevel). Числа те же, что раньше у payReward
+// её (payout.js payLevel). Числа те же, что раньше у payReward
 export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: entitlement — what worldOpened counts as open (a purchase-locked world is not "opened" by a win)
   const st = result.stats, starCoins = st.starCoins;        // монетки за звёздочки уже в копилке (начислены при подборе)
   const partsOf = list => list.filter(([, a]) => a !== 0).map(([reason, amount]) => ({ reason, amount }));
@@ -268,7 +268,7 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
 }
 
 // SPEC-046: the world change a win brings (computeReward's `world`: { name, n, stars, unlocked }) applied to a progress, never lowering what is there — the one copy for the client's save
-// (flow.js applyWorldGain) and the Room's map of the host (online-reward.js mapAfterGain). → true when the win unlocked a level that was not open before
+// (payout.js applyWorldGain) and the Room's map of the host (online-reward.js mapAfterGain). → true when the win unlocked a level that was not open before
 export function applyGain(p, w) {
   const wp = p.worlds[w.name], more = w.unlocked > wp.unlocked;
   wp.stars[w.n] = Math.max(wp.stars[w.n] || 0, w.stars); wp.won[w.n] = true; wp.unlocked = Math.max(wp.unlocked, w.unlocked);

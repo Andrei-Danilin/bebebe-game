@@ -6,7 +6,7 @@ import { clamp } from "../../core/util.js";
 import { canAct, inSafe } from "../../core/world.js";
 import { L } from "../../i18n.js";
 import { art, artInset, HEART_ART } from "../art.js";
-import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../flow.js";
+import { bannerAlpha, canKitNow, gloveLeft, myHeroes, pauseGame, pressKiss, pressKit } from "../level.js";
 import { chipName } from "../devices.js";
 import { foundBannerOn } from "../finds.js";
 import { LOOK } from "../look.js";

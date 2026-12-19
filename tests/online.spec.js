@@ -1938,6 +1938,20 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
     await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active && window.__bb.online.state.round === 2, null, { timeout: 60000 });
   });
 
+  // SPEC-106 AC 2: what is no message — a line that is not an object, a roomState with no world or no slots, a result with no world — is dropped at the edge (net.js decodes once): nothing throws, the room
+  // and the level stay as they were, and no result is kept
+  test("a message that is none is dropped: the room, the level and the result stay as they were", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    const mock = await levelOn(page);
+    const before = await page.evaluate(() => JSON.stringify(window.__bb.online.state));
+    for (const bad of [null, 5, "x", [], { type: "roomState" }, { type: "roomState", world: "park", slots: "x" }, { type: "result", id: 9 }, { type: "result", id: 10, world: "nowhere", n: 1 }]) mock.ws.send(JSON.stringify(bad));
+    await heardFrom(mock, page);   // (the Room's next word, read after all of those)
+    expect(await page.evaluate(() => [JSON.stringify(window.__bb.online.state), window.__bb.online.result, window.__bb.mode])).toEqual([before, null, "play"]);
+    expect(errors).toEqual([]);
+  });
+
   test("a result that lies is not trusted: a world change out of range or for no world is dropped and logged, a line over RESULT_LINE_MAX is cut, a broken line is dropped", async ({ page }) => {
     test.setTimeout(120_000);
     const mock = await levelOn(page);

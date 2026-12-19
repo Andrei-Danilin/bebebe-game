@@ -24,7 +24,7 @@ import { canAct } from "./world.js";
 import { G, setActiveGame } from "./active.js";
 
 // SPEC-012 AC 1: every piece of a game's state lives in its game object — newGame(opts) makes it, createGame(opts) builds it,
-// useGame / withGame / step make it the active game G. The screen (mode) and the last reward are the client's (src/client/flow.js).
+// useGame / withGame / step make it the active game G. The screen (mode) and the last reward are the client's (src/client/nav.js, payout.js).
 const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
 // SPEC-025 AC 9: the types of the core's public API (JSDoc for `npm run typecheck`; nothing here runs)
 /**

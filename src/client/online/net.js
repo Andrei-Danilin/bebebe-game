@@ -8,7 +8,9 @@ import { CFG } from "../../core/config.js";
 import { serverUrls } from "../../core/deploy.js";
 import { progress } from "../../core/economy.js";
 import { mapOfProgress } from "../../core/progress-rules.js";
+import { decodeResult, decodeRoomState } from "../../core/snapshot.js";
 import { entitlement, helloFields } from "../entitlement.js";
+import { ports } from "../ports.js";
 import { ownedFindIds } from "../finds.js";
 import { vrand } from "../../core/util.js";
 import { makeDelayLine } from "./delay.js";
@@ -194,13 +196,36 @@ function tellRoomState(prev, m) {
 }
 const FORWARD = new Map([["shareChanged", "share"], ["found", "found"]]);   // message type → the hook that gets it (SPEC-063 AC 9 the owner's share, SPEC-076 a kid took the level's sticker)
 function forward(m) { const hook = FORWARD.get(m.type); if (hook && hooks[hook]) hooks[hook](m); }
+// (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
+// and the Room ignores a message that changes nothing; a new owner (the crown passed) says his map and his share, SPEC-046 AC 6)
+let progressSent = false, shareSent = false;
+// what the Room says goes through the decoders of core/snapshot.js once (SPEC-106): a message that is none is dropped, and everything after reads a checked shape
+function onRoomState(raw) {
+  const m = decodeRoomState(raw);
+  if (!m) return;
+  const prev = net.state;
+  net.state = m; tellRoomState(prev, m);
+  if (m.owner !== net.slot) { progressSent = false; shareSent = false; return; }
+  if (!progressSent) { progressSent = true; send(progressMsg()); }
+  if (!shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); }
+}
+// a result that lies is dropped in part and told (SPEC-068: each lie is logged, with no content); the OWNER's map goes after every result (the reward is applied first); a guest's map is of no use to the room
+function onResult(raw) {
+  const problems = [], m = decodeResult(raw, problems);
+  for (const what of problems) ports.logError(new Error("online result: " + what));
+  if (!m) return;
+  net.result = m;
+  if (hooks.result) hooks.result(m);
+  if (net.state && net.state.owner === net.slot) send(progressMsg());
+}
 function onMessage(m) {
+  if (!m || typeof m !== "object") return;   // (a line that is no message: nothing)
   note("←", m.type);
   switch (m.type) {
     case "welcome": progressSent = false; shareSent = false; welcomed = true; net.resync = true; token = m.token; net.slot = m.slot; net.findsOn = m.finds === true; net.status = "open"; net.error = null; ownerKey = null; net.awaitLobby = 0; droppedAt = 0; if (!silences) net.attempts = 0; afterWelcome(); break;   // (a welcome ends the drop's REJOIN_TIME clock; only the backoff step is kept while silences count)
-    case "roomState": { const prev = net.state; net.state = m; tellRoomState(prev, m); } if (m.owner === net.slot && !progressSent) { progressSent = true; send(progressMsg()); } if (m.owner === net.slot && !shareSent && m.phase === "lobby") { shareSent = true; send(shareMsg()); } if (m.owner !== net.slot) { progressSent = false; shareSent = false; } break;   // a new owner (the crown passed) says his map and his share (SPEC-046 AC 6)
+    case "roomState": onRoomState(m); break;
     case "snapshot": net.snapshot = m; net.snapshots++; if (hooks.snapshot) hooks.snapshot(m); break;
-    case "result": net.result = m; if (hooks.result) hooks.result(m); if (net.state && net.state.owner === net.slot) send(progressMsg()); break;   // the OWNER's map after every result (the reward is applied first); a guest's map is of no use to the room
+    case "result": onResult(m); break;
     case "pong": if (typeof m.t === "number") net.ping = Math.max(0, Math.round(Date.now() - m.t)); break;
     case "removed": net.removed = true; net.state = null; net.status = "error"; net.error = null; intent = "closed"; token = null; stopTimers(); break;
     case "updateRequired": fail("updateRequired"); break;
@@ -213,9 +238,6 @@ function onMessage(m) {
     default: forward(m); break;   // (a type of a newer Room is nothing: no hook, no error)
   }
 }
-// (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
-// and the Room ignores a message that changes nothing)
-let progressSent = false, shareSent = false;
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
 function afterWelcome() {
   const n = nameMsg();

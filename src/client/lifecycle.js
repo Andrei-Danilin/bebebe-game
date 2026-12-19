@@ -7,8 +7,11 @@
 
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
-import { flushErrorLog, hideCard, showCard } from "./errors.js";
-import { resumeGame, setMode, settleDecidedWin } from "./flow.js";
+import { flushErrorLog } from "./errors.js";
+import { hideCard, showCard } from "./ui/card.js";
+import { resumeGame } from "./level.js";
+import { setMode } from "./nav.js";
+import { settleDecidedWin } from "./payout.js";
 import { mode, ui } from "./state.js";
 import { clearSticks, closeNameInput, nameInput } from "./devices.js";
 import { saveProgress } from "./progress.js";
@@ -61,11 +64,11 @@ function onContextLost(e) {
   pausedByGl = mode === "play";
   pauseIfPlaying();
   armGlWait();
-  showCard("gl-lost", L().glLost, [], () => {
+  showCard("gl-lost", L().glLost, [], { onTap: () => {
     if (!glRestored) return;                // not back yet: the card stays
     hideCard("gl-lost");
     if (pausedByGl && mode === "pause") resumeGame();
-  });
+  } });
 }
 // every texture is uploaded again (three.js made a new context: the ground canvas, the gradient and grain textures, the
 // previews), the level's characters are built again

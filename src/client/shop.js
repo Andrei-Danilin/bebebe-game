@@ -4,7 +4,7 @@
 import { GLOVES, KISSES, RESCUE_KIT, UPGRADES } from "../core/config.js";
 import { progress, spendCoins } from "../core/economy.js";
 import { playSound } from "./sound.js";
-import { redress } from "./flow.js";
+import { redress } from "./level.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
 

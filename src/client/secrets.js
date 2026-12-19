@@ -14,7 +14,7 @@ const S = LOOK.SECRET_LOOK;
 /** the secret's name in the language of the game, and the art name of its card */
 export const secretName = id => L().secretName[id];
 export const secretArt = id => "secret_" + id;
-/** the jokes of a new game: none running, no cone, no cap (flow.js puts it in ui.secrets when a game is built) */
+/** the jokes of a new game: none running, no cone, no cap (level.js puts it in ui.secrets when a game is built) */
 export const newSecretsView = () => ({ jokes: [], cone: {}, cap: false });
 // the kid of a slot (Dad when it is none: "big")
 const kidOf = slot => G.littles.find(l => l.slot === slot) ?? G.big;

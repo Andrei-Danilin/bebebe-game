@@ -35,18 +35,18 @@
         "installDebug > capeClear": 15
       },
       "src/client/flow.js": {
-        "goBack": 20,
-        "setMode": 16
+        "goBack": 19
       },
       "src/client/input.js": {
         "initInput > canvas.addEventListener(\"pointerdown\")": 31,
         "initInput > window.addEventListener(\"keydown\")": 17,
-        "onKey": 88,
-        "onPadButton": 100,
         "pollPads > list.forEach": 22
       },
       "src/client/main.js": {
         "tick": 36
+      },
+      "src/client/nav.js": {
+        "setMode": 14
       },
       "src/client/online/lobby.js": {
         "presenceChanges": 17,
@@ -54,7 +54,7 @@
       },
       "src/client/online/net.js": {
         "createRoom": 23,
-        "onMessage": 26,
+        "onMessage": 19,
         "serverChoice": 13
       },
       "src/client/online/play.js": {
@@ -161,11 +161,11 @@
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 34
+        "drawHUDPhone": 33
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
-        "drawOverlay": 19
+        "drawOverlay": 18
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
@@ -314,8 +314,7 @@
       },
       "tests/i18n.spec.js": {
         "test(\"es, pt and ru have every key that en has, with the same type and function shape\") > page.evaluate > walk": 18,
-        "test(\"every STORY text is in every language\") > page.evaluate": 14,
-        "test.describe(\"SPEC-035 fit ${…}\") > test(\"How to play and the lose title fit in en, es, pt and ru, font scales ${…} (${…})\")": 25
+        "test(\"every STORY text is in every language\") > page.evaluate": 14
       },
       "tests/input-surfaces.spec.js": {
         "test(\"corrupted main save (every shape): the game opens, the broken text is kept unchanged, no crash, nothing from it …~1d10bf\")": 19
@@ -526,8 +525,7 @@
         "installDebug": 160
       },
       "src/client/input.js": {
-        "initInput": 80,
-        "onPadButton": 67
+        "initInput": 80
       },
       "src/client/three/characters.js": {
         "addHair": 71,
@@ -750,17 +748,17 @@
       "src/client/debug.js": {
         "getOwnPropertyDescriptor": 1
       },
-      "src/client/flow.js": {
-        "chapterScene": 2,
-        "lockedText": 1,
-        "myHeroes": 1,
-        "sceneBefore": 1
-      },
       "src/client/fx.js": {
         "popWords": 1
       },
       "src/client/input.js": {
         "controlsOf": 1
+      },
+      "src/client/level.js": {
+        "myHeroes": 1
+      },
+      "src/client/menus.js": {
+        "lockedText": 1
       },
       "src/client/names.js": {
         "slotOf": 1
@@ -774,6 +772,10 @@
       "src/client/save.js": {
         "settingsOf": 1,
         "snapshotBeforeReset > olds.sort": 1
+      },
+      "src/client/scenes.js": {
+        "chapterScene": 2,
+        "sceneBefore": 1
       },
       "src/client/storage.js": {
         "wrapBackend > safe > Promise.resolve().then": 1
@@ -999,8 +1001,6 @@
         "initInput > canvas.addEventListener(\"pointerdown\")": 34,
         "initInput > canvas.addEventListener(\"pointerup\")": 16,
         "initInput > window.addEventListener(\"keydown\")": 16,
-        "onKey": 106,
-        "onPadButton": 139,
         "pollPads > list.forEach": 17
       },
       "src/client/main.js": {
@@ -1008,7 +1008,7 @@
       },
       "src/client/online/net.js": {
         "createRoom": 23,
-        "onMessage": 29
+        "onMessage": 17
       },
       "src/client/online/play.js": {
         "onlineTick": 17
@@ -1123,7 +1123,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
-        "drawOverlay": 27
+        "drawOverlay": 26
       },
       "src/client/ui/stop.js": {
         "paintCell": 16,
@@ -1255,8 +1255,7 @@
       },
       "tests/i18n.spec.js": {
         "test(\"es, pt and ru have every key that en has, with the same type and function shape\") > page.evaluate > walk": 27,
-        "test(\"every STORY text is in every language\") > page.evaluate": 20,
-        "test.describe(\"SPEC-035 fit ${…}\") > test(\"How to play and the lose title fit in en, es, pt and ru, font scales ${…} (${…})\")": 28
+        "test(\"every STORY text is in every language\") > page.evaluate": 20
       },
       "tests/input-surfaces.spec.js": {
         "test(\"corrupted main save (every shape): the game opens, the broken text is kept unchanged, no crash, nothing from it …~1d10bf\")": 45
@@ -1457,24 +1456,6 @@
       "file": "src/client/back.js",
       "name": "stay",
       "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/flow.js",
-      "name": "clearView",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
-    },
-    {
-      "category": "exports",
-      "file": "src/client/flow.js",
-      "name": "mapSel",
-      "reason": "accepted at the first baseline (SPEC-065): remove it, or write here why it stays"
-    },
-    {
-      "category": "exports",
-      "file": "src/client/flow.js",
-      "name": "noteOpenedWorld",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
@@ -1811,7 +1792,7 @@
     "online/src": 0,
     "scripts": 0.15,
     "src": 0.65,
-    "tests": 4.04
+    "tests": 4.03
   },
   "version": 1
 }

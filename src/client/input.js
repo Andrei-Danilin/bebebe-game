@@ -2,12 +2,16 @@
 // (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
 
 import { CFG } from "../core/config.js";
-import { albumTurn, pauseGame, backToWardrobe, chooseStop, closeCard, closeTip, okTip, goBack, closeShop, cycleWorld, mapSelN, moveMapSel, nextLang, nextLevel, openMapTab, openStory, openTip, playCard, pressKiss, pressKit, resumeGame, sceneNext, scenePrev, sceneSkip, setMode, setStoryPage, storyBackKey, storyStep, switchShopTab, toggleMusic, toggleSound, toMap, watchChapter } from "./flow.js";
+import { albumTurn, backToWardrobe, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, switchShopTab, toMap } from "./menus.js";
+import { pauseGame, pressKiss, pressKit, resumeGame } from "./level.js";
+import { goBack, nextLang, toggleMusic, toggleSound } from "./flow.js";
+import { openStory, sceneNext, scenePrev, sceneSkip, setStoryPage, storyBackKey, storyStep, watchChapter } from "./scenes.js";
+import { setMode } from "./nav.js";
 import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
 import { canvas, PHONE, rotateWall, setAfterFit, UH, UW } from "./screen.js";
-import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./errors.js";
+import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./ui/card.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
 import { inWardrobe, mode, ui } from "./state.js";
 import { openPictures, openPractice, tutorialSkip } from "./tutorial.js";
@@ -27,70 +31,72 @@ import { artHolding } from "./screen-art.js";
 // =====================================================================
 const keys = new Set();
 
-const RING_KEYS = { online: onlineKey, settings: settingsKey, grownups: grownupsKey, album: albumKey }, RING_PADS = { online: onlinePad, settings: settingsPad, grownups: grownupsPad, album: albumPad };   // the screens with a ring (ui/ring.js)
-// SPEC-076: the Album is a screen of its own for the keys and the pad (←/→ turn its pages), and for a swipe
-const inputMode = () => (mode === "shop" && ui.shopTab === "album" ? "album" : mode);
+// SPEC-106: ONE table of what a key and a pad button do on each screen. An action is { keys, pad, act, tap?, when? }: the key codes and pad buttons that press it, what it does (act(code | button, pad)),
+// whether the press sounds like a menu button, and when it applies. onKey and onPadButton only look it up. The Enter keys are one set (OK): the numeric keypad's Enter works wherever Enter does.
+const OK = ["Enter", "NumpadEnter", "Space"];
+const PREV = LOOK.PAD_PREV_WORLD, NEXT = LOOK.PAD_NEXT_WORLD;   // the bumpers of the map and the story
+const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
+const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
+const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
+const okTipCard = () => { if (ui.tipPlay) tap(); okTip(); };   // SPEC-048: after Play OK starts the level (the sound is the Play press's)
+const ACTIONS = {
+  // the keys that change no screen and Escape, on every screen (M, N: the sounds and the music, L: the language — not under the language screen; Escape: the one back)
+  "*": [
+    { keys: ["KeyM"], act: toggleSound }, { keys: ["KeyN"], act: toggleMusic },
+    { keys: ["KeyL"], when: () => mode !== "lang", act: nextLang }, { keys: ["Escape"], act: goBack }],
+  lang: [   // SPEC-032: the arrows and the cross move, Enter / Space / A / Start pick
+    { keys: ["ArrowLeft"], pad: [14], act: () => moveLangSel(-1) }, { keys: ["ArrowRight"], pad: [15], act: () => moveLangSel(1) },
+    { keys: ["ArrowUp", "ArrowDown"], pad: [12, 13], act: () => moveLangSel(2) }, { keys: OK, pad: [0, 9], tap: true, act: chooseLang }],
+  map: [   // SPEC-017: ←/→ and the bumpers — worlds, ↑/↓ — the stop with the ring, Enter / A — its card (on a 🎁 tab, SPEC-045: the Full game card), B — home
+    { keys: ["ArrowLeft"], pad: [14, PREV], act: () => cycleWorld(-1) }, { keys: ["ArrowRight"], pad: [15, NEXT], act: () => cycleWorld(1) },
+    { keys: ["ArrowUp"], pad: [12], act: () => moveMapSel(-1) }, { keys: ["ArrowDown"], pad: [13], act: () => moveMapSel(1) },
+    { keys: OK, pad: [0], tap: true, act: mapOk }, { pad: [1], act: () => setMode("home") }],
+  levelCard: [   // Play (1 player), the two-player Play (on a phone startGame keeps one), the world's chapter (📖), what is new in this world (?)
+    { keys: [...OK, "Digit1", "Numpad1"], pad: [0, 9], tap: true, act: () => playCard(1) }, { keys: ["Digit2", "Numpad2"], pad: [2], tap: true, act: () => playCard(2) },
+    { keys: ["KeyS"], pad: [3], act: () => openStory(G.world, "levelCard") }, { keys: ["KeyH"], pad: [LOOK.PAD_TIP], act: openTip }, { pad: [1], act: closeCard }],
+  tip: [   // SPEC-042: the "New here!" card stands in the level card's place: OK closes it, B goes back; nothing else acts under it
+    { keys: [...OK, "KeyH"], pad: [0, 9, LOOK.PAD_TIP], act: okTipCard }, { pad: [1], act: closeTip }],
+  story: [   // SPEC-017 / 022: ←/→ the chapters, V / X — watch the chapter's scene, Y — How to play
+    { keys: ["ArrowLeft"], pad: [14, PREV], act: () => storyStep(-1) }, { keys: ["ArrowRight", ...OK], pad: [15, NEXT, 0], act: () => storyStep(1) },
+    { keys: ["KeyV"], pad: [2], act: watchChapter }, { pad: [1], act: storyBackKey }, { pad: [3], act: () => setStoryPage("rules") }],
+  storyRules: [   // SPEC-029 / 032: How to play — Enter / A: the practice (the games only), V / X: the pictures, Y: the chapters
+    { keys: OK, pad: [0], act: openPractice }, { keys: ["KeyV"], pad: [2], act: openPictures }, { pad: [1], act: storyBackKey }, { pad: [3], act: () => setStoryPage("chapters") }],
+  scene: [   // SPEC-022: the comic — Enter / Space / → / A / Start: on, ← : back, B: skip
+    { keys: ["ArrowLeft"], pad: [14], act: scenePrev }, { keys: [...OK, "ArrowRight"], pad: [0, 9, 15], act: sceneNext }, { pad: [1], act: sceneSkip }],
+  shop: [   // the Character screen: Enter / A / Start / B — done (B in the friends' names — back to the wardrobe), ←/→ the tabs, R / X (Y: player 2, not on a phone) — a random outfit
+    { keys: OK, pad: [0, 9], act: closeShop }, { pad: [1], act: () => (ui.wardrobePage === "friends" ? backToWardrobe() : closeShop()) },
+    { keys: ["ArrowLeft"], pad: [14], act: () => switchShopTab(-1) }, { keys: ["ArrowRight"], pad: [15], act: () => switchShopTab(1) },
+    { keys: ["KeyR"], pad: [2], when: inLooks, act: () => randomOutfit("p1") }, { pad: [3], when: () => inLooks() && !PHONE, act: () => randomOutfit("p2") }],
+  play: [   // P / Start — pause; a kiss: E (one player: Space too; two players: player 2 Enter) / X; a kit: Q (player 2 right Shift) / Y — the pad of player n presses for player n
+    { keys: ["KeyP"], pad: [9], act: pauseGame },
+    { keys: ["KeyE", "Space", "Enter", "NumpadEnter"], act: code => { const kp = kissKeyPlayer(code); if (kp >= 0) pressKiss(kp); } },
+    { keys: ["KeyQ", "ShiftRight"], act: code => { const rp = kitKeyPlayer(code); if (rp >= 0) pressKit(rp); } },
+    { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(G.players === 1 ? 0 : pad) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(G.players === 1 ? 0 : pad) }],
+  pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
+    { keys: ["KeyP"], pad: [9, 0], act: resumeGame }, { keys: ["KeyQ"], pad: [1], act: () => (G.tutorialGame ? tutorialSkip : toMap)() }],
+  win: [{ keys: OK, pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], pad: [1], act: toMap }],
+};
+// the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
+const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };
+// the table's name of the screen: the Album is a screen of its own for the keys and the pad (←/→ turn its pages) and for a swipe (SPEC-076); the "New here!" card and How to play too
+function inputMode() {
+  if (mode === "shop" && ui.shopTab === "album") return "album";
+  if (mode === "levelCard" && ui.tip) return "tip";
+  return mode === "story" && ui.storyPage === "rules" ? "storyRules" : mode;
+}
 const SWIPE = { map: cycleWorld, story: storyStep, shop: albumTurn };
 const swipes = () => mode === "map" || mode === "story" && ui.storyPage === "chapters" || inputMode() === "album";
 const TOGGLE_KEYS = ["KeyM", "KeyN", "KeyL"];   // the keys that change no screen (sounds, music, language): they pass a screen's picture wait (SPEC-048 regression)
+// the actions of `list` that `field` (keys / pad) names for `v` and whose `when` holds; → whether one ran
+function fire(list, field, v, pad) {
+  let ran = false;
+  for (const a of list) if (a[field]?.includes(v) && (!a.when || a.when(pad))) { if (a.tap) tap(); a.act(v, pad); ran = true; }
+  return ran;
+}
 function onKey(code) {
-  if (code === "KeyM") { toggleSound(); return; }              // SPEC-047 AC 9: M — the sounds, N — the music
-  if (code === "KeyN") { toggleMusic(); return; }
-  if (code === "KeyL") { if (mode !== "lang") nextLang(); return; }   // SPEC-032: not under the language screen
-  if (code === "Escape") { goBack(); return; }                // SPEC-025 AC 14d: the one "back" (flow.js)
-  if (mode === "lang") {                                      // SPEC-032: the language screen — arrows move, Enter / Space pick
-    if (code === "ArrowLeft") moveLangSel(-1);
-    if (code === "ArrowRight") moveLangSel(1);
-    if (code === "ArrowUp" || code === "ArrowDown") moveLangSel(2);
-    if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); chooseLang(); }
-  } else if (RING_KEYS[inputMode()]) {                              // SPEC-013 / SPEC-075: the online and Settings screens — arrows move the ring, Enter / Space press it
-    if (RING_KEYS[inputMode()](code)) tap();
-  } else if (mode === "home") {
-    if (homeKey(code)) tap();                                  // SPEC-017: Enter = «Играть», S — история, B — магазин; SPEC-075: G — Settings
-  } else if (mode === "map") {
-    // SPEC-017: ←/→ — миры, ↑/↓ — остановка с кольцом, Enter — её карточка (решено в ходе работы, проверить с Андреем)
-    if (code === "ArrowLeft") cycleWorld(-1);
-    if (code === "ArrowRight") cycleWorld(1);
-    if (code === "ArrowUp") moveMapSel(-1);
-    if (code === "ArrowDown") moveMapSel(1);
-    if (code === "Enter" || code === "NumpadEnter" || code === "Space") { tap(); if (!openMapTab()) chooseStop(mapSelN()); }   // SPEC-045: on a 🎁 tab → the Full game card
-  } else if (mode === "levelCard") {
-    if (ui.tip) {                                              // SPEC-042: the "New here!" card stands in the level card's place: Enter / Space / H close it (Escape too, goBack), nothing else acts under it
-      if (code === "Enter" || code === "NumpadEnter" || code === "Space" || code === "KeyH") { if (ui.tipPlay) tap(); okTip(); }   // SPEC-048: after Play OK starts the level (Escape goes back)
-      return;
-    }
-    if (code === "Enter" || code === "NumpadEnter" || code === "Space" || code === "Digit1" || code === "Numpad1") { tap(); playCard(1); }
-    if (code === "Digit2" || code === "Numpad2") { tap(); playCard(2); }
-    if (code === "KeyS") openStory(G.world, "levelCard");
-    if (code === "KeyH") openTip();                           // SPEC-042: H — what is new in this world (the ? button)
-  } else if (mode === "story") {
-    if (ui.storyPage === "chapters" && code === "ArrowLeft") storyStep(-1);
-    if (ui.storyPage === "chapters" && code === "KeyV") watchChapter();   // SPEC-022: V — посмотреть заставку главы
-    if (ui.storyPage === "chapters" && (code === "ArrowRight" || code === "Enter" || code === "Space")) storyStep(1);
-    else if (ui.storyPage === "rules" && (code === "Enter" || code === "NumpadEnter" || code === "Space")) openPractice();   // SPEC-029/032: «Тренировка» (только игры)
-    else if (ui.storyPage === "rules" && code === "KeyV") openPictures();   // SPEC-032: V — «Картинки» (как «посмотреть» у глав)
-  } else if (mode === "scene") {
-    // SPEC-022: заставка — Enter / пробел / → дальше, ← назад, Escape пропустить
-    if (code === "ArrowLeft") scenePrev();
-    else if (code === "Enter" || code === "NumpadEnter" || code === "Space" || code === "ArrowRight") sceneNext();
-  } else if (mode === "shop") {
-    if (code === "Enter" || code === "Space") closeShop();
-    if (code === "ArrowLeft") switchShopTab(-1);
-    if (code === "ArrowRight") switchShopTab(1);
-    if (code === "KeyR" && inWardrobe() && ui.wardrobePage === "looks") randomOutfit("p1");
-  } else if (mode === "play") {
-    if (code === "KeyP") pauseGame();
-    const kp = kissKeyPlayer(code);
-    if (kp >= 0) pressKiss(kp);
-    const rp = kitKeyPlayer(code);
-    if (rp >= 0) pressKit(rp);
-  } else if (mode === "pause") {
-    if (code === "KeyP") resumeGame();
-    if (code === "KeyQ") (G.tutorialGame ? tutorialSkip : toMap)();   // SPEC-029: в тренировке Q — пропустить обучение
-  } else if (mode === "win") {
-    if (code === "Enter" || code === "Space") { tap(); nextLevel(); }
-    if (code === "KeyQ") toMap();
-  }
+  if (fire(ACTIONS["*"], "keys", code)) return;
+  const ring = RINGS[inputMode()];
+  if (ring) { if (ring[0](code)) tap(); } else fire(ACTIONS[inputMode()] ?? [], "keys", code);
 }
 
 // Воздушный поцелуй: один игрок — E или пробел; двое — игрок 1 E, игрок 2 Enter
@@ -172,62 +178,8 @@ function onPadButton(b, pad = 0) {
     return;
   }
   initAudio();
-  if (mode === "lang") {                                      // SPEC-032: the language screen — the cross moves, A / Start pick
-    if (b === 14) moveLangSel(-1);
-    if (b === 15) moveLangSel(1);
-    if (b === 12 || b === 13) moveLangSel(2);
-    if (b === 0 || b === 9) { tap(); chooseLang(); }
-  } else if (RING_PADS[inputMode()]) {                              // SPEC-013 / SPEC-075: the cross moves the ring, A / Start press it, B goes back
-    if (RING_PADS[inputMode()](b)) tap();
-  } else if (mode === "home") {
-    if (homePad(b)) tap();                                     // SPEC-017: A — «Играть», X — история, Y — магазин; SPEC-033: B — как Escape; SPEC-075: Back / Select — Settings
-  } else if (mode === "map") {
-    if (b === 14 || b === LOOK.PAD_PREV_WORLD) cycleWorld(-1);   // крестовина ←/→ и бамперы — миры
-    if (b === 15 || b === LOOK.PAD_NEXT_WORLD) cycleWorld(1);
-    if (b === 12) moveMapSel(-1);                  // крестовина ↑/↓ — остановки
-    if (b === 13) moveMapSel(1);
-    if (b === 0) { tap(); if (!openMapTab()) chooseStop(mapSelN()); }
-    if (b === 1) setMode("home");
-  } else if (mode === "levelCard") {
-    if (ui.tip) {                                              // SPEC-042: A / B / Start / the tip button close the "New here!" card, not the level card
-      if (b === 0 || b === 9 || b === LOOK.PAD_TIP) { if (ui.tipPlay) tap(); okTip(); } else if (b === 1) closeTip();   // SPEC-048: A / Start / RB — OK (after Play it starts the level), B — back
-      return;
-    }
-    if (b === LOOK.PAD_TIP) openTip();                         // SPEC-042: RB — what is new in this world
-    if (b === 0 || b === 9) { tap(); playCard(1); }
-    if (b === 2) { tap(); playCard(2); }                      // X — вдвоём (на телефоне startGame сам оставит одного игрока)
-    if (b === 3) openStory(G.world, "levelCard"); // Y — 📖 глава мира
-    if (b === 1) closeCard();
-  } else if (mode === "story") {
-    if (b === 1) storyBackKey();
-    if (b === 3) setStoryPage(ui.storyPage === "rules" ? "chapters" : "rules");   // Y — «Как играть»
-    if (b === 2 && ui.storyPage === "chapters") watchChapter();               // SPEC-022: X — посмотреть заставку главы
-    if (ui.storyPage === "chapters") {
-      if (b === 14 || b === LOOK.PAD_PREV_WORLD) storyStep(-1);
-      if (b === 15 || b === LOOK.PAD_NEXT_WORLD || b === 0) storyStep(1);
-    } else if (b === 0) openPractice();            // SPEC-029/032: A на «Как играть» — «Тренировка» (только игры)
-    else if (b === 2) openPictures();              // SPEC-032: X — «Картинки»
-  } else if (mode === "scene") {
-    if (b === 0 || b === 9 || b === 15) sceneNext();   // SPEC-022: A / Start / крестовина → — дальше, ← — назад, B — пропустить
-    if (b === 14) scenePrev();
-    if (b === 1) sceneSkip();
-  } else if (mode === "shop") {
-    const friends = inWardrobe() && ui.wardrobePage === "friends";
-    if (b === 1 && friends) backToWardrobe();
-    else if (b === 0 || b === 1 || b === 9) closeShop();
-    if (b === 14) switchShopTab(-1);               // крестовина влево/вправо — вкладки
-    if (b === 15) switchShopTab(1);
-    if (inWardrobe() && !friends) {
-      if (b === 2) randomOutfit("p1");
-      if (b === 3 && !PHONE) randomOutfit("p2");   // на телефоне игрока 2 нет
-    }
-  } else if (mode === "play") {
-    if (b === 9) pauseGame();
-    if (b === LOOK.PAD_KISS && (G.players === 1 || pad < G.players)) pressKiss(G.players === 1 ? 0 : pad);
-    if (b === LOOK.PAD_KIT && (G.players === 1 || pad < G.players)) pressKit(G.players === 1 ? 0 : pad);
-  }
-  else if (mode === "pause") { if (b === 9 || b === 0) resumeGame(); if (b === 1) (G.tutorialGame ? tutorialSkip : toMap)(); }
-  else if (mode === "win") { if (b === 0 || b === 9) { tap(); nextLevel(); } if (b === 1) toMap(); }
+  const ring = RINGS[inputMode()];
+  if (ring) { if (ring[1](b)) tap(); } else fire(ACTIONS[inputMode()] ?? [], "pad", b, pad);
 }
 
 // SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);

@@ -4,7 +4,7 @@
 
 import { LANG_NAMES, LANGS } from "../../i18n.js";
 import { art } from "../art.js";
-import { setMode } from "../flow.js";
+import { setMode } from "../nav.js";
 import { LOOK } from "../look.js";
 import { setLang } from "../progress.js";
 import { answerLang } from "../save.js";

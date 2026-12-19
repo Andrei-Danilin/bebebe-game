@@ -1,7 +1,6 @@
 // SPEC-011: the phone HUD (SPEC-005): phoneTopBar, team chips, teamRect, phoneOccluders, drawHUDPhone. Client module (moved
 // out of index.html in Phase C).
 
-import { pauseGame } from "../flow.js";
 import { L } from "../../i18n.js";
 import { LOOK } from "../look.js";
 import { ctx, fullscreenShown, OUT, UH, UW } from "../screen.js";
@@ -15,7 +14,7 @@ import { drawEdgeArrows, drawMinimap } from "./minimap.js";
 import { fitText, fz, labelFit, noteText, scaledW } from "./text.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
-import { canKitNow, gloveLeft, myHeroes } from "../flow.js";
+import { canKitNow, gloveLeft, myHeroes, pauseGame } from "../level.js";
 import { gloveOf, invOf } from "../../core/rules.js";
 import { textW } from "./measure.js";
 import { drawRainPlate } from "./rain.js";

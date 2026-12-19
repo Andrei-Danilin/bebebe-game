@@ -1,6 +1,6 @@
 // SPEC-029 / SPEC-039 (from tutorial.js): the tutorial's state (which step runs, the practice game's number), its steps, the pages of its
-// sheets and the hint texts of the practice games. Plain data and reads of the screen and the game, no flow: flow.js keeps the
-// state through the setters and reads the pages, tutorial.js (above flow.js) moves between the steps. Client module.
+// sheets and the hint texts of the practice games. Plain data and reads of the screen and the game, no flow: menus.js and flow.js keep the
+// state through the setters and read the pages, tutorial.js (above them) moves between the steps. Client module.
 import { CFG, WORLDS } from "../core/config.js";
 import { L } from "../i18n.js";
 import { LOOK } from "./look.js";

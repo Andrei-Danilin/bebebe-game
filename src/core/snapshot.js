@@ -2,7 +2,8 @@
 // the client (client/online/play.js) DECODES it onto its view game. What one side writes the other reads, so a field is added in one place (and a round-trip test, tests/online/snapshot.test.mjs,
 // checks that every field the client draws survives). Compactness: positions are rounded to a tenth of a pixel, keys are short, a field at its zero is left out, and the level itself is
 // not sent (a client builds it from world + n with its own core: the same generator) nor are the world trick's pieces — only its moving state. Pure: no Workers API, no client. Core module.
-import { CFG } from "./config.js";
+import { CFG, levelsPerWorld, WORLDS } from "./config.js";
+import { validShare } from "./online-reward.js";
 
 export const r1 = v => Math.round(v * 10) / 10;
 export const r2 = v => Math.round(v * 100) / 100;
@@ -99,4 +100,82 @@ export function encodeSnapshot(game, tick, events, lost = 0) {
 export function decodeHud(g, hud) {
   g.stats.time = hud.t; g.stats.hugs = hud.hugs; g.phase = hud.ph;
   g.pendingWin = hud.ph === "play" ? 0 : 1;
+}
+
+// ---------- the Room's other two messages: roomState and result (SPEC-106) ----------
+// The client reads what the Room says through these two decoders, once, in online/net.js: a message that is no object (or has no world or slots) is dropped (null); a field of the wrong kind is
+// left out or put back to its default, a number is checked against its range, an unknown line reason is dropped. What the client keeps (`net.state`, `net.result`, the hooks' argument) has only
+// the shape below, so lobby.js, play.js and the win screen trust it. Nothing here is on the wire: the Room sends the same messages as before.
+const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+const wholeOr = (v, lo, hi, d) => (whole(v, lo, hi) ? v : d);   // a whole number in range, else the default
+const fin = v => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1e9;
+const numbers = (src, names) => Object.fromEntries(names.filter(k => fin(src[k])).map(k => [k, src[k]]));
+const flags = (src, names) => Object.fromEntries(names.filter(k => typeof src[k] === "boolean").map(k => [k, src[k]]));
+const WORLD_REASONS = Object.freeze(["start", "previous", "bonus", "played", "locked", "purchase"]);   // worldOpen's reasons (core/progress-rules.js)
+// the owner's map: each world { open, reason, unlocked, won (a bit per level), stars (a digit per level, the zeros at the end left out) }; a world that is not well formed is left out; none → null
+function decodeMap(map) {
+  const levels = levelsPerWorld(), out = {};
+  for (const w of WORLDS) {
+    const q = isObj(map) ? map[w] : null;
+    if (isObj(q) && typeof q.open === "boolean" && WORLD_REASONS.includes(q.reason) && whole(q.unlocked, 1, levels) && whole(q.won, 0, 2 ** levels - 1)
+      && typeof q.stars === "string" && q.stars.length <= levels && /^[0-3]*$/.test(q.stars)) out[w] = { open: q.open, reason: q.reason, unlocked: q.unlocked, won: q.won, stars: q.stars };
+  }
+  return Object.keys(out).length ? out : null;
+}
+const decodeName = n => (isObj(n) && whole(n.adj, 0, 999) && whole(n.animal, 0, 999) ? { adj: n.adj, animal: n.animal } : null);
+// a kid of the room: his name, his look (what he wears: netLook reads it) and whether he is here (a kid who dropped is away, his slot is kept for REJOIN_TIME); anything else is a bot
+const decodeSlot = q => (isObj(q) && q.kind === "human" ? { kind: "human", name: decodeName(q.name), look: isObj(q.look) ? q.look : null, connected: q.connected !== false } : { kind: "bot" });
+/** @returns {null | { type: "roomState", code: string, owner: number | null, world: string, n: number, phase: "lobby" | "play", round: number, locked: boolean, share: number, step: "choosing" | "waiting", map: any, sig?: string, slots: any[] }} */
+export function decodeRoomState(m) {
+  if (!isRoom(m)) return null;
+  const slots = m.slots.map(decodeSlot);
+  return { type: "roomState", code: typeof m.code === "string" ? m.code.slice(0, 16) : "", owner: wholeOr(m.owner, 0, slots.length - 1, null), world: m.world, n: wholeOr(m.n, 1, levelsPerWorld(), 1),
+    phase: m.phase === "play" ? "play" : "lobby", round: wholeOr(m.round, 0, 1e9, 0), locked: m.locked === true, share: validShare(m.share) ? m.share : CFG.ONLINE.SHARE_DEFAULT,
+    step: m.step === "waiting" ? "waiting" : "choosing", map: decodeMap(m.map), ...(isSig(m.sig) ? { sig: m.sig } : {}), slots };
+}
+const isRoom = m => isObj(m) && WORLDS.includes(m.world) && Array.isArray(m.slots) && m.slots.length <= CFG.ONLINE.MAX_LITTLES;
+const isSig = s => typeof s === "string" && s.length <= 128;
+
+const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rain"]);   // the lines that go into a save (the coin book's reasons of an online result)
+const PART_REASONS = Object.freeze(["firstWin", "replay", "newStars", "star", "hugs", "rain", "rests", "onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare"]);   // computeReward's and the Room's parts
+const goodGain = w => isObj(w) && WORLDS.includes(w.name) && whole(w.n, 1, levelsPerWorld()) && whole(w.unlocked, 1, levelsPerWorld()) && whole(w.stars, 0, CFG.STARS_PER_LEVEL);
+// the world change of a win (null: none); one that lies is dropped and told ("gain")
+function decodeGain(w, problems) {
+  if (!w) return null;
+  if (goodGain(w)) return { name: w.name, n: w.n, stars: w.stars, unlocked: w.unlocked };
+  problems.push("gain");
+  return null;
+}
+// the coin lines of a save: an unknown reason or an amount that is no whole number is dropped and told (`problems`: "line"), no zero or negative line ("To friends" is on the screen only), an amount over
+// CFG.ONLINE.RESULT_LINE_MAX (no honest level pays so much) is cut to it and told ("amount")
+function decodeLines(lines, problems) {
+  const out = [];
+  for (const ln of Array.isArray(lines) ? lines : []) {
+    if (!isObj(ln) || !ONLINE_LINES.includes(ln.reason) || !Number.isInteger(ln.amount)) problems.push("line");
+    else if (ln.amount > 0) { if (ln.amount > CFG.ONLINE.RESULT_LINE_MAX) problems.push("amount"); out.push({ reason: ln.reason, amount: Math.min(ln.amount, CFG.ONLINE.RESULT_LINE_MAX) }); }
+  }
+  return out;
+}
+const decodeParts = parts => (Array.isArray(parts) ? parts.filter(p => isObj(p) && PART_REASONS.includes(p.reason) && fin(p.amount)).map(p => ({ reason: p.reason, amount: p.amount })) : []);
+// what the result screen draws (computeReward's reward, with the online parts): a lost game has only the coins and the parts
+function decodeReward(r) {
+  if (!isObj(r)) return null;
+  return { ...numbers(r, ["coins", "starCoins", "stars", "target", "base", "newStars", "level"]), ...flags(r, ["win", "nobodyOut", "fast", "first", "newBest", "worldDone", "bonusUnlocked"]), parts: decodeParts(r.parts),
+    ...(WORLDS.includes(r.world) ? { world: r.world } : {}), worldOpened: WORLDS.includes(r.worldOpened) ? r.worldOpened : null };
+}
+const RESULT_COINS = Object.freeze(["level", "bonus", "toFriends", "hugs", "rain", "share", "total"]);
+const RESULT_STATS = Object.freeze(["hugs", "playerHugs", "rests", "starCoins", "rainCoins"]);   // the level's counts (levelResult)
+const RESULT_MINE = Object.freeze(["hugs", "pushes", "starCoins", "kissesUsed", "kitsUsed", "gloveChargesUsed", "rests", "rainCoins"]);   // this kid's own counts
+const decodeOpened = o => (isObj(o) && WORLDS.includes(o.world) && whole(o.n, 1, levelsPerWorld()) ? { world: o.world, n: o.n, by: wholeOr(o.by, 0, CFG.ONLINE.MAX_LITTLES, null) } : null);
+/**
+ * The result of a level for this kid (online/sim.js resultsOf) → what the client keeps, or null. A world change that names no world or a level, unlock or star count out of range is dropped and
+ * told (`problems` gets "gain"), like the lines (see decodeLines): the client logs each one.
+ * @param {any} m @param {string[]} [problems]
+ */
+export function decodeResult(m, problems = []) {
+  if (!isObj(m) || !WORLDS.includes(m.world) || !whole(m.n, 1, levelsPerWorld())) return null;
+  const gain = decodeGain(m.gain, problems);   // (before the lines: the problems are told in the order of the message)
+  return { type: "result", ...(whole(m.id, 0, 1e9) ? { id: m.id } : {}), slot: wholeOr(m.slot, 0, CFG.ONLINE.MAX_LITTLES, 0), world: m.world, n: m.n, ...numbers(m, ["time", "friends"]), ...flags(m, ["win", "nobodyOut", "fast", "owner", "late"]),
+    host: wholeOr(m.host, 0, CFG.ONLINE.MAX_LITTLES, null), coins: numbers(isObj(m.coins) ? m.coins : {}, RESULT_COINS), stats: numbers(isObj(m.stats) ? m.stats : {}, RESULT_STATS), mine: isObj(m.mine) ? numbers(m.mine, RESULT_MINE) : null, lines: decodeLines(m.lines, problems), opened: decodeOpened(m.opened), gain, reward: decodeReward(m.reward) };
 }

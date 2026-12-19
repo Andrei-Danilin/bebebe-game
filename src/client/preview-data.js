@@ -1,4 +1,4 @@
-// SPEC-041: the data of the level card's preview — the map of a level (core levelPreview), made when the card OPENS (setMode in flow.js:
+// SPEC-041: the data of the level card's preview — the map of a level (core levelPreview), made when the card OPENS (setMode in nav.js:
 // logic, the same in sim and in a rendered page) and kept per level; drawing only reads it (peekPreviewData) and paints the offscreen
 // canvas of an entry (ui/level-preview.js). Lifetime: the last LOOK.LEVEL_PREVIEW_LOOK.cache levels (the oldest goes first); an entry
 // is also dropped when its level is no longer the level cache's accepted attempt (a changed CFG → __bb.clearLevelCache clears the

@@ -19,7 +19,7 @@ export const wardrobeArt = () => [...["p1", "p2"].map(k => EXTRAS[skinSel[k].ext
 /** an accessory has been earned since the wardrobe was last opened (the red dot on the Character button and the Wardrobe tab) */
 const newestWearable = () => newestReward(progress, entitlement());   // (SPEC-083: what this device cannot wear is no news)
 export const rewardDot = () => newestWearable() > seenAt("wardrobeAt");
-/** the wardrobe opens (flow.js setShopTab / openShop): the new rewards are seen (saved) — at the latest date of them, so a find dated ahead by a fast clock cannot keep the dot alive */
+/** the wardrobe opens (menus.js setShopTab / openShop): the new rewards are seen (saved) — at the latest date of them, so a find dated ahead by a fast clock cannot keep the dot alive */
 export function openedWardrobe() {
   if (rewardDot()) markSeen("wardrobeAt", Math.max(Date.now(), newestWearable()));
 }

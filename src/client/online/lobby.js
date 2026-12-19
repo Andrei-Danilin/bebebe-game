@@ -127,7 +127,7 @@ export function pickStop(n) {
 
 // ---------- the coins for friends (SPEC-046 AC 8 / 9) ----------
 // the share the Room holds (0…100, steps of CFG.ONLINE.SHARE_STEP; before the first roomState: the default)
-export const sharePct = () => (net.state && Number.isInteger(net.state.share) ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
+export const sharePct = () => (net.state ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
 // − / +: one step, saved as online.share and told to the Room (the lobby only: a level in play has its split already; the Room refuses it too)
 export function stepShare(d) {
   if (!inLobby()) return;

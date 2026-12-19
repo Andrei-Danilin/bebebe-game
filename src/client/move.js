@@ -14,7 +14,7 @@ import { CFG } from "../core/config.js";
 import { progress, worldProgress } from "../core/economy.js";
 import { loadProgress } from "../core/progress-rules.js";
 import { L } from "../i18n.js";
-import { hideCard, showCard } from "./errors.js";
+import { hideCard, showCard } from "./ui/card.js";
 import { progressReplaced } from "./reset.js";
 import { answerLang, importSave, progressSummary, readCode, summaryOf } from "./save.js";
 import { parentGate } from "./ui/grownups.js";
@@ -77,13 +77,10 @@ export function askMove() {
 function showChoice(save) {
   const own = progressSummary(progress), moved = summaryOf(save);
   const label = (text, s) => `${text}\n⭐ ${s.stars} · 🪙 ${s.coins}`;
-  const el = showCard(ID, L().moveTitle, [
-    [label(L().keepThis, own), () => hideCard(ID)],
-    [label(L().useMoved, moved), () => { hideCard(ID); useMoved(save); }]]);
-  const [keep, use] = /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll("button")]);
-  keep.dataset.act = "keepThis"; use.dataset.act = "useMoved";
-  keep.dataset.back = "1";                           // back.js: the system Back on a card presses its [data-back] button — keep this one
-  for (const b of [keep, use]) b.style.whiteSpace = "pre-line";
+  const el = showCard(ID, L().moveTitle, [   // the system Back presses "keep this one" (its data-back)
+    [label(L().keepThis, own), () => hideCard(ID), "keepThis"],
+    [label(L().useMoved, moved), () => { hideCard(ID); useMoved(save); }, "useMoved"]], { back: ["keepThis"] });
+  for (const b of /** @type {HTMLElement[]} */ ([...el.querySelectorAll("button")])) b.style.whiteSpace = "pre-line";
 }
 
 function useMoved(save) {

@@ -208,7 +208,7 @@ test("a world the Full game opens shows silhouettes with the 🎁 and opens the 
     await key(page, "ArrowRight");
     const b = await album(page);
     expect([b.world, b.closed], "the Field is shut by the progress").toEqual(["field", "locked"]);
-    expect(await page.evaluate(() => window.__bb.hudRects.find(r => r.id === "album:lock").text)).toBe(await page.evaluate(async () => (await import("./src/client/flow.js")).lockedText("field")));
+    expect(await page.evaluate(() => window.__bb.hudRects.find(r => r.id === "album:lock").text)).toBe(await page.evaluate(async () => (await import("./src/client/menus.js")).lockedText("field")));
     await tapSlot(page, 1);
     expect((await album(page)).bigText, "a tap still says where it hides").toBe("Hidden on level 6 of Football field. Look around!");
   } finally { await page.evaluate(() => { window.__bb.CFG.MONETIZATION.enforce = false; }); }

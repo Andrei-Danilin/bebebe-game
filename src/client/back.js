@@ -18,7 +18,7 @@
 //   (nothing steps off: the player is still playing). Sim mode has no history entries and no dialog. Client module.
 
 import { L } from "../i18n.js";
-import { cardCancel, cardOpen, hideCard, showCard } from "./errors.js";
+import { cardCancel, cardOpen, hideCard, showCard } from "./ui/card.js";
 import { goBack } from "./flow.js";
 import { LOOK } from "./look.js";
 import { isStandalone, simMode } from "./screen.js";
@@ -52,14 +52,10 @@ function arm(e) {
 }
 function armOnActivation() { for (const t of ACTIVATION) window.addEventListener(t, arm, true); }   // a listener added twice is one
 export const leaveOpen = () => !!document.getElementById("leave");
-// the dialog: Yes / No; Enter, Space and pad A press the highlighted button (errors.js), the highlight starts on No
+// the dialog: Yes / No; Enter, Space and pad A press the highlighted button (ui/card.js), the highlight starts on No
 export function askLeave() {
   if (leaveOpen()) return;
-  const el = showCard("leave", L().leaveAsk, [[L().yes, leave], [L().no, stay]]);
-  const buttons = [...el.querySelectorAll("button")], no = buttons[1];
-  no.dataset.back = "1";                                          // SPEC-050: Escape, pad B and the system Back press it (errors.js cardCancel)
-  buttons.forEach(b => b.classList.toggle("hl", b === no));
-  no.focus({ preventScroll: true });
+  showCard("leave", L().leaveAsk, [[L().yes, leave, "yes"], [L().no, stay, "no"]], { back: ["no"], hl: 1 });   // SPEC-050: Escape, pad B and the system Back press No (card.js cardCancel)
 }
 // No (or Escape / pad B / another Back on the open dialog): the dialog closes (and the guard is put back if it is missing)
 export function stay() {
@@ -115,7 +111,7 @@ function onPop() {
   backStep();
   if (!onGuard) pushGuard();                     // (the Leave dialog's stay() has put the guard back itself)
 }
-// one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — errors.js cardCancel) closes it, the Oops card has none and stays;
+// one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — card.js cardCancel) closes it, the Oops card has none and stays;
 // no card: it is Escape (flow.js goBack — on the home screen that asks "Leave the game?" through ui.homeBack)
 function backStep() {
   if (cardOpen()) cardCancel();

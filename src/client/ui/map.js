@@ -10,7 +10,9 @@ import { mulberry32 } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art, artFade, mapBgArt, worldArt } from "../art.js";
 import { levelFind, worldFinds } from "../finds.js";
-import { cardLevel, chooseStop, goBack, mapSelN, nextStop, openStory, openTip, playCard, tapWorldTab } from "../flow.js";
+import { chooseStop, mapSelN, nextStop, openTip, playCard, tapWorldTab } from "../menus.js";
+import { goBack } from "../flow.js";
+import { openStory } from "../scenes.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
 import { worldOpenNow } from "../entitlement.js";
 import { ctx, OUT, PHONE, VIEW } from "../screen.js";
@@ -274,7 +276,7 @@ function starsRow(tx, yy, sr, stars, row) {
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
 export function drawLevelCard() {
   if (ui.tip) { drawTipCard(); return; }   // SPEC-042: the "New here!" card stands in its place
-  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minMain, minHint } = d, n = cardLevel, sr = A.cardStar * k;
+  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minMain, minHint } = d, n = ui.cardLevel, sr = A.cardStar * k;
   const title = `${L().worlds[G.world]} · ${L().level} ${n}`, type = L().types[levelType(G.world, n)];
   // SPEC-022: строка босса — только у мира с боссом (у бонусных миров босса нет — обычная строка типа)
   const boss = n >= levelsPerWorld() && !!L().bossLine[G.world], locked = n > worldProgress().unlocked;
