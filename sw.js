@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.0.2-dev-b18";
-const SRC_HASH = "045312e4e1";
+const SRC_HASH = "ce11f9afef";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=bd7db9213b", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=31efdb51a5", "./src/client/finds.js?v=0561034e50", "./src/client/flow.js?v=ce142b0c52",
   "./src/client/fx.js?v=97a0693d1c", "./src/client/input.js?v=99a9835785", "./src/client/inset.js?v=78b114314a",
-  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=623a6a022f", "./src/client/main.js?v=b40c5bf5ed",
+  "./src/client/lifecycle.js?v=d2038789c8", "./src/client/look.js?v=00a5f5daae", "./src/client/main.js?v=b40c5bf5ed",
   "./src/client/move.js?v=9883f97726", "./src/client/names.js?v=600f088d5b", "./src/client/native.js?v=6b0792bf11",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=f13439feca",
   "./src/client/online/lobby.js?v=073625cc42", "./src/client/online/net.js?v=7ca6f89de3",
@@ -88,7 +88,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/ring.js?v=17a969958c", "./src/client/ui/screens.js?v=4795e27d5b",
   "./src/client/ui/secrets-draw.js?v=a67cc87509", "./src/client/ui/settings.js?v=252c5b4127",
   "./src/client/ui/sticker.js?v=fec4330182", "./src/client/ui/stop.js?v=44e266c14a",
-  "./src/client/ui/story.js?v=a0f05abd65", "./src/client/ui/text.js?v=1304498bae",
+  "./src/client/ui/story.js?v=a0f05abd65", "./src/client/ui/text.js?v=233c284fe2",
   "./src/client/ui/tip.js?v=4dffe49c16", "./src/client/ui/win.js?v=5df646df30", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=321d88071a", "./src/client/within.js?v=7f845bbf49", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=01d142b70a", "./src/core/bots.js?v=62f2f92d7a",

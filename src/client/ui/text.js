@@ -68,9 +68,8 @@ let picturesFit = -1, picturesArt = -1;
 export const dropTextPictures = () => pictures.clear();
 function makePicture(text, size, color) {
   if (hasArtGlyph(text)) return null;
-  ctx.font = hudFont(size); ctx.textBaseline = "middle";
-  const m = ctx.measureText(text), pad = Math.max(labelStroke(size), size * LOOK.PAPER.haloW);   // the outline: half of pad beyond the glyphs on each side
-  const w = Math.ceil(labelInk(text, size) + pad - labelStroke(size) + 2), h = Math.ceil(2 * (Math.max(m.actualBoundingBoxAscent, m.actualBoundingBoxDescent) + pad / 2 + 1));
+  ctx.font = hudFont(size);
+  const w = Math.ceil(labelInk(text, size) + Math.max(0, size * LOOK.PAPER.haloW - labelStroke(size)) + 2), h = Math.ceil(size * LOOK.NAME_TAG.pictureH);   // the ink and its outline; pictureH: the accents, the descenders and the outline above and below the middle line
   const cv = document.createElement("canvas");
   cv.width = Math.ceil(w * VIEW); cv.height = Math.ceil(h * VIEW);
   const pw = cv.width / VIEW, ph = cv.height / VIEW, c = cv.getContext("2d");   // (the picture is drawn at its own size: a canvas pixel is a device pixel, never resampled)
