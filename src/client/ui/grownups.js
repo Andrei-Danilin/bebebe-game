@@ -179,9 +179,11 @@ function doReset() {
 }
 // erasing everything always asks the gate again (also on the grown-ups screen); ✕ on the gate goes back to the screen
 export const askErase = () => askGate(confirmErase, false);
-// the highlight (Enter / pad A) starts on "No, keep it"
-function confirmErase() {
-  subView([L().eraseAll + "?"], [[L().resetConfirm, () => { eraseAll().then(() => location.reload()); }, "eraseYes"], [L().resetCancel, closeSub, "eraseNo"]], null, 1);
+const confirmErase = () => eraseQuestion(false);
+// a store that kept the save: the same question again with what happened on top, and no reload (it would bring the save back as if nothing was erased); the highlight (Enter / pad A) starts on "No, keep it"
+function eraseQuestion(failed) {
+  const lines = failed ? [L().eraseFailed, L().eraseAll + "?"] : [L().eraseAll + "?"];
+  subView(lines, [[L().resetConfirm, () => { eraseAll().then(done => (done ? location.reload() : eraseQuestion(true))); }, "eraseYes"], [L().resetCancel, closeSub, "eraseNo"]], null, 1);
 }
 
 // ---------- the save notes ----------

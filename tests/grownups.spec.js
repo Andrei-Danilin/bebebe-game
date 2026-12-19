@@ -342,6 +342,31 @@ test("erase all data: every bebebe-* key goes, the old keys too; the game starts
   expect(errors.filter(e => !e.includes("test: for the log"))).toEqual([]);
 });
 
+// SPEC-107 (S5): a store that keeps the save after the erase (a silent or failing store) is told, not reloaded as if it were empty
+test("erase all data: a store that keeps the save says so and asks again, with no reload; once the store lets go it reloads", async ({ page }) => {
+  await page.addInitScript(() => {
+    const store = {};
+    window.__stuck = true; sessionStorage.setItem("loads", String((Number(sessionStorage.getItem("loads")) || 0) + 1));
+    window.__bbSaveBackend = {
+      get: k => Promise.resolve(k in store ? store[k] : null),
+      set: (k, v) => { store[k] = v; return Promise.resolve(true); },
+      remove: k => { if (window.__stuck && k === "bebebe-save") return Promise.resolve(false); delete store[k]; return Promise.resolve(true); },
+      keys: () => Promise.resolve(Object.keys(store))
+    };
+  });
+  const errors = await openGame(page);
+  await openPage(page);
+  await pageAct(page, "eraseAll");
+  await answerGate(page);
+  await pageAct(page, "eraseYes");
+  await page.waitForFunction(() => /Erasing did not work/.test(document.getElementById("grownups")?.textContent || ""));
+  expect(await page.evaluate(() => sessionStorage.getItem("loads")), "no reload").toBe("1");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#grownups button")].map(b => b.dataset.act)), "the question again").toEqual(["eraseYes", "eraseNo"]);
+  await page.evaluate(() => { window.__stuck = false; });
+  await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
+  expect(errors).toEqual([]);
+});
+
 // ---------- AC 6c: the parents' code ----------
 test("the code: copy → change → paste → confirm → the progress of the code; a snapshot first; the code carries the version", async ({ page }) => {
   await page.addInitScript(() => { navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });
