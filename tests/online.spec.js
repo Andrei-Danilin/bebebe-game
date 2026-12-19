@@ -138,6 +138,28 @@ test.describe("the menu and the entry screen", () => {
     expect(errors).toEqual([]);
   });
 
+  test("SPEC-107: turning a phone with a full room code typed closes the field without joining; the code stays", async ({ browser }) => {
+    const context = await browser.newContext(PHONE_CTX), page = await context.newPage();
+    try {
+      const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 1, owner: 0 });
+      await setUrl(page, MOCK);
+      const errors = await openGame(page, { query: "?phone=1" });
+      await tap(page, "home:online");
+      await frames(page);
+      await tap(page, "online:join");
+      await page.waitForSelector("input.name-input");
+      await page.keyboard.type("K7QXZ");
+      await page.setViewportSize({ width: 375, height: 667 });
+      await frames(page);
+      await page.setViewportSize({ width: 667, height: 375 });
+      await frames(page);
+      expect(await page.locator("input.name-input").count(), "the field is closed").toBe(0);
+      expect(mock.sent.find(m => m.type === "hello"), "nothing was joined").toBeUndefined();
+      expect(await online(page).then(o => o.view)).toBe("joining");
+      expect(errors).toEqual([]);
+    } finally { await context.close(); }
+  });
+
   test("a link ?room=CODE opens the join directly (after the first-run screens); the address forgets the code", async ({ page }) => {
     const mock = await mockServer(page, { slots: [human(0, 0), human(5, 5), BOT, BOT, BOT], code: "ABCDE", slot: 1, owner: 0 });
     await setUrl(page, MOCK);
@@ -147,6 +169,32 @@ test.describe("the menu and the entry screen", () => {
     expect(await online(page).then(o => o.code)).toBe("ABCDE");
     expect(mock.sent.filter(m => m.type === "hello")).toHaveLength(1);
     expect(page.url()).not.toContain("room=");
+    expect(errors).toEqual([]);
+  });
+
+  test("SPEC-107: a created room whose code is no real code (not five letters of the alphabet) is an error: no socket opens", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "x/../y?z" });
+    await openGame(page);
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:create");
+    await waitView(page, "error");
+    expect(await hudText(page, "online:error")).toBe(await page.evaluate(() => window.__bb.I18N.en.onlineErr.other));
+    expect(mock.sent.filter(m => m.type === "hello"), "nothing connected").toEqual([]);
+  });
+
+  test("SPEC-107 (S10): a line from the Room that is no object (null, a number, a text, a list) is nothing: no error, the room goes on", async ({ page }) => {
+    await setUrl(page, MOCK);
+    const mock = await mockServer(page, { slots: [human(0, 0), BOT, BOT, BOT, BOT], code: "K7QX2", slot: 0, owner: 0 });
+    const errors = await openGame(page);
+    await tap(page, "home:online");
+    await frames(page);
+    await tap(page, "online:create");
+    await waitView(page, "lobby");
+    for (const junk of ["null", "7", "\"x\"", "[]", "[null]", "true"]) mock.ws.send(junk);
+    await page.waitForTimeout(300);
+    expect(await online(page).then(o => [o.view, o.status])).toEqual(["lobby", "open"]);
     expect(errors).toEqual([]);
   });
 

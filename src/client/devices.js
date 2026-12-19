@@ -71,9 +71,9 @@ export function closeNameInput(save) {
   if (save && cleanName(el.value) !== nameFor(slot)) setName(slot, el.value);   // не менял — имя по умолчанию остаётся «языковым»
   el.remove();
 }
-// after fit() (screen.js asks input.js's initInput to register it): a phone turned sideways closes the field (the name is kept; the
-// keyboard only changes the height), then the field is placed again on the rebuilt canvas
+// after fit() (screen.js asks input.js's initInput to register it): a phone turned sideways closes the field (the name is kept, a room code is not sent: it only stays in the field;
+// the keyboard only changes the height), then the field is placed again on the rebuilt canvas
 export function afterFit(oldCSSW) {
-  if (PHONE && nameInput && CSS_W !== oldCSSW) closeNameInput(true);
+  if (PHONE && nameInput && CSS_W !== oldCSSW) closeNameInput(!nameInput.done);
   placeNameInput();
 }
