@@ -40,6 +40,7 @@ export const PHASES = Object.freeze(["lobby", "play"]);
 export const STEPS = Object.freeze(["choosing", "waiting"]);
 export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
 const MAX_SEQ = 2 ** 31 - 1;
+export const ROUND_MAX = 1_000_000;   // SPEC-113: the room's level counter (roomState.round) in an input, an econ ack: a room does not live to play more levels
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
 const VERSION_RE = /^[\w.+-]{1,32}$/;
 const CORE_RE = /^[0-9a-f]{10}$/;
@@ -131,12 +132,16 @@ const NORMALISE = {
   lock(m) { return typeof m.on === "boolean" ? { on: m.on } : undefined; },
   remove(m) { const slot = whole(m.slot, 0, CFG.ONLINE.MAX_LITTLES - 1); return slot === undefined ? undefined : { slot }; },
   start() { return {}; },
+  // SPEC-113: `rd` — the round of the level the client plays (roomState.round); the Room plays an input of the running round only
   input(m) {
-    const seq = whole(m.seq, 0, MAX_SEQ), mx = finite(m.mx), my = finite(m.my);
+    const seq = whole(m.seq, 0, MAX_SEQ), rd = whole(m.rd, 0, ROUND_MAX), mx = finite(m.mx), my = finite(m.my);
     const kiss = flag(m.kiss), kit = flag(m.kit), tiptoe = flag(m.tiptoe);
-    if ([seq, mx, my, kiss, kit, tiptoe].includes(undefined)) return undefined;
-    return { seq, ...clampVector(mx, my), kiss, kit, tiptoe };
+    if ([seq, rd, mx, my, kiss, kit, tiptoe].includes(undefined)) return undefined;
+    return { seq, rd, ...clampVector(mx, my), kiss, kit, tiptoe };
   },
+  // SPEC-113: the client has applied the economy events (coins, spent) of round `rd` up to `id`, and the result `id`: the Room stops sending them again
+  econAck(m) { const rd = whole(m.rd, 0, ROUND_MAX), id = whole(m.id, 1, MAX_SEQ); return rd === undefined || id === undefined ? undefined : { rd, id }; },
+  resultAck(m) { const id = whole(m.id, 1, MAX_SEQ); return id === undefined ? undefined : { id }; },
   // SPEC-062: the network panel was switched on or off while connected (the hello says it at the start)
   netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },

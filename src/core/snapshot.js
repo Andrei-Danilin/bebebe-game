@@ -178,6 +178,20 @@ export function decodeRoomState(m) {
 const isRoom = m => isObj(m) && WORLDS.includes(m.world) && Array.isArray(m.slots) && m.slots.length <= CFG.ONLINE.MAX_LITTLES;
 const isSig = s => typeof s === "string" && s.length <= SIG_MAX;
 
+// SPEC-113: the economy events of an `econ` message → [{ rd, id, e }] with only the shapes the client pays from (a star coin, a spent kiss / kit / glove); anything else is dropped, at most CFG.ONLINE.ECON_KEEP
+const ECON_KIND = Object.freeze(["kiss", "kit", "glove"]);
+const econEvent = e => {
+  if (!isObj(e) || typeof e.slot !== "string" || !/^p[1-9]$/.test(e.slot)) return null;
+  if (e.type === "coins") return e.reason === "star" && isWhole(e.amount, 1, CFG.ONLINE.RESULT_LINE_MAX) ? { type: "coins", slot: e.slot, reason: "star", amount: e.amount } : null;
+  if (e.type === "spent") return ECON_KIND.includes(e.kind) ? { type: "spent", slot: e.slot, kind: e.kind, ...(e.kind === "glove" && typeof e.glove === "string" && e.glove.length <= 16 ? { glove: e.glove } : {}) } : null;
+  return null;
+};
+/** @param {any} m the `econ` message @returns {{ rd: number, id: number, e: any }[]} */
+export function decodeEcon(m) {
+  const list = isObj(m) && Array.isArray(m.events) ? m.events.slice(0, CFG.ONLINE.ECON_KEEP) : [];
+  return list.flatMap(x => { const e = isObj(x) && isWhole(x.rd, 0, COUNT_MAX) && isWhole(x.id, 1, COUNT_MAX) ? econEvent(x.e) : null; return e ? [{ rd: x.rd, id: x.id, e }] : []; });
+}
+
 const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rescues", "lastHug", "badges", "rain"]);   // the lines that go into a save (the coin book's reasons of an online result)
 const PART_REASONS = Object.freeze(["firstWin", "replay", "newStars", "star", "hugs", "rescues", "lastHug", "badges", "rain", "rests", "onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare"]);   // computeReward's and the Room's parts
 const goodGain = w => isObj(w) && WORLDS.includes(w.name) && isWhole(w.n, 1, levelsPerWorld()) && isWhole(w.unlocked, 1, levelsPerWorld()) && isWhole(w.stars, 0, CFG.STARS_PER_LEVEL);
