@@ -89,7 +89,7 @@ function coinPop(l, amounts) {
   amounts.forEach((a, i) => emit("pop", { key: null, args: ["+" + a], x: l.x, y: l.y - 46 - i * 24, color: "#fde047" }));
   emit("sfx", { name: "coin", slot: l.slot });
 }
-const countPlayer = (l, keys) => { if (l.kind === "player") for (const k of keys) G.stats[k]++; };   // the counts that are paid: only a player's own (a bot's count for the badges, from the log)
+const countPlayer = (l, fields) => { if (l.kind === "player") for (const f of fields) G.stats[f]++; };   // the counts that are paid: only a player's own (a bot's count for the badges, from the log)
 const hugCoins = last => (last ? [REWARD.PER_HUG, REWARD.LAST_HUG] : [REWARD.PER_HUG]);   // the hug that takes the last heart earns the extra
 function hug(l, a) {
   let power = 1;
@@ -140,14 +140,14 @@ export function levelResult(win) {
 // the badges the paid kids hold (a bot's badge is shown, not paid)
 const badgesOf = (contest, paid) => contest.rows.reduce((n, r) => n + (paid(r.slot) ? r.badges.length : 0), 0);
 // what each logged event adds to its slot's counts
-const USED = { kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" };
-const COUNTS = {
+const USED = Object.freeze({ kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" });
+const COUNTS = Object.freeze({
   hug: (c, e) => { c.hugs++; if (e.last && e.kind === "player") c.lastHugs++; },
   rescued: c => { c.rescues++; },
   push: (c, e) => { if (!e.blocked) c.pushes++; },
   star: c => { c.starCoins += CFG.STAR_COINS; },
   rest: c => { c.rests++; },
-  spent: (c, e) => { c[USED[e.kind]]++; } };
+  spent: (c, e) => { c[USED[e.kind]]++; } });
 // the slot an event counts for: the one that spent, the helper who rescued (SPEC-109), else the kid it is about
 function eventSlot(e) {
   if (e.type === "spent") return e.slot;
