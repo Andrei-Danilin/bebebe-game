@@ -119,7 +119,7 @@ Open the link in **Chrome** → menu ⋮ → **Install app** (or **Add to Home s
 
 ### The Android app
 
-The same game as a real Android app (SPEC-054; Google Play comes with a later spec): it opens offline from the first start, plays full screen in landscape, the Back button asks "Leave the game?" on the home screen, and the saved game is kept across updates and carried to a new phone by the family's Google backup (the developer never receives it). Debug builds for testing are the `debug-apk` artifact of the **Android** workflow on GitHub (Actions → Android → the latest run). Build it yourself, signing and versions: [`docs/android.md`](docs/android.md).
+The same game as a real Android app (SPEC-054; Google Play comes with a later spec): it opens offline from the first start, plays full screen in landscape, the Back button and the "Exit" button on the home screen ask "Leave the game?", and the saved game is kept across updates and carried to a new phone by the family's Google backup (the developer never receives it). Debug builds for testing are the `debug-apk` artifact of the **Android** workflow on GitHub (Actions → Android → the latest run). Build it yourself, signing and versions: [`docs/android.md`](docs/android.md).
 
 **Game updates (SPEC-061).** The app gets new game files from our site by itself, like the website does, without a Play update: it checks when it starts and when you come back (at most once an hour), downloads in the background and switches on the home screen or the map, never in the middle of a level. The files are signed, so a changed or unsigned copy is never used, and a version that does not start is put back automatically. If online play says the game needs an update, **Update now** fetches it at once. The check sends nothing that identifies you or your child. A Play update is only needed when the app itself changes. How a bundle is made, held or rolled back, and who keeps the signing key: [`docs/release-android.md`](docs/release-android.md).
 
@@ -177,7 +177,7 @@ Menus:
 
 | Screen | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `G` — Settings, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, Back / Select — Settings, B — "Leave the game?" | tap the buttons and the corner icons; Android Back — "Leave the game?" |
+| Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `G` — Settings, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, Back / Select — Settings, B — "Leave the game?" | tap the buttons and the corner icons; Android Back or the app's Exit button — "Leave the game?" |
 | Settings, For grown-ups | arrows — move the highlight, `Enter` / `Space` — press, `Esc` — back (a grown-ups card → For grown-ups → Settings → home) | D-pad — move, A — press, B — back | tap; Android Back — the same way back |
 | Level map | `←` / `→` — world (locked worlds are skipped), `↑` / `↓` — pick a stop, `Enter` — its level card, `Esc` — home | D-pad left/right or the shoulder buttons (LB / RB) — world, D-pad up/down — stop, A — card, B — home | tap a tab or a stop; swipe left/right — world |
 | Level lost ("Dad won this time!") | `Enter` / `Space` — Try again, `Q` / `Esc` — Map | A / Start — Try again, B — Map | Try again, Map |
