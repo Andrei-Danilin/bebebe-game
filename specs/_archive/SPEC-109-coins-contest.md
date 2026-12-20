@@ -1,6 +1,6 @@
 # SPEC-109 — Coins for actions, visible coins, the contest and its badges
 
-Status: ready
+Status: done (merged by "Merge SPEC-109", see git log)
 Complexity: L
 Branch: SPEC-109-coins-contest
 Decided by: the kids and Andrei, 2026-12-19 — the coins for a hug (+2), a rescue (+2), the last hug (+3), coins popping over the head, the per-player counts, the two badges worth +3 each, bots in the contest, online too. Claude: the tie rule, the compact win screen, the names of the rows and the code shape.
