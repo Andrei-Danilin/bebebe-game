@@ -156,8 +156,8 @@ test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip ico
 
 // SPEC-076: an alpha under 8 of 255 is not seen — the resampling leaves such a trace round secret_unknown (every other sprite counts every alpha)
 const FAINT = n => (n === "secret_unknown" ? 8 : 1);
-// SPEC-111: the snake of the Park sits in a green bush — its edge is green on purpose (the picture was checked by eye)
-const GREEN_EDGE = new Set(["snake_park"]);
+// SPEC-111: the snake of the Park sits in a green bush — up to 6 % of its edge is green on purpose (the picture was checked by eye); a fringe of the key colour is the whole edge
+const GREEN_SHARE = n => (n === "snake_park" ? 0.06 : 0.01);
 test("no green left at sprite edges @fast", async () => {
   const bad = [];
   for (const n of keyed) {
@@ -176,7 +176,7 @@ test("no green left at sprite edges @fast", async () => {
       if (g > 100 && g - Math.max(r, b) > 50) green++;           // green-dominant: a fringe of the key colour
     }
     if (!clear) bad.push(`${n}: no transparent pixels`);
-    else if (!GREEN_EDGE.has(n) && green > edge * 0.01) bad.push(`${n}: ${green} of ${edge} edge pixels green`);
+    else if (green > edge * GREEN_SHARE(n)) bad.push(`${n}: ${green} of ${edge} edge pixels green`);
   }
   expect(bad).toEqual([]);
 });
