@@ -405,35 +405,6 @@ test("writes reach an async backend in call order", async ({ page }) => {
 });
 
 // SPEC-107 (B1): the settle answers for every write of the flush, not for the last one — a native bridge answers in any order
-test("savesSettled waits for every write and says false when one was not stored, whatever the last one answered", async ({ page }) => {
-  await page.addInitScript(() => {
-    const store = {};
-    window.__failMain = false;
-    window.__bbSaveBackend = {
-      sync: true,
-      get: k => Promise.resolve(k in store ? store[k] : null),
-      set: (k, v) => new Promise(r => setTimeout(() => { const bad = window.__failMain && k === "bebebe-save"; if (!bad) store[k] = v; r(!bad); }, k === "bebebe-save" ? 60 : 5)),
-      remove: k => { delete store[k]; return Promise.resolve(true); },
-      keys: () => Promise.resolve(Object.keys(store))
-    };
-  });
-  const errors = await openGame(page, { sim: true });
-  const r = await page.evaluate(async () => {
-    const b = window.__bb;
-    await new Promise(x => setTimeout(x, 300));
-    const ok = await b.save.settled();
-    window.__failMain = true;
-    b.progress.coins += 1; b.save.queue(); b.save.flush();
-    b.reportError(new Error("another key, answered at once"));
-    const t0 = performance.now(), bad = await b.save.settled();
-    return { ok, bad, waited: performance.now() - t0 };
-  });
-  expect(r.ok, "all stored").toBe(true);
-  expect(r.bad, "the main key was not stored").toBe(false);
-  expect(r.waited, "it waited for the slow main write").toBeGreaterThan(30);
-  void errors;
-});
-
 // a sync backend whose writes of the main key follow window.__plan once the test sets it: [delay ms, stored] per call (else 5 ms, stored); window.__stored = what it holds
 const planBackend = page => page.addInitScript(() => {
   const store = {};
@@ -445,6 +416,25 @@ const planBackend = page => page.addInitScript(() => {
     remove: k => { delete store[k]; return Promise.resolve(true); },
     keys: () => Promise.resolve(Object.keys(store))
   };
+});
+
+test("savesSettled waits for every write and says false when one was not stored, whatever the last one answered", async ({ page }) => {
+  await planBackend(page);
+  const errors = await openGame(page, { sim: true });
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    await new Promise(x => setTimeout(x, 300));
+    const ok = await b.save.settled();
+    window.__plan = [[60, false]];                          // the main write is slow and fails; the next key is stored quickly
+    b.progress.coins += 1; b.save.queue(); b.save.flush();
+    b.reportError(new Error("another key, answered at once"));
+    const t0 = performance.now(), bad = await b.save.settled();
+    return { ok, bad, waited: performance.now() - t0 };
+  });
+  expect(r.ok, "all stored").toBe(true);
+  expect(r.bad, "the main key was not stored").toBe(false);
+  expect(r.waited, "it waited for the slow main write").toBeGreaterThan(30);
+  void errors;
 });
 
 test("savesSettled: the newest write of the main key decides, an older one answering last does not clear a failure", async ({ page }) => {

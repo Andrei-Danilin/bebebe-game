@@ -1,7 +1,7 @@
 // Gameplay rules decided by the kids (see docs/game-design.md). Each test pins one rule.
 const base = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const { expect } = base;
-const { LANGS, openGame, step, setupHug, frames, winKeysOpen, sharedPage, resetGame, reloadGame, softly, putOldSave, storedSave } = require("./helpers");
+const { LANGS, openGame, step, setupHug, frames, waitWinKeys, sharedPage, resetGame, reloadGame, softly, putOldSave, storedSave } = require("./helpers");
 
 // SPEC-018: the tests share one game page (one per context kind: the touch tests get their own) instead of a fresh page
 // each. Before every test resetGame() puts it back to a freshly opened game (storage, language, progress, names,
@@ -371,7 +371,7 @@ test("winning level 20 finishes the world", async ({ page }) => {
   expect(mid.mode).toBe("win");
   expect(mid.buttons).toContain("nextLevel");
   expect(mid.done).toBe(false);
-  await winKeysOpen(page);
+  await waitWinKeys(page);
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world, window.__bb.level])).toEqual(["play", "school", 4]);
   // level 20: the world is done, the win screen offers the map instead of a next level (SPEC-017)
@@ -400,7 +400,7 @@ test("winning level 20 finishes the world", async ({ page }) => {
     expect(await page.evaluate(() => window.__bb.winLine)).toBe(I[lang === "es" ? 1 : 2][1]);
   }
   // Enter (like the button) goes to the map, still in this world
-  await winKeysOpen(page);
+  await waitWinKeys(page);
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world])).toEqual(["map", "school"]);
 });

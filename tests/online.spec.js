@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, winKeysOpen, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, waitWinKeys, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap } = require("./online-mock");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
@@ -1657,7 +1657,7 @@ test.describe("a friend on the win screen when the host starts the next level", 
       ctl.next();
       await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
       await frames(page);
-      if (press.key) { await winKeysOpen(page); await page.keyboard.press(press.key); }   // (SPEC-107: the win screen takes no key at first)
+      if (press.key) { await waitWinKeys(page); await page.keyboard.press(press.key); }   // (SPEC-107: the win screen takes no key at first)
       else {
         const set = k => page.evaluate(n => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === n, value: 0 })) }]; }, k);
         await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
@@ -1771,7 +1771,7 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.progress.worlds.park.unlocked), "his next level").toBe(2);
       expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + I.back]);
       // Enter goes back to the room: step 1 with the map, the level the win opened chosen
-      await winKeysOpen(page);
+      await waitWinKeys(page);
       await page.keyboard.press("Enter");
       await waitView(page, "lobby");
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
@@ -1884,7 +1884,7 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
     // the host starts another level: Back to map (Enter) — the running level starts for him
     sock.send(JSON.stringify(roomState("play", 3)));
     await page.waitForFunction(() => window.__bb.online.next);
-    await winKeysOpen(page);
+    await waitWinKeys(page);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
   });
@@ -1956,7 +1956,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
         send(roomState("lobby", 1));
         await win();
         await frames(page);
-        await winKeysOpen(page);
+        await waitWinKeys(page);
         await page.keyboard.press("Enter");
         await back("Enter after the round");
       } else {
@@ -1964,7 +1964,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
       }
       const leaves = {
         "the button": async () => { await frames(page); const id = await page.evaluate(() => window.__bb.buttonRects.find(r => r.text.includes(window.__bb.I18N[window.__bb.lang].backToRoom)).id); await tap(page, id); },
-        Enter: async () => { await winKeysOpen(page); await page.keyboard.press("Enter"); },
+        Enter: async () => { await waitWinKeys(page); await page.keyboard.press("Enter"); },
         Escape: () => page.keyboard.press("Escape"),
         "pad B": async () => { for (const down of [[], [1], []]) { await page.evaluate(d => { window.__pads = [window.__pad(0, d)]; }, down); await frames(page); } },   // (a button held as the pad connects fires nothing: connect, press, release)
         "the shop's return": () => page.evaluate(() => window.__bb.shopAfterWin()),
@@ -2219,6 +2219,19 @@ test.describe("a refusal of the Room is a toast, 667×375", () => {
 const snapLittle = (i, extra = {}) => ({ i, x: 120 + i * 40, y: 220, d: 0, st: "ok", k: 0, mv: 0, sp: 0, w: 0, dn: 0, rs: 0, dz: 0, ha: 0, iv: 0, fx: [0, 0, 0], ks: 0, kt: 0, gc: 0, ...extra });
 const snapshotOf = (tick, kids, events = []) => ({ type: "snapshot", tick, ackSeq: 0, littles: kids, big: { x: 700, y: 500, d: 0, hp: 3, mhp: 3, st: "patrol", mv: 0, w: 0, stun: 0, slip: 0, sk: 0, bl: 0, kd: 0, fl: 0 },
   items: [], stars: [], kisses: [], shots: [], hud: { t: 5, hugs: 0, hp: 3, mhp: 3, ph: "play" }, events });
+// Winter footprints: each snapshot's new prints join the trail as it arrives, several in one frame, none twice
+test("winter's footprints: snapshots that arrive between two frames each add their prints once", async ({ page }) => {
+  const mock = await joinMock(page, ws => ws.send(JSON.stringify({ ...roomState("play", 1), world: "winter" })));
+  await inLevel(page);
+  const print = (i, t) => [100 + i, 200, t, i + 1, 0.5, 1];
+  const trick = (t, p) => ({ n: "footprints", t, st: { p }, fz: 0, mk: "" });
+  const send = (tick, t, p) => mock.ws.send(JSON.stringify({ ...snapshotOf(tick, [0, 1, 2, 3, 4].map(i => snapLittle(i))), trick: trick(t, p) }));
+  send(1, 1, [print(0, 0.4)]); send(2, 1.1, [print(1, 0.8)]); send(3, 1.2, [print(2, 1.2), print(3, 1.2)]);   // (no frame between them)
+  await page.waitForFunction(() => window.__bb.game.trick?.st.prints?.length >= 4, null, { timeout: 20000 });
+  await frames(page); await frames(page);
+  expect(await page.evaluate(() => window.__bb.game.trick.st.prints.map(p => p.id)), "every print, once, in order").toEqual([1, 2, 3, 4]);
+});
+
 test.describe("the online level on a phone, 667×375: the buttons are for this device's hero", () => {
   test.use(PHONE_CTX);
   test("a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown", async ({ page }) => {
@@ -2877,7 +2890,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(await b.evaluate(() => { const p = window.__bb.progress.worlds.park; return [p.unlocked, p.stars[1], Object.keys(p.won).join()]; }), "the friend's save: no stars, no unlock, even though the level is open in it").toEqual([20, 1, "1"]);
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the owner's save is written").toBe(2);
       // the win screen has one way on: back to the room (Enter); then the lobby again, the owner's new map reaches the friend
-      for (const p of [a, b]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
+      for (const p of [a, b]) { await waitWinKeys(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b]) await waitView(p, "lobby", 30000);
       await b.waitForFunction(() => window.__bb.online.state.map?.park?.unlocked === 2, null, { timeout: 20000 });
       expect(errA, "errors of A").toEqual([]);
@@ -2977,7 +2990,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       const ra = await online(a).then(o => o.result), rb = await online(b).then(o => o.result);
       expect([ra.owner, rb.owner, ra.mine.hugs, rb.mine.hugs]).toEqual([true, false, 1, 2]);
       expect(await online(c).then(o => o.result)).toBeNull();
-      for (const p of [a, b]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
+      for (const p of [a, b]) { await waitWinKeys(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b]) await waitView(p, "lobby", 30000);
       expect(await a.evaluate(() => window.__bb.online.state.slots.map(s => s.kind))).toEqual(["human", "human", "bot", "bot", "bot"]);
       for (const e of errs) expect(e).toEqual([]);
@@ -3054,7 +3067,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the host's save is written").toBe(2);
       expect((await storedSave(a)).online.share, "and so is his share").toBe(40);
       // Back to map: the host is at step 1 with his map, the opened level (2) highlighted and open — and, with his friends still in the room, Start directly (AC 4); the friends' cards say Level 2
-      for (const p of [a, b, c]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
+      for (const p of [a, b, c]) { await waitWinKeys(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b, c]) await waitView(p, "lobby", 30000);
       await a.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
       const oa2 = await online(a), m = oa2.map;

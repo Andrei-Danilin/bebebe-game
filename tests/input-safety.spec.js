@@ -5,7 +5,7 @@
 // - AC 7e: gamepads by Gamepad.index, players in the order the pads first connected; a pad lost during play pauses; the first
 //   poll after a (re)connect fires no button edges; pads without the standard mapping are not used for buttons.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step, setupHug, stubPads } = require("./helpers");
+const { openGame, frames, step, setupHug, stubPads, waitWinKeys } = require("./helpers");
 
 // CSS point of the centre of button `id` of this frame
 const centre = (page, id) => page.evaluate(k => {
@@ -258,7 +258,7 @@ test("the win screen takes no Space, Enter or Q for the first LOOK.WIN_KEY_GUARD
     await toWin();
     await page.keyboard.press(k);
     expect([k, await mode()], "held from play: the screen stays").toEqual([k, "win"]);
-    await page.waitForTimeout(guard + 100);
+    await waitWinKeys(page);
     await page.keyboard.press(k);
     expect([k, await mode() === "win"], "after the guard the key works").toEqual([k, false]);
   }

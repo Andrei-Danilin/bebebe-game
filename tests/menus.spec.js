@@ -2,7 +2,7 @@
 // the shop with the Wardrobe tab, the end-screen flows; desktop and phone 667×375 (fonts ×1 and ×1.15).
 const base = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
 const { expect } = base;
-const { textFloor, LANGS, openGame, frames, winKeysOpen, sharedPage, resetGame, ROOT, gameSource } = require("./helpers");
+const { textFloor, LANGS, openGame, frames, waitWinKeys, sharedPage, resetGame, ROOT, gameSource } = require("./helpers");
 const fs = require("fs");
 const path = require("path");
 
@@ -477,7 +477,7 @@ test("win and pause lead to the map, the shop and home", async ({ page }) => {
   // the last level of a world: Map · Shop (no next level); Enter = Map
   e = await end(() => { const b = window.__bb; b.world = "city"; b.progress.worlds.city.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.mode = "win"; });
   expect(e.names).toEqual(["toMap", "shopAfterWin"]);
-  await winKeysOpen(page);
+  await waitWinKeys(page);
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.world])).toEqual(["map", "city"]);
   // pause: Continue · Map · Home; Escape = continue, Q = Map; the Home button goes home
@@ -507,7 +507,7 @@ test("win and pause lead to the map, the shop and home", async ({ page }) => {
 
 // SPEC-106 AC 3: one key table — the numeric keypad's Enter does what Enter does on every screen (it did on most; the Character screen, the win screen and the story chapters ignored it)
 test("NumpadEnter does what Enter does on the Character screen, the win screen and the story chapters", async ({ page }) => {
-  const press = async (code, setup) => { await page.evaluate(setup); await frames(page); await winKeysOpen(page); await page.keyboard.press(code); await frames(page); return page.evaluate(() => [window.__bb.mode, window.__bb.world, (window.__bb.storyInfo || {}).index]); };
+  const press = async (code, setup) => { await page.evaluate(setup); await frames(page); await waitWinKeys(page); await page.keyboard.press(code); await frames(page); return page.evaluate(() => [window.__bb.mode, window.__bb.world, (window.__bb.storyInfo || {}).index]); };
   const shop = () => { const b = window.__bb; b.openShop("home", "items"); };
   const win = () => { const b = window.__bb; b.world = "city"; b.progress.worlds.city.unlocked = 20; b.level = 20; b.startGame(1); b.giveReward(true); b.mode = "win"; };
   const chapters = () => { const b = window.__bb; b.openStory("began", "home"); };
