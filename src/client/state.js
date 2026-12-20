@@ -24,7 +24,7 @@ export const ui = {
   found: /** @type {null | { id: string, t: number }} */ (null),   // SPEC-076: sticker just picked up
   secretNote: /** @type {null | { id: string, t: number, place?: any }} */ (null),   // SPEC-077: the "New secret!" note (a secret new on this device) and the seconds since
   secrets: { jokes: /** @type {{ id: string, slot: string, t: number, drip: number }[]} */ ([]), cone: /** @type {Record<string, boolean>} */ ({}), cap: false },   // SPEC-077: reset per game by level.js
-  tip: /** @type {null | string} */ (null), tipInfo: null,   // SPEC-042: "New here!" card
+  tip: /** @type {null | string} */ (null), tipInfo: null,   // SPEC-042: "New here!" card (the world it is for; SPEC-111: "snake" for the banana snake's)
   bigTag: /** @type {null | { x: number, y: number, w: number, h: number, below: boolean, sz: number, blocks: { x: number, y: number, w: number, h: number }[] }} */ (null),   // SPEC-048: Dad's name tag, this frame
   introDue: false,   // SPEC-048: main.js sets and clears
   tipPlay: /** @type {null | number} */ (null),   // SPEC-048: players the level starts with; null: opened by the ? button

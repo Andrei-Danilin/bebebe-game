@@ -98,7 +98,7 @@
         "syncRain": 15
       },
       "src/client/three/sync.js": {
-        "syncBig": 38,
+        "syncBig": 37,
         "syncLittle": 33,
         "syncScene": 26
       },
@@ -1053,7 +1053,7 @@
         "syncRain": 19
       },
       "src/client/three/sync.js": {
-        "syncBig": 47,
+        "syncBig": 46,
         "syncLittle": 43,
         "syncScene": 27
       },

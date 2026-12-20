@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { CFG } from "../../core/config.js";
 import { bigMood } from "../../core/mood.js";
-import { scared } from "../../core/snake.js";
+import { scared } from "../../core/hearing.js";
 import { bigCalm, visionPoly } from "../../core/vision.js";
 import { vrand } from "../../core/util.js";
 import { LOOK } from "../look.js";
@@ -36,6 +36,8 @@ const shakeV = new THREE.Vector3();   // SPEC-040 AC 10: the camera shake offset
 const bigFacing = () => G.big.dir + (inMenus() ? ui.menuSpin : 0);
 // ---------- Конус обзора и «зона обнимашек» ----------
 export const CONE_N = 48, coneBuf = [];
+/** the probe of the tests (__bb.dadPose): what Dad's model shows now (SPEC-111: the fright pose) */
+export const dadPose = b => { const m = modelOf(b); return { sweat: m.sweat.visible, cheeks: m.cheeks.visible, armsUp: m.arms[0].rotation.x < -2 && m.arms[1].rotation.x < -2 }; };
 const coneGeo = new THREE.BufferGeometry();
 
 const coneIdx = [];
@@ -264,7 +266,8 @@ function squashBig(m, b, t) {
   m.rig.scale.set(bs * (1 + wob), bs * (1 - wob), bs * (1 + wob));
 }
 // SPEC-111: scared by the banana snake (the blush state of a snake, `scared`): he jumps, both arms up, sweat on his face, no red cheeks, the mouth open
-function frightPose(m, t) {
+function frightPose(m, b, t) {
+  if (!scared(b) || lyingPose(b)) return;
   const J = LOOK.SNAKE_LOOK;
   m.rig.position.y = Math.abs(Math.sin(t * J.jumpSpeed)) * J.jump;
   m.legs[0].rotation.x = Math.sin(t * 2 * J.jumpSpeed) * 0.7; m.legs[1].rotation.x = -m.legs[0].rotation.x;
@@ -318,7 +321,7 @@ function syncBig(b, t) {
     m.arms[1].rotation.x = b.moving ? Math.sin(b.walk) * 0.5 : 0; m.arms[1].rotation.z = 0.25;
   } else { m.arms[0].rotation.z = -0.25; m.arms[1].rotation.z = 0.25; }   // как при постройке (k × 0.25)
   if (m.blink) m.blink.material.emissiveIntensity = Math.floor(t * 3) % 2 ? 1 : 0.2;
-  if (scared(b)) frightPose(m, t);                       // SPEC-111: the snake popped out
+  frightPose(m, b, t);                                                         // SPEC-111: the snake popped out
   bigWorldPose(m, b, t);                                 // SPEC-043: the cupcake in his hands, the ice, the plane look — over the pose above
 }
 // SPEC-040 AC 5: a tree or bush is the opaque instanced drawing until its fade starts; while it fades (and while it stays faded) it is drawn

@@ -17,13 +17,19 @@ import { drawLevelPreview } from "./level-preview.js";
 import { cpx } from "./layout.js";
 import { label, noteRows, noteText, rowsAt } from "./text.js";
 
-// the picture: the world's panel of the tip sheet (cover-fitted into the frame) or, without the art, the level preview with the trick's icon
-function drawTipPicture(world, x, y, w, h) {
-  const TL = LOOK.TIP_LOOK, sheet = tipPics(world).sheet, i = TIP_ART[world][1], P = LOOK.LEVEL_PREVIEW_LOOK, r = Math.min(w, h) * TL.corner;
+// the paper frame round a picture and the picture cover-fitted into it by `draw` () → whether it was drawn (SPEC-111: the snake's card draws its comic the same way)
+function framedArt(x, y, w, h, draw) {
+  const TL = LOOK.TIP_LOOK, P = LOOK.LEVEL_PREVIEW_LOOK, r = Math.min(w, h) * TL.corner;
   rr(x - TL.frame, y - TL.frame, w + 2 * TL.frame, h + 2 * TL.frame, r + TL.frame / 2); fillStroke(P.paper, P.line);
   ctx.save(); rr(x, y, w, h, r); ctx.clip();
-  const [fx, fy, fw, fh] = TL.panels[sheet][i], shown = drawArtCover(sheet, x, y, w, h, fx, fy, fw, fh);
+  const shown = draw();
   ctx.restore();
+  return shown;
+}
+// the picture: the world's panel of the tip sheet (cover-fitted into the frame) or, without the art, the level preview with the trick's icon
+function drawTipPicture(world, x, y, w, h) {
+  const TL = LOOK.TIP_LOOK, sheet = tipPics(world).sheet, i = TIP_ART[world][1];
+  const shown = framedArt(x, y, w, h, () => drawArtCover(sheet, x, y, w, h, ...TL.panels[sheet][i]));
   if (shown) return { x, y, w, h, fallback: false };
   const ph = w * H / W, pr = drawLevelPreview(world, 1, x, y + (h - ph) / 2, w, {});
   const ic = Math.min(w, h) * TL.iconFrac, trick = CFG.WORLD_TRICK[world];
@@ -64,11 +70,7 @@ export function drawSnakeTip() {
   const text = noteRows(L().snakeTip, size, minHint, textW, TL.lines, { maxH: bodyMax * TL.snakeTextFrac }), th = text.rows.length * text.sz * 1.2;
   const ph = Math.min(bodyMax - th - g - 2 * TL.frame, (textW - 2 * TL.frame) * TL.snakeRatio), pw = ph / TL.snakeRatio;
   const bodyH = ph + 2 * TL.frame + g + th, ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
-  const px = x + cw / 2 - pw / 2, py = body + TL.frame, P = LOOK.LEVEL_PREVIEW_LOOK, r = Math.min(pw, ph) * TL.corner;
-  rr(px - TL.frame, py - TL.frame, pw + 2 * TL.frame, ph + 2 * TL.frame, r + TL.frame / 2); fillStroke(P.paper, P.line);
-  ctx.save(); rr(px, py, pw, ph, r); ctx.clip();
-  const shown = drawArtCover(SNAKE_TIP_ART[0], px, py, pw, ph);
-  ctx.restore();
+  const px = x + cw / 2 - pw / 2, py = body + TL.frame, shown = framedArt(px, py, pw, ph, () => drawArtCover(SNAKE_TIP_ART[0], px, py, pw, ph));
   if (!shown) label("🐍", px + pw / 2, py + ph / 2, ph * 0.6, "#fff");
   ui.hudRects.push({ id: "tip:picture", x: px - TL.frame, y: py - TL.frame, w: pw + 2 * TL.frame, h: ph + 2 * TL.frame });
   rowsAt("tip:snake", text, x + cw / 2, py + ph + TL.frame + g, M.lockedInk, 800, L().snakeTip);

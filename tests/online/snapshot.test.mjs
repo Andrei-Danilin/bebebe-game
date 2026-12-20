@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
 import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
-import { scared } from "../../src/core/snake.js";
+import { scared } from "../../src/core/hearing.js";
 import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });

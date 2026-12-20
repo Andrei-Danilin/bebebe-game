@@ -12,8 +12,6 @@ import { G } from "./active.js";
 
 /** the seed of a level's own stream for the snake's place */
 const snakeSeed = (world, level) => levelSeed(world, level) * 6113 + 41;
-/** is Dad scared now (the blush of no thrower)? */
-export const scared = b => b.blush > 0 && b.blushBy < 0;
 
 // the cell of the level now built (the active game): { x, y } or null when no cell is fit. Fit: Dad can walk there and the kids can (minFromKids steps from their door), outside the houses, their
 // door aprons and the trick's pieces, not on or next to the sticker's spot, not a dead end (Dad passes by). Its own stream: snakeSeed
@@ -35,8 +33,8 @@ export function placeSnake() {
   const cell = snakeSpot();
   if (cell) G.snake = { cell, ...cellCenter(cell.x, cell.y), state: "hidden", t: 0, cd: 0, uses: 0 };
 }
-// Dad can be scared: he is up to something of his own (not lying, stunned, red from a kiss, on the kind walk, in his house for the rain) and the win is not decided
-const canScare = b => !(b.kind || b.inside || b.stun > 0 || b.slip > 0 || b.blush > 0) && G.phase === "play" && G.pendingWin <= 0;
+// Dad can be scared: he is up to something of his own (not lying, stunned, red from a kiss, on the kind walk, in his house for the rain, moved by a player) and the win is not decided
+const canScare = b => !(b.kind || b.inside || b.stun > 0 || b.slip > 0 || b.blush > 0 || G.inputs.big) && G.phase === "play" && G.pendingWin <= 0;
 function pop(s) {
   const S = CFG.SNAKE, b = G.big;
   s.state = "out"; s.t = S.out; s.cd = S.out + S.cooldown; s.uses++;

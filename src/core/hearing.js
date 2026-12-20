@@ -56,8 +56,10 @@ export function hearNoise(dt) {
 }
 const SLIP_MARK = Object.freeze({ banana: "🍌💫", melon: "🍉💫", ball: "💫", eat: "🧁💗", freeze: "🧊" });   // SPEC-043
 export const SLIP_MARKS = Object.freeze(Object.values(SLIP_MARK));   // every mark of the things that lay him down (draw.js puts them all at the same spot)
+/** SPEC-111: is Dad scared by the banana snake (the blush of no thrower, `blushBy` −1; core/snake.js)? */
+export const scared = b => b.blush > 0 && b.blushBy < 0;
 // SPEC-111: scared by the snake (😱), not shy (💗)
-const blushMark = () => (G.big.blushBy < 0 ? "😱" : "💗");
+const blushMark = () => (scared(G.big) ? "😱" : "💗");
 // значок над Большим (тот же порядок, что рисуется): 🍌💫, ?!, 💗, ❓ (обернулся на топот), 👂 (слышит), 💦, !
 export function bigMark() {
   if (G.big.kind) return "💗";                               // SPEC-022: подобрел — не «!» и не «👂»

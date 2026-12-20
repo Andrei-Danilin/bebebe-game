@@ -339,3 +339,11 @@ test("secretsCount is the secrets a progress has — the ones of the list only",
   assert.equal(secretsCount(p), 2);
   assert.equal(secretsCount(null), 0);
 });
+
+// SPEC-111: the banana snake's fright is `blush` too, but no kiss made it: a kiss that hits then is no double kiss
+test("doublekiss: a kiss at a Dad the banana snake scared is no double kiss", () => {
+  const g = scene("park", 6, { stock: { kisses: 9 } });
+  Object.assign(g.big, { blush: 3, blushBy: -1 });
+  const l = g.littles[0]; place(l, 400, 320, 0); l.kissCd = 0; g.inputs[l.slot].kiss = true; run(g, 0.5);
+  assert.equal(found(g).length, 0);
+});

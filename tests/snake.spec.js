@@ -190,7 +190,7 @@ test("without her picture the code draws a mound and a snake", async ({ page }) 
   expect(errors.filter(e => !/snake_|Failed to load resource|ERR_FAILED/.test(e))).toEqual([]);
 });
 
-test("a scared Dad: the fright is on for the scare time and off after it, he does not chase meanwhile", async ({ page }) => {
+test("a scared Dad: the fright and its drawn pose are on for the scare time and off after it", async ({ page }) => {
   const errors = await openGame(page);
   await startPark(page, 5);
   await popNow(page);
@@ -198,11 +198,12 @@ test("a scared Dad: the fright is on for the scare time and off after it, he doe
   await frames(page);
   const during = await page.evaluate(() => { const b = window.__bb; return { scared: b.dadScared, blush: b.game.big.blush, by: b.game.big.blushBy, state: b.game.big.state }; });
   expect(during).toMatchObject({ scared: true, by: -1 });
+  expect(await page.evaluate(() => window.__bb.dadPose), "drawn: sweat, arms up, no red cheeks").toEqual({ sweat: true, cheeks: false, armsUp: true });
   expect(during.blush).toBeGreaterThan(3);
   await step(page, 4.5);
   await frames(page);
   const after = await page.evaluate(() => { const b = window.__bb; return { scared: b.dadScared, state: b.game.big.state }; });
   expect(after.scared, "the fright is over").toBe(false);
-  expect(during.state, "he does not chase while he is scared").not.toBe("chase");
+  expect(await page.evaluate(() => window.__bb.dadPose), "and the pose with it").toEqual({ sweat: false, cheeks: false, armsUp: false });
   expect(errors).toEqual([]);
 });

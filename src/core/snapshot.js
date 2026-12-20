@@ -4,6 +4,7 @@
 // not sent (a client builds it from world + n with its own core: the same generator) nor are the world trick's pieces — only its moving state. Pure: no Workers API, no client. Core module.
 import { CFG, levelsPerWorld, WORLDS } from "./config.js";
 import { BADGE_KEYS } from "./contest.js";
+import { scared } from "./hearing.js";
 import { validShare } from "./online-reward.js";
 import { DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 
@@ -29,9 +30,9 @@ export function decodeLittle(l, s) {
 
 // ---------- Dad ----------
 export const encodeBig = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,
-  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}), ...(b.hugCd > 0 ? { hc: r2(b.hugCd) } : {}), ...(b.blush > 0 && b.blushBy < 0 ? { sc: 1 } : {}) });   // SPEC-062: hc — Dad's hug cooldown (the client's predicted hug asks it), left out at 0   // SPEC-051: in — inside his house during the coin rain
+  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}), ...(b.hugCd > 0 ? { hc: r2(b.hugCd) } : {}), ...(scared(b) ? { sc: 1 } : {}) });   // SPEC-062: hc — Dad's hug cooldown (the client's predicted hug asks it), left out at 0   // SPEC-051: in — inside his house during the coin rain
 export function decodeBig(B, nb) {
-  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in; B.hugCd = nb.hc ?? 0; B.blushBy = nb.sc ? -1 : 0;   // SPEC-111: sc — the blush is a fright (the snake's), not a kiss's
+  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in; B.hugCd = nb.hc ?? 0; B.blushBy = nb.sc === 1 ? -1 : 0;   // SPEC-111: sc — the blush is a fright (the snake's), not a kiss's
 }
 
 // ---------- things on the ground and in the air ----------

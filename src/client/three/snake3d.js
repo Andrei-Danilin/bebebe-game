@@ -19,7 +19,7 @@ function drawPicture(c, img, from) {
   const sc = TEX / Math.max(img.width, img.height), w = img.width * sc, top = img.height * from;
   c.drawImage(img, 0, top, img.width, img.height - top, (TEX - w) / 2, TEX - (img.height - top) * sc, w, (img.height - top) * sc);
 }
-// no picture: a mound of the world's colour; with the snake: a yellow body with spots, a round head, eyes and a tongue
+// no picture: a mound of the world's colour; with the snake: a yellow body, a round head, eyes and a tongue
 function drawCode(c, world, full) {
   const L = LOOK.SNAKE_LOOK, m = TEX / 2;
   c.lineWidth = L.inkW; c.strokeStyle = L.ink;
@@ -39,7 +39,7 @@ function drawCode(c, world, full) {
 const painter = (world, full) => c => { const img = art(snakeName(world)); if (img) drawPicture(c, img, full ? 0 : LOOK.SNAKE_LOOK.cover[world]); else drawCode(c, world, full); };
 // a standing quad: its origin is its bottom edge (it turns and squashes from the ground)
 function standing(draw) {
-  const q = quad(draw, LOOK.SNAKE_LOOK.size), L = LOOK.SNAKE_LOOK;
+  const L = LOOK.SNAKE_LOOK, q = quad(draw, L.size);
   q.geometry.translate(0, L.size / 2, 0);
   return q;
 }

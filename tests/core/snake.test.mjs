@@ -2,7 +2,7 @@
 // One per level from level 5 of every world, never in a practice game. Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, COLS, WORLDS, createGame, findPath, findSpot, levelsPerWorld, pathFromKids, scared, snakeSpot, update, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, WORLDS, bigMark, createGame, findPath, findSpot, levelsPerWorld, pathFromKids, scared, snakeSpot, update, withGame } from "../../src/core/index.js";
 import { decodeBig, decodeSnake, encodeBig, encodeSnake } from "../../src/core/snapshot.js";
 
 const DT = CFG.STEP, S = CFG.SNAKE;
@@ -142,4 +142,16 @@ test("the snapshot: her state and the fright flag round-trip, and what arrives i
   const none = game("park", 2, { fx: false }); decodeSnake(none, { s: 1, t: 1, u: 1 });
   assert.equal(none.snake, null, "a level without her stays without her");
   assert.ok(!("sc" in encodeBig(game("park", 6, { fx: false }).big)), "no flag when calm");
+});
+
+test("the mark over a scared Dad is 😱, over a shy one 💗; not for a kind Dad (the walk home, the coin rain) and not under a player's Dad", () => {
+  const g = game("park", 6); near(g); tick(g, DT * 2);
+  assert.ok(scared(g.big));
+  assert.equal(withGame(g, bigMark), "😱");
+  Object.assign(g.big, { blushBy: 0 });
+  assert.equal(withGame(g, bigMark), "💗");
+  const kind = game("park", 6); near(kind); kind.big.kind = true; tick(kind, DT * 5);
+  assert.equal(kind.snake.uses, 0, "the kind walk home and the coin rain: nobody is scared");
+  const player = game("park", 6); near(player); player.inputs.big = { x: 0, y: 0 }; tick(player, DT * 5);
+  assert.equal(player.snake.uses, 0, "a Dad a player moves is not scared (no frozen player)");
 });

@@ -124,6 +124,7 @@
  "snakeMeshes": "function",
  "snake": "getter",
  "dadScared": "getter",
+ "dadPose": "getter",
  "openSnakeTip": "function",
  "snakeTipDue": "function",
  "finds": "getter",
