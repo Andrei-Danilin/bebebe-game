@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, contestOf, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, contestOf, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -180,7 +180,7 @@ export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
 }
 
 export const stepGame = (game, dt = CFG.STEP) => step(game, dt);
-export const isOver = game => game.phase === "won";
+export const isOver = game => game.phase === "won" || game.phase === "lost";   // SPEC-110: a lost level (the team's 3rd rest) ends the room's game too
 
 // ---------- snapshots ----------
 // the encoders are core/snapshot.js (the client decodes with the same file); the Room adds the events and each client's ackSeq
@@ -216,16 +216,24 @@ export const snapshotOf = encodeSnapshot;
 //  - `opened` { world, n, by } is what the win opened for the room (the next level, or the first of the next world); `by` is the owner's slot. Display only: only the owner's `gain` changes a save.
 const ACTION_LINES = Object.freeze(["hugs", "rescues", "lastHug", "badges"]);   // SPEC-109: the lines a kid's own actions pay, in the order of the win screen
 const here = (s, now) => !!s && (s.awayUntil === null || s.awayUntil > now);
+// SPEC-110: the result of a lost level for one kid: what leaving early pays (computeReward's loss: his hugs and rescues as lines; the star coins were paid as picked up), no owner, no gain, nothing opened.
+// `base` is the result's common part (a slot's message with his counts in `mine`)
+function lostResult(base, level) {
+  const m = base.mine, stats = { ...level.stats, playerHugs: m ? m.hugs : 0, playerRescues: m ? m.rescues : 0, lastHugs: 0, badges: 0, starCoins: m ? m.starCoins : 0, rainCoins: 0 };
+  const { reward, lines } = computeReward(freshProgress(), { ...level, stats });
+  const coins = { hugs: 0, ...Object.fromEntries(lines.map(ln => [ln.reason, ln.amount])), total: lines.reduce((s, ln) => s + ln.amount, 0) };
+  return { ...base, owner: false, host: null, friends: 0, coins, lines, opened: null, gain: null, reward: { ...reward, worldOpened: null } };
+}
 export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash: lobby.owner === null ? null : lobby.slots[lobby.owner]?.tokenHash ?? null, map: lobby.map ?? null, entitlement });
 /**
  * @param {any} game @param {any} lobby @param {{ id?: number, now?: number }} [o]
  * @returns {{ results: any[], owner: null | { slot: number, hash: string, gain: any, opened: any, entitlement: string, split: any } }} results[i] is slot i's message (the Room sends the ones of kids in the room)
  */
 export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
-  const r = withGame(game, () => levelResult(game.phase === "won"));
+  const r = withGame(game, () => levelResult(game.phase === "won"));   // (a game that ends is won or lost: SPEC-110)
   const { perSlot, contest: _core, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
   const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
-  if (!level.win) return { results: slots.map(base), owner: null };
+  if (!level.win) return { results: slots.map(i => lostResult(base(i), level)), owner: null };   // SPEC-110: a lost level pays every kid as leaving early; it opens nothing
   // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room (here) are paid, a bot's badge is shown only
   const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName)), contest = contestOf(perSlot, s => paidSlots.has(s));
   const badgesOf = i => contest.rows.find(q => q.slot === slotName(i))?.badges.length ?? 0;
@@ -264,6 +272,16 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
       reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...actionParts, ...part("rain", rain)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
   });
   return { results, owner };
+}
+// TEST HOOK (TEST_HOOKS=1 only; room.js): the team's 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's: hugs[i], rescues[i], stars[i]
+export function forceLoss(game, spec = {}) {
+  withGame(game, () => {
+    (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });
+    (spec.rescues ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; } });
+    (spec.stars ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; } });
+    game.stats.rests = CFG.REST_LIMIT;
+    loseSoon();
+  });
 }
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups for kid i, `last`: the kid whose hug took the last heart — so a test can check the
 // rewards without playing a level

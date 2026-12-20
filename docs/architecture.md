@@ -192,6 +192,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/online-map.js` | the host's map in the online lobby: `hostMapGeom`, `drawHostMap` (world chips, 20 level cells via `paintStop`, share control) | — |
 | `src/client/ui/online-slots.js` | the room's five kid slots: `slotGeom`, `slotName` (`nameFit`), `drawSlot`, `heroBox`; starts the preview render from the 2D layer | `budget`, `totalRenders` |
 | `src/client/ui/hud.js` | the in-game HUD on a computer (`drawHUD`), HUD texts, kit and heard hints, kiss / kit buttons, the 👣 toggle, the level banner (`drawBanner`, `placePhoneBanner`) | — |
+| `src/client/ui/houses.js` | SPEC-110: the three little houses of the team's rests under the chips (`drawHouses`; a house with Zzz = a rest used, a grey one = left; code-drawn without the pictures) | — |
 | `src/client/preview-data.js` | the level card's preview data: `previewDataOf` (core `levelPreview`, built when the card opens, a small cache) | — |
 | `src/client/ui/level-preview.js` | the level card's picture: `levelPreviewOf` (paints the map once on an offscreen canvas), `drawLevelPreview` | — |
 | `src/client/ui/map.js` | the level map (world tabs, 20 stops) and the level card (preview, type, stars, buttons); keep-out areas for the houses (`keepRects`, `stopRects`) | — |

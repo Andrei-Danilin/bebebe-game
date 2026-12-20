@@ -7,7 +7,7 @@ import { clamp } from "../../core/util.js";
 import { LOOK } from "../look.js";
 import { CSS_H, CSS_W, onFit, PHONE, setOnFit, UH, UW } from "../screen.js";
 import { camBase, camera, camTarget, P, shadowsOn, sun, U, WALL_H } from "./setup.js";
-import { cpx, minimapRect, phoneTopBar, showMinimap, teamRect } from "../ui/layout.js";
+import { cornerBottom, cpx, minimapRect, phoneTopBar, showMinimap, teamRect } from "../ui/layout.js";
 import { G } from "../../core/active.js";
 import { mode } from "../state.js";
 
@@ -84,7 +84,7 @@ function followGoal(l, x, y) {
   const g = clampLook(x, y);
   if (!showMinimap()) return g;
   const pad = cpx(LOOK.CAM_HERO_PAD), side = cpx(LOOK.CAM_HERO_SIDE), ramp = cpx(LOOK.CAM_HERO_RAMP), extra = LOOK.CAM_EDGE_MAX - LOOK.CAM_EDGE;
-  const mm = minimapRect(), tr = teamRect(), topY = phoneTopBar() + pad, mmX = Math.min(mm.x, tr.x) - pad, mmY = tr.y + tr.h + pad;   // левый край угла — мини-карта или кружки, что левее
+  const mm = minimapRect(), tr = teamRect(), topY = phoneTopBar() + pad, mmX = Math.min(mm.x, tr.x) - pad, mmY = cornerBottom() + pad;   // левый край угла — мини-карта или кружки, что левее
   const move = (dx, dy) => { const c = clampLook(g.x + dx, g.y + dy, extra), d = Math.hypot(c.x - g.x, c.y - g.y); g.x = c.x; g.y = c.y; return d; };
   for (let pass = 0; pass < 3; pass++) {
     for (const h of [0, LOOK.CAM_HERO_H]) {

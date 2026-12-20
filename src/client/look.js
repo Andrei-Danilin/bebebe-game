@@ -125,6 +125,9 @@ export const LOOK = {
   WIN_GAP: 0.3,                            // зазор между заголовком и строкой — доля кегля строки (не меньше 0,25)
   WIN_STARS: { y: 110, r: 18, gap: 3 },    // ряд звёзд телефона, CSS px: центр по y от верха рамки, радиус, зазор от заголовка
   WIN_PHONE: { starStep: 50, checksY: 146, checksStep: 20, contestY: 198 },   // SPEC-109: the phone's left column, CSS px from the frame's top: the stars' step, the first ✔ line and its step, the contest block
+  HOUSES: { desk: { cell: 28, h: 30, gap: 6 }, phone: { cell: 22, h: 26 }, pad: 5 },   // SPEC-110: the three little houses (the team's rests) under the team's chips — a house is `cell` wide (desk: UI px, phone: CSS px), the plate `h` high; pad — the plate's side padding (CSS px on a phone), gap — below the chips (desk)
+  LOSE_DESK: { titleY: 36, subGap: 14, pic: 330, linesW: 340, buttonsH: 66 },   // SPEC-110: the lose sheet on a computer (UI px, from the card's content box): the title's top, the gap under it, the picture's side, the earned lines' width, the buttons' height
+  LOSE_PHONE: { title: 30, sub: 16, picSide: 0.42, linesGap: 6 },   // SPEC-110: the phone's lose screen (CSS px): the title's and the line's top size, the picture's side as a share of the frame's width, the gap above the earned lines
   WIN_DESK: { contestY: 352, bottom: 450, noteY: 478, buttonsY: 536 },   // SPEC-109: the computer's win sheet (UI px): the contest block's top, the end of the reward lines and the contest, the notes' centre, the buttons' top
   WIN_TITLE_DESK: { size: 30, min: 20 },   // заголовок на компьютере: кегль до size, самый мелкий min (мельче — две строки)
   // SPEC-033: запас ширины подписи цены «Взять за 🪙 N» (шрифты CI и iPhone шире); не влезла — короче
@@ -161,13 +164,13 @@ export const LOOK = {
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500, slowMs: 25, slowShare: 0.25 }
   },
   // SPEC-020: бумажный вид экранов: logoH (desk UI px / phone CSS px), sheet — кусок страницы menu_bg (доли), tape* — скотч, btnCorner / offBtn — бумажные кнопки
-  // winBox / pauseBox — листы [ширина, верх, высота]; stop / glow / stamp / coin* — карта; fx* / pop* — частицы; ink — цвета надписей; darkInk / halo* — заливка label()
+  // winBox / loseBox / pauseBox — листы [ширина, верх, высота]; stop / glow / stamp / coin* — карта; fx* / pop* — частицы; ink — цвета надписей; darkInk / halo* — заливка label()
   PAPER: { logoH: 132, phoneLogoH: 92, sheet: [0.3, 0.22, 0.45, 0.55], tapeW: 64, tapeH: 20, tape: "rgba(255,255,255,.62)", tapeLine: "rgba(120,120,120,.45)",
     insetCover: 0.5,   // SPEC-074: край наклейки — первый столбец (строка), нарисованный хотя бы в этой доле средней трети (inset.js)
     insetAlpha: 128,   // SPEC-032: пиксель с непрозрачностью больше этой (0–255) — уже нарисованная наклейка
     btnCorner: 0.34, offBtn: "#a3a3a3", cache: 3, heart: 1.3, hudIcon: 1.12, stickBase: 0.9, knob: 24,
     ink: { text: "#2e2116", good: "#15803d", off: "#64748b", gold: "#b45309", bad: "#b91c1c", line: "rgba(61,43,31,.45)" },
-    fxHeart: 0.55, fxStar: 0.45, fxDust: 0.6, fxConfetti: 0.45, popBurst: 1.7, popH: 2.4, winBox: [800, 24, 596], pauseBox: [700, 190, 220], stop: 1.12, glow: 1.25, stamp: 0.62, pen: "rgba(40,60,160,.85)", coinLeft: 0.36, coinRight: 0.08,
+    fxHeart: 0.55, fxStar: 0.45, fxDust: 0.6, fxConfetti: 0.45, popBurst: 1.7, popH: 2.4, winBox: [800, 24, 596], loseBox: [800, 60, 520], pauseBox: [700, 190, 220], stop: 1.12, glow: 1.25, stamp: 0.62, pen: "rgba(40,60,160,.85)", coinLeft: 0.36, coinRight: 0.08,
     darkInk: 0.35, halo: "rgba(255,250,235,.9)", haloW: 0.12,
     emojiArt: 1.15, iconOnly: 0.78,   // SPEC-027: картинка вместо эмодзи в надписи (× кегля); значок на кнопке без надписи (× высоты)
     arrow: { h: 0.7, w: 0.87 } },     // SPEC-091: ▶ ◀ as a triangle: height × font size, width × height (never wider than the glyph)

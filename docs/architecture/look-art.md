@@ -18,7 +18,7 @@ Part of the code map: [architecture.md](../architecture.md).
 - Key options per source or per sprite (`rekey`): `coreFrac` / `distFrac`, `edge` (soft unmixed + despilled edge), `holeMin` (keeps enclosed patches of the key colour opaque for that sprite only). Extras: `erase` (circles painted with the colour around them, after keying; also allowed on a `paper` picture), `clear`
   (circles painted with the sheet green before keying, so a part glued to an object keys out), `circles` (the joystick knob).
 - Size classes are caps only, never upscaled: `icon` 256, `button` 512, `logo` 1024, `background` 1600.
-- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 5900 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
+- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 6000 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
 
 ### Sheets and what they map to
 

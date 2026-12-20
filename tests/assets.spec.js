@@ -191,7 +191,7 @@ test("assets fit the budget @fast", async () => {
   }
   expect(over).toEqual([]);
   expect(total).toBeLessThanOrEqual(manifest.budget.totalKB * 1024);
-  expect(manifest.budget).toEqual({ totalKB: 5900, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB)
+  expect(manifest.budget).toEqual({ totalKB: 6000, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB); SPEC-110: → 6000 (the lose scene at quality 70 and 1000 px, 90 KB, and the two HUD houses, 12 KB: 5893 → 5995 KB)
   // never upscaled: sprites stay within their size class
   const tooBig = [];
   for (const s of manifest.sources) {

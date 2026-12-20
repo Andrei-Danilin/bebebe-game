@@ -497,7 +497,7 @@ node scripts/soak.js   # a 30-minute autopilot play session on the phone profile
    `"size"` (`icon`, `button`, `logo`, `background`) and the sprite names (`"names"` in reading order, `null` skips a
    duplicate). `node scripts/assets.js --debug <file>` lists the pieces it finds on a sheet, so you can count and name them.
 3. Run `npm run assets`: it writes `assets/`, updates the sprite lists in `src/client/art-names.js` and `sw.js`, and prints the sizes
-   (budget 5900 KB, one background ≤ 250 KB). Look at the new sprites, then commit `art/`, `scripts/assets.json`, `assets/`,
+   (budget 6000 KB, one background ≤ 250 KB). Look at the new sprites, then commit `art/`, `scripts/assets.json`, `assets/`,
    `src/client/art-names.js` and `sw.js` together. Using a new sprite in the game is a spec's job (the code draws it with a fallback).
 
 ### Local test runs: GPU and low priority (SPEC-023)

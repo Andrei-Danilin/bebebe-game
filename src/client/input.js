@@ -3,7 +3,7 @@
 
 import { CFG } from "../core/config.js";
 import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, shopBackKey, switchShopTab, toMap } from "./menus.js";
-import { pauseGame, pressKiss, pressKit, resumeGame } from "./level.js";
+import { pauseGame, pressKiss, pressKit, resumeGame, retryLevel } from "./level.js";
 import { goBack, nextLang, toggleMusic, toggleSound } from "./flow.js";
 import { openStory, sceneNext, scenePrev, sceneSkip, setStoryPage, storyBackKey, storyStep, watchChapter } from "./scenes.js";
 import { setMode } from "./nav.js";
@@ -37,7 +37,7 @@ const keys = new Set();
 // The screens with a ring (and the home screen) are not in this table: they use RINGS below.
 const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
 const padPlayer = pad => (G.players === 1 ? 0 : pad);
-// the win screen's keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
+// the win and lose screens' keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
 const winKeysOpen = () => performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
@@ -78,6 +78,7 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
   pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
     { keys: ["KeyP"], pad: [9, 0], act: resumeGame }, { keys: ["KeyQ"], pad: [1], act: () => (G.tutorialGame ? tutorialSkip : toMap)() }],
   win: [{ keys: OK, when: winKeysOpen, tap: true, act: nextLevel }, { pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }],
+  lose: [{ keys: OK, when: winKeysOpen, tap: true, act: retryLevel }, { pad: [0, 9], tap: true, act: retryLevel }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }],   // SPEC-110: Enter / A — try again (online: back to the room), Q / B — the map
 });
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
 const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };

@@ -33,12 +33,17 @@ test("detector: every allowed way to stand still is exempt", () => {
   assert.ok(!stallExempt(fakeGame()));
 });
 
+// (SPEC-110: these runs watch Dad, not the rests: the rest limit is lifted while they play)
 const play = (world, n, style, seed, seconds) => {
   setProgress(null);
-  const g = createGame({ world, n, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
-  withGame(g, () => autopilot(true, style));
-  for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) step(g, DT);
-  return g;
+  const limit = CFG.REST_LIMIT;
+  CFG.REST_LIMIT = Infinity;
+  try {
+    const g = createGame({ world, n, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
+    withGame(g, () => autopilot(true, style));
+    for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) step(g, DT);
+    return g;
+  } finally { CFG.REST_LIMIT = limit; }
 };
 
 // AC 4: the hangs of the balance report (seeds of its runs) — Dad stood in "search" / "patrol" against a wall or a fallen friend for ever
