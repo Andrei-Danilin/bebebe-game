@@ -18,7 +18,7 @@ test("AC 15b: __bb.perf() has every field after 2 s of play", { tag: "@fast" }, 
   await page.waitForFunction(() => window.__bb.perf().frames >= 20, null, { timeout: 60_000, polling: 100 });
   const r = await page.evaluate(() => ({ p: window.__bb.perf(), max: window.__bb.CFG.PERF_LOOK.frames, level: `${window.__bb.world} ${window.__bb.level}` }));
   const p = r.p;
-  expect(Object.keys(p).sort()).toEqual(["artBytes", "caches", "canvas", "dpr", "draw", "fps", "fpsP", "frameMs", "frames", "gameRealRatio", "gameSec", "heap", "level", "memory", "programs", "realSec", "tier"].sort());
+  expect(Object.keys(p).sort()).toEqual(["artBytes", "caches", "canvas", "cost", "dpr", "draw", "fps", "fpsP", "frameMs", "frames", "gameRealRatio", "gameSec", "heap", "level", "memory", "programs", "realSec", "tier"].sort());
   expect(r.max).toBe(300);
   expect(p.frames).toBeLessThanOrEqual(r.max);
   expect(p.fps).toBeGreaterThan(0);
@@ -439,7 +439,7 @@ test.describe("SPEC-102 name pictures on a phone", () => {
     const errors = await openGame(page, { query: "?phone=1" });
     await frames(page);
     const r = await page.evaluate(async () => {
-      const S = await import("./src/client/screen.js"), T = await import("./src/client/ui/text.js");
+      const S = await import("./src/client/screen.js"), T = await import("./src/client/ui/text.js"), PIC = await import("./src/client/ui/picture.js");
       const { ctx } = S, names = ["Álvaro", "Épsilon Ñandú", "Ángela", "Йосиф", "Ёжик Щука", "gypsy Jorge", "ÁÉÍ"], out = { view: S.VIEW, ratio: [], boxes: [] };
       const ink = (x, y, size) => {
         ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -456,7 +456,7 @@ test.describe("SPEC-102 name pictures on a phone", () => {
       try {
         for (const size of [12, 15, 20]) for (const color of ["#ffffff", "#ff4d4d", "#222222"]) for (const name of names) {
           const x = 200.3, y = 100.6;
-          T.dropTextPictures(); seen.length = 0;
+          PIC.dropPictures(); seen.length = 0;
           T.label(name, x, y, size, color); const a = ink(x, y, size);
           T.labelPicture(name, x, y, size, color); const b = ink(x, y, size);
           out.ratio.push(...seen); out.boxes.push({ name, size, color, label: a, picture: b });
@@ -746,4 +746,140 @@ test("SPEC-047 AC 12: with music playing the memory numbers hold — sprites at 
   expect(bytes.decoded, "AUDIO.DECODED_MAX").toBeLessThanOrEqual(bytes.max);
   expect(d.loaded.filter(n => ["theme", "story", "boss", "theme_song"].includes(n) || n.startsWith("world_") && n !== "world_open")).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+// ---- SPEC-112: lighter play frames on weak phones ----
+// The phone profile: 667×375 at 2×, the touch HUD. Every check runs inside one evaluate, so the frame loop does not move the game or the time between two draws.
+test.describe("SPEC-112 the phone's 2D layer", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 }, deviceScaleFactor: 2 });
+  const openPlay = async page => {
+    const errors = await openGame(page, { query: "?phone=1" });
+    await page.evaluate(() => { const b = window.__bb; b.seedRandom(7); b.world = "park"; b.level = 3; b.startGame(1); b.big.state = "look"; b.big.timer = 999; });
+    await frames(page);
+    return errors;
+  };
+  test("SPEC-112 AC 1: a plate picture is the plate drawn by path", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openPlay(page);
+    const r = await page.evaluate(async () => {
+      const S = await import("./src/client/screen.js"), D = await import("./src/client/ui/draw.js"), { ctx } = S;
+      const box = (x, y, w, h) => {
+        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const X = Math.floor((x - 8) * S.VIEW), Y = Math.floor((y - 8) * S.VIEW), W = Math.ceil((w + 16) * S.VIEW), H = Math.ceil((h + 16) * S.VIEW), d = ctx.getImageData(X, Y, W, H).data;
+        let x0 = W, y0 = H, x1 = -1, y1 = -1, ink = 0;
+        for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = d[(j * W + i) * 4 + 3]; if (a > 8) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); ink += a; } }
+        ctx.clearRect(X, Y, W, H); ctx.restore();
+        return { box: [x0, y0, x1, y1], ink };
+      };
+      const out = [];
+      box(100, 100, 120, 40);   // (clears the game's own drawing off the place)
+      for (const [w, h, r, fill, lw] of [[120, 40, 14, "rgba(255,255,255,.85)", 3], [96.4, 33.3, 12, "rgba(30,41,59,.8)", 3], [60, 60, 30, "#ff4d8d", 2.5]]) {
+        const x = 100.3, y = 100.6;
+        D.rr(x, y, w, h, r); D.fillStroke(fill, lw); const a = box(x, y, w, h);
+        D.platePicture({ x, y, w, h, r, fill, lw }); const b = box(x, y, w, h);
+        out.push({ w, h, path: a, picture: b });
+      }
+      return out;
+    });
+    for (const q of r) {
+      expect(q.picture.box.some((v, i) => Math.abs(v - q.path.box[i]) > 2), `${q.w}×${q.h}: the box of the ink, picture ${q.picture.box} path ${q.path.box}`).toBe(false);
+      expect(Math.abs(q.picture.ink / q.path.ink - 1), `${q.w}×${q.h}: the amount of ink`).toBeLessThan(0.06);
+    }
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-112 AC 2: a still HUD writes no letters and makes no picture; a changed value makes just its pictures", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openPlay(page);
+    const r = await page.evaluate(() => {
+      const b = window.__bb, proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText;
+      let seen = [];
+      proto.fillText = function (t, ...a) { seen.push(String(t)); return of.call(this, t, ...a); };
+      proto.strokeText = function (t, ...a) { seen.push(String(t)); return os.call(this, t, ...a); };
+      const draw = n => { seen = []; const p0 = b.picturesMade; for (let i = 0; i < n; i++) b.drawNow(); return { texts: seen.slice(), made: b.picturesMade - p0 }; };
+      try {
+        b.dropTextPictures();
+        const first = draw(1), still = draw(5);
+        for (let i = 0; i < 60; i++) b.update(b.CFG.STEP);   // a second of the game: the timer moves
+        const second = draw(1), again = draw(3);
+        b.setName("big", "Zed");
+        const named = draw(1), namedAgain = draw(3);
+        return { first, still, second, again, named, namedAgain, names: b.littles.map(l => b.nameOf(l)).concat(b.names.big) };
+      } finally { proto.fillText = of; proto.strokeText = os; }
+    });
+    const hud = t => /\d:\d\d$/.test(t) || t === "Zed";
+    expect(r.first.made, "the first draw makes the pictures").toBeGreaterThan(3);
+    expect(r.still.made, "five draws of a still HUD make none").toBe(0);
+    expect(r.still.texts.filter(t => hud(t) || r.names.includes(t)), "and write no HUD text, no name").toEqual([]);
+    expect(r.second.texts.filter(hud).length, "a second later: the timer is written (once, filled)").toBe(1);
+    expect(r.again.made, "and then copied").toBe(0);
+    expect(r.named.texts.filter(t => t === "Zed").length, "a new name: written (stroke and fill) for each picture it is on, and no more").toBeGreaterThanOrEqual(2);
+    expect(r.named.texts.filter(t => t === "Zed").length).toBeLessThanOrEqual(4);
+    expect(r.named.made).toBeLessThanOrEqual(3);
+    expect(r.namedAgain.made).toBe(0);
+    expect(r.namedAgain.texts.filter(t => t === "Zed"), "and copied").toEqual([]);
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-112 AC 3: a pop text is written once whatever its place and fade; the glow of a helped kid is one gradient", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openPlay(page);
+    const r = await page.evaluate(() => {
+      const b = window.__bb, proto = CanvasRenderingContext2D.prototype, of = proto.fillText, os = proto.strokeText, og = proto.createRadialGradient;
+      const seen = { fill: 0, stroke: 0, gradients: 0 };
+      proto.fillText = function (t, ...a) { if (t === "+2") seen.fill++; return of.call(this, t, ...a); };
+      proto.strokeText = function (t, ...a) { if (t === "+2") seen.stroke++; return os.call(this, t, ...a); };
+      proto.createRadialGradient = function (...a) { seen.gradients++; return og.apply(this, a); };
+      try {
+        const big = b.big, l = b.littles[1];
+        l.state = "down"; l.downTimer = 5; l.helped = true;
+        b.dropTextPictures();
+        b.popText(big.x, big.y - 40, "+2", "#ff6fa8");
+        for (let i = 0; i < 8; i++) { const tx = b.texts[0]; tx.t = i * 0.12; tx.x += 3; tx.y -= 2; b.drawNow(); }
+        const first = { ...seen };
+        seen.gradients = 0;
+        for (let i = 0; i < 10; i++) b.drawNow();
+        return { first, laterGradients: seen.gradients };
+      } finally { proto.fillText = of; proto.strokeText = os; proto.createRadialGradient = og; }
+    });
+    expect(r.first.fill, "the pop's fill is written once in eight draws").toBe(1);
+    expect(r.first.stroke, "and its outline").toBe(1);
+    expect(r.first.gradients, "the helped glow: at most one gradient for the session").toBeLessThanOrEqual(1);
+    expect(r.laterGradients, "none after").toBe(0);
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-112 AC 4: the mini-map is painted LOOK.MINIMAP_HZ times a second and copied in every frame", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openPlay(page);
+    const r = await page.evaluate(() => {
+      const b = window.__bb, hz = b.CFG.MINIMAP_HZ, paints = () => b.minimap.paints;
+      b.drawNow();
+      const p0 = paints(), still = [];
+      for (let i = 0; i < 20; i++) { b.drawNow(); still.push(paints()); }   // the same instant: nothing moved
+      const stillPaints = paints() - p0, marks = b.minimap.markers.length;
+      const p1 = paints();
+      for (let i = 0; i < 60; i++) { b.update(b.CFG.STEP); b.drawNow(); }   // a second of the game, a draw at every step
+      const second = paints() - p1, p2 = paints();
+      b.startGame(1); b.drawNow();                                           // another game: at once
+      return { hz, stillPaints, second, newGame: paints() - p2, marks, after: b.minimap.markers.length };
+    });
+    expect(r.hz).toBe(12);
+    expect(r.stillPaints, "twenty draws of the same instant paint nothing").toBe(0);
+    expect(r.second, "a second of the game paints about HZ times").toBeGreaterThanOrEqual(r.hz - 1);
+    expect(r.second).toBeLessThanOrEqual(r.hz + 1);
+    expect(r.newGame, "a new game is painted at once").toBe(1);
+    expect(r.marks, "the markers are there while it is only copied").toBeGreaterThan(3);
+    expect(r.after).toBeGreaterThan(3);
+    expect(errors).toEqual([]);
+  });
+  test("SPEC-112 AC 8: __bb.perf() reports what the 2D and the 3D pass cost", async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = await openPlay(page);
+    await page.waitForTimeout(1000);
+    const c = await page.evaluate(() => window.__bb.perf().cost);
+    for (const k of ["ui2d", "render3d"]) {
+      expect(c[k].n, `${k}: frames timed`).toBeGreaterThan(5);
+      expect(c[k].p50, `${k}: p50 ms`).toBeGreaterThan(0);
+      expect(c[k].p95, `${k}: p95 ms`).toBeGreaterThanOrEqual(c[k].p50);
+    }
+    expect(errors).toEqual([]);
+  });
 });

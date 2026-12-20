@@ -16,6 +16,15 @@ async function walk(page, sec, _players = 1) {
     return { phase: b.game.phase, got: { ...b.game.rain.got } };
   }, sec);
 }
+// a rendered page in the first moment of the rain, paused (the real-time loop does not run in pause: the rain holds at what the test sets); returns the page's errors
+async function pausedRain(page) {
+  const errors = await openGame(page);
+  await startBoss(page);
+  await step(page, 1.4); await toRain(page);
+  await page.evaluate(() => { window.__bb.mode = "pause"; });
+  await frames(page);
+  return errors;
+}
 const rainLine = page => page.evaluate(() => { const r = window.__bb.lastReward; return r && (r.parts.find(p => p.reason === "rain") || { amount: 0 }).amount; });
 
 test("level 20: the debug win, Dad walks home, the rain starts, a scripted walk collects coins, the win line equals the collected", { tag: "@fast" }, async ({ page }) => {
@@ -248,11 +257,7 @@ for (const [name, size, touch] of [["desktop", { width: 960, height: 640 }, fals
 
 test("the coins left at the end fade over RAIN.FADE and the meshes are cleared; a taken coin disappears", async ({ page }) => {
   test.slow();
-  const errors = await openGame(page);
-  await startBoss(page);
-  await step(page, 1.4); await toRain(page);
-  await page.evaluate(() => { window.__bb.mode = "pause"; });
-  await frames(page);
+  const errors = await pausedRain(page);
   const n0 = await page.evaluate(() => window.__bb.rainHud.meshes);
   expect(n0, "a mesh per coin on the field").toBe(await page.evaluate(() => window.__bb.rain.coins.length));
   const w = await walk(page, 5.5);
@@ -271,4 +276,29 @@ test("the rain texts exist in all four languages", { tag: "@fast" }, async ({ pa
   const t = await page.evaluate(() => Object.fromEntries(Object.entries(window.__bb.I18N).map(([l, v]) => [l, [v.coinRain, v.rLineRain]])));
   expect(t).toEqual({ en: ["Coin rain!", "Coin rain"], es: ["¡Lluvia de monedas!", "Lluvia de monedas"], pt: ["Chuva de moedas!", "Chuva de moedas"], ru: ["Монетный дождь!", "Монетный дождь"] });
   expect(LANGS).toEqual(["en", "es", "pt", "ru"]);
+});
+
+test("SPEC-112 AC 6: the coins of the rain are four draw calls of coins, whatever their number, and build no geometry per coin", async ({ page }) => {
+  test.slow();
+  const errors = await pausedRain(page);
+  const probe = () => page.evaluate(async () => {
+    const b = window.__bb, { coinGroup } = await import("./src/client/three/pools.js"), { renderer } = await import("./src/client/three/setup.js");
+    const drawn = coinGroup.children.filter(o => o.visible && o.isInstancedMesh && o.count > 0);
+    return { coins: b.rainHud.meshes, field: b.game.rain.coins.length, objects: coinGroup.children.length, drawn: drawn.length, counts: drawn.map(o => o.count), geometries: renderer.info.memory.geometries };
+  });
+  const a = await probe();
+  expect(a.field, "the rain has its coins").toBeGreaterThanOrEqual(20);
+  expect(a.coins, "the probe counts the coins drawn").toBe(a.field);
+  expect(a.objects, "the coins are four objects, not a group each").toBe(4);
+  expect(a.drawn).toBe(4);
+  expect(a.counts.sort((x, y) => x - y), "an instance per coin for the edge, the glint and the ring, two for the faces").toEqual([a.field, a.field, a.field, 2 * a.field]);
+  // twice the coins: the same objects, the same geometries
+  await page.evaluate(() => { const r = window.__bb.game.rain; r.coins.push(...r.coins.map(c => ({ ...c, id: c.id + 1000 }))); });
+  await frames(page); await frames(page);
+  const d = await probe();
+  expect(d.coins).toBe(2 * a.field);
+  expect(d.objects).toBe(4);
+  expect(d.drawn).toBe(4);
+  expect(d.geometries, "twice the coins build no more geometry").toBe(a.geometries);
+  expect(errors).toEqual([]);
 });
