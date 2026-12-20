@@ -99,7 +99,7 @@ function auditAll([langs, current]) {
       check(name, lang, opt);
     }
   }
-  b.CFG.TEXT_TEST_SCALE = 1;
+  b.CFG.TEXT_TEST_SCALE = 1; delete window.Capacitor;
   b.setOnlineNext(false); b.setProgress(null); b.setLang("en"); b.resetMenus(); b.mode = "home";
   return out;
 }

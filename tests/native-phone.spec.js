@@ -148,3 +148,40 @@ test("AC 9: a game file that does not load (no module ran at all) hides the spla
   await expect.poll(() => page.evaluate(() => !!document.getElementById("start-failed")), { timeout: 5000 }).toBe(true);
   expect(await splash(page)).toEqual({ hides: 1, readyAtHide: [false] });
 });
+
+// ---------- SPEC-114: the exit button of the home screen (the app only) ----------
+const homeButtons = page => page.evaluate(() => Object.fromEntries(window.__bb.buttonRects.map(r => [r.id, r])));
+const openHome = async page => { const errors = await openGame(page); await page.evaluate(() => { window.__bb.resetMenus(); window.__bb.mode = "home"; }); await frames(page); return errors; };
+const touches = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+test("AC 114-1: the web has no exit button on the home screen", async ({ page }) => {
+  expect(await openHome(page)).toEqual([]);
+  expect(Object.keys(await homeButtons(page)), "the web's home buttons").not.toContain("home:exit");
+});
+
+for (const [where, view] of [["computer", {}], ["phone 667×375", { viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true }]]) {
+  test.describe(where, () => {
+    test.use(view);
+    test(`AC 114-2: the app's home screen has the exit button, top left, clear of the others (${where})`, async ({ page }) => {
+      await fakeApp(page);
+      expect(await openHome(page)).toEqual([]);
+      const all = await homeButtons(page), e = all["home:exit"], ui = await page.evaluate(() => window.__bb.uiSize);
+      expect(e?.text, "its label").toBe("🚪 Exit");
+      expect([e.x >= 0, e.y >= 0, e.x + e.w <= ui.w * 0.35, e.y + e.h <= ui.h * 0.25], "in the top left corner, inside the screen").toEqual([true, true, true, true]);
+      expect(Object.values(all).filter(o => o !== e && touches(e, o)).map(o => o.id), "overlaps").toEqual([]);
+    });
+  });
+}
+
+test("AC 114-3: the exit button asks 'Leave the game?'; No stays, Yes calls App.exitApp()", async ({ page }) => {
+  await fakeApp(page);
+  expect(await openHome(page)).toEqual([]);
+  const tapExit = async () => { expect(await page.evaluate(() => window.__bb.tapButton("home:exit")), "the button is there").toBe(true); await frames(page); };
+  await tapExit();
+  expect(await page.evaluate(() => [...document.querySelectorAll("#leave")].map(q => q.textContent)), "one question").toEqual([expect.stringContaining("Leave the game?")]);
+  await page.locator("#leave button", { hasText: /^No$/ }).click();
+  expect([await leaveCard(page), await mode(page), await page.evaluate(() => window.__app.exits)], "No stays").toEqual([false, "home", 0]);
+  await tapExit();
+  await page.locator("#leave button", { hasText: /^Yes$/ }).click();
+  expect([await page.evaluate(() => window.__app.exits), await leaveCard(page)], "Yes leaves the app").toEqual([1, false]);
+});

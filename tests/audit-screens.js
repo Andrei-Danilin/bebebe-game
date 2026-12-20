@@ -14,7 +14,7 @@ function screensOf(b) {
   // (SPEC-075: a screen that owns the Full game turns enforcing on, one that picks a picture quality leaves it: the next one starts as the web beta, owning nothing, at the pinned tier — the order of the list never matters)
   const fresh = () => {
     b.setProgress(null); b.CFG.MONETIZATION.enforce = false; b.entitlement.set("free", "test");   // (SPEC-083: a language's later screens must not inherit the Full game the "owned" screen bought in the first)
-    delete window.__bbProbeMs; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
+    delete window.__bbProbeMs; delete window.Capacitor; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
   const win = (world, n, played) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); played?.(); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
@@ -66,6 +66,8 @@ function screensOf(b) {
   };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
+    // SPEC-114: the Android app's home screen has the exit button (top left); the audit fakes the bridge by hand (native.js reads window.Capacitor at every call) and fresh() of the next screen removes it
+    ["home (app)", () => { fresh(); b.resetMenus(); window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; b.mode = "home"; }, { mode: "home", id: "home:exit", cardless: true }],
     ["home (all open)", () => { openAll(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
     ["map park", () => { fresh(); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
     ["map park (all open)", () => { openAll(); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],

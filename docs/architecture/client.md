@@ -363,7 +363,7 @@ The Character screen (`shopTab`) has the tabs `progress`, `album`, `items`, `war
 **`drawHome()`** (`ui/home.js`, desktop and phone):
 
 - The menu page `menu_bg` is drawn "cover" over the whole screen (desktop 3:2 crops ~8 % per side, a 16:9 phone sees it all, so the doodles on both sides show). Without the picture: the paper card `menuFrame(MENU_LOOK.home)` / `phoneFrame(true)`.
-- `homeIcons` in the top right corner (`home:lang`, `home:music`, `home:sound`, `home:settings`, left to right).
+- `homeCorners` places the corner buttons: `homeIcons` in the top right corner (`home:lang`, `home:music`, `home:sound`, `home:settings`, left to right) and, **only in the Android app** (`isNative()` of `native.js`), `homeExit` in the top left corner: the button `home:exit` "🚪 Exit" (`I18N.exit`, role `small`, width `exitW`). It calls `ui.homeBack`, so it opens the same "Leave the game?" card as Escape, pad B and the system Back (`back.js`); the web and the PWA have no such button. It has no key of its own.
 - The logo (`home:title`) and the `homeActions()` buttons in one centred column, at most `col` (0.4) of the width (desktop `colW` 320 UI px, phone `colMax` CSS px): `home:play` (`playH`), `home:story`, `home:shop` (Character; `subH`), and `home:online` when there is a server. Too little height → the logo shrinks first (down to `logoMin`), then the buttons (never below 44 CSS px).
 - Nothing else is on the home screen (the Progress page shows the progress).
 
@@ -391,7 +391,7 @@ Every colour and size of the menu code is in one object (`look.js`; desktop UI p
 
 - **Colours**: `card`, `cardLine`, `title`, `pill`, `pillLine`, `ink`, `locked`, `lockedInk`, `lockedVeil`, `play` (green), `storyBtn` (the Story / 📖 buttons; pink), `shop`, `icon`, `back`, `nav`, `ok`, `alt` (2 players), `tabOn` / `tabOff`, `type`, `dim`, `panel`, `friends` / `friendsTitle`, `dice`, `reset` / `armed`, `note`, `lockNote`, `soft`, `bigInk`.
 - **`frame`**: the desktop menu card (see `menuFrame`); `edge` / `coinsW`: the Character tab row runs from `edge` at the left to the coin plate of width `coinsW` at the right edge.
-- **`home`** (desktop home: the fallback card, logo-less title size, column share / width, margins, gaps, button heights and sizes, corner icons) and `phoneHome` (the same in CSS px).
+- **`home`** (desktop home: the fallback card, logo-less title size, column share / width, margins, gaps, button heights and sizes, corner icons, `exitW` the app's exit button) and `phoneHome` (the same in CSS px).
 - **`progress`** (the Progress page: desktop top / bottom, column widths and shares, row heights, text sizes; `phone` the same in CSS px) and `wardrobe` (`preview` phone preview box, desktop `colBottom`, `rowY`, `rowH`).
 - **`map`**: `cols`, `stop`, `phoneStop`, `boss`, `starRow`, `tabH`, `backW`
   (the least: the back button grows to its words, `btnWide`), `coinsW`, `phoneCoins`, `titleH`, `phoneTitleH`, `bounce`, `bounceSpeed`, `swipe`, `toastTime`, path `dotW` / `dash` / `dashGap` / `path`, `pageR`, `ringPad` / `ringW`, `badgeMin`,
