@@ -158,7 +158,7 @@ const showResult = m => {
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
   ui.onlineDone ||= backToRoom;               // SPEC-068 AC 4: a result with no level on this screen has its way back too
   ui.onlineNote = openedNote(m);
-  setLastReward(m.reward);
+  setLastReward({ ...m.reward, slot: m.slot });   // SPEC-109: the win screen's contest block puts this kid's row first
   ui.onlineResult = true;
   setMode("win");
 };

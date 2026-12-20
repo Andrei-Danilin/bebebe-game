@@ -6,7 +6,7 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, CONTEST_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
 import { albumArt, albumStartPage, bookPage, levelFindArt, SECRETS_ART, worldFindArt, worldStickerArt } from "./finds.js";
 import { chosen } from "./online/lobby.js";
 import { wardrobeArt } from "./rewards.js";
@@ -61,9 +61,15 @@ export function screenArt() {
     return { sig: `levelCard:${G.world}:${ui.cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, ui.cardLevel)], next: [...levelArt(G.world), ...(ui.cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
   }
   if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
-  if (mode === "win") return { sig: "win", now: [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(lastReward && lastReward.parts && lastReward.parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : [])], next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the stickers the map draws in its corners (lazy pictures: asked for here so the map does not wait for them)
+  if (mode === "win") return { sig: "win", now: winArt(), next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the stickers the map draws in its corners (lazy pictures: asked for here so the map does not wait for them)
   if (SIMPLE_ART[mode]) return SIMPLE_ART[mode]();
   return { sig: mode, now: [], next: [] };
+}
+
+// the pictures the win screen draws only sometimes (lazy sheets): the online lines, the boss rain's coin (SPEC-051), the contest's medals (SPEC-109)
+function winArt() {
+  const parts = lastReward?.parts ?? [];
+  return [...(ui.onlineResult ? ONLINE_WIN_ART : []), ...(parts.some(p => p.reason === "rain") ? RAIN_WIN_ART : []), ...(lastReward?.contest ? CONTEST_WIN_ART : [])];
 }
 
 let shown = null, shownFit = -1, holdSince = 0, pendingSince = 0, holding = false, frameNo = 0;

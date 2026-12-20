@@ -74,7 +74,7 @@
         "saveObject": 26
       },
       "src/client/screen-art.js": {
-        "screenArt": 19,
+        "screenArt": 15,
         "screenGate": 17
       },
       "src/client/three/batch.js": {
@@ -235,7 +235,6 @@
       "src/core/rules.js": {
         "checkContacts": 21,
         "hug": 14,
-        "perSlotCounts": 13,
         "spawnItem": 15,
         "starSpotOk": 13,
         "throwKiss": 13,
@@ -298,8 +297,7 @@
         "skinsProblems": 26,
         "upgradeFacts": 46,
         "upgradeTabProblems": 27,
-        "upgradeTabProblems > KEYS.forEach": 23,
-        "winScreenProblems": 25
+        "upgradeTabProblems > KEYS.forEach": 23
       },
       "tests/entitlement.spec.js": {
         "test(\"the Progress page with gift rows fits ${…}\")": 15
@@ -463,8 +461,7 @@
       "tests/economy.spec.js": {
         "skinsProblems": 7,
         "test(\"upgrades apply to players only and stop at level 3\") > page.evaluate > walk": 5,
-        "upgradeTabProblems": 6,
-        "winScreenProblems": 6
+        "upgradeTabProblems": 6
       },
       "tests/helpers.js": {
         "startBoss > page.evaluate": 5
@@ -1025,7 +1022,7 @@
         "saveObject": 38
       },
       "src/client/screen-art.js": {
-        "screenArt": 24,
+        "screenArt": 19,
         "screenGate": 20
       },
       "src/client/three/batch.js": {
@@ -1236,8 +1233,7 @@
         "test(\"upgrades apply to players only and stop at level 3\") > page.evaluate > walk": 22,
         "upgradeFacts": 83,
         "upgradeTabProblems": 67,
-        "upgradeTabProblems > KEYS.forEach": 23,
-        "winScreenProblems": 63
+        "upgradeTabProblems > KEYS.forEach": 23
       },
       "tests/entitlement.spec.js": {
         "test(\"the Progress page with gift rows fits ${…}\")": 19

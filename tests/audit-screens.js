@@ -17,12 +17,20 @@ function screensOf(b) {
     delete window.__bbProbeMs; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
-  const win = (world, n) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
+  const win = (world, n, played) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); played?.(); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
   // SPEC-087: __bb.mode does not open the grown-ups screen; the audit answers the real gate (the card's right answer button) in the page
   const grownUps = () => { b.mode = "settings"; b.grownUps.open(); const g = b.grownUps.gate; [...document.querySelectorAll("#gate button[data-act=answer]")].find(x => x.textContent === String(g.a * g.b)).click(); };
+  // SPEC-109: a win with a contest — every line of the reward and the rows of the kids (hugs, rescues, coins, medals; a bot's medal pays nobody): hugs[i] / rescues[i] of Little One i, the first kid's hug took the last heart
+  const contest = (hugs, rescues) => win("park", 5, () => {
+    const g = b.game, ls = g.littles, push = (type, d) => g.events.push({ t: 1, type, ...d });
+    hugs.forEach((n, i) => { for (let k = 0; k < n; k++) push("hug", { who: i, kind: ls[i].kind, last: i === 0 && k === n - 1 }); });
+    rescues.forEach((n, i) => { for (let k = 0; k < n; k++) push("rescued", { who: (i + 1) % ls.length, by: ls[i].kind, helper: i }); });
+    const mine = list => list.reduce((t, n, i) => t + (ls[i].kind === "player" ? n : 0), 0);
+    Object.assign(b.stats, { hugs: hugs.reduce((t, n) => t + n, 0), playerHugs: mine(hugs), playerRescues: mine(rescues), lastHugs: 1, starCoins: 6 });
+  });
   const quality = (ms, hand) => { window.__bbProbeMs = ms; b.setQuality(hand || "auto"); };
   // SPEC-097: auto below the device's start tier — a computer's probe says medium; a touch device starts at medium (no probe), so only a step-down in play (slow frames fed to the monitor) gets it below
   const simplified = () => { quality(15); for (let i = 0, t = 0; i < 400 && !b.quality.simplified; i++) b.qualityFrame(0.08, "play", (t += 80)); b.resetQualityNote(); };
@@ -70,6 +78,8 @@ function screensOf(b) {
     ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
     ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
     ["win", win("park", 3), { mode: "win", id: "nextLevel" }],
+    ["win (contest, the kid's medals)", contest([6, 2, 1], [3, 1, 0]), { mode: "win", id: "nextLevel" }],
+    ["win (contest, a bot's medals)", contest([2, 1, 5], [0, 0, 4]), { mode: "win", id: "nextLevel" }],
     ["win (world done)", win("park", 20), { mode: "win", id: "toMap" }],
     ["win (boss, school)", win("school", 20), { mode: "win", id: "toMap" }],
     ["win (a friend started the next level)", () => { win("park", 3)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],

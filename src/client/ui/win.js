@@ -10,11 +10,12 @@ import { lastReward } from "../payout.js";
 import { nextLevel, shopAfterWin, toHome, toMap } from "../menus.js";
 import { resumeGame } from "../level.js";
 import { LOOK } from "../look.js";
-import { nameFor } from "../names.js";
+import { nameFor, nameOf } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
 import { ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
 import { rowButtons } from "./btnlayout.js";
+import { drawArtFit } from "./artdraw.js";
 import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
 import { phoneFrame } from "./menu.js";
 import { fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, titleRows } from "./text.js";
@@ -30,11 +31,10 @@ export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().boss
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
 // SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
 // the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins
+const winNotes = () => [...(lastReward?.bonusUnlocked ? [["bonus-note", "🎁 " + L().bonusUnlocked]] : []), ...(ui.onlineResult && ui.onlineNote ? [["online-note", "🔓 " + ui.onlineNote]] : [])];
 function drawBonusNote(cx, cy, maxW, h, css) {
-  if (!lastReward) return;
-  const notes = [];
-  if (lastReward.bonusUnlocked) notes.push(["bonus-note", "🎁 " + L().bonusUnlocked]);
-  if (ui.onlineResult && ui.onlineNote) notes.push(["online-note", "🔓 " + ui.onlineNote]);
+  const notes = winNotes();
+  if (!notes.length) return;
   const two = notes.length === 2, gap = px(3), padX = PHONE ? cpx(24) : 28, min = PHONE ? cpx(LOOK.PHONE_TEXT.main) : 14, start = PHONE ? Math.max(cpx(css), min) : css;
   notes.forEach(([id, text], i) => {
     const nh = two ? h * LOOK.WIN_NOTES_TWO : h, nmax = maxW, ncx = cx;
@@ -55,14 +55,17 @@ function winText() {
 // SPEC-009: строки награды на экране победы (компьютер и телефон): значок и название слева, сумма справа, итог с монеткой внизу.
 // Каждый текст меряется с LOOK.TEXT_TEST_SCALE, сжимается не мельче min, потом режется «…»; части — в hudRects
 // (win-line:<reason> — название, win-num:<reason> — сумма; итог — :total), рамка всех строк — winPanel (для тестов).
-const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝", rain: "🌧" };   // SPEC-051: 🌧 is drawn as the ui_coin_rain picture (the coin sprite if it is missing)
+const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rescues: "🩹", lastHug: "❤", badges: "🏅", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝", rain: "🌧" };   // SPEC-051: 🌧 is drawn as the ui_coin_rain picture (the coin sprite if it is missing)
 // SPEC-046 AC 10: the lines of an online result (play.js → server/sim.js resultsOf): the I18N key of each
 const RW_ONLINE = Object.freeze({ onlineLevel: "rLevel", onlineBonus: "rFriendsBonus", onlineToFriends: "rToFriends", onlineShare: "rYourShare" });
 const RW_TEXT = Object.freeze({ ...RW_ONLINE, rain: "rLineRain" });   // SPEC-051: "Coin rain" is a top-level text (rLineRain), not a key of rw
 const rwName = reason => (RW_TEXT[reason] ? L()[RW_TEXT[reason]] : L().rw[reason] || reason);
-// x, y — левый верхний угол, w — ширина; rowH — шаг строк; size/min — кегль строк; big/bigMin — кегль суммы итога (UI px)
-function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
-  const parts = rw.parts || [], gap = size * 0.6, totalH = rowH * 1.4, r = size * 0.55;
+// x, y — левый верхний угол, w — ширина; rowH — шаг строк (SPEC-109: меньше, когда строк много — все строки и итог в maxH); size/min — кегль строк; big/bigMin — кегль суммы итога (UI px)
+function drawRewardLines(rw, x, y, w, { rowH: rowMax, maxH }, size, min, big, bigMin) {
+  const parts = rw.parts || [], gap = size * 0.6, r = size * 0.55;
+  big = Math.max(bigMin, Math.min(big, (rowMax * 1.4) / 1.2));
+  const totalH = Math.max(Math.min(rowMax, (maxH - gap) / (parts.length + 1.4)) * 1.4, big * 1.2), rowH = Math.min(rowMax, (maxH - gap - totalH) / parts.length);
+  size = Math.max(min, Math.min(size, rowH / 1.2));
   const note = (cat, sz) => { if (PHONE) noteText(cat, sz); };
   const put = (id, f, xx, yy, h = f.sz * 1.2) => ui.hudRects.push({ id, x: xx, y: yy - h / 2, w: f.w, h, text: f.text });
   ui.winPanel = { x, y, w, h: rowH * parts.length + gap + totalH };
@@ -83,6 +86,42 @@ function drawRewardLines(rw, x, y, w, rowH, size, min, big, bigMin) {
   label(name.text, x + 2 * r + gap, ty, name.sz, endInk("text", "#fff"), "left"); note("main", name.sz);
   const h = Math.max(name.sz * 1.2, 2 * r);
   ui.hudRects.push({ id: "win-line:total", x, y: ty - h / 2, w: 2 * r + gap + name.w, h, text: name.text });
+}
+// SPEC-109: the contest block — a row for each kid that matters (rw.contest.rows): name, 🤗 hugs, 🩹 rescues, 🪙 coins (a player only) and the medals he won, drawn from the right edge. This device's kid
+// comes first online (the Room's result names his slot: rw.slot), then the other players, then the bots; a "+N" ends the block when the rest do not fit at the readable size.
+// box = { x, y, w, h }: the room it has; text = { size, min, rowMax }: the row's text size, its floor and its tallest pitch
+const MEDAL_ART = Object.freeze({ hugs: "badge_hugs", rescues: "badge_rescue" });
+const isBotSlot = slot => G.littles.find(l => l.slot === slot)?.kind === "bot" || (!G.littles.some(l => l.slot === slot) && slot.startsWith("bot"));
+const slotLabel = slot => { const l = G.littles.find(q => q.slot === slot); return l ? nameOf(l) : nameFor(slot); };
+function contestOrder(rw) {
+  const mine = ui.onlineResult ? "p" + (rw.slot + 1) : null, rank = r => { if (r.slot === mine) return 0; return isBotSlot(r.slot) ? 2 : 1; };
+  return rw.contest.rows.map((r, i) => [r, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map(p => p[0]);
+}
+function drawContestRow(r, { x, y, w }, { size, min }) {
+  const bot = isBotSlot(r.slot), gap = size * 0.5, medal = size * 1.25, items = [["🤗", r.hugs], ["🩹", r.rescues], ...(bot ? [] : [["🪙", "+" + r.coins]])];
+  let cur = x + w;
+  r.badges.slice().reverse().forEach(b => {
+    cur -= medal;
+    if (!drawArtFit(MEDAL_ART[b], cur + medal / 2, y, medal)) label("🏅", cur + medal / 2, y, size, endInk("gold", "#fde047"), "center");
+    cur -= gap / 2;
+  });
+  const tail = [];
+  for (const [icon, n] of items.slice().reverse()) {
+    const t = fitLine(icon + n, size, min, w / 3), gold = icon === "🪙";
+    label(t.text, cur, y, t.sz, endInk(gold ? "gold" : "text", gold ? "#fde047" : "#fff"), "right"); cur -= t.w + gap; tail.unshift(t.text);
+  }
+  const name = fitLine(slotLabel(r.slot), size, min, Math.max(0, cur - x));
+  label(name.text, x, y, name.sz, endInk("text", "#fff"), "left");
+  ui.hudRects.push({ id: "contest:" + r.slot, x, y: y - size * 0.6, w, h: size * 1.2, text: [name.text, ...tail].join(" "), size: Math.min(name.sz, size) });
+}
+function drawContest(rw, { x, y, w, h }, { size, min, rowMax }) {
+  const list = contestOrder(rw), pitch = Math.min(rowMax, h / list.length), floor = min * 1.2, fits = pitch >= floor;
+  const shown = fits ? list.length : Math.max(0, Math.floor(h / floor) - 1), rowH = fits ? pitch : floor, text = { size: Math.max(min, Math.min(size, rowH / 1.2)), min };
+  list.slice(0, shown).forEach((r, i) => drawContestRow(r, { x, y: y + rowH * (i + 0.5), w }, text));
+  if (shown < list.length) {
+    const t = fitLine("+" + (list.length - shown), text.size, min, w), yy = y + rowH * (shown + 0.5);
+    label(t.text, x, yy, t.sz, endInk("text", "#fff"), "left"); ui.hudRects.push({ id: "contest:more", x, y: yy - t.sz * 0.6, w: t.w, h: t.sz * 1.2, text: t.text, size: t.sz });
+  }
 }
 // кнопки экрана итогов (компьютер и телефон): [надпись, цвет, действие]. SPEC-017: победа — «Дальше» · Карта · Персонаж (SPEC-032: был «Магазин»)
 // (после последнего уровня мира — Карта · Персонаж)
@@ -127,14 +166,18 @@ export function endPhone() {
   const sy = ty0 + tb.h + gap;
   pDraw(sub, lx, sy, endInk("text", "#fff"));
   ui.hudRects.push({ id: "win:sub", x: lx - sub.w / 2, y: sy, w: sub.w, h: sub.h, text: sub.rows.join(" "), size: sub.sz });
-  for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - c(56) + k * c(56), Y0 + c(LOOK.WIN_STARS.y), c(LOOK.WIN_STARS.r), k < rw.stars);
+  const W = LOOK.WIN_PHONE;
+  for (let k = 0; k < CFG.STARS_PER_LEVEL; k++) drawStarArt(lx - c(W.starStep) + k * c(W.starStep), Y0 + c(LOOK.WIN_STARS.y), c(LOOK.WIN_STARS.r), k < rw.stars);
   winChecks(rw).forEach(([okk, txt], i) => {
-    pLabel((okk ? "✔ " : "✘ ") + txt, lx, Y0 + c(178) + i * c(26), "main", 15, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"), "center", colW);
+    pLabel((okk ? "✔ " : "✘ ") + txt, lx, Y0 + c(W.checksY) + i * c(W.checksStep), "main", 15, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"), "center", colW);
   });
-  drawRewardLines(rw, rx - colW / 2, Y0 + c(14), colW, c(28), c(17), cpx(LOOK.PHONE_TEXT.main), c(26), cpx(LOOK.PHONE_TEXT.title));
+  // SPEC-016: под строками звёзд и наградой, над кнопками, по центру экрана — во всю ширину (испанский текст в левую колонку не влезал); SPEC-109: звёзды, награда и состязание кончаются над ней
+  const noteY = Math.min(Y0 + c(262), Y1 - bh - g - c(15)), bottom = (winNotes().length ? noteY - c(15) : Y1 - bh - g) - c(4);
+  drawRewardLines(rw, rx - colW / 2, Y0 + c(14), colW, { rowH: c(28), maxH: bottom - Y0 - c(14) }, c(17), cpx(LOOK.PHONE_TEXT.main), c(26), cpx(LOOK.PHONE_TEXT.title));
+  const cy = Y0 + c(W.contestY);
+  if (rw.contest) drawContest(rw, { x: lx - colW / 2, y: cy, w: colW, h: bottom - cy }, { size: c(16), min: cpx(LOOK.PHONE_TEXT.main), rowMax: c(24) });
+  drawBonusNote(UW / 2, noteY, X1 - X0 - 2 * g, c(28), 15);
   const acts = endActions().map((a, i) => [...a, c([200, 150, 150][i])]);
-  // SPEC-016: под строками звёзд и наградой, над кнопками, по центру экрана — во всю ширину (испанский текст в левую колонку не влезал)
-  drawBonusNote(UW / 2, Math.min(Y0 + c(262), Y1 - bh - g - c(15)), X1 - X0 - 2 * g, c(28), 15);
   endRow(X0, X1 - X0, Y1 - bh, bh, acts, true);
 }
 
@@ -169,8 +212,10 @@ export function winDesktop() {
   winChecks(rw).forEach(([okk, txt], i) => {
     labelFit((okk ? "✔ " : "✘ ") + txt, lx, 274 + i * 30, 18, 340, okk ? endInk("good", "#bbf7d0") : endInk("off", "#cbd5e1"));
   });
-  drawRewardLines(rw, UW / 2 + 20, 186, 340, 30, 19, 12, 26, 16);
-  drawBonusNote(lx, 384, 360, 40, 20);   // SPEC-016: под строками звёзд, над кнопками
+  const D = LOOK.WIN_DESK;
+  drawRewardLines(rw, UW / 2 + 20, 186, 340, { rowH: 30, maxH: D.bottom - 186 }, 19, 12, 26, 16);
+  if (rw.contest) drawContest(rw, { x: lx - 180, y: D.contestY, w: 360, h: D.bottom - D.contestY }, { size: 18, min: 12, rowMax: 28 });
+  drawBonusNote(UW / 2, D.noteY, LOOK.PAPER.winBox[0] - 60, 40, 20);   // SPEC-016: под строками, над кнопками
   const acts = endActions();
-  endRow(f.x, f.w, 440, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]));
+  endRow(f.x, f.w, D.buttonsY, 66, acts.map((a, i) => [...a, acts.length === 1 ? 340 : i ? 200 : 260]));
 }

@@ -4,7 +4,7 @@ const base = require("./pw");   // SPEC-023: @playwright/test + failure screensh
 const { expect } = base;
 const path = require("path");
 const fs = require("fs");
-const { LANGS, openGame, sharedPage, resetGame, frames, softly, gameSource, ROOT, putOldSave, storedSave } = require("./helpers");
+const { LANGS, openGame, sharedPage, resetGame, frames, softly, gameSource, ROOT, putOldSave, storedSave, playContest } = require("./helpers");
 
 // SPEC-018: one game page for the file; resetGame() before each test, page errors and a changed CFG fail the test.
 // A test that does not ask for `page` (the source scan) opens no game page (the worker's browser still starts: the
@@ -342,6 +342,23 @@ test("leaving a level early pays only the hugs", async ({ simPage: page }) => {
   expect(r.afterWin).toEqual({ mode: "map", lines: [] });
 });
 
+test("SPEC-109: leaving a level early pays the hugs and the rescues made so far, no last hug and no badge", async ({ simPage: page }) => {
+  const r = await page.evaluate(() => {
+    const b = window.__bb, key = code => window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+    const lines = n0 => b.ledger().slice(n0).map(({ reason, amount }) => ({ reason, amount }));
+    b.world = "park"; b.level = 9; b.startGame(1); b.update(1 / 60);
+    // 2 hugs and 3 rescues (he leads the contest, but a medal is paid only on a win)
+    Object.assign(b.stats, { playerHugs: 2, playerRescues: 3, lastHugs: 0 });
+    const n0 = b.ledger().length;
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyQ" }));   // (the earlier test left the key held)
+    b.mode = "pause"; key("KeyQ");
+    window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyQ" }));
+    return { left: lines(n0), mode: b.mode, R: { hug: b.REWARD.PER_HUG, rescue: b.REWARD.PER_RESCUE } };
+  });
+  expect(r.left).toEqual([{ reason: "hugs", amount: 2 * r.R.hug }, { reason: "rescues", amount: 3 * r.R.rescue }]);
+  expect(r.mode).toBe("map");
+});
+
 // ---------- AC 4: migration of the won flags ----------
 test("old saves: levels with stars count as won", async ({ page }) => {
   const r = await page.evaluate(() => {
@@ -383,44 +400,72 @@ test("old saves: levels with stars count as won", async ({ page }) => {
 // One scene with every line (first win: new stars, bonus stars, hugs, rests) and one replay of level 20 (worldDone line),
 // in every language, with normal and wider fonts (CFG.TEXT_TEST_SCALE 1.15, like CI). The lines and their sums are in
 // hudRects (win-line:<reason>, win-num:<reason>, + total); __bb.winPanel is the box they must stay in.
+// SPEC-109: every scene has a contest (hugs / rescues per Little One: the player first, then the bots; `last` = whose hug took the last heart): "first" has all eight lines, "boss" the coin rain's too (nine)
 const WIN_SCENES = {
-  first: [{ world: "park", n: 5, stats: { playerHugs: 4, rests: 1, time: 10, starCoins: 6 }, won: false }],
-  replay20: [{ world: "winter", n: 20, stats: { playerHugs: 12, rests: 2, time: 9999, starCoins: 3 }, won: true }]
+  first: [{ world: "park", n: 5, stats: { rests: 1, time: 10, starCoins: 6 }, contest: { hugs: [4, 3, 1], rescues: [2, 0, 1], last: 0 }, won: false }],
+  boss: [{ world: "park", n: 20, stats: { rests: 1, time: 10, starCoins: 6, rainCoins: 5 }, contest: { hugs: [4, 4, 1], rescues: [2, 2, 1], last: 0 }, won: false }],
+  replay20: [{ world: "winter", n: 20, stats: { rests: 2, time: 9999, starCoins: 3 }, contest: { hugs: [12, 3, 5], rescues: [0, 4, 4] }, won: true }]
 };
-async function showWin(page, { world, n, stats, won }) {
+async function showWin(page, { world, n, stats, won, contest }) {
   await page.evaluate(([w, lv, st, wonBefore]) => {
     const b = window.__bb; b.world = w; b.level = lv;
     const wp = b.progress.worlds[w];   // the same scene every time: won before (a replay) or never won (a first win)
     if (wonBefore) { wp.won[lv] = true; wp.stars[lv] = 1; } else { delete wp.won[lv]; delete wp.stars[lv]; }
-    b.startGame(1); Object.assign(b.stats, st); b.giveReward(true); b.mode = "win";
+    b.startGame(1); Object.assign(b.stats, st);
   }, [world, n, stats, won]);
+  await playContest(page, contest);
+  await page.evaluate(() => { const b = window.__bb; b.giveReward(true); b.mode = "win"; });
   await frames(page);
+}
+const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+const outside = (h, box) => h.x < box.x - 0.01 || h.y < box.y - 0.01 || h.x + h.w > box.x + box.w + 0.01 || h.y + h.h > box.y + box.h + 0.01;
+// the reward lines: a name and a sum for each part and the total, the scene shows the lines it is made for
+function lineProblems(d, name) {
+  const fails = [], ids = d.hud.map(h => h.id), all = { first: 8, boss: 9 };
+  for (const p of [...d.parts, "total"]) for (const k of ["line", "num"]) if (!ids.includes(`win-${k}:${p}`)) fails.push(`no win-${k}:${p}`);
+  if (ids.length !== 2 * (d.parts.length + 1)) fails.push(`${ids.length} rects for ${d.parts.length} lines + total`);
+  if (all[name] && d.parts.length !== all[name]) fails.push(`${d.parts} — the scene should show all ${all[name]} lines`);
+  if (name === "replay20" && !d.done) fails.push("level 20 is not worldDone");
+  return fails;
+}
+// SPEC-109: the contest block shows every kid that matters (the rows are all there, or the "+N" that counts the rest), under the checks and beside the reward lines, never on a button, a line or another row, at a readable size
+function contestProblems(d, name) {
+  const more = d.contest.find(h => h.id === "contest:more"), drawn = d.contest.length - (more ? 1 : 0), fails = [];
+  if (drawn + (more ? Number(more.text.slice(1)) : 0) !== d.rows) fails.push(`${drawn} contest rows drawn${more ? ` and "${more.text}"` : ""} for ${d.rows}`);
+  if (more && name !== "replay20") fails.push(`the contest was cut (${more.text}) in a scene that fits`);
+  return [...fails, ...d.contest.flatMap(h => contestRowProblems(d, h))];
+}
+function contestRowProblems(d, h) {
+  const fails = [];
+  if (outside(h, { x: 0, y: 0, w: d.ui.w, h: d.ui.h })) fails.push(`${h.id} outside the screen`);
+  if (h.size < d.floor - 0.01) fails.push(`${h.id} text ${h.size} under the floor ${d.floor}`);
+  for (const q of [...d.buttons, ...d.hud, ...d.contest.filter(o => o !== h), d.panel]) if (overlaps(h, q)) fails.push(`${h.id} "${h.text}" on ${q.id || q.text || "the reward lines"}`);
+  return fails;
+}
+// the panel of the reward lines is on the screen and holds every line, none on a button or on another
+function panelProblems(d) {
+  const P = d.panel, fails = [];
+  if (outside(P, { x: 0, y: 0, w: d.ui.w, h: d.ui.h })) fails.push(`panel outside the screen ${JSON.stringify(P)}`);
+  for (const h of d.hud) {
+    if (outside(h, P)) fails.push(`${h.id} "${h.text}" outside the panel ${JSON.stringify(h)} ${JSON.stringify(P)}`);
+    for (const q of d.buttons) if (overlaps(h, q)) fails.push(`${h.id} on button ${q.id || q.text}`);
+  }
+  d.hud.forEach((x, i) => d.hud.slice(i + 1).forEach(y => { if (overlaps(x, y)) fails.push(`${x.id} "${x.text}" on ${y.id} "${y.text}"`); }));
+  return fails;
 }
 async function winScreenProblems(page) {
   const fails = [];
-  const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
   for (const lang of LANGS) for (const scale of [1, 1.15]) for (const [name, [scene]] of Object.entries(WIN_SCENES)) {
     const at = `${lang} ×${scale} ${name}`;
     await page.evaluate(([l, s]) => { window.__bb.setLang(l); window.__bb.CFG.TEXT_TEST_SCALE = s; }, [lang, scale]);
     await showWin(page, scene);
     const d = await page.evaluate(() => {
       const b = window.__bb;
-      return { panel: b.winPanel, hud: b.hudRects.filter(h => h.id.startsWith("win-")), buttons: b.buttonRects, parts: b.lastReward.parts.map(p => p.reason),
-        ui: b.uiSize, done: b.lastReward.worldDone };
+      return { panel: b.winPanel, hud: b.hudRects.filter(h => h.id.startsWith("win-")), contest: b.hudRects.filter(h => h.id.startsWith("contest:")), buttons: b.buttonRects, parts: b.lastReward.parts.map(p => p.reason),
+        ui: b.uiSize, done: b.lastReward.worldDone, rows: b.lastReward.contest?.rows.length ?? 0, floor: b.phone ? b.CFG.PHONE_TEXT.main / b.uiSize.scale : 0 };
     });
-    if (!d.panel) { fails.push(`${at}: no win panel`); continue; }
-    const ids = d.hud.map(h => h.id);
-    for (const p of [...d.parts, "total"]) for (const k of ["line", "num"]) if (!ids.includes(`win-${k}:${p}`)) fails.push(`${at}: no win-${k}:${p}`);
-    if (ids.length !== 2 * (d.parts.length + 1)) fails.push(`${at}: ${ids.length} rects for ${d.parts.length} lines + total`);
-    if (name === "first" && d.parts.length !== 5) fails.push(`${at}: ${d.parts} — the scene should show all five lines`);
-    const P = d.panel;
-    if (P.x < 0 || P.y < 0 || P.x + P.w > d.ui.w || P.y + P.h > d.ui.h) fails.push(`${at}: panel outside the screen ${JSON.stringify(P)}`);
-    for (const h of d.hud) {
-      if (h.x < P.x - 0.01 || h.y < P.y - 0.01 || h.x + h.w > P.x + P.w + 0.01 || h.y + h.h > P.y + P.h + 0.01) fails.push(`${at}: ${h.id} "${h.text}" outside the panel ${JSON.stringify(h)} ${JSON.stringify(P)}`);
-      for (const q of d.buttons) if (overlaps(h, q)) fails.push(`${at}: ${h.id} on button ${q.id || q.text}`);
-    }
-    d.hud.forEach((a, i) => d.hud.slice(i + 1).forEach(b => { if (overlaps(a, b)) fails.push(`${at}: ${a.id} "${a.text}" on ${b.id} "${b.text}"`); }));
-    if (name === "replay20" && !d.done) fails.push(`${at}: level 20 is not worldDone`);
+    const found = d.panel ? [...lineProblems(d, name), ...contestProblems(d, name), ...panelProblems(d)] : ["no win panel"];
+    fails.push(...found.map(f => `${at}: ${f}`));
   }
   await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1; window.__bb.setLang("en"); window.__bb.mode = "home"; });
   return fails;
@@ -433,7 +478,7 @@ test("the win screen lists each reward line and fits (desktop 960×640)", async 
   await showWin(page, WIN_SCENES.first[0]);
   const d = await page.evaluate(() => ({ hud: window.__bb.hudRects.filter(h => h.id.startsWith("win-")), I: window.__bb.I18N.en.rw, r: window.__bb.lastReward }));
   const text = id => (d.hud.find(h => h.id === id) || {}).text;
-  for (const k of ["firstWin", "newStars", "star", "hugs", "rests", "total"]) expect(text(`win-line:${k}`), k).toContain(d.I[k]);
+  for (const k of ["firstWin", "newStars", "star", "hugs", "rescues", "lastHug", "badges", "rests", "total"]) expect(text(`win-line:${k}`), k).toContain(d.I[k]);
   expect(text("win-num:rests")).toBe("−3");
   expect(text("win-num:firstWin")).toBe("+" + d.r.parts.find(p => p.reason === "firstWin").amount);
   expect(text("win-num:total")).toBe("+" + d.r.coins);
@@ -449,13 +494,18 @@ test("the win screen lists each reward line and fits (phone 667×375)", async ({
   expect(fails, fails.slice(0, 12).join("\n")).toEqual([]);
 });
 
+test("the win screen lists each reward line and fits (phone 640×360)", async ({ phone640: page }) => {
+  const fails = await winScreenProblems(page);
+  expect(fails, fails.slice(0, 12).join("\n")).toEqual([]);
+});
+
 test("every win-screen text is in every language", async ({ simPage: page }) => {
   const I = await page.evaluate(() => { const I = window.__bb.I18N; return window.__bb.LANGS.map(l => I[l].rw); });
   expect(I.length).toBe(LANGS.length);
-  expect(I[0]).toEqual({ firstWin: "First win", replay: "Replay", newStars: "New stars", star: "Bonus stars", hugs: "Hugs", rests: "Rests", total: "Total" });
-  expect(I[1]).toEqual({ firstWin: "Primera vez", replay: "Repetición", newStars: "Estrellas nuevas", star: "Estrellitas", hugs: "Abrazos", rests: "Descansos", total: "Total" });
-  expect(I[2]).toEqual({ firstWin: "Primeira vitória", replay: "Jogou de novo", newStars: "Estrelas novas", star: "Estrelinhas", hugs: "Abraços", rests: "Descansos", total: "Total" });
-  expect(I[3]).toEqual({ firstWin: "Первая победа", replay: "Повтор", newStars: "Новые звёзды", star: "Звёздочки", hugs: "Обнимашки", rests: "Отдых", total: "Итого" });
+  expect(I[0]).toEqual({ firstWin: "First win", replay: "Replay", newStars: "New stars", star: "Bonus stars", hugs: "Hugs", rescues: "Rescues", lastHug: "Last hug", badges: "Medals", rests: "Rests", total: "Total" });
+  expect(I[1]).toEqual({ firstWin: "Primera vez", replay: "Repetición", newStars: "Estrellas nuevas", star: "Estrellitas", hugs: "Abrazos", rescues: "Rescates", lastHug: "Último abrazo", badges: "Medallas", rests: "Descansos", total: "Total" });
+  expect(I[2]).toEqual({ firstWin: "Primeira vitória", replay: "Jogou de novo", newStars: "Estrelas novas", star: "Estrelinhas", hugs: "Abraços", rescues: "Resgates", lastHug: "Último abraço", badges: "Medalhas", rests: "Descansos", total: "Total" });
+  expect(I[3]).toEqual({ firstWin: "Первая победа", replay: "Повтор", newStars: "Новые звёзды", star: "Звёздочки", hugs: "Обнимашки", rescues: "Спасения", lastHug: "Последняя обнимашка", badges: "Медали", rests: "Отдых", total: "Итого" });
 });
 
 // ---------- AC 3: the wardrobe ----------
