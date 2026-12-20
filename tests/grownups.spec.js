@@ -342,6 +342,8 @@ test("erase all data: every bebebe-* key goes, the old keys too; the game starts
   expect(errors.filter(e => !e.includes("test: for the log"))).toEqual([]);
 });
 
+// the grown-ups page → Erase all data → the gate answered: the question "Erase?" is up
+async function askErase(page) { await openPage(page); await pageAct(page, "eraseAll"); await answerGate(page); }
 // SPEC-107 (S5): a store that keeps the save after the erase (a silent or failing store) is told, not reloaded as if it were empty
 test("erase all data: a store that keeps the save says so and asks again, with no reload; once the store lets go it reloads", async ({ page }) => {
   await page.addInitScript(() => {
@@ -355,9 +357,7 @@ test("erase all data: a store that keeps the save says so and asks again, with n
     };
   });
   const errors = await openGame(page);
-  await openPage(page);
-  await pageAct(page, "eraseAll");
-  await answerGate(page);
+  await askErase(page);
   await pageAct(page, "eraseYes");
   await page.waitForFunction(() => /Erasing did not work/.test(document.getElementById("grownups")?.textContent || ""));
   expect(await page.evaluate(() => sessionStorage.getItem("loads")), "no reload").toBe("1");
@@ -374,9 +374,7 @@ test("erase all data: a store that cannot be read, where this session saves noth
   });
   const errors = await openGame(page);
   expect(await page.evaluate(() => window.__bb.save.info.saveOff), "saving is off").toBe(true);
-  await openPage(page);
-  await pageAct(page, "eraseAll");
-  await answerGate(page);
+  await askErase(page);
   await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
   void errors;
 });
