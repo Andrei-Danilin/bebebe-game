@@ -2,30 +2,13 @@
 import { CELL, CFG, COLS, ROWS } from "../config.js";
 import { applyWorld, connectivity, generateLevel } from "./build.js";
 import { levelKey, levelTier, levelType } from "./generate.js";
-import { cellIdx, doorFront, housePathLen } from "../grid.js";
+import { allReached, cellIdx, doorFront, floodFree, housePathLen, N4 } from "../grid.js";
 import { validateTrick } from "../tricks/index.js";
 import { buildGrids } from "../world.js";
 import { G } from "../active.js";
 
 // ---------- Честность уровня (SPEC-002) ----------
 // validateLevel проверяет уже применённый уровень (после applyWorld) по 7 правилам; ok — все выполнены.
-const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
-function floodCells(start, grid) {
-  const seen = new Uint8Array(COLS * ROWS);
-  if (grid[start]) return seen;
-  const q = [start]; seen[start] = 1;
-  while (q.length) {
-    const i = q.pop(), cx = i % COLS, cy = (i / COLS) | 0;
-    for (const [dx, dy] of N4) {
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-      const j = ny * COLS + nx;
-      if (!grid[j] && !seen[j]) { seen[j] = 1; q.push(j); }
-    }
-  }
-  return seen;
-}
-const allSeen = (grid, seen) => { for (let i = 0; i < COLS * ROWS; i++) if (!grid[i] && !seen[i]) return false; return true; };
 const cellFree = (grid, [x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !grid[y * COLS + x];
 // Тупики на сетке Большого: узлы — «окна» 2×2 свободных клеток (там он помещается), соседи — сдвиг на клетку.
 // Листья обрезаем по одному: обрезанная цепочка — тупиковый коридор, её длина в клетках = окон + 1.
@@ -57,7 +40,7 @@ export function validateLevel(gen, type) {
   const N = COLS * ROWS, fails = [];
   // 1, 2: всё свободное достижимо — для маленьких от их домика, для Большого (вне домика маленьких) от его места
   const small = connectivity(), smallReachAll = small.ok;
-  const bigReachAll = allSeen(G.blockedBig, floodCells(cellIdx(G.spawns.big.x, G.spawns.big.y), G.blockedBig));
+  const bigReachAll = allReached(G.blockedBig, floodFree(cellIdx(G.spawns.big.x, G.spawns.big.y), G.blockedBig));
   // 4: свободные клетки вне обоих домиков
   const sz = gen.items.find(it => it.t === "safe"), dz = gen.items.find(it => it.t === "danger");
   const inRect = (x, y, r) => !!r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
@@ -116,7 +99,7 @@ export function buildLevel(world, lv) {
     const gen = generateLevel(world, lv, attempt);
     applyWorld(gen);
     rep = validateLevel(gen, type);
-    const bigSeen = floodCells(cellIdx(G.spawns.big.x, G.spawns.big.y), G.blockedBig);
+    const bigSeen = floodFree(cellIdx(G.spawns.big.x, G.spawns.big.y), G.blockedBig);
     for (let i = 0; i < COLS * ROWS; i++) if (!G.blocked[i] && (!rep.seen[i] || (!G.blockedBig[i] && !bigSeen[i]))) {
       G.obstacles.push({ shape: "rect", x: (i % COLS) * CELL, y: ((i / COLS) | 0) * CELL, w: CELL, h: CELL, move: true, sight: true, kind: "hedge" });
     }

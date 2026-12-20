@@ -29,8 +29,8 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 // precache:start
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
-const SW_VERSION = "bebebe-1.1.0-b18";
-const SRC_HASH = "ab44e9999b";
+const SW_VERSION = "bebebe-1.1.1-dev-b18";
+const SRC_HASH = "0c39af6ec4";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -69,7 +69,7 @@ const PRECACHE_SRC = [
   "./src/client/three/pools.js?v=08e85f3b5e", "./src/client/three/previews.js?v=5753bc6018",
   "./src/client/three/rain3d.js?v=cf07bcddff", "./src/client/three/secrets3d.js?v=275719657b",
   "./src/client/three/setup.js?v=651129aded", "./src/client/three/snake3d.js?v=12e00841d1",
-  "./src/client/three/sync.js?v=7d53fc37a4", "./src/client/three/themes.js?v=4b130c3f66",
+  "./src/client/three/sync.js?v=7d53fc37a4", "./src/client/three/themes.js?v=e3ec7586ba",
   "./src/client/three/tier.js?v=9b493cb4de", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=cf24e0c5de",
   "./src/client/tutorial.js?v=3b46c2f410", "./src/client/ui/artdraw.js?v=f6a25c85f3",
@@ -96,23 +96,23 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=acc0c74c13", "./src/client/ui/win.js?v=104e647422", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=263db69947", "./src/client/within.js?v=7f845bbf49", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=be770c50f6", "./src/core/bots.js?v=23b952cd07",
-  "./src/core/build.js?v=71e14a64df", "./src/core/compat.js?v=ac50d301dd", "./src/core/config.js?v=f0b6c92a0c",
+  "./src/core/build.js?v=4b4d9b0509", "./src/core/compat.js?v=ac50d301dd", "./src/core/config.js?v=f0b6c92a0c",
   "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=864d012f31", "./src/core/difficulty.js?v=88995a1ad7",
-  "./src/core/economy.js?v=bb1ce3aa67", "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=f5ddb3d814",
-  "./src/core/game.js?v=ce8779980e", "./src/core/grid.js?v=896dd50e4b", "./src/core/hearing.js?v=f5910b9f9d",
+  "./src/core/economy.js?v=bb1ce3aa67", "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=b3c108a684",
+  "./src/core/game.js?v=ce8779980e", "./src/core/grid.js?v=6d5a83e7e5", "./src/core/hearing.js?v=f5910b9f9d",
   "./src/core/hooks.js?v=5ceea54c61", "./src/core/index.js?v=d046259488", "./src/core/kindwalk.js?v=53c9bab37b",
-  "./src/core/level/build.js?v=3d663d2628", "./src/core/level/generate.js?v=455b2ff4e4",
+  "./src/core/level/build.js?v=0e09e3652f", "./src/core/level/generate.js?v=455b2ff4e4",
   "./src/core/level/layouts.js?v=07d6472d8e", "./src/core/level/load.js?v=d7e6940cc5",
-  "./src/core/level/report.js?v=a2d244a0ab", "./src/core/level/validate.js?v=5137b0bd7a",
+  "./src/core/level/report.js?v=a2d244a0ab", "./src/core/level/validate.js?v=37887e3ebc",
   "./src/core/mood.js?v=65a5548f9d", "./src/core/online-reward.js?v=f934dee04e", "./src/core/path.js?v=3b439f4444",
   "./src/core/pickup.js?v=ba7e0246bc", "./src/core/practice.js?v=807c98cf2e",
-  "./src/core/progress-rules.js?v=1549e3d938", "./src/core/rain.js?v=e247ec9e5b", "./src/core/rules.js?v=044ff864a5",
+  "./src/core/progress-rules.js?v=1549e3d938", "./src/core/rain.js?v=c0d3b65afc", "./src/core/rules.js?v=044ff864a5",
   "./src/core/secrets.js?v=5328903f34", "./src/core/snake.js?v=c294638d1e", "./src/core/snapshot.js?v=b65049158f",
   "./src/core/soundloops.js?v=e0783ba66c", "./src/core/tricks/aware.js?v=d70aa68ca3",
   "./src/core/tricks/bell.js?v=d44f4fab96", "./src/core/tricks/footprints.js?v=81ee17bdc5",
   "./src/core/tricks/index.js?v=1743b47094", "./src/core/tricks/kit.js?v=d7fcfb99ab",
   "./src/core/tricks/puddles.js?v=90dd2954c0", "./src/core/tricks/query.js?v=f5070ac764",
-  "./src/core/tricks/sprinklers.js?v=d0d67dc091", "./src/core/tricks/truck.js?v=6da8d905c4",
+  "./src/core/tricks/sprinklers.js?v=d0d67dc091", "./src/core/tricks/truck.js?v=d79972d5e7",
   "./src/core/tricks/waves.js?v=5b1d49c860", "./src/core/util.js?v=875ad301b6", "./src/core/vision.js?v=17866d5575",
   "./src/core/wardrobe.js?v=dd97682e07", "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=2376cde951",
   "./src/i18n.js?v=c318f5a985", "./src/story.js?v=fbb4e251ff"

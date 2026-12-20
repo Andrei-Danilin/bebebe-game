@@ -2,7 +2,7 @@
 // The win on level 20 of any world (the Boss stop of the map): Dad is already kind and home; every kid stands up where he is, coins fall
 // around the players, the players collect for CFG.RAIN.TIME s (bots never do), then the result is final and the win screen shows the line.
 import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config.js";
-import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
+import { cellIdx, freeCellNear, N8, nearestExit, stepCost } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { mulberry32 } from "./util.js";
@@ -22,7 +22,6 @@ export function rainCount(world, replay) {
 // a coin: land — the second of the rain it lands (it can be taken from then on), slot — the player it fell for, by — the slot that took it ("" while it lies)
 // AC 4: the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
 // 8 ways, a diagonal step √2 and only when both cells beside it are free — so a hedge, a wall or the water lengthen the way; Infinity: no way
-const STEPS = Object.freeze([[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]);
 export function walkDistances(l) {
   const N = COLS * ROWS, d = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
   const mask = new Uint8Array(N);                            // the walkable cells, made once per call
@@ -36,8 +35,8 @@ export function walkDistances(l) {
     if (u < 0) break;
     done[u] = 1;
     const ux = u % COLS, uy = (u / COLS) | 0;
-    for (const [dx, dy, w] of STEPS) {
-      const x = ux + dx, y = uy + dy;
+    for (const [dx, dy] of N8) {
+      const w = stepCost(dx, dy, Math.SQRT2), x = ux + dx, y = uy + dy;
       if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
       const v = y * COLS + x;
       if (done[v] || !open(v) || (dx && dy && (!open(uy * COLS + x) || !open(y * COLS + ux)))) continue;

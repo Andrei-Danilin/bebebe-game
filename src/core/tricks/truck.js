@@ -50,7 +50,7 @@ function walkLoop(ok, rng, minLoop, maxLoop, tries, budgetMax) {
   const free = [];
   for (let k = 0; k < ok.length; k++) if (ok[k]) free.push(k);
   if (!free.length) return null;
-  const N4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  const WALK = [[1, 0], [0, 1], [-1, 0], [0, -1]];   // (its own order: the seeded picks index it)
   const order = () => { const o = [0, 1, 2, 3]; for (let k = 3; k > 0; k--) { const m = Math.floor(rng() * (k + 1)); [o[k], o[m]] = [o[m], o[k]]; } return o; };
   for (let t = 0; t < tries; t++) {
     const start = free[Math.floor(rng() * free.length)], seen = new Uint8Array(ok.length), path = [start], pick = [order()];
@@ -59,7 +59,7 @@ function walkLoop(ok, rng, minLoop, maxLoop, tries, budgetMax) {
     while (path.length && budget-- > 0) {
       const u = path[path.length - 1], opts = pick[pick.length - 1];
       if (!opts.length) { seen[u] = 0; path.pop(); pick.pop(); continue; }
-      const [dx, dy] = N4[opts.pop()], x = u % WC + dx, y = ((u / WC) | 0) + dy;
+      const [dx, dy] = WALK[opts.pop()], x = u % WC + dx, y = ((u / WC) | 0) + dy;
       if (x < 0 || y < 0 || x >= WC || y >= WR) continue;
       const v = y * WC + x;
       if (v === start && path.length >= minLoop) return path.map(k => [k % WC, (k / WC) | 0]);
