@@ -445,7 +445,7 @@ function drawWait(f) {
     ], { role: "normal", h: B, oneRow: true });
   } else {
     mk("online:leave", f.X0, y, leaveWidth(B), B, leaveText, M().back, askLeaveRoom);
-    const w = lobby.ownerName(), text = (lobby.step() === "choosing" ? L().ownerChoosing(w) : L().waitOwner(w)) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
+    const text = lobby.ownerLine(L()) + (lobby.locked() ? "  🔒" : ""), L2 = waitLine(f);
     textRows("online:wait", text, L2.x, y, L2.w, B, c(PHONE ? O().phoneText + 1 : O().text + 2), 800, M().ink);
   }
   banner({ banner: spot, toast: spot });

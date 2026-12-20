@@ -16,18 +16,18 @@ import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
 import { foundFind, ownedFindIds } from "../finds.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
+import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { frameSteps, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
 import { bannerTick, burst, drainEvents, hintTick, viewTick } from "../fx.js";
-import { applyOnlineResult, setLastReward } from "../payout.js";
+import { applyGameEvent, applyOnlineResult, setLastReward } from "../payout.js";
 import { closeOnlineLevel, openOnlineLevel } from "../level.js";
 import { setMode } from "../nav.js";
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook, netDadExtra, netLook } from "../outfits.js";
 import { mode, onEndScreen, ui } from "../state.js";
-import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSilence } from "./net.js";
+import { applied, econApplied, flushAcks, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSilence } from "./net.js";
 import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
 import { nameText, resetStep, slotNameText } from "./lobby.js";
@@ -40,10 +40,10 @@ const KEYS = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"
 const DAD_SKIN = BIG_SKINS.findIndex(q => q.id === "dad");
 // what the module keeps (a copy of the readable part is in __bb.online.play)
 // called once by main.js: the hook of the results stays for the whole session — a result can come with no level on this screen (a kid still on his win screen, a result kept for a kid who was away)
-export function initOnlinePlay() { hooks.result = onResult; hooks.found = onFound; }
+export function initOnlinePlay() { hooks.result = onResult; hooks.found = onFound; hooks.econ = onEcon; }
 const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null), viewAt: 0 };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
-  snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames,
+  snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames, decodes: decoded.count,
   hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now(), net.ping), latestHero: play.latest ? { x: play.latest.littles[play.slot].x, y: play.latest.littles[play.slot].y, ack: play.latest.ackSeq } : null, latestStars: play.latest ? play.latest.stars.map(s => ({ id: s.id, x: s.x, y: s.y })) : [] });   // net: the network panel's numbers (SPEC-062 AC 1)
 
 // SPEC-060 AC 5: this device's signature of the level it built (core/compat.js). Tests may name another one with window.__bbForceSig (an init script, like __bbOnlineUrl), to be the client whose core disagrees
@@ -95,6 +95,7 @@ export function backToRoom() {
 // every frame (main.js): the lobby screen turns into the level when the Room says "play", and back when the level is over for another reason than a result
 export function onlineTick(dt) {
   watchSilence(dt, play.active);   // SPEC-068 AC 6
+  flushAcks(performance.now());    // SPEC-113 AC 5
   nextOffer();
   if (!net.state && !play.active) return;
   const phase = net.state ? net.state.phase : "lobby";
@@ -132,7 +133,18 @@ function onFound(m) {
   if (own && own.parts) own.parts["p" + (m.slot + 1)] = "taken";
   send({ type: "foundAck", id: m.id });
 }
-const ONLINE_ECON = new Set(["coins", "spent"]);   // the economy events a Room sends (sim.js drainEvents): nothing else is paid from a snapshot
+// SPEC-113 AC 5: the economy of THIS kid (star coins, spent kisses, kits and gloves) comes as `econ` messages, not in the snapshots; each (round, id) is applied once, in order — a message the Room sends again after a rejoin
+// is acknowledged and not paid twice — straight into the saves (the level need not be on screen). Only events of this kid's slot are paid
+function onEcon(m) {
+  if (net.slot < 0) return;
+  const mine = "p" + (net.slot + 1), seen = net.econ;
+  for (const { rd, id, e } of decodeEcon(m)) {
+    if (rd < seen.rd || (rd === seen.rd && id <= seen.id)) continue;
+    seen.rd = rd; seen.id = id;
+    if (e.slot === mine) applyGameEvent({ t: 0, ...e });
+  }
+  econApplied();
+}
 function onSnapshot(m) {
   if (!play.active) return;
   pushSnapshot(m, performance.now());
@@ -142,7 +154,7 @@ function onSnapshot(m) {
   if (g.trick && m.trick) decodeTrail(g.trick, m.trick);   // the prints join the trail once, as the snapshot arrives
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
-    if (e.type === "game") { if (e.e.slot === mine && ONLINE_ECON.has(e.e.type)) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
+    if (e.type === "game") continue;   // (the economy is not in a snapshot any more: onEcon)
     else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
   }
@@ -191,30 +203,43 @@ function onResult(m) {
 // ---------- the state of the view game from a snapshot ----------
 // the decoders are core/snapshot.js (the Room encodes with the same file); here only what is sampled between two snapshots is blended
 // the others and everything that moves, sampled at the moment drawn (interp.js: now − offset − delay); past the newest snapshot a character goes on along his last velocity (SPEC-096 AC 2), and the step back fades
+// SPEC-113 AC 9: the lists of the snapshot a sample is nearest to are decoded once, when that snapshot changes (a frame between two snapshots takes them as they are); `scratch` is the place a character is sampled into
+// (easePos copies it at once), `littleGet` the getters of the littles' places (one closure per slot for the session)
+const decoded = { near: /** @type {any} */ (null), items: /** @type {any[]} */ ([]), stars: /** @type {any[]} */ ([]), rain: /** @type {any} */ (null), count: 0 };
+const scratch = { x: 0, y: 0 }, littleGet = /** @type {((sn: any) => any)[]} */ ([]);
+const bigGet = sn => sn.big;
+const own = list => (list.length ? list.slice() : list);   // (applyPickups takes what the hero picked up out of the list it is given: each frame gets its own copy of the decoded one)
+function decodeNear(g, near) {
+  if (decoded.near === near) return;
+  decoded.near = near; decoded.count++;
+  decoded.items = near.items.map(decodeItem); decoded.stars = near.stars.map(decodeStar);
+  decodeRain(g, near.rain);                                // SPEC-051: the coin rain's clock, coins and each kid's count (none outside it)
+  decoded.rain = g.rain;
+}
 function applySample(s, dt) {
   const g = play.game, { a, b, k } = s, extrapolating = s.ex > 0;
   g.littles.forEach((l, i) => {
     const la = a.littles[i], lb = b.littles[i];
     if (!la || !lb) return;
     if (i === play.slot) return;                          // your hero is predicted
-    const at = easePos("l" + i, samplePos(s, sn => sn.littles[i]), extrapolating, dt);
+    const at = easePos("l" + i, samplePos(s, littleGet[i] ??= sn => sn.littles[i], scratch), extrapolating, dt);
     l.x = at.x; l.y = at.y; l.dir = lerpAngle(la.d, lb.d, k);
     const n = k < 0.5 ? la : lb;
     decodeLittle(l, n); l.moving = !!(la.mv || lb.mv); l.speedFrac = Math.max(la.sp, lb.sp); l.walk = lerp(la.w, lb.w, k);   // (moving in either of the two snapshots: one snapshot taken in the step a queue ran dry does not make his legs flicker)
   });
   const ba = a.big, bb = b.big, B = g.big;
-  const bp = samplePos(s, sn => sn.big);
+  const bp = samplePos(s, bigGet, scratch);
   B.dir = lerpAngle(ba.d, bb.d, k); B.walk = lerp(ba.w, bb.w, k);
   decodeBig(B, k < 0.5 ? ba : bb);
   const bat = easePos("big", bp, extrapolating, dt);
   B.x = bat.x; B.y = bat.y;
   const near = k < 0.5 ? a : b;
-  g.items = near.items.map(decodeItem);
-  g.bonusStars = near.stars.map(decodeStar);
+  decodeNear(g, near);
+  g.items = own(decoded.items); g.bonusStars = own(decoded.stars);
+  g.rain = decoded.rain && { ...decoded.rain, coins: own(decoded.rain.coins) };
   g.kisses = lerpList(a.kisses, b.kisses, k).map(decodeKiss);
   g.shots = lerpList(a.shots, b.shots, k).map(decodeShot);
   decodeHud(g, near.hud);
-  decodeRain(g, near.rain);                                // SPEC-051: the coin rain's clock, coins and each kid's count (none outside it)
   if (g.trick && near.trick) decodeTrick(g.trick, near.trick);
   decodeSnake(g, near.snake);                              // SPEC-111: out or hidden, and how often she has popped (none: a level without her)
 }
@@ -236,7 +261,7 @@ function clientStep() {
   if ((k - 1) % CFG.ONLINE.INPUT_STEPS === 0) play.cur = readInput();
   predictStep(play.game, play.hero, play.cur);
   if (predictor.n % CFG.ONLINE.INPUT_STEPS === 0) {
-    send({ type: "input", seq: predictor.n, mx: play.cur.mx, my: play.cur.my, kiss: play.pk, kit: play.pt, tiptoe: play.cur.tiptoe });
+    send({ type: "input", seq: predictor.n, rd: play.round, mx: play.cur.mx, my: play.cur.my, kiss: play.pk, kit: play.pt, tiptoe: play.cur.tiptoe });
     play.pk = false; play.pt = false;
   }
 }

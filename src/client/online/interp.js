@@ -60,11 +60,12 @@ export function sample(nowMs) {
   return { a: A.snap, b: B.snap, k: (rt - A.t) / (B.t - A.t), rt, p: i >= 2 ? s[i - 2].snap : null, ex: 0 };
 }
 export const lerp = (a, b, k) => a + (b - a) * k;
-/** SPEC-096 AC 2: where a character is in a sample — `get(snap)` → { x, y } of him in that snapshot (or nothing): between a and b, and past the newest snapshot along his last velocity (up to `ex` s; none after a jump of TELEPORT_PX) */
-export function samplePos(s, get) {
+/** SPEC-096 AC 2: where a character is in a sample — `get(snap)` → { x, y } of him in that snapshot (or nothing): between a and b, SPEC-113: into `out` when given (no object made per frame), and past the newest snapshot along his last velocity (up to `ex` s; none after a jump of TELEPORT_PX) */
+export function samplePos(s, get, out = { x: 0, y: 0 }) {
   const A = get(s.a), B = get(s.b);
   if (!A || !B) return null;
-  const pos = { x: lerp(A.x, B.x, s.k), y: lerp(A.y, B.y, s.k) };
+  const pos = out;
+  pos.x = lerp(A.x, B.x, s.k); pos.y = lerp(A.y, B.y, s.k);
   const P = s.ex > 0 && s.p ? get(s.p) : null;
   const dt = P ? (s.a.tick - s.p.tick) * CFG.STEP : 0;
   if (P && dt > 0 && Math.hypot(B.x - P.x, B.y - P.y) <= CFG.ONLINE.TELEPORT_PX) { pos.x += (B.x - P.x) / dt * s.ex; pos.y += (B.y - P.y) / dt * s.ex; }
@@ -73,7 +74,7 @@ export function samplePos(s, get) {
 /** SPEC-096 AC 2: a drawn place (`pos`, from samplePos) of character `key`; `extrapolating` = the sample was past the newest snapshot. The frame a snapshot arrives after an extrapolation, the step between where he was drawn and where the picture has him now is kept and fades at EASE_RATE per second (not after a jump). → { x, y } */
 export function easePos(key, pos, extrapolating, dt) {
   let e = eased.get(key);
-  if (!e) eased.set(key, e = { x: 0, y: 0, px: pos.x, py: pos.y, ex: false });
+  if (!e) eased.set(key, e = { x: 0, y: 0, px: pos.x, py: pos.y, ex: false, out: { x: 0, y: 0 } });
   if (e.ex && !extrapolating) {
     const dx = e.px - pos.x, dy = e.py - pos.y;
     if (Math.hypot(dx, dy) <= CFG.ONLINE.TELEPORT_PX) { e.x = dx; e.y = dy; }
@@ -82,7 +83,8 @@ export function easePos(key, pos, extrapolating, dt) {
   const k = Math.exp(-CFG.ONLINE.EASE_RATE * dt);
   e.x *= k; e.y *= k;
   e.px = pos.x + e.x; e.py = pos.y + e.y;
-  return { x: e.px, y: e.py };
+  e.out.x = e.px; e.out.y = e.py;
+  return e.out;   // (the entry's own object, read at once by the caller: nothing is made per frame)
 }
 // an angle the short way round
 export function lerpAngle(a, b, k) {
@@ -91,6 +93,7 @@ export function lerpAngle(a, b, k) {
 }
 // two lists of things with ids (kisses, shots) at k between them: the ones in both move, the ones in only one are as in the nearer snapshot
 export function lerpList(la, lb, k, fields = ["x", "y"]) {
+  if (!la.length && !lb.length) return [];
   const bById = new Map(lb.map(o => [o.id, o])), aIds = new Set(la.map(o => o.id));
   const out = [];
   for (const o of la) {

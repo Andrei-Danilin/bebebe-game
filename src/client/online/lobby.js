@@ -37,6 +37,14 @@ export function slotsView() {
 }
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 export const ownerName = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return q && q.kind === "human" ? nameText(q.name) : "…"; };
+// SPEC-113 AC 4: the crown waits for a dropped owner (REJOIN_TIME): the Room says he is not connected and nobody else is owner meanwhile — the guests' screen says so
+const ownerAway = () => { const s = net.state, q = s && s.owner !== null ? s.slots[s.owner] : null; return !!q && q.kind === "human" && !q.connected && s.owner !== net.slot; };
+// the guest's waiting line: who the room waits for, and why
+export function ownerLine(T) {
+  const w = ownerName();
+  if (ownerAway()) return T.ownerAway(w);
+  return step() === "choosing" ? T.ownerChoosing(w) : T.waitOwner(w);
+}
 export const locked = () => !!(net.state && net.state.locked);
 // the owner's actions go to the Room only while the socket is welcomed: after a drop (status "reconnecting") a press would be lost silently, so it does nothing (the screen draws those buttons disabled)
 export const live = () => net.status === "open";
