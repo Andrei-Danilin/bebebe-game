@@ -194,7 +194,7 @@ export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_q
   "⏭": "ui_skip",   // SPEC-049: 42_icons_extra — the practice's Skip (the home screen's music switch draws ui_music_on / ui_music_off itself, home.js)
   // SPEC-052 AC 8: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
   "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus",
-  "🌧": "ui_coin_rain", "🏅": "badge_hugs" };   // SPEC-109: the win screen's "Medals" line draws the hug medal   // SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
+  "🌧": "ui_coin_rain", "🏅": "badge_hugs" };   // SPEC-109: the win screen's "Medals" line draws the hug medal; SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
 // SPEC-052: the online screens' icons (sheet 43, lazy: not resident — the home screen's 25 MB budget): the online screens list them in screenArt, the win screen of an online level lists the two it uses
 export const ONLINE_ART = ["ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus"];
 export const ONLINE_WIN_ART = ["ui_friends_bonus", "ui_unlock"];

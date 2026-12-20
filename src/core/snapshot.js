@@ -189,7 +189,7 @@ const ROWS_MAX = CFG.ONLINE.MAX_LITTLES + 4;   // the kids of a room and the bot
 function decodeContest(c) {
   const rows = isObj(c) && Array.isArray(c.rows) ? c.rows.slice(0, ROWS_MAX).filter(r => isObj(r) && typeof r.slot === "string" && /^(p|bot)[1-9]$/.test(r.slot)) : [];
   if (!rows.length) return null;
-  return { rows: rows.map(r => ({ slot: r.slot, hugs: wholeOr(r.hugs, 0, COUNT_MAX, 0), rescues: wholeOr(r.rescues, 0, COUNT_MAX, 0), coins: wholeOr(r.coins, 0, COUNT_MAX, 0),
+  return { rows: rows.map(r => ({ slot: r.slot, paid: r.paid === true, hugs: wholeOr(r.hugs, 0, COUNT_MAX, 0), rescues: wholeOr(r.rescues, 0, COUNT_MAX, 0), coins: wholeOr(r.coins, 0, COUNT_MAX, 0),
     badges: BADGE_KEYS.filter(k => Array.isArray(r.badges) && r.badges.includes(k)) })) };
 }
 const contestField = c => { const contest = decodeContest(c); return contest ? { contest } : {}; };

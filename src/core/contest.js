@@ -19,15 +19,15 @@ function leaders(perSlot, key) {
 /**
  * The contest of a won level. `perSlot` = { slot: { hugs, rescues, lastHugs } } of every kid (bots too), `paid(slot)` = does this slot's kid earn coins (a player, a kid of the room).
  * Tie: every kid with the best count gets the badge; no badge at 0. → { rows } — a row for each paid kid and for each bot that holds a badge, in slot order:
- * { slot, hugs, rescues, coins (0 for a bot), badges: ["hugs" | "rescues"] }
+ * { slot, paid, hugs, rescues, coins (0 for a bot), badges: ["hugs" | "rescues"] }
  * @param {Record<string, { hugs: number, rescues: number, lastHugs?: number }>} perSlot @param {(slot: string) => boolean} paid
  */
 export function contestOf(perSlot, paid) {
   const won = Object.fromEntries(Object.keys(perSlot).map(s => [s, /** @type {string[]} */ ([])]));
   for (const key of BADGE_KEYS) for (const s of leaders(perSlot, key)) won[s].push(key);
   const rows = Object.keys(perSlot).filter(s => paid(s) || won[s].length).map(s => {
-    const c = perSlot[s], coins = paid(s) ? Object.values(actionPay({ ...c, badges: won[s].length })).reduce((a, b) => a + b, 0) : 0;
-    return { slot: s, hugs: c.hugs, rescues: c.rescues, coins, badges: won[s] };
+    const c = perSlot[s], isPaid = paid(s), coins = isPaid ? Object.values(actionPay({ ...c, badges: won[s].length })).reduce((a, b) => a + b, 0) : 0;
+    return { slot: s, paid: isPaid, hugs: c.hugs, rescues: c.rescues, coins, badges: won[s] };
   });
   return { rows };
 }

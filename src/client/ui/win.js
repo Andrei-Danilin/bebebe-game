@@ -90,19 +90,18 @@ function drawRewardLines(rw, x, y, w, { rowH: rowMax, maxH }, size, min, big, bi
 // SPEC-109: the contest block — a row for each kid that matters (rw.contest.rows): name, 🤗 hugs, 🩹 rescues, 🪙 coins (a player only) and the medals he won, drawn from the right edge. This device's kid
 // comes first online (the Room's result names his slot: rw.slot), then the other players, then the bots; a "+N" ends the block when the rest do not fit at the readable size.
 // box = { x, y, w, h }: the room it has; text = { size, min, rowMax }: the row's text size, its floor and its tallest pitch
-const MEDAL_ART = Object.freeze({ hugs: "badge_hugs", rescues: "badge_rescue" });
-const isBotSlot = slot => G.littles.find(l => l.slot === slot)?.kind === "bot" || (!G.littles.some(l => l.slot === slot) && slot.startsWith("bot"));
+const MEDAL_ART = Object.freeze({ hugs: "badge_hugs", rescues: "badge_rescue" }), MEDAL_EMOJI = Object.freeze({ hugs: "🏅", rescues: "🩹" });   // (the emoji when the picture is not there)
 const slotLabel = slot => { const l = G.littles.find(q => q.slot === slot); return l ? nameOf(l) : nameFor(slot); };
 function contestOrder(rw) {
-  const mine = ui.onlineResult ? "p" + (rw.slot + 1) : null, rank = r => { if (r.slot === mine) return 0; return isBotSlot(r.slot) ? 2 : 1; };
+  const mine = ui.onlineResult ? "p" + (rw.slot + 1) : null, rank = r => { if (r.slot === mine) return 0; return r.paid ? 1 : 2; };
   return rw.contest.rows.map((r, i) => [r, i]).sort((p, q) => rank(p[0]) - rank(q[0]) || p[1] - q[1]).map(p => p[0]);
 }
 function drawContestRow(r, { x, y, w }, { size, min }) {
-  const bot = isBotSlot(r.slot), gap = size * 0.5, medal = size * 1.25, items = [["🤗", r.hugs], ["🩹", r.rescues], ...(bot ? [] : [["🪙", "+" + r.coins]])];
+  const gap = size * 0.5, medal = size * 1.25, items = [["🤗", r.hugs], ["🩹", r.rescues], ...(r.paid ? [["🪙", "+" + r.coins]] : [])];
   let cur = x + w;
   r.badges.slice().reverse().forEach(b => {
     cur -= medal;
-    if (!drawArtFit(MEDAL_ART[b], cur + medal / 2, y, medal)) label("🏅", cur + medal / 2, y, size, endInk("gold", "#fde047"), "center");
+    if (!drawArtFit(MEDAL_ART[b], cur + medal / 2, y, medal)) label(MEDAL_EMOJI[b], cur + medal / 2, y, size, endInk("gold", "#fde047"), "center");
     cur -= gap / 2;
   });
   const tail = [];
@@ -115,7 +114,9 @@ function drawContestRow(r, { x, y, w }, { size, min }) {
   ui.hudRects.push({ id: "contest:" + r.slot, x, y: y - size * 0.6, w, h: size * 1.2, text: [name.text, ...tail].join(" "), size: Math.min(name.sz, size) });
 }
 function drawContest(rw, { x, y, w, h }, { size, min, rowMax }) {
-  const list = contestOrder(rw), pitch = Math.min(rowMax, h / list.length), floor = min * 1.2, fits = pitch >= floor;
+  const list = contestOrder(rw);
+  if (!list.length) return;
+  const pitch = Math.min(rowMax, h / list.length), floor = min * 1.2, fits = pitch >= floor;
   const shown = fits ? list.length : Math.max(0, Math.floor(h / floor) - 1), rowH = fits ? pitch : floor, text = { size: Math.max(min, Math.min(size, rowH / 1.2)), min };
   list.slice(0, shown).forEach((r, i) => drawContestRow(r, { x, y: y + rowH * (i + 0.5), w }, text));
   if (shown < list.length) {

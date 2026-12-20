@@ -100,7 +100,7 @@ test("badges: ties, zero, bots", () => {
   const c = (hugs, rescues, lastHugs = 0) => ({ hugs, rescues, lastHugs });
   // a clear winner of each; the bot's badge is shown, not paid
   let r = contestOf({ p1: c(5, 0), p2: c(2, 3), bot1: c(1, 4) }, s => s.startsWith("p"));
-  assert.deepEqual(r.rows.map(q => [q.slot, q.badges, q.coins]), [["p1", ["hugs"], 5 * 2 + 3], ["p2", [], 2 * 2 + 3 * 2], ["bot1", ["rescues"], 0]]);
+  assert.deepEqual(r.rows.map(q => [q.slot, q.paid, q.badges, q.coins]), [["p1", true, ["hugs"], 5 * 2 + 3], ["p2", true, [], 2 * 2 + 3 * 2], ["bot1", false, ["rescues"], 0]]);
   // a tie: all tied kids get it, a bot among them is shown
   r = contestOf({ p1: c(3, 0), p2: c(3, 1), bot1: c(3, 0) }, s => s.startsWith("p"));
   assert.deepEqual(r.rows.map(q => [q.slot, q.badges]), [["p1", ["hugs"]], ["p2", ["hugs", "rescues"]], ["bot1", ["hugs"]]]);

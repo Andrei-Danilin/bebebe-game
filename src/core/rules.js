@@ -89,8 +89,8 @@ function coinPop(l, amounts) {
   amounts.forEach((a, i) => emit("pop", { key: null, args: ["+" + a], x: l.x, y: l.y - 46 - i * 24, color: "#fde047" }));
   emit("sfx", { name: "coin", slot: l.slot });
 }
+const hugCoins = last => (last ? [REWARD.PER_HUG, REWARD.LAST_HUG] : [REWARD.PER_HUG]);   // the hug that takes the last heart earns the extra (a helper: `hug` is at its complexity limit)
 const countPlayer = (l, fields) => { if (l.kind === "player") for (const f of fields) G.stats[f]++; };   // the counts that are paid: only a player's own (a bot's count for the badges, from the log)
-const hugCoins = last => (last ? [REWARD.PER_HUG, REWARD.LAST_HUG] : [REWARD.PER_HUG]);   // the hug that takes the last heart earns the extra
 function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
@@ -129,16 +129,16 @@ const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
 export const invOf = l => (perKid() ? l : gameInv());
 export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
 // SPEC-012 AC 6: what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
-// reward reads; perSlot: per slot (display only: never paid) hugs, pushes, star coins, kisses / kits / glove charges used, rests
+// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests
 export function levelResult(win) {
   const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts();
   const paid = slot => G.littles.find(l => l.slot === slot)?.kind === "player", contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
   return { world: G.world, n, time: s.time, win, nobodyOut: s.rests === 0, fast: s.time <= fastTarget(G.world, n),
-    stats: { hugs: s.hugs, playerHugs: s.playerHugs, playerRescues: s.playerRescues ?? 0, lastHugs: s.lastHugs ?? 0, badges: contest ? badgesOf(contest, paid) : 0, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 },
+    stats: { hugs: s.hugs, playerHugs: s.playerHugs, playerRescues: s.playerRescues, lastHugs: s.lastHugs, badges: contest ? badgesOf(contest) : 0, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 },
     perSlot, contest };
 }
 // the badges the paid kids hold (a bot's badge is shown, not paid)
-const badgesOf = (contest, paid) => contest.rows.reduce((n, r) => n + (paid(r.slot) ? r.badges.length : 0), 0);
+const badgesOf = contest => contest.rows.reduce((n, r) => n + (r.paid ? r.badges.length : 0), 0);
 // what each logged event adds to its slot's counts
 const USED = Object.freeze({ kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" });
 const COUNTS = Object.freeze({

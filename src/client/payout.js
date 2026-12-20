@@ -50,7 +50,7 @@ export function applyGameEvent(e) {
   else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // paid when the app was hidden — not again (but the coins the rain gave since are)
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }
 }
-// the kid leaves a running level before the win (pause → Menu, restart or another level): only the hugs are paid.
+// the kid leaves a running level before the win (pause → Menu, restart or another level): the hugs and the rescues are paid.
 // The last heart is already taken (pendingWin runs) — that is a win and counts as if the kid had watched it (the kids' rule: hug him, you win)
 export function leaveLevel() {
   dropTextPictures();   // the names of this level are not needed any more

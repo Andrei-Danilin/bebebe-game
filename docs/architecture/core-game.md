@@ -36,7 +36,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 - **Result and economy**: the game spends from its stock and logs `spent`, logs star `coins`, and on a win logs `result` (`levelResult`).
   - The reward is the pure `computeReward(progress, result, entitlement)` (`progress-rules.js`): `{ reward, lines, world }`.
   - The client applies the events after the step (`applyGameEvent`): star coins and spent charges go into `progress` and are saved at once (quitting mid-level keeps them); the result goes through `payLevel` (world stars / won / unlocked, then each coin line through `addCoins` and a save), then the win screen.
-  - When the win comes from the walk home ending early (at the start of a step), the reward's coin lines are logged after that step's other events. `perSlot` counts are for display only.
+  - When the win comes from the walk home ending early (at the start of a step), the reward's coin lines are logged after that step's other events. `perSlot` counts decide the medals and, online, each kid's coins (SPEC-109).
   - A practice game spends from its own stock and logs no `coins` / `spent` / `result`. See also [Coins economy](core-systems.md#coins-economy).
 - **Practice games**: `createGame({ practice: step | { step, map, hearts, bots, stock, script } })` → `G.practice` (plain data; `script` is an id: `"game1"` is the scripted push of practice 1 in `practice.js`).
   - A practice win logs `practiceWin` and the game goes straight to `"won"`; the client's tutorial goes on after the step (`tutorialNext`), no hook re-enters the core. The client keeps the step of the next local game in `tutorial.js` `practiceStep`. See [Tutorial](client.md#tutorial).

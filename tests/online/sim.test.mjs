@@ -203,9 +203,9 @@ test("SPEC-109 AC 10: every kid's result carries his own contest lines (hugs, re
   assert.deepEqual(k1.lines.filter(l => !l.reason.startsWith("online")), [{ reason: "hugs", amount: 6 * H }, { reason: "rescues", amount: 3 * REWARD.PER_RESCUE }, { reason: "lastHug", amount: REWARD.LAST_HUG }, { reason: "badges", amount: 2 * REWARD.BADGE }]);
   assert.deepEqual(k0.lines.map(l => l.reason).filter(r => !r.startsWith("online")), ["hugs"], "the kid with fewer hugs and no rescues: his hugs only");
   const want = { rows: [
-    { slot: "p1", hugs: 2, rescues: 0, coins: 2 * H, badges: [] },
-    { slot: "p2", hugs: 6, rescues: 3, coins: 6 * H + 3 * REWARD.PER_RESCUE + REWARD.LAST_HUG + 2 * REWARD.BADGE, badges: ["hugs", "rescues"] },
-    { slot: "p3", hugs: 4, rescues: 3, coins: 0, badges: ["rescues"] }] };
+    { slot: "p1", paid: true, hugs: 2, rescues: 0, coins: 2 * H, badges: [] },
+    { slot: "p2", paid: true, hugs: 6, rescues: 3, coins: 6 * H + 3 * REWARD.PER_RESCUE + REWARD.LAST_HUG + 2 * REWARD.BADGE, badges: ["hugs", "rescues"] },
+    { slot: "p3", paid: false, hugs: 4, rescues: 3, coins: 0, badges: ["rescues"] }] };
   assert.deepEqual([k0.reward.contest, k1.reward.contest], [want, want], "everybody gets the same rows; the bot is shown with a medal and no coins");
   assert.equal(k1.coins.total, (k1.coins.share ?? 0) + want.rows[1].coins, "his coins are his own actions and medals, nothing from the bot's medal");
   assert.deepEqual(decodeResult(k1).reward.contest, want, "the Room's result passes the decoder");

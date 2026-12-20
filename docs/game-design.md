@@ -714,7 +714,7 @@
 | CFG | `WIN_GAP` | 0.3 | зазор между заголовком и строкой — доля кегля строки (не меньше 0,25) |
 | CFG | `WIN_STARS` | { y: 110, r: 18, gap: 3 } | ряд звёзд телефона, CSS px: центр по y от верха рамки, радиус, зазор от заголовка |
 | CFG | `WIN_PHONE` | { starStep: 50, checksY: 146, checksStep: 20, contestY: 198 } | SPEC-109: the phone's left column, CSS px from the frame's top: the stars' step, the first ✔ line and its step, the contest block |
-| CFG | `WIN_DESK` | { contestY: 352, bottom: 450, noteY: 478, buttonsY: 520 } | SPEC-109: the computer's win sheet (UI px): the contest block's top, the end of the reward lines and the contest, the notes' centre, the buttons' top |
+| CFG | `WIN_DESK` | { contestY: 352, bottom: 450, noteY: 478, buttonsY: 540 } | SPEC-109: the computer's win sheet (UI px): the contest block's top, the end of the reward lines and the contest, the notes' centre, the buttons' top |
 | CFG | `WIN_TITLE_DESK` | { size: 30, min: 20 } | заголовок на компьютере: кегль до size, самый мелкий min (мельче — две строки) |
 | CFG | `PRICE_FIT_MARGIN` | 1.15 | SPEC-033: запас ширины подписи цены «Взять за 🪙 N» (шрифты CI и iPhone шире); не влезла — короче |
 | CFG | `BACK_CLOSE_WAIT` | 0.6 | SPEC-033: сек — «Да» в «Выйти из игры?» закрывает окно; не закрылось — игра сходит с защитной записи |
@@ -782,7 +782,7 @@
 | REWARD | `PER_LEVEL` | 1 | + столько × номер уровня в мире |
 | REWARD | `PER_WORLD` | 10 | + столько × индекс сложности мира (0–4, CFG.WORLD_DIFFICULTY) |
 | REWARD | `NEW_STAR` | 6 | за каждую новую звезду уровня (выше прошлого рекорда; каждая звезда — один раз навсегда) |
-| REWARD | `PER_HUG` | 2 | за каждую обнимашку игрока — каждый раз, и при выходе из уровня до победы (решение детей, 2026-12-19: было 1) |
+| REWARD | `PER_HUG` | 2 | за каждую обнимашку игрока — каждый раз, и при выходе из уровня до победы (решение детей, 2026-12-19) |
 | REWARD | `PER_RESCUE` | 2 | за каждое спасение друга (игрока или бота) игроком — каждый раз, и при выходе (решение детей, 2026-12-19) |
 | REWARD | `LAST_HUG` | 3 | сверху за последнюю обнимашку, после которой Большой добреет, тому игроку, кто её сделал (решение детей, 2026-12-19) |
 | REWARD | `BADGE` | 3 | за каждую медаль «больше всех обнимашек» / «лучший спасатель» игроку, только при победе (решение детей, 2026-12-19) |

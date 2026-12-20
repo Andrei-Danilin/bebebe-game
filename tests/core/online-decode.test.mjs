@@ -95,9 +95,9 @@ test("decodeResult: more lines or parts than there are reasons are not honest: t
 });
 
 test("SPEC-109: decodeResult keeps the contest rows (slot, counts, coins, medals) and drops what lies; no contest, no field", () => {
-  const contest = { rows: [{ slot: "p1", hugs: 4, rescues: 1, coins: 13, badges: ["hugs"] }, { slot: "bot3", hugs: 1, rescues: 3, coins: 0, badges: ["rescues"] }] };
+  const contest = { rows: [{ slot: "p1", paid: true, hugs: 4, rescues: 1, coins: 13, badges: ["hugs"] }, { slot: "bot3", paid: false, hugs: 1, rescues: 3, coins: 0, badges: ["rescues"] }] };
   assert.deepEqual(decodeResult(result({ reward: { ...result().reward, contest } })).reward.contest, contest);
-  const odd = decodeResult(result({ reward: { ...result().reward, contest: { rows: [{ slot: "x9", hugs: 1 }, { slot: "p2", hugs: -5, rescues: 1.5, coins: "9", badges: ["hugs", "gold", "hugs"] }, null] } } })).reward.contest;
-  assert.deepEqual(odd, { rows: [{ slot: "p2", hugs: 0, rescues: 0, coins: 0, badges: ["hugs"] }] });
+  const odd = decodeResult(result({ reward: { ...result().reward, contest: { rows: [{ slot: "x9", hugs: 1 }, { slot: "p2", paid: "yes", hugs: -5, rescues: 1.5, coins: "9", badges: ["hugs", "gold", "hugs"] }, null] } } })).reward.contest;
+  assert.deepEqual(odd, { rows: [{ slot: "p2", paid: false, hugs: 0, rescues: 0, coins: 0, badges: ["hugs"] }] });
   for (const none of [undefined, null, {}, { rows: [] }, { rows: "p1" }]) assert.ok(!("contest" in decodeResult(result({ reward: { ...result().reward, contest: none } })).reward), JSON.stringify(none));
 });

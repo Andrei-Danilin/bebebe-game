@@ -223,11 +223,11 @@ export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash
  */
 export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   const r = withGame(game, () => levelResult(game.phase === "won"));
-  const { perSlot, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
+  const { perSlot, contest: _core, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
   const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
   if (!level.win) return { results: slots.map(base), owner: null };
   // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room (here) are paid, a bot's badge is shown only
-  const paidSlot = name => here(lobby.slots[Number(name.slice(1)) - 1], now), contest = contestOf(perSlot, paidSlot);
+  const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName)), contest = contestOf(perSlot, s => paidSlots.has(s));
   const badgesOf = i => contest.rows.find(q => q.slot === slotName(i))?.badges.length ?? 0;
   const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
   const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
@@ -252,7 +252,7 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
     const pay = payOf(i), actions = Object.values(pay).reduce((x, y) => x + y, 0), m = base(i), starCoins = statsOf(i).starCoins;
     const line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []), part = (reason, amount) => (amount ? [{ reason, amount }] : []);
     const actionLines = ACTION_LINES.flatMap(r => line(r, pay[r])), actionParts = ACTION_LINES.flatMap(r => part(r, pay[r]));
-    const actionCoins = { hugs: pay.hugs, ...Object.fromEntries(ACTION_LINES.slice(1).filter(r => pay[r]).map(r => [r, pay[r]])) };
+    const actionCoins = Object.fromEntries(ACTION_LINES.filter(r => r === "hugs" || pay[r]).map(r => [r, pay[r]]));   // (the hugs always, the others when not 0)
     if (i === ownerSlot) {
       const rain = rainOf(i), toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, ...actionCoins, ...(rain ? { rain } : {}), total: split.owner + actions + rain };
       const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...actionParts, ...part("rain", rain)];
