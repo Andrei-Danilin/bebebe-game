@@ -144,6 +144,17 @@
       "rms": -18.3
     },
     {
+      "name": "dad_scared",
+      "kind": "sfx",
+      "file": "dad_scared.mp3",
+      "dur": 0.931,
+      "bytes": 11911,
+      "loop": false,
+      "srcHash": "ae9ac7ba177482ab",
+      "peak": -3.2,
+      "rms": -13.7
+    },
+    {
       "name": "danger_tick",
       "kind": "loop",
       "file": "danger_tick.mp3",
@@ -439,6 +450,17 @@
       "srcHash": "4d4aec567ca8c721",
       "peak": -3.3,
       "rms": -14.3
+    },
+    {
+      "name": "snake_pop",
+      "kind": "sfx",
+      "file": "snake_pop.mp3",
+      "dur": 0.942,
+      "bytes": 12225,
+      "loop": false,
+      "srcHash": "626f69b6e405f15b",
+      "peak": -3.5,
+      "rms": -18.9
     },
     {
       "name": "snore",
