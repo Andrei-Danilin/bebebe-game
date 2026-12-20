@@ -11,7 +11,7 @@ import { playWorld, startGame } from "./level.js";
 import { setMode } from "./nav.js";
 import { saveProgress } from "./progress.js";
 import { ui } from "./state.js";
-import { FIRST_STEPS, PRACTICE_STEPS, practiceStep, setPracticeStep, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep } from "./tutorial-data.js";
+import { clearTutorial, FIRST_STEPS, PRACTICE_STEPS, practiceStep, setPracticeStep, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep } from "./tutorial-data.js";
 import { G } from "../core/active.js";
 
 // SPEC-033 AC 1: первый запуск, после комикса: карточка «Как играть», потом всё обучение (из main.js)
@@ -65,7 +65,7 @@ export function tutorialSkip() { tutorialEnd(); }                            // 
 function tutorialEnd() {
   const t = tutorial;
   if (!t) return;
-  setTutorial(null); setPracticeStep(0); ui.storyScene = null; G.rewardDue = false; G.pendingWin = 0;
+  clearTutorial(); ui.storyScene = null; G.rewardDue = false; G.pendingWin = 0;
   if (!progress.seen.tutorial) { progress.seen.tutorial = true; saveProgress(); }
   G.world = t.keep.world; G.level = t.keep.level; playWorld(t.keep.players);
   if (t.back === "story") backToRules();

@@ -143,7 +143,7 @@ the real site cannot put a child on staging or in a test mode. Only `?room=CODE`
 
 ### Save, grown-ups, entitlement and updates
 
-- `save` (frozen): `info` (`saveState()`, see [Save data](saves.md#save-data)), `queue()` / `flush()` (the whole save; writes are queued, so `__bb.save.flush()` before reading `localStorage` directly), `code()` (the parents' code), `readCode(text)` (returns `{ ok, error }`), `KEYS` (`SAVE_KEYS`),
+- `save` (frozen): `info` (`saveState()`, see [Save data](saves.md#save-data)), `queue()` / `flush()` / `settled()` (`savesSettled`: every write answered and stored; the whole save; writes are queued, so `__bb.save.flush()` before reading `localStorage` directly), `code()` (the parents' code), `readCode(text)` (returns `{ ok, error }`), `KEYS` (`SAVE_KEYS`),
   `OLD_KEYS`, `VERSION`, and the pure helpers `validSave`, `fingerprint`, `promptsForPersist(ua)`, `outfitsFromIds` / `outfitsToIds`.
 - `grownUps` (frozen): `open()` (the grown-ups screen, behind the gate), `parentGate(onPass)`, `gate` (the open question `{ a, b, answers }` or null).
 - `entitlement` (frozen): `value`, `info` (live), `hasFull`, `set(value, source)` (a test's purchase), `hello` (the online seam), `canHost`, `openCard` (the child's card), `init`.

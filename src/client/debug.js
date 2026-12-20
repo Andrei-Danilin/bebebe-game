@@ -46,7 +46,7 @@ import { allNames, nameOf, setName } from "./names.js";
 import { BOSS_LOOKS, botOutfit, buyLook, cloneSkins, cycleBig, cycleOutfit, loadOutfits, LOOK_SLOTS, randomOutfit, resetOutfits, skinKeep, skinSel } from "./outfits.js";
 import { setLang } from "./progress.js";
 import { resetProgress } from "./reset.js";
-import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, setOnlineNameField, setOnlineShareField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, saveState, validSave } from "./save.js";
+import { fingerprint, flushSaves, OLD_KEYS, onlineNameField, onlineShareField, setOnlineNameField, setOnlineShareField, outfitsOf, promptsForPersist, queueSave, readCode, SAVE_KEYS, SAVE_VERSION, saveCode, savesSettled, saveState, validSave } from "./save.js";
 import { updateChecks, updateReady } from "./update.js";
 import { appUpdateHome, appUpdateNow, appUpdateWaiting, setAppUpdateHome, setAppUpdateNow, setAppUpdateWaiting } from "./app-update.js";
 import { CSS_H, CSS_W, fitCount, isStandalone, PHONE, rotateWall, setSimMode, simMode, UH, UW } from "./screen.js";
@@ -155,7 +155,7 @@ export function installDebug() {
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,
-    get mode() { return mode; }, set mode(v) { if (v !== "grownups" && MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES; SPEC-087: не «grownups» — на него ведёт только родительский вопрос (grownUps.open)
+    get modeAt() { return ui.modeAt; }, get mode() { return mode; }, set mode(v) { if (v !== "grownups" && MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES; SPEC-087: не «grownups» — на него ведёт только родительский вопрос (grownUps.open)
     // SPEC-017: экраны меню; wardrobePage — «looks» (наряды) или «friends» (имена друзей) во вкладке «Гардероб»; resetMenus — как при запуске
     MODES, toMap, toHome, resetMenus, shopAfterWin, closeShop, get muted() { return !ui.sfx; },   // SPEC-030: и магазин после победы → «Готово»
     get wardrobePage() { return ui.wardrobePage; }, set wardrobePage(v) { if (v === "looks" || v === "friends") ui.wardrobePage = v; },
@@ -202,7 +202,7 @@ export function installDebug() {
     audio: audioDebug,
     // SPEC-025 phase 2: the save module — info (noSave, notes, copies, persist, pending writes), queue / flush the whole save, the
     // parents' code (code(), readCode(text) → { ok, error }), the keys, the pure helpers (validSave, fingerprint, outfits by id ↔ indexes)
-    save: Object.freeze({ get info() { return saveState(); }, queue: queueSave, flush: flushSaves, code: saveCode, readCode: t => { const r = readCode(t); return { ok: r.ok, error: r.error || null }; },
+    save: Object.freeze({ get info() { return saveState(); }, queue: queueSave, flush: flushSaves, settled: savesSettled, code: saveCode, readCode: t => { const r = readCode(t); return { ok: r.ok, error: r.error || null }; },
       KEYS: SAVE_KEYS, OLD_KEYS, VERSION: SAVE_VERSION, validSave, fingerprint, promptsForPersist, outfitsFromIds: v => outfitsOf(v), outfitsToIds: o => outfitsOf(o, true) }),
     // SPEC-025 AC 6: the grown-ups page (open — behind the gate), the gate itself, the open question { a, b, answers } or null
     // SPEC-040 AC 3: the pure rule of when a frame draws the 3D (a test drives it with fake timestamps): view3D.wanted(view3D.newState(), inputs, ms)

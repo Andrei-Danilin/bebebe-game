@@ -3,7 +3,7 @@
 //   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held, step (SPEC-063: "choosing" | "waiting", the step of the owner's screen), creator (SPEC-072: the salted address hash of the Limiter that holds the room's lease) }, written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the write gate (LOBBY_WRITE_MS, SPEC-072), and
 //            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
 //            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
-//   tokens   the session token a kid gets in `welcome` lives in his socket's attachment and in his client; the Room stores only its SHA-256 (tokenHash),
+//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps nothing of it but its SHA-256 (tokenHash, not in the socket's attachment either),
 //            deleted when the slot is freed, so a rejoin survives an eviction. Never a device id, never on the device (RR-56).
 //   play     `start` (owner) makes the core game from the lobby (sim.js) and steps it at CFG.STEP from a timer; `input` drives the kid's slot; a snapshot goes
 //            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
@@ -343,7 +343,7 @@ export class Room extends DurableObject {
     L.emptySince = null;
     this.touch();
     this.forgetClient(slot);                    // SPEC-062: a kid who takes a slot (new or back) brings his own round trip: his first pings tell it
-    ws.serializeAttachment({ slot, token, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
+    ws.serializeAttachment({ slot, ...(msg.netdebug ? { nd: 1 } : {}) });   // nd: SPEC-062 — the client wants its input queue in its snapshots
     this.fixLevel();                                                  // a new owner has another map
     if (this.game) {   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
       this.freshQueue(slot);

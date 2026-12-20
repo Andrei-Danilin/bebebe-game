@@ -161,6 +161,7 @@
  "minimap": "getter",
  "minimapAlpha": "getter",
  "mode": "getter+setter",
+ "modeAt": "getter",
  "model": "function",
  "moodInfo": "getter",
  "muted": "getter",

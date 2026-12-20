@@ -5,7 +5,7 @@
 // - AC 7e: gamepads by Gamepad.index, players in the order the pads first connected; a pad lost during play pauses; the first
 //   poll after a (re)connect fires no button edges; pads without the standard mapping are not used for buttons.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, step, setupHug, stubPads } = require("./helpers");
+const { openGame, frames, step, setupHug, stubPads, waitWinKeys } = require("./helpers");
 
 // CSS point of the centre of button `id` of this frame
 const centre = (page, id) => page.evaluate(k => {
@@ -159,7 +159,9 @@ test("gamepads by index: a pad lost in a 2-player game pauses, comes back in ano
   await frames(page);
   await page.evaluate(() => { const b = window.__bb; b.progress.inv.kisses = 9; b.startGame(2); b.big.noPush = 999; b.big.state = "look"; b.big.timer = 999; b.littles.forEach((l, i) => { Object.assign(l, { kissCd: 0, x: 400 + i * 80, y: 320 }); }); });   // out of the house: no kisses from there
   await frames(page);
-  // pad 0 drops: the game pauses; pad 1 still belongs to player 2
+  // pad 0 is played with (its stick pushed), then drops: the game pauses; pad 1 still belongs to player 2
+  await page.evaluate(() => { const a = window.__pad(0, [], "standard", "A"); a.axes = [1, 0]; window.__pads = [a, window.__pad(1, [], "standard", "B")]; });
+  await frames(page);
   await page.evaluate(() => { window.__pads = [null, window.__pad(1, [], "standard", "B")]; });
   await frames(page);
   expect(await page.evaluate(() => window.__bb.mode), "a player lost his pad").toBe("pause");
@@ -244,3 +246,61 @@ for (const [name, ctxOpts, query] of FS_SETUPS) {
     });
   });
 }
+
+// SPEC-107 (B3): Space, Enter and Q are kiss and kit keys in play and the win screen's Next / Map keys
+test("the win screen takes no Space, Enter or Q for the first LOOK.WIN_KEY_GUARD_MS; a tap works at once", async ({ page }) => {
+  await openGame(page, { sim: true });
+  const mode = () => page.evaluate(() => window.__bb.mode);
+  const toWin = () => page.evaluate(() => { const b = window.__bb; b.progress.worlds.park.unlocked = 5; b.world = "park"; b.level = 2; b.startGame(1); b.mode = "win"; });
+  const guard = await page.evaluate(() => window.__bb.CFG.WIN_KEY_GUARD_MS);
+  expect(guard, "a number in LOOK").toBeGreaterThan(0);
+  for (const k of ["Space", "Enter", "NumpadEnter", "KeyQ"]) {
+    await toWin();
+    await page.keyboard.press(k);
+    expect([k, await mode()], "held from play: the screen stays").toEqual([k, "win"]);
+    await waitWinKeys(page);
+    await page.keyboard.press(k);
+    expect([k, await mode() === "win"], "after the guard the key works").toEqual([k, false]);
+  }
+  await toWin();
+  await page.evaluate(() => { window.__bb.nextLevel(); });
+  expect(await mode(), "a tap (nextLevel) is not guarded").toBe("play");
+});
+
+// SPEC-107 (B14): an idle pad (asleep, or a spare) going away in a level played on the keyboard or by touch pauses nothing
+test("a pad nobody used in this level pauses nothing when it is lost; a pad that was used does", async ({ page }) => {
+  await openGame(page);
+  await stubPads(page);
+  const mode = () => page.evaluate(() => window.__bb.mode);
+  const start = async () => {
+    await page.evaluate(() => { window.__pads = [window.__pad(0)]; });
+    await frames(page);
+    await page.evaluate(() => { const b = window.__bb; b.startGame(1); b.big.state = "look"; b.big.timer = 999; });
+    await frames(page);
+  };
+  await start();
+  await page.evaluate(() => { window.__pads = []; });
+  await frames(page);
+  expect(await mode(), "an idle pad lost: the level goes on").toBe("play");
+  await start();
+  await page.evaluate(() => { const a = window.__pad(0); a.axes = [1, 0]; window.__pads = [a]; });
+  await frames(page);
+  await page.evaluate(() => { window.__pads = []; });
+  await frames(page);
+  expect(await mode(), "the pad that steered is lost: pause").toBe("pause");
+  await page.evaluate(() => { window.__pads = []; delete navigator.getGamepads; });
+});
+
+// SPEC-107 (B12): the buttons of the frame belong to the screen it drew; a key pressed again before the next frame meets the new screen's keys with the old screen's buttons
+test("a second key press in the frame that changed the screen does nothing on a ring screen", async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => { window.__bb.openSettings(); });
+  await frames(page);
+  await page.keyboard.press("ArrowRight");                      // the ring starts on ◀ Home
+  await frames(page);
+  await page.evaluate(() => {
+    const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, key: code, bubbles: true }));
+    key("keydown", "Enter"); key("keyup", "Enter"); key("keydown", "Enter"); key("keyup", "Enter");   // one task: no frame between
+  });
+  expect(await page.evaluate(() => window.__bb.mode), "the first Enter went home, the second was dropped (it would have pressed Play)").toBe("home");
+});

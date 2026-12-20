@@ -1136,3 +1136,15 @@ test("tutorial screenshots for the report (phone 667×375)", async ({ phone: pag
   }
   await page.evaluate(() => window.__bb.tutorialSkip());
 });
+
+// SPEC-107 (B13): the Oops card's Home (and the pause menu's Home / Map) leaves a practice game without tutorialEnd
+test("Home or Map from a practice game forgets the tutorial: no steps, no practice game in the next level", async ({ simPage: page }) => {
+  for (const leave of ["toHome", "toMap"]) {
+    await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.openPractice(); });
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.tutorial && window.__bb.tutorial.step, window.__bb.game.tutorialGame])).toEqual(["play", "game1", 1]);
+    await page.evaluate(l => { window.__bb[l](); }, leave);
+    expect(await page.evaluate(() => [window.__bb.tutorial, window.__bb.game.tutorialGame]), `${leave}: forgotten`).toEqual([null, 0]);
+    await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
+    expect(await page.evaluate(() => window.__bb.game.tutorialGame), `${leave}: the next level is an ordinary one`).toBe(0);
+  }
+});

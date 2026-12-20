@@ -21,6 +21,7 @@ import { L } from "../i18n.js";
 import { cardCancel, cardOpen, hideCard, showCard } from "./ui/card.js";
 import { goBack } from "./flow.js";
 import { LOOK } from "./look.js";
+import { artHolding } from "./screen-art.js";
 import { isStandalone, simMode } from "./screen.js";
 import { exitApp, isNative, nativePlugin } from "./native.js";
 import { ui } from "./state.js";
@@ -114,6 +115,7 @@ function onPop() {
 // one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — card.js cardCancel) closes it, the Oops card has none and stays;
 // no card: it is Escape (flow.js goBack — on the home screen that asks "Leave the game?" through ui.homeBack)
 function backStep() {
+  if (artHolding()) return;   // as Escape and the pad: nothing while a screen waits for its pictures
   if (cardOpen()) cardCancel();
   else goBack();
 }

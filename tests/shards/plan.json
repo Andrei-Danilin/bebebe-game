@@ -2,19 +2,20 @@
  "shards": 10,
  "entries": [
   [
-   ["app-bundle-boot.spec.js"],
+   ["audio.spec.js"],
+   ["finds.spec.js"],
    ["layout-audit.spec.js"],
-   ["levels.spec.js"],
-   ["music-resilience.spec.js"],
-   ["names.spec.js"],
+   ["online-compat.spec.js"],
    ["rain.spec.js"],
-   ["worlditems.spec.js"]
+   ["tooling.spec.js"],
+   ["tricks.spec.js"]
   ],
   [
-   ["audio.spec.js"],
-   ["bosses.spec.js"],
-   ["env.spec.js"],
-   ["grownups.spec.js"],
+   ["csp.spec.js"],
+   ["fixedstep.spec.js"],
+   ["levels.spec.js"],
+   ["music-resilience.spec.js"],
+   ["online-feel.spec.js"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (640×360)"],
    ["online.spec.js","AC 8a: all 16 × 16 names, in en, es, pt and ru, fit in a slot, over a head and in a toast, at or above the floor (667×375)"],
    ["online.spec.js","AC 8a: in a slot a two-word name goes on two lines — the first word above the rest — and one word that fits stays at the slot's size"],
@@ -31,7 +32,6 @@
    ["online.spec.js","SPEC-063: the room's steps","AC 5: Back walks the steps — 2 → 1 → the question \"Leave the room?\" (Escape closes it: No); Enter on Yes leaves"],
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend lands on the waiting screen — his slot, the others, the level's card, \"{owner} is choosing a level…\" and then \"Waiting for {owner} to start…\"; no Start, Lock, Remove, Change level or map"],
    ["online.spec.js","SPEC-063: the room's steps","AC 6: a friend on a phone (667×375) — the same layout; his Back asks \"Leave the room?\""],
-   ["online.spec.js","SPEC-063: the room's steps","review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again"],
    ["online.spec.js","SPEC-063: the room's steps","review: another step is another screen — the ring and the pad's focus are put back (B on step 2, then A presses Invite, not a level cell)"],
    ["online.spec.js","SPEC-063: the room's steps","review: pressing Invite with the ring on it opens step 2 with no ring (the keys, then the pad): the next Enter / A presses step 2's main button, not the button at the old index"],
    ["online.spec.js","the lobby and the messages a client sends","a drop shows 'Reconnecting…' on a device that is offline (es)"],
@@ -55,6 +55,9 @@
    ["online.spec.js","the lobby roomState before the result does not draw the lobby for a frame: the screens are the level, then the win screen"],
    ["online.spec.js","the menu and the entry screen","a link ?room=CODE opens the join directly (after the first-run screens); the address forgets the code"],
    ["online.spec.js","the menu and the entry screen","a wrong code is the same 'no such room' the server says; a typed short code does not join"],
+   ["online.spec.js","the menu and the entry screen","SPEC-107 (S10): a line from the Room that is no object (null, a number, a text, a list) is nothing: no error, the room goes on"],
+   ["online.spec.js","the menu and the entry screen","SPEC-107: a created room whose code is no real code (not five letters of the alphabet) is an error: no socket opens"],
+   ["online.spec.js","the menu and the entry screen","SPEC-107: turning a phone with a full room code typed closes the field without joining; the code stays"],
    ["online.spec.js","the menu and the entry screen","the code is typed in the name-input overlay: upper-cased, only the alphabet, at most five characters; Enter joins"],
    ["online.spec.js","the menu and the entry screen","the home screen has Online (a real click opens it); Create room and Join; keys and Back"],
    ["online.spec.js","the server is down, not there yet, or too old","?server=local (a dev server address) shows Online on the home screen and the O key opens it"],
@@ -67,13 +70,13 @@
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired and being removed each get their own screen with Back to menu"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Update now\" (en) next to Back to menu, it fits, and pressing it reloads the page"],
    ["online.spec.js","the server is down, not there yet, or too old","updateRequired on the web: the screen offers \"Обновить сейчас\" (ru at 640×360) next to Back to menu, it fits, and pressing it reloads the page"],
-   ["storyfit.spec.js"],
-   ["sw-hardening.spec.js"]
+   ["online.spec.js","winter's footprints: snapshots that arrive between two frames each add their prints once"],
+   ["worlditems.spec.js"]
   ],
   [
    ["art.spec.js"],
-   ["csp.spec.js"],
-   ["online-compat.spec.js"],
+   ["assets.spec.js"],
+   ["env.spec.js"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Enter on the card joins"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Escape on the card leaves"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","Join goes in at once; Leave leaves the room"],
@@ -87,8 +90,6 @@
    ["online.spec.js","a friend on the win screen when the host starts the next level","the card names the host and counts down; at 0 the friend is in the level with his own hero"],
    ["online.spec.js","a friend on the win screen when the host starts the next level","the texts in the four languages"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in en, in the spot the lobby keeps for it, nothing cut (667)"],
-   ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
-   ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a silent socket is closed and let go of, 667×375","a Room that welcomes and then says nothing is not knocked at for ever: the backoff keeps growing and the third silence in a row ends it as unreachable"],
    ["online.spec.js","a silent socket is closed and let go of, 667×375","a socket that stayed live for LIVE_STABLE limits clears the count: the next silence starts from the first backoff step"],
    ["online.spec.js","a silent socket is closed and let go of, 667×375","in a level it is closed and reconnected after about 3 s"],
@@ -111,6 +112,7 @@
    ["online.spec.js","SPEC-063: the room's steps","review: a kid who becomes the owner (the crown passes) is on the step his friends were shown"],
    ["online.spec.js","SPEC-063: the room's steps","review: a player's tag over his head on a phone is measured with its real rows (a two-word name stands taller)"],
    ["online.spec.js","SPEC-063: the room's steps","review: a Room that forgot the owner's step (restarted) is told it again after the reconnect"],
+   ["online.spec.js","SPEC-063: the room's steps","review: after a drop the owner's buttons wait for the welcome — nothing is sent, nothing is lost, the Nobody card stays; after the welcome they work again"],
    ["online.spec.js","SPEC-063: the room's steps","review: the lobby's Leave button asks too (owner and friend); a friend's Enter without the ring does nothing"],
    ["online.spec.js","SPEC-068: an online level can only do the online things, 667×375","a late result opens a win screen whose Back to room works (after one round)"],
    ["online.spec.js","SPEC-068: an online level can only do the online things, 667×375","a late result opens a win screen whose Back to room works (first room of the session)"],
@@ -157,16 +159,19 @@
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in es (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in pt (667)"],
    ["online.spec.js","the online result screen on a phone, 667×375","the host's result lines (Level, Friends bonus, To friends, Hugs, total), the opened level and one way on, Back to map, in ru (667)"],
+   ["storyfit.spec.js"],
+   ["sw-hardening.spec.js"],
    ["tip.spec.js"],
-   ["tooling.spec.js"],
-   ["tricks.spec.js"]
+   ["wardrobe.spec.js"]
   ],
   [
+   ["app-bundle-boot.spec.js"],
+   ["balance.spec.js"],
    ["btnlayout.spec.js"],
-   ["finds.spec.js"],
-   ["fixedstep.spec.js"],
    ["music.spec.js"],
    ["noflash.spec.js"],
+   ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in es, in the spot the lobby keeps for it, nothing cut (667)"],
+   ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in pt, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","a refusal of the Room is a toast, 667×375","levelLocked and notOwner: the Room's refusal in ru, in the spot the lobby keeps for it, nothing cut (667)"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","a deploy restarts the server mid-lobby and mid-level: the screen says the server is updating, the kid is back with his token and slot, the lobby is restored"],
    ["online.spec.js","against the real Worker (wrangler dev --local)","an unknown code on the real server: 'no room with this code', Back to menu"],
@@ -200,49 +205,52 @@
    ["secrets.spec.js"]
   ],
   [
-   ["arrows.spec.js"],
-   ["balance.spec.js"],
+   ["finds-slots.spec.js"],
+   ["invariants.spec.js"],
+   ["lifecycle.spec.js"],
    ["native-phone.spec.js"],
-   ["online-feel.spec.js"],
    ["phone.spec.js"],
    ["pwa.spec.js"],
-   ["saves.spec.js"]
+   ["smoke.spec.js"]
   ],
   [
    ["accessories.spec.js"],
-   ["assets.spec.js"],
    ["economy.spec.js"],
-   ["errors.spec.js"],
-   ["lifecycle.spec.js"],
-   ["offline.spec.js"],
-   ["perf.spec.js"]
-  ],
-  [
-   ["album.spec.js"],
-   ["entitlement.spec.js"],
-   ["gameplay.spec.js"],
-   ["input-safety.spec.js"],
-   ["site.spec.js"],
-   ["story.spec.js"]
+   ["input-surfaces.spec.js"],
+   ["modules.spec.js"],
+   ["perf.spec.js"],
+   ["saves.spec.js"]
   ],
   [
    ["audio-offline.spec.js"],
-   ["look3d.spec.js"],
-   ["menus.spec.js"],
-   ["move.spec.js"],
+   ["gameplay.spec.js"],
+   ["site.spec.js"],
+   ["story.spec.js"],
    ["switches.spec.js"],
-   ["worlds.spec.js"]
-  ],
-  [
-   ["back.spec.js"],
-   ["i18n.spec.js"],
-   ["input-surfaces.spec.js"],
-   ["modules.spec.js"],
-   ["quality.spec.js"],
    ["tutorial.spec.js"]
   ],
   [
-   ["finds-slots.spec.js"],
+   ["entitlement.spec.js"],
+   ["look3d.spec.js"],
+   ["menus.spec.js"],
+   ["move.spec.js"],
+   ["native.spec.js"],
+   ["worlds.spec.js"]
+  ],
+  [
+   ["album.spec.js"],
+   ["arrows.spec.js"],
+   ["i18n.spec.js"],
+   ["input-safety.spec.js"],
+   ["names.spec.js"],
+   ["quality.spec.js"],
+   ["settings.spec.js"]
+  ],
+  [
+   ["back.spec.js"],
+   ["bosses.spec.js"],
+   ["errors.spec.js"],
+   ["grownups.spec.js"],
    ["houses.spec.js","AC 1: HOUSE_LOOK has a kids' and a Dad's builder for each world, and look3D says which one built the houses @fast"],
    ["houses.spec.js","AC 2: the heart on the door of the kids' house shows in the picture of every world (pixels), and Dad's roof carries his mess"],
    ["houses.spec.js","AC 3: each house of beach draws at most 30% more calls than today's house (desktop view, the busiest level)"],
@@ -253,11 +261,7 @@
    ["houses.spec.js","AC 3: each house of winter draws at most 30% more calls than today's house (desktop view, the busiest level)"],
    ["houses.spec.js","AC 4: sheets 38 and 39 give house_<world>_kids / _dad; the level card shows the world's pair, today's pair when the picture is missing"],
    ["houses.spec.js","the roof of a kids' house does not cover the ground outside it: the Big One and a bot beside it are seen"],
-   ["invariants.spec.js"],
-   ["native.spec.js"],
-   ["settings.spec.js"],
-   ["smoke.spec.js"],
-   ["wardrobe.spec.js"]
+   ["offline.spec.js"]
   ]
  ]
 }

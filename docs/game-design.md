@@ -670,6 +670,7 @@
 | CFG | `MINIMAP_UNDER_PAD` | 12 | UI px — запас вокруг мини-карты для «под ней» |
 | CFG | `MENU_FPS` | 30 | SPEC-040: меню рисуют 3D не чаще MENU_FPS раз в сек; под полноэкранной страницей — не рисуют |
 | CFG | `MENU_FPS_TOUCH` | 10 | SPEC-099 (Andrei): a touch device redraws a menu at most this often; a tap, key or resize draws at once |
+| CFG | `WIN_KEY_GUARD_MS` | 600 | ms the win screen ignores Space / Enter / Q after it opens |
 | CFG | `WARM_START_MS` | 4000 | SPEC-099: ms — the longest the start waits for shader compile behind the splash |
 | CFG | `TEXT_MEMO_MAX` | 6000 | entries of the text-width / text-fit memos before they are emptied |
 | CFG | `FADE_SETTLED` | 0.01 | roof / tree / bush fade closer than this to its goal is settled (a frozen scene is not redrawn) |

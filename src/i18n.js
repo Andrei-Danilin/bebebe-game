@@ -98,7 +98,7 @@ export const I18N = {
         `Published by: ${who}. For questions or requests about privacy, write to ${contact}.`] }
     ],
     importConfirm: "Replace the progress on this device with the code?", codeTooNew: "This code is from a newer version of the game", codeBad: "This code doesn't work. Check it and try again",
-    resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", errorLog: "Error log", copy: "Copy", version: "Version",
+    resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", eraseFailed: "Erasing did not work: this device kept some data. Try again?", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Shall we finish learning how to play?", tutorialResumeYes: "Yes!", tutorialResumeLater: "Later",
     // SPEC-014 AC 13: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
@@ -281,7 +281,7 @@ export const I18N = {
         `Publicado por: ${who}. Para consultas o pedidos sobre privacidad, escribí a ${contact}.`] }
     ],
     importConfirm: "¿Reemplazar el progreso de este dispositivo con el código?", codeTooNew: "Este código es de una versión más nueva del juego", codeBad: "Este código no funciona. Revisalo y probá de nuevo",
-    resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", errorLog: "Errores", copy: "Copiar", version: "Versión",
+    resetAsk: "¿Borrar todo el progreso?", leaveAsk: "¿Salir del juego?", yes: "Sí", no: "No", restoreCopy: "Volver a una copia anterior", eraseAll: "Borrar todos los datos de este dispositivo", eraseFailed: "No se pudo borrar: este dispositivo guardó algunos datos. ¿Probás de nuevo?", errorLog: "Errores", copy: "Copiar", version: "Versión",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "¿Terminamos de aprender a jugar?", tutorialResumeYes: "¡Sí!", tutorialResumeLater: "Después",
     siteMoved: "¡El juego se mudó!", tapContinue: "Tocá para continuar", reinstallHint: "Abrí el nuevo enlace y volvé a agregar el juego a tu pantalla de inicio",
@@ -453,7 +453,7 @@ export const I18N = {
         `Publicado por: ${who}. Para dúvidas ou pedidos sobre privacidade, escreva para ${contact}.`] }
     ],
     importConfirm: "Substituir o progresso deste aparelho pelo do código?", codeTooNew: "Este código é de uma versão mais nova do jogo", codeBad: "Este código não funciona. Confira e tente de novo",
-    resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", errorLog: "Erros", copy: "Copiar", version: "Versão",
+    resetAsk: "Apagar todo o progresso?", leaveAsk: "Sair do jogo?", yes: "Sim", no: "Não", restoreCopy: "Voltar para uma cópia anterior", eraseAll: "Apagar todos os dados deste aparelho", eraseFailed: "Não deu para apagar: este aparelho guardou alguns dados. Tentar de novo?", errorLog: "Erros", copy: "Copiar", version: "Versão",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Vamos terminar de aprender a jogar?", tutorialResumeYes: "Sim!", tutorialResumeLater: "Depois",
     siteMoved: "O jogo mudou de endereço!", tapContinue: "Toque para continuar", reinstallHint: "Abra o novo link e adicione o jogo de novo à tela inicial",
@@ -624,7 +624,7 @@ export const I18N = {
         `Издатель: ${who}. По вопросам и просьбам о конфиденциальности пишите на ${contact}.`] }
     ],
     importConfirm: "Заменить прогресс на этом устройстве прогрессом из кода?", codeTooNew: "Этот код из более новой версии игры", codeBad: "Этот код не подходит. Проверьте его и попробуйте ещё раз",
-    resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", errorLog: "Ошибки", copy: "Копировать", version: "Версия",
+    resetAsk: "Сбросить весь прогресс?", leaveAsk: "Выйти из игры?", yes: "Да", no: "Нет", restoreCopy: "Вернуть более старую копию", eraseAll: "Стереть все данные на этом устройстве", eraseFailed: "Не получилось стереть: на устройстве остались данные. Попробовать ещё раз?", errorLog: "Ошибки", copy: "Копировать", version: "Версия",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Доучимся играть?", tutorialResumeYes: "Да!", tutorialResumeLater: "Потом",
     siteMoved: "Игра переехала!", tapContinue: "Нажми, чтобы продолжить", reinstallHint: "Открой новую ссылку и снова добавь игру на главный экран",

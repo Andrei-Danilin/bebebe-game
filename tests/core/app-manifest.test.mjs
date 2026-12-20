@@ -64,6 +64,7 @@ test("the signed flags: hold and rollback are covered by the signature (taking o
 test("manifestVerdict: minNative above the app → needsNative; the running version → current; hold keeps what runs", () => {
   assert.equal(manifestVerdict(manifest(), APP), "switch");
   assert.equal(manifestVerdict(manifest({ minNative: 10002 }), APP), "needsNative");
+  for (const bad of [NaN, undefined]) assert.equal(manifestVerdict(manifest({ minNative: 1 }), { ...APP, versionCode: bad }), "needsNative", `an app version of ${bad} is no version: nothing is switched to (SPEC-107)`);
   assert.equal(manifestVerdict(manifest(), { ...APP, running: { version: "aaaa1111", built: 1000 } }), "current");
   assert.equal(manifestVerdict(manifest({ hold: true }), APP), "hold");
   assert.equal(manifestVerdict(manifest({ hold: true, rollback: true }), { ...APP, running: { version: "old", built: 5000 } }), "hold", "hold wins");

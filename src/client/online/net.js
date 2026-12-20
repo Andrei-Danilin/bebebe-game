@@ -341,7 +341,7 @@ export async function createRoom() {
   if (res.status === 426 || res.status === 409) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "serverOlder" ? "serverOlder" : "updateRequired"); return; }   // SPEC-060: this game is older / the server is older than this game
   if (!res.ok) { fail("resting"); return; }   // anything else that is no success (503 busy, 413, 500, a proxy's page) is the server resting
   const body = await res.json().catch(() => null);
-  if (!body || typeof body.code !== "string") { fail("other"); return; }
+  if (!body || !validCode(body.code)) { fail("other"); return; }   // (the code goes into the socket address and the share link: only a real one)
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;
   ownerKey = typeof body.ownerKey === "string" ? body.ownerKey : null;
   net.code = body.code;

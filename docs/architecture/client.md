@@ -48,7 +48,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 | `setNamesTyped` | `names.js` | `save.js` |
 | `setOnFit` | `screen.js` | the phone camera registers it |
 | `setHouseInfo` | `three/houses.js` | cleared by `buildMap3D` |
-| `setTutorial` / `setPracticeStep` | `tutorial-data.js` | cleared by `resetMenus` |
+| `setTutorial` / `setPracticeStep` | `tutorial-data.js` | `clearTutorial()` (both): `resetMenus`, `toMap`, `toHome`, `tutorialEnd` |
 
 ### Storage
 
@@ -289,7 +289,7 @@ Functions of `nav.js`, `level.js`, `payout.js`, `scenes.js`, `menus.js`, `flow.j
 
 **Pause, win.** (There is no lose screen: the game has no game over, SPEC-106.)
 
-- Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map).
+- Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `clearTutorial()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map).
 - Win: `nextLevel()` (after level 20 → `toMap()`; it never goes past `unlocked`: then the map), `toMap()`, `shopAfterWin()` (level + 1 clamped to `unlocked`, `resetWorld`, `openShop("map")`).
 
 ### State
@@ -605,4 +605,4 @@ The texts are inline in en / es / pt / ru (language: the save, then `bebebe-lang
 
 ### Gamepads
 
-`padSlots` by `Gamepad.index`, players in the order the pads first connected; a reconnected pad takes its old slot (same `id`) or the first free one; its first poll fires no button edges; only `mapping === "standard"` pads press buttons; a pad lost during play pauses the game if its player has no controller left.
+`padSlots` by `Gamepad.index`, players in the order the pads first connected; a reconnected pad takes its old slot (same `id`) or the first free one; its first poll fires no button edges; only `mapping === "standard"` pads press buttons; a pad lost during play pauses the game only if that pad steered or pressed in this level (an idle one is no loss) and its player has no controller left.
