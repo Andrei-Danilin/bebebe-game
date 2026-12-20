@@ -56,7 +56,7 @@ so a refusal storm is one Stats call a minute, not one per refusal.
 
 **Logging.** `log(event, numbers)` only: never an IP, a name, a token or a code (a log spy test checks it). What the server keeps and logs: `docs/server-privacy.md`. Events:
 - Rooms and kids: `room_created`, `room_closed`, `player_joined` / `_rejoined` / `_left` / `_removed` (slot numbers), `room_degraded` (a write or an alarm the platform refused; logged once, the Room goes on from memory).
-- Levels: `level_start`, `level_end` (fields `won`, `lost` (1 when the team's 3rd rest ended the level), `ticks`, `steps`, `slow_steps` = steps over `SLOW_STEP_MS`, `dropped_steps` = game time the Room dropped after a stall, `ignored_msgs`, `starved_steps`), `play_timeout` (field `cap`: 1 = `PLAY_MAX`, 0 = idle), `start_failed`, `sim_error`.
+- Levels: `level_start`, `level_end` (fields `won`, `lost` (1 when the players' 3rd rest ended the level), `ticks`, `steps`, `slow_steps` = steps over `SLOW_STEP_MS`, `dropped_steps` = game time the Room dropped after a stall, `ignored_msgs`, `starved_steps`), `play_timeout` (field `cap`: 1 = `PLAY_MAX`, 0 = idle), `start_failed`, `sim_error`.
 - `settle_failed` (field `won`): something threw while the level was settled; the room went back to the lobby and that level sent no results.
 - Refusals: `origin_refused`, `host_refused`, `rate_limited_rooms` / `_joins`, `msg_rate_close` (field `ignored`), `msg_too_big`, `hello_timeout`.
 - Versions: `core_mismatch`, `compat_old`, `compat_new`, `level_mismatch`.
@@ -646,7 +646,7 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 The Room and the Worker honour them **only when `TEST_HOOKS=1`** (passed by `tests/online/harness.mjs`).
 `wrangler.toml` declares no `TEST_` var, no `DEV` and no `IP_SALT`; `tests/online/hooks-off.test.mjs` checks that, and that a server started with `TEST_HOOKS=0` ignores them.
 
-- **Messages:** `_win` (end the level now as a win with given hugs and stars), `_lose` (the team's 3rd rest now: the loss beat starts and the level is lost after `CFG.LOSE_BEAT`; the same counts; `forceLoss` in `sim.js`, both through `FORCE_END` of `room.js`), `_failSettle` (the next settle throws once; with `"map"` the next afterWin does), `_storageFail` (every write and alarm of this Room is refused; `"off"` ends it),
+- **Messages:** `_win` (end the level now as a win with given hugs and stars), `_lose` (the players' 3rd rest now: the loss beat starts and the level is lost after `CFG.LOSE_BEAT`; the same counts; `forceLoss` in `sim.js`, both through `FORCE_END` of `room.js`), `_failSettle` (the next settle throws once; with `"map"` the next afterWin does), `_storageFail` (every write and alarm of this Room is refused; `"off"` ends it),
   `_stall` (the step loop stops, only the alarm can end the level), `_calm` (a world that does nothing to the kid: no items, the others at rest, Dad stunned), `_star` (a star `dx`, `dy` px from the kid),
   `_rewind` (what the lag compensation would use for this kid now), `_findHere` (see "Found stickers online").
 - **Per-request:** `?_ip=` (a fake client address for the limiter), `?_codes=` (the codes to try, in order), `?_throw=limiter,room,stats` with `&_msg=cap|daily` (a Durable Object call fails as the platform's refusals do).
