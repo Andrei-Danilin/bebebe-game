@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
 import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
@@ -20,7 +20,7 @@ function apply(view, s) {
   const B = view.big; B.x = s.big.x; B.y = s.big.y; B.dir = s.big.d; B.walk = s.big.w; decodeBig(B, s.big);
   view.items = s.items.map(decodeItem); view.bonusStars = s.stars.map(decodeStar); view.kisses = s.kisses.map(decodeKiss); view.shots = s.shots.map(decodeShot);
   decodeHud(view, s.hud);
-  if (view.trick && s.trick) decodeTrick(view.trick, s.trick);
+  if (view.trick && s.trick) { decodeTrail(view.trick, s.trick); decodeTrick(view.trick, s.trick); }   // (arrival, then the drawn frame)
 }
 
 for (const [world, n] of [["park", 1], ["city", 2], ["winter", 1], ["beach", 1]]) {
@@ -89,8 +89,8 @@ test("SPEC-062: Dad's hug cooldown goes in the snapshot (`hc`) when it is not ze
   assert.equal(view.big.hugCd, 0);
 });
 
-// SPEC-107 (P6): the client decodes a snapshot's trick on arrival and again in every drawn frame that shows it; the prints of a snapshot join the trail once
-test("Winter's footprints: a snapshot decoded again (a frame shows it twice) adds no print; every arrived snapshot's prints are in the trail whatever the frames drew", () => {
+// the client joins a snapshot's prints on arrival (decodeTrail) and decodes the trick again in every drawn frame that shows it (decodeTrick)
+test("Winter's footprints: the frames that show a snapshot add no print; every arrived snapshot's prints are in the trail whatever the frames drew", () => {
   const server = makeGame({ world: "winter", n: 1, slots: [0, 1, 2, 3, 4].map(i => human(i)), owner: 0 }, { seed: 31, auto: true });
   const view = viewOf("winter", 1), arrived = [];
   for (let step = 1; step <= 60 * 12; step++) {
@@ -98,7 +98,7 @@ test("Winter's footprints: a snapshot decoded again (a frame shows it twice) add
     if (step % 3) continue;
     const d = drainEvents(server), snap = JSON.parse(JSON.stringify(snapshotOf(server, step, d.events, d.lost)));
     arrived.push(snap);
-    decodeTrick(view.trick, snap.trick);                               // on arrival
+    decodeTrail(view.trick, snap.trick);                               // on arrival
     if (arrived.length % 2) for (let i = 0; i < 3; i++) decodeTrick(view.trick, snap.trick);   // the frames that draw it (some snapshots are never drawn: 15 fps)
   }
   const sent = arrived.flatMap(s => s.trick.st.p.map(p => p[2])), kept = view.trick.st.prints.map(p => p.t);
