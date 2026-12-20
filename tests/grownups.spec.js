@@ -367,6 +367,20 @@ test("erase all data: a store that keeps the save says so and asks again, with n
   expect(errors).toEqual([]);
 });
 
+// a store that cannot be read and writes nothing (blocked storage, a dead plugin): there is nothing to keep, so the erase is done and the page reloads, not asks for ever
+test("erase all data: a store that cannot be read, where this session saves nothing, counts as erased", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__bbSaveBackend = { sync: true, get: () => Promise.resolve(undefined), set: () => Promise.resolve(false), remove: () => Promise.resolve(false), keys: () => Promise.resolve([]) };
+  });
+  const errors = await openGame(page);
+  expect(await page.evaluate(() => window.__bb.save.info.saveOff), "saving is off").toBe(true);
+  await openPage(page);
+  await pageAct(page, "eraseAll");
+  await answerGate(page);
+  await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
+  void errors;
+});
+
 // ---------- AC 6c: the parents' code ----------
 test("the code: copy → change → paste → confirm → the progress of the code; a snapshot first; the code carries the version", async ({ page }) => {
   await page.addInitScript(() => { navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; });

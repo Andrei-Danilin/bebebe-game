@@ -65,7 +65,7 @@ let stale = false;                         // SPEC-071: another window's change 
 let refused = "";                          // SPEC-071: the stored text the loader threw on — not adopted again, never a backup ("" is no save text)
 let lastWrite = Promise.resolve(true);     // the backend's answer to the last write (the start awaits it before the read-back)
 const unanswered = new Set();              // the answers still to come of every write (a native bridge answers them in any order)
-let mainFailed = false;                    // the last write of the main key was not stored
+let mainSeq = 0, mainFailed = false;       // the newest write of the main key (by call order) was not stored
 const pending = new Map();                 // key → text: only the last write per key waits
 let held = emptyHeld();                    // parts of the stored save written back unchanged (unknown fields, a newer version's shapes)
 let future = false, futureVersion = SAVE_VERSION;
@@ -227,7 +227,8 @@ function noteDue(key) { if (!saveInfo.notes.includes(key) && !saveInfo.shown.inc
 function write(key, text) {
   if (erased || (saveInfo.saveOff && key.startsWith(SAVE_KEYS.save))) return Promise.resolve(false);
   if (key in COPY_KEY_NAME) saveInfo.copies[COPY_KEY_NAME[key]] = true;
-  const go = () => backend.set(key, text).then(ok => { if (!ok) storageFailed(); if (key === SAVE_KEYS.save) mainFailed = !ok; return ok; });
+  const mine = key === SAVE_KEYS.save ? ++mainSeq : 0;
+  const go = () => backend.set(key, text).then(ok => { if (!ok) storageFailed(); if (mine && mine === mainSeq) mainFailed = !ok; return ok; });
   const answer = lastWrite = backend.sync ? go() : lastWrite.then(go);
   unanswered.add(answer);
   answer.then(() => unanswered.delete(answer));
@@ -305,6 +306,7 @@ export const setAcceptedIssued = n => backend.set(UPDATE_ISSUED, String(n));
 // every pending key written now, and a promise that the backend has answered every write: true when each was stored and the main key is not left unstored (app-update.js waits for it, a bounded time,
 // before it switches bundle or installs an update: the page is about to go away)
 export async function savesSettled() {
+  if (mainFailed) queueSave();             // the retry's answer is the one that counts
   flushSaves();
   const answers = await Promise.all([...unanswered]);
   return answers.every(Boolean) && !mainFailed;
@@ -635,7 +637,7 @@ const eraseKeys = async b => new Set([...(await b.keys()), ...Object.values(SAVE
 // → true when the save is gone from every store that held it (read back), false when a store kept it: nothing was erased for sure, and the game goes on saving until the next try
 export async function eraseAll() {
   erased = true; pending.clear();
-  await lastWrite;                         // review fix: the writes already started finish first (call order), then everything goes
+  await Promise.all([...unanswered]);     // the writes already started finish first, then everything goes
   const marker = JSON.stringify({ rev: Math.max(seenRev, revOf(await backend.get(SAVE_KEYS.save))) + 1 });
   const keys = await eraseKeys(backend);
   keys.delete(SAVE_KEYS.marker);
@@ -649,9 +651,10 @@ export async function eraseAll() {
     await backend.set(SAVE_KEYS.marker, marker);
     await backend.remove(SAVE_KEYS.save);
   }
-  const gone = await Promise.all([backend, localBackend].map(async b => (await b.get(SAVE_KEYS.save)) === null));   // (unreadable is not gone)
+  // read back: absent is gone; unreadable is gone only when this session writes nothing there (saveOff), else it may still be there
+  const gone = await Promise.all([backend, localBackend].map(async b => { const v = await b.get(SAVE_KEYS.save); return v === null || (v === undefined && saveInfo.saveOff); }));
   if (gone.every(Boolean)) return true;
-  erased = false;
+  erased = false; saveInfo.copies = {}; errCache = null;   // (the keys were removed: no copy, no log to show)
   return false;
 }
 
