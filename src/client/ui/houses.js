@@ -1,4 +1,4 @@
-// SPEC-110: the team's rests as three little houses under the team's chips (the kids' rule: a house with Zzz is a rest used, a grey house is a rest still left; the 3rd rest loses the level).
+// SPEC-110: the players' rests as three little houses under the team's chips (the kids' rule: a house with Zzz is a rest used, a grey house is a rest still left; the 3rd rest of a player loses the level, a bot's rest is not counted: SPEC-116).
 // Pictures `ui_house_rest` / `ui_house_free` (sheet 56), a code-drawn house without them. Drawn by the computer HUD and the phone HUD. Client module.
 
 import { CFG } from "../../core/config.js";
@@ -21,7 +21,7 @@ function codeHouse(cx, cy, side, used) {
 }
 export function drawHouses() {
   if (!showRests()) return;
-  const r = housesRect(), n = CFG.REST_LIMIT, used = Math.min(n, G.stats.rests ?? 0), pad = PHONE ? cpx(LOOK.HOUSES.pad) : LOOK.HOUSES.pad, side = Math.min(r.cell, r.h) * 0.92;
+  const r = housesRect(), n = CFG.REST_LIMIT, used = Math.min(n, G.stats.playerRests ?? 0), pad = PHONE ? cpx(LOOK.HOUSES.pad) : LOOK.HOUSES.pad, side = Math.min(r.cell, r.h) * 0.92;
   platePicture({ x: r.x, y: r.y, w: r.w, h: r.h, r: r.h / 2.2, fill: "rgba(255,255,255,.8)" });
   for (let i = 0; i < n; i++) {
     const cx = r.x + pad + i * r.cell + r.cell / 2, cy = r.y + r.h / 2, isUsed = i < used;

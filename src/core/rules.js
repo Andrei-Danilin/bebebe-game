@@ -90,7 +90,7 @@ function coinPop(l, amounts) {
   emit("sfx", { name: "coin", slot: l.slot });
 }
 const hugCoins = last => (last ? [REWARD.PER_HUG, REWARD.LAST_HUG] : [REWARD.PER_HUG]);   // the hug that takes the last heart earns the extra (a helper: `hug` is at its complexity limit)
-const countPlayer = (l, fields) => { if (l.kind === "player") for (const f of fields) G.stats[f]++; };   // the counts that are paid: only a player's own (a bot's count for the badges, from the log)
+const countPlayer = (l, fields) => { if (l.kind === "player") for (const f of fields) G.stats[f]++; };   // the counts that are a player's own (paid, and the rests that lose; a bot's count for the badges, from the log)
 function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
@@ -409,7 +409,7 @@ export function useRescueKit(pi) {
   emit("sfx", { name: "kit", slot: l.slot });
   return true;
 }
-// SPEC-110 (решение детей, 2026-12-19): the 3rd rest of the whole team loses the level. A beat first (the game stands still, the jingle plays: the kids see it), then the result: a loss, paid as leaving early
+// SPEC-110 (решение детей, 2026-12-19): the 3rd rest of the players loses the level (SPEC-116, Andrei: a bot's rest does not count). A beat first (the game stands still, the jingle plays: the kids see it), then the result: a loss, paid as leaving early
 export function loseSoon() { G.phase = "loseBeat"; G.loseT = CFG.LOSE_BEAT; emit("sfx", { name: "lose" }); }
 export function updateLoseBeat(dt) {
   if (G.phase !== "loseBeat") return;   // (a lost game stands)
@@ -423,7 +423,7 @@ export const lossOn = () => G.phase === "loseBeat" || G.phase === "lost";
 // SPEC-067: the win is decided (the last hug's end, Dad's kind walk, the coin rain's wait): nothing that happens to a kid is timed any more
 export const winDecided = () => G.pendingWin > 0;
 const downTimed = () => !G.tutorialGame && !winDecided() && G.phase === "play";   // SPEC-110: a lost level (the beat) counts no more rests either
-const checkLoss = () => { if (G.stats.rests >= CFG.REST_LIMIT && G.phase === "play") loseSoon(); };
+const checkLoss = () => { if (G.stats.playerRests >= CFG.REST_LIMIT && G.phase === "play") loseSoon(); };
 export const timersStopped = () => winDecided() || lossOn();   // nothing that happens to a kid is timed any more (the win is decided, or the level is lost)
 export function updateDowned(dt) {
   const timed = downTimed;   // SPEC-029: в тренировке лежат без времени — пока не поднимут; SPEC-110: и когда уже проиграли — отдыхов больше не считаем
@@ -449,6 +449,7 @@ export function updateDowned(dt) {
       l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
       l.restSpot = { ...G.spawns.small[l.id] };
       G.stats.rests++;
+      countPlayer(l, ["playerRests"]);
       logEvent("rest", { who: l.id });
       if (G.attackToken === l) G.attackToken = null;
       emit("pop", { key: "out", args: [], x: l.x, y: l.y - 40, color: "#e5e7eb" });

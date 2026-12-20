@@ -23,7 +23,7 @@ BeBeBe Atrapar is a top-down arcade game for kids and their families. You are on
 
 HOW IT PLAYS
 • Dad looks around with a yellow vision cone. Walk behind him, hide in the bushes and behind walls and trees, and hug him when he does not see you.
-• If Dad sees you, he pushes and you fall down. A friend stands next to you to help you up. There is no game over, and nobody gets hurt.
+• If Dad sees you, he pushes and you fall down. A friend stands next to you to help you up. If Dad wins this time, you can play the level again right away. Nobody gets hurt.
 • Close to Dad, tiptoe so he cannot hear you.
 • Earn coins and stars and spend them on air kisses, rescue kits, upgrades and outfits.
 • At the end of every world, meet a boss: the park boss, the football coach, the builder, and the grumpiest dad of all.

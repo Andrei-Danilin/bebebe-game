@@ -102,17 +102,17 @@ test("SPEC-109: decodeResult keeps the contest rows (slot, counts, coins, medals
   for (const none of [undefined, null, {}, { rows: [] }, { rows: "p1" }]) assert.ok(!("contest" in decodeResult(result({ reward: { ...result().reward, contest: none } })).reward), JSON.stringify(none));
 });
 
-test("SPEC-110: decodeHud puts the team's rests and the phase on the view game; a lost game is not a decided win", () => {
-  const g = { stats: { time: 0, hugs: 0, rests: 0 }, phase: "play", pendingWin: 0 };
+test("SPEC-110: decodeHud puts the players' rests and the phase on the view game; a lost game is not a decided win", () => {
+  const g = { stats: { time: 0, hugs: 0, playerRests: 0 }, phase: "play", pendingWin: 0 };
   for (const [ph, win] of [["play", 0], ["hugEnd", 1], ["kindWalk", 1], ["rain", 1], ["won", 1], ["loseBeat", 0], ["lost", 0]]) {
     decodeHud(g, { t: 12.5, hugs: 2, rests: 3, hp: 1, mhp: 5, ph });
-    assert.deepEqual([g.phase, g.pendingWin, g.stats.rests, g.stats.hugs, g.stats.time], [ph, win, 3, 2, 12.5], ph);
+    assert.deepEqual([g.phase, g.pendingWin, g.stats.playerRests, g.stats.hugs, g.stats.time], [ph, win, 3, 2, 12.5], ph);
   }
   decodeHud(g, { t: 1, hugs: 0, ph: "play" });
-  assert.equal(g.stats.rests, 0, "an older sender's hud has no rests: none");
+  assert.equal(g.stats.playerRests, 0, "an older sender's hud has no rests: none");
   decodeHud(g, { t: 1, hugs: 0, rests: -4.7, ph: "play" });
-  assert.equal(g.stats.rests, 0, "never below 0");
-  for (const bad of [Infinity, 1e9, "3", NaN]) { decodeHud(g, { t: 1, hugs: 0, rests: bad, ph: "play" }); assert.equal(g.stats.rests, 0, `rests ${bad} is no number of rests`); }
+  assert.equal(g.stats.playerRests, 0, "never below 0");
+  for (const bad of [Infinity, 1e9, "3", NaN]) { decodeHud(g, { t: 1, hugs: 0, rests: bad, ph: "play" }); assert.equal(g.stats.playerRests, 0, `rests ${bad} is no number of rests`); }
 });
 
 test("SPEC-110: decodeResult keeps a loss: win false, the hugs line, no owner or gain", () => {

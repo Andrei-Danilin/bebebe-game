@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, REWARD } from "../../src/core/config.js";
-import { checkContacts, computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
+import { checkContacts, computeReward, decodeHud, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, updateDowned, withGame } from "../../src/core/index.js";
 import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, seqCeiling, slotName, snapshotOf, snapshotText, stepGame } from "../../online/src/sim.js";
 import { Attachments } from "../../online/src/limits.js";
 
@@ -471,6 +471,23 @@ test("SPEC-110 AC 12: the team's 3rd rest ends the Room's game as lost — isOve
   assert.deepEqual([d.win, d.lines], [false, a.lines]);
   const snap = snapshotOf(g, 1, []);
   assert.equal(snap.hud.rests, CFG.REST_LIMIT);
+});
+
+test("SPEC-116 AC 4: the Room loses on the third rest of the kids in the room, a bot's rest is not counted, and the snapshot's houses say the same", () => {
+  const g = makeGame({ ...lobby([human(0), human(1)]), n: 3 }, { seed: 11 });   // p1, p2 are kids; p3…p5 are bots
+  Object.assign(g.big, { x: 1700, y: 1000, state: "look", timer: 1e9, stun: 1e9, slip: 0, noPush: 0, pushCd: 0 });
+  g.littles.forEach((l, i) => Object.assign(l, { state: "rest", restTimer: 1e9, x: 100 + i * 250, y: 500, restSpot: { x: 100 + i * 250, y: 500 } }));
+  const rest = i => withGame(g, () => { Object.assign(g.littles[i], { state: "down", downTimer: CFG.STEP / 2, rescue: 0, helped: false }); updateDowned(CFG.STEP); });
+  const view = { stats: { time: 0, hugs: 0, playerRests: 0 }, phase: "play", pendingWin: 0 };
+  for (const i of [2, 3, 4]) rest(i);
+  assert.deepEqual([g.stats.rests, g.stats.playerRests, g.phase], [3, 0, "play"], "three bots rested: no loss");
+  rest(0); rest(1);
+  decodeHud(view, snapshotOf(g, 1, []).hud);
+  assert.deepEqual([g.phase, view.stats.playerRests, view.phase], ["play", 2, "play"], "the client draws the kids' rests: two houses");
+  withGame(g, () => { g.littles[0].state = "ok"; });
+  rest(0);
+  decodeHud(view, snapshotOf(g, 2, []).hud);
+  assert.deepEqual([g.phase, g.stats.rests, view.stats.playerRests, view.phase], ["loseBeat", 6, CFG.REST_LIMIT, "loseBeat"], "the third kid's rest loses");
 });
 
 test("SPEC-113 AC 1: seqCeiling is the steps the level's real time allows plus SEQ_SLACK, scaled by the test speed", () => {

@@ -23,25 +23,26 @@ const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a
 const outside = (h, box) => h.x < box.x - 0.01 || h.y < box.y - 0.01 || h.x + h.w > box.x + box.w + 0.01 || h.y + h.h > box.y + box.h + 0.01;
 
 // a level of Park 5 with two hugs and a rescue behind it; `rests` kids are made to give up waiting (bots lie there with their timer nearly out), the step makes them go home
-const startLevel = page => page.evaluate(() => {
-  const b = window.__bb; b.world = "park"; b.level = 5; b.startGame(1); b.update(1 / 60);
+const startLevel = (page, players = 1) => page.evaluate(n => {
+  const b = window.__bb; b.world = "park"; b.level = 5; b.startGame(n); b.update(1 / 60);
   Object.assign(b.big, { state: "look", timer: 1e9, stun: 1e9, x: 40, y: 40 });
   Object.assign(b.stats, { playerHugs: 2, playerRescues: 1 });
-});
+}, players);
 const giveUp = (page, kids) => page.evaluate(ids => {
   const b = window.__bb;
   for (const i of ids) Object.assign(b.littles[i], { state: "down", downTimer: 0.01, rescue: 0 });
   b.update(1 / 60);
 }, kids);
 
-test("SPEC-110 AC 2, 3: the 3rd rest of the team stops the game for a beat, then the lose screen opens and the level is paid as leaving early", { tag: "@fast" }, async ({ simPage: page }) => {
-  await startLevel(page);
+test("SPEC-110 AC 2, 3: the 3rd rest of the players stops the game for a beat, then the lose screen opens and the level is paid as leaving early", { tag: "@fast" }, async ({ simPage: page }) => {
+  await startLevel(page, 2);
   const first = await page.evaluate(() => { const b = window.__bb; return { used: b.restsUsed, left: b.restsLeft, limit: b.CFG.REST_LIMIT, beat: b.CFG.LOSE_BEAT, phase: b.game.phase }; });
   expect(first).toEqual({ used: 0, left: 3, limit: 3, beat: 1.5, phase: "play" });
-  await giveUp(page, [1, 2]);
+  await giveUp(page, [0, 1]);
   expect(await page.evaluate(() => { const b = window.__bb; return [b.restsUsed, b.restsLeft, b.mode, b.game.phase]; }), "two rests: the game goes on").toEqual([2, 1, "play", "play"]);
   const n0 = await page.evaluate(() => window.__bb.ledger().length);
-  await giveUp(page, [3]);
+  await page.evaluate(() => { window.__bb.littles[0].state = "ok"; });   // (P1 is back on his feet and falls again)
+  await giveUp(page, [0]);
   expect(await page.evaluate(() => { const b = window.__bb; return [b.restsUsed, b.restsLeft, b.mode, b.game.phase]; }), "the 3rd rest: the beat").toEqual([3, 0, "play", "loseBeat"]);
   const still = await page.evaluate(() => { const b = window.__bb, at = () => [b.big.x, b.big.y, b.stats.time]; const p = at(); for (let i = 0; i < 60; i++) b.update(1 / 60); return [p, at(), b.mode]; });
   expect(still[1], "the game stands still in the beat").toEqual(still[0]);
@@ -59,12 +60,12 @@ test("SPEC-110 AC 2, 3: the 3rd rest of the team stops the game for a beat, then
   expect(again, "leaving the lose screen pays nothing a second time").toEqual([2, "map"]);
 });
 
-test("SPEC-110 AC 1: rests count for the whole team together, players and bots", async ({ simPage: page }) => {
+test("SPEC-116 AC 3: __bb.restsUsed / restsLeft count only the players' rests, a bot's rest is not counted", async ({ simPage: page }) => {
   await startLevel(page);
-  await giveUp(page, [0]);   // the player's own rest counts like a bot's
+  await giveUp(page, [0]);   // a player's rest counts
   expect(await page.evaluate(() => window.__bb.restsUsed)).toBe(1);
-  await giveUp(page, [2]);   // a bot's rest is the team's too
-  expect(await page.evaluate(() => [window.__bb.restsUsed, window.__bb.restsLeft, window.__bb.game.phase])).toEqual([2, 1, "play"]);
+  await giveUp(page, [1, 2, 3]);   // three bots rest: the houses and the loss do not move
+  expect(await page.evaluate(() => { const b = window.__bb; return [b.restsUsed, b.restsLeft, b.stats.rests, b.game.phase]; })).toEqual([1, 2, 4, "play"]);
 });
 
 test("SPEC-110 AC 4: no loss in a practice game, and its HUD has no houses", async ({ simPage: page }) => {
@@ -157,7 +158,7 @@ async function housesProblems(page) {
   const fails = [];
   await startLevel(page);
   for (const used of [0, 1, 2]) {
-    await page.evaluate(n => { window.__bb.game.stats.rests = n; }, used);
+    await page.evaluate(n => { window.__bb.game.stats.playerRests = n; }, used);
     await frames(page);
     const d = await page.evaluate(() => { const b = window.__bb; return { h: b.hudRects.find(q => q.id === "houses"), others: b.hudRects.filter(q => q.id !== "houses"), buttons: b.buttonRects, ui: b.uiSize, uses: b.artUse }; });
     if (!d.h) { fails.push(`${used} used: no houses plate`); continue; }

@@ -23,7 +23,7 @@ BeBeBe Atrapar é um jogo de ação visto de cima, para crianças e suas famíli
 
 COMO SE JOGA
 • O papai olha em volta com um cone de visão amarelo. Ande por trás dele, esconda-se nos arbustos, atrás de paredes e de árvores, e abrace quando ele não estiver vendo você.
-• Se o papai vir você, ele empurra e você cai. Um amigo fica ao seu lado e ajuda você a levantar. Não existe "game over" e ninguém se machuca.
+• Se o papai vir você, ele empurra e você cai. Um amigo fica ao seu lado e ajuda você a levantar. Se o papai vencer desta vez, você pode jogar a fase de novo na hora. Ninguém se machuca.
 • Perto do papai, ande na ponta dos pés para ele não ouvir você.
 • Ganhe moedas e estrelas e gaste com beijinhos, kits de resgate, melhorias e roupas.
 • No fim de cada mundo você encontra um chefe: o chefe do parque, o treinador de futebol, o pedreiro e o papai mais bravo de todos.

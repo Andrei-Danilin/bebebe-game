@@ -49,6 +49,8 @@ Only the loss and its houses change. (Claude's choice: the smallest change that 
 6. **Docs.** `game-design.md`'s rule line says only the players' rests count (Andrei's decision 2026-12-20, SPEC-116), and the houses line agrees. `npm run docs:numbers` is updated if the row changes.
 7. **Determinism.** Re-record the baseline only if it moves (a seed where bots rested three times now plays on). Read the diff and say so in the commit.
 
+8. **Store listings.** The "no game over" sentence of `docs/store/listing-<lang>.md` (line 26, all four languages) says the game has a loss in words that do not depend on the version: "If Dad wins this time, you can play the level again right away. Nobody gets hurt." (es voseo, pt-BR *você*, ru as the kids' words). `tests/core/listing.test.mjs` stays green. (Andrei, 2026-12-20.)
+
 ## Implementation steps
 1. Failing core tests for AC 1, 2 and 5.
 2. Add `G.stats.playerRests`. Increment it in the rest branch for players only. `checkLoss` reads it. Then the snapshot field, the houses and `__bb`.
