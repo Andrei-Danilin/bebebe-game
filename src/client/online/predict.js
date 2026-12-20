@@ -10,13 +10,10 @@ import { movePlayer, withGame } from "../../core/game.js";
 import { keepOutOf } from "../../core/rules.js";
 
 const KEEP_STEPS = 600;   // the steps kept for a replay (10 s at 60 steps/s; a snapshot is never that late)
-// SPEC-113 AC 10: where he was after each of the last KEEP_STEPS steps (x, y by step number mod KEEP_STEPS): a snapshot whose ackSeq position agrees with where the client had him then (within DEAD_ZONE) needs no replay;
-// `scratch` holds a replay's positions until the correction is accepted
-const trail = new Float64Array(KEEP_STEPS * 2), scratch = new Float64Array(KEEP_STEPS * 2);
-const keep = (to, n, x, y) => { to[(n % KEEP_STEPS) * 2] = x; to[(n % KEEP_STEPS) * 2 + 1] = y; };
+const replayed = /** @type {number[]} */ ([]);   // SPEC-113 AC 10: x, y after each step of a replay, kept until the correction is accepted (the log's own positions are what the next snapshot is compared with)
 export const predictor = {
   n: 0,                                 // the steps taken since the level began
-  log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean }>} */ (new Map()),
+  log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean, x: number, y: number }>} */ (new Map()),   // per step: the input and where he was after it (step 0: where the level began)
   logic: { x: 0, y: 0 },                // where the replay says he is (the next step starts here)
   off: { x: 0, y: 0 },                  // what the screen still adds to `logic` (a correction on its way out)
   cam: { x: 0, y: 0 },                  // where the camera looks (SPEC-096 AC 3): his own steps at once, the corrections slowly
@@ -25,7 +22,7 @@ export const predictor = {
 export function resetPredict(x = 0, y = 0) {
   Object.assign(predictor, { n: 0, error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0, replays: 0, skipped: 0 });
   predictor.log.clear();
-  keep(trail, 0, x, y);
+  predictor.log.set(0, { mx: 0, my: 0, tiptoe: false, x, y });
   predictor.logic = { x, y }; predictor.off = { x: 0, y: 0 }; predictor.cam = { x, y };
 }
 // one step of his walk (inside withGame): the movement, then out of the Dad he sees (SPEC-098: the Room does the same, so a contact shows no correction; the filter mirrors separate() of rules.js)
@@ -41,9 +38,8 @@ export function predictStep(game, hero, input) {
   predictor.logic.x = hero.x; predictor.logic.y = hero.y;
   predictor.cam.x += hero.x - x; predictor.cam.y += hero.y - y;
   const n = ++predictor.n;
-  predictor.log.set(n, { mx: input.mx, my: input.my, tiptoe: input.tiptoe });
+  predictor.log.set(n, { mx: input.mx, my: input.my, tiptoe: input.tiptoe, x: hero.x, y: hero.y });
   predictor.log.delete(n - KEEP_STEPS);
-  keep(trail, n, hero.x, hero.y);
   return n;
 }
 const note = err => {
@@ -58,9 +54,9 @@ const note = err => {
  * distance of where he is now, which is no correction); the error is then that one.
  */
 export function reconcile(game, hero, server, ack) {
-  const n = predictor.n;
-  if (ack <= n && n - ack < KEEP_STEPS) {
-    const at = (ack % KEEP_STEPS) * 2, err = Math.hypot(server.x - trail[at], server.y - trail[at + 1]);
+  const n = predictor.n, was = predictor.log.get(ack);
+  if (was) {
+    const err = Math.hypot(server.x - was.x, server.y - was.y);
     if (err < CFG.ONLINE.DEAD_ZONE) { note(err); predictor.skipped++; return err; }
   }
   predictor.replays++;
@@ -70,11 +66,12 @@ export function reconcile(game, hero, server, ack) {
   const { walk, dir, moving, speedFrac } = hero;
   hero.x = server.x; hero.y = server.y;
   // each replayed step is kept out of the Dad drawn now, not the one drawn when it was first predicted (accepted; bounded in pushlab)
+  replayed.length = 0;
   withGame(game, () => {
     for (let k = ack + 1; k <= n; k++) {
       const s = predictor.log.get(k);
       if (s) walkStep(game, hero, s);
-      keep(scratch, k, hero.x, hero.y);
+      replayed.push(hero.x, hero.y);
     }
   });
   Object.assign(hero, { walk, dir, moving, speedFrac });
@@ -82,8 +79,9 @@ export function reconcile(game, hero, server, ack) {
   note(err);
   if (err < CFG.ONLINE.DEAD_ZONE) { hero.x = bx; hero.y = by; return err; }   // too small to correct: he stays where he is
   predictor.logic = { x: hero.x, y: hero.y };
-  keep(trail, ack, server.x, server.y);   // the corrected trajectory: the Room's place at ack, then the replayed steps
-  for (let k = ack + 1; k <= n; k++) { const at = (k % KEEP_STEPS) * 2; trail[at] = scratch[at]; trail[at + 1] = scratch[at + 1]; }
+  // the corrected trajectory: the Room's place at ack, then the replayed steps
+  if (was) { was.x = server.x; was.y = server.y; }
+  for (let k = ack + 1, j = 0; k <= n; k++, j += 2) { const s = predictor.log.get(k); if (s) { s.x = replayed[j]; s.y = replayed[j + 1]; } }
   // the screen keeps showing where he was: the offset takes the difference; a difference too big to be a correction is a jump (the server moved him)
   predictor.off.x += dx; predictor.off.y += dy;
   if (Math.hypot(predictor.off.x, predictor.off.y) > CFG.ONLINE.TELEPORT_PX) { predictor.off = { x: 0, y: 0 }; predictor.cam = { ...predictor.logic }; predictor.jumps++; }

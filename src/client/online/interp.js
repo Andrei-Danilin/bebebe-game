@@ -64,12 +64,11 @@ export const lerp = (a, b, k) => a + (b - a) * k;
 export function samplePos(s, get, out = { x: 0, y: 0 }) {
   const A = get(s.a), B = get(s.b);
   if (!A || !B) return null;
-  const pos = out;
-  pos.x = lerp(A.x, B.x, s.k); pos.y = lerp(A.y, B.y, s.k);
+  out.x = lerp(A.x, B.x, s.k); out.y = lerp(A.y, B.y, s.k);
   const P = s.ex > 0 && s.p ? get(s.p) : null;
   const dt = P ? (s.a.tick - s.p.tick) * CFG.STEP : 0;
-  if (P && dt > 0 && Math.hypot(B.x - P.x, B.y - P.y) <= CFG.ONLINE.TELEPORT_PX) { pos.x += (B.x - P.x) / dt * s.ex; pos.y += (B.y - P.y) / dt * s.ex; }
-  return pos;
+  if (P && dt > 0 && Math.hypot(B.x - P.x, B.y - P.y) <= CFG.ONLINE.TELEPORT_PX) { out.x += (B.x - P.x) / dt * s.ex; out.y += (B.y - P.y) / dt * s.ex; }
+  return out;
 }
 /** SPEC-096 AC 2: a drawn place (`pos`, from samplePos) of character `key`; `extrapolating` = the sample was past the newest snapshot. The frame a snapshot arrives after an extrapolation, the step between where he was drawn and where the picture has him now is kept and fades at EASE_RATE per second (not after a jump). → { x, y } */
 export function easePos(key, pos, extrapolating, dt) {

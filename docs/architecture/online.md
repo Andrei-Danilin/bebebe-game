@@ -66,7 +66,7 @@ so a refusal storm is one Stats call a minute, not one per refusal.
 
 `online/src/limiter.js`: one Durable Object per salted daily hash of the client's network.
 - `ipKey` = SHA-256 of salt + UTC day + the address, **an IPv6 address cut to its /64** (`ipNetwork`), so the same child gets a new name each day. The address is `CF-Connecting-IP`.
-- Two sliding minutes: `ROOMS_PER_IP_MIN`, `JOINS_PER_IP_MIN`. the Limiter writes them down in its storage (one `windows` key `{ rooms, joins }` of millisecond stamps; `saveWindows`) at checkpoints — every room made, every `WINDOW_SAVE_EVERY` (4th) accepted join and each join that reaches the limit — and reads them back when it wakes (`loadWindows`), so an eviction does not give the address a fresh minute (at most `WINDOW_SAVE_EVERY - 1` accepted joins are lost with it).
+- Two sliding minutes: `ROOMS_PER_IP_MIN`, `JOINS_PER_IP_MIN`. the Limiter writes them down in its storage (one `windows` key `{ rooms, joins }` of millisecond stamps; `saveWindows`) (`WindowLog`) after every `WINDOW_SAVE_EVERY` (4th) counted hit, a room made or a join, and reads them back when it wakes (`loadWindows`), so an eviction does not give the address a fresh minute (at most `WINDOW_SAVE_EVERY - 1` counted hits are lost with it). The alarm is set when the first write finds none; it runs once a minute while a hit is live, keeps what is still inside the minute and sets itself again. A write the platform refuses (the Free plan's daily rows are used) is not the address's problem: the minute stays in memory and the join goes on.
 - **A lease book in its storage:** `openRoom` (`POST /rooms`) takes a place for the room (a record `room id → expiry`, at most `ROOMS_OPEN_PER_IP` live at once, so the count survives an eviction).
   - The Room renews it every `LEASE_RENEW_S` from its alarm (`renewRoom`; the Room keeps the renewal time in memory, so a restarted or woken Room renews at once) and releases it when it closes (`closeRoom`).
   - A place that is not renewed frees itself after `LEASE_S`.
@@ -424,7 +424,7 @@ The replay moves `x`, `y` only; the legs' phase advances in `predictStep`, once 
   The sound of this kid's slot confirms and is dropped with its pop and burst, if it is the sound that was played; the sound of another slot means the thing was not his: it comes back.
 - Not confirmed after `confirmMs(ping)` = `max(PICK_CONFIRM_MS (400), ping + two snapshot gaps + CONFIRM_MARGIN_MS)` **and** the newest snapshot still shows the thing: it comes back without a sound (counted, "predicted undone" on the panel).
   A thing gone from the newest snapshot was taken by somebody and stays hidden. A word that comes late (remembered for `LATE_WORD_MUL` x the window) hides it again and plays nothing.
-- Coins and the economy stay the Room's (`applyOnlineResult` and the `game` events).
+- Coins and the economy stay the Room's (`applyOnlineResult` for a result, the `econ` messages for a star's coins and the spent kisses, kits and gloves).
 - **The hug.** The hero meeting the drawn Dad from behind (`hugContact` / `hugReady`; Dad's cooldown `hc` comes in the snapshot, the kid's own is `CFG.HUG_CD + HUG_ANIM` as in the core and is also set when a hug of the Room arrives)
   starts his hug animation and the hug sound (`hugSound(hugPower(hero))`: the mega one with a glove) at once.
   Hearts, Dad's shock and the pop are the Room's. No hug of the Room in the window: the animation stops, the cooldown is given back, and no new try until the hero is off Dad.

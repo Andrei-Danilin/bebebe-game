@@ -2338,10 +2338,11 @@ test.describe("the online level on a phone, 667×375: the buttons are for this d
     const ev = [{ rd: 0, id: 1, e: { type: "spent", slot: "p3", kind: "kiss" } }, { rd: 0, id: 2, e: { type: "spent", slot: "p1", kind: "kiss" } }, { rd: 0, id: 3, e: { type: "coins", slot: "p3", reason: "star", amount: 3 } }];
     econ(ev);
     await expect.poll(() => page.evaluate(() => window.__bb.progress.coins), { timeout: 20000, message: "the star's coins are paid" }).toBe(coins0 + 3);
-    econ(ev);                                                 // a resend (a rejoin): acknowledged, never paid twice
-    await page.waitForTimeout(400);
-    expect(await page.evaluate(() => window.__bb.progress.coins), "the same events again pay nothing").toBe(coins0 + 3);
     await expect.poll(() => sent.some(m => m.type === "econAck" && m.rd === 0 && m.id === 3), { timeout: 20000, message: "the acknowledgement of the last event" }).toBe(true);
+    const acks = () => sent.filter(m => m.type === "econAck").length, was = acks();
+    econ(ev);                                                 // a resend (a rejoin): acknowledged again, never paid twice
+    await expect.poll(acks, { timeout: 20000, message: "the copies are acknowledged too" }).toBeGreaterThan(was);
+    expect(await page.evaluate(() => window.__bb.progress.coins), "the same events again pay nothing").toBe(coins0 + 3);
     for (let i = 0; i < 6; i++) { await page.waitForTimeout(120); push([]); }
     await buttonDrawn(page, "kit:2");
     // SPEC-113 AC 9: the lists of a snapshot are decoded when the snapshot the picture is nearest to changes, not on every frame

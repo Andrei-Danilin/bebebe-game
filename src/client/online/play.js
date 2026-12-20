@@ -154,8 +154,7 @@ function onSnapshot(m) {
   if (g.trick && m.trick) decodeTrail(g.trick, m.trick);   // the prints join the trail once, as the snapshot arrives
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
-    if (e.type === "game") continue;   // (the economy is not in a snapshot any more: onEcon)
-    else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
+    if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
   }
 }

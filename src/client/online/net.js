@@ -242,7 +242,9 @@ function onMessage(m) {
   }
 }
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
+let econFor = null;   // the token the economy events counted in net.econ belong to
 function afterWelcome() {
+  if (token !== econFor) { net.econ = { rd: 0, id: 0 }; econFor = token; }   // SPEC-113 AC 5: the Room counts a kid's event ids from 1 in each slot: a new kid (a new token, maybe another slot) starts again
   const n = nameMsg();
   if (n) send(n);
   send(lookMsg());
