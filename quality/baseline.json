@@ -7,8 +7,8 @@
       "online/src/room.js": {
         "Room.alarm": 14,
         "Room.alarmAt": 13,
-        "Room.drop": 20,
-        "Room.helloNow": 28,
+        "Room.drop": 18,
+        "Room.helloNow": 25,
         "Room.onTimer": 14,
         "Room.testHook": 16,
         "Room.webSocketMessage": 52
@@ -151,7 +151,7 @@
       },
       "src/client/ui/online.js": {
         "drawChoose": 13,
-        "drawWait": 19,
+        "drawWait": 18,
         "nameLayout": 21
       },
       "src/client/ui/phone.js": {
@@ -507,7 +507,7 @@
     },
     "max-lines-per-function": {
       "online/src/room.js": {
-        "Room.webSocketMessage": 71
+        "Room.webSocketMessage": 70
       },
       "src/client/debug.js": {
         "installDebug": 160
@@ -963,11 +963,10 @@
     },
     "sonarjs/cognitive-complexity": {
       "online/src/room.js": {
-        "Room.drop": 18,
-        "Room.helloNow": 37,
+        "Room.helloNow": 29,
         "Room.onTimer": 17,
         "Room.testHook": 18,
-        "Room.webSocketMessage": 47
+        "Room.webSocketMessage": 45
       },
       "online/src/worker.js": {
         "fetch": 16,
@@ -1095,7 +1094,7 @@
         "drawSlot": 21
       },
       "src/client/ui/online.js": {
-        "drawWait": 36,
+        "drawWait": 34,
         "nameLayout": 30
       },
       "src/client/ui/phone.js": {

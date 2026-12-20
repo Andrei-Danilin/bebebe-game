@@ -34,6 +34,7 @@ export const net = {
   netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   findsOn: false,     // SPEC-076: this connection's welcome said the Room places stickers (a Room of an older build does not: the level shows none)
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
+  econ: { rd: 0, id: 0 },   // SPEC-113 AC 5: the last economy event (round, id) this session applied: an `econ` event at or below it is a copy (a resend after a rejoin) and is not applied again
   awaitLobby: 0   // a result came: the round it ended (rounds count from 1, 0 = none) — until the Room leaves "play" of that round (it says "lobby" right after the result), its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
@@ -43,6 +44,7 @@ export const removedByMe = /** @type {Set<number>} */ (new Set());
 export const applied = /** @type {Set<string>} */ (new Set());
 export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null), result: /** @type {null | ((m: any) => void)} */ (null),
   notice: /** @type {null | ((code: string) => void)} */ (null),   // ui/online.js: a refusal the screen says in a toast (levelLocked, notOwner)
+  econ: /** @type {null | ((m: any) => void)} */ (null),   // online/play.js (SPEC-113): the Room's economy events (star coins, spent kisses and kits) of this kid
   found: /** @type {null | ((m: { id: string, slot: number }) => void)} */ (null),   // online/play.js (SPEC-076): a kid took the level's sticker (this one: into the save; a friend: a line)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
   left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063 AC 8b): the room was left (fresh): the lobby's pictures are let go
@@ -194,7 +196,7 @@ export function levelMismatch() {
 function tellRoomState(prev, m) {
   try { if (hooks.roomState) hooks.roomState(prev, m); } catch (e) { /* a sound is not worth the room */ }
 }
-const FORWARD = new Map([["shareChanged", "share"], ["found", "found"]]);   // message type → the hook that gets it (SPEC-063 AC 9 the owner's share, SPEC-076 a kid took the level's sticker)
+const FORWARD = new Map([["shareChanged", "share"], ["found", "found"], ["econ", "econ"]]);   // message type → the hook that gets it (SPEC-063 AC 9 the owner's share, SPEC-076 a kid took the level's sticker)
 function forward(m) { const hook = FORWARD.get(m.type); if (hook && hooks[hook]) hooks[hook](m); }
 // (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
 // and the Room ignores a message that changes nothing; a new owner (the crown passed) says his map and his share, SPEC-046 AC 6)
@@ -214,6 +216,7 @@ function takeResult(raw) {
   const problems = [], m = decodeResult(raw, problems);
   for (const what of problems) ports.logError(new Error("online result: " + what));
   if (!m) return;
+  if (m.id) send({ type: "resultAck", id: m.id });   // SPEC-113 AC 5: the Room keeps a result until it is acknowledged (and sends it again at a rejoin); one applied before is acknowledged again, never applied twice (play.js onResult)
   net.result = m;
   if (hooks.result) hooks.result(m);
   if (net.state && net.state.owner === net.slot) send(progressMsg());
@@ -239,7 +242,9 @@ function onMessage(m) {
   }
 }
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
+let econFor = null;   // the token the economy events counted in net.econ belong to
 function afterWelcome() {
+  if (token !== econFor) { net.econ = { rd: 0, id: 0 }; econFor = token; }   // SPEC-113 AC 5: the Room counts a kid's event ids from 1 in each slot: a new kid (a new token, maybe another slot) starts again
   const n = nameMsg();
   if (n) send(n);
   send(lookMsg());
@@ -278,6 +283,15 @@ function lose(sock) { if (ws !== sock) return; ws = null; clearInterval(pingTime
 // Called every frame with its time (a hidden tab adds none, so coming back is not silence); the limit passed, the socket is closed from here and goes the normal way of a drop.
 // A Room that welcomes and then says nothing must not be knocked at for ever: a silence close keeps the backoff growing (welcome does not reset it), LIVE_TRIES of them in a row end the session
 // ("unreachable"), and only a socket that has lived LIVE_STABLE limits clears the count
+// SPEC-113 AC 5: the acknowledgement of the economy events goes out at most every ACK_GAP_MS (the Room's bucket for messages other than input is 10 a second)
+const ACK_GAP_MS = 250;
+let ackDue = false, ackAt = 0;
+export function econApplied() { ackDue = true; flushAcks(performance.now()); }   // (at once when the gap allows: a hidden tab runs no frames, and the Room sends the whole unacknowledged queue with each new event)
+export function flushAcks(nowMs) {
+  if (!ackDue || !welcomed || nowMs - ackAt < ACK_GAP_MS) return;
+  ackDue = false; ackAt = nowMs;
+  send({ type: "econAck", rd: net.econ.rd, id: net.econ.id });
+}
 export function watchSilence(dt, inLevel) {
   if (!ws || ws.readyState !== 1) return;
   quiet += dt;
@@ -309,10 +323,11 @@ function fresh() {
   stopTimers();
   removedByMe.clear();
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
-  Object.assign(net, { findsOn: false, status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, view: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
+  Object.assign(net, { econ: { rd: 0, id: 0 }, findsOn: false, status: "idle", error: null, code: null, slot: -1, state: null, removed: false, result: null, snapshot: null, snapshots: 0, ping: null, view: null, notice: null, attempts: 0, awaitLobby: 0, resync: false });
   gen++;
   try { if (hooks.left) hooks.left(); } catch (e) { /* the pictures are not worth the room */ }
   applied.clear();
+  ackDue = false;
   token = null; ownerKey = null; intent = "open"; droppedAt = 0; progressSent = false; shareSent = false; welcomed = false; silences = 0; steady = 0;
 }
 // a failure the page knows without asking the server (no server address yet, the Full game missing): the error screen at once

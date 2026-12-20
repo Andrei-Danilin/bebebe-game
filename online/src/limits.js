@@ -66,6 +66,18 @@ export class TokenBucket {
   }
 }
 
+// SPEC-113 AC 6 / 8: a socket's attachment ({ slot, at?, nd?, closed? }) is deserialised once and kept for the life of the Room object (`ws` is any object with serializeAttachment / deserializeAttachment);
+// a Room woken from hibernation starts with an empty cache, so the first read of each socket deserialises it again and nothing is lost. Callers never change the object they get: they `set` a new one
+export class Attachments {
+  constructor() { this.cache = new WeakMap(); }
+  get(ws) {
+    let a = this.cache.get(ws);
+    if (a === undefined) { a = ws.deserializeAttachment() ?? { slot: null }; this.cache.set(ws, a); }
+    return a;
+  }
+  set(ws, a) { this.cache.set(ws, a); ws.serializeAttachment(a); }
+}
+
 // SPEC-072 AC 9: a store that is written at most every `ms`, and on an alarm. mark(now) says what to do about a change: "write" (now), "arm" (set the alarm for `at`) or "none" (the alarm is set)
 export class WriteGate {
   /** @param {number} ms */
@@ -106,16 +118,48 @@ export async function dropLease(storage, room, now = Date.now()) {
   delete live[room];
   await keepLeases(storage, live);
 }
-// The Limiter's alarm (`storage` also has setAlarm / deleteAlarm / deleteAll): it falls just after the last lease runs out, forgets the leases that ran out and, with none left, deletes the object's rows
-const latestLease = async (storage, now) => Math.max(0, ...Object.values(await liveLeases(storage, now)));
+// SPEC-113 AC 7: the address's two minute windows (rooms made, joins) are written down (WindowLog), so an eviction does not give the address a fresh minute: one record
+// { rooms: [ms…], joins: [ms…] } of the hits still inside the minute, read back when the Limiter wakes
+export const MINUTE = 60_000;
+const WINDOWS = "windows";
+const liveStamps = (w, now) => (Array.isArray(w) ? w.filter(t => typeof t === "number" && t > now - MINUTE) : []);
+export const saveWindows = (storage, rooms, joins) => storage.put(WINDOWS, { rooms: rooms.stamps, joins: joins.stamps });
+export async function loadWindows(storage, rooms, joins, now = Date.now()) {
+  const w = (await storage.get(WINDOWS)) ?? {};
+  rooms.stamps = liveStamps(w.rooms, now); joins.stamps = liveStamps(w.joins, now);
+}
+// the windows are written after every `every`th counted hit (so an eviction loses at most every - 1 of them), counted from the last write — not at each hit that finds the window full: an address that stays at
+// its limit costs one write per `every` hits. A failed write is not the address's problem: the minute is counted in memory and the next checkpoint tries again. Its alarm is set only when none is: the
+// alarm runs, finds what is still live and sets itself again (leaseAlarm). → true when it wrote
+export class WindowLog {
+  /** @param {any} storage @param {SlidingLimit} rooms @param {SlidingLimit} joins @param {number} every */
+  constructor(storage, rooms, joins, every) { this.storage = storage; this.rooms = rooms; this.joins = joins; this.every = every; this.since = 0; }
+  async checkpoint(now = Date.now()) {
+    if (++this.since < this.every) return false;
+    try {
+      await saveWindows(this.storage, this.rooms, this.joins);
+      if ((await this.storage.getAlarm()) === null) await armLeases(this.storage, now);
+    } catch { return false; }
+    this.since = 0;
+    return true;
+  }
+}
+// The Limiter's alarm (`storage` also has setAlarm / getAlarm / deleteAlarm / deleteAll): it falls just after the last thing the object holds runs out — the latest lease, or the minute after the latest
+// window hit —, forgets what ran out and, with nothing left, deletes the object's rows
+async function lastRow(storage, now) {
+  const w = (await storage.get(WINDOWS)) ?? {}, stamps = [...liveStamps(w.rooms, now), ...liveStamps(w.joins, now)];
+  return Math.max(0, ...Object.values(await liveLeases(storage, now)), ...(stamps.length ? [Math.max(...stamps) + MINUTE] : []));
+}
 export async function armLeases(storage, now = Date.now()) {
-  const at = await latestLease(storage, now);
+  const at = await lastRow(storage, now);
   await (at ? storage.setAlarm(at + ALARM_SLACK_MS) : storage.deleteAlarm());
 }
 export async function leaseAlarm(storage, now = Date.now()) {
-  await keepLeases(storage, await liveLeases(storage, now + ALARM_SLACK_MS));
-  if (await latestLease(storage, now)) await armLeases(storage, now);
-  else await storage.deleteAll();
+  const later = now + ALARM_SLACK_MS, w = (await storage.get(WINDOWS)) ?? {}, rooms = liveStamps(w.rooms, later), joins = liveStamps(w.joins, later), live = await liveLeases(storage, later);
+  await keepLeases(storage, live);
+  await (rooms.length || joins.length ? storage.put(WINDOWS, { rooms, joins }) : storage.delete(WINDOWS));
+  const at = Math.max(0, ...Object.values(live), ...[...rooms, ...joins].map(t => t + MINUTE));
+  await (at > now ? armLeases(storage, now) : storage.deleteAll());
 }
 
 // ---------- test hooks (TEST_HOOKS=1 only) ----------

@@ -2,7 +2,7 @@
 // the client (client/online/play.js) DECODES it onto its view game. What one side writes the other reads, so a field is added in one place (and a round-trip test, tests/online/snapshot.test.mjs,
 // checks that every field the client draws survives). Compactness: positions are rounded to a tenth of a pixel, keys are short, a field at its zero is left out, and the level itself is
 // not sent (a client builds it from world + n with its own core: the same generator) nor are the world trick's pieces — only its moving state. Pure: no Workers API, no client. Core module.
-import { CFG, levelsPerWorld, WORLDS } from "./config.js";
+import { CFG, GLOVES, levelsPerWorld, WORLDS } from "./config.js";
 import { BADGE_KEYS } from "./contest.js";
 import { scared } from "./hearing.js";
 import { validShare } from "./online-reward.js";
@@ -177,6 +177,20 @@ export function decodeRoomState(m) {
 }
 const isRoom = m => isObj(m) && WORLDS.includes(m.world) && Array.isArray(m.slots) && m.slots.length <= CFG.ONLINE.MAX_LITTLES;
 const isSig = s => typeof s === "string" && s.length <= SIG_MAX;
+
+// SPEC-113: the economy events of an `econ` message → [{ rd, id, e }] with only the shapes the client pays from (a star coin, a spent kiss / kit / glove); anything else is dropped, at most CFG.ONLINE.ECON_KEEP
+const ECON_KIND = Object.freeze(["kiss", "kit", "glove"]);
+const econEvent = e => {
+  if (!isObj(e) || typeof e.slot !== "string" || !/^p[1-9]$/.test(e.slot)) return null;
+  if (e.type === "coins") return e.reason === "star" && isWhole(e.amount, 1, CFG.ONLINE.RESULT_LINE_MAX) ? { type: "coins", slot: e.slot, reason: "star", amount: e.amount } : null;
+  if (e.type === "spent") return ECON_KIND.includes(e.kind) ? { type: "spent", slot: e.slot, kind: e.kind, ...(e.kind === "glove" && typeof e.glove === "string" && Object.hasOwn(GLOVES, e.glove) ? { glove: e.glove } : {}) } : null;
+  return null;
+};
+/** @param {any} m the `econ` message @returns {{ rd: number, id: number, e: any }[]} */
+export function decodeEcon(m) {
+  const list = isObj(m) && Array.isArray(m.events) ? m.events.slice(0, CFG.ONLINE.ECON_KEEP) : [];
+  return list.flatMap(x => { const e = isObj(x) && isWhole(x.rd, 0, COUNT_MAX) && isWhole(x.id, 1, COUNT_MAX) ? econEvent(x.e) : null; return e ? [{ rd: x.rd, id: x.id, e }] : []; });
+}
 
 const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rescues", "lastHug", "badges", "rain"]);   // the lines that go into a save (the coin book's reasons of an online result)
 const PART_REASONS = Object.freeze(["firstWin", "replay", "newStars", "star", "hugs", "rescues", "lastHug", "badges", "rain", "rests", "onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare"]);   // computeReward's and the Room's parts

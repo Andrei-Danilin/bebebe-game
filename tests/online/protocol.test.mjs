@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { INPUT } from "./harness.mjs";
 import { CFG, WORLDS, levelsPerWorld } from "../../src/core/config.js";
-import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PHASES, PROTOCOL, clampVector, parseClientMessage } from "../../online/src/protocol.js";
+import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PHASES, PROTOCOL, ROUND_MAX, clampVector, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, TokenBucket, dayKey, ipKey, ipNetwork, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
@@ -27,7 +27,7 @@ test("CFG.ONLINE holds the spec's numbers", () => {
 });
 
 test("every client message type of AC 4 has a validator, and only the owner ones are owner-only", () => {
-  assert.deepEqual([...CLIENT_TYPES].sort(), ["foundAck", "hello", "input", "leave", "lock", "mismatch", "netdebug", "ping", "remove", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
+  assert.deepEqual([...CLIENT_TYPES].sort(), ["econAck", "foundAck", "hello", "input", "leave", "lock", "mismatch", "netdebug", "ping", "remove", "resultAck", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
   assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "setStep", "start"]);
   assert.equal(PROTOCOL, 1);
   assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
@@ -99,15 +99,27 @@ test("setGear: types checked, counts clamped to the shop maximums", () => {
 });
 
 test("input: the vector is clamped to length 1, the rest is typed", () => {
-  const m = ok({ type: "input", seq: 7, mx: 3, my: 4, kiss: true, hax: "x" });
-  assert.deepEqual(m, { type: "input", seq: 7, mx: 0.6, my: 0.8, kiss: true, kit: false, tiptoe: false });
-  const far = ok({ type: "input", seq: 0, mx: -50, my: 50 });
+  const m = ok({ type: "input", seq: 7, rd: 2, mx: 3, my: 4, kiss: true, hax: "x" });
+  assert.deepEqual(m, { type: "input", seq: 7, rd: 2, mx: 0.6, my: 0.8, kiss: true, kit: false, tiptoe: false });
+  const far = ok({ type: "input", seq: 0, rd: 1, mx: -50, my: 50 });
   assert.equal(Math.hypot(far.mx, far.my).toFixed(9), "1.000000000");
-  assert.deepEqual(ok({ type: "input", seq: 1, mx: 0.3, my: -0.4 }), { type: "input", seq: 1, mx: 0.3, my: -0.4, kiss: false, kit: false, tiptoe: false }, "short vectors stay as they are");
+  assert.deepEqual(ok({ type: "input", seq: 1, rd: 1, mx: 0.3, my: -0.4 }), { type: "input", seq: 1, rd: 1, mx: 0.3, my: -0.4, kiss: false, kit: false, tiptoe: false }, "short vectors stay as they are");
   assert.deepEqual(clampVector(0, 0), { mx: 0, my: 0 });
   for (const patch of [{ seq: -1 }, { seq: 1.5 }, { seq: 2 ** 31 }, { seq: "1" }, { mx: "0" }, { my: null }, { kiss: 1 }, { kit: "yes" }, { tiptoe: null }, { mx: undefined }])
-    bad({ type: "input", seq: 1, mx: 0, my: 0, ...patch });
-  bad("{\"type\":\"input\",\"seq\":1,\"mx\":1e999,\"my\":0}");   // a JSON number that overflows is Infinity
+    bad({ type: "input", seq: 1, rd: 1, mx: 0, my: 0, ...patch });
+  bad("{\"type\":\"input\",\"seq\":1,\"rd\":1,\"mx\":1e999,\"my\":0}");   // a JSON number that overflows is Infinity
+});
+
+// SPEC-113 AC 1: an input names the round of the level it is for (roomState.round); the acknowledgements of the economy events and of a result are whole numbers
+test("an input needs a round; econAck and resultAck are typed", () => {
+  bad({ type: "input", seq: 1, mx: 0, my: 0 });
+  for (const rd of [-1, 1.5, "1", null, ROUND_MAX + 1]) bad({ type: "input", seq: 1, rd, mx: 0, my: 0 });
+  assert.equal(ok({ type: "input", seq: 1, rd: 0, mx: 0, my: 0 }).rd, 0);
+  assert.equal(ok({ type: "input", seq: 1, rd: ROUND_MAX, mx: 0, my: 0 }).rd, ROUND_MAX);
+  assert.deepEqual(ok({ type: "econAck", rd: 3, id: 9, junk: 1 }), { type: "econAck", rd: 3, id: 9 });
+  for (const m of [{ rd: 3 }, { id: 9 }, { rd: -1, id: 1 }, { rd: 1, id: 0 }, { rd: "1", id: 1 }, { rd: 1, id: 1.5 }]) bad({ type: "econAck", ...m });
+  assert.deepEqual(ok({ type: "resultAck", id: 4 }), { type: "resultAck", id: 4 });
+  for (const m of [{}, { id: 0 }, { id: "1" }, { id: 2 ** 31 }]) bad({ type: "resultAck", ...m });
 });
 
 test("owner messages: setLevel, lock, remove, start, setProgress", () => {
@@ -299,7 +311,8 @@ test("SPEC-063 AC 7: setStep takes choosing or waiting and nothing else; owner o
 // SPEC-107 (S7): docs/server-privacy.md says the session token is never kept: not in the socket's attachment either (only its hash is in the slot)
 test("the Room puts no session token in a socket's attachment", () => {
   const src = readFileSync(new URL("../../online/src/room.js", import.meta.url), "utf8");
-  const calls = [...src.matchAll(/serializeAttachment\(([^;]*)\);/g)].map(m => m[1]);
-  assert.ok(calls.length >= 5, "the attachment calls were found");
+  const calls = [...src.matchAll(/atts\.set\([^,]+, ([^;]*)\);/g)].map(m => m[1]);   // (SPEC-113: every attachment is written through `this.atts.set`)
+  assert.ok(calls.length >= 3, "the attachment calls were found");
+  assert.ok(!/serializeAttachment/.test(src), "no attachment is written behind the cache's back");
   for (const c of calls) assert.ok(!/\btoken\b/.test(c), `an attachment with the token: ${c}`);
 });

@@ -66,13 +66,13 @@ so a refusal storm is one Stats call a minute, not one per refusal.
 
 `online/src/limiter.js`: one Durable Object per salted daily hash of the client's network.
 - `ipKey` = SHA-256 of salt + UTC day + the address, **an IPv6 address cut to its /64** (`ipNetwork`), so the same child gets a new name each day. The address is `CF-Connecting-IP`.
-- Two sliding minutes in memory: `ROOMS_PER_IP_MIN`, `JOINS_PER_IP_MIN`.
+- Two sliding minutes: `ROOMS_PER_IP_MIN`, `JOINS_PER_IP_MIN`. `WindowLog` writes them down in the storage (one `windows` key `{ rooms, joins }` of millisecond stamps, `saveWindows`) after every `WINDOW_SAVE_EVERY` (4th) counted hit, a room made or a join, counted from the last write; the Limiter reads them back when it wakes (`loadWindows`), so an eviction does not give the address a fresh minute (at most `WINDOW_SAVE_EVERY - 1` counted hits are lost with it: after an eviction an address may make up to 3 more rooms or joins in the same minute; rooms in play stay capped by the stored leases). A write that finds no alarm sets one (`armLeases`, see below). A write the platform refuses (the Free plan's daily rows are used) is not the address's problem: the minute stays in memory and the join goes on.
 - **A lease book in its storage:** `openRoom` (`POST /rooms`) takes a place for the room (a record `room id → expiry`, at most `ROOMS_OPEN_PER_IP` live at once, so the count survives an eviction).
   - The Room renews it every `LEASE_RENEW_S` from its alarm (`renewRoom`; the Room keeps the renewal time in memory, so a restarted or woken Room renews at once) and releases it when it closes (`closeRoom`).
   - A place that is not renewed frees itself after `LEASE_S`.
   - The Worker releases a place when the room could not be made, and only a place that attempt took new: `openRoom` answers `"new"` / `"renewed"`, and a code live under the same address renews that room's lease and never releases it.
-- **The Limiter has an alarm** just after the last lease runs out: it forgets the expired leases and, when none is left, deletes the object's rows (`armLeases`, `leaseAlarm`).
-- The pure helpers are in `limits.js` (`holdLease`, `dropLease`, `armLeases`, `leaseAlarm` over any get / put / delete (/ alarm) storage, `TokenBucket`, `WriteGate`, `testNum`) and are unit-tested in Node.
+- **The Limiter has an alarm** just after the last lease runs out or the minute after the last written-down hit, whichever is later: it forgets the expired leases and stamps and, when nothing is left, deletes the object's rows (`armLeases`, `leaseAlarm`).
+- The pure helpers are in `limits.js` (`holdLease`, `dropLease`, `armLeases`, `leaseAlarm`, `WindowLog`, `saveWindows`, `loadWindows` over any get / put / delete (/ alarm) storage, `TokenBucket`, `WriteGate`, `Attachments`, `testNum`) and are unit-tested in Node.
 
 ### Stats
 
@@ -122,7 +122,7 @@ Node only, no dependency. Results and prices: `docs/server-capacity.md`, `docs/r
 ### Room
 
 `online/src/room.js`: one Durable Object per code.
-- **Hibernation API** (`ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose` / `webSocketError`); per-socket `{ slot, nd? }` in the socket attachment (`nd`: the network-debug flag; no token).
+- **Hibernation API** (`ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose` / `webSocketError`); per-socket `{ slot, nd? }` in the socket attachment (`nd`: the network-debug flag; no token; a socket the Room closed is written `{ slot: null, at, closed: 1 }` and every later message from it is ignored). `this.atts` (`Attachments` of `limits.js`) caches the deserialised attachments per socket object, so a tick does not deserialise one per kid; it is rebuilt from the platform after an eviction (every write goes through `atts.set`).
 - **SQLite** storage (`new_sqlite_classes` migration in `wrangler.toml`); the lobby is one `lobby` key.
 - **Alarms:** one, at the earliest of
   - a dropped slot's expiry (`REJOIN_TIME`);
@@ -158,7 +158,10 @@ Node only, no dependency. Results and prices: `docs/server-capacity.md`, `docs/r
 - `remove` bans the kid's token hash for this room (`lobby.banned`, at most 200).
 
 **Owner.**
-- Migration is at once on a drop or a leave, to the longest-connected kid (`passOwner`, smallest `joined`); a dropped owner who is alone keeps the room for his return.
+- A **leave** passes the crown at once, to the longest-connected kid (`passOwner`, smallest `joined`). A **drop** does not: the crown **waits** `REJOIN_TIME` for the dropped owner and nobody else gets it; he keeps it when he returns in time,
+  and after `REJOIN_TIME` the slot is freed (`freeSlot`) and the crown passes to the longest-connected kid. The same after a Room restart: `reconcile` marks every slot away for `REJOIN_TIME` from the restart, the owner's included. So a kid who got the crown while the owner was away can never remove or ban him.
+  Meanwhile no owner message is accepted (the owner's socket is gone), the room shows "Waiting for {name} to come back…" (`I18N.ownerAway`, from `roomState.slots[owner].connected === false`; no wire change), and Start is the owner's, so nothing starts.
+- When the crown passes and nobody is connected, the room has no owner (`L.owner` null); the next kid who joins or comes back takes it (`helloNow`).
 - Owner messages (`OWNER_TYPES`: `setProgress`, `setLevel`, `setShare`, `setStep`, `lock`, `remove`, `start`) from another slot get `notOwner`.
 - The owner's map (`lobby.map`, `mapFor` = his token hash) counts only while that kid is the owner (`ownerMap()`).
   When the chosen level is not open on the new owner's map, `fixLevel` sends the room back to Park 1, but only once that map is there:
@@ -178,7 +181,7 @@ The crown may pass at once, but the level's owner reward goes to the kid who sta
   The first change after a quiet window is written at once; the others wait for one write by the Room's alarm at the end of the window (a script changing a choice four times a second makes at most 1 row per 10 s).
   A join, leave, remove, start or end writes at once.
 - The lobby also holds `share` (the percent of the level's coins for the friends; the creator's `online.share` at `create`), `round` (counts the levels of the room: `roomState.round`), `resultSeq` (the counter behind a result's `id`),
-  and `held` (the results of kids who were away at the finish, `[{ hash, msg }]` by token hash: counts and coins only; sent when that token rejoins, dropped when the slot is freed).
+  and `held` (the results of the kids who were in the room at the finish, `[{ hash, msg }]` by token hash: counts and coins only; **kept until the kid's `resultAck`** and sent again with `late` at each rejoin, dropped when the slot is freed, at most `HELD_MAX` newest per kid).
 - After an eviction or a deploy the constructor restores the lobby (`reconcile`: slots follow the sockets that are really there, a level in progress is over, everybody is in the lobby, alarms re-planned).
 
 **Hosting.** `CFG.MONETIZATION.enforce` (off in the beta): `POST /rooms` and the creator's first hello need `entitlement: "full"` (`needFull`).
@@ -209,9 +212,11 @@ The room's world rules follow the **current owner's** hello entitlement (`hostEn
 | `lock` | `on` | yes |
 | `remove` | `slot` | yes |
 | `start` | none | yes |
-| `input` | `seq`, `mx`, `my`, `kiss`, `kit`, `tiptoe` | |
+| `input` | `seq`, `rd` (the `roomState.round` of the level the input is for, 0…`ROUND_MAX`), `mx`, `my`, `kiss`, `kit`, `tiptoe` | |
 | `leave`, `ping` | `ping` carries `t` and optionally `rtt` (ms, the client's last measured round trip: the Room's lag compensation keeps a smoothed estimate per kid) and `view` (ms the client draws the others behind the newest snapshot, 0…60000) | |
 | `foundAck` | `id` (the sticker of a `found` message is in this kid's save: the Room stops resending it) | |
+| `econAck` | `rd`, `id` (the kid has applied his economy events up to this one, the Room forgets them, cumulative) | |
+| `resultAck` | `id` (the kid has his result `id`: the Room stops keeping it for him) | |
 | `mismatch` | none: this client's own build of the running level is not the Room's, it is leaving; the Room frees his slot like a `leave`, logs `level_mismatch`, counts `levelMismatches`; ignored when no level runs | |
 
 | Server → client | Fields |
@@ -220,6 +225,7 @@ The room's world rules follow the **current owner's** hello entitlement (`hostEn
 | `updateRequired` | `protocol` (a hello of another protocol or an older `compat`; the socket closes) |
 | `roomState` | `code`, `owner`, `world`, `n`, `phase`, `round`, `locked`, `share`, `step` (`choosing` or `waiting`, the owner's step; back to `choosing` when a level ends), `map`, `sig?` (`levelSignature` of the Room's level, only while a level runs), `slots[]` = `{ kind: "human", name, look, connected }` or `{ kind: "bot" }`; never tokens, hashes or entitlements |
 | `found` | `id`, `slot` (a kid took the level's sticker; to every kid in the room, sent again to him at a rejoin until his `foundAck`) |
+| `econ` | `events[]` = `{ rd, id, e }` (this kid's star coins and spent kisses / kits / gloves, `e` = `{ type: "coins", slot, reason: "star", amount }` or `{ type: "spent", slot, kind, glove? }`; `id` counts up from 1 per slot in each round; a new event sends him his **whole unacknowledged queue** (in order), and so does his rejoin, until his `econAck`; the client applies each `(rd, id)` once (`net.econ`, reset when the session token changes) and acknowledges at most every 250 ms) |
 | `shareChanged` | `by` (slot), `pct` (to everybody in the room when the owner changes the share) |
 | `snapshot` | see [Snapshot](#snapshot) |
 | `result` | the level's facts + `id`, `slot`, `mine`, `owner`, `host`, `friends`, `coins { level, bonus, toFriends, share, hugs, rescues?, lastHug?, badges?, rain?, total }`, `reward` (with `contest`, SPEC-109), `lines`, `opened`, `gain`, `late?` (see [Rewards per slot](#rewards-per-slot)). The owner's world change is the field **`gain`** (stars of the level and the next unlock) |
@@ -378,20 +384,21 @@ Shape: `{ type, tick, ackSeq, q?, littles[], big, items[], stars[], kisses[], sh
 - **`snake`** (SPEC-111, only in a level that has her): `{ s, t, u }`: the state (0 hidden, 1 out), the seconds she has left out, the uses so far. `decodeSnake` checks it (a state other than 0 / 1 is hidden, `t` is clamped to `0…CFG.SNAKE.out`, `u` is a whole number `0…CFG.SNAKE.uses`); her cell is not sent: the client's view game places her by the same core from the READY level (`snake.js snakeSpot`, its own seeded stream), so it equals the Room's. Dad's fright is `big.sc` = 1 (the core's `blush > 0` with `blushBy < 0`); the pop's sounds and its text are `sfx` / `pop` events.
 - `trick` is the world trick's moving state (puddles, sprinklers, truck, bell, waves, footprints made since the last snapshot).
 - `events` are the effect queue since the last snapshot (`drainEvents` in `sim.js`): sfx names, pop keys (an I18N key and arguments, never text), bursts, waves, hints.
-  At most 24 cosmetic events per snapshot (the rest counted in `lost`); the economy events (`coins`, `spent`) are never dropped.
+  At most 24 cosmetic events per snapshot (the rest counted in `lost`). The economy events (`coins`, `spent`) are **not in the snapshot**: `drainEvents` takes them out and the Room sends each kid his own as an `econ` message, kept per slot until his `econAck` (`keepEcon`, at most `ECON_KEEP`; none for a slot a bot plays).
+- The Room makes the snapshot's common part into text once per tick and gives each kid the same JSON with his own head (`ackSeq`, `q`); the `roomState` is made into text once per broadcast.
 - Positions are rounded to a tenth, keys are short, a field at its zero is left out. The level itself is not sent (the client builds it from world + n with the same core).
 - One snapshot every `SNAP_EVERY` = 2 steps = `SNAP_HZ` 30 a second, under `MAX_MSG`.
 
 ## Prediction and reconciliation
 
-- `input.seq` counts the kid's **cumulative steps** since the level began. A message carries the controls of the steps since the previous one (`CFG.ONLINE.INPUT_STEPS` = 2: 30 messages a second).
+- `input.seq` counts the kid's **cumulative steps** since the level began, and `input.rd` names the round (`roomState.round`) the input is for: the Room plays only `rd === lobby.round` and a `seq` not past what the level's real time allows (`seqCeiling` of `sim.js`: elapsed steps + `SEQ_SLACK`), so a late input of the last level or an absurd `seq` can never set `last` for the next one. A message carries the controls of the steps since the previous one (`CFG.ONLINE.INPUT_STEPS` = 2: 30 messages a second).
 - The Room plays them back one per game step (`InputQueue` in `sim.js`); `ackSeq` in a snapshot = the steps **consumed**.
   - An empty queue stands the kid still: he never walks on a stale stick, because a stick held past what the client has stepped is movement the client cannot replay.
   - A queue over `INPUT_MAX_QUEUE` (30 steps) sheds its oldest steps, which count as consumed.
     A backlog under that is played down by the adaptive queue, but only within a budget: a speed hack gains 10 % at most (see [The adaptive input queue](#the-adaptive-input-queue)).
   - One message counts at most `INPUT_MAX_STEPS` (8) steps.
 - The client (`online/predict.js`) walks his hero at once with the core's `movePlayer` and keeps the controls of each step.
-  On a snapshot it puts him where the Room has him, replays the steps after `ackSeq`, and keeps the difference as an offset that fades.
+  On a snapshot it puts him where the Room has him, replays the steps after `ackSeq`, and keeps the difference as an offset that fades. `predictor.log` keeps, with each of the last 600 steps' controls, where he was after it; a snapshot whose place at `ackSeq` agrees with that within `DEAD_ZONE` skips the replay (`predictor.skipped`); a far-off one replays and corrects (`predictor.replays`), and the log's places become the corrected ones.
   - `CORRECT_RATE` = 5 a second; a difference under `DEAD_ZONE` (3 px) is not corrected at all.
   - Only a difference over `TELEPORT_PX` (96) is a jump (the Room moved him).
 - The others are drawn behind the newest snapshot (`online/interp.js`): the snapshot's `tick` is the Room's clock, the offset is the smallest recent arrival delay, smoothed; the delay is `INTERP_MS` (70) or what the network's stalls ask for
@@ -418,7 +425,7 @@ The replay moves `x`, `y` only; the legs' phase advances in `predictStep`, once 
   The sound of this kid's slot confirms and is dropped with its pop and burst, if it is the sound that was played; the sound of another slot means the thing was not his: it comes back.
 - Not confirmed after `confirmMs(ping)` = `max(PICK_CONFIRM_MS (400), ping + two snapshot gaps + CONFIRM_MARGIN_MS)` **and** the newest snapshot still shows the thing: it comes back without a sound (counted, "predicted undone" on the panel).
   A thing gone from the newest snapshot was taken by somebody and stays hidden. A word that comes late (remembered for `LATE_WORD_MUL` x the window) hides it again and plays nothing.
-- Coins and the economy stay the Room's (`applyOnlineResult` and the `game` events).
+- Coins and the economy stay the Room's (`applyOnlineResult` for a result, the `econ` messages for a star's coins and the spent kisses, kits and gloves).
 - **The hug.** The hero meeting the drawn Dad from behind (`hugContact` / `hugReady`; Dad's cooldown `hc` comes in the snapshot, the kid's own is `CFG.HUG_CD + HUG_ANIM` as in the core and is also set when a hug of the Room arrives)
   starts his hug animation and the hug sound (`hugSound(hugPower(hero))`: the mega one with a glove) at once.
   Hearts, Dad's shock and the pop are the Room's. No hug of the Room in the window: the animation stops, the cooldown is given back, and no new try until the hero is off Dad.
@@ -507,7 +514,7 @@ Five parts, each with a number in `CFG.ONLINE`:
   - The drawn moment is a clock that runs at 1 ± `INTERP_RATE` (5 %) toward `now - offset - delay`, so the delay grows and shrinks as a slow stretch of time, never a jump, never back.
   - `offset` follows the window's smallest arrival delay at `OFFSET_SMOOTH` per snapshot.
   - When the buffer still runs dry a character goes on along his last velocity for `EXTRAP_MS` (100), then holds (`samplePos`; none across a `TELEPORT_PX` jump); `easePos` fades the step back at `EASE_RATE` a second when the next snapshot arrives.
-  - `play.js` `applySample` draws the other kids and Dad through them.
+  - `play.js` `applySample` draws the other kids and Dad through them (`samplePos` writes into one scratch place, no object per frame). The items, stars and rain of the snapshot nearest the drawn moment are decoded once, when that snapshot changes (`decodeNear`; `decodes` in `__bb.online.play`), and each frame gets its own copy of those lists.
 - *Own corrections:* `DEAD_ZONE` (3 px) is no correction, `CORRECT_RATE` 5 a second.
   The camera follows `predictor.cam` (`hero.focusX / focusY`, read by `camera.js`): his own steps at once, the corrections pulled in at `CAM_PULL` (2 a second), so a correction reaches the background slowly.
 - *Hugs at long ping:* the client puts the delay its picture is drawn behind now in the ping (`view` = `interp.view`: `now - offset - rt`, from `INTERP_MS` to `INTERP_MAX_MS`; optional).
@@ -610,7 +617,8 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
   - The owner's world gain goes through `applyWorldGain` = `applyGain` of `progress-rules.js`.
 - `backToRoom` ("Back to map") returns to the lobby on step 1 (`ui.online.step = "choosing"`).
 - **Results.** `hooks.result` is installed once for the session (`initOnlinePlay`, called by `main.js`), so every result is handled wherever the kid is.
-  - A result id is applied once (`applied` of `net.js`: the set of `"<code>#<id>"`, in memory, cleared in `fresh()` = leaving or a new room).
+  - A result id is applied once (`applied` of `net.js`: the set of `"<code>#<id>"`, in memory, cleared in `fresh()` = leaving or a new room); every result with an `id` is answered `resultAck`, also one applied before (the Room keeps it and sends it again at each rejoin until then).
+  - **Economy events.** `hooks.econ` (`onEcon`) applies this kid's `econ` events (a star's coins, a spent kiss, kit or glove) straight into the saves (`applyGameEvent`), each `(rd, id)` once and in order, then `econApplied` sends `econAck` (at most every 250 ms; `flushAcks` also on `backToRoom`).
   - A result of the level on screen shows the win screen (or the lose screen, for a loss).
   - A **late** result (`late: true`, or the kid is not playing that level) is applied at once; then, if the Room is running a level, a toast "From the level you missed: +N coins" shows and the next frame starts that level (`roomState.round`), else the result screen opens.
 - **No flash before the win screen.** The Room sends the lobby `roomState` and the live result right after it, so `onlineTick` does not end the level on a lobby phase at once: it stamps `play.lobbyAt` and keeps the level on screen.

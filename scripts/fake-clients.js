@@ -81,6 +81,7 @@ class Client {
   // the autopilot of a fake kid: a new direction every 1–2 s (sometimes standing still), a 💋 every few seconds
   begin() {
     this.playing = true;
+    this.seq = 0; this.round = this.state.round;   // SPEC-113: the steps count from the level's start, and every input names the round it is for
     this.walkTimer = setInterval(() => {
       const now = performance.now();
       if (now > this.dirUntil) {
@@ -89,7 +90,7 @@ class Client {
         this.dirUntil = now + 1000 + this.rand() * 1000;
       }
       this.seq += STEPS;
-      this.send({ type: "input", seq: this.seq, mx: this.dir[0], my: this.dir[1], kiss: this.rand() < 0.01, kit: false, tiptoe: false });
+      this.send({ type: "input", seq: this.seq, rd: this.round, mx: this.dir[0], my: this.dir[1], kiss: this.rand() < 0.01, kit: false, tiptoe: false });
     }, STEP_MS);
   }
   stop() { this.done = true; clearInterval(this.walkTimer); clearInterval(this.pingTimer); try { this.ws && this.ws.close(); } catch { /* closed */ } }

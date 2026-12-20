@@ -146,14 +146,13 @@ test("the owner away at the finish: the friends get their shares at once, his re
   const r = await room(2, { share: 50 });
   const [a, b, c] = r.all;
   a.c.close();
-  await until(b.c, "roomState", m => m.slots[0].connected === false && m.owner === 1);
+  await until(b.c, "roomState", m => m.slots[0].connected === false);
   win(b.c, [3, 1, 0]);                              // (the hook works from any socket of the room)
   const [rb, rc] = [await b.c.recv("result"), await c.c.recv("result")];
   assert.deepEqual([rb.owner, rb.friends, rb.gain], [false, 2, null], "the owner is away: the other two are his friends");
   assert.ok(rb.coins.share > 0 && rb.coins.share === rc.coins.share, "the friends get their equal shares at once");
   const lobby = await until(b.c, "roomState", m => m.phase === "lobby");
-  assert.equal(lobby.owner, 1, "ownership passed as before");
-  assert.equal(lobby.map, null, "the new owner has not sent his map: the old owner's is not the room's");
+  assert.equal(lobby.owner, 0, "the crown waits for the away owner (SPEC-113)");
   // the old owner is back with his token: the kept result
   const back = await join(server, r.code, { ip: r.who, hello: { token: a.welcome.token } });
   const m = await back.c.recv("result");
@@ -162,6 +161,8 @@ test("the owner away at the finish: the friends get their shares at once, his re
   assert.equal(m.coins.toFriends, rb.coins.share * 2);
   assert.equal(m.coins.hugs, 3 * REWARD.PER_HUG);
   assert.deepEqual(drain(back.c, "result"), [], "delivered once");
+  back.c.send({ type: "resultAck", id: m.id });     // SPEC-113: the Room keeps a result until it is acknowledged
+  await sleep(300);
   back.c.close();
   const again = await join(server, r.code, { ip: r.who, hello: { token: a.welcome.token } });   // the same token again: nothing is kept any more
   await sleep(300);
@@ -173,10 +174,11 @@ test("the owner never came back: his result is dropped with his slot, ownership 
   const r = await room(2, { share: 50, srv: quick });
   const [a, b, c] = r.all;
   a.c.close();
-  await until(b.c, "roomState", m => m.slots[0].connected === false && m.owner === 1);
+  await until(b.c, "roomState", m => m.slots[0].connected === false);
   win(b.c, [0, 0, 0]);
   const [rb] = [await b.c.recv("result"), await c.c.recv("result")];
   assert.equal(rb.gain, null);
+  await until(b.c, "roomState", m => m.owner === 1 && m.slots[0].kind === "bot", 8000);   // REJOIN_TIME (2 s) ran out: his slot is free and the crown passed (SPEC-113)
   b.c.send({ type: "setProgress", worlds: { park: world(20, 2 ** 20 - 1, "3".repeat(20)), field: world(5, 0b1, "3") } });
   const free = await until(b.c, "roomState", m => m.slots[0].kind === "bot" && m.map?.field?.unlocked === 5, 8000);
   assert.equal(free.owner, 1);
@@ -200,31 +202,31 @@ test("a Room restart keeps the share", async () => {
   back.c.close();
 });
 
-test("SPEC-046 review fix: the owner away at the finish, the new owner starts the next level, the old owner rejoins — the room as it is NOW comes first (a running round 2), then his kept result (round 1's id), once", async () => {
+test("SPEC-046 review fix: a kid away at the finish, the owner starts the next level, the kid rejoins — the room as it is NOW comes first (a running round 2), then his kept result (round 1's id), once", async () => {
   const r = await room(1, { share: 50 });
   const [a, b] = r.all;
-  a.c.close();
-  await until(b.c, "roomState", m => m.slots[0].connected === false && m.owner === 1);
-  win(b.c, [1, 1]);
-  await b.c.recv("result");
-  const lobby = await until(b.c, "roomState", m => m.phase === "lobby");
-  assert.deepEqual([lobby.owner, lobby.round], [1, 1]);
-  // SPEC-050 AC 4: the chosen level stays until the new owner's map arrives (his client sends it at once when the crown is his); Start checks it against that map
-  b.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 20, won: 0, stars: "" } } });
-  await until(b.c, "roomState", m => m.map?.park);
-  b.c.send({ type: "start" });
-  assert.equal((await until(b.c, "roomState", m => m.phase === "play")).round, 2, "the next level is round 2");
+  b.c.close();
+  await until(a.c, "roomState", m => m.slots[1].connected === false);
+  win(a.c, [1, 1]);
+  await a.c.recv("result");
+  const lobby = await until(a.c, "roomState", m => m.phase === "lobby");
+  assert.deepEqual([lobby.owner, lobby.round], [0, 1]);
+  a.c.send({ type: "setProgress", worlds: { park: { open: true, reason: "start", unlocked: 20, won: 0, stars: "" } } });
+  await until(a.c, "roomState", m => m.map?.park);
+  a.c.send({ type: "start" });
+  assert.equal((await until(a.c, "roomState", m => m.phase === "play")).round, 2, "the next level is round 2");
   const c = connect(server, r.code, { ip: r.who });
   await c.opened;
-  c.send({ ...HELLO, token: a.welcome.token });
+  c.send({ ...HELLO, token: b.welcome.token });
   const order = [];
   for (let i = 0; i < 3; i++) order.push(await c.recv());
   assert.deepEqual(order.map(m => m.type), ["welcome", "roomState", "result"], "welcome, the room now, the kept result");
   assert.deepEqual([order[1].phase, order[1].round], ["play", 2]);
-  assert.deepEqual([order[2].late, order[2].id, order[2].owner, order[2].gain.unlocked], [true, 1, true, 4]);
+  assert.deepEqual([order[2].late, order[2].id, order[2].owner], [true, 1, false]);
+  c.send({ type: "resultAck", id: order[2].id });
   await sleep(300);
   assert.deepEqual(drain(c, "result"), [], "once");
-  b.c.close(); c.close();
+  a.c.close(); c.close();
 });
 
 test("SPEC-046 review fix: the counter and the kept results are written before anybody is told (a restart right after the result keeps both)", async () => {

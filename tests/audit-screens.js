@@ -195,6 +195,9 @@ async function onlineRun(browser, { ctxOpts, query, base }, lang, kind, audit) {
       await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "lobby");
       await page.waitForFunction(() => window.__bb.slotPictures.length > 0);
       await at("online step 2 (guest)", "online:leave");
+      mock.set({ slots: [human(0, 0, undefined, { connected: false }), human(5, 7), human(6, 6), BOT, BOT] });   // SPEC-113: the owner dropped: the crown waits for him ("Waiting for … to come back…")
+      await page.waitForFunction(() => window.__bb.online.state?.slots?.[0]?.connected === false);
+      await at("online step 2 (guest, the owner is away)", "online:leave");
     } else if (kind === "other") {
       await tap(page, "home:online"); await page.evaluate(() => window.__bb.joinOnline("K7QX2")); await waitView(page, "connecting");
       await at("online connecting", "online:back");

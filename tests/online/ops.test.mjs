@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { CFG, } from "../../src/core/config.js";
 import { I18N } from "../../src/i18n.js";
 import { acceptedProtocol, parseClientMessage } from "../../online/src/protocol.js";
-import { armLeases, dropLease, holdLease, leaseAlarm } from "../../online/src/limits.js";
+import { SlidingLimit, WindowLog, armLeases, dropLease, holdLease, leaseAlarm, loadWindows, saveWindows } from "../../online/src/limits.js";
 import { HELLO, connect, drain, issuedTokens, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
 const DAY = 86_400_000, day = s => Date.parse(s + "T00:00:00Z");
@@ -95,6 +95,61 @@ test("the Limiter's alarm: set for the last lease, prunes what ran out, wipes th
   assert.ok(alarm.at > t0 + LEASE_MS, "and the alarm is set again for b");
   await leaseAlarm(s, alarm.at);
   assert.deepEqual([m.size, alarm.wiped], [0, 1], "none left: the object's rows are deleted");
+});
+
+// SPEC-113 AC 7: the minute windows are written down by a WindowLog — after every WINDOW_SAVE_EVERY counted hits, however full the window is — read back by a woken Limiter, kept alive by the alarm and
+// deleted with the rest when nothing is left
+const windowStorage = (m, count) => ({
+  ...mapStorage(m), put: async (k, v) => { count.puts++; m.set(k, structuredClone(v)); },
+  setAlarm: async at => { count.alarms++; count.at = at; }, getAlarm: async () => count.at, deleteAlarm: async () => { count.at = null; }, deleteAll: async () => { m.clear(); count.wiped++; }
+});
+test("the Limiter's windows: one write per WINDOW_SAVE_EVERY hits and one alarm — also for an address that stays at its limit, whose every hit finds the window full; a refused write is not the address's problem", async () => {
+  const limit = CFG.ONLINE.JOINS_PER_IP_MIN, every = CFG.ONLINE.WINDOW_SAVE_EVERY, t0 = 3_000_000;
+  const mk = () => {
+    const m = new Map(), count = { puts: 0, alarms: 0, at: null, wiped: 0 }, rooms = new SlidingLimit(5, 60_000), joins = new SlidingLimit(limit, 60_000);
+    return { m, count, rooms, joins, log: new WindowLog(windowStorage(m, count), rooms, joins, every) };
+  };
+  const steady = mk();                                          // one join every 3 s for 5 minutes: 20 a minute, every one the one that makes the window full
+  let took = 0;
+  for (let t = t0; t < t0 + 300_000; t += 3000) if (steady.joins.hit(t)) { took++; await steady.log.checkpoint(t); }
+  assert.equal(took, 100);
+  assert.equal(steady.count.puts, took / every, `${steady.count.puts} writes for ${took} accepted joins`);
+  assert.equal(steady.count.alarms, 1, "the alarm is set once: it sets itself again when it runs");
+  const burst = mk();                                           // 20 joins in two seconds, then the Limiter is evicted: at most every - 1 are lost
+  for (let i = 0; i < limit; i++) { burst.joins.hit(t0 + i * 100); await burst.log.checkpoint(t0 + i * 100); }
+  assert.equal(burst.m.get("windows").joins.length, limit, "the full minute is what is on disk");
+  const odd = mk();
+  for (let i = 0; i < 7; i++) { odd.joins.hit(t0 + i); await odd.log.checkpoint(t0 + i); }
+  assert.ok(odd.joins.stamps.length - odd.m.get("windows").joins.length < every, "an eviction loses fewer than WINDOW_SAVE_EVERY hits");
+  const failing = mk();
+  failing.log.storage.put = async () => { throw new Error("Exceeded allowed rows written in Durable Objects free tier."); };
+  for (let i = 0; i < every; i++) failing.joins.hit(t0 + i);
+  for (let i = 0; i < every - 1; i++) await failing.log.checkpoint(t0 + i);
+  assert.equal(await failing.log.checkpoint(t0 + every), false, "no throw: the join goes on, counted in memory");
+});
+test("the Limiter's windows: a rebuilt Limiter reads the minute back; the alarm keeps it a minute and then wipes the object", async () => {
+  const limit = CFG.ONLINE.JOINS_PER_IP_MIN, t0 = 3_000_000;
+  const m = new Map(), alarm = { at: null, wiped: 0 };
+  const s = { ...mapStorage(m), setAlarm: async at => { alarm.at = at; }, deleteAlarm: async () => { alarm.at = null; }, deleteAll: async () => { m.clear(); alarm.wiped++; } };
+  const rooms = new SlidingLimit(5, 60_000), joins = new SlidingLimit(limit, 60_000);
+  for (let i = 0; i < 12; i++) joins.hit(t0 + i * 1000);
+  rooms.hit(t0 + 500);
+  await saveWindows(s, rooms, joins);
+  await armLeases(s, t0 + 12_000);
+  assert.ok(alarm.at >= t0 + 11_000 + 60_000 && alarm.at < t0 + 11_000 + 61_000, "the alarm falls a minute after the last hit");
+  const back = { rooms: new SlidingLimit(5, 60_000), joins: new SlidingLimit(limit, 60_000) };
+  await loadWindows(s, back.rooms, back.joins, t0 + 30_000);                                 // an evicted Limiter wakes 30 s later
+  assert.equal(back.joins.stamps.length, 12);
+  let accepted = 0;
+  for (let i = 0; i < 20; i++) if (back.joins.hit(t0 + 30_000 + i)) accepted++;
+  assert.equal(accepted, limit - 12, "the minute goes on: only the rest of the budget is left");
+  const late = { rooms: new SlidingLimit(5, 60_000), joins: new SlidingLimit(limit, 60_000) };
+  await loadWindows(s, late.rooms, late.joins, t0 + 11_000 + 60_000 + 10);                  // a minute after the last hit: nothing counts any more
+  assert.deepEqual([late.joins.stamps.length, late.rooms.stamps.length], [0, 0]);
+  await leaseAlarm(s, t0 + 11_000 + 60_000 + 100);
+  assert.deepEqual([m.size, alarm.wiped], [0, 1], "nothing left (no lease, no live hit): the object's rows are deleted");
+  await loadWindows(mapStorage(new Map([["windows", { rooms: "x", joins: [t0 + "", "a", null, t0 - 1, t0 + 5] }]])), late.rooms, late.joins, t0);   // a damaged row: only the numbers inside the minute count
+  assert.deepEqual([late.joins.stamps, late.rooms.stamps], [[t0 - 1, t0 + 5], []]);
 });
 
 // ---------- the servers ----------
@@ -298,7 +353,7 @@ test("the owner is never freed by the quick drop: the creator who switches to th
   creator.c.close();                                                      // the page goes to the background: the socket drops
   const away = await until(guest.c, "roomState", m => m.slots[0].kind === "human" && m.slots[0].connected === false);
   assert.deepEqual([away.slots[0].kind, away.slots[0].connected], ["human", false], "his slot waits for him: it is not freed");
-  assert.equal(away.owner, 1, "the crown passes to the kid who is here (as for any dropped owner)");
+  assert.equal(away.owner, 0, "the crown waits for him (SPEC-113): the kid who is here is not the owner");
   const back = await join(quick, code, { ip: who, guest: true, hello: { token: creator.welcome.token } });   // he is back with his token
   assert.equal(back.welcome.slot, 0, "the same slot");
   const state = await until(guest.c, "roomState", m => m.slots[0].connected === true);

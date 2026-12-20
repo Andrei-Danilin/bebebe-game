@@ -3,7 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, REWARD } from "../../src/core/config.js";
 import { checkContacts, computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
-import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, seqCeiling, slotName, snapshotOf, snapshotText, stepGame } from "../../online/src/sim.js";
+import { Attachments } from "../../online/src/limits.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -127,12 +128,14 @@ test("events: the effect queue becomes pop keys and sounds, capped per snapshot;
   g.fx.push({ type: "game", e: { t: 3, type: "result", win: true } });
   g.fx.push({ type: "weird" });
   const d = drainEvents(g);
-  assert.equal(d.events.filter(e => e.type !== "game").length, 24);
-  assert.equal(d.events.filter(e => e.type === "game").length, 1, "the economy event is never capped");
+  assert.equal(d.events.length, 24);
+  assert.deepEqual(d.econ, [{ slot: 0, e: { type: "spent", slot: "p1", kind: "kiss" } }], "the economy event is never capped, and is not a snapshot event (SPEC-113)");
   assert.equal(d.lost, 7, "31 cosmetic events, 24 sent, the rest is counted");
   assert.deepEqual(g.fx, [], "the queue is drained");
   g.fx.push({ type: "pop", key: "whee", args: [], x: 10.123, y: 20.987, color: "#fff" }, { type: "game", e: { t: 3, type: "spent", slot: "p1", kind: "kiss" } }, { type: "game", e: { t: 3, type: "result" } });
-  assert.deepEqual(drainEvents(g).events, [{ type: "pop", key: "whee", args: [], x: 10.1, y: 21, color: "#fff" }, { type: "game", e: { type: "spent", slot: "p1", kind: "kiss" } }]);
+  const d2 = drainEvents(g);
+  assert.deepEqual(d2.events, [{ type: "pop", key: "whee", args: [], x: 10.1, y: 21, color: "#fff" }]);
+  assert.deepEqual(d2.econ, [{ slot: 0, e: { type: "spent", slot: "p1", kind: "kiss" } }]);
   assert.equal(CFG.ONLINE.SLOW_STEP_MS, 8);
 });
 
@@ -269,7 +272,7 @@ test("review fix M4: a flood of cosmetic events never drops an economy event (co
   for (let i = 0; i < 60; i++) g.fx.push({ type: "sfx", name: "pickup", slot: "p1" });
   for (let i = 0; i < 30; i++) g.fx.push({ type: "game", e: { t: 1, type: i % 2 ? "coins" : "spent", slot: "p1", reason: "star", amount: 1, kind: "kiss" } });
   const d = drainEvents(g);
-  assert.equal(d.events.filter(e => e.type === "game").length, 30, "all 30 economy events travel");
+  assert.equal(d.econ.length, 30, "all 30 economy events are kept");
   assert.equal(d.events.filter(e => e.type === "sfx").length, 24);
   assert.equal(d.lost, 36);
 });
@@ -468,4 +471,37 @@ test("SPEC-110 AC 12: the team's 3rd rest ends the Room's game as lost — isOve
   assert.deepEqual([d.win, d.lines], [false, a.lines]);
   const snap = snapshotOf(g, 1, []);
   assert.equal(snap.hud.rests, CFG.REST_LIMIT);
+});
+
+test("SPEC-113 AC 1: seqCeiling is the steps the level's real time allows plus SEQ_SLACK, scaled by the test speed", () => {
+  assert.equal(seqCeiling(0), CFG.ONLINE.SEQ_SLACK);
+  assert.equal(seqCeiling(10_000), 600 + CFG.ONLINE.SEQ_SLACK);
+  assert.equal(seqCeiling(10_000, 4), 2400 + CFG.ONLINE.SEQ_SLACK);
+  assert.ok(seqCeiling(1) > seqCeiling(0), "a step begun counts");
+});
+
+test("SPEC-113 AC 8: snapshotText(snap)(ackSeq, q) is the JSON of { type, tick, ackSeq, q?, ...rest } — the same text, byte for byte", () => {
+  const g = makeGame({ world: "park", n: 1, slots: [{ name: null, look: null, gear: null, entitlement: "full", joined: 1, tokenHash: "h", awayUntil: null }, null, null, null, null] }, { seed: 3 });
+  for (let i = 0; i < 90; i++) stepGame(g);
+  const d = drainEvents(g), snap = snapshotOf(g, 90, d.events, d.lost), { type, tick, ...rest } = snap, text = snapshotText(snap);
+  assert.equal(text(7), JSON.stringify({ type, tick, ackSeq: 7, ...rest }));
+  assert.equal(text(0, [3, 1, 4]), JSON.stringify({ type, tick, ackSeq: 0, q: [3, 1, 4], ...rest }));
+  const bare = snapshotText({ type: "snapshot", tick: 2 });
+  assert.equal(bare(5), '{"type":"snapshot","tick":2,"ackSeq":5}');
+  assert.deepEqual(JSON.parse(bare(5, [1, 2, 3])), { type: "snapshot", tick: 2, ackSeq: 5, q: [1, 2, 3] });
+});
+
+test("SPEC-113 AC 8: Attachments deserialises a socket once; set caches and serialises; a fresh cache (a woken Room) reads the stored one", () => {
+  let reads = 0, stored = { slot: 2, nd: true };
+  const ws = { deserializeAttachment: () => { reads++; return stored; }, serializeAttachment: a => { stored = a; } };
+  const atts = new Attachments();
+  assert.deepEqual(atts.get(ws), { slot: 2, nd: true });
+  atts.get(ws); atts.get(ws);
+  assert.equal(reads, 1, "read once");
+  atts.set(ws, { slot: null, at: 5, closed: 1 });
+  assert.deepEqual(atts.get(ws), { slot: null, at: 5, closed: 1 });
+  assert.equal(reads, 1);
+  assert.deepEqual(stored, { slot: null, at: 5, closed: 1 }, "and written to the socket");
+  assert.deepEqual(new Attachments().get(ws), { slot: null, at: 5, closed: 1 }, "a woken Room reads what was written (hibernation)");
+  assert.deepEqual(new Attachments().get({ deserializeAttachment: () => null }), { slot: null }, "a socket with nothing stored is a socket with no slot");
 });

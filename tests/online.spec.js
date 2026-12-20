@@ -569,10 +569,14 @@ test.describe("the lobby and the messages a client sends", () => {
     await leaveYes(page);
     const guestMock = await mockServer(page, { slots, slot: 2, owner: 0 });
     await page.unroute(/127\.0\.0\.1:59999\/ws/);
-    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => ws.onMessage(raw => {
-      const m = JSON.parse(String(raw));
-      if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "g".repeat(32), slot: 2 })); ws.send(JSON.stringify(guestMock.state())); }
-    }));
+    let guestWs = null;
+    await page.routeWebSocket(/127\.0\.0\.1:59999\/ws/, ws => {
+      guestWs = ws;
+      ws.onMessage(raw => {
+        const m = JSON.parse(String(raw));
+        if (m.type === "hello") { ws.send(JSON.stringify({ type: "welcome", token: "g".repeat(32), slot: 2 })); ws.send(JSON.stringify(guestMock.state())); }
+      });
+    });
     await tap(page, "home:online");
     await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
     await waitView(page, "lobby");
@@ -586,6 +590,13 @@ test.describe("the lobby and the messages a client sends", () => {
     const waitText = await page.evaluate(() => window.__bb.I18N.en.ownerChoosing(window.__bb.I18N.en.onlineName(0, 0)));
     expect(waitText).toBe("Fast Penguin is choosing a level…");
     expect(guest.hud.find(h => h.id === "online:wait").text).toBe(waitText);
+    // SPEC-113 AC 4: the owner's connection dropped: the Room keeps the crown for him and says so (his slot is not connected); back, the line is the old one again
+    guestWs.send(JSON.stringify({ ...guestMock.state(), slots: slots.map((q, i) => (i === 0 ? { ...q, connected: false } : q)) }));
+    const away = await page.evaluate(() => window.__bb.I18N.en.ownerAway(window.__bb.I18N.en.onlineName(0, 0)));
+    expect(away).toBe("Waiting for Fast Penguin to come back…");
+    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:wait")?.text, { message: "the guest's line names the host the room waits for" }).toBe(away);
+    guestWs.send(JSON.stringify(guestMock.state()));
+    await expect.poll(async () => (await screen(page)).hud.find(h => h.id === "online:wait")?.text).toBe(waitText);
   });
 
   test("the share and the map work from the keyboard: the ring walks over the buttons, Enter presses the one it is on (− + and a level)", async ({ page }) => {
@@ -1160,7 +1171,12 @@ test.describe("SPEC-063: the room's steps", () => {
       expect(T.nobodyAsk("K7QX2"), `${lang}: the card shows the code`).toContain("K7QX2");
       expect(T.ownerChoosing("Fast Penguin"), lang).toContain("Fast Penguin");
       expect(T.waitOwner("Fast Penguin"), lang).toContain("Fast Penguin");
+      expect(T.ownerAway("Fast Penguin"), `${lang}: the room waits for the dropped host`).toContain("Fast Penguin");   // SPEC-113 AC 4
     }
+    expect(I18N.ru.ownerAway("Быстрый Пингвин")).toBe("Ждём, пока вернётся Быстрый Пингвин…");
+    expect(I18N.es.ownerAway("Pingüino"), "voseo needs none here").toBe("Esperando que vuelva Pingüino…");
+    expect(I18N.pt.ownerAway("Pinguim")).toBe("Esperando Pinguim voltar…");
+    expect(I18N.en.ownerAway("Penguin")).toBe("Waiting for Penguin to come back…");
     expect(I18N.es.inviteFriends).toBe("Invitar amigos");
     expect(I18N.es.tellFriend, "voseo").toMatch(/Decile/);
     expect(I18N.pt.tellFriend, "você").toMatch(/Diga/);
@@ -1183,7 +1199,7 @@ for (const [label, ctxOpts] of [["640×360", PHONE_640], ["667×375", PHONE_CTX]
           const b = window.__bb, I = b.I18N[lang0], out = [], seen = { rows2: 0, shrunk: 0, n: 0 };
           for (let a = 0; a < 16; a++) for (let n = 0; n < 16; n++) {
             const name = I.onlineName(a, n);
-            const cases = [["slot", name], ["tag", name], ["bot", name], ["home", name], ["toast", I.shareChanged(name, 50)], ["toastWait", I.shareChanged(name, 50)], ["toastLevel", I.shareChanged(name, 50)], ["next", I.nextStarted(name)], ["wait", I.waitOwner(name)], ["wait", I.ownerChoosing(name)]];
+            const cases = [["slot", name], ["tag", name], ["bot", name], ["home", name], ["toast", I.shareChanged(name, 50)], ["toastWait", I.shareChanged(name, 50)], ["toastLevel", I.shareChanged(name, 50)], ["next", I.nextStarted(name)], ["wait", I.waitOwner(name)], ["wait", I.ownerChoosing(name)], ["wait", I.ownerAway(name)]];
             for (const [kind, text] of cases) {
               const r = b.nameLayout(kind, text);
               seen.n++;
@@ -2291,6 +2307,7 @@ test("winter's footprints: snapshots that arrive between two frames each add the
 
 test.describe("the online level on a phone, 667×375: the buttons are for this device's hero", () => {
   test.use(PHONE_CTX);
+  // SPEC-113 AC 5 (the economy as `econ` messages, applied once, acknowledged) and AC 9 (decodes against frames) are checked in this test too
   test("a downed guest in slot 2 with bandages sees the 🩹 button and the press reaches the Room; a spent kiss never takes the save below 0; another kid's hint is not shown", async ({ page }) => {
     test.setTimeout(120_000);
     await setUrl(page, MOCK);
@@ -2314,9 +2331,24 @@ test.describe("the online level on a phone, 667×375: the buttons are for this d
     // the Room's picture: kid 2 (this device's hero) lies with 2 kits; kid 0 stands with kisses; a hint for kid 0; a spent kiss of kid 2 (the save has none)
     let tick = 1;
     const push = events => { sock.send(JSON.stringify(snapshotOf(tick++, [snapLittle(0, { ks: 3 }), snapLittle(1), snapLittle(2, { st: "down", dn: 20, kt: 2, ks: 0 }), snapLittle(3), snapLittle(4)], events))); };
-    push([{ type: "hint", kind: "kit", slot: "p1" }, { type: "game", e: { type: "spent", slot: "p3", kind: "kiss" } }, { type: "game", e: { type: "spent", slot: "p1", kind: "kiss" } }]);
+    push([{ type: "hint", kind: "kit", slot: "p1" }]);
+    // SPEC-113 AC 5: the economy comes as `econ` messages, never in a snapshot; only this kid's (p3) are applied, each (round, id) once, and the client acknowledges them
+    const coins0 = await page.evaluate(() => window.__bb.progress.coins);
+    const econ = events => sock.send(JSON.stringify({ type: "econ", events }));
+    const ev = [{ rd: 0, id: 1, e: { type: "spent", slot: "p3", kind: "kiss" } }, { rd: 0, id: 2, e: { type: "spent", slot: "p1", kind: "kiss" } }, { rd: 0, id: 3, e: { type: "coins", slot: "p3", reason: "star", amount: 3 } }];
+    econ(ev);
+    await expect.poll(() => page.evaluate(() => window.__bb.progress.coins), { timeout: 20000, message: "the star's coins are paid" }).toBe(coins0 + 3);
+    await expect.poll(() => sent.some(m => m.type === "econAck" && m.rd === 0 && m.id === 3), { timeout: 20000, message: "the acknowledgement of the last event" }).toBe(true);
+    const acks = () => sent.filter(m => m.type === "econAck").length, was = acks();
+    econ(ev);                                                 // a resend (a rejoin): acknowledged again, never paid twice
+    await expect.poll(acks, { timeout: 20000, message: "the copies are acknowledged too" }).toBeGreaterThan(was);
+    expect(await page.evaluate(() => window.__bb.progress.coins), "the same events again pay nothing").toBe(coins0 + 3);
     for (let i = 0; i < 6; i++) { await page.waitForTimeout(120); push([]); }
     await buttonDrawn(page, "kit:2");
+    // SPEC-113 AC 9: the lists of a snapshot are decoded when the snapshot the picture is nearest to changes, not on every frame
+    const info = await page.evaluate(() => ({ decodes: window.__bb.online.play.decodes, frames: window.__bb.online.play.frames }));
+    expect(info.decodes, `${info.decodes} decodes over ${info.frames} frames and ${tick - 1} snapshots`).toBeLessThanOrEqual(2 * (tick - 1) + 2);
+    expect(info.frames).toBeGreaterThan(info.decodes);
     const d = await page.evaluate(() => ({ ids: window.__bb.buttonRects.map(b => b.id), kits: window.__bb.littles[2].kits, state: window.__bb.littles[2].state, inv: window.__bb.progress.inv.kisses, hint: !!window.__bb.kitHint }));
     expect(d.state).toBe("down");
     expect(d.kits, "the hero's own kits from the snapshot").toBe(2);

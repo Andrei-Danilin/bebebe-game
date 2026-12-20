@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Online is more robust (SPEC-113): when the host's connection drops, the crown waits a minute for him — the others see "Waiting for … to come back…" and nobody can remove him; star coins and spent kisses and kits reach the kid even over a bad connection, and a result is kept until the kid has it; a late move of the last level can no longer freeze a kid in the next one; the server and the phones do less work per frame. Online: older versions must update.
 - Android app: an Exit button in the top left corner of the home screen asks "Leave the game?" like the Back button (SPEC-114).
 - The game runs lighter on weak phones: smoother frames during play and in the coin rain, with the same picture (SPEC-112).
 - The banana snake: from level 5 of every world a yellow snake hides in the bush, the haystack, the trash can, the backpack, the sand or the snowdrift and pops out when Dad walks by — she scares only Dad, and a scared Dad is easy to hug from behind. A card with a comic tells who she is the first time you start such a level (SPEC-111). Online: older versions must update.

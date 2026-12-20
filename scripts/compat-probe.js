@@ -208,7 +208,7 @@ const EXAMPLES = {
   setGear: () => ({ glove: "none", gloveCharges: 1, kisses: 1, kits: 1, upgrades: {} }),
   setProgress: () => ({ worlds: { park: { open: true, reason: "start", unlocked: 1, won: 0, stars: "" } } }), setLevel: () => ({ world: "park", n: 1 }), setShare: () => ({ pct: 50 }),
   setStep: () => ({ step: "choosing" }), lock: () => ({ on: true }), remove: () => ({ slot: 0 }), start: () => ({}),
-  input: () => ({ seq: 1, mx: 0.5, my: 0.5, kiss: true, kit: true, tiptoe: true }), netdebug: () => ({ on: true }), leave: () => ({}), mismatch: () => ({}), ping: () => ({ t: 1, rtt: 2, view: 3 }), foundAck: () => ({ id: "park-3" })
+  input: () => ({ seq: 1, rd: 1, mx: 0.5, my: 0.5, kiss: true, kit: true, tiptoe: true }), netdebug: () => ({ on: true }), leave: () => ({}), mismatch: () => ({}), ping: () => ({ t: 1, rtt: 2, view: 3 }), foundAck: () => ({ id: "park-3" }), econAck: () => ({ rd: 1, id: 1 }), resultAck: () => ({ id: 1 })
 };
 async function messagesSection(types) {   // `types`: the list to check (a test names a type that has no example); default the real CLIENT_TYPES
   const P = await load("online/src/protocol.js");

@@ -185,22 +185,34 @@ export const isOver = game => game.phase === "won" || game.phase === "lost";   /
 // ---------- snapshots ----------
 // the encoders are core/snapshot.js (the client decodes with the same file); the Room adds the events and each client's ackSeq
 // the effect queue since the last snapshot, as the events a client plays: sfx names, pop keys (an I18N key and its arguments, never text), bursts,
-// waves, hints and the economy events a client applies (coins, spent). At most MAX_EVENTS COSMETIC events per snapshot (the rest is dropped and counted in `lost`); the economy
-// events (`game`) are never dropped: a coin or a spent kiss that vanished would be a wrong save
+// waves, hints. At most MAX_EVENTS COSMETIC events per snapshot (the rest is dropped and counted in `lost`). SPEC-113: the economy events a client applies (coins, spent) are not in the snapshot:
+// they come back as `econ` (`{ slot: index, e }`), which the Room keeps for the kid until he acknowledges them — a coin or a spent kiss that vanished would be a wrong save
 const MAX_EVENTS = 24;
 const KEEP = new Set(["sfx", "pop", "burst", "wave", "shake", "mood", "hint"]);
+const slotIndex = name => Number(name.slice(1)) - 1;
 export function drainEvents(game) {
-  const fx = game.fx ? game.fx.splice(0) : [], out = [];
+  const fx = game.fx ? game.fx.splice(0) : [], out = [], econ = [];
   let cosmetic = 0, lost = 0;
   for (const e of fx) {
     if (KEEP.has(e.type)) { if (cosmetic++ < MAX_EVENTS) out.push({ ...e, ...("x" in e ? { x: r1(e.x), y: r1(e.y) } : {}) }); else lost++; }
-    else if (e.type === "game" && (e.e.type === "coins" || e.e.type === "spent")) { const { t, ...rest } = e.e; out.push({ type: "game", e: rest }); }
+    else if (e.type === "game" && (e.e.type === "coins" || e.e.type === "spent")) { const { t, ...rest } = e.e; econ.push({ slot: slotIndex(rest.slot), e: rest }); }
   }
-  return { events: out, lost };
+  return { events: out, econ, lost };
 }
+// SPEC-113 AC 1: the highest step number (`seq`) a client can honestly have reached `elapsedMs` after the level began — a clock that runs a little fast gets SEQ_SLACK steps of grace; a larger one is not
+// a kid (a wrong or hostile number freezes only its sender, so it is ignored)
+export const seqCeiling = (elapsedMs, speed = 1) => Math.ceil(elapsedMs / 1000 * speed / CFG.STEP) + CFG.ONLINE.SEQ_SLACK;
 
 // SPEC-076: the stickers kids took since the last snapshot — the core logs each as an economy event; the Room tells everybody in a `found` message of its own (the snapshots carry no `found`)
-export const foundEvents = game => (game.fx ?? []).filter(e => e.type === "game" && e.e.type === "found").map(e => ({ slot: Number(e.e.slot.slice(1)) - 1, id: e.e.id }));
+export const foundEvents = game => (game.fx ?? []).filter(e => e.type === "game" && e.e.type === "found").map(e => ({ slot: slotIndex(e.e.slot), id: e.e.id }));
+
+// SPEC-113 AC 8: the part of a tick's snapshot every kid gets is made into text once; each kid's message is its own head (`ackSeq`, and `q` for the network panel) and that text — the same JSON as
+// JSON.stringify({ type, tick, ackSeq, q?, ...rest }), key order included
+export function snapshotText(snap) {
+  const { type, tick, ...rest } = snap, common = JSON.stringify(rest);
+  const head = `{"type":${JSON.stringify(type)},"tick":${tick},"ackSeq":`, tail = common === "{}" ? "}" : "," + common.slice(1);
+  return (ackSeq, q = null) => head + ackSeq + (q ? `,"q":${JSON.stringify(q)}` : "") + tail;
+}
 
 /** the common part of a snapshot (the Room adds each client's ackSeq) */
 export const snapshotOf = encodeSnapshot;
