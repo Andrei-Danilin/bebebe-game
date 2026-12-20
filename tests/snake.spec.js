@@ -202,8 +202,12 @@ test("a scared Dad: the fright and its drawn pose are on for the scare time and 
   expect(during.blush).toBeGreaterThan(3);
   await step(page, 4.5);
   await frames(page);
+  // (a bot may have hugged him from behind meanwhile — that is the point of her — and a hug stuns him: calm him and move the kids away, then look at the pose)
+  await page.evaluate(() => { const g = window.__bb.game; Object.assign(g.big, { stun: 0, slip: 0, noPush: 0, state: "look", timer: 99 }); g.littles.forEach(l => Object.assign(l, { x: 100, y: 330 })); });
+  await step(page, 0.1);
+  await frames(page);
   const after = await page.evaluate(() => { const b = window.__bb; return { scared: b.dadScared, state: b.game.big.state }; });
   expect(after.scared, "the fright is over").toBe(false);
-  expect(await page.evaluate(() => window.__bb.dadPose), "and the pose with it").toMatchObject({ cheeks: false, armsUp: false });   // (the sweat also shows on a Dad who rests after a push)
+  expect(await page.evaluate(() => window.__bb.dadPose), "and the pose with it").toMatchObject({ cheeks: false, armsUp: false });
   expect(errors).toEqual([]);
 });
