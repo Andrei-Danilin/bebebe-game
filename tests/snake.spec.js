@@ -8,6 +8,13 @@ const card = async (page, world, n) => {
   await page.evaluate(([w, k]) => { const b = window.__bb; b.world = w; b.mode = "map"; b.showCard(k); }, [world, n]);
   await frames(page);
 };
+// OK on the card: a screen change waits for its pictures, the button is there once the card is drawn
+const tapOk = async page => {
+  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 20000 });
+  await frames(page);
+  await page.evaluate(() => window.__bb.tapButton("tip:ok"));
+  await frames(page);
+};
 const state = page => page.evaluate(() => ({ tip: window.__bb.tipCard.open, mode: window.__bb.mode, seen: window.__bb.progress.seen.snake }));
 
 test("the card comes once per device, before the first level 5 of any world, never before level 5; seen.snake is in the save", async ({ page }) => {
@@ -23,10 +30,7 @@ test("the card comes once per device, before the first level 5 of any world, nev
   await page.evaluate(() => window.__bb.playCard(1));
   expect(await state(page), "Play on level 5 of City: the card comes first, the game has not started").toEqual({ tip: "snake", mode: "levelCard", seen: true });
   expect((await storedSave(page)).progress.seen.snake, "saved").toBe(true);
-  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 20000 });   // (a screen change waits for its pictures; the card's button is there once it is drawn)
-  await frames(page);
-  await page.evaluate(() => window.__bb.tapButton("tip:ok"));
-  await frames(page);
+  await tapOk(page);
   expect(await state(page), "OK starts the level").toEqual({ tip: null, mode: "play", seen: true });
   await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "map"; });
   await card(page, "park", 5);
@@ -104,10 +108,7 @@ test("touch: the OK button starts the level, a tap beside the card is Back", asy
   await card(page, "city", 5);
   await page.evaluate(() => window.__bb.playCard(1));
   await frames(page);
-  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 20000 });
-  await frames(page);
-  await page.evaluate(() => window.__bb.tapButton("tip:ok"));
-  await frames(page);
+  await tapOk(page);
   expect((await state(page)).mode).toBe("play");
   expect(errors).toEqual([]);
 });
