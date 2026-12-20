@@ -1,8 +1,8 @@
 // SPEC-013 AC 3 (the pure part, no server): the Room's game — made from a lobby, driven by inputs, read back as compact snapshots.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG } from "../../src/core/config.js";
-import { computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
+import { CFG, REWARD } from "../../src/core/config.js";
+import { checkContacts, computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
 import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
@@ -143,7 +143,7 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   const g = makeGame(lob, { seed: 11 });
   forceWin(g, { hugs: [2, 3, 0], stars: [1, 2, 0] });
   const { results, owner } = resultsOf(g, lob, { id: 7 });
-  const [o, a, b, bot] = results;
+  const [o, a, b, bot] = results, H = REWARD.PER_HUG;   // (SPEC-109: kid a has the most hugs: the badge is his, +REWARD.BADGE)
   assert.deepEqual([o.owner, a.owner, b.owner], [true, false, false]);
   assert.deepEqual([o.id, a.id, o.host, o.friends], [7, 7, 0, 2]);
   assert.equal(o.mine.hugs, 2);
@@ -154,8 +154,8 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   const split = splitOnlineReward({ levelCoins, friends: 2, share: 50 });
   assert.equal(r.win, true);
   assert.equal(r.first, true);
-  assert.deepEqual(o.coins, { level: levelCoins, bonus: split.bonusCoins, toFriends: split.each * 2, hugs: 2, total: split.owner + 2 });
-  assert.deepEqual(o.lines, [{ reason: "onlineLevel", amount: split.owner }, { reason: "hugs", amount: 2 }], "no negative line, no zero line");
+  assert.deepEqual(o.coins, { level: levelCoins, bonus: split.bonusCoins, toFriends: split.each * 2, hugs: 2 * H, total: split.owner + 2 * H });
+  assert.deepEqual(o.lines, [{ reason: "onlineLevel", amount: split.owner }, { reason: "hugs", amount: 2 * H }], "no negative line, no zero line");
   assert.equal(r.coins, o.coins.total);
   assert.deepEqual(o.gain, { name: "park", n: 3, stars: o.gain.stars, unlocked: 4 }, "level 3 of the Park: its stars, and the next level opens");
   assert.deepEqual(o.opened, { world: "park", n: 4, by: 0 });
@@ -163,9 +163,9 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   assert.equal(owner.slot, 0);
   // the friends: their share and their own hugs, nothing else (the star coins were paid when picked up)
   assert.equal(a.gain, null);
-  assert.deepEqual(a.coins, { share: split.each, hugs: 3, total: split.each + 3 });
-  assert.deepEqual(a.lines, [{ reason: "onlineShare", amount: split.each }, { reason: "hugs", amount: 3 }]);
-  assert.equal(a.reward.coins, split.each + 3);
+  assert.deepEqual(a.coins, { share: split.each, hugs: 3 * H, badges: REWARD.BADGE, total: split.each + 3 * H + REWARD.BADGE });
+  assert.deepEqual(a.lines, [{ reason: "onlineShare", amount: split.each }, { reason: "hugs", amount: 3 * H }, { reason: "badges", amount: REWARD.BADGE }]);
+  assert.equal(a.reward.coins, split.each + 3 * H + REWARD.BADGE);
   assert.equal(a.reward.starCoins, 2 * CFG.STAR_COINS);
   assert.deepEqual([a.reward.newStars, a.reward.newBest, a.reward.worldOpened, a.reward.bonusUnlocked, a.reward.first], [0, false, null, false, false]);
   assert.deepEqual(b.lines, [{ reason: "onlineShare", amount: split.each }], "no hugs: the share only");
@@ -177,6 +177,38 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   const lost = resultsOf(makeGame(lob, { seed: 12 }), lob).results[0];
   assert.equal(lost.reward, undefined, "a level not won pays nothing through this path");
   assert.equal(lost.coins, undefined);
+});
+
+test("SPEC-109 AC 11: the coins a kid earns pop over his head in the snapshot's events — every client sees a friend's \"+2\", and the coin sound names his slot", () => {
+  const g = makeGame(lobby([human(0), human(1)]), { seed: 6 });
+  const [l0, l1] = g.littles;
+  Object.assign(g.big, { x: 480, y: 320, dir: 0, state: "look", timer: 1e9, stun: 0, slip: 0, noPush: 0, pushCd: 0, hugCd: 0, hp: 5 });
+  Object.assign(l0, { state: "rest", restTimer: 1e9, restSpot: { x: l0.x, y: l0.y } });
+  Object.assign(l1, { state: "ok", x: 450, y: 320, kx: 0, ky: 0, invuln: 0, hugCd: 0 });
+  g.fx.length = 0;
+  withGame(g, checkContacts);
+  const { events } = drainEvents(g), pop = events.find(e => e.type === "pop" && e.args?.[0] === "+" + REWARD.PER_HUG);
+  assert.ok(pop && Math.abs(pop.x - 450) < 8 && pop.y < 320 - 40 && !("pk" in pop), "the pop is over the hugger's head, a plain cosmetic event");
+  assert.ok(events.some(e => e.type === "sfx" && e.name === "coin" && e.slot === "p2"), "the coin sound of his slot");
+});
+
+test("SPEC-109 AC 10: every kid's result carries his own contest lines (hugs, rescues, last hug, medals), the same rows, and a bot's medal pays nobody", () => {
+  const lob = lobby([human(0), human(1)]);
+  lob.play = pinPlay(lob);
+  const g = makeGame(lob, { seed: 11 });
+  // kid 1: 5 hugs and the last one, 3 rescues; the bot of slot 3 also 3 rescues and 4 hugs; kid 0: 2 hugs
+  forceWin(g, { hugs: [2, 5, 4, 0, 0], rescues: [0, 3, 3, 0, 0], last: 1 });
+  const { results } = resultsOf(g, lob, { id: 3, now: Date.now() });
+  const [k0, k1] = results, H = REWARD.PER_HUG;
+  assert.deepEqual(k1.lines.filter(l => !l.reason.startsWith("online")), [{ reason: "hugs", amount: 6 * H }, { reason: "rescues", amount: 3 * REWARD.PER_RESCUE }, { reason: "lastHug", amount: REWARD.LAST_HUG }, { reason: "badges", amount: 2 * REWARD.BADGE }]);
+  assert.deepEqual(k0.lines.map(l => l.reason).filter(r => !r.startsWith("online")), ["hugs"], "the kid with fewer hugs and no rescues: his hugs only");
+  const want = { rows: [
+    { slot: "p1", hugs: 2, rescues: 0, coins: 2 * H, badges: [] },
+    { slot: "p2", hugs: 6, rescues: 3, coins: 6 * H + 3 * REWARD.PER_RESCUE + REWARD.LAST_HUG + 2 * REWARD.BADGE, badges: ["hugs", "rescues"] },
+    { slot: "p3", hugs: 4, rescues: 3, coins: 0, badges: ["rescues"] }] };
+  assert.deepEqual([k0.reward.contest, k1.reward.contest], [want, want], "everybody gets the same rows; the bot is shown with a medal and no coins");
+  assert.equal(k1.coins.total, (k1.coins.share ?? 0) + want.rows[1].coins, "his coins are his own actions and medals, nothing from the bot's medal");
+  assert.deepEqual(decodeResult(k1).reward.contest, want, "the Room's result passes the decoder");
 });
 
 test("SPEC-046 AC 2 / 6: who counts as a friend, and the owner away or gone", () => {

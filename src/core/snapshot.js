@@ -3,6 +3,7 @@
 // checks that every field the client draws survives). Compactness: positions are rounded to a tenth of a pixel, keys are short, a field at its zero is left out, and the level itself is
 // not sent (a client builds it from world + n with its own core: the same generator) nor are the world trick's pieces — only its moving state. Pure: no Workers API, no client. Core module.
 import { CFG, levelsPerWorld, WORLDS } from "./config.js";
+import { BADGE_KEYS } from "./contest.js";
 import { validShare } from "./online-reward.js";
 import { DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 
@@ -160,8 +161,8 @@ export function decodeRoomState(m) {
 const isRoom = m => isObj(m) && WORLDS.includes(m.world) && Array.isArray(m.slots) && m.slots.length <= CFG.ONLINE.MAX_LITTLES;
 const isSig = s => typeof s === "string" && s.length <= SIG_MAX;
 
-const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rain"]);   // the lines that go into a save (the coin book's reasons of an online result)
-const PART_REASONS = Object.freeze(["firstWin", "replay", "newStars", "star", "hugs", "rain", "rests", "onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare"]);   // computeReward's and the Room's parts
+const ONLINE_LINES = Object.freeze(["onlineLevel", "onlineShare", "hugs", "rescues", "lastHug", "badges", "rain"]);   // the lines that go into a save (the coin book's reasons of an online result)
+const PART_REASONS = Object.freeze(["firstWin", "replay", "newStars", "star", "hugs", "rescues", "lastHug", "badges", "rain", "rests", "onlineLevel", "onlineBonus", "onlineToFriends", "onlineShare"]);   // computeReward's and the Room's parts
 const goodGain = w => isObj(w) && WORLDS.includes(w.name) && isWhole(w.n, 1, levelsPerWorld()) && isWhole(w.unlocked, 1, levelsPerWorld()) && isWhole(w.stars, 0, CFG.STARS_PER_LEVEL);
 // the world change of a win (null: none); one that lies is dropped and told ("gain")
 function decodeGain(w, problems) {
@@ -181,15 +182,24 @@ function decodeLines(lines, problems) {
   return out;
 }
 const decodeParts = parts => (Array.isArray(parts) ? parts.slice(0, PART_REASONS.length).filter(p => isObj(p) && PART_REASONS.includes(p.reason) && fin(p.amount)).map(p => ({ reason: p.reason, amount: p.amount })) : []);
+// SPEC-109: the contest block of the win screen: a row per kid that matters ({ slot, hugs, rescues, coins, badges }); anything else is dropped, no row at all → null
+const ROWS_MAX = CFG.ONLINE.MAX_LITTLES + 4;   // the kids of a room and the bots that hold a badge
+function decodeContest(c) {
+  const rows = isObj(c) && Array.isArray(c.rows) ? c.rows.slice(0, ROWS_MAX).filter(r => isObj(r) && typeof r.slot === "string" && /^(p|bot)[1-9]$/.test(r.slot)) : [];
+  if (!rows.length) return null;
+  return { rows: rows.map(r => ({ slot: r.slot, hugs: wholeOr(r.hugs, 0, COUNT_MAX, 0), rescues: wholeOr(r.rescues, 0, COUNT_MAX, 0), coins: wholeOr(r.coins, 0, COUNT_MAX, 0),
+    badges: BADGE_KEYS.filter(k => Array.isArray(r.badges) && r.badges.includes(k)) })) };
+}
+const contestField = c => { const contest = decodeContest(c); return contest ? { contest } : {}; };
 // what the result screen draws (computeReward's reward, with the online parts): a lost game has only the coins and the parts
 function decodeReward(r) {
   if (!isObj(r)) return null;
-  return { ...numbers(r, ["coins", "starCoins", "stars", "target", "base", "newStars", "level"]), ...flags(r, ["win", "nobodyOut", "fast", "first", "newBest", "worldDone", "bonusUnlocked"]), parts: decodeParts(r.parts),
+  return { ...numbers(r, ["coins", "starCoins", "stars", "target", "base", "newStars", "level"]), ...flags(r, ["win", "nobodyOut", "fast", "first", "newBest", "worldDone", "bonusUnlocked"]), parts: decodeParts(r.parts), ...contestField(r.contest),
     ...(WORLDS.includes(r.world) ? { world: r.world } : {}), worldOpened: WORLDS.includes(r.worldOpened) ? r.worldOpened : null };
 }
-const RESULT_COINS = Object.freeze(["level", "bonus", "toFriends", "hugs", "rain", "share", "total"]);
-const RESULT_STATS = Object.freeze(["hugs", "playerHugs", "rests", "starCoins", "rainCoins"]);   // the level's counts (levelResult)
-const RESULT_MINE = Object.freeze(["hugs", "pushes", "starCoins", "kissesUsed", "kitsUsed", "gloveChargesUsed", "rests", "rainCoins"]);   // this kid's own counts
+const RESULT_COINS = Object.freeze(["level", "bonus", "toFriends", "hugs", "rescues", "lastHug", "badges", "rain", "share", "total"]);
+const RESULT_STATS = Object.freeze(["hugs", "playerHugs", "playerRescues", "lastHugs", "badges", "rests", "starCoins", "rainCoins"]);   // the level's counts (levelResult)
+const RESULT_MINE = Object.freeze(["hugs", "pushes", "starCoins", "kissesUsed", "kitsUsed", "gloveChargesUsed", "rests", "rescues", "lastHugs", "rainCoins"]);   // this kid's own counts
 const decodeOpened = o => (isObj(o) && WORLDS.includes(o.world) && isWhole(o.n, 1, levelsPerWorld()) ? { world: o.world, n: o.n, by: wholeOr(o.by, 0, CFG.ONLINE.MAX_LITTLES - 1, null) } : null);
 /**
  * The result of a level for this kid (online/sim.js resultsOf) → what the client keeps, or null. A world change that names no world or a level, unlock or star count out of range is dropped and
