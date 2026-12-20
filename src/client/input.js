@@ -37,7 +37,7 @@ const keys = new Set();
 // The screens with a ring (and the home screen) are not in this table: they use RINGS below.
 const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
 const padPlayer = pad => (G.players === 1 ? 0 : pad);
-// SPEC-107: the keys of the win screen are the kiss and kit keys of play: a kid still pressing them as the last heart goes must not skip the stars and the coins
+// the win screen's keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
 const winKeysOpen = () => performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
@@ -96,7 +96,7 @@ function fire(list, field, v, pad) {
   for (const a of list) if (a[field]?.includes(v) && (!a.when || a.when(pad))) { if (a.tap) tap(); a.act(v, pad); ran = true; }
   return ran;
 }
-// a key or a pad button on a ring screen: the ring's buttons are those of the drawn frame — none of an older screen is pressed
+// the ring's buttons are those of the drawn frame: a press never meets the buttons of an older screen
 const pressRing = (press, v) => { if (!staleButtons() && press(v)) tap(); };
 function onKey(code) {
   const actions = actionsOf();
@@ -148,21 +148,23 @@ export function pollPads() {
     s.prev = btn;
     let x = p.axes[0] || 0, y = p.axes[1] || 0;
     if (Math.hypot(x, y) < 0.25) { x = 0; y = 0; }
-    usePad(pi, Math.abs(x) + Math.abs(y) > 0);
     if (btn[14]) x = -1; if (btn[15]) x = 1; if (btn[12]) y = -1; if (btn[13]) y = 1;
     // SPEC-025: the stick (not the D-pad: its buttons do it above) pushed half-way left / right also moves a card's highlight
     const side = Math.sign(Math.round(p.axes[0] || 0));
     if (side && side !== s.side && cardOpen()) moveCardFocus(side);
     s.side = side;
-    s.x = x; s.y = y;
+    steerPad(pi, x, y);
   });
   padSlots.forEach((s, pi) => { if (s.connected && !seen.has(s.index)) { s.connected = false; s.x = 0; s.y = 0; padLost(pi); } });
 }
-// SPEC-107: a pad that steers or presses in a level plays in it (a pad that sleeps, unused, pauses nothing when it goes)
-function usePad(pi, moved = true) { if (mode === "play" && moved && padSlots[pi]) padSlots[pi].usedIn = G; }
-// a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad) — a pad nobody touched in this level is no loss
+// a pad that steers or presses in a level plays in it; an idle one pauses nothing when it goes. The level's number: one per game that is active
+let levelNo = 0, levelGame = null;
+const levelToken = () => { if (G !== levelGame) { levelGame = G; levelNo++; } return levelNo; };
+function usePad(pi) { if (mode === "play") padSlots[pi].usedIn = levelToken(); }
+function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x || y) usePad(pi); }
+// a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
-  if (mode !== "play" || padSlots[pi].usedIn !== G) return;
+  if (mode !== "play" || padSlots[pi].usedIn !== levelToken()) return;
   if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068 AC 1: an online level asks "Leave the room?" instead
 }
 function onPadButton(b, pad = 0) {

@@ -41,7 +41,7 @@ export const ui = {
   buttons: [],
   // SPEC-025: buttonsGen = the screenSeq this frame's list was drawn for; a tap on an older list runs nothing (input.js)
   screenSeq: 0,
-  modeAt: 0,   // SPEC-107: performance.now() of the last screen change (the win screen's key guard)
+  modeAt: 0,   // performance.now() of the last screen change
   buttonsGen: 0,
   resetArmed: false,
   // SPEC-013: online screens (ui/online.js): joining — code being typed; focus / ring as `settings`; shared — last Share (probe)
