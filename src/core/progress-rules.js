@@ -2,6 +2,7 @@
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
 import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty, worldFindList } from "./config.js";
+import { actionPay } from "./contest.js";
 import { clamp } from "./util.js";
 import { BIG_SKINS, EXTRA_SLOTS, HATS, JACKETS, PANTS, isFree } from "./wardrobe.js";
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
@@ -242,10 +243,10 @@ export const fastTarget = (world, n) => CFG.FAST_TIME(n) + worldDifficulty(world
 export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: entitlement — what worldOpened counts as open (a purchase-locked world is not "opened" by a win)
   const st = result.stats, starCoins = st.starCoins;        // монетки за звёздочки уже в копилке (начислены при подборе)
   const partsOf = list => list.filter(([, a]) => a !== 0).map(([reason, amount]) => ({ reason, amount }));
-  const hugs = st.playerHugs * REWARD.PER_HUG, rain = st.rainCoins ?? 0;   // SPEC-051: the coins the players collected in the boss rain (already worth CFG.RAIN.VALUE each)
+  const { hugs, rescues, lastHug, badges } = actionPay({ hugs: st.playerHugs, rescues: st.playerRescues, lastHugs: st.lastHugs, badges: st.badges }), rain = st.rainCoins ?? 0;   // SPEC-109: the kids' coins for actions; SPEC-051: the coins the players collected in the boss rain (already worth CFG.RAIN.VALUE each)
   if (!result.win) {
-    const lines = partsOf([["hugs", hugs]]);
-    return { reward: { win: false, coins: hugs + starCoins, starCoins, parts: partsOf([["hugs", hugs], ["star", starCoins]]) }, lines, world: null };
+    const lines = partsOf([["hugs", hugs], ["rescues", rescues]]);   // a level left early pays the hugs and the rescues, no last hug (that is a win) and no badge
+    return { reward: { win: false, coins: hugs + rescues + starCoins, starCoins, parts: partsOf([["hugs", hugs], ["rescues", rescues], ["star", starCoins]]) }, lines, world: null };
   }
   const q = structuredClone(p), w = result.world, n = result.n, wp = q.worlds[w];
   const nobodyOut = result.nobodyOut, target = fastTarget(w, n), fast = result.fast;
@@ -255,7 +256,7 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
   const line = Math.max(winScale(first ? base : Math.floor(base / 2)), min);   // повтор — половина основы; SPEC-026: × WIN_SCALE
   const restCut = Math.min(st.rests * CFG.COINS_PER_REST, line - min);   // отдых срезается до пола: строки всегда сходятся с итогом
   const prevStars = wp.stars[n] || 0, newStars = Math.max(0, stars - prevStars), bonusBefore = bonusUnlocked(q), openBefore = MAIN_WORLDS.filter(x => isOpen(x, q, entitlement));
-  const parts = partsOf([[first ? "firstWin" : "replay", line], ["newStars", winScale(newStars * REWARD.NEW_STAR)], ["star", starCoins], ["hugs", hugs], ["rain", rain], ["rests", -restCut]]);   // SPEC-051: rain — not scaled by WIN_SCALE, not cut by rests, never part of the online friends' share (online-reward.js LEVEL_REASONS)
+  const parts = partsOf([[first ? "firstWin" : "replay", line], ["newStars", winScale(newStars * REWARD.NEW_STAR)], ["star", starCoins], ["hugs", hugs], ["rescues", rescues], ["lastHug", lastHug], ["badges", badges], ["rain", rain], ["rests", -restCut]]);   // SPEC-051: rain — not scaled by WIN_SCALE, not cut by rests, never part of the online friends' share (online-reward.js LEVEL_REASONS)
   wp.stars[n] = Math.max(prevStars, stars);
   wp.won[n] = true;
   wp.unlocked = Math.max(wp.unlocked, Math.min(levelsPerWorld(), n + 1));   // только в этом мире
@@ -263,7 +264,8 @@ export function computeReward(p, result, entitlement = FULL) {   // SPEC-045: en
   const reward = { win: true, coins: parts.reduce((s2, x) => s2 + x.amount, 0), starCoins, stars, nobodyOut, fast, target, first, base, newStars,
     newBest: stars > prevStars, world: w, level: n, worldDone: n >= levelsPerWorld(), parts,
     bonusUnlocked: !bonusBefore && bonusUnlocked(q),   // SPEC-016: эта победа открыла бонусные миры — сказать один раз
-    worldOpened: MAIN_WORLDS.find(x => !openBefore.includes(x) && isOpen(x, q, entitlement)) ?? null };   // SPEC-030: эта победа открыла следующий главный мир
+    worldOpened: MAIN_WORLDS.find(x => !openBefore.includes(x) && isOpen(x, q, entitlement)) ?? null,   // SPEC-030: эта победа открыла следующий главный мир
+    contest: result.contest };   // SPEC-109: the win screen's contest block
   return { reward, lines: parts.filter(x => x.reason !== "star"), world: { name: w, n, stars: wp.stars[n], unlocked: wp.unlocked } };
 }
 
