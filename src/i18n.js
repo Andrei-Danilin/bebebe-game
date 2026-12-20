@@ -30,7 +30,7 @@ export const I18N = {
     ruleTiptoe: "Run near Dad and he hears you — tiptoe!",
     heardHint: k => `Dad heard you running! Tiptoe near him: hold ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "Found it!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
-    foundBy: n => `${n} found a sticker!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    foundBy: n => `${n} found a sticker!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Album: ${n} / ${m}`, albumLevel: n => `Level ${n}`, albumHint: (n, w) => `Hidden on level ${n} of ${w}. Look around!`, albumDone: "Complete!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "New secret!", secretsTitle: "Book of secrets", secretsCount: (n, m) => `Secrets: ${n} / ${m}`,
@@ -43,7 +43,7 @@ export const I18N = {
     controls1: "Keyboard: Player 1 — W A S D, Player 2 — arrows  •  P — pause  •  M — sound  •  L — language",
     controls2: "Tablet/phone: drag your finger  •  Gamepad: stick, A — choose, B — back, LB/RB — worlds",
     pause: "Paused", play: "Play", resume: "Continue", story: "Story", map: "Map", home: "Home",   // SPEC-017: экраны меню
-    glLost: "Tap to continue", updateReady: "A new version is ready — tap to update", oops: "Oops! Something went wrong", restartLevel: "Restart level",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
+    glLost: "Tap to continue", updateReady: "A new version is ready — tap to update", oops: "Oops! Something went wrong", restartLevel: "Restart level",   // SPEC-025: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: the save notes, the parents' gate and the grown-ups page (the reset's armed texts sure / sureShort are retired)
     saveRecovered: "We fixed your save from a backup", freshStart: "We couldn't read your save, so we started a new game", noSave: "This device isn't keeping progress", savedElsewhere: "The game was changed in another window. Showing the newest save.",
     parentsGate: (a, b) => `For grown-ups: what is ${a} times ${b}?`, numberWords: ["three", "four", "five", "six", "seven", "eight", "nine"], gateWrong: "Not quite. Here is another one",
@@ -101,7 +101,7 @@ export const I18N = {
     resetAsk: "Reset all progress?", leaveAsk: "Leave the game?", yes: "Yes", no: "No", exit: "Exit", restoreCopy: "Restore an older copy", eraseAll: "Erase all data on this device", eraseFailed: "Erasing did not work: this device kept some data. Try again?", errorLog: "Error log", copy: "Copy", version: "Version",
     // SPEC-049: the card after a quit first-launch tutorial
     tutorialResume: "Shall we finish learning how to play?", tutorialResumeYes: "Yes!", tutorialResumeLater: "Later",
-    // SPEC-014 AC 13: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
+    // SPEC-014: the farewell page of the old address (scripts/farewell.js inlines the first three) and the new site's "which progress do we keep?" card
     siteMoved: "The game has moved!", tapContinue: "Tap to continue", reinstallHint: "Open the new link and add the game to your home screen again",
     moveTitle: "Which progress do we keep?", keepThis: "Keep this one", useMoved: "Use the moved one",
     // SPEC-014 review fix: the farewell page also shows the parents' code (iOS keeps a home-screen app's storage apart from Safari's: the move by link cannot reach it); updateNow: the web's answer to updateRequired
@@ -119,7 +119,7 @@ export const I18N = {
     slots: { hair: "Hair", hat: "Hat", jacket: "Jacket", pants: "Pants", look: "Look" },
     // SPEC-013: online play — the menu item, the room screens, the picked names (an adjective and an animal: indices into the two lists of 16, each client says them in its own language)
     backToRoom: "Back to map",
-    nextStarted: n => `${n} started the next level!`, joinNow: "Join", joinIn: n => `Joining in ${n}…`,   // SPEC-050 AC 7
+    nextStarted: n => `${n} started the next level!`, joinNow: "Join", joinIn: n => `Joining in ${n}…`,   // SPEC-050
     hostMap: n => `${n}'s map`, shareLabel: "Coins for friends", shareChanged: (n, p) => `${n} now shares ${p}%`, rLevel: "Level", rFriendsBonus: "Friends bonus", rToFriends: "To friends", rYourShare: "Your share", openedForHost: (n, k) => `${n}: level ${k} is open!`, lateCoins: n => `From the level you missed: +${n} coins`, levelOpenNow: k => `Level ${k} is open!`, leaveRoomAsk: "Leave the room?",
     onlineAdj: ["Fast","Brave","Funny","Sleepy","Happy","Clever","Kind","Sneaky","Strong","Tiny","Fluffy","Lucky","Sparkly","Calm","Jolly","Golden"],
     onlineAnimal: ["Penguin","Wolf","Bear","Lion","Tiger","Rabbit","Dolphin","Hedgehog","Dragon","Dinosaur","Elephant","Octopus","Hippo","Beaver","Cat","Moose"],
@@ -130,7 +130,7 @@ export const I18N = {
     worlds: { park: "Park", field: "Football field", city: "City", school: "School", beach: "Beach", winter: "Winter" },
     // SPEC-030: имя мира как дополнение — с артиклем (en, es, pt), в винительном падеже (ru): «Finish the Park…», «Пройди Школу…»
     worldsObj: { park: "the Park", field: "the Football field", city: "the City", school: "the School", beach: "the Beach", winter: "the Winter" }, worldDone: (w, key) => `You finished the ${w}!`,
-    // SPEC-042 AC 11 / 12: the "New here!" card of a world — the title, the trick and the world's item (SPEC-043), one line each (the kids' voice: short, "Dad")
+    // SPEC-042: the "New here!" card of a world — the title, the trick and the world's item (SPEC-043), one line each (the kids' voice: short, "Dad")
     newIn: w => `New in ${I18N.en.worldsObj[w]}!`,
     tipTrick: { park: "Run through a puddle and it goes SPLASH — Dad hears it from far away! Tiptoe to stay quiet.", field: "A sprinkler sprays now and then. Dad won't walk into the spray — and you can hide in it!",
       city: "A slow ice-cream truck drives around. Dad can't see through it — sneak along behind it!", school: "When the bell rings — freeze! Dad looks everywhere and sees anyone running.",
@@ -181,7 +181,7 @@ export const I18N = {
       g2item: "Grab an item!", g2banana: "Lead Dad onto a banana!", g2kiss: k => `Send an air kiss 💋 (${k})`, g2kit: k => `Use the rescue kit 🩹 to get up! (${k})`,
       kissKey: "press E", kissTouch: "tap the 💋 button", kitKey: "press Q", kitTouch: "tap 🩹"
     },
-    pictures: "Pictures", sceneBack: "Back",   // SPEC-032 AC 8: «Картинки» на «Как играть»; «◀ Назад» листалки
+    pictures: "Pictures", sceneBack: "Back",   // SPEC-032: «Картинки» на «Как играть»; «◀ Назад» листалки
     chapters: { began: "How it began", ended: "How it ended" }, endedLocked: "Win level 20 at the School to read the ending", howToPlay: "How to play",
     // SPEC-041: effect(now, next) — что даёт улучшение сейчас → на следующем уровне (next = null на последнем); % — целые, секунды — с десятыми
     upg: { fastFeet: { name: "Fast feet", effect: (a, b) => `Speed +${a}%` + (b == null ? "" : ` → +${b}%`) },
@@ -214,7 +214,7 @@ export const I18N = {
     ruleTiptoe: "Si corrés cerca de papá, te escucha: ¡andá en puntitas de pie!",
     heardHint: k => `¡Papá te escuchó correr! Cerca de él andá en puntitas: mantené ${k}`, heardKey1: "⇦ Shift", heardKey2: "/",
     foundIt: "¡Lo encontraste!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
-    foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    foundBy: n => `¡${n} encontró una figurita!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Nivel ${n}`, albumHint: (n, w) => `Escondida en el nivel ${n}: ${w}. ¡Buscá bien!`, albumDone: "¡Completo!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "¡Secreto nuevo!", secretsTitle: "Libro de secretos", secretsCount: (n, m) => `Secretos: ${n} / ${m}`,
@@ -227,7 +227,7 @@ export const I18N = {
     controls1: "Teclado: Jugador 1 — W A S D, Jugador 2 — flechas  •  P — pausa  •  M — sonido  •  L — idioma",
     controls2: "Tablet/celu: deslizá el dedo  •  Joystick: palanca, A — elegir, B — volver, LB/RB — mundos",
     pause: "Pausa", play: "Jugar", resume: "Seguir", story: "Historia", map: "Mapa", home: "Inicio",
-    glLost: "Tocá para seguir", updateReady: "Hay una versión nueva — tocá para actualizar", oops: "¡Uy! Algo salió mal", restartLevel: "Reiniciar nivel",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
+    glLost: "Tocá para seguir", updateReady: "Hay una versión nueva — tocá para actualizar", oops: "¡Uy! Algo salió mal", restartLevel: "Reiniciar nivel",   // SPEC-025: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: las notas del guardado, la pregunta para adultos y la página para adultos
     saveRecovered: "Arreglamos tu partida con una copia", freshStart: "No pudimos leer tu partida, así que empezamos una nueva", noSave: "Este dispositivo no está guardando el progreso", savedElsewhere: "El juego se cambió en otra ventana. Mostramos la partida más nueva.",
     parentsGate: (a, b) => `Para adultos: ¿cuánto es ${a} por ${b}?`, numberWords: ["tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"], gateWrong: "No es así. Probá con esta otra",
@@ -387,7 +387,7 @@ export const I18N = {
     // SPEC-028: на бразильской клавиатуре (ABNT2) на клавише «/» американской раскладки написано «;»
     heardHint: k => `O Papai ouviu você correr! Perto dele, ande na ponta dos pés: segure ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (;)",
     foundIt: "Achou!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
-    foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    foundBy: n => `${n} achou uma figurinha!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Álbum: ${n} / ${m}`, albumLevel: n => `Fase ${n}`, albumHint: (n, w) => `Escondida na fase ${n}: ${w}. Procure bem!`, albumDone: "Completo!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Segredo novo!", secretsTitle: "Livro de segredos", secretsCount: (n, m) => `Segredos: ${n} / ${m}`,
@@ -400,7 +400,7 @@ export const I18N = {
     controls1: "Teclado: Jogador 1 — W A S D, Jogador 2 — setas  •  P — pausa  •  M — som  •  L — idioma",
     controls2: "Tablet/celular: arraste o dedo  •  Controle: analógico, A — escolher, B — voltar, LB/RB — mundos",
     pause: "Pausa", play: "Jogar", resume: "Continuar", story: "História", map: "Mapa", home: "Início",
-    glLost: "Toque para continuar", updateReady: "Tem uma versão nova — toque para atualizar", oops: "Ops! Algo deu errado", restartLevel: "Recomeçar a fase",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
+    glLost: "Toque para continuar", updateReady: "Tem uma versão nova — toque para atualizar", oops: "Ops! Algo deu errado", restartLevel: "Recomeçar a fase",   // SPEC-025: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: os avisos do progresso salvo, a pergunta para adultos e a página para adultos
     saveRecovered: "Recuperamos seu progresso de uma cópia", freshStart: "Não conseguimos ler seu progresso, então começamos um jogo novo", noSave: "Este aparelho não está salvando o progresso", savedElsewhere: "O jogo foi alterado em outra janela. Mostrando o salvamento mais novo.",
     parentsGate: (a, b) => `Para adultos: quanto é ${a} vezes ${b}?`, numberWords: ["três", "quatro", "cinco", "seis", "sete", "oito", "nove"], gateWrong: "Não é bem isso. Tente esta aqui",
@@ -559,7 +559,7 @@ export const I18N = {
     ruleTiptoe: "Бежишь рядом с папой — он слышит. Иди на цыпочках!",
     heardHint: k => `Папа услышал топот! Рядом с ним иди на цыпочках: держи ${k}`, heardKey1: "⇦ Shift", heardKey2: "/ (.)",
     foundIt: "Нашёл!",   // SPEC-076: the banner when a hidden sticker is picked up (the place of the "heard" plate)
-    foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076 AC 7c: a friend in the online room took the level's sticker (the toast place)
+    foundBy: n => `Наклейка найдена: ${n}!`,   // SPEC-076: a friend in the online room took the level's sticker (the toast place)
     albumCount: (n, m) => `Альбом: ${n} / ${m}`, albumLevel: n => `Уровень ${n}`, albumHint: (n, w) => `Спрятана на уровне ${n}: ${w}. Поищи!`, albumDone: "Собрано!",   // SPEC-076: the album, its page lines and the texts of a slot
     // SPEC-077: the twelve joke secrets (CFG.SECRETS.list ids) — the note, the Book of secrets and the words of the jokes
     secretNew: "Новый секрет!", secretsTitle: "Книга секретов", secretsCount: (n, m) => `Секреты: ${n} / ${m}`,
@@ -572,7 +572,7 @@ export const I18N = {
     controls1: "Клавиатура: Игрок 1 — W A S D, Игрок 2 — стрелки  •  P — пауза  •  M — звук  •  L — язык",
     controls2: "Планшет/телефон: водите пальцем  •  Геймпад: стик, A — выбрать, B — назад, LB/RB — миры",
     pause: "Пауза", play: "Играть", resume: "Продолжить", story: "История", map: "Карта", home: "Главная",
-    glLost: "Нажми, чтобы продолжить", updateReady: "Готова новая версия — нажми, чтобы обновить", oops: "Ой! Что-то пошло не так", restartLevel: "Начать уровень заново",   // SPEC-025 AC 7: карточка ошибки (Продолжить — resume)
+    glLost: "Нажми, чтобы продолжить", updateReady: "Готова новая версия — нажми, чтобы обновить", oops: "Ой! Что-то пошло не так", restartLevel: "Начать уровень заново",   // SPEC-025: карточка ошибки (Продолжить — resume)
     // SPEC-025 phase 2: заметки о сохранении, вопрос для взрослых и страница для взрослых
     saveRecovered: "Мы восстановили сохранение из копии", freshStart: "Не получилось прочитать сохранение, поэтому начали новую игру", noSave: "Это устройство не сохраняет прогресс", savedElsewhere: "Игра изменилась в другом окне. Показываем самое новое сохранение.",
     parentsGate: (a, b) => `Для взрослых: сколько будет ${a} умножить на ${b}?`, numberWords: ["три", "четыре", "пять", "шесть", "семь", "восемь", "девять"], gateWrong: "Не совсем. Вот другой пример",
@@ -719,7 +719,7 @@ export const I18N = {
     levelIntro: (w, n, t) => `${w} · Уровень ${n}: ${t}`, levelIntroShort: (w, n, t) => `${w} · ${n}: ${t}`, levelIntroTiny: (w, n, t) => `${n}: ${t}`, worldStars: (n, max) => `⭐ ${n}/${max}`
   }
 };
-// SPEC-032 AC 13: the language screen of the first launch — each language named in itself
+// SPEC-032: the language screen of the first launch — each language named in itself
 export const LANG_NAMES = Object.freeze({ en: "English", es: "Español", pt: "Português", ru: "Русский" });
 export const LANGS = ["en", "es", "pt", "ru"];   // SPEC-028: + português (Brasil); порядок — как переключает значок 🌐
 export const HTML_LANG = { pt: "pt-BR" };        // <html lang>: португальский — бразильский
@@ -744,5 +744,5 @@ export function detectLang(saved, navLangs, hasProgress = false) {
 // текущий язык (его меняет клиент: язык при запуске, кнопка 🌐) и тексты на нём — для меню и для летящих надписей игры
 export let lang = "en";
 export const L = () => I18N[lang];
-// SPEC-011 AC 5: other modules change this module's state only through these setters (live bindings are read-only there)
+// SPEC-011: other modules change this module's state only through these setters (live bindings are read-only there)
 export function setCurrentLang(v) { return (lang = v); }

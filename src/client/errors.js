@@ -1,11 +1,10 @@
-// SPEC-025 AC 7 / 7b: friendly errors. reportError — every error the game catches (the guarded frame loop, the window's
+// SPEC-025: friendly errors. reportError — every error the game catches (the guarded frame loop, the window's
 // error / unhandledrejection handlers of index.html's non-module script, a failed start) goes into the local error log
 // (bebebe-errors: message, stack head, version, mode, level — never names or save content; never sent anywhere) and, once
 // the game is running, shows the "Oops" card once: the game pauses; Continue goes on, Restart level starts the level again
-// (an online level counts as elsewhere, SPEC-068: it never pauses, there is no Restart, Home asks "Leave the room?").
-// The same error repeating (every frame) is counted in its log entry and does not show the card again until Continue.
-// The Oops card is a DOM card (ui/card.js). failStart — a start that cannot
-// go on: logged, and the loading screen says why (index.html's __bbBoot.fail). Client module.
+// (an online level never pauses, there is no Restart, Home asks "Leave the room?": SPEC-068). The same error repeating (every frame)
+// is counted in its log entry and does not show the card again until Continue. The Oops card is a DOM card (ui/card.js).
+// failStart — a start that cannot go on: logged, and the loading screen says why (index.html's __bbBoot.fail). Client module.
 
 import { G } from "../core/active.js";
 import { CFG } from "../core/config.js";
@@ -22,7 +21,7 @@ let log = null;                      // the error log (read on the first error; 
 let logDirty = false, logWrittenAt = 0;
 let pausedByOops = false, lastShown = null;   // the entry the last card showed (the same one again → also a reload button)
 const seen = { version: null };     // the build's version, made once (an error repeating every frame stays cheap)
-// SPEC-025 AC 12 / SPEC-039: the game version (<meta name="game-version">) + the module set's SRC_HASH (semver build metadata: "1.0.0-dev+ca4a5e9ae9") — the version
+// SPEC-025 / SPEC-039: the game version (<meta name="game-version">) + the module set's SRC_HASH (semver build metadata: "1.0.0-dev+ca4a5e9ae9") — the version
 // names the release, the hash the exact modules (a -dev version spans many deploys); the error log and the grown-ups page show it
 export function buildVersion() {
   if (seen.version === null) {
@@ -84,7 +83,7 @@ export function reportError(err) {
 function openOops(e) {
   const again = sameEntry(lastShown, e);
   lastShown = e;
-  const inLevel = !ui.onlinePlay && (mode === "play" || mode === "pause");   // SPEC-068 AC 2
+  const inLevel = !ui.onlinePlay && (mode === "play" || mode === "pause");   // SPEC-068
   pausedByOops = inLevel && mode === "play";
   if (pausedByOops) setMode("pause");
   const close = () => hideCard("oops");

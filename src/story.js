@@ -2,12 +2,12 @@
 import { BONUS_WORLDS, BOSSES, WORLDS } from "./core/config.js";
 
 // =====================================================================
-//  ИСТОРИЯ (SPEC-017; SPEC-022: тексты — из истории Кости, docs/story.md): главы по порядку — начало, миры, бонусные миры, конец.
-//  Русский — словами Кости (сокращено, только где не влезало), английский, испанский (voseo) и португальский (você, SPEC-028) — простой перевод.
+//  ИСТОРИЯ (SPEC-022: тексты — из истории Кости, docs/story.md): главы по порядку — начало, миры, бонусные миры, конец.
+//  Русский — словами Кости (сокращено, только где не влезало), английский, испанский (voseo) и португальский (você) — простой перевод.
 //  Где история молчит (бонусные миры), одна простая фраза тем же голосом — написал Claude, проверить с Костей (specs/BACKLOG.md).
 //  captions — подписи комикса «Как всё началось» (по одной на клетку 8_start); text главы «начало» — они же короче (влезает в телефон);
-//  boss — фраза заставки перед боссом мира (SPEC-022, только основные миры: у бонусных боссов нет).
-//  bubbles — SPEC-026: слова папы в облачках комикса 8_start, по клетке (русские — Андрея, английские и испанские — Claude, португальские — SPEC-028; docs/story.md).
+//  boss — фраза заставки перед боссом мира (только основные миры: у бонусных боссов нет).
+//  bubbles — слова папы в облачках комикса 8_start, по клетке (русские — Андрея, английские, испанские и португальские — Claude; docs/story.md).
 //  image — своя картинка главы (null — комикс из art/, STORY_ART; нет и его — заглушка «Комикс скоро будет»).
 // =====================================================================
 export const STORY = [
@@ -101,9 +101,9 @@ export const SCENE_IDS = Object.freeze(["intro", ...Object.keys(BOSSES).map(w =>
 // SPEC-029: страницы обучения — тоже заставки (тот же экран), но не глава истории и не отмечаются в progress.seen по отдельности;
 // в seen — одно «tutorial»: обучение закончили или пропустили
 export const TUTORIAL_SCENES = Object.freeze(["tutorial_intro", "tutorial_a", "tutorial_b", "tutorial_c", "tutorial_d", "tutorial_pics", "tutorial_ready"]);   // SPEC-032: tutorial_pics — «Картинки» (A1…D4); SPEC-033: tutorial_intro — карточка «Как играть» после комикса (последняя — tutorial_ready)
-// SPEC-042 AC 11: trick_<world> — the "New here!" card of that world has been shown
+// SPEC-042: trick_<world> — the "New here!" card of that world has been shown
 export const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
-// SPEC-049 AC 1: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) — absent when there is none. Stops are only ever added (a save with a stop this build does not know loads without one).
+// SPEC-049: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) — absent when there is none. Stops are only ever added (a save with a stop this build does not know loads without one).
 // The one `seen` entry that is not a boolean; the next launch asks "Shall we finish learning how to play?" once (tutorial.js)
 export const TUTORIAL_STOPS = Object.freeze(["intro", "a", "game1", "b", "c", "d", "game2"]);
 // SPEC-111: snake — the banana snake's tip card (the comic before the first level 5 a player starts) has been shown; a field added, SAVE_VERSION stays

@@ -121,7 +121,7 @@ export function fadeRoofs(dt, t) {
     const target = roofInside(hr) ? H.faded : 1;
     if (Math.abs(target - hr.a) > LOOK.FADE_SETTLED) moving = true;
     hr.a += (target - hr.a) * Math.min(1, dt / H.fade);
-    // SPEC-040 AC 5: opaque until a fade starts, transparent while fading, opaque again once fully back (a snaps to 1 within FADE_SETTLED)
+    // SPEC-040: opaque until a fade starts, transparent while fading, opaque again once fully back (a snaps to 1 within FADE_SETTLED)
     const solid = target === 1 && 1 - hr.a < LOOK.FADE_SETTLED;
     if (solid) hr.a = 1;
     hr.g.visible = hr.a > H.hide;                       // почти погасла — не рисуем совсем (на телефоне крыша во весь экран)

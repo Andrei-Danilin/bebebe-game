@@ -1,4 +1,4 @@
-// SPEC-047 AC 5: the game's sounds — decoded AudioBuffers (loaded after the first gesture: the sounds and loops first, then the
+// SPEC-047: the game's sounds — decoded AudioBuffers (loaded after the first gesture: the sounds and loops first, then the
 // jingles), playing with at most AUDIO.MAX_VOICES at once (the oldest is stopped first) and no repeat of a name within its gap
 // (AUDIO.RETRIGGER; the coin: one per 0.06 s), a delay for a sound that comes a moment later (the fall after a push), loops
 // (setLoops: the client says which loops should sound, this module starts and stops them; a loop buffer's ends under -60 dBFS are the

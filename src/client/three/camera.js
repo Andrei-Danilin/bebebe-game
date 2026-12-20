@@ -1,5 +1,5 @@
 // SPEC-011: fitting the camera to the map, the phone camera that follows the hero (camSnap, updateCamera), the moving shadow
-// box, toScreen. Client module (moved out of index.html in Phase C).
+// box, toScreen. Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, W } from "../../core/config.js";
@@ -53,7 +53,7 @@ export function camRect() {
 export let cam;   // set by initCamera()
 
 export const camHero = () => G.littles.find(l => l.kind === "player") || null;
-// SPEC-096 AC 3: the place the camera follows — an online hero names it himself (focusX / focusY: his own steps, the Room's corrections only slowly); anyone else is where he is drawn
+// SPEC-096: the place the camera follows — an online hero names it himself (focusX / focusY: his own steps, the Room's corrections only slowly); anyone else is where he is drawn
 const focusOf = l => ({ x: l.focusX ?? l.x, y: l.focusY ?? l.y });
 // оси камеры тени (как в three.js: смотрит от солнца на цель, «верх» — +y); смещение солнца от цели постоянно
 let sunOff;   // set by initCamera()

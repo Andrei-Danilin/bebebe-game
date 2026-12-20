@@ -1,5 +1,4 @@
-// SPEC-011: look3D(part): how the 3D scene is drawn, for the tests (SPEC-021). Client module (moved out of index.html in
-// Phase C).
+// SPEC-011: look3D(part): how the 3D scene is drawn, for the tests (SPEC-021). Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, ROWS, W } from "../../core/config.js";
@@ -39,7 +38,7 @@ const LOOK_PARTS = {
     scene.traverse(o => {
       if (!o.isMesh || !o.userData.hull) return;
       hulls++;
-      if (o.castShadow) castingHulls++;                  // SPEC-040 AC 2: a hull never casts a shadow
+      if (o.castShadow) castingHulls++;                  // SPEC-040: a hull never casts a shadow
       const box = o.parent.geometry.boundingBox, sz = new THREE.Vector3(); box.getSize(sz);
       const r = ["x", "y", "z"].map(a => (o.scale[a] - 1) * Math.max(sz[a], 0.02) / 2 / o.userData.hull);
       ratios.push(...r);
@@ -100,14 +99,14 @@ const LOOK_PARTS = {
     bigHides: roofHides(G.big),
     roofBoxes: houseRoofs.map(hr => { const b = new THREE.Box3().setFromObject(hr.g); return { x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z }; }),   // where each roof is (cells; kids' first)                           // SPEC-044: the same for the Big One
     builders: HOUSE_BUILDS }),
-  // SPEC-040 AC 5: the trees, bushes and roofs — how each is drawn now (a: its opacity, fading: drawn from its own transparent meshes, transparent: the
+  // SPEC-040: the trees, bushes and roofs — how each is drawn now (a: its opacity, fading: drawn from its own transparent meshes, transparent: the
   // material it is drawn with is transparent, instanced: drawn as an instance of the opaque batch), where it stands (px of the world)
   fades: () => ({ fades: {
     trees: fadeTrees.map(f => ({ ...fadeState(f), x: f.o.x, y: f.o.y })),
     bushes: fadeBushes.map(f => ({ ...fadeState(f), x: f.b.x, y: f.b.y, r: f.b.r })),
     roofs: houseRoofs.map(r => ({ a: +r.a.toFixed(3), transparent: r.mats.some(m => m.transparent), solid: r.mats.every(m => !m.transparent && !m.userData.outline.transparent), visible: r.g.visible }))
   } }),
-  // SPEC-040 AC 2: how the map is drawn — instanced batches (and the parts they replace), joined meshes, meshes still drawn one by one
+  // SPEC-040: how the map is drawn — instanced batches (and the parts they replace), joined meshes, meshes still drawn one by one
   batch: () => {
     let instanced = 0, instances = 0, joined = 0, hidden = 0, drawn = 0, castingHulls = 0;
     mapGroup.traverse(o => {
@@ -116,14 +115,14 @@ const LOOK_PARTS = {
       if (o.userData.batched) hidden++; else if (visibleUp(o)) drawn++;
       if (o.userData.hull && o.castShadow) castingHulls++;
     });
-    // SPEC-095 AC 3: what the per-frame matrix update walks (the scene without the frozen subtrees of retired originals) and what it leaves alone
+    // SPEC-095: what the per-frame matrix update walks (the scene without the frozen subtrees of retired originals) and what it leaves alone
     let updating = 0, retired = 0;
     const walk = o => { if (isFrozen(o)) return; updating++; o.children.forEach(walk); };
     walk(scene);
     scene.traverse(o => { if (o.userData.batched) retired++; });
     return { batch: { instanced, instances, joined, hidden, drawn, castingHulls, updating, retired } };
   },
-  // SPEC-095 AC 1 / 2: the picture without shadow maps — the renderer's switch, the sun, who still casts or receives, and the blob shadows (null: none made)
+  // SPEC-095: the picture without shadow maps — the renderer's switch, the sun, who still casts or receives, and the blob shadows (null: none made)
   shadows: () => {
     let casters = 0, receivers = 0;
     const live = renderer.shadowMap.enabled && sun.castShadow;   // (three.js draws no shadow of a caster's flag while the renderer has no shadow map or the sun casts none)
@@ -141,7 +140,7 @@ const LOOK_PARTS = {
     }) };
   }
 };
-// SPEC-025 AC 15 (tests): disposeTree on a test group — an own material with its own texture map, an own material on the shared
+// SPEC-025 (tests): disposeTree on a test group — an own material with its own texture map, an own material on the shared
 // ground texture (and the shared toon gradient): which of them were freed (three.js "dispose" events)
 export function disposeCheck() {
   const freed = new Set(), listeners = [];

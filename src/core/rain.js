@@ -12,7 +12,7 @@ import { G } from "./active.js";
 
 // the rain falls after the win on level 20 of a world, never in a practice game
 export const isRainLevel = () => !G.tutorialGame && G.level === levelsPerWorld();
-// AC 3: the coins of a rain: BASE + PER_WORLD × the world's difficulty index on a first win, a share of it (rounded up) on a replay
+// the coins of a rain: BASE + PER_WORLD × the world's difficulty index on a first win, a share of it (rounded up) on a replay
 export function rainCount(world, replay) {
   const R = CFG.RAIN, full = R.BASE + R.PER_WORLD * worldDifficulty(world);
   return replay ? Math.ceil(full * R.REPLAY_SHARE) : full;
@@ -20,7 +20,7 @@ export function rainCount(world, replay) {
 // the game's rain state while the phase lasts (and after it, for the client's fade): G.rain = { t, over, count, seq, coins: [{ id, x, y, land, slot, by }],
 // got: { [slot]: the coins' worth collected }, radius: { [slot]: the radius the coins fell in (cells) } }
 // a coin: land — the second of the rain it lands (it can be taken from then on), slot — the player it fell for, by — the slot that took it ("" while it lies)
-// AC 4: the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
+// the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
 // 8 ways, a diagonal step √2 and only when both cells beside it are free — so a hedge, a wall or the water lengthen the way; Infinity: no way
 export function walkDistances(l) {
   const N = COLS * ROWS, d = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
@@ -58,7 +58,7 @@ function cellsAround(dist, radius, taken) {
   }
   return out;
 }
-// AC 4: the coins for one player: `quota` of them on free cells within the radius of walking (it grows until they fit), at least SPACING cells apart and
+// the coins for one player: `quota` of them on free cells within the radius of walking (it grows until they fit), at least SPACING cells apart and
 // not on a cell another player's coin took; picked in a shuffled order of the rain's own rng (deterministic)
 function placeFor(l, quota, placed, rnd, rain) {
   const R = CFG.RAIN, far = (COLS + ROWS) * 2, walk = walkDistances(l);
@@ -83,7 +83,7 @@ function leaveDadsHouse(l) {
   const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
   l.x = p.x; l.y = p.y;
 }
-// AC 1 / 2: the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed
+// the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed
 export function startRain() {
   const R = CFG.RAIN, B = G.big, z = G.dangerZone;
   G.phase = "rain"; G.pendingWin = 0;

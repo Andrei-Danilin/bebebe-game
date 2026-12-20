@@ -1,4 +1,4 @@
-// SPEC-013 AC 4: protocol v1 — what the Room accepts from a client. Every incoming text is parsed here and nothing else reads it:
+// SPEC-013: protocol v1 — what the Room accepts from a client. Every incoming text is parsed here and nothing else reads it:
 // types and ranges are checked, the input vector is clamped to length 1, unknown fields are dropped (the result holds only the
 // fields of the message type), a text over CFG.ONLINE.MAX_MSG bytes is refused. Pure (no Workers API), so Node tests import it.
 import { CFG, GLOVES, UPGRADES, WORLDS, findById, levelsPerWorld, upgTop } from "../../src/core/config.js";
@@ -8,7 +8,7 @@ import { isObj, isWhole, lookOf, mapWorld } from "../../src/core/snapshot.js";
 
 export const PROTOCOL = CFG.ONLINE.PROTOCOL;   // defined once, in CFG.ONLINE (the client reads the same number)
 /**
- * SPEC-014 AC 8: is a client of this protocol version served? The current one always; the PREVIOUS one (the entry before the last of CFG.ONLINE.PROTOCOL_HISTORY) for
+ * SPEC-014: is a client of this protocol version served? The current one always; the PREVIOUS one (the entry before the last of CFG.ONLINE.PROTOCOL_HISTORY) for
  * PROTOCOL_GRACE_DAYS after the day the current one began (app-store users update slowly); every other number is "updateRequired".
  * @param {unknown} p @param {number} [now] ms @param {{ PROTOCOL: number, PROTOCOL_HISTORY: { protocol: number, since: string }[], PROTOCOL_GRACE_DAYS: number }} [cfg]
  */
@@ -20,7 +20,7 @@ export function acceptedProtocol(p, now = Date.now(), cfg = CFG.ONLINE) {
   return now < Date.parse(h[last].since + "T00:00:00Z") + cfg.PROTOCOL_GRACE_DAYS * 86_400_000;
 }
 /**
- * SPEC-060 AC 4: the online compatibility version this server speaks — COMPAT.version (src/core/compat.js). A test server (TEST_HOOKS=1) may name another with TEST_COMPAT, so a test can make
+ * SPEC-060: the online compatibility version this server speaks — COMPAT.version (src/core/compat.js). A test server (TEST_HOOKS=1) may name another with TEST_COMPAT, so a test can make
  * the Room older or newer than a client without editing the core.
  * @param {any} [env]
  */
@@ -28,7 +28,7 @@ export function serverCompat(env) {
   const t = env && env.TEST_HOOKS === "1" ? Number(env.TEST_COMPAT) : NaN;
   return Number.isInteger(t) && t >= 1 && t <= 9999 ? t : COMPAT.version;
 }
-/** SPEC-060 AC 4: a client's compat version (0: none sent, an old client) against the server's → "ok" (equal) | "old" (the client must update: updateRequired) | "new" (the server is older: serverOlder) */
+/** SPEC-060: a client's compat version (0: none sent, an old client) against the server's → "ok" (equal) | "old" (the client must update: updateRequired) | "new" (the server is older: serverOlder) */
 export const compatVerdict = (client, server = COMPAT.version) => (client === server ? "ok" : client < server ? "old" : "new");
 /** the compat field of a hello or a POST /rooms body: a whole number 1…9999; absent → 0 (an old client); anything else → undefined (refused) @param {unknown} v */
 export const compatOf = v => (v === undefined ? 0 : whole(v, 1, 9999));
@@ -36,9 +36,9 @@ export const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
 export const PHASES = Object.freeze(["lobby", "play"]);
-// SPEC-063 AC 7: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
+// SPEC-063: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
 export const STEPS = Object.freeze(["choosing", "waiting"]);
-export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each (SPEC-013 AC 10)
+export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each
 const MAX_SEQ = 2 ** 31 - 1;
 export const ROUND_MAX = 1_000_000;   // SPEC-113: the room's level counter (roomState.round) in an input, an econ ack: a room does not live to play more levels
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;
@@ -50,15 +50,15 @@ const whole = (v, min, max) => (isWhole(v, min, max) ? v : undefined);
 const finite = v => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const flag = (v, dflt = false) => (v === undefined ? dflt : typeof v === "boolean" ? v : undefined);
 const oneOf = (v, list) => (list.includes(v) ? v : undefined);
-// SPEC-046 AC 4: the share of the level's coins that goes to the friends — 0…100 in steps of CFG.ONLINE.SHARE_STEP; anything else is undefined
+// SPEC-046: the share of the level's coins that goes to the friends — 0…100 in steps of CFG.ONLINE.SHARE_STEP; anything else is undefined
 export const shareOf = v => (validShare(v) ? v : undefined);
-// a count in a gear field: the shop's maximum clamps it (a trusted client may not be honest; SPEC-013 AC 11)
+// a count in a gear field: the shop's maximum clamps it (a trusted client may not be honest)
 const count = (v, max) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : undefined);
 
 const maybe = (key, v) => (v === undefined ? {} : { [key]: v });   // a field of the message only when it was sent
 // SPEC-076: a sticker id (an id of CFG.FINDS.list) or undefined
 const findId = v => (typeof v === "string" && findById(v) ? v : undefined);
-// SPEC-076 AC 7b: the sticker ids a client owns, clamped: known ids only, no repeats, at most as many as there are. Anything that is not an array is no field — that kid takes no part in finds
+// SPEC-076: the sticker ids a client owns, clamped: known ids only, no repeats, at most as many as there are. Anything that is not an array is no field — that kid takes no part in finds
 const findsOf = v => (Array.isArray(v) ? [...new Set(v.map(findId).filter(id => id !== undefined))].slice(0, CFG.FINDS.list.length) : undefined);
 
 // the input vector: any direction, never longer than 1 (a client that sends (3, 4) moves like (0.6, 0.8))
@@ -78,7 +78,7 @@ function upgrades(v) {
   }
   return out;
 }
-// the owner's map, compact (SPEC-013 AC 12): per world { open, reason, unlocked, won (a bit mask of the won levels: bit n-1), stars (a string, one
+// the owner's map, compact: per world { open, reason, unlocked, won (a bit mask of the won levels: bit n-1), stars (a string, one
 // digit 0…STARS_PER_LEVEL per level) } (core/snapshot.js mapWorld); unknown worlds and fields are dropped, a world that is not well formed refuses the message. Six worlds fit in about 400 bytes
 function worlds(v) {
   if (!isObj(v)) return undefined;
@@ -104,12 +104,12 @@ const NORMALISE = {
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
     // compat (SPEC-060): the version of the shared online game (core/compat.js); a missing one is 0 and the Room answers updateRequired, a malformed one is a bad message
     const compat = compatOf(m.compat);
-    const netdebug = flag(m.netdebug);   // SPEC-062 AC 2: the client wants its input queue reported in its snapshots (the network panel); absent = no
+    const netdebug = flag(m.netdebug);   // SPEC-062: the client wants its input queue reported in its snapshots (the network panel); absent = no
     const finds = findsOf(m.finds);   // SPEC-076: optional, never refuses the hello (an old client has none)
     if ([clientVersion, platform, entitlement, compat, netdebug].includes(undefined) || token === null || ownerKey === null) return undefined;
     return { protocol: m.protocol, clientVersion, platform, entitlement, core, compat, ...(netdebug ? { netdebug: true } : {}), ...maybe("finds", finds), ...maybe("token", token), ...maybe("ownerKey", ownerKey) };
   },
-  foundAck(m) { const id = findId(m.id); return id === undefined ? undefined : { id }; },   // SPEC-076 AC 7d: the client has the sticker of a `found` message in its save
+  foundAck(m) { const id = findId(m.id); return id === undefined ? undefined : { id }; },   // SPEC-076: the client has the sticker of a `found` message in its save
   setLook(m) { const look = lookOf(m.look); return look ? { look } : undefined; },   // (SPEC-078: an accessory id that is not in its list is none, never a refusal)
   setName(m) {
     const adj = whole(m.adj, 0, NAME_PARTS - 1), animal = whole(m.animal, 0, NAME_PARTS - 1);
@@ -128,7 +128,7 @@ const NORMALISE = {
     return world === undefined || n === undefined ? undefined : { world, n };
   },
   setShare(m) { const pct = shareOf(m.pct); return pct === undefined ? undefined : { pct }; },
-  setStep(m) { const step = oneOf(m.step, STEPS); return step === undefined ? undefined : { step }; },   // SPEC-063 AC 7
+  setStep(m) { const step = oneOf(m.step, STEPS); return step === undefined ? undefined : { step }; },   // SPEC-063
   lock(m) { return typeof m.on === "boolean" ? { on: m.on } : undefined; },
   remove(m) { const slot = whole(m.slot, 0, CFG.ONLINE.MAX_LITTLES - 1); return slot === undefined ? undefined : { slot }; },
   start() { return {}; },
@@ -145,9 +145,9 @@ const NORMALISE = {
   // SPEC-062: the network panel was switched on or off while connected (the hello says it at the start)
   netdebug(m) { const on = flag(m.on); return on === undefined || m.on === undefined ? undefined : { on }; },
   leave() { return {}; },
-  mismatch() { return {}; },   // SPEC-060 AC 5: this client's own build of the running level is not the Room's (levelSignature): it is leaving
-  // SPEC-062 AC 6: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation).
-  // SPEC-096 AC 4: `view` — the ms the client draws the others behind the newest snapshot (optional: an older client sends none and the Room takes INTERP_MS)
+  mismatch() { return {}; },   // SPEC-060: this client's own build of the running level is not the Room's (levelSignature): it is leaving
+  // SPEC-062: `rtt` — the round trip in ms the client measured on its last pong (the Room keeps a running estimate per kid for its lag compensation).
+  // SPEC-096: `view` — the ms the client draws the others behind the newest snapshot (optional: an older client sends none and the Room takes INTERP_MS)
   ping(m) {
     const out = {};
     for (const [key, max] of [["t", Number.MAX_SAFE_INTEGER], ["rtt", 60_000], ["view", 60_000]]) {
@@ -160,10 +160,10 @@ const NORMALISE = {
   }
 };
 export const CLIENT_TYPES = Object.freeze(Object.keys(NORMALISE));
-// messages only the room owner may send (SPEC-013 AC 4)
+// messages only the room owner may send
 export const OWNER_TYPES = Object.freeze(["setProgress", "setLevel", "setShare", "setStep", "lock", "remove", "start"]);
 
-// SPEC-072 AC 5: the wire rule of the input bucket — a text that begins with the object's `type` key set to "input" (any spacing) spends the input bucket, before it is parsed; every other text spends the
+// SPEC-072: the wire rule of the input bucket — a text that begins with the object's `type` key set to "input" (any spacing) spends the input bucket, before it is parsed; every other text spends the
 // bucket of the other messages. The client writes `type` first (src/client/online/play.js); a message that claims input and is not one is answered badMessage
 export const INPUT_PREFIX = /^\{\s*"type"\s*:\s*"input"/;
 

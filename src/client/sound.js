@@ -20,26 +20,26 @@ export { cancelPending };
 // =====================================================================
 let actx = null;
 // a gesture (key, tap — pointerdown and pointerup —, pad button): the audio context starts, or resumes from any state but
-// running (SPEC-025 AC 14: "suspended" after a hide, iOS "interrupted" after a call)
+// running (SPEC-025: "suspended" after a hide, iOS "interrupted" after a call)
 export function initAudio() {
   if (simMode) return;
   if (!actx) {                                                   // SPEC-047: the context, its buses, the sounds' files, the music's elements — nothing exists before this
     actx = startEngine();
     if (actx) { onContextState(s => { if (s === "interrupted") pauseMusic(); }); loadSfx(); }   // a call on iOS: the music pauses, the next gesture plays it again
   } else if (actx.state !== "running" && actx.state !== "closed") {
-    try { const p = actx.resume(); if (p && p.catch) p.catch(() => { /* SPEC-025 AC 7c: not allowed yet — the next gesture tries again */ }); } catch (e) { /* ok */ }
+    try { const p = actx.resume(); if (p && p.catch) p.catch(() => { /* SPEC-025: not allowed yet — the next gesture tries again */ }); } catch (e) { /* ok */ }
   }
   unlockMusic();                                                 // SPEC-047: every gesture unlocks the music elements that are not unlocked yet (WebKit: only a release counts, not the touch)
-  resumeMusic();                                                 // SPEC-047 AC 10: after the background / a call the first gesture plays the paused music again
+  resumeMusic();                                                 // SPEC-047: after the background / a call the first gesture plays the paused music again
   nudgeMusic();                                                  // and every gesture plays what should be playing but is not (a refused play(), an element the system paused)
 }
 // called once by main.js — SPEC-097: in the app the engine starts at boot (main.js, once the first frame is asked for): the WebView plays without a touch, so the theme sounds with the home screen; the web keeps the gesture rule. The first touch starts it anyway where the context did not run
 export function initAppAudio() {
   if (isNative()) initAudio();
 }
-// SPEC-025 AC 14: the app went to the background — silence until the next gesture
+// SPEC-025: the app went to the background — silence until the next gesture
 export function suspendAudio() {
-  pauseMusic();                                                  // SPEC-047 AC 10: the music's elements pause with the context
+  pauseMusic();                                                  // SPEC-047: the music's elements pause with the context
   if (!actx || actx.state !== "running") return;
   try { const p = actx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ok */ }
 }
@@ -96,7 +96,7 @@ function synthFor(name) {
 // the one way to make a sound: its file (loaded after the first gesture), else its beep. opts: delay (s), gain (×), other (a bot's / Dad's: × AUDIO.OTHERS),
 // tag (cancelPending). → true when something sounded. A new sound's file is added in assets/audio (npm run audio), never here.
 export const playSound = (name, opts = {}) => playSfx(name, opts, () => synthFor(name));
-// SPEC-047 AC 8: the sound of pressing a button — by what it is: "back" (the back / close buttons; goBack plays its own), "page" (comic chapters,
+// SPEC-047: the sound of pressing a button — by what it is: "back" (the back / close buttons; goBack plays its own), "page" (comic chapters,
 // tabs, the world tabs), "tap" for the rest; nothing for the buttons that have sounds of their own (buy, upgrades, 💋 / 🩹, the comic's own
 // pages). `hit` = a registered button { id, act }. Called by input.js on a press (and the tapButton shim of the tests).
 const OWN_SOUND = /^(buy:|buy-look:|upg:|kiss:|kit:|scene:)/, BACK_ACT = /^(closeShop|closeCard|closeTip|backToWardrobe|storyBackKey|toMap|toHome)$/, PAGE_ID = /^(story:(prev|next)|tab:|maptab:)/;

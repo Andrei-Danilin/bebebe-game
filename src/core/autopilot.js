@@ -14,7 +14,7 @@ import { G } from "./active.js";
 
 // =====================================================================
 //  АВТОПИЛОТ (SPEC-008): ведёт маленьких игроков для проверки баланса. Видит то же, что игрок, а действует только как
-//  игрок: «джойстик» autoMove, который прибавляется к стику его слота, и кнопки 💋 / 🩹 — флаги слота (SPEC-012 AC 3). Состояние Большого,
+//  игрок: «джойстик» autoMove, который прибавляется к стику его слота, и кнопки 💋 / 🩹 — флаги слота (SPEC-012). Состояние Большого,
 //  ботов, самих маленьких, CFG и progress не трогает (тест «the autopilot plays only through the players' inputs»);
 //  своя память — autoNavs (путь к цели), путь ищет тем же steerPoint, что и боты.
 //  careful — к спине в обход взгляда (за стенами и кустами), вблизи перед ним обходит сбоку, обнимает сзади и сразу
@@ -72,7 +72,7 @@ const autoGoalReckless = l => G.big.slip > 0 ? { x: G.big.x, y: G.big.y, avoid: 
 // SPEC-019: careful идёт на цыпочках, когда он рядом (HEAR_RADIUS + TIPTOE_NEAR клеток), сзади или сбоку от Большого (вне взгляда) и тот прислушивается
 const autoTiptoe = l => bigListens() && dist(l, G.big) <= (CFG.HEAR_RADIUS + CFG.TIPTOE_NEAR) * CELL &&
   angDiff(G.big.dir, Math.atan2(l.y - G.big.y, l.x - G.big.x)) >= CFG.VISION_HALF;
-// Решение автопилота для игрока l на этот шаг (SPEC-012 AC 3: через тот же вход, что у игрока): «стик» autoMove[l.id] = { x, y }
+// Решение автопилота для игрока l на этот шаг (SPEC-012: через тот же вход, что у игрока): «стик» autoMove[l.id] = { x, y }
 // (длина ≤ 1, прибавляется к стику слота) и нажатия 💋 / 🩹 — флаги inp.kiss / inp.kit его слота (readInputs нажимает их сразу)
 // SPEC-051: in the coin rain both styles do the same, greedily: the coin that lies nearest by WALKING (the way round a hedge counts, as a player would see it), kept until it is
 // taken (no dithering between two), the way to it by steerPoint (around the obstacles). The distances are made again only when the target is gone.

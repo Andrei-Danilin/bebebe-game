@@ -14,9 +14,8 @@ import { G } from "../../core/active.js";
 import { LOOK } from "../look.js";
 
 // SPEC-027 (тесты): модель маленького — номер в littles или «p1» / «p2» (превью гардероба, из кэша)
-// SPEC-040 AC 10: a look is a pure function of the four picks (makeLook), so the cache key is made from the picks — nothing is stringified or
-// built per frame; the look itself is made only when its model is (a cache miss)
-// SPEC-078: + the accessory (a look with none: 0 — the lobby's look has no such field before step 5)
+// SPEC-040: a look is a pure function of the picks (makeLook), so the cache key is made from them — nothing is stringified or
+// built per frame; the look itself is made only on a cache miss. extra — the accessory (0: none)
 const lookKey = o => `L${o.hair}|${o.hat}|${o.jacket}|${o.pants}|${o.extra | 0}`;
 const bigKey = () => `B${skinSel.big}|${skinSel.dadExtra}`;
 // the picks a kid's preview shows: the wardrobe's (a try-on included), on the Progress page what is worn (SPEC-083: a held accessory is none)
@@ -29,7 +28,7 @@ const pSun = new THREE.DirectionalLight(0xffffff, 2.2);
 const pGround = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), toon("#86cf5c"));
 const previewCam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
 const previewCache = new Map();
-export const previewCount = () => previewCache.size;   // SPEC-025 AC 15 / 15b: the cache size (memory test, __bb.perf)
+export const previewCount = () => previewCache.size;   // SPEC-025: the cache size (memory test, __bb.perf)
 function previewModel(key, build) {
   let m = previewCache.get(key);
   if (!m) {
@@ -42,7 +41,7 @@ const SKIN_KEYS = ["p1", "p2", "big"];   // компьютер; телефон �
 export const skinCx = i => UW / 2 - (SKIN_KEYS.length - 1) * 125 + i * 250;   // центр колонки
 // SPEC-026: на странице «Прогресс» — одно окошко: игрок 1
 export const progressTab = () => mode === "shop" && ui.shopTab === "progress";
-// SPEC-040 AC 3: the previews are on screen (the wardrobe's looks page, the Progress page)
+// SPEC-040: the previews are on screen (the wardrobe's looks page, the Progress page)
 export const previewsShown = () => (inWardrobe() && ui.wardrobePage === "looks") || progressTab();
 export const skinPanels = () => progressTab() ? [{ key: "p1", ...progressGeom().preview }]
   : PHONE ? phoneSkinCols().map(col => ({ key: col.key, ...col.panel }))
@@ -88,7 +87,7 @@ export function renderPreviews(t) {
   renderer.setScissorTest(false);
 }
 
-// ---------- SPEC-063 AC 8b: one hero of a look as a small picture (the online lobby's slots) ----------
+// ---------- SPEC-063: one hero of a look as a small picture (the online lobby's slots) ----------
 // The same model (`previewModel`, the cache and its cap of 24), light and scene as the wardrobe's previews, rendered ONCE into a render target and read back into an offscreen canvas;
 // the lobby then draws the canvas like any picture, so a waiting room costs no 3D frames. The hero stands facing the viewer with the idle's arms (no ground disc, a clear background).
 // Null: no renderer (no WebGL, sim mode) or the render failed (a lost context) — the caller draws the flat figure.
@@ -137,7 +136,7 @@ function sceneToCanvas(w, h) {
 // the render target is the one big thing a lobby holds besides the pictures: let it go when the lobby is left
 export function freeHeroTarget() { if (heroTarget) { heroTarget.dispose(); heroTarget = null; heroOwner = null; } }
 
-// ---------- SPEC-078 AC 11: the accessories' fit, one picture (`npm run shots`; __bb.extrasSheet) ----------
+// ---------- SPEC-078: the accessories' fit, one picture (`npm run shots`; __bb.extrasSheet) ----------
 // A row per look — a kid, then each of the Big One's looks (BIG_SKINS) — and a column per accessory of the list (none first), each cell a model built, drawn once and let go (the cache and its cap are not touched), the
 // accessory's name under it. Null: no renderer (sim mode, no WebGL).
 export function renderExtrasSheet(cw, ch) {
@@ -167,7 +166,7 @@ export function renderExtrasSheet(cw, ch) {
   return sheet;
 }
 
-// ---------- SPEC-040 AC 3: the previews without the world ----------
+// ---------- SPEC-040: the previews without the world ----------
 // The Character pages cover the 3D, so the world is not drawn there; but the previews are drawn into the same canvas, and a canvas
 // that is drawn into only in some windows shows nothing in the rest (its buffer is cleared after each frame). So the last picture of
 // the world is saved (snapshotWorld: a copy of the framebuffer, taken by the world frame that opens the page) and each preview frame

@@ -24,38 +24,37 @@ import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
 import { G, setActiveGame } from "./active.js";
 
-// SPEC-012 AC 1: every piece of a game's state lives in its game object — newGame(opts) makes it, createGame(opts) builds it,
+// SPEC-012: every piece of a game's state lives in its game object — newGame(opts) makes it, createGame(opts) builds it,
 // useGame / withGame / step make it the active game G. The screen (mode) and the last reward are the client's (src/client/nav.js, payout.js).
 const N_CELLS = COLS * ROWS, N_FINE = FW * FH;
-// SPEC-025 AC 9: the types of the core's public API (JSDoc for `npm run typecheck`; nothing here runs)
+// SPEC-025: the types of the core's public API (JSDoc for `npm run typecheck`; nothing here runs)
 /**
- * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean }} Input   a slot's controls (SPEC-012 AC 3)
- * @typedef {{ shared: boolean, kisses: number, kits: number, gloves: { mittens: number, mega: number } }} Stock   a game's stock (AC 2)
+ * @typedef {{ mx: number, my: number, kiss: boolean, kit: boolean, act: boolean, tiptoe: boolean }} Input   a slot's controls
+ * @typedef {{ shared: boolean, kisses: number, kits: number, gloves: { mittens: number, mega: number } }} Stock   a game's stock
  * @typedef {{ slot: string, kind?: string, look?: any, name?: string | null, glove?: string | null, gloveCharges?: number,
- *   kisses?: number, kits?: number, upgrades?: Record<string, number>, skin?: any, boss?: string }} Slot   a player or bot slot (AC 2)
- * @typedef {{ t: number, type: string, [field: string]: any }} GameEvent   an entry of the gameplay log g.events (SPEC-008)
- * @typedef {{ type: string, [field: string]: any }} Effect   an effect for the client in g.fx (AC 5; { type: "game", e } carries a GameEvent)
+ *   kisses?: number, kits?: number, upgrades?: Record<string, number>, skin?: any, boss?: string }} Slot   a player or bot slot
+ * @typedef {{ t: number, type: string, [field: string]: any }} GameEvent   an entry of the gameplay log g.events
+ * @typedef {{ type: string, [field: string]: any }} Effect   an effect for the client in g.fx ({ type: "game", e } carries a GameEvent)
  * @typedef {{ s: number, draws: number }} RngStream   the game's rng state (mulberry32)
  * @typedef {{ world?: string, n?: number, players?: number, slots?: Slot[], mode?: string, stock?: any, practice?: any,
- *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean, finds?: string[], findSlots?: Record<string, string[]> }} GameOptions   newGame / createGame options (AC 1, 2, 10)
- * @typedef {ReturnType<typeof newGame>} Game   one game's whole state (AC 1)
+ *   rng?: RngStream, seed?: number, fx?: boolean, keep?: object, replay?: boolean, finds?: string[], findSlots?: Record<string, string[]> }} GameOptions   newGame / createGame options
+ * @typedef {ReturnType<typeof newGame>} Game   one game's whole state
  */
-// SPEC-012 AC 1: the state of one game — plain data (the grids are typed arrays), nothing of the client. opts: world, n (level),
+// SPEC-012: the state of one game — plain data (the grids are typed arrays), nothing of the client. opts: world, n (level),
 // players, rng (a stream { s, draws } to continue) or seed. Not built yet: createGame builds it.
 /** @param {GameOptions} [opts] */
 export function newGame(opts = {}) {
   return {
     world: opts.world ?? WORLDS[0], level: opts.n ?? 1, players: opts.players ?? 1,
-    // SPEC-012 AC 2: how the game is played ("local" | "online-a" | "online-b"; the core does not use it yet) and the shared
-    // stock of a local game { shared, kisses, kits, gloves: { mittens, mega } } (spent through progress until AC 6b)
+    // SPEC-012: how the game is played ("local" | "online-a" | "online-b"; the core does not use it yet) and the shared
+    // stock of a local game { shared, kisses, kits, gloves: { mittens, mega } } (spent through progress)
     net: opts.mode ?? "local", stock: stockOf(opts.stock),
     // SPEC-062: the online Room's lag compensation — rewind(l) → Dad as kid l saw him ({ x, y, dir }), or null (his real place); rules.js checkContacts asks it for hugs and pushes. null: a single game, the tests
     rewind: /** @type {null | ((l: any) => { x: number, y: number, dir: number } | null)} */ (null),
-    // SPEC-012 AC 3: the controls of each player slot (p1…p5, big): { mx, my, kiss, kit, act, tiptoe } — the core reads nothing else
+    // SPEC-012: the controls of each player slot (p1…p5, big): { mx, my, kiss, kit, act, tiptoe } — the core reads nothing else
     inputs: {},
-    // SPEC-012 AC 1c: the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won"
-    // SPEC-051: on a boss level (level 20) "kindWalk" → "rain" (CFG.RAIN.TIME of coin rain) → "won"
-    // SPEC-110: the 3rd rest of the team: "play" → "loseBeat" (CFG.LOSE_BEAT, the game stands still) → "lost"
+    // the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won";
+    // a boss level (20): "kindWalk" → "rain" (CFG.RAIN.TIME of coin rain) → "won"; SPEC-110: the 3rd rest of the team: "play" → "loseBeat" (CFG.LOSE_BEAT, the game stands still) → "lost"
     phase: "play",
     replay: !!opts.replay,                                   // SPEC-051: the level was won before (a replay's coin rain is half) — the creator says so (the client from its progress, the Room from the host's map)
     rain: null,                                              // SPEC-051: the coin rain's state (rain.js startRain): { t, over, count, coins, got, radius, seq }, null before it
@@ -64,12 +63,12 @@ export function newGame(opts = {}) {
     shots: [], shotSeq: 0,                                   // SPEC-043: the launched world items (football, plane, snowball): { id, kind, x, y, dx, dy, left, bounces, t, by, seen }
     // SPEC-008: журнал событий игры { t (сек игры), type, …данные } — для тестов, отчёта баланса и счёта монеток (SPEC-009).
     // Только простые данные; не длиннее CFG.EVENT_LOG_MAX (старые выпадают); очищается в начале уровня (startGame).
-    events: [], eventsHead: 0, eventSeq: 0,                  // SPEC-040 AC 10: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full; SPEC-077: eventSeq — events this game object pushed in all (KEEP does not carry it)
+    events: [], eventsHead: 0, eventSeq: 0,                  // SPEC-040: a ring over plain data (events.js pushEvent): eventsHead — the oldest, once full; SPEC-077: eventSeq — events this game object pushed in all (KEEP does not carry it)
     bonusStars: [], starCd: 10, starSeq: 0,                  // бонусные звёздочки (отдельно от предметов)
     kisses: [], kissSeq: 0,                                  // летящие воздушные поцелуи
     kitHintDone: false,                                      // подсказка «Нажми 🩹» (SPEC-007): раз за уровень (её время — у клиента)
     heardHintDone: false,                                    // SPEC-019: «Папа услышал топот!» — раз за уровень (её время — у клиента)
-    // SPEC-012 AC 5: the effect events of the steps not yet drained by the client — { type: "sfx" | "burst" | "pop" | "shake" |
+    // SPEC-012: the effect events of the steps not yet drained by the client — { type: "sfx" | "burst" | "pop" | "shake" |
     // "wave" | "hint" | "mood", … } (see emit); not capped, never mixed with the gameplay log events; null (opts.fx false): none kept
     fx: opts.fx === false ? null : [],
     rewardDue: false,                                        // уровень начат и ещё не оплачен (startGame → true; награда, сброс или замена прогресса → false)
@@ -77,7 +76,7 @@ export function newGame(opts = {}) {
     obstacles: [], bushes: [], floors: [], decor: [], trees: [], flowers: [],
     blocked: new Uint8Array(N_CELLS), blockedBig: new Uint8Array(N_CELLS), bigLearned: new Uint8Array(N_CELLS), reachable: new Uint8Array(N_CELLS),
     moveGrid: new Uint8Array(N_FINE), seeGrid: new Uint8Array(N_FINE), moveGridBig: new Uint8Array(N_FINE),
-    scratch: null,                                           // SPEC-040 AC 10: the searches' reusable buffers (grid.js), made on first use
+    scratch: null,                                           // SPEC-040: the searches' reusable buffers (grid.js), made on first use
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
     secrets: /** @type {any} */ (null),                      // SPEC-077: the watchers of the joke secrets (secrets.js initSecrets), null: none — practice, online
     find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
@@ -86,7 +85,7 @@ export function newGame(opts = {}) {
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
     trick: null,                                             // SPEC-042: the world's trick — { name, pieces, meta, st, fx, t } (tricks/kit.js), null: none (practice, tutorial)
     // SPEC-029: тренировка (practice.js): её номер (0 — обычный уровень), сценарий и подсказки, свой запас
-    // SPEC-012 AC 10: practice — the practice game's option (practiceOf) or null; tutorialGame — its step (0 — a normal level)
+    // SPEC-012: practice — the practice game's option (practiceOf) or null; tutorialGame — its step (0 — a normal level)
     practice: null, tutorialGame: 0, tut: { script: false, hint: 0, bothDown: 0 }, tutorialInv: stockOf(null),
     // SPEC-008: автопилот (autopilot.js): включён ли, стиль, память пути, «стик» этого шага
     autoOn: false, autoStyle: "careful", autoNavs: {}, autoMove: [],
@@ -94,7 +93,7 @@ export function newGame(opts = {}) {
     rng: opts.rng ?? newRng(opts.seed)
   };
 }
-// SPEC-012 AC 1: the active game. useGame(g) — one assignment (the server calls it before stepping a room);
+// SPEC-012: the active game. useGame(g) — one assignment (the server calls it before stepping a room);
 // withGame(g, fn) — fn on g, then the game that was active before (also when fn throws); step(g, dt) — g one step of dt s
 /** @param {Game} g @returns {Game} */
 export function useGame(g) { setActiveGame(g); return g; }
@@ -103,7 +102,7 @@ export function withGame(g, fn) { const prev = setActiveGame(g); try { return fn
 /** @param {Game} g @param {number} dt */
 export function step(g, dt) { useGame(g); update(dt); }
 // маленький i из слота s: look — вид от клиента (игра его только носит), upgrades — уровни улучшений игрока (у ботов нет);
-// name, glove, gloveCharges, kisses, kits — данные слота (игра их носит; тратится пока progress, SPEC-012 AC 6b)
+// name, glove, gloveCharges, kisses, kits — данные слота (игра их носит; тратится пока progress, SPEC-012)
 function makeLittle(i, s, botIndex) {
   const sp = G.spawns.small[i], kind = s.kind, upgrades = s.upgrades || {};
   return {
@@ -121,7 +120,7 @@ function makeLittle(i, s, botIndex) {
 export function teamSize(p = G.practice) { return p ? 1 + Math.max(1, typeof p === "object" ? p.bots : CFG.TUTORIAL.bots) : 5; }
 /** @type {() => Input} */
 export const newInput = () => ({ mx: 0, my: 0, kiss: false, kit: false, act: false, tiptoe: false });
-// SPEC-012 AC 2: the Little One slots of a game — the given ones (players and bots, in their order; at most teamSize()), then
+// SPEC-012: the Little One slots of a game — the given ones (players and bots, in their order; at most teamSize()), then
 // bots up to teamSize(): { slot: "bot<k>", kind: "bot" }. A slot without kind is a player.
 /** @param {Slot[]} slots @returns {Slot[]} */
 export function fillSlots(slots) {
@@ -155,7 +154,7 @@ export function setSlotKind(g, i, kind, data = {}) {
   g.players = g.littles.filter(q => q.kind === "player").length;
   return true;
 }
-// SPEC-011 AC 3c / SPEC-012 AC 2: новая игра из простых данных, без клиента: уровень n мира world, слоты slots — маленькие
+// SPEC-011 / SPEC-012: новая игра из простых данных, без клиента: уровень n мира world, слоты slots — маленькие
 // { slot: "p1".."p5" | "bot1".."bot4", kind: "player" | "bot", look, name, glove, gloveCharges, kisses, kits, upgrades } (недостающие —
 // боты до teamSize()) и Большой { slot: "big", kind: "bot" | "player", skin, name, boss } (boss — по умолчанию bossFor). Виды игра
 // только носит. Не чистая: тянет игровой rng() (те же вызовы в том же порядке, что раньше). Тренировка (tutorialGame) строит свою
@@ -185,7 +184,7 @@ export function buildGame(world, n, slots) {
     // SPEC-019: шум топота, сек до того, как снова слышит; поворот на топот (куда, сколько ещё, скорость) и сколько ещё смотрит туда
     noise: 0, hearCd: 0, hearFace: 0, hearTurnT: 0, hearRate: 0, hearLook: 0,
     skin: bs.skin ?? null, name: bs.name ?? null,
-    player: bs.kind === "player"   // SPEC-012 AC 4: a player moves him (G.inputs.big), his AI does not run
+    player: bs.kind === "player"   // SPEC-012: a player moves him (G.inputs.big), his AI does not run
   };
   G.items = []; G.shots = []; G.itemCd = rand(4, 7); G.pendingWin = 0;
   G.bonusStars = []; G.starCd = rand(CFG.STAR_EVERY[0], CFG.STAR_EVERY[1]);
@@ -202,7 +201,7 @@ export function buildGame(world, n, slots) {
   if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
   hooks.rebuild();
 }
-// SPEC-012 AC 1 / 2: a new game, built: newGame(opts) + buildGame on it (the active game is restored afterwards). opts: world,
+// SPEC-012: a new game, built: newGame(opts) + buildGame on it (the active game is restored afterwards). opts: world,
 // n, slots (or players — that many player slots p1…), mode, stock, practice (the practice game's number, SPEC-029), rng (a stream
 // to continue) / seed, keep (fields carried over from the client's previous game before the build: its event log, ids,
 // autopilot…). → the game (not made active)
@@ -215,7 +214,7 @@ export function createGame(opts = {}) {
   withGame(g, () => { buildGame(g.world, g.level, slots); prepareScratch(); });
   return g;
 }
-// SPEC-012 AC 3: the stick of input inp: tiptoe → no longer than TIPTOE_MULT; plus the autopilot's stick ap; length ≤ 1
+// SPEC-012: the stick of input inp: tiptoe → no longer than TIPTOE_MULT; plus the autopilot's stick ap; length ≤ 1
 function stickOf(inp, ap) {
   let x = inp ? inp.mx : 0, y = inp ? inp.my : 0;
   if (inp && inp.tiptoe) { const t = Math.hypot(x, y); if (t > CFG.TIPTOE_MULT) { x *= CFG.TIPTOE_MULT / t; y *= CFG.TIPTOE_MULT / t; } }
@@ -224,7 +223,7 @@ function stickOf(inp, ap) {
   if (d > 1) { x /= d; y /= d; }
   return { x, y };
 }
-// SPEC-012 AC 3: the buttons of the step, at its start, in slot order: for each player the autopilot decides (SPEC-008; it presses
+// SPEC-012: the buttons of the step, at its start, in slot order: for each player the autopilot decides (SPEC-008; it presses
 // through the same slot), then the slot's 🩹 and 💋 edge flags fire and are consumed. __bb.autoThink runs this too.
 export function readInputs(dt) {
   G.autoMove = [];

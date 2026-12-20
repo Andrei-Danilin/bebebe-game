@@ -23,5 +23,5 @@ export function drawStickerPicture(id, x, y, size) {
 }
 /** the silhouette of a missing sticker (while the picture is not in: a plain grey disc) */
 export const drawStickerShadow = (id, x, y, size) => drawSilhouette(stickerName(id), x, y, size);
-/** the sticker slot of a level (AC 8, 7e: the level card and the lobby's chip): the sticker in colour once found, its silhouette while it hides — `size` px wide, centred at (x, y) */
+/** the sticker slot of a level (the level card and the lobby's chip): the sticker in colour once found, its silhouette while it hides — `size` px wide, centred at (x, y) */
 export const drawFindSlot = (id, found, x, y, size) => (found ? drawStickerPicture : drawStickerShadow)(id, x, y, size);

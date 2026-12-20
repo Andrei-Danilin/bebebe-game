@@ -1,4 +1,4 @@
-// SPEC-061 AC 1 / 2 / 6 / 10: the manifest of an Android app's game bundle (`app-update.json`) and the pure rules about it — no device, no DOM: scripts/app-bundle.js signs with them (it loads this file),
+// SPEC-061: the manifest of an Android app's game bundle (`app-update.json`) and the pure rules about it — no device, no DOM: scripts/app-bundle.js signs with them (it loads this file),
 // app-update.js verifies and decides with them, the tests run both ends.
 //   { version, srcHash, compat, minNative, built, issued, url, sha256, sig [, hold] [, rollback] }
 // `version` is the build's commit sha, `built` its commit time (epoch seconds: a sha has no order, so "older than the running bundle" is decided by `built`), `issued` the signing time (epoch seconds; the app keeps the highest it has accepted and refuses a lower one, so an old signed manifest, a hold included, cannot be replayed: a rollback is a NEWER `issued` naming an older bundle), `minNative` the lowest app versionCode

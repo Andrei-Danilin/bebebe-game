@@ -1,4 +1,4 @@
-// SPEC-013 AC 13 / 16 (client): the WebSocket client of the online rooms — which server, creating and joining a room, the hello / welcome handshake, the
+// SPEC-013 (client): the WebSocket client of the online rooms — which server, creating and joining a room, the hello / welcome handshake, the
 // session token (kept in this module's memory only: never in localStorage, never a device id — RR-56), the roomState the lobby shows, the auto-reconnect
 // with backoff (1, 2, 4, 8 s), the ping badge, `?lag=<ms>` (debug: every message is delayed both ways) and the errors the screen says in words
 // (net.error: a code of I18N.onlineErr). No drawing here (ui/online.js draws, online/lobby.js decides what the lobby shows). Client module.
@@ -31,14 +31,14 @@ export const net = {
   state: /** @type {any} */ (null), removed: false, result: /** @type {any} */ (null), snapshot: /** @type {any} */ (null), snapshots: 0,
   ping: /** @type {number | null} */ (null), view: /** @type {number | null} */ (null), notice: /** @type {string | null} */ (null), attempts: 0, sent: 0, lag: 0, jitter: 0,
   sentBy: /** @type {Record<string, number>} */ ({}), dropped: 0, trace: /** @type {string[]} */ ([]),   // SPEC-062: what went out by type, the sends the closed socket refused, and the last messages in and out (a test that times out says what happened)
-  netdebug: false,    // SPEC-062 AC 1: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
+  netdebug: false,    // SPEC-062: the network panel is on (?netdebug=1, or the grown-ups switch; never saved): the hello says so and the Room reports this kid's input queue
   findsOn: false,     // SPEC-076: this connection's welcome said the Room places stickers (a Room of an older build does not: the level shows none)
   resync: false,      // SPEC-063: a (re)welcome came: the next roomState lets the owner's screen tell the Room a step it lost while the socket was closed (lobby.js stepFromRoom)
-  econ: { rd: 0, id: 0 },   // SPEC-113 AC 5: the last economy event (round, id) this session applied: an `econ` event at or below it is a copy (a resend after a rejoin) and is not applied again
+  econ: { rd: 0, id: 0 },   // SPEC-113: the last economy event (round, id) this session applied: an `econ` event at or below it is a copy (a resend after a rejoin) and is not applied again
   awaitLobby: 0   // a result came: the round it ended (rounds count from 1, 0 = none) — until the Room leaves "play" of that round (it says "lobby" right after the result), its old "play" must not start the level again (online/play.js; reset by a welcome and by leaving)
 };
 // online/play.js asks to be told of the snapshots and the result of the level (set while a level plays)
-// SPEC-046 AC 11: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
+// SPEC-046: the results this session has applied, "<room code>#<id>" — a result is applied once (a rejoin keeps the set: it does not go through fresh(); leaving or a new room clears it)
 // SPEC-052: the slots this owner pressed Remove on (lobby.js): their `leave` sound is not played; cleared when a room ends (fresh)
 export const removedByMe = /** @type {Set<number>} */ (new Set());
 export const applied = /** @type {Set<string>} */ (new Set());
@@ -47,22 +47,22 @@ export const hooks = { snapshot: /** @type {null | ((m: any) => void)} */ (null)
   econ: /** @type {null | ((m: any) => void)} */ (null),   // online/play.js (SPEC-113): the Room's economy events (star coins, spent kisses and kits) of this kid
   found: /** @type {null | ((m: { id: string, slot: number }) => void)} */ (null),   // online/play.js (SPEC-076): a kid took the level's sticker (this one: into the save; a friend: a line)
   share: /** @type {null | ((m: { by: number, pct: number }) => void)} */ (null),   // ui/online.js (SPEC-046): the owner changed the share — a toast for everybody
-  left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063 AC 8b): the room was left (fresh): the lobby's pictures are let go
+  left: /** @type {null | (() => void)} */ (null),   // ui/online.js (SPEC-063): the room was left (fresh): the lobby's pictures are let go
   roomState: /** @type {null | ((prev: any, next: any) => void)} */ (null) };   // ui/online.js (SPEC-052, SPEC-063): told with the old and the new roomState once the new one is kept — the owner's step first (lobby.stepFromRoom), who joined or left gets its sound
-// memory only (AC 5 / RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
+// memory only (RR-56): the session token and the one-time owner key. Nothing here is ever written to a storage
 let token = /** @type {string | null} */ (null), ownerKey = /** @type {string | null} */ (null);
 let ws = /** @type {WebSocket | null} */ (null), retryTimer = 0, pingTimer = 0, droppedAt = 0, intent = "open";
 let welcomed = false;   // this connection got its welcome (the hello was accepted)
-let quiet = 0;          // SPEC-068 AC 6: s since the last message of the Room (watchSilence adds the frame times)
+let quiet = 0;          // SPEC-068: s since the last message of the Room (watchSilence adds the frame times)
 let silences = 0;       // SPEC-068: sockets in a row that watchSilence closed; the count (and the backoff step it keeps) is let go once a socket has lived LIVE_STABLE silence limits (`steady`, s)
 let steady = 0;
-let healthTimer = 0;    // SPEC-060 AC 8: the retry of GET /health while the screen says "the server is updating"
+let healthTimer = 0;    // SPEC-060: the retry of GET /health while the screen says "the server is updating"
 let gen = 0;            // the session's generation: leaving or starting again makes a slow createRoom / socket of the old one drop its answer
 
 // ---------- which server ----------
 export { serverUrls };   // SPEC-059: the one builder of /rooms and /ws?room= from a server base (src/core/deploy.js; a Node test and the release smoke use it too)
-// ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod before SPEC-014
-// fills it) means "not available yet": the screen says so and nothing connects
+// ?server=local|staging|prod (debug); else the site and the apps use prod, a page served from localhost over http uses local. An empty address (prod, while it is not set)
+// means "not available yet": the screen says so and nothing connects
 export function serverChoice(search = debugSearch(), loc = location) {
   let name = new URLSearchParams(search).get("server");
   if (!name || !Object.hasOwn(CFG.ONLINE.SERVERS, name)) name = loc.protocol === "http:" && (loc.hostname === "localhost" || loc.hostname === "127.0.0.1") ? "local" : "prod";
@@ -74,7 +74,7 @@ export function serverChoice(search = debugSearch(), loc = location) {
 
 // ---------- what the hello and the lobby messages carry ----------
 const clientVersion = () => { try { return document.querySelector('meta[name="game-version"]')?.getAttribute("content") || "0"; } catch (e) { return "0"; } };
-// the outfit he wears (paid wardrobe items included) and his own gear — the server trusts them, clamped to the shop's maximums (AC 11)
+// the outfit he wears (paid wardrobe items included) and his own gear — the server trusts them, clamped to the shop's maximums
 export const lookMsg = () => ({ type: "setLook", look: keptLook() });   // SPEC-078: + the accessories, by id (a Room that does not know them drops the fields); SPEC-083: the kept look, with only the accessories this device may wear
 export function gearMsg() {
   const glove = progress.equip[0] ?? "none", inv = progress.inv;
@@ -88,13 +88,13 @@ export function ensureName() {
   return n;
 }
 export const nameMsg = () => { const n = ensureName(); return { type: "setName", adj: n.adj, animal: n.animal }; };
-// the owner's map (AC 12, core/progress-rules.js mapOfProgress: the Room decodes it with the same file) from his progress, as this device sees it
+// the owner's map (core/progress-rules.js mapOfProgress: the Room decodes it with the same file) from his progress, as this device sees it
 export const progressMsg = () => ({ type: "setProgress", worlds: mapOfProgress(progress, entitlement()) });
-// SPEC-046 AC 4: the owner's saved share of the level's coins for the friends (the Room validates it again)
+// SPEC-046: the owner's saved share of the level's coins for the friends (the Room validates it again)
 export const shareMsg = (pct = onlineShareField()) => ({ type: "setShare", pct });
 
 // ---------- the connection ----------
-// ?lag: both directions are delayed by net.lag ms; SPEC-062 AC 3 ?jitter: each message by a random 0…net.jitter ms more — but never past the one before it (a socket keeps its order)
+// ?lag: both directions are delayed by net.lag ms; SPEC-062 ?jitter: each message by a random 0…net.jitter ms more — but never past the one before it (a socket keeps its order)
 // (one delay line per direction, not one timer per message: timers cut their delay to whole milliseconds, so two messages released together could run in the other order — delay.js)
 const lastAt = { out: 0, in: 0 }, lines = { out: makeDelayLine(), in: makeDelayLine() };
 function later(fn, dir) {
@@ -120,13 +120,13 @@ export function fail(code) {
   if (ws) { const s = ws; ws = null; try { s.close(); } catch (e) { /* closed */ } }
   if (code === "serverOlder") watchHealth();
 }
-// SPEC-072 AC 14: "online is resting" — the room server says busy (a Durable Object over its quota or its spending cap), answers something we have no word for, or cannot be reached while the site itself answers.
+// SPEC-072: "online is resting" — the room server says busy (a Durable Object over its quota or its spending cap), answers something we have no word for, or cannot be reached while the site itself answers.
 // The two ways a page learns it: the server's own `busy` (a 503 with the CORS headers, a refused socket, the Room's `error busy`) and, when the platform answers for it with no CORS headers (the Worker's daily
 // quota) or not at all, a failed request with a site that is up (siteAnswers)
 // serverOlder (SPEC-060): the Room speaks an older version of the shared game than this client (the site was deployed before its server, or an app is newer than the server): nothing to update on this device
 const FATAL = new Set(["roomNotFound", "roomFull", "roomLocked", "rateLimited", "needFull", "roomClosed", "serverOlder"]);
 
-// SPEC-072 AC 14: the room server could not be reached: the phone or the server? The site is asked once (a request of its own origin; any HTTP answer, a 404 too, says the site is there). The URL is
+// SPEC-072: the room server could not be reached: the phone or the server? The site is asked once (a request of its own origin; any HTTP answer, a 404 too, says the site is there). The URL is
 // `version.txt?probe=<time>`, never `./`: the service worker answers `./` from its cache when the network is gone, which would make an offline phone say "resting"; this one it passes to the network,
 // where it fails with the phone's own connection (SPEC-054: inside the native app the page is served from the device, so the probe proves nothing there and SPEC-054 decides another check)
 async function siteAnswers() {
@@ -142,7 +142,7 @@ async function unreachable() {
   if (mine === gen && intent === "open" && !net.error) fail(up ? "resting" : "unreachable");   // (left the screen, or something else ended the session, meanwhile: nothing to say)
 }
 
-// ---------- the version check (SPEC-060 AC 7, 8) ----------
+// ---------- the version check (SPEC-060) ----------
 /**
  * GET /health once, with a short timeout (CFG.ONLINE.HEALTH_TIMEOUT): the server's COMPAT version against ours →
  * "ok" (the same) · "updateRequired" (the server's is newer: this game must update) · "serverOlder" (the server's is older, or says none: it is being updated) · null (no answer, a wrong one: go on as before).
@@ -174,7 +174,7 @@ export async function preflight(go = null) {
   if (verdict === "updateRequired" || verdict === "serverOlder") { fail(verdict); return; }
   if (go) go();
 }
-// AC 8: "the server is updating" asks /health again every CFG.ONLINE.HEALTH_RETRY s while the screen is open: when the server has caught up the screen turns into the normal entry
+// "the server is updating" asks /health again every CFG.ONLINE.HEALTH_RETRY s while the screen is open: when the server has caught up the screen turns into the normal entry
 function watchHealth() {
   clearInterval(healthTimer);
   const mine = gen;
@@ -185,7 +185,7 @@ function watchHealth() {
     else if (verdict === "updateRequired") fail("updateRequired");   // the other way round now: this game is the old one
   }, CFG.ONLINE.HEALTH_RETRY * 1000);
 }
-// SPEC-060 AC 5: the level this device built is not the one the Room built (levelSignature): say so, leave the room cleanly (the Room frees the slot, a bot plays it, the others play on), show the update message
+// SPEC-060: the level this device built is not the one the Room built (levelSignature): say so, leave the room cleanly (the Room frees the slot, a bot plays it, the others play on), show the update message
 export function levelMismatch() {
   // straight on the socket, not through the ?lag delay line (`send` → `later`): fail() closes the socket at once, and a delayed "mismatch" would find it closed and never reach the Room
   if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify({ type: "mismatch" })); net.sent++; net.sentBy.mismatch = (net.sentBy.mismatch ?? 0) + 1; note("→", "mismatch"); } catch (e) { /* closed */ } }
@@ -196,10 +196,10 @@ export function levelMismatch() {
 function tellRoomState(prev, m) {
   try { if (hooks.roomState) hooks.roomState(prev, m); } catch (e) { /* a sound is not worth the room */ }
 }
-const FORWARD = new Map([["shareChanged", "share"], ["found", "found"], ["econ", "econ"]]);   // message type → the hook that gets it (SPEC-063 AC 9 the owner's share, SPEC-076 a kid took the level's sticker)
+const FORWARD = new Map([["shareChanged", "share"], ["found", "found"], ["econ", "econ"]]);   // message type → the hook that gets it (SPEC-063 the owner's share, SPEC-076 a kid took the level's sticker)
 function forward(m) { const hook = FORWARD.get(m.type); if (hook && hooks[hook]) hooks[hook](m); }
 // (the owner's map and share go out with the first roomState that names him after EACH welcome: a Room that came back from a deploy may have lost the last choices — it stores the lobby a moment after them —
-// and the Room ignores a message that changes nothing; a new owner (the crown passed) says his map and his share, SPEC-046 AC 6)
+// and the Room ignores a message that changes nothing; a new owner (the crown passed) says his map and his share, SPEC-046)
 let progressSent = false, shareSent = false;
 // what the Room says goes through the decoders of core/snapshot.js once (SPEC-106): a message that is none is dropped, and everything after reads a checked shape
 function onRoomState(raw) {
@@ -216,7 +216,7 @@ function takeResult(raw) {
   const problems = [], m = decodeResult(raw, problems);
   for (const what of problems) ports.logError(new Error("online result: " + what));
   if (!m) return;
-  if (m.id) send({ type: "resultAck", id: m.id });   // SPEC-113 AC 5: the Room keeps a result until it is acknowledged (and sends it again at a rejoin); one applied before is acknowledged again, never applied twice (play.js onResult)
+  if (m.id) send({ type: "resultAck", id: m.id });   // SPEC-113: the Room keeps a result until it is acknowledged (and sends it again at a rejoin); one applied before is acknowledged again, never applied twice (play.js onResult)
   net.result = m;
   if (hooks.result) hooks.result(m);
   if (net.state && net.state.owner === net.slot) send(progressMsg());
@@ -244,15 +244,15 @@ function onMessage(m) {
 // after the welcome: who we are in the lobby — name, look, gear (the Room keeps them for the lobby and the level)
 let econFor = null;   // the token the economy events counted in net.econ belong to
 function afterWelcome() {
-  if (token !== econFor) { net.econ = { rd: 0, id: 0 }; econFor = token; }   // SPEC-113 AC 5: the Room counts a kid's event ids from 1 in each slot: a new kid (a new token, maybe another slot) starts again
+  if (token !== econFor) { net.econ = { rd: 0, id: 0 }; econFor = token; }   // SPEC-113: the Room counts a kid's event ids from 1 in each slot: a new kid (a new token, maybe another slot) starts again
   const n = nameMsg();
   if (n) send(n);
   send(lookMsg());
   send(gearMsg());
   if (net.view !== null) sendPing();   // a welcome in the middle of a level (the line came back): the Room has no round trip or view of this kid yet
 }
-// SPEC-062 AC 6: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts.
-// SPEC-096 AC 4: and, in a level, `view` — the ms the other characters are drawn behind the newest snapshot (interp.js delay): the Room rewinds Dad by what this kid really sees
+// SPEC-062: a ping carries the round trip of the last pong (`rtt`): the Room keeps a running estimate per kid for its lag compensation. play.js pings once as a level starts.
+// SPEC-096: and, in a level, `view` — the ms the other characters are drawn behind the newest snapshot (interp.js delay): the Room rewinds Dad by what this kid really sees
 export function sendPing() { send({ type: "ping", t: Date.now(), ...(net.ping !== null ? { rtt: net.ping } : {}), ...(net.view !== null ? { view: net.view } : {}) }); }
 function startPing() {
   clearInterval(pingTimer);
@@ -279,11 +279,11 @@ function open(code) {
 }
 // the socket is gone (it closed, or it went silent): reconnect with the token
 function lose(sock) { if (ws !== sock) return; ws = null; clearInterval(pingTimer); closed(); }
-// SPEC-068 AC 6: a phone that changes network keeps a socket that never closes: in a level the Room's snapshots are the heartbeat, in the lobby its pongs (a ping every PING_EVERY s).
+// SPEC-068: a phone that changes network keeps a socket that never closes: in a level the Room's snapshots are the heartbeat, in the lobby its pongs (a ping every PING_EVERY s).
 // Called every frame with its time (a hidden tab adds none, so coming back is not silence); the limit passed, the socket is closed from here and goes the normal way of a drop.
 // A Room that welcomes and then says nothing must not be knocked at for ever: a silence close keeps the backoff growing (welcome does not reset it), LIVE_TRIES of them in a row end the session
 // ("unreachable"), and only a socket that has lived LIVE_STABLE limits clears the count
-// SPEC-113 AC 5: the acknowledgement of the economy events goes out at most every ACK_GAP_MS (the Room's bucket for messages other than input is 10 a second)
+// SPEC-113: the acknowledgement of the economy events goes out at most every ACK_GAP_MS (the Room's bucket for messages other than input is 10 a second)
 const ACK_GAP_MS = 250;
 let ackDue = false, ackAt = 0;
 export function econApplied() { ackDue = true; flushAcks(performance.now()); }   // (at once when the gap allows: a hidden tab runs no frames, and the Room sends the whole unacknowledged queue with each new event)
@@ -339,7 +339,7 @@ export function joinRoom(code) {
   if (!validCode(code)) { fail("roomNotFound"); return; }
   open(code);
 }
-// a new room: POST /rooms with what the hello says about us (the Full game, AC 7), then the socket with the one-time owner key
+// a new room: POST /rooms with what the hello says about us (the Full game), then the socket with the one-time owner key
 export async function createRoom() {
   fresh();
   const mine = gen;                                  // an answer that comes after we left (or started another room) is not ours any more
@@ -348,7 +348,7 @@ export async function createRoom() {
   net.server = srv.name;
   if (!srv.url) { fail("unavailable"); return; }
   let res;
-  try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField(), compat: COMPAT.version }) }); }   // SPEC-046 AC 4: the creator's saved share travels with the entitlement
+  try { res = await fetch(serverUrls(srv.url).rooms, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...helloFields(), share: onlineShareField(), compat: COMPAT.version }) }); }   // SPEC-046: the creator's saved share travels with the entitlement
   catch (e) { if (mine === gen && net.status === "connecting") await unreachable(); return; }
   if (mine !== gen || net.status !== "connecting" || intent !== "open") return;   // left the screen meanwhile
   if (res.status === 403) { const why = await res.json().then(b => b && b.error, () => null); if (mine === gen) fail(why === "needFull" ? "needFull" : "other"); return; }   // 403: the Full game is missing — or the Origin was refused, which is no business of the Full game
@@ -388,10 +388,10 @@ export function shareLink(code = net.code, loc = location, base = CFG.ONLINE.SHA
 export function configureNet(search = debugSearch()) {
   const q = new URLSearchParams(search), ms = (name, max) => { const v = Number(q.get(name)); return Number.isFinite(v) && v > 0 ? Math.min(max, Math.round(v)) : 0; };
   net.lag = ms("lag", 2000);
-  net.jitter = ms("jitter", 1000);          // SPEC-062 AC 3: the lag lab — an extra random 0…jitter ms on every message
-  net.netdebug = q.get("netdebug") === "1";   // SPEC-062 AC 1
+  net.jitter = ms("jitter", 1000);          // SPEC-062: the lag lab — an extra random 0…jitter ms on every message
+  net.netdebug = q.get("netdebug") === "1";   // SPEC-062
 }
-// SPEC-062 AC 1: the network panel on or off (the grown-ups switch; ?netdebug=1 at the start): the hello says it when the socket opens, a switch while connected tells the Room with `netdebug`
+// SPEC-062: the network panel on or off (the grown-ups switch; ?netdebug=1 at the start): the hello says it when the socket opens, a switch while connected tells the Room with `netdebug`
 export function setNetdebug(on) {
   net.netdebug = !!on;
   if (welcomed) send({ type: "netdebug", on: net.netdebug });

@@ -37,8 +37,8 @@ import { endPhone, loseDesktop, losePhone, pauseDesktop, pausePhone, winDesktop 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
 
-// the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings, grownups)
-// SPEC-110: the screens a level ends on (win, lose), by device; SPEC-050 AC 7: over a friend's end screen the card "{name} started the next level!"
+// the screens that are one call, on a computer and on a phone alike (lang, online, settings, grownups)
+// SPEC-110: the screens a level ends on (win, lose), by device; over a friend's end screen the card "{name} started the next level!"
 const END_PHONE = { win: endPhone, lose: losePhone }, END_DESK = { win: winDesktop, lose: loseDesktop };
 function endScreen(draw) { draw(); if (ui.onlineNext) overCard(drawNextStarted); }
 const ONE_CALL = { home: () => { drawHome(); drawNewDot("home:shop", albumDot() || rewardDot()); },   // (SPEC-076: a new sticker's red dot on the Character button; SPEC-078: and a new accessory's)
@@ -98,7 +98,7 @@ function drawOverlay() {
   else if (END_DESK[mode]) endScreen(END_DESK[mode]);
 }
 
-// SPEC-074 AC 5: every screen but the game (the menus, pause, win) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
+// SPEC-074: every screen but the game (the menus, pause, win) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the
 // effects, markers and mood only draw, and the lists they fill are emptied at the start of each pass); the game screen is drawn once
 export function drawUI(t) {
   ui.draws++;
@@ -106,8 +106,8 @@ export function drawUI(t) {
   layoutPass(() => drawFrame(t, wall), mode, mode !== "play" && !wall);
 }
 function drawFrame(t, wall) {
-  ui.buttonsGen = ui.screenSeq;                                       // SPEC-025 AC 7d: this frame's buttons belong to the screen now
-  // SPEC-040 AC 10: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
+  ui.buttonsGen = ui.screenSeq;                                       // SPEC-025: this frame's buttons belong to the screen now
+  // SPEC-040: edgeArrows and hudRects are emptied, not remade (the __bb getters copy them)
   ui.buttons = []; ui.homeInfo = null; ui.progressInfo = null; ui.mapState = null; ui.cardInfo = null; ui.cardRect = null; ui.storyInfo = null; ui.sceneInfo = null; ui.bonusNote = null; ui.winLine = ""; ui.mmShown = false; ui.edgeArrows.length = 0; ui.hudRects.length = 0; ui.cards.length = 0; ui.downDrawn = []; ui.textOverflows = []; ui.textSizes = {}; ui.bannerRect = null; ui.bellRect = null; ui.freezeRect = null; ui.tipInfo = null; ui.kitHintRect = null; ui.heardHintRect = null; ui.tutorialHintRect = null; ui.stickMarks = []; ui.shopLayout = null; ui.winPanel = null; ui.settingsInfo = null; ui.albumInfo = null; ui.dots.length = 0;
   if (!paperUI()) paperCache.length = 0;                           // SPEC-020: и листы бумажных панелей — вне бумажных экранов
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
@@ -125,7 +125,7 @@ function drawFrame(t, wall) {
   ui.rotateShown = false;
   if (wall) drawWall();
 }
-// SPEC-038 AC 2: under the "turn the phone" notice nothing is pressed (and not outside the phone mode either)
+// SPEC-038: under the "turn the phone" notice nothing is pressed (and not outside the phone mode either)
 function drawWall() {
   ui.buttons = []; ui.rotateShown = true;
   ctx.fillStyle = "rgba(20,30,25,.92)"; ctx.fillRect(0, 0, UW, UH);

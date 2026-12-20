@@ -1,14 +1,12 @@
-// SPEC-040 AC 2 / AC 5 (RR-42, RR-50): fewer draw calls for the map. After buildMap3D has made the whole map as hundreds of small
+// SPEC-040 (RR-42, RR-50): fewer draw calls for the map. After buildMap3D has made the whole map as hundreds of small
 // meshes, batchMap draws all that stand still as InstancedMeshes: one per (geometry, material, shadow flags), the instance matrices being
-// the meshes' world matrices — the outline hulls included (each hull has its own scale and shift, they are just more instances of the
-// part's shape). The original meshes stay in the scene graph, hidden (visible = false): tests and probes that walk the graph (look3D)
-// still find every part and hull; three.js does not draw an invisible object, nor cast its shadow.
+// the meshes' world matrices — the outline hulls included (just more instances of the part's shape). The original meshes stay in the
+// scene graph, hidden (visible = false): tests and probes that walk the graph (look3D) still find every part and hull.
 //
-// Trees and bushes fade when a Little One or the Big One is behind them. A fading object is drawn from its own transparent materials
-// (ownMat(…, true): the same toon colour with alpha), and only while it fades; the rest of the time it is the instanced, opaque twin
-// (the same colour from the shared toon(colour) material, the hulls from the shared OUTLINE) — so a tree is transparent "until a fade
-// starts, then while fading, and opaque again when it is fully back" (AC 5). Switching is setFading(): the twin's instances are zeroed
-// (a zero-scale matrix draws nothing and casts nothing) and the object's own meshes are shown, or the other way round.
+// Trees and bushes fade when a Little One or the Big One is behind them: while it fades, an object is drawn from its own transparent
+// materials (ownMat(…, true)); the rest of the time it is the instanced, opaque twin (the shared toon(colour) material, the hulls the shared
+// OUTLINE). Switching is setFading(): the twin's instances are zeroed (a zero-scale matrix draws nothing and casts nothing) and the
+// object's own meshes are shown, or the other way round.
 // Client module.
 
 import * as THREE from "three";
@@ -22,7 +20,7 @@ const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 // own, in the colour pass and in the shadow pass.
 const RETIRED = 5;
 const retire = o => { o.layers.set(RETIRED); o.userData.batched = true; };
-// SPEC-095 AC 3: a retired original is never drawn and never moves again, so the per-frame matrix update must not walk it. A subtree that holds only
+// SPEC-095: a retired original is never drawn and never moves again, so the per-frame matrix update must not walk it. A subtree that holds only
 // retired meshes (a part and its hull, or a whole tree's worth of parts) gets a do-nothing updateMatrixWorld on its top node: the walk stops there and
 // the nodes keep the matrices they had when they were retired (the graph itself is untouched: tests and probes still find every part and hull). A lone
 // hull that is still drawn is not retired, so its parent and the ancestors stay in the walk. Called once the batches of a map or a model are made.
@@ -170,16 +168,14 @@ export function fadeState(f) {
   return { a: +f.a.toFixed(3), fading: !!f.fading, transparent: !!(drawn && drawn.transparent), instanced: !f.fading && f.inst.length > 0 };
 }
 
-// ---------- SPEC-040 AC 2, SPEC-102: a character is a few skinned meshes ----------
+// ---------- SPEC-102: a character is a few skinned meshes ----------
 // A model is a few moving nodes (the rig, two legs, two arms, the head, the cape, the mouth, the brows) each carrying a dozen small meshes
-// — a part and its outline hull each, a mesh per colour of the face, the hair, the hat, the outfit. mergeModel (SPEC-040) joined, per moving node,
-// the meshes of one material into one mesh in that node's own space: a draw call per node and material (13 for a Little One). SPEC-102 joins them
-// across the nodes: the moving nodes are the bones of one skeleton, every vertex belongs to the node its part was on (weight 1: a rigid part, as
-// it moved before), so the model costs a draw call per material — the colours of all its parts (one vertex-coloured toon mesh) and the outline hulls
-// of all of them (one mesh). The materials are the very same objects (the cloak, the blush and the colour changes of a boss still work on them) and
-// the original meshes stay in the graph, hidden. What is not joined: a part that is hidden when the model is built (boots, the cast, the shield, the
-// ghost: switched on and off during play), the things the game switches or moves by themselves (m.dyn: gloves, the dizzy stars, the blush, the sweat,
-// the blink light), transparent ones, mirrored ones.
+// — a part and its outline hull each, a mesh per colour. mergeModel joins them across the nodes: the moving nodes are the bones of one
+// skeleton, every vertex belongs to the node its part was on (weight 1: a rigid part), so the model costs a draw call per material — the
+// colours of all its parts (one vertex-coloured toon mesh) and the outline hulls of all of them (one mesh). The materials are the very same
+// objects (the cloak, the blush and the colour changes of a boss still work on them); the original meshes stay in the graph, hidden. Not
+// joined: a part hidden when the model is built (boots, the cast, the shield, the ghost: switched on and off during play), what the game
+// switches or moves by itself (m.dyn: gloves, the dizzy stars, the blush, the sweat, the blink light), transparent and mirrored ones.
 const normalM = new THREE.Matrix3(), vv = new THREE.Vector3();
 // Parts of different colours are joined into one mesh when their material is a plain toon one (toon(colour): the shared 2-tone gradient, front
 // faces, no emission, not changed during play): the colour of each part goes into a vertex colour and the mesh is drawn with this one

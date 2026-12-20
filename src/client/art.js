@@ -1,5 +1,5 @@
 // SPEC-011: the art loader (art, artFile, artLoad, artGate, artVersion), the sprite tables (ITEM_ART, POP_ART, EMOJI_ART,
-// …); the paper of the menu screens is ui/paper.js. Client module (moved out of index.html in Phase C).
+// …); the paper of the menu screens is ui/paper.js. Client module.
 
 import { ART_NAMES, ART_RESIDENT } from "./art-names.js";
 import { CFG } from "../core/config.js";
@@ -11,10 +11,10 @@ import { simMode } from "./screen.js";
 //  SPEC-020: КАРТИНКИ (assets/*.webp — их делает npm run assets из рисунков в art/)
 // =====================================================================
 // Постоянные картинки (ART_RESIDENT: HUD, кнопки, значки, вещи, эффекты, бумага, логотип) грузятся и декодируются один раз при старте.
-// SPEC-040 AC 1: остальные (комиксы, обучение, фоны карт, гардероб, домики) — когда экран впервые их рисует (art(name) просит файл и пока
+// SPEC-040: остальные (комиксы, обучение, фоны карт, гардероб, домики) — когда экран впервые их рисует (art(name) просит файл и пока
 // отдаёт null — вызывающий рисует кодом) и отпускаются, когда их не рисовали LOOK.ART.releaseMs (artSweep): в памяти только то, что на
 // экране. Фон карты текущего мира держит main.js (artKeep). art(name) — готовая картинка или null; рисуем так:
-// const img = art("logo"); if (img) ctx.drawImage(img, …); else <рисунок кодом, как раньше>. Нет папки assets/ (страница
+// const img = art("logo"); if (img) ctx.drawImage(img, …); else <рисунок кодом>. Нет папки assets/ (страница
 // claude.ai) или файл не загрузился — игра работает и без картинок. Список между метками пишет scripts/assets.js.
 // имя или свой путь → { img, state: "idle" | "loading" | "ok" | "bad", own, lazy, seen } (own — картинка по своему пути, в счёт загрузки не
 // входит; lazy — не постоянная: idle, пока не попросили; seen — когда её просили в последний раз)
@@ -80,7 +80,7 @@ export function artFailed(name) {
   const a = artImgs.get(name);
   return !a || a.state === "bad" || (!!a.failedAt && a.state !== "ok");
 }
-// SPEC-048 AC 1: every picture of the list is in memory or known to be missing (a failed picture never blocks: the screen draws its fallback)
+// SPEC-048: every picture of the list is in memory or known to be missing (a failed picture never blocks: the screen draws its fallback)
 export function artReady(names) {
   for (const n of names) {
     const a = artImgs.get(n);
@@ -89,10 +89,10 @@ export function artReady(names) {
   }
   return true;
 }
-// SPEC-048 AC 1: starts loading the pictures of the next screen and keeps them (main.js asks every frame, so artSweep, which releases what was not
+// SPEC-048: starts loading the pictures of the next screen and keeps them (main.js asks every frame, so artSweep, which releases what was not
 // asked for, never takes them while the screen they are for is on the way)
 export function artPrefetch(names) { for (const n of names) art(n); }
-// SPEC-048 AC 3: a picture the screen change stopped waiting for (ART_WAIT ran out) fades in over LOOK.ART_FADE s when it arrives (artFade: 0…1)
+// SPEC-048: a picture the screen change stopped waiting for (ART_WAIT ran out) fades in over LOOK.ART_FADE s when it arrives (artFade: 0…1)
 let lateN = 0;
 function lateOff(a) { if (a.late) { a.late = false; lateN--; } }
 export function artLate(names) {
@@ -116,7 +116,7 @@ function artRequest(a, name) {
 }
 // фон карты текущего мира и всё, что надо держать на виду: просим картинку, не рисуя её (main.js, каждый кадр)
 export const artKeep = name => { art(name); };
-// SPEC-040 AC 1: отпустить не постоянные картинки, которых не просили дольше LOOK.ART.releaseMs (main.js, каждый кадр; проверка не чаще
+// SPEC-040: отпустить не постоянные картинки, которых не просили дольше LOOK.ART.releaseMs (main.js, каждый кадр; проверка не чаще
 // LOOK.ART.sweepMs). Картинка снова idle: её просят заново, когда экран вернётся (пока — рисунок кодом)
 let lastSweep = 0;
 export function artSweep(now = performance.now()) {
@@ -129,7 +129,7 @@ export function artSweep(now = performance.now()) {
     a.img = null; a.state = "idle"; lateOff(a);
   }
 }
-// SPEC-032 AC 6: прозрачные поля картинки (доли её ширины / высоты): l, r — по средней трети строк, t, b — по средней трети столбцов
+// SPEC-032: прозрачные поля картинки (доли её ширины / высоты): l, r — по средней трети строк, t, b — по средней трети столбцов
 // (видимый край нарисованной наклейки, не прозрачное поле вокруг; SPEC-074: край — где наклейка нарисована в половине строк, inset.js, а не в самой выступающей); меряется один раз на картинку; нет картинки — нули
 const insetCache = new Map();
 export function artInset(name) {
@@ -160,7 +160,7 @@ export const PAPER_BTN = (() => {
   const M = LOOK.MENU_LOOK;
   return { [M.play]: "btn_green", [M.ok]: "btn_green", [M.storyBtn]: "btn_pink", [M.shop]: "btn_orange", [M.back]: "btn_grey", [M.icon]: "btn_grey", [M.nav]: "btn_grey",
     [M.dice]: "btn_orange", [M.map.ring]: "btn_pink", [LOOK.PAPER.offBtn]: "btn_grey",
-    [M.friends]: "btn_purple", [M.blue]: "btn_blue" };   // SPEC-059 AC 9: 44_buttons_extra — the Online button, Share, the Character screen\'s Friends (btn_purple); SPEC-075: btn_blue — the grown-ups button of Settings
+    [M.friends]: "btn_purple", [M.blue]: "btn_blue" };   // SPEC-059: 44_buttons_extra — the Online button, Share, the Character screen\'s Friends (btn_purple); SPEC-075: btn_blue — the grown-ups button of Settings
 })();
 // вещи (магазин, главный экран, HUD) — v1/staff и 12_icons
 export const ITEM_ART = { mittens: "item_mittens", mega: "item_mega_mittens", kisses: "item_kiss", rescues: "icon_bandaid" };
@@ -185,14 +185,14 @@ export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_q
   "✔": "ui_check", "✘": "ui_cross", "✕": "ui_cross", "🔒": "padlock", "🩹": "icon_bandaid", "💋": "item_kiss", "⭐": "star_gold", "🪙": "item_coin",
   "📖": "menu_story", "🏆": "tab_progress", "🎒": "menu_character", "🏠": "ui_home", "👕": "shop_wardrobe",
   "🛡": "icon_shield", "🍌": "item_banana", "👟": "item_boots", "👻": "item_cape", "❤": "heart_full", "🤝": "shop_quick_help",
-  // SPEC-032 AC 18: emoji still drawn as text → art we already had; AC 19: the new sheet 35_icons_more (ui_hug … ui_tiptoe)
+  // SPEC-032: emoji still drawn as text → art we already had, and the sheet 35_icons_more (ui_hug … ui_tiptoe)
   "🎁": "ui_gift", "🌐": "ui_globe", "🔊": "ui_sound_on", "🔇": "ui_sound_off", "⛶": "ui_fullscreen", "✨": "fx_sparkle", "🎉": "fx_confetti",
   "💗": "fx_hearts", "💫": "fx_dizzy", "💦": "fx_steam_left", "🔁": "round_restart",
   "🌳": "world_park", "⚽": "world_field", "🏙": "world_city", "🏫": "world_school", "🏖": "world_beach", "❄": "world_winter",
   "🍉": "item_watermelon", "🧁": "icon_cupcake", "✈": "item_paperplane", "🧊": "item_snowball",   // SPEC-043: Dad's marks and the tip card (⚽ and ❄ stay the Field's and Winter's world icons above: a frozen Dad shows 🧊)
   "🤗": "ui_hug", "😴": "ui_sleep", "💤": "ui_sleep", "❗": "ui_alert", "🏁": "ui_flag", "👀": "ui_eyes", "⏱": "ui_timer", "👣": "ui_tiptoe", "🔍": "ui_magnifier",
   "⏭": "ui_skip",   // SPEC-049: 42_icons_extra — the practice's Skip (the home screen's music switch draws ui_music_on / ui_music_off itself, home.js)
-  // SPEC-052 AC 8: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
+  // SPEC-052: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
   "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus",
   "🌧": "ui_coin_rain", "🏅": "badge_hugs" };   // SPEC-109: the win screen's "Medals" line draws the hug medal; SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
 // SPEC-052: the online screens' icons (sheet 43, lazy: not resident — the home screen's 25 MB budget): the online screens list them in screenArt, the win screen of an online level lists the two it uses
@@ -213,7 +213,7 @@ export function artPick(name) {
   for (let n = name; n; n = ART_FALLBACK[n]) if (art(n)) return n;
   return null;
 }
-// SPEC-042 AC 11 / 13: the "New here!" card — which sheet and panel of it shows each world's trick (40: Park, Field, City, School; 41: Beach, Winter; the panels'
+// SPEC-042: the "New here!" card — which sheet and panel of it shows each world's trick (40: Park, Field, City, School; 41: Beach, Winter; the panels'
 // fractions are LOOK.TIP_LOOK.panels), the trick icons and the world items' icons (sheet 37 and the older ones), and their emoji for when the art is missing
 export const TIP_ART = { park: ["tips_main", 0], field: ["tips_main", 1], city: ["tips_main", 2], school: ["tips_main", 3], beach: ["tips_bonus", 0], winter: ["tips_bonus", 1] };
 export const TRICK_ICON = { puddles: "ui_puddle", sprinklers: "ui_sprinkler", truck: "ui_truck", bell: "ui_bell", waves: "ui_wave", footprints: "ui_snowprints" };
@@ -222,7 +222,7 @@ export const TRICK_EMOJI = { puddles: "💦", sprinklers: "🚿", truck: "🍦",
 export const WORLD_ITEM_ART = { banana: ["item_banana", "🍌"], football: ["item_football", "⚽"], cupcake: ["icon_cupcake", "🧁"], plane: ["item_paperplane", "✈️"], watermelon: ["item_watermelon", "🍉"], snowball: ["item_snowball", "❄️"] };
 export const itemIcon = world => (WORLD_ITEM_ART[CFG.WORLD_ITEM[world]] || WORLD_ITEM_ART.banana)[0];
 export const itemEmoji = world => (WORLD_ITEM_ART[CFG.WORLD_ITEM[world]] || WORLD_ITEM_ART.banana)[1];
-// SPEC-048 AC 2: ONE definition of the lazy pictures each big screen shows — the screens draw them through these (houseArt, tipArt) and `screen-art.js`
+// SPEC-048: ONE definition of the lazy pictures each big screen shows — the screens draw them through these (houseArt, tipArt) and `screen-art.js`
 // lists the same names, so a picture a screen starts to draw cannot be forgotten there (a test compares what a screen drew with its list)
 export const houseArt = (world, side) => `house_${world}_${side}`;   // side: "kids" | "dad" — the level card's preview (ui/level-preview.js)
 // what the level start shows from the lazy sprites: the world's trick icon and its item icon (HUD, the tip's lines)
@@ -232,7 +232,7 @@ export const tipPics = world => ({ sheet: TIP_ART[world]?.[0], trick: TRICK_ICON
 export const tipArt = world => Object.values(tipPics(world)).filter(Boolean);
 // the level card: the map page behind it and the houses of its preview
 export const cardArt = world => [mapBgArt(world), houseArt(world, "kids"), houseArt(world, "dad")];
-// SPEC-032 AC 7: the icons of the rules on the How to play page, in the order of RULE_ICONS (one definition: the page draws them, screen-art.js lists them)
+// SPEC-032: the icons of the rules on the How to play page, in the order of RULE_ICONS (one definition: the page draws them, screen-art.js lists them)
 export const RULE_ART = ["heart_full", "ui_eyes", "shop_quick_help", "ui_timer", "house_kids", "item_banana", "ui_tiptoe"];
 // комиксы глав (8_start, 9_1…9_4, 26_1/26_2, 10_end)
 export const STORY_ART = { began: "story_start", park: "story_park", field: "story_field", city: "story_city", school: "story_school",

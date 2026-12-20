@@ -1,4 +1,4 @@
-// SPEC-020 / SPEC-011 AC 8c: the names of the sprites in assets/ — written by npm run assets (scripts/assets.js) between the
+// SPEC-020 / SPEC-011: the names of the sprites in assets/ — written by npm run assets (scripts/assets.js) between the
 // markers below; do not edit by hand.
 // art:start
 export const ART_NAMES = [
@@ -44,7 +44,7 @@ export const ART_NAMES = [
   "snake_school", "snake_beach", "snake_winter", "snake_tip", "item_boots", "item_cape", "item_banana", "item_mittens",
   "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full", "heart_half", "heart_empty"
 ];
-// SPEC-040 AC 1: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops
+// SPEC-040: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops
 export const ART_RESIDENT = [
   "menu_bg", "logo", "icon_shield", "icon_bandaid", "icon_cupcake", "icon_angry_heart", "btn_green", "btn_pink",
   "btn_orange", "btn_grey", "round_play", "round_pause", "round_sound", "round_restart", "cloud_heart_full",

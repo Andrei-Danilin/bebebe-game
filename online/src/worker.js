@@ -1,4 +1,4 @@
-// SPEC-013 AC 1 / 2 / 8: the Worker — the only public door. Routes: GET /health, POST /rooms, GET /ws?room=CODE (WebSocket upgrade → the Room
+// SPEC-013: the Worker — the only public door. Routes: GET /health, POST /rooms, GET /ws?room=CODE (WebSocket upgrade → the Room
 // named by the code). Every request first passes the Origin check (CFG.ONLINE.ORIGINS + the environment's ORIGINS_EXTRA, SPEC-014) and, for rooms and joins, the per-IP limit kept by the
 // Limiter Durable Object (named by a salted daily hash of the IP, an IPv6 one cut to its /64: it keeps the joins of the minute in memory and the leases of the rooms the address has in play in its storage).
 // What the Worker can refuse by itself (a wrong Origin, a code that cannot exist, a body that is too big) it refuses before any Durable Object is called, and a Durable Object that fails (a spending
@@ -17,7 +17,7 @@ import { Stats } from "./stats.js";
 export { Limiter, Room, Stats };
 
 const ROOM_TRIES = 5;           // POST /rooms: codes tried before giving up (a code is refused when its Room is live)
-const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more is refused unread, and reading stops at the first chunk past MAX_BODY bytes (SPEC-072 AC 10)
+const MAX_BODY = 256;           // POST /rooms: the body is { entitlement, share, compat } — a few dozen bytes; a request that declares more is refused unread, and reading stops at the first chunk past MAX_BODY bytes (SPEC-072)
 const DEV_SALT = "bebebe-dev-salt";   // deployed environments have the real one as the IP_SALT secret (SPEC-014: put by hand per environment, `wrangler secret put IP_SALT --env <name>`); the hash is only a daily-rotating bucket name
 // outside dev (a test server: TEST_HOOKS=1; `npm run online:dev`: DEV=1) a missing IP_SALT is a deployment mistake: the door stays shut rather than limit by a public salt
 const isDev = env => env.TEST_HOOKS === "1" || env.DEV === "1";
@@ -36,7 +36,7 @@ function clientIp(request, url, env) {
 }
 const addressKey = (request, url, env) => ipKey(clientIp(request, url, env), env.IP_SALT ?? DEV_SALT);
 const limiterOf = (env, key) => env.LIMITER.get(env.LIMITER.idFromName(key));
-// SPEC-072 AC 12: every call to a Durable Object goes through here and fails as a DoError (what the platform said is not kept: the log has the name of the failure only); a test server (TEST_HOOKS=1) can make one
+// SPEC-072: every call to a Durable Object goes through here and fails as a DoError (what the platform said is not kept: the log has the name of the failure only); a test server (TEST_HOOKS=1) can make one
 // kind fail the way the platform does — `?_throw=limiter,room,stats` with `&_msg=cap|daily`
 class DoError extends Error {}
 async function doCall(env, url, kind, call) {
@@ -46,7 +46,7 @@ async function doCall(env, url, kind, call) {
   } catch { throw new DoError(kind); }
 }
 
-// SPEC-014 AC 6: GET /metrics — counts only ({ roomsLive, playersLive, roomsCreatedToday, slowSteps, protocolErrors, rejectedJoins }, from the Stats object). Open where the environment says so
+// SPEC-014: GET /metrics — counts only ({ roomsLive, playersLive, roomsCreatedToday, slowSteps, protocolErrors, rejectedJoins }, from the Stats object). Open where the environment says so
 // (METRICS_OPEN=1: dev only since SPEC-072; staging and production have the secret METRICS_KEY in the X-Metrics-Key header); anything else is a plain 404 (the route does not announce itself)
 const statsOf = env => env.STATS.get(env.STATS.idFromName("global"));
 function metricsAllowed(request, env) {
@@ -71,8 +71,8 @@ function noteCount(env, ctx, kind) {
 const noteRejected = (env, ctx) => noteCount(env, ctx, "rejectedJoins");
 
 // the POST body ({ "entitlement": "free" | "full", "share": 0…100, "compat": 1…9999 }): the creator's entitlement (anything else, or no body, is undefined), his saved share of the level's coins for
-// friends (SPEC-046 AC 4: validated as setShare is; a missing or wrong one is the default) and the version of the shared online game he runs (SPEC-060: missing or malformed = 0, an old client).
-// SPEC-072 AC 10: reading stops at the first chunk past MAX_BODY bytes; → null when there are more
+// friends (SPEC-046: validated as setShare is; a missing or wrong one is the default) and the version of the shared online game he runs (SPEC-060: missing or malformed = 0, an old client).
+// SPEC-072: reading stops at the first chunk past MAX_BODY bytes; → null when there are more
 async function readBody(request) {
   const reader = request.body?.getReader(), chunks = [];
   let n = 0;
@@ -89,7 +89,7 @@ async function readBody(request) {
   } catch { return { compat: 0 }; }
 }
 
-// SPEC-072 AC 6: a room is made only while its address has fewer than ROOMS_OPEN_PER_IP in play: the Limiter of the address holds a lease for it (the Room renews it and frees it), and a room that
+// SPEC-072: a room is made only while its address has fewer than ROOMS_OPEN_PER_IP in play: the Limiter of the address holds a lease for it (the Room renews it and frees it), and a room that
 // could not be made frees the place again (only a place this attempt took: a code that is live under another room of the address must not release that room's lease). → { code, ownerKey }, "limited" (the
 // address has its rooms) or null after ROOM_TRIES live codes
 async function createRoom(env, url, key, share = CFG.ONLINE.SHARE_DEFAULT) {
@@ -113,10 +113,10 @@ async function postRooms(request, url, env, ctx, headers) {
   if (length !== null && !(/^\d{1,3}$/.test(length) && Number(length) <= MAX_BODY)) return json({ error: "tooBig" }, 413, headers);   // nothing is read of a body that says it is big
   const body = await readBody(request);
   if (body === null) return json({ error: "tooBig" }, 413, headers);
-  // AC 7: hosting needs the Full game when CFG.MONETIZATION.enforce (off in the beta). POST /rooms has no hello, so the body says { entitlement }; the creator's
+  // hosting needs the Full game when CFG.MONETIZATION.enforce (off in the beta). POST /rooms has no hello, so the body says { entitlement }; the creator's
   // first hello says it again (room.js). Trusted for now: a store receipt check is a later spec
   const mon = env.TEST_HOOKS === "1" && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION;
-  // SPEC-060 AC 4: a client of another version of the shared online game never makes a room: an older one must update (426), a newer one (the site was deployed first) waits for this server (409)
+  // SPEC-060: a client of another version of the shared online game never makes a room: an older one must update (426), a newer one (the site was deployed first) waits for this server (409)
   const verdict = compatVerdict(body.compat ?? 0, serverCompat(env));
   if (verdict !== "ok") {
     log(verdict === "old" ? "compat_old" : "compat_new");
@@ -164,7 +164,7 @@ export default {
     if (!route) return json({ error: "notFound" }, 404, headers);
     if (route !== metrics && !env.IP_SALT && !isDev(env)) { log("ip_salt_missing"); return json({ error: "misconfigured" }, 500, headers); }
     try { return await route(request, url, env, ctx, headers); }
-    catch (e) {   // SPEC-072 AC 12: a Durable Object that fails is `busy`, never the platform's own page; anything else of ours is logged by its kind and is `busy` too
+    catch (e) {   // SPEC-072: a Durable Object that fails is `busy`, never the platform's own page; anything else of ours is logged by its kind and is `busy` too
       log(e instanceof DoError ? "do_error" : "worker_error");
       return route === upgrade ? refusedSocket("busy") : json({ error: "busy" }, 503, headers);
     }

@@ -8,7 +8,7 @@
 //                    (online/play.js): a missed dependency fails safe, per level, instead of drawing the wrong walls. Pure: reads the game it is given. Core module.
 
 /**
- * SPEC-060 AC 2. When the probe test fails (`node scripts/compat-probe.js --diff <old.json>` says what moved):
+ * SPEC-060. When the probe test fails (`node scripts/compat-probe.js --diff <old.json>` says what moved):
  *  - BUMP `version` (and set `probe` to the new hash, `--write`; CHANGELOG line "Online: older versions must update") when an older client on the newer Room, or a newer client on the older Room,
  *    would draw, walk, settle coins or read a result differently, or would send or receive a message or field the other side rejects or drops while relying on it. That includes changing or
  *    removing a field of any server→client message (result, roomState, snapshot, welcome) and adding a result line reason. A CFG.ONLINE.PROTOCOL bump is always a bump (it is in the probe).
@@ -52,5 +52,5 @@ export function levelShape(g) {
     trick: T ? { name: T.name, keepsOut: !!T.keepsOut, pieces: T.pieces, meta: T.meta } : null
   };
 }
-/** the signature of one built level: 14 hex characters (AC 5) @param {any} g */
+/** the signature of one built level: 14 hex characters @param {any} g */
 export const levelSignature = g => hash53(JSON.stringify(levelShape(g)));

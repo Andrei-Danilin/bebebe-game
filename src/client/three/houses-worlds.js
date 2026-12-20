@@ -71,7 +71,7 @@ function plankStrips(roof, color, n) {
   for (let i = 0; i < n; i++) im.setMatrixAt(i, mtx.makeTranslation((i / n - 0.5) * (roof.len - 0.6), roof.rh * 0.42 + 0.03, roof.span / 2 * 0.58).multiply(rot.makeRotationX(Math.atan2(roof.rh, roof.span / 2))));
   roof.add(im, mat);
 }
-// SPEC-044 AC 2: Dad's mess on the roof, where the top-down camera sees it: a sock lying on it, a heap of trash, wavy stink lines over it
+// SPEC-044: Dad's mess on the roof, where the top-down camera sees it: a sock lying on it, a heap of trash, wavy stink lines over it
 // (the sock and the trash are own transparent parts: they fade with the roof; the stink lines are one instanced tube)
 function roofMess(roof, B) {
   const spot = (t, x) => (roof.flat ? { x, y: roof.rh + 0.01, z: roof.span / 2 * (1 - t * 1.4), rx: 0 } : slopeAt(roof, t, x));

@@ -45,7 +45,7 @@ function addFace(head, r, opts = {}) {
   const kid = !opts.big && !opts.small, mr = kid ? K.smile : 0.17, mw = kid ? K.smileW : 0.045;
   const mouth = new THREE.Mesh(new THREE.TorusGeometry(r * mr, r * mw, 6, 12, Math.PI), toon(INK3));
   mouth.rotation.z = Math.PI; mouth.position.set(0, -r * 0.3, r * 0.93); head.add(mouth); f.mouth = mouth;
-  // SPEC-040 AC 2: the features of the face cast no shadow of their own (the head's shadow is the same shape; one shadow draw each less)
+  // SPEC-040: the features of the face cast no shadow of their own (the head's shadow is the same shape; one shadow draw each less)
   head.traverse(o => { if (o.isMesh && (f.eyes.includes(o) || f.cheeks.includes(o) || f.brows.includes(o) || o === mouth)) o.userData.noShadow = true; });
   return f;
 }
@@ -347,7 +347,7 @@ export function setBigFace(m, color) {
 
 export const bossScale = b => (b.boss ? LOOK.BOSS_SCALE : 1);   // SPEC-022: босс крупнее (вид; круг столкновений тот же)
 export let charGroup = new THREE.Group();
-// SPEC-012 AC 1b: the 3D models of the shown game, keyed by entity ("L<id>" for a Little One, "big"): game entities hold only plain data
+// SPEC-012: the 3D models of the shown game, keyed by entity ("L<id>" for a Little One, "big"): game entities hold only plain data
 export const models = new Map();
 export const modelOf = e => (e ? models.get(e.isBig ? "big" : "L" + e.id) : undefined);
 function buildCharacters() {
@@ -370,13 +370,13 @@ function buildCharacters() {
   charGroup.add(bm.root);
   made.push(bm);
   models.set("big", bm);
-  mergeModels(made);                     // SPEC-040 AC 2, SPEC-102: a draw call per material (skinned meshes on one skeleton), not per part
+  mergeModels(made);                     // SPEC-040, SPEC-102: a draw call per material (skinned meshes on one skeleton), not per part
 }
-// SPEC-040 AC 3: how many times the scene was rebuilt (a new look, a new level, a restored context): main.js draws the world once after each,
+// SPEC-040: how many times the scene was rebuilt (a new look, a new level, a restored context): main.js draws the world once after each,
 // even under a full-screen page (the picture on the canvas is stale)
 export const rebuilt = { n: 0 };
 export const noteRebuilt = () => { rebuilt.n++; };
-// SPEC-040 AC 4: the build in its parts, so the warm-up behind the level card (warm.js) can do them one frame at a time. The map is built
+// SPEC-040: the build in its parts, so the warm-up behind the level card (warm.js) can do them one frame at a time. The map is built
 // when the level is not the one built (mapKey); the characters when their looks (and the Big One's) are not those of the models there —
 // a new game of the same level with the same team (Play after the warm-up, Retry) keeps the models. Both return whether they built.
 export function rebuildMap3D() {

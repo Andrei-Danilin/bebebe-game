@@ -43,7 +43,7 @@ const SIMPLE_ART = {
   lose: () => ({ sig: "lose", now: LOSE_ART, next: [...cardArt(G.world), ...levelArt(G.world), mapBgArt(G.world)] }),   // SPEC-110: Try again opens the level, Map the map
   play: () => ({ sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] }),
   home: () => ({ sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] }),
-  online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076 AC 7e: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another
+  online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another
   shop: () => (ui.shopTab === "album" ? { sig: "shop:album", ...albumArt() } : { sig: "shop", now: ui.shopTab === "progress" ? [SECRETS_ART] : [], next: [...wardrobeArt(), ...albumArt(albumStartPage()).now, ...albumArt(bookPage()).now] })   // (SPEC-078: the accessories the wardrobe shows, and the album page the Album opens on, come a screen ahead; SPEC-089: and the Book of secrets, which the Secrets button of Progress opens on, with its picture)
 };
 // the screens that draw from one fixed list: SPEC-075 settings (the crown and the key)
@@ -91,7 +91,7 @@ export function artHolding() {
 // a frame that threw must not leave input dead (main.js frame())
 export function clearHold() { holding = false; shown = null; holdSince = 0; pendingSince = 0; }
 const rec = { on: false, log: /** @type {any[]} */ ([]) };
-// SPEC-048 AC 9: the recorder — each frame the loop ran: the screen on the canvas, whether the frame was held (nothing drawn), the screen the game is
+// SPEC-048: the recorder — each frame the loop ran: the screen on the canvas, whether the frame was held (nothing drawn), the screen the game is
 // at, and (for a frame that drew) the listed pictures the screen lacked, whether the wait had run out (`late`) and how far a late picture has faded in (`fade`, 0…1)
 export function recordFrames(on) { rec.on = !!on; if (on) rec.log = []; }
 export const frameLog = () => rec.log.map(f => ({ ...f, missing: [...f.missing] }));

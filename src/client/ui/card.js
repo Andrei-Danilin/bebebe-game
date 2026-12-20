@@ -75,7 +75,7 @@ export function pressCard() {
   (b || el).click();
   return true;
 }
-// SPEC-050 AC 8: Escape, pad B (input.js) and the system Back (back.js) on an open card press the way out of the TOP card (the last .bb-card: the one drawn over the others) — its [data-back]
+// SPEC-050: Escape, pad B (input.js) and the system Back (back.js) on an open card press the way out of the TOP card (the last .bb-card: the one drawn over the others) — its [data-back]
 // button ("No", "Later", "No, keep it") or its ✕ / OK ([data-act=close]); one place instead of a branch per card. False when the top card has neither (the Oops card has none and stays, even over a card that has).
 // A card marks its way out with `opts.back` of showCard
 export function cardCancel() {

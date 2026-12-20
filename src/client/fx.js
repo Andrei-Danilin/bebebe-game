@@ -1,4 +1,4 @@
-// SPEC-011 / SPEC-012 AC 5: the client's effects — popText, burst, clientFx (flying texts, particles, shake), bannerTick, and the
+// SPEC-011 / SPEC-012: the client's effects — popText, burst, clientFx (flying texts, particles, shake), bannerTick, and the
 // drain of the core's effect events (drainEvents: sounds, particles, translated pop texts, shake, wide-push rings, hints);
 // stepGame — one step of the local game by the caller's dt (__bb.update, the sim runs, the tests: devices → step → effects and their
 // timers); runFrame — one frame of live play (the accumulator's whole CFG.STEP steps, SPEC-034). Client module.
@@ -55,7 +55,7 @@ export function hintTick(dt) {
   for (const at of secretTick(dt)) burst(at.x, at.y, "splash", D.color, D.n);   // SPEC-077: the boots of a kid who splashed drip
 }
 
-// ---------- SPEC-012 AC 5: the core's effect events ----------
+// ---------- SPEC-012: the core's effect events ----------
 // the text of a pop: an I18N key in the player's language (a function gets the args; a table gets args[0]); key null — args[0] itself
 function popWords(e) {
   if (e.key == null) return e.args[0];
@@ -94,7 +94,7 @@ export function drainEvents() {
   const list = g.fx;
   g.fx = [];
   for (const e of list) {
-    if (e.type === "game") {                                // SPEC-012 AC 6 / 10: coins, spent, result; a practice win goes on with the tutorial
+    if (e.type === "game") {                                // SPEC-012: coins, spent, result; a practice win goes on with the tutorial
       if (e.e.type === "practiceWin") tutorialNext(); else applyGameEvent(e.e);
       // a secret has two handlers: applyGameEvent records it (the save, the note, the long part), and the one-off part (word, burst, sound) is drawn here, in the client's visual randomness
       if (e.e.type === "secret") noGameRng("fx", () => jokeFx(e.e));
@@ -129,7 +129,7 @@ export function stepGame(dt) {
   coreStep(dt);
   viewTick(dt);
 }
-// SPEC-034 AC 1: one frame of live play — the one function the frame loop calls in play (__bb.frame feeds it simulated frame times).
+// SPEC-034: one frame of live play — the one function the frame loop calls in play (__bb.frame feeds it simulated frame times).
 // The accumulator takes the frame time and gives n whole CFG.STEP steps; the devices are read once and apply to all n steps (the
 // 💋 / 🩹 flags fire at the first); the game time moves by n × STEP only. The view (texts, particles, rings, shake) is client-only
 // and ages by the frame time. A step that leaves play or builds another game (a win, a practice win) ends the frame's stepping; outside play it does nothing.

@@ -1,4 +1,4 @@
-// SPEC-040 AC 4 (RR-48): the warm-up behind the level card. Opening the card of a level (chooseStop sets ui.warm) is the one moment the game knows
+// SPEC-040 (RR-48): the warm-up behind the level card. Opening the card of a level (chooseStop sets ui.warm) is the one moment the game knows
 // which level comes next and has a second or more before it starts, so the work that made the first frames of a level hitch is done then, one
 // stage a frame, while the card is shown:
 //   game   — the showcase game of that level (G.level = the card's level; the menus' backdrop: it takes a copy of the rng stream, so Play still

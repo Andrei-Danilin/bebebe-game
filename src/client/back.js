@@ -1,4 +1,4 @@
-// SPEC-033 AC 13 (D-14): the system Back (Android: the installed app and the browser) and Escape on the home screen ask "Leave the game?".
+// SPEC-033 (D-14): the system Back (Android: the installed app and the browser) and Escape on the home screen ask "Leave the game?".
 // - history.pushState keeps one guard entry on top of the game's own: a real Back (popstate) lands one entry below the guard; the
 //   game handles that Back and puts the guard back (one Back = one step), so the page is never left by accident.
 // - Back on any other screen does what Escape / ◀ does there: flow.js goBack (map → home, card → map, play → pause, …). An open
@@ -75,7 +75,7 @@ function leave() {
   hideCard("leave");
   backInfo.leaves++;
   if (backInfo.noLeave) return;
-  if (exitApp()) return;                   // SPEC-054 AC 6: the app closes through Capacitor's App plugin
+  if (exitApp()) return;                   // SPEC-054: the app closes through Capacitor's App plugin
   if (nothingBehind()) { closeWindow(); return; }
   try {
     if (onGuard) leaving = true;           // the guard is on top — one Back takes it, the next one leaves
@@ -124,7 +124,7 @@ function backStep() {
 export function initBack() {
   if (simMode) return;
   ui.homeBack = () => { if (!leaveCancel()) askLeave(); };   // flow.js goBack on the home screen (Escape, pad B): ask — or, with the dialog open, No
-  // SPEC-054 AC 6 (RR-70): in the app Back is Capacitor's backButton event (a registered listener replaces the WebView's own history Back): no history guard, no popstate
+  // SPEC-054 (RR-70): in the app Back is Capacitor's backButton event (a registered listener replaces the WebView's own history Back): no history guard, no popstate
   if (isNative()) { nativePlugin("App")?.addListener("backButton", backStep); return; }
   window.addEventListener("popstate", onPop);
   window.addEventListener("pagehide", () => { closing = true; });

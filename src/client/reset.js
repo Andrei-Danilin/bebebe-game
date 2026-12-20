@@ -1,5 +1,5 @@
-// SPEC-011 / SPEC-039 (from progress.js): the reset of the progress (SPEC-033: its buttons are on the grown-ups page, behind the gate) and
-// "a whole save replaced the progress". The reset (AC 6b): the first tap arms it (the button shows resetCancel — a tap there cancels)
+// The reset of the progress (SPEC-033: its buttons are on the grown-ups page, behind the gate) and
+// "a whole save replaced the progress". The reset: the first tap arms it (the button shows resetCancel — a tap there cancels)
 // and a separate resetConfirm button appears at another place, which ignores taps for CFG.RESET_CONFIRM_DELAY s; before wiping, the
 // save is kept as bebebe-save-before-reset (undo on the grown-ups page, next to the reset). They rebuild the game on screen (level.js),
 // so they sit above it. Client module.
@@ -14,9 +14,9 @@ import { saveProgress } from "./progress.js";
 import { forgetHeldProgress, snapshotBeforeReset } from "./save.js";
 import { screenChanged, ui } from "./state.js";
 
-// ---------- AC 6b: reset progress ----------
+// ---------- reset progress ----------
 let armedAt = 0;                             // performance.now() of the arming tap
-const setArmed = v => { if (ui.resetArmed !== v) { ui.resetArmed = v; screenChanged(); } };   // SPEC-025 AC 7d: another button
+const setArmed = v => { if (ui.resetArmed !== v) { ui.resetArmed = v; screenChanged(); } };   // SPEC-025: another button
 // the reset button: the first tap arms (resetConfirm appears elsewhere); on the armed button (resetCancel) a tap cancels
 export function armReset() {
   if (ui.resetArmed) { setArmed(false); return; }

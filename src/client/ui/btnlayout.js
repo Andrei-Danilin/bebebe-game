@@ -22,7 +22,7 @@ export const btnMin = () => (PHONE ? minPx("main") : LOOK.BTN.minDesk);
 const iconMin = () => (PHONE ? cpx(LOOK.PHONE_BTN_MIN) : LOOK.BTN.minIcon);
 const padOf = text => (/^\S️?$/u.test(text) ? 0 : btnPad());   // one glyph (✕ ⏭ ?) has no padding: a small square button needs only itself
 
-// ---------- the roles and the safety net (SPEC-074 AC 1, 5) ----------
+// ---------- the roles and the safety net (SPEC-074) ----------
 const stepPx = () => px(LOOK.BTN.step);   // how far the safety net takes every role down at a time: 0.5 in the platform's own unit (CSS px on a phone)
 let steps = 0, fits = true, shrunk = null, naming = null;   // the screen's step-down now, whether this pass fit, what the last pass ended with, the list the pass at the role sizes is filling (only a search's own pass at 0 names: null otherwise)
 const memo = new Map();   // screen, size and language → { steps, culprits } the last time: the next frame starts there (SPEC-074 review: a search every frame cost 15 passes)
@@ -67,7 +67,7 @@ function search(p, top) {
 export const layoutShrunk = () => shrunk;
 
 // ---------- a button's width ----------
-// SPEC-074 AC 6: the paper pictures have a transparent margin; the label's padding is measured from the paper you SEE (art9Visible), so a button of height h also pays for the margin: both sides together, UI px,
+// SPEC-074: the paper pictures have a transparent margin; the label's padding is measured from the paper you SEE (art9Visible), so a button of height h also pays for the margin: both sides together, UI px,
 // of the widest paper picture (a layout does not know the colour yet; the difference between them is under a px). No paper on the game screen
 const PAPERS = [...new Set(Object.values(PAPER_BTN))];
 let gapPerH = 0;   // both side margins of the widest paper picture per unit of button height; kept once every paper picture is loaded
@@ -84,7 +84,7 @@ const FIT_SLACK = 0.01;   // px: a button made exactly as wide as btnNeed says m
 const isPaper = color => !!PAPER_BTN[color];
 /** the width a button of height h needs for `text` at `size`: the label as painted (labelInk: text and outline) and the room at both ends */
 const btnNeed = (text, size, h) => labelInk(text, size) + 2 * edgeOf(text, h);
-/** a button of height h that is `w` wide, or as wide as its label needs at `role` (× k: a margin for wider fonts) when that is more: a row with free room hands it out (SPEC-074 AC 4) */
+/** a button of height h that is `w` wide, or as wide as its label needs at `role` (× k: a margin for wider fonts) when that is more: a row with free room hands it out (SPEC-074) */
 export const btnWide = (w, text, role, h, k = 1) => Math.max(w, btnNeed(text, roleSize(role), h) * k);
 /** the width a label of `role` may take in a button w × h of `color` (what fitButton leaves it): for a text that picks its wording before the button is made (priceLabel) */
 const btnRoom = (w, h, color, role) => w - 2 * edgeOf("xx", h, isPaper(color)) - labelStroke(roleSize(role));
@@ -216,7 +216,7 @@ export function iconTab(x, y, w, h, a, role) {
   const vis = art9Visible(paper, x, y, w, h, corner), { size, tw } = iconGroup(vis, { icon: pic, ic: tabPic(h), icMin: tabPicMin(h), text: a.text, role });
   Object.assign(regButton(x, y, w, h, a.full, a.act, a.id, tw), { size, role, vis, paper: true });
 }
-// SPEC-030 AC 8 / SPEC-032 AC 6 / SPEC-074 AC 6: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred
+// SPEC-074: the home screen's button — the icon at the left (btnIconGap × h from the painted button's visible left edge, so the icons of a column are one size), the label centred
 // in the painted (visible) button with its outline and padX at both ends, or, if it runs onto the icon, moved right by exactly that much (a label that does not fit even then: noteMisfit). Without pictures a plain
 // button. Returns the geometry for __bb.homeInfo.buttons: { id, x, y, w, h, gap, vis, icon: { x, y, w, h }, label: { x, w (the painted width), cx, size, shifted } }, or null for the plain one
 export function homeButton(x, y, w, h, a, role) {

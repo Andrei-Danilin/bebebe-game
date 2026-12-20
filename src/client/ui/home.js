@@ -53,9 +53,8 @@ export function drawPill(p, x, y, maxW) {
   return rect;
 }
 // SPEC-017: кнопки главного экрана — первая крупная («Играть»), остальные под ней; key — клавиши, pad — кнопки геймпада.
-// Одно место для обеих раскладок и для клавиатуры/геймпада (SPEC-013 добавит сюда «Онлайн»). SPEC-026: «Магазин» стал «Персонажем»
-// (та же клавиша B и кнопка Y; id «home:shop» прежний — переименовано только то, что видит игрок); icon — картинка слева от надписи
-// (SPEC-027: 28_menu_icons; не загрузилась — прежняя 21_icons_ui, ART_FALLBACK), emoji — вместо неё, когда картинок нет
+// Одно место для обеих раскладок и для клавиатуры/геймпада. «Персонаж» — клавиша B и кнопка Y; id «home:shop» прежний (его знают тесты и сохранения)
+// icon — картинка слева от надписи (28_menu_icons; не загрузилась — 21_icons_ui, ART_FALLBACK), emoji — вместо неё, когда картинок нет
 const homeActions = () => {
   const M = LOOK.MENU_LOOK;
   return [
@@ -63,10 +62,10 @@ const homeActions = () => {
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
     { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
-  ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050 AC 2: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
+  ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
 };
-// маленькие значки настроек (справа, w × h), звука (слева от них), музыки (ещё левее) и языка (самый левый, langW × h); x1 — правый край. SPEC-047: два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
-// SPEC-020: с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка. SPEC-075: самый правый — шестерёнка «Настройки» (на бежевом круге картинки, как звук)
+// маленькие значки настроек (справа, w × h), звука (слева от них), музыки (ещё левее) и языка (самый левый, langW × h); x1 — правый край. Два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
+// с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка; самый правый — шестерёнка «Настройки» (на бежевом круге картинки, как звук)
 // a round picture button of the corner (the sound and settings icons: the picture carries its own beige badge): the picture and the button over it; no picture — the plain button with `face` (o: pic, text, face, act, id)
 function cornerIcon(r, o) {
   if (drawArtFit(o.pic, r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w, r.h) * 1.05)) regButton(r.x, r.y, r.w, r.h, o.text, o.act, o.id, Math.min(r.w, r.h));
@@ -122,9 +121,9 @@ export function homePad(b) {
   if (act) act(); else if (b === 1) goBack();
   return !!act;
 }
-// SPEC-038 AC 5: плашка внизу главного экрана (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана; нажатие — n.act. Две плашки — друг над другом. «Готова новая версия» (applyUpdate, update.js: рабочий воркер берёт
-// управление и страница перезагружается); SPEC-075: «Картинка упрощена…» (откроет Настройки на строке «Картинка»), с глазами слева
-// the same yellow note for both: the web's (a newer service worker, a tap reloads) and the app's (SPEC-097: a verified game bundle waits; a tap flushes the saves and switches to it, only here on the home screen;
+// SPEC-038: плашка внизу главного экрана (жёлтая бумажка): целиком, шире не LOOK.UPDATE_NOTE.maxW экрана; нажатие — n.act. Две плашки — друг над другом. «Готова новая версия» (applyUpdate, update.js: рабочий воркер берёт
+// управление и страница перезагружается); «Картинка упрощена…» (откроет Настройки на строке «Картинка»), с глазами слева
+// the same yellow note for both: the web's (a newer service worker, a tap reloads) and the app's (a verified game bundle waits; a tap flushes the saves and switches to it, only here on the home screen;
 // a press that did not work says so in the note's words, and the next tap tries again)
 function updateNote() {
   const app = appUpdateWaiting();
@@ -154,7 +153,7 @@ export function drawHome() {
   if (drawArtCover("menu_bg", 0, 0, UW, UH)) { const k = Math.min(img.naturalWidth / UW, img.naturalHeight / UH), w = UW * k / img.naturalWidth; bg = { x: (1 - w) / 2, w }; }
   // без картинки фона — бумажная карточка, как раньше (значки — в её углу)
   const f = PHONE ? phoneFrame(!bg) : menuFrame(D, !bg);
-  // SPEC-038 AC 5: «Готова новая версия» (SPEC-075: и «Картинка упрощена») — плашки внизу по центру, нижняя — новая версия; колонке остаётся место над ними
+  // SPEC-038: «Готова новая версия» (SPEC-075: и «Картинка упрощена») — плашки внизу по центру, нижняя — новая версия; колонке остаётся место над ними
   const U = LOOK.UPDATE_NOTE, notes = homeNotes(), oneH = PHONE ? cpx(U.phoneH) : U.h, noteH = notes.length ? notes.length * oneH + (notes.length - 1) * c(U.gap) : 0, noteGap = noteH ? c(U.gap) : 0;
   const top = PHONE ? f.Y0 : bg ? D.top : D.y + D.top, edge = PHONE ? f.Y1 : bg ? UH - D.top : D.y + D.h - D.top, bottom = edge - noteH - noteGap;
   homeCorners(f, bg);

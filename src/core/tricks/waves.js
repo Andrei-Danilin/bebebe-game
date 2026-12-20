@@ -1,4 +1,4 @@
-// SPEC-042 AC 9: Beach — waves. The Beach has no sea inside the fence, so the trick places its own shore band: strips `depth` cells deep along one
+// SPEC-042: Beach — waves. The Beach has no sea inside the fence, so the trick places its own shore band: strips `depth` cells deep along one
 // map edge (the bottom one, nearest the sea outside the fence; else the edge with the most free ground), on cells that are free and clear of the houses
 // and their door aprons. Every `every` s a wave rolls up over the band for `time` s: kids in it move at slowMul of their speed (fx.slow), Dad does not
 // enter it (fx.noDad; one caught inside walks straight out at his usual pace, like from a spray), and the bots and the autopilot route around it

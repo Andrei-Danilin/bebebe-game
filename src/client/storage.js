@@ -1,4 +1,4 @@
-// SPEC-025 AC 3b: the storage backends of the save module (save.js) — the only code in src/ that touches localStorage.
+// SPEC-025: the storage backends of the save module (save.js) — the only code in src/ that touches localStorage.
 // A backend is { get(key), set(key, value), remove(key), keys(), sync, peek(key) } and every method but peek returns a Promise that never rejects:
 // get → the stored text, null when the key is absent, undefined when it could not be read; set / remove → true when it worked;
 // keys → the stored bebebe-* keys; peek (SPEC-071) is get without the Promise: the stored text now, sync, localStorage only (a wrapped
@@ -32,7 +32,7 @@ export function wrapBackend(b) {
   };
 }
 
-// SPEC-054 AC 5 (RR-21): Capacitor's Preferences plugin (Android SharedPreferences "CapacitorStorage", which Auto Backup carries to a new phone) as a backend.
+// SPEC-054 (RR-21): Capacitor's Preferences plugin (Android SharedPreferences "CapacitorStorage", which Auto Backup carries to a new phone) as a backend.
 // `plugin` is Capacitor.Plugins.Preferences: get({ key }) → { value }, set({ key, value }), remove({ key }), keys() → { keys }. Every call is cut after `ms`, so a plugin
 // that never answers is a failed read or write (wrapBackend turns the rejection into undefined / false), never a stuck start. `sync`: each call posts its write to the bridge at once, inside
 // the call, and the bridge keeps the order of its calls — so a flush on hide has handed every write over before the page can be killed, and the save module never chains them. No peek.

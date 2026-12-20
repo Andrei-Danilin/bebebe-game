@@ -1,4 +1,4 @@
-// SPEC-042 AC 8: School — the bell ("Freeze!"). Every `every` s the bell rings for `ring` s after a `warn` s warning. During the ring Dad stops and
+// SPEC-042: School — the bell ("Freeze!"). Every `every` s the bell rings for `ring` s after a `warn` s warning. During the ring Dad stops and
 // looks all around (one full turn in the ring's time) and any kid who moves faster than a tiptoe within his sight is spotted: after the ring he goes
 // after the last spotted one (chase → lastSeen). Kids who stand still or tiptoe are not. How it meets Dad's other states: bigStep runs only once he
 // can act (not stunned, slipping, red or standing after a push — those win), never in the practice games, never while he walks home kind (the game

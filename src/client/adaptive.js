@@ -1,9 +1,9 @@
-// SPEC-040 AC 7 (RR-43, D-17): which quality tier the game draws with, and when it changes.
+// SPEC-040 (RR-43, D-17): which quality tier the game draws with, and when it changes.
 //  - Start: a pinned tier (the tests: window.__bbQuality) or the grown-ups' choice from the save (setQualityChoice) is used as it is; otherwise
 //    (auto) a short probe picks the tier: the home scene is drawn a few times at the high tier, the GPU waited for each time (readPixels), and the
-//    median ms per frame goes through pickTier (LOOK.QUALITY.probe: ≤ 10 ms high, else medium: auto never starts at low, SPEC-075 AC 12). A medium start is
+//    median ms per frame goes through pickTier (LOOK.QUALITY.probe: ≤ 10 ms high, else medium: auto never starts at low, SPEC-075). A medium start is
 //    probed once more after the first idle second on the home screen (retryIdleS: the page load and the shader compiling are over) and the better of
-//    the two wins (AC 13; both are on __bb.quality: probeMs, probeMs2). It takes a few tens of ms on a good
+//    the two wins (both are on __bb.quality: probeMs, probeMs2). It takes a few tens of ms on a good
 //    phone and at most LOOK.QUALITY.probe.maxMs on a slow one. It always draws at the high tier (a re-pick from the grown-ups page puts the high
 //    tier back first) and draws the scene as it is: at the start the home showcase, on the grown-ups page (a menu) the showcase too. What the
 //    start picks — the MSAA and the decor — waits for the first level build (the warm-up behind the card, or Play): no second renderer and no
@@ -13,7 +13,7 @@
 //    and the pixel ratio change at once; the MSAA and the decor at the next level build or the next pause (nothing freezes a frame of play).
 //  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode): the choice is saved and applied at once, the level goes on.
 //  - SPEC-097: a touch device is never probed — auto starts at LOOK.QUALITY.touchStart (medium: there it differs from high in the decor only), with no retry and no note; the note comes only below that tier (a step-down in play).
-//  - SPEC-075 AC 14: the home screen tells the player once per session, in a yellow note, that auto runs below high (qualityNoteOn): not while the start's retry is
+//  - SPEC-075: the home screen tells the player once per session, in a yellow note, that auto runs below high (qualityNoteOn): not while the start's retry is
 //    still to come, never after a tier was chosen by hand, and a step-down in play waits for the home screen.
 // Client module.
 
@@ -70,7 +70,7 @@ export function initQuality() {
 function autoStart(defer) {
   if (isTouch) { applyTier3D(startTier(true), defer); return; }
   pick(defer);
-  if (defer) retryIdleS = Q.tier === "high" ? null : 0;   // AC 13: a medium start gets one more probe on the idle home screen
+  if (defer) retryIdleS = Q.tier === "high" ? null : 0;   // a medium start gets one more probe on the idle home screen
 }
 // the grown-ups page, the tests: a choice (saved unless the tests pinned a tier), applied at once; auto probes again
 export function setQualityMode(m) {
@@ -82,7 +82,7 @@ export function setQualityMode(m) {
   if (m === "auto") autoStart(false); else applyTier3D(m);
   monitor.samples.length = 0; monitor.over = null;
 }
-// AC 13: the first idle second on the home screen (a hitch does not count) → the start's one retry
+// the first idle second on the home screen (a hitch does not count) → the start's one retry
 function retryProbe(realS, mode) {
   if (mode !== "home" || realS * 1000 > LOOK.QUALITY.probe.retryHitchMs) return;   // (realS is never negative: main.js clamps the first frame's rAF stamp, which is earlier than the start's clock)
   retryIdleS = (retryIdleS ?? 0) + realS;

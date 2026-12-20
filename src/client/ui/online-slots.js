@@ -1,4 +1,4 @@
-// SPEC-063 AC 8a / 8b (client): the five kids' slots of the online room (step 2 and the friends' waiting screen). A slot is split into a PICTURE AREA on top and a NAME BAND below it, tall enough for
+// SPEC-063 (client): the five kids' slots of the online room (step 2 and the friends' waiting screen). A slot is split into a PICTURE AREA on top and a NAME BAND below it, tall enough for
 // two lines at the slot's text size: the kid's hero (the flat figure of `drawKid`, or his own 3D hero once its picture is in), the crown and the bot badge are drawn in the picture area, the name only
 // in the band — never over the figure, at every screen size. A two-word name that does not fit on one line goes on two (nameFit: the first word above the rest), and is lowered to the floor only when
 // a word does not fit. The heroes are pictures made ONCE per look change (three/previews.js renderHeroPicture, the wardrobe's model and light) and kept per slot in `pics`; they are let go when the
@@ -34,7 +34,7 @@ export const slotName = (text, geo) => nameFit(text, geo.band.w, slotNameSize(),
 
 // ---------- the flat figure: the kid's colours as a small picture (before his hero's picture is in; a bot: grey) ----------
 const FLAT_H = 1.15, FLAT_TOP = 0.1;   // the figure drawn at scale s is FLAT_H·s tall (its hair and hat reach FLAT_TOP·s above `top`); heroBox gives it its width
-/** SPEC-064 AC 1: the box a kid's figure is drawn in — LOOK.HERO_PIC.aspect (the flat figure's own), as big as the picture area allows, centred in it. The flat figure and the 3D picture both cover exactly this box, so one replaces the other with no jump. */
+/** SPEC-064: the box a kid's figure is drawn in — LOOK.HERO_PIC.aspect (the flat figure's own), as big as the picture area allows, centred in it. The flat figure and the 3D picture both cover exactly this box, so one replaces the other with no jump. */
 function heroBox(pic) {
   const h = Math.min(pic.h, pic.w / LOOK.HERO_PIC.aspect), w = h * LOOK.HERO_PIC.aspect;
   return { x: pic.x + (pic.w - w) / 2, y: pic.y + (pic.h - h) / 2, w, h };
@@ -82,7 +82,7 @@ export function drawFace(cx, cy, r, look) {
   ctx.restore();
 }
 
-// ---------- the heroes' pictures (AC 8b): one per slot, made once per look, kept until the room is left ----------
+// ---------- the heroes' pictures: one per slot, made once per look, kept until the room is left ----------
 /** @type {Map<number, { i: number, key: string, w: number, h: number, canvas: HTMLCanvasElement | null, renders: number, at: number }>} */
 const pics = new Map();
 let budget = 0, totalRenders = 0;
@@ -111,7 +111,7 @@ export const slotPictureCount = () => pics.size;
 export const heroRenders = () => totalRenders;
 
 // ---------- the card ----------
-// SPEC-052 AC 8: a card's tags (owner, bot, reconnecting) are the pictures of EMOJI_ART in a row from (x, y); no picture (not loaded) — the emoji as text, as before
+// SPEC-052: a card's tags (owner, bot, reconnecting) are the pictures of EMOJI_ART in a row from (x, y); no picture (not loaded) — the emoji as text, as before
 function drawTags(list, x, y, sz) {
   const pic = sz * O().tagPic, gap = sz * O().tagGap;
   list.forEach((e, i) => {

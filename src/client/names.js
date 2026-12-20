@@ -45,5 +45,5 @@ export const nameOf = l => l.onlineName || nameFor(slotOf(l));   // SPEC-013: a 
 export const typedNames = () => ({ ...namesTyped, bots: [...namesTyped.bots] });
 export const noNames = () => ({ p1: "", p2: "", big: "", bots: Array.from({ length: BOT_SLOTS }, () => "") });
 
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (other modules change this module's state only through them)
 export function setNamesTyped(v) { namesTyped = v; }

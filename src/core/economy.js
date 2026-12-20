@@ -1,17 +1,17 @@
-// SPEC-011 AC 2b: the player's economy — the one owner of progress and the coin book. Core module.
+// The player's economy — the one owner of progress and the coin book. Core module.
 import { CFG } from "./config.js";
 import { logEvent } from "./events.js";
 import { freshProgress, grantRewards, loadProgress } from "./progress-rules.js";
 import { G } from "./active.js";
 
-// SPEC-011 AC 2b: экономика игрока — единственный владелец progress (простые данные: миры, монетки, запас, рукавицы, наряды,
+// Экономика игрока — единственный владелец progress (простые данные: миры, монетки, запас, рукавицы, наряды,
 // улучшения, заставки) и книги монеток ledger. Простые данные: хранилище не трогает и не сохраняет — клиент пишет progress после
-// каждого изменения, которое делает (SPEC-012 AC 5/6), и даёт сохранение при запуске (initSaves → setProgress). Менять progress.coins могут только addCoins / spendCoins (тест «only the ledger writes coins»).
+// каждого изменения, которое делает, и даёт сохранение при запуске (initSaves → setProgress). Менять progress.coins могут только addCoins / spendCoins (тест «only the ledger writes coins»).
 export let progress = freshProgress();
 // SPEC-009: книга монеток — события coins с загрузки страницы (startGame её не чистит), тоже не длиннее EVENT_LOG_MAX.
 // logCoins зовут только addCoins / spendCoins (у прогресса, ниже).
 export const ledger = [];
-// logged — событие coins, которое игра уже записала в журнал (SPEC-012 AC 6b: звёздочка): в книгу идёт оно, второго нет
+// logged — событие coins, которое игра уже записала в журнал (звёздочка): в книгу идёт оно, второго нет
 function logCoins(reason, amount, logged = null) {
   ledger.push({ ...(logged || logEvent("coins", { reason, amount })) });
   if (ledger.length > CFG.EVENT_LOG_MAX) ledger.splice(0, ledger.length - CFG.EVENT_LOG_MAX);

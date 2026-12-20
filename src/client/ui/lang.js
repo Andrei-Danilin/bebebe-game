@@ -1,6 +1,6 @@
-// SPEC-032 AC 13–15: the language screen of the very first launch (no save at all) — before the intro comic: four big paper
+// SPEC-032: the language screen of the very first launch (no save at all) — before the intro comic: four big paper
 // buttons with the language names in their own language, English highlighted as the default (Andrei), so Enter / A / a tap on
-// the highlighted one picks it. Old saves never see it; the globe on the home screen keeps working as before. Client module.
+// the highlighted one picks it. Old saves never see it; the globe on the home screen keeps working. Client module.
 
 import { LANG_NAMES, LANGS } from "../../i18n.js";
 import { art } from "../art.js";
@@ -21,7 +21,7 @@ export function openLangScreen() { ui.langSel = Math.max(0, LANGS.indexOf("en"))
 // the highlighted button moves (keys, the gamepad's cross): ±1 along a row, ±2 to the other row
 export function moveLangSel(d) { ui.langSel = (ui.langSel + d + LANGS.length) % LANGS.length; }
 // a language is chosen: saved at once (bebebe-save.lang, langAsked: true), then the home screen — the intro comic and the tutorial
-// follow as before
+// follow
 export function chooseLang(l = LANGS[ui.langSel]) {
   if (!LANGS.includes(l)) return;
   setLang(l);

@@ -1,4 +1,4 @@
-// SPEC-040 AC 3 (RR-47): when a frame draws the 3D world. A pure function of the screen and the clock — no DOM, no three.js — so a test can
+// SPEC-040: when a frame draws the 3D world. A pure function of the screen and the clock — no DOM, no three.js — so a test can
 // drive it with fake timestamps (__bb.view3D). main.js asks it once per frame; the answer is
 //   "world"    — render3D (sync the scene, draw it);
 //   "previews" — the wardrobe's previews on the saved picture of the world behind (the world itself is not drawn);

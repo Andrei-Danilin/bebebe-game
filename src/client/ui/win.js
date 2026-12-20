@@ -59,7 +59,7 @@ function winText() {
 // Каждый текст меряется с LOOK.TEXT_TEST_SCALE, сжимается не мельче min, потом режется «…»; части — в hudRects
 // (win-line:<reason> — название, win-num:<reason> — сумма; итог — :total), рамка всех строк — winPanel (для тестов).
 const RW_ICONS = { firstWin: "🏆", replay: "🔁", newStars: "⭐", star: "✨", hugs: "🤗", rescues: "🩹", lastHug: "❤", badges: "🏅", rests: "😴", onlineLevel: "🏆", onlineBonus: "👫", onlineToFriends: "🎁", onlineShare: "🤝", rain: "🌧" };   // SPEC-051: 🌧 is drawn as the ui_coin_rain picture (the coin sprite if it is missing)
-// SPEC-046 AC 10: the lines of an online result (play.js → server/sim.js resultsOf): the I18N key of each
+// SPEC-046: the lines of an online result (play.js → server/sim.js resultsOf): the I18N key of each
 const RW_ONLINE = Object.freeze({ onlineLevel: "rLevel", onlineBonus: "rFriendsBonus", onlineToFriends: "rToFriends", onlineShare: "rYourShare" });
 const RW_TEXT = Object.freeze({ ...RW_ONLINE, rain: "rLineRain" });   // SPEC-051: "Coin rain" is a top-level text (rLineRain), not a key of rw
 const rwName = reason => (RW_TEXT[reason] ? L()[RW_TEXT[reason]] : L().rw[reason] || reason);
@@ -133,7 +133,7 @@ function endActions() {
   const M = LOOK.MENU_LOOK, map = ["🗺 " + L().map, M.back, toMap];
   if (ui.onlineResult) return [["◀ " + L().backToRoom, M.ok, () => { if (ui.onlineDone) ui.onlineDone(); }]];   // SPEC-013: an online level ends back in the room
   if (mode === "lose") return [["🔁 " + L().again, M.ok, retryLevel], map];   // SPEC-110: Try again (the same level) · Map
-  const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032 AC 17: «Персонаж» (значок menu_character), не «Магазин»
+  const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032: «Персонаж» (значок menu_character), не «Магазин»
   if (G.level >= levelsPerWorld()) return [["🗺 " + L().map, M.ok, toMap], shop];   // мир пройден: дальше — карта
   return [[L().next(G.level + 1), M.ok, nextLevel], map, shop];
 }
@@ -158,9 +158,9 @@ export function endPhone() {
   // слева — заголовок и звёзды, справа — итоги и монетки, внизу — кнопки
   const onPaper = paperUI() && !!art("menu_bg"), { X0, X1, Y0, Y1, g } = phoneFrame(onPaper), lx = X0 + (X1 - X0) * 0.27, rx = X0 + (X1 - X0) * 0.72, colW = (X1 - X0) * 0.44;
   const rw = lastReward || NO_REWARD, bh = c(56);
-  // слева: заголовок, строка под ним, звёзды и за что они; справа — строки награды и итог (SPEC-009)
-  // SPEC-022: «Папа снова добрый!» — до двух строк, строка под ним — сразу под заголовком
-  // SPEC-033 AC 12: между заголовком и строкой — не меньше WIN_GAP × кегль строки; заголовок мельчает первым (до своего самого мелкого,
+  // слева: заголовок, строка под ним, звёзды и за что они; справа — строки награды и итог
+  // «Папа снова добрый!» — до двух строк, строка под ним — сразу под заголовком
+  // SPEC-033: между заголовком и строкой — не меньше WIN_GAP × кегль строки; заголовок мельчает первым (до своего самого мелкого,
   // потом остаётся как есть) так, чтобы заголовок, зазор и строка уместились над звёздами
   const sub = pRows(winText(), "main", 16, colW, 2, 900), ty0 = Y0 + c(4), gap = Math.max(c(2), LOOK.WIN_GAP * sub.sz), room = Y0 + c(LOOK.WIN_STARS.y) - c(LOOK.WIN_STARS.r) - c(LOOK.WIN_STARS.gap) - ty0 - sub.h - gap;
   let tb = pRows(winTitle(), "title", 32, colW, 2, 900);
@@ -243,7 +243,7 @@ export function pauseDesktop() {
 }
 export function winDesktop() {
   const f = endPaper(LOOK.PAPER.winBox);
-  // SPEC-033 AC 12: строка под заголовком рисуется первой, заголовок не выше, чем оставляет зазор LOOK.WIN_GAP × её кегль
+  // SPEC-033: строка под заголовком рисуется первой, заголовок не выше, чем оставляет зазор LOOK.WIN_GAP × её кегль
   const sub = lineRect("win:sub", labelFit(winText(), UW / 2, 146, 22, LOOK.PAPER.winBox[0] - 60, endInk("text", "#fff"), "center", 14), UW / 2, 146);
   // SPEC-022: «Папа снова добрый!» — одна строка, мельчает до 30; не влезла и такой (длинный босс, широкий шрифт) — две строки над зазором
   const title = winTitle(), maxW = LOOK.PAPER.winBox[0] - 60;

@@ -7,7 +7,7 @@ import { CFG, tierPrice } from "./config.js";
 // =====================================================================
 // ---------- Наряды маленьких: причёска, головной убор, куртка, штаны ----------
 const Nm = (en, es, pt, ru) => ({ en, es, pt, ru });   // SPEC-028: имя вещи на четырёх языках (было N3; N4 — соседи клетки)
-// SPEC-025 AC 3c: id — the hair in bebebe-save (outfits are stored by id, so the order of a list may change)
+// SPEC-025: id — the hair in bebebe-save (outfits are stored by id, so the order of a list may change)
 export const HAIRS = [
   { id: "brown", skin: "#ffd8b5", hair: "#6b3e1f", style: "short", name: Nm("Brown", "Castaño", "Castanho", "Каштановые") },
   { id: "blonde", skin: "#ffe0c2", hair: "#f2c14e", style: "long",  name: Nm("Blonde", "Rubia", "Loiro", "Светлые") },

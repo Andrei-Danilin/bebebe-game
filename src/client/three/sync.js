@@ -31,8 +31,8 @@ import { BIG_SCALE, camBase, camera, LITTLE_SCALE, P, renderer, scene, shadowsOn
 import { G } from "../../core/active.js";
 import { gloveOf, timersStopped } from "../../core/rules.js";
 
-// SPEC-012 AC 1d: where the Big One faces on screen — his dir, plus the client's menu spin while a menu is shown
-const shakeV = new THREE.Vector3();   // SPEC-040 AC 10: the camera shake offset, one scratch vector
+// SPEC-012: where the Big One faces on screen — his dir, plus the client's menu spin while a menu is shown
+const shakeV = new THREE.Vector3();   // SPEC-040: the camera shake offset, one scratch vector
 const bigFacing = () => G.big.dir + (inMenus() ? ui.menuSpin : 0);
 // ---------- Конус обзора и «зона обнимашек» ----------
 export const CONE_N = 48, coneBuf = [];
@@ -331,7 +331,7 @@ function syncBig(b, t) {
   frightPose(m, b, t);                                                         // SPEC-111: the snake popped out
   bigWorldPose(m, b, t);                                 // SPEC-043: the cupcake in his hands, the ice, the plane look — over the pose above
 }
-// SPEC-040 AC 5: a tree or bush is the opaque instanced drawing until its fade starts; while it fades (and while it stays faded) it is drawn
+// SPEC-040: a tree or bush is the opaque instanced drawing until its fade starts; while it fades (and while it stays faded) it is drawn
 // from its own transparent materials; once fully back (a within FADE_SETTLED of 1, nothing behind it) it snaps to 1 and is instanced again
 function fadeStep(f, goal) {
   const solid = goal === 1 && 1 - f.a < LOOK.FADE_SETTLED;
@@ -396,7 +396,7 @@ function syncScene(t) {
   return moving;
 }
 
-// SPEC-040 AC 3: draws the world (main.js asks cadence.js first); returns true while a fade is still moving. snap — the picture is also
+// SPEC-040: draws the world (main.js asks cadence.js first); returns true while a fade is still moving. snap — the picture is also
 // saved for the wardrobe's previews (previews.js), which then draw on it without drawing the world again
 export function render3D(t, snap = false) {
   ui.renders++;
@@ -404,7 +404,7 @@ export function render3D(t, snap = false) {
   const moving = syncScene(t);
   renderer.setViewport(0, 0, CSS_W, CSS_H);
   renderer.render(scene, camera);
-  ui.mainPass.calls = renderer.info.render.calls; ui.mainPass.triangles = renderer.info.render.triangles;   // SPEC-025 AC 15b
+  ui.mainPass.calls = renderer.info.render.calls; ui.mainPass.triangles = renderer.info.render.triangles;   // SPEC-025
   if (snap) snapshotWorld();
   if (previewsShown()) renderPreviews(t);   // SPEC-026: и на странице «Прогресс»
   return moving;

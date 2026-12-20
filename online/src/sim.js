@@ -1,4 +1,4 @@
-// SPEC-013 AC 3: the Room's game — the headless core (src/core) made from the lobby, fed with the clients' inputs, and read back as the compact
+// SPEC-013: the Room's game — the headless core (src/core) made from the lobby, fed with the clients' inputs, and read back as the compact
 // snapshots the clients draw from. No Workers API here (the core runs in Node too), so Node tests import it. The Room (room.js) owns the timer.
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
@@ -14,7 +14,7 @@ const gearFields = g => ({ glove: g.glove === "none" ? null : g.glove ?? null, g
 export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   const slots = lobby.slots.map((s, i) => {
     if (!s) return { slot: slotName(i), kind: "bot" };
-    // SPEC-068 AC 7: a kid who is away at Start is a bot for now but carries his gear (bots never spend it), so he has it when he is back
+    // SPEC-068: a kid who is away at Start is a bot for now but carries his gear (bots never spend it), so he has it when he is back
     const g = s.gear ?? {};
     return { slot: slotName(i), kind: s.awayUntil === null ? "player" : "bot", look: s.look, name: nameOf(s), ...gearFields(g), upgrades: g.upgrades ?? {} };
   });
@@ -45,7 +45,7 @@ export function gearBack(game, lobby) {
   });
 }
 export const humanGone = (game, i) => withGame(game, () => setSlotKind(game, i, "bot"));
-// SPEC-076 AC 7b: the stickers follow the kids who come and go during a level (the client of a kid who arrives places his own copy when he starts drawing, so the Room must hold the same one)
+// SPEC-076: the stickers follow the kids who come and go during a level (the client of a kid who arrives places his own copy when he starts drawing, so the Room must hold the same one)
 export const findJoined = (game, i, s) => withGame(game, () => joinFind(slotName(i), s.finds));
 export const findFreed = (game, i) => withGame(game, () => freeFind(slotName(i)));
 
@@ -59,21 +59,21 @@ export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
   constructor(maxQueue = INPUT_MAX_QUEUE) {
     this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.played = 0;
-    // SPEC-062 AC 7: the adaptive part — the Room's step clock (tick), the gaps between this kid's messages in steps over the last CFG.ONLINE.QUEUE_WINDOW s, the target they give, the budget of extra steps,
+    // SPEC-062: the adaptive part — the Room's step clock (tick), the gaps between this kid's messages in steps over the last CFG.ONLINE.QUEUE_WINDOW s, the target they give, the budget of extra steps,
     // and whether the queue is refilling (it ran dry: nothing is played until the target is there again)
     // SPEC-096: `shrunk` — the clock of the last time the target went up or down (it comes down one step per QUEUE_DECAY_S, never at once)
     this.clock = 0; this.lastPush = -1; this.shrunk = 0; this.gaps = /** @type {{ at: number, bucket: number }[]} */ ([]); this.hist = new Array(CFG.ONLINE.QUEUE_MAX + 2).fill(0);   // (hist: how many gaps of each size 0…QUEUE_MAX + 1 are in the window: the percentile needs no sort)
      this.tgt = CFG.ONLINE.INPUT_STEPS; this.credit = CFG.ONLINE.CATCHUP_BURST; this.waiting = true;
   }
-  /** SPEC-062 AC 2: the steps waiting to be played (the network panel's "queue depth") */
+  /** SPEC-062: the steps waiting to be played (the network panel's "queue depth") */
   depth() { return this.q.reduce((x, e) => x + e.n, 0) + this.rem; }
-  /** SPEC-062 AC 2: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
+  /** SPEC-062: the steps the Room had no input for since the last call (the kid stood still on the Room for them) */
   takeStarved() { const n = this.starved; this.starved = 0; return n; }
   /** one game step of the Room passed (feedInput calls it): the clock the arrival gaps are counted in */
   tick() { this.clock++; }
-  /** SPEC-062 AC 7 / SPEC-096 AC 1: the depth this kid's queue should keep, in steps, from 0 to QUEUE_MAX (before QUEUE_MIN_GAPS gaps are known: the nominal gap, INPUT_STEPS) */
+  /** SPEC-062 / SPEC-096: the depth this kid's queue should keep, in steps, from 0 to QUEUE_MAX (before QUEUE_MIN_GAPS gaps are known: the nominal gap, INPUT_STEPS) */
   target() { return this.tgt; }
-  /** SPEC-096 AC 1: what the gaps of the last QUEUE_WINDOW s ask for — their QUEUE_PCT percentile plus QUEUE_JITTER_K times their spread (a steady stream asks for its own gap, a jumpy one for the longest stall it has) */
+  /** SPEC-096: what the gaps of the last QUEUE_WINDOW s ask for — their QUEUE_PCT percentile plus QUEUE_JITTER_K times their spread (a steady stream asks for its own gap, a jumpy one for the longest stall it has) */
   wanted() {
     const n = this.gaps.length, rank = Math.ceil(CFG.ONLINE.QUEUE_PCT * n);
     let sum = 0, pct = -1, cum = 0;
@@ -135,7 +135,7 @@ export function applyControls(game, i, c) {
   return true;
 }
 
-// SPEC-062 AC 6: the lag compensation — the Room keeps where Dad was at each of the last REWIND_KEEP_MS ms (x, y, dir after every step) and, when it judges a hug or a push of kid i, looks at Dad
+// SPEC-062: the lag compensation — the Room keeps where Dad was at each of the last REWIND_KEEP_MS ms (x, y, dir after every step) and, when it judges a hug or a push of kid i, looks at Dad
 // as that kid saw him: the kid's view delay ago (rewindMs). Pure data, no Workers API (Node tests import it)
 export class DadTrail {
   constructor(keepMs = CFG.ONLINE.REWIND_KEEP_MS) { this.max = Math.ceil(keepMs / 1000 / CFG.STEP) + 1; this.list = []; }
@@ -149,20 +149,20 @@ export class DadTrail {
   }
 }
 // how long ago a kid saw Dad when the Room plays his step: his picture was half a round trip old when it arrived and he draws the others INTERP_MS behind that, and his step took half a round trip
-// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + the delay he draws the others behind + the queue, never more than REWIND_CAP_MS. SPEC-096 AC 4: that delay is the `view` his client reports (it grows with the stalls of his network, INTERP_MS at least); a client that
-// reports none (an older one) is drawn INTERP_MS behind, as before
+// to reach the Room and waited `depth` steps in his queue — so (CFG.ONLINE.REWIND_RTT_SHARE × round trip) + the delay he draws the others behind + the queue, never more than REWIND_CAP_MS. SPEC-096: that delay is the `view` his client reports (it grows with the stalls of his network, INTERP_MS at least); a client that
+// reports none (an older one) is drawn INTERP_MS behind
 export const rewindMs = (rtt = 0, depth = 0, view = CFG.ONLINE.INTERP_MS) => Math.min(CFG.ONLINE.REWIND_CAP_MS, rtt * CFG.ONLINE.REWIND_RTT_SHARE + clamp(view, CFG.ONLINE.INTERP_MS, CFG.ONLINE.INTERP_MAX_MS) + depth * CFG.STEP * 1000);
 
 // the Room's hook (game.rewind, rules.js checkContacts): Dad as kid l saw him — his view delay ago, from `trail`; `rttOf(slotIndex)` → his smoothed round trip or undefined (then just INTERP_MS),
 // `depthOf(slotIndex)` → the steps waiting in his queue, `viewOf(slotIndex)` → his reported view delay or undefined; a bot gets null (Dad as he is)
 export const lagCompensate = (game, trail, rttOf, depthOf = () => 0, viewOf = () => undefined) => { game.rewind = l => (l.kind === "player" ? trail.at(rewindMs(rttOf(l.id) ?? 0, depthOf(l.id) ?? 0, viewOf(l.id))) : null); };
-// the next step's controls of kid i from his queue (SPEC-062 AC 7). The Room plays one step per game step, so a backlog in a kid's queue (a client hitch, a burst on the network) would delay every one of
+// the next step's controls of kid i from his queue (SPEC-062). The Room plays one step per game step, so a backlog in a kid's queue (a client hitch, a burst on the network) would delay every one of
 // his actions for good, and a queue that runs dry stands him still. Adaptive, per kid (q.target(): the QUEUE_PCT percentile of the gaps between his messages in steps plus QUEUE_JITTER_K spreads of them, 0…QUEUE_MAX; SPEC-096):
 //   - a queue that ran dry is refilled before anything is played again: it waits until it holds a small cushion, QUEUE_RESUME messages (the target if that is less), and fills up to the target as it plays (counted as starved steps; the long wait for the whole target cost more starved steps than it saved);
 //   - a queue over target + CATCHUP_SLACK (one message) is played down with one extra step of his per game step — the core's catchUpStep, which moves him as the client's replay moves him and does
 //     nothing when the core would not move players this step — until it is at the target. The extra steps are a budget (CATCHUP_RATE a second, CATCHUP_BURST saved up): a client that sends
 //     steps faster than real time gains 10 % at most, never twice the speed.
-// adapt false (CFG.ONLINE.QUEUE_ADAPT 0, or a test server's TEST_NO_CATCHUP): as before this spec — one step per game step, whatever is in the queue
+// adapt false (CFG.ONLINE.QUEUE_ADAPT 0, or a test server's TEST_NO_CATCHUP): one step per game step, whatever is in the queue
 export function feedInput(game, i, q, adapt = CFG.ONLINE.QUEUE_ADAPT > 0) {
   q.tick();
   if (!adapt) return applyControls(game, i, q.next());
@@ -199,14 +199,14 @@ export function drainEvents(game) {
   }
   return { events: out, econ, lost };
 }
-// SPEC-113 AC 1: the highest step number (`seq`) a client can honestly have reached `elapsedMs` after the level began — a clock that runs a little fast gets SEQ_SLACK steps of grace; a larger one is not
+// SPEC-113: the highest step number (`seq`) a client can honestly have reached `elapsedMs` after the level began — a clock that runs a little fast gets SEQ_SLACK steps of grace; a larger one is not
 // a kid (a wrong or hostile number freezes only its sender, so it is ignored)
 export const seqCeiling = (elapsedMs, speed = 1) => Math.ceil(elapsedMs / 1000 * speed / CFG.STEP) + CFG.ONLINE.SEQ_SLACK;
 
 // SPEC-076: the stickers kids took since the last snapshot — the core logs each as an economy event; the Room tells everybody in a `found` message of its own (the snapshots carry no `found`)
 export const foundEvents = game => (game.fx ?? []).filter(e => e.type === "game" && e.e.type === "found").map(e => ({ slot: slotIndex(e.e.slot), id: e.e.id }));
 
-// SPEC-113 AC 8: the part of a tick's snapshot every kid gets is made into text once; each kid's message is its own head (`ackSeq`, and `q` for the network panel) and that text — the same JSON as
+// SPEC-113: the part of a tick's snapshot every kid gets is made into text once; each kid's message is its own head (`ackSeq`, and `q` for the network panel) and that text — the same JSON as
 // JSON.stringify({ type, tick, ackSeq, q?, ...rest }), key order included
 export function snapshotText(snap) {
   const { type, tick, ...rest } = snap, common = JSON.stringify(rest);
@@ -217,7 +217,7 @@ export function snapshotText(snap) {
 /** the common part of a snapshot (the Room adds each client's ackSeq) */
 export const snapshotOf = encodeSnapshot;
 
-// the result of the level for each kid (SPEC-013 AC 12, SPEC-046 AC 1-6): the level's facts, his own counts, and what his save gets.
+// the result of the level for each kid (SPEC-013, SPEC-046): the level's facts, his own counts, and what his save gets.
 //  - the OWNER (pinned at Start: pinPlay → lobby.play, the kid who started the level, the same kid at the end — his slot holds his token hash, so a rejoin counts): computeReward on his
 //    own pinned map gives the level's coins (levelCoinsOf), his stars and the next level (`gain`); splitOnlineReward turns them into the pool every friend adds to and the share the
 //    friends get (CFG.ONLINE). `coins` { level, bonus, toFriends, hugs, total } is his piggy bank's gain from the result, `lines` its ledger lines.

@@ -7,8 +7,8 @@ import { moveSolidAt, moveSolidBigAt, inDangerXY } from "./world.js";
 import { trickDadCells } from "./tricks/query.js";
 import { G } from "./active.js";
 
-// ---------- SPEC-040 AC 10 (RR-51): scratch buffers ----------
-// The searches below used to make four typed arrays a call (A*) and one a BFS; the buffers are now the game's own, made on first use (the game's
+// ---------- SPEC-040 (RR-51): scratch buffers ----------
+// The searches below do not allocate per call: the buffers are the game's own, made on first use (the game's
 // first search, so a run allocates none after its first step) and reused: zeroed at the start of each search. They live on the game (G.scratch),
 // not in the module: games side by side (SPEC-012 instances) never share them. seen: the BFS marks of nearestFree and freeCellNear (never nested);
 // gs / fs / came / closed: A*; grid: bigGrid's copy; reach: the two marks bigReach hands out in turn — learnBlocked reads two results side by side,

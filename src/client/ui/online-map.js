@@ -1,4 +1,4 @@
-// SPEC-046 AC 7 (client): the host's map in the online lobby — the owner's world strip (six world chips) and the 20 levels of the chosen world with their stars, as on the menu map
+// SPEC-046 (client): the host's map in the online lobby — the owner's world strip (six world chips) and the 20 levels of the chosen world with their stars, as on the menu map
 // (ui/map.js: the same colours from LOOK.MENU_LOOK.map, the same world icons and themes), drawn from the Room's roomState (online/lobby.js: `hostMap`), the owner's screen only (SPEC-063: a friend has the level's card, no map). The owner taps a
 // world chip or a level (they are buttons: `online:world:<name>`, `online:stop:<n>`). A locked level or world — also the
 // "purchase" lock of the Full game, a 🎁 — looks locked. The menu map itself (ui/map.js) reads the local progress and the active game, so it is not called here: the lobby shows

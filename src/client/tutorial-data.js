@@ -10,7 +10,7 @@ import { G } from "../core/active.js";
 
 // SPEC-029: обучение (подробно — у openTutorial): идёт ли, номер тренировки, её сценарий и подсказки, её запас поцелуев и спасалок
 export let tutorial = null;
-// SPEC-012 AC 10: the practice step the next local game is built with (1, 2) or 0 — a normal level (the game holds its own copy)
+// The practice step the next local game is built with (1, 2) or 0 — a normal level (the game holds its own copy)
 export let practiceStep = 0;
 // ---------- SPEC-029: обучение — страницы A → тренировка 1 → страницы B, C, D → тренировка 2 → «Ты готов!» → конец ----------
 // Решение Андрея: после комикса при самом первом запуске, с «Пропустить»; пересмотр — «Тренировка» на странице «Как играть».
@@ -19,9 +19,9 @@ export let practiceStep = 0;
 // tutorialGame — номер идущей тренировки (1, 2; resetWorld строит её: свои сердечки, без босса) или 0 — обычный уровень.
 // Тренировка без награды: rewardDue = false (ни монеток, ни звёзд, ни уровней); победа — дальше по обучению, а не экран победы.
 export const TUTORIAL_STEPS = Object.freeze(["a", "game1", "b", "c", "d", "game2", "ready"]);
-// SPEC-033 AC 1: первый запуск — перед страницей A карточка «Как играть» (сцена tutorial_intro); пересмотр, «Тренировка» и «Картинки» её не показывают
+// SPEC-033: первый запуск — перед страницей A карточка «Как играть» (сцена tutorial_intro); пересмотр, «Тренировка» и «Картинки» её не показывают
 export const FIRST_STEPS = Object.freeze(["intro", ...TUTORIAL_STEPS]);
-// SPEC-032 AC 8: «Тренировка» на «Как играть» — только две тренировки (без страниц с картинками между ними)
+// SPEC-032: «Тренировка» на «Как играть» — только две тренировки (без страниц с картинками между ними)
 export const PRACTICE_STEPS = Object.freeze(["game1", "game2"]);
 export const tutorialStep = () => (tutorial ? tutorial.steps[tutorial.i] : null);
 // само открывается только при настоящем первом запуске: комикс ещё не видели, обучение тоже, и ни одного выигранного уровня
@@ -40,9 +40,9 @@ const SHEET_ORDER = [HOWTO_ART, ...SHEETS.map(sheetArt), READY_ART];
 export const sheetAfter = name => (SHEET_ORDER.includes(name) ? SHEET_ORDER[SHEET_ORDER.indexOf(name) + 1] ?? null : null);
 // страницы листа sh («a»…«d»: четыре клетки картинки tutorial_<sh>, подпись под каждой) или «ready» (одна страница)
 export function tutorialPages(sh) {
-  if (sh === "pics") return SHEETS.flatMap(tutorialPages);   // SPEC-032 AC 8: «Картинки» — все страницы листов A1…D4 подряд
+  if (sh === "pics") return SHEETS.flatMap(tutorialPages);   // SPEC-032: «Картинки» — все страницы листов A1…D4 подряд
   const T = L().tut, F = CFG.TUTORIAL_LOOK.pages;
-  if (sh === "intro") return [{ card: true, art: HOWTO_ART, crop: null, title: L().howToPlay, text: T.introLine, art2: sheetArt("a"), crop2: LOOK.MENU_LOOK.scene.panels[0], fallback: F.a[0] }];   // SPEC-033 AC 2: нет howto_card — клетка A1
+  if (sh === "intro") return [{ card: true, art: HOWTO_ART, crop: null, title: L().howToPlay, text: T.introLine, art2: sheetArt("a"), crop2: LOOK.MENU_LOOK.scene.panels[0], fallback: F.a[0] }];   // SPEC-033: нет howto_card — клетка A1
   if (sh === "ready") return [{ art: READY_ART, crop: null, text: T.ready, fallback: F.ready }];   // дети и подобревший папа
   const texts = sh === "a" ? T.a(PHONE || isTouch ? T.tiptoeTouch : T.tiptoeKey) : T[sh];
   return LOOK.MENU_LOOK.scene.panels.map((crop, i) => ({ art: sheetArt(sh), crop, text: texts[i], fallback: F[sh][i] }));   // клетка листа (как комикс в начале)
@@ -59,7 +59,7 @@ export function tutorialHintText() {
 }
 export const tutorialHintOn = () => mode === "play" && G.pendingWin <= 0 && !G.big.kind && !!tutorialHintText();
 
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (other modules change this module's state only through them)
 export function setTutorial(v) { tutorial = v; }
 export function setPracticeStep(v) { practiceStep = v; }
 // the tutorial is over or left for good (the map, Home, the Oops card's Home, a reset): no steps and no practice game for the next one

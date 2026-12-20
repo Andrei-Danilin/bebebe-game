@@ -1,4 +1,4 @@
-// SPEC-013 AC 10 / 13 (client): what the lobby shows and does, decided from the Room's roomState (net.js holds it) — the five kid slots, the picked online name
+// SPEC-013 (client): what the lobby shows and does, decided from the Room's roomState (net.js holds it) — the five kid slots, the picked online name
 // (an adjective and an animal: indices, written to the save as online.name, worded by each client in its own language), the host's map every kid sees and the owner picks a level on
 // (SPEC-046; the Room checks it), the share of the level's coins for the friends, Lock, Remove, Start. No drawing (ui/online.js, ui/online-map.js). Client module.
 import { CFG, levelsPerWorld, WORLDS } from "../../core/config.js";
@@ -16,7 +16,7 @@ import { ensureName, net, nameMsg, removedByMe, send, shareMsg } from "./net.js"
 const PARTS = () => CFG.ONLINE.NAME_PARTS;
 const wrap = (v, n) => ((v % n) + n) % n;
 
-// ---------- the picked name (AC 10) ----------
+// ---------- the picked name ----------
 // the stored name; none yet → one is picked at random and stored (the kid changes it with 🎲 and ◀ ▶). Typed local names are never sent
 export const myName = () => ensureName();
 // what the screen draws: the stored name, never a new pick (a name is picked when the online screens open or the hello goes out — see openOnline, afterWelcome — and never while drawing)
@@ -38,7 +38,7 @@ export function slotsView() {
 export const isOwner = () => !!net.state && net.state.owner === net.slot && net.slot >= 0;
 const ownerSlot = () => { const s = net.state; return s && s.owner !== null ? s.slots[s.owner] : null; };
 export const ownerName = () => { const q = ownerSlot(); return q && q.kind === "human" ? nameText(q.name) : "…"; };
-// SPEC-113 AC 4: the crown waits for a dropped owner (REJOIN_TIME): the Room says he is not connected and nobody else is owner meanwhile — the guests' screen says so
+// SPEC-113: the crown waits for a dropped owner (REJOIN_TIME): the Room says he is not connected and nobody else is owner meanwhile — the guests' screen says so
 const ownerAway = () => { const q = ownerSlot(); return !!q && q.kind === "human" && !q.connected; };
 // the guest's waiting line: who the room waits for, and why
 export function ownerLine(T) {
@@ -80,7 +80,7 @@ export function stepFromRoom(prev, next) {
 }
 export const start = () => { if (isOwner() && live() && net.state && net.state.phase === "lobby") send({ type: "start" }); };
 
-// SPEC-052 AC 4: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped
+// SPEC-052: who came and who went between two roomStates of the LOBBY (both `phase: "lobby"`; a level in play makes no sound) — a kid appears (a bot's slot is a human now, or a dropped
 // kid is connected again) → joined; a kid goes (a human slot is a bot now, or a connected kid dropped) → left. Our own slot is never counted. The slot of a kid this owner pressed Remove on is
 // not a `left` (his own screen shows it; the Room does not say why a slot was freed, so a guest hears `leave` for it): the entry is dropped when the slot really changes (another kid, a bot).
 /** @returns {{ joined: number, left: number }} the counts */
@@ -99,7 +99,7 @@ export function presenceChanges(prev, next, me = net.slot) {
   return out;
 }
 
-// ---------- the host's map (SPEC-046 AC 7) ----------
+// ---------- the host's map (SPEC-046) ----------
 // everybody sees the OWNER's map (the Room's roomState.map: the one he sent, with his wins applied at once); the owner taps a level of it and then Start. Before the owner's map has come (or
 // when the Room has none) the owner sees his own progress and a guest a fresh one (the Park, level 1). The Room checks every choice again with the core's rule (levelOpenOnMap)
 const myMap = () => mapOfProgress(progress, entitlement());
@@ -134,7 +134,7 @@ export function pickStop(n) {
   return true;
 }
 
-// ---------- the coins for friends (SPEC-046 AC 8 / 9) ----------
+// ---------- the coins for friends (SPEC-046) ----------
 // the share the Room holds (0…100, steps of CFG.ONLINE.SHARE_STEP; before the first roomState: the default)
 export const sharePct = () => (net.state ? net.state.share : CFG.ONLINE.SHARE_DEFAULT);
 // − / +: one step, saved as online.share and told to the Room (the lobby only: a level in play has its split already; the Room refuses it too)

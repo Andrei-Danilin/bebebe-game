@@ -1,6 +1,5 @@
-// SPEC-013 AC 8: the per-IP limits. One Limiter Durable Object per salted daily hash of an IP network (worker.js names it); it counts rooms created and join attempts per minute in memory and, SPEC-113 AC 7,
-// writes the minute down (limits.js WindowLog: every WINDOW_SAVE_EVERY counted hits, numbers of milliseconds, nothing else) so an eviction does not give the address a fresh minute; SPEC-072
-// it keeps the leases of the rooms the address has in play in its storage (limits.js: a room id → expiry). Its alarm falls when the last lease or the last written-down hit has run out: it forgets
+// SPEC-013: the per-IP limits. One Limiter Durable Object per salted daily hash of an IP network (worker.js names it); it counts rooms created and join attempts per minute in memory and
+// writes the minute down (limits.js WindowLog: every WINDOW_SAVE_EVERY counted hits, numbers of milliseconds, nothing else) so an eviction does not give the address a fresh minute; it keeps the leases of the rooms the address has in play in its storage (limits.js: a room id → expiry). Its alarm falls when the last lease or the last written-down hit has run out: it forgets
 // what ran out and, when nothing is left, deletes the object's rows.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
@@ -16,7 +15,7 @@ export class Limiter extends DurableObject {
     this.joins = new SlidingLimit(CFG.ONLINE.JOINS_PER_IP_MIN, MINUTE);
     this.cap = testNum(env, "TEST_ROOMS_OPEN", CFG.ONLINE.ROOMS_OPEN_PER_IP);   // rooms in play per address
     this.log = new WindowLog(ctx.storage, this.rooms, this.joins, CFG.ONLINE.WINDOW_SAVE_EVERY);
-    ctx.blockConcurrencyWhile(() => loadWindows(ctx.storage, this.rooms, this.joins));   // SPEC-113 AC 7: a woken Limiter reads back the minute it had written down
+    ctx.blockConcurrencyWhile(() => loadWindows(ctx.storage, this.rooms, this.joins));   // SPEC-113: a woken Limiter reads back the minute it had written down
   }
   /** a join attempt → true when it is within the limit (and counted) */
   async join() {

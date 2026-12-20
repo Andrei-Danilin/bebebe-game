@@ -31,7 +31,7 @@ import { drawHouses } from "./houses.js";
 
 // Сердечко i в полоске: 1 — целое, 0.5 — половинка, 0 — пустое
 export const heartFill = (i, hp) => clamp(hp - i, 0, 1);
-// SPEC-048 AC 7: how far the visible edge of a heart cloud reaches to the right of its centre (the cloud picture is fitted into a square of
+// SPEC-048: how far the visible edge of a heart cloud reaches to the right of its centre (the cloud picture is fitted into a square of
 // max(size, step) × PAPER.heart and has a transparent margin of artInset(…).r of its width; the code-drawn heart is `size` wide). The anger plate ends
 // this far after the last cloud plus the padding it has on the left of its text, so the two paddings are equal
 export function cloudHalf(size, step) {
@@ -55,7 +55,7 @@ export const restText = l => "💤 " + L().resting(nameOf(l), fmtTime(Math.max(0
 export function drawHUD(t) {
   // SPEC-022: злость папы (подпись + облачка-сердечки); полоска не налезает на таймер в центре
   const many = G.big.maxHp > 8, lots = G.big.maxHp > 12, hStep = lots ? 15 : many ? 17 : 21, hSize = lots ? 13 : many ? 15 : 18;   // много облачек — плотнее, чтобы влезла подпись
-  // SPEC-048 AC 7: the plate is 8 px (the left padding, 18 − 10) wider than the last cloud's visible edge, and never reaches the timer's plate (6 px gap)
+  // SPEC-048: the plate is 8 px (the left padding, 18 − 10) wider than the last cloud's visible edge, and never reaches the timer's plate (6 px gap)
   const bigName = angerLabel(), lastOff = (G.big.maxHp - 1) * hStep, half = cloudHalf(hSize, hStep), HP = LOOK.HUD_PLATE, padX = HP.padDesk, timerX = UW / 2 - 95;
   ctx.font = hudFont(15);
   const nameW = Math.max(HP.minName, Math.min(textW(bigName), timerX - HP.gapNext - padX - half - lastOff - 18 - 18));
@@ -91,7 +91,7 @@ export function drawHUD(t) {
   if (isTouch && mode === "play") for (const l of mine) {
     const pi = l.id;
     if (canKitNow(l)) kitButton(pi, t); else if (invOf(l).kisses > 0) kissButton(pi);
-    tiptoeButton(pi, t);                                   // SPEC-032 AC 1: 👣 рядом
+    tiptoeButton(pi, t);                                   // SPEC-032: 👣 рядом
   }
   rr(UW / 2 - 95, 8, 110, 34, 14); fillStroke("rgba(255,255,255,.8)", 3);
   label(timerText(), UW / 2 - 40, 25, 14, OUT);
@@ -99,7 +99,7 @@ export function drawHUD(t) {
   drawRainPlate(UW / 2 - 95, 48, 110, 34, 14, 14, 9);                        // SPEC-051: in the coin rain the bell's place shows the rain count
   drawFreeze(UW / 2, 92, 220, 54, 22, 32, 14);
   iconButton("round_pause", UW / 2 + 22, 8, 40, 34, "II", "#64748b", () => { pauseGame(); }, 16).id = "hud:pause";
-  if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025 AC 7c: на отпускании (жест)
+  if (fullscreenShown()) iconButton("ui_fullscreen", UW / 2 + 68, 8, 40, 34, "⛶", "#64748b", toggleFullscreen, 18).onUp = true;   // на iPhone нет Fullscreen API; SPEC-025: на отпускании (жест)
   // SPEC-029: в тренировке — маленькая «Пропустить» справа от кнопок (обучение целиком; то же есть в паузе)
   if (G.tutorialGame && mode === "play") { const skip = "⏭ " + L().sceneSkip; fitButton(UW / 2 + (fullscreenShown() ? 114 : 68), 8, btnWide(34, skip, "small", 34), 34, skip, LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip"; }
 
@@ -118,7 +118,7 @@ export function drawHUD(t) {
   if (tutorialHintOn()) ui.tutorialHintRect = hintPlate("tutorialHint", tutorialHintText(), UW / 2 - 300, UH - 20 - (isTouch && G.stats.time < 5 ? 30 : 0), 600, 18, 12, 12);   // SPEC-029
 }
 
-// ---------- SPEC-042 AC 8: the school bell in the HUD ----------
+// ---------- SPEC-042: the school bell in the HUD ----------
 // a code-drawn bell (gold, a clapper), swung by `ang` rad around its hook at (cx, cy); size = its height in px
 function drawBellIcon(cx, cy, size, ang) {
   const BL = LOOK.BELL_LOOK, k = size / 20;
@@ -243,7 +243,7 @@ export function kitButton(pi, t) {
   countBadge(cx + r * 0.72, cy - r * 0.72, invOf(G.littles[pi]).kits, "#16a34a");
   ui.buttons.push({ ...rc, act: () => pressKit(pi), id: "kit:" + pi });
 }
-// SPEC-032 AC 1: круглая кнопка 👣 игрока pi рядом с 💋 / 🩹 (касания): переключатель «на цыпочках» (придумал Claude: детям проще, чем
+// SPEC-032: круглая кнопка 👣 игрока pi рядом с 💋 / 🩹 (касания): переключатель «на цыпочках» (придумал Claude: детям проще, чем
 // держать, пока рулишь). Место — со стороны середины экрана от 💋, по той же нижней линии; есть, даже когда 💋 нет
 export function tiptoeBtnRect(pi) {
   const T = LOOK.TIPTOE_BTN, k = kissBtnRect(pi), d = PHONE ? cpx(T.phone) : T.desk, gap = k.w * T.gap, right = !PHONE && G.players === 2 && pi === 0;
@@ -277,7 +277,7 @@ export function heroScreenRect(l) {
   const y0 = tag.y - tag.size * P.heroText - (b.rows.length - 1) * b.sz * LOOK.NAME_TAG.lineK, y1 = feet.y + side * P.heroFeet;
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
-// место надписи уровня на телефоне (SPEC-006 AC 13): в той половине экрана, где нет героя — сверху под верхней полосой
+// место надписи уровня на телефоне (SPEC-006): в той половине экрана, где нет героя — сверху под верхней полосой
 // или снизу над подсказкой; по центру самого широкого свободного места, в стороне (LOOK.BTN.gap) от мини-карты,
 // табличек HUD, кнопок и героя. Ищем от края к середине экрана; на каждой высоте сначала полный текст, потом короткий;
 // нигде не влезли — ещё раз с самым коротким (SPEC-016, без имени мира). Нигде не влезло — null: надпись не показываем.
@@ -320,7 +320,7 @@ export function drawBanner() {
   if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
   if (PHONE) {
-    // телефон (SPEC-006 AC 13): место выбирается один раз, при первом показе (не прыгает, пока герой бегает)
+    // телефон (SPEC-006): место выбирается один раз, при первом показе (не прыгает, пока герой бегает)
     const P = LOOK.PHONE_BANNER, key = `${UW}x${UH}x${CSS_W}`;
     if (!ui.banner.place || ui.banner.place.key !== key) ui.banner.place = { key, spot: placePhoneBanner(bannerTiers(), cpx(P.h)) };
     if (!ui.banner.place.spot) { ctx.restore(); return; }       // нигде не влезло — не показываем

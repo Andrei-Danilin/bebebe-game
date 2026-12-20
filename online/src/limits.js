@@ -1,4 +1,4 @@
-// SPEC-013 AC 2 / 8: room codes, the Origin check, and the counters behind the limits (per-IP in the Limiter, per-socket in the Room).
+// SPEC-013: room codes, the Origin check, and the counters behind the limits (per-IP in the Limiter, per-socket in the Room).
 // Pure (no Workers API), so Node tests import it. The counters live in memory and die with their object; the one thing that is stored is the lease book of an address (SPEC-072), over any
 // storage-like object with get / put / delete.
 import { CFG } from "../../src/core/config.js";
@@ -30,7 +30,7 @@ export function originAllowed(origin, list = CFG.ONLINE.ORIGINS) {
   });
 }
 
-// SPEC-014 AC 1: the origins one environment accepts — the shared list (CFG.ONLINE.ORIGINS: the game's own sites and the app origins) plus the
+// SPEC-014: the origins one environment accepts — the shared list (CFG.ONLINE.ORIGINS: the game's own sites and the app origins) plus the
 // environment's own ORIGINS_EXTRA var of wrangler.toml (comma-separated): localhost in dev and staging, nothing in production. A missing var adds nothing.
 export const originsFor = (env, base = CFG.ONLINE.ORIGINS) => [...base, ...String(env?.ORIGINS_EXTRA ?? "").split(",").map(s => s.trim()).filter(Boolean)];
 
@@ -47,7 +47,7 @@ export class SlidingLimit {
     return true;
   }
 }
-// SPEC-072 AC 5: a token bucket per kind of message of one socket — `rate` messages a second refill it, `burst` is how many it holds. take() → "ok" (a token was there), "ignore" (the bucket
+// SPEC-072: a token bucket per kind of message of one socket — `rate` messages a second refill it, `burst` is how many it holds. take() → "ok" (a token was there), "ignore" (the bucket
 // is empty: the message is dropped and counted as a debt, which drains at rate / factor² a second, much slower than the bucket refills, so that a sender above ~(1 + 1/factor²) × the rate keeps
 // gaining debt and is closed) or "flood" (the debt has reached `factor` × the burst: the socket is closed). A stalled link's buffered inputs fit the burst and its short debt is forgiven in seconds; a script does not.
 export class TokenBucket {
@@ -66,7 +66,7 @@ export class TokenBucket {
   }
 }
 
-// SPEC-113 AC 6 / 8: a socket's attachment ({ slot, at?, nd?, closed? }) is deserialised once and kept for the life of the Room object (`ws` is any object with serializeAttachment / deserializeAttachment);
+// SPEC-113: a socket's attachment ({ slot, at?, nd?, closed? }) is deserialised once and kept for the life of the Room object (`ws` is any object with serializeAttachment / deserializeAttachment);
 // a Room woken from hibernation starts with an empty cache, so the first read of each socket deserialises it again and nothing is lost. Callers never change the object they get: they `set` a new one
 export class Attachments {
   constructor() { this.cache = new WeakMap(); }
@@ -78,7 +78,7 @@ export class Attachments {
   set(ws, a) { this.cache.set(ws, a); ws.serializeAttachment(a); }
 }
 
-// SPEC-072 AC 9: a store that is written at most every `ms`, and on an alarm. mark(now) says what to do about a change: "write" (now), "arm" (set the alarm for `at`) or "none" (the alarm is set)
+// SPEC-072: a store that is written at most every `ms`, and on an alarm. mark(now) says what to do about a change: "write" (now), "arm" (set the alarm for `at`) or "none" (the alarm is set)
 export class WriteGate {
   /** @param {number} ms */
   constructor(ms) { this.ms = ms; this.last = -Infinity; this.dirty = false; this.armed = false; }
@@ -93,7 +93,7 @@ export class WriteGate {
   get at() { return this.last + this.ms; }
 }
 
-// ---------- rooms in play per address (SPEC-072 AC 6) ----------
+// ---------- rooms in play per address ----------
 // The Limiter of an address keeps one record in its storage — { room id → expiry } — so the count survives an eviction. A room holds its place for `ttl` s and renews it while it lives;
 // one that dies without saying so frees its place when the lease runs out (the Limiter's alarm prunes them and wipes the object when none is left). `storage`: anything with async get / put /
 // delete (a Durable Object's, or a Map wrapper in a test)
@@ -118,7 +118,7 @@ export async function dropLease(storage, room, now = Date.now()) {
   delete live[room];
   await keepLeases(storage, live);
 }
-// SPEC-113 AC 7: the address's two minute windows (rooms made, joins) are written down (WindowLog), so an eviction does not give the address a fresh minute: one record
+// SPEC-113: the address's two minute windows (rooms made, joins) are written down (WindowLog), so an eviction does not give the address a fresh minute: one record
 // { rooms: [ms…], joins: [ms…] } of the hits still inside the minute, read back when the Limiter wakes
 export const MINUTE = 60_000;
 const WINDOWS = "windows";
@@ -171,13 +171,13 @@ export const testNum = (env, name, dflt) => (env.TEST_HOOKS === "1" && env[name]
 
 // ---------- the IP key ----------
 // the Limiter is named by a salted hash of the client IP that changes every UTC day: the same child gets a new name each day, and the
-// address itself is never stored or logged (SPEC-013 AC 8, RR-56)
+// address itself is never stored or logged (SPEC-013, RR-56)
 export const dayKey = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 export async function sha256Hex(text) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-// SPEC-072 AC 7: what one "address" is — an IPv4 address whole, an IPv6 address by its /64 (a home gets a whole /64: it has as many addresses as it likes). An IPv4-mapped one is its IPv4.
+// SPEC-072: what one "address" is — an IPv4 address whole, an IPv6 address by its /64 (a home gets a whole /64: it has as many addresses as it likes). An IPv4-mapped one is its IPv4.
 const ipv4Of = ip => /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
 // "2001:db8::1" → ["2001", "db8", "0", "0", "0", "0", "0", "1"]: the `::` stands for the groups left out
 function ipv6Groups(ip) {

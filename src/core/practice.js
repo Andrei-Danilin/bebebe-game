@@ -7,11 +7,11 @@ import { BIG_HOUSE, bigHouse, hWallTo, vWallTo } from "./level/layouts.js";
 import { G } from "./active.js";
 import { emit } from "./events.js";
 
-// SPEC-012 AC 2: a game's stock { shared, kisses, kits, gloves: { mittens, mega } } (local play: one pool for p1/p2)
+// SPEC-012: a game's stock { shared, kisses, kits, gloves: { mittens, mega } } (local play: one pool for p1/p2)
 /** @import { Stock } from "./game.js" */
 /** @type {(s: any) => Stock} */
 export const stockOf = s => ({ shared: s?.shared ?? true, kisses: s?.kisses ?? 0, kits: s?.kits ?? 0, gloves: { mittens: s?.gloves?.mittens ?? 0, mega: s?.gloves?.mega ?? 0 } });
-// SPEC-012 AC 10: the practice option — a step (1, 2) or { step, map, hearts, bots, stock, script } (script: an id — "game1" is the
+// SPEC-012: the practice option — a step (1, 2) or { step, map, hearts, bots, stock, script } (script: an id — "game1" is the
 // scripted push of practice 1, below) → plain data with today's defaults from CFG.TUTORIAL; nothing → null
 export function practiceOf(p) {
   if (!p) return null;

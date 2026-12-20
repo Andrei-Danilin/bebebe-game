@@ -38,7 +38,7 @@ function teamPlate(plate, hint) {
 export function drawHUDPhone(t) {
   if (onEndScreen()) return;   // итоги — свой экран
   const m = cpx(8), gap = cpx(LOOK.BTN.gap), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
-  const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038 AC 4
+  const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038
   const plate = (id, x, y, w, h) => { platePicture({ x, y, w, h, r: cpx(14), fill: "rgba(255,255,255,.85)" }); ui.hudRects.push({ id, x, y, w, h }); };
   // уровень и время + кнопки
   const timeTxt = timerText();
@@ -48,7 +48,7 @@ export function drawHUDPhone(t) {
   // не влезает — облачка плотнее (до PHONE_HEART_MIN), и только потом подпись короче
   const bigName = angerLabel(), room = mm.x - gap - m - gw - gap;
   let hStep = cpx(21), hSize = cpx(18), nameW = scaledW(bigName);
-  // SPEC-048 AC 7: the plate ends `pp` (the padding left of the text) after the last cloud's visible edge. Not enough room: the clouds come closer
+  // SPEC-048: the plate ends `pp` (the padding left of the text) after the last cloud's visible edge. Not enough room: the clouds come closer
   // (to PHONE_HEART_MIN), then the padding (both sides alike, to phonePadMin), then the clouds again (to phoneHeartFloor of that), and only then the name is cut
   const HP = LOOK.HUD_PLATE;
   let pp = pad;
@@ -73,7 +73,7 @@ export function drawHUDPhone(t) {
   drawRainPlate(gx, top + bh + gap, tw, bh, cpx(14), main, main, true);   // SPEC-051: in the coin rain the bell's place shows the rain count (as wide as the timer plate above: the team plate may be near on a wide font)
   drawFreeze(UW / 2, top + 2 * (bh + gap), Math.min(UW * 0.55, cpx(260)), cpx(46), cpx(18), minPx("title"), minPx("title"), true);
   iconButton("phone_pause", gx + tw + gap, top, bh, bh, "II", "#64748b", () => { pauseGame(); }, fz(main, "main")).id = "hud:pause";
-  if (fsOn) iconButton("ui_fullscreen", gx + tw + gap + bh + gap, top, bh, bh, "⛶", "#64748b", toggleFullscreen, fz(main, "main")).onUp = true;   // SPEC-025 AC 7c: на отпускании (жест)
+  if (fsOn) iconButton("ui_fullscreen", gx + tw + gap + bh + gap, top, bh, bh, "⛶", "#64748b", toggleFullscreen, fz(main, "main")).onUp = true;   // SPEC-025: на отпускании (жест)
   // SPEC-029: в тренировке — кнопка ⏭ «Пропустить» (обучение целиком; то же со словом — в паузе) в ряду кнопок, после «во весь экран»
   if (G.tutorialGame && mode === "play") fitButton(gx + tw + gap + (fsOn ? 2 : 1) * (bh + gap), top, bh, bh, "⏭", LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip";
   teamPlate(plate, hint);   // кружки команды под мини-картой и домики отдыха под ними
@@ -81,7 +81,7 @@ export function drawHUDPhone(t) {
   const hero = myHeroes()[0], pi = hero ? hero.id : 0;   // SPEC-013 H3: online the one hero is not littles[0]
   const kitOn = !!hero && canKitNow(hero), kissOn = !!hero && mode === "play" && !kitOn && invOf(hero).kisses > 0;
   if (kitOn) kitButton(pi, t); else if (kissOn) kissButton(pi);
-  if (mode === "play") tiptoeButton(pi, t);               // SPEC-032 AC 1: 👣 левее 💋 (его место — и когда 💋 нет)
+  if (mode === "play") tiptoeButton(pi, t);               // SPEC-032: 👣 левее 💋 (его место — и когда 💋 нет)
   const gl = hero ? gloveOf(pi) : null, gh = cpx(44), gEach = cpx(80);
   let rightEdge = mode === "play" ? tiptoeBtnRect(0).x - gap : UW - m;
   if (gl) {

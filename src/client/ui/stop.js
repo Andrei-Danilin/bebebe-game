@@ -1,4 +1,4 @@
-// SPEC-050 AC 6: one level stop, drawn the same way on the menu map (ui/map.js: a round stop from the picture sheet, the stars under it) and in the online lobby
+// SPEC-050: one level stop, drawn the same way on the menu map (ui/map.js: a round stop from the picture sheet, the stars under it) and in the online lobby
 // (ui/online-map.js: a small square cell of the host's map, the stars inside it). `paintStop(q, info, look)` is data-driven: `look.shape` ("circle" | "cell") picks the body, the
 // numbers come from the caller's look (LOOK.MENU_LOOK.map / LOOK.ONLINE_UI.map), and what a stop SAYS is the same on both: the number or a lock, the stars, the boss marker on the boss
 // level (a red "Boss" plaque on the menu map, the boss face in the corner of a lobby cell, which is too small for a readable word), the "done" stamp on a won level, the
@@ -14,7 +14,7 @@ import { textW } from "./measure.js";
 import { drawStickerPicture } from "./sticker.js";
 import { fitLine, fitText, noteText, plainText } from "./text.js";
 
-// SPEC-076 AC 9: the sticker found on this level, tiny in the stop's top left corner (a level still hiding its sticker shows nothing)
+// SPEC-076: the sticker found on this level, tiny in the stop's top left corner (a level still hiding its sticker shows nothing)
 function stickerCorner(id, cx, cy, R, w) {
   const F = LOOK.FINDS_LOOK;
   if (id) drawStickerPicture(id, cx - R * F.corner, cy - R * F.corner, w * F.cornerSize);
@@ -25,7 +25,7 @@ const starRadius = (s, k) => Math.max(4 * k, s / 2 * 0.24);
 const STAMP_AT = 0.72;   // the stamp's centre: this part of the radius up and to the right of the stop's centre
 /**
  * How far everything a menu stop draws reaches from its centre (UI px): `hw` sideways, `up` and `down` — the largest of the picture, the "done" stamp, the selection ring and
- * the bounce above it, and the stars row below. What the houses of the page picture must stay clear of (SPEC-050 AC 1). @param {number} s the stop's side @param {number} k CSS px per UI px on a phone, else 1
+ * the bounce above it, and the stars row below. What the houses of the page picture must stay clear of (SPEC-050). @param {number} s the stop's side @param {number} k CSS px per UI px on a phone, else 1
  */
 export function stopReach(s, k) {
   const A = LOOK.MENU_LOOK.map, P = LOOK.PAPER, sr = starRadius(s, k), rowW = (CFG.STARS_PER_LEVEL - 1) * sr * 2.2 + 2 * sr;

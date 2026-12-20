@@ -1,7 +1,7 @@
-// SPEC-075 AC 7–10 (the approved mock-up, board 3): the grown-ups screen, mode "grownups" — reached from Settings → "For grown-ups" through the gate (ui/grownups.js openGrownUps; once asked, the actions inside pass at once),
+// SPEC-075: the grown-ups screen, mode "grownups" — reached from Settings → "For grown-ups" through the gate (ui/grownups.js openGrownUps; once asked, the actions inside pass at once),
 // Back (Escape, pad B, the system Back) → Settings. The shared title row, box and heading (ui/panel.js) in three boxes side by side, each a short title, one line saying what it does (a computer) and the buttons at
-// the bottom: "To another device" (blue: Copy code, Paste code), "Progress copies" (green and grey: Restore a copy, Reset progress, and Undo reset while the copy it made exists) and "This device" (grey: Privacy, SPEC-086; pink: Erase everything,
-// which asks the gate again); under them "Who made the game" (SPEC-056) and one small line — the version, Error log, Network panel on / off. What needs a selectable text area or a question is a DOM card over this screen (ui/grownups.js: the code, the list of
+// the bottom: "To another device" (blue: Copy code, Paste code), "Progress copies" (green and grey: Restore a copy, Reset progress, and Undo reset while the copy it made exists) and "This device" (grey: Privacy; pink: Erase everything,
+// which asks the gate again); under them "Who made the game" and one small line — the version, Error log, Network panel on / off. What needs a selectable text area or a question is a DOM card over this screen (ui/grownups.js: the code, the list of
 // copies, the log, the reset and erase questions). Keyboard and gamepad: the ring of ui/ring.js. Client module.
 import { L } from "../../i18n.js";
 import { buildVersion } from "../errors.js";
@@ -32,7 +32,7 @@ function drawBox(r, f, o) {
   for (const b of o.buttons) { fitButton(inner.x, y, inner.w, f.B, b.text, b.color, b.act, "normal").id = b.id; y += f.B + g; }
 }
 
-// SPEC-056 AC 14: "Who made the game" — its title, then the idea and the maker, one line each, centred in the strip above the small line (a joined line was cut in Russian on the small phones)
+// SPEC-056: "Who made the game" — its title, then the idea and the maker, one line each, centred in the strip above the small line (a joined line was cut in Russian on the small phones)
 const CREDITS_LINES = ["creditsTitle", "creditsIdea", "creditsMade"];
 function drawCredits(r) {
   const cx = r.x + r.w / 2, h = lineH();

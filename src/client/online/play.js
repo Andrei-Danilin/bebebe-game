@@ -1,4 +1,4 @@
-// SPEC-013 AC 12 / 14 / 15 (client): an online level on this device — ONE kid plays (his hero); everything the Room decides comes from its snapshots.
+// SPEC-013 (client): an online level on this device — ONE kid plays (his hero); everything the Room decides comes from its snapshots.
 // - The view game: the same level the Room built (createGame of the room's world and level: the map, bushes, houses and the world trick's pieces are the same), made the
 //   active game so the 3D, the HUD, the mini-map, the arrows and the phone buttons draw it as in a single game. Only your hero is a "player" there; the other kids and Dad are
 //   drawn from the snapshots (the kind "bot" of a view-game kid is only how he is drawn: his name is his picked name). The client decides nothing: no push, hug, rescue, item or
@@ -44,9 +44,9 @@ export function initOnlinePlay() { hooks.result = onResult; hooks.found = onFoun
 const play = { active: false, round: /** @type {any} */ (undefined), game: /** @type {any} */ (null), slot: -1, hero: /** @type {any} */ (null), cur: { mx: 0, my: 0, tiptoe: false }, pk: false, pt: false, pending: /** @type {any} */ (null), latest: /** @type {any} */ (null), frames: 0, lobbyAt: /** @type {number | null} */ (null), viewAt: 0 };
 export const onlinePlayInfo = () => ({ active: play.active, slot: play.slot, steps: predictor.n, error: predictor.error, maxError: predictor.maxError, maxWarm: predictor.maxWarm, meanError: predictor.snaps ? predictor.errors / predictor.snaps : 0,
   snaps: predictor.snaps, jumps: predictor.jumps, offset: Math.hypot(predictor.off.x, predictor.off.y), offsetMs: interp.offset, buffered: interp.snaps.length, frames: play.frames, decodes: decoded.count,
-  hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now(), net.ping), latestHero: play.latest ? { x: play.latest.littles[play.slot].x, y: play.latest.littles[play.slot].y, ack: play.latest.ackSeq } : null, latestStars: play.latest ? play.latest.stars.map(s => ({ id: s.id, x: s.x, y: s.y })) : [] });   // net: the network panel's numbers (SPEC-062 AC 1)
+  hero: play.hero ? { x: play.hero.x, y: play.hero.y, state: play.hero.state } : null, logic: { ...predictor.logic }, net: readNetStats(performance.now(), net.ping), latestHero: play.latest ? { x: play.latest.littles[play.slot].x, y: play.latest.littles[play.slot].y, ack: play.latest.ackSeq } : null, latestStars: play.latest ? play.latest.stars.map(s => ({ id: s.id, x: s.x, y: s.y })) : [] });   // net: the network panel's numbers (SPEC-062)
 
-// SPEC-060 AC 5: this device's signature of the level it built (core/compat.js). Tests may name another one with window.__bbForceSig (an init script, like __bbOnlineUrl), to be the client whose core disagrees
+// SPEC-060: this device's signature of the level it built (core/compat.js). Tests may name another one with window.__bbForceSig (an init script, like __bbOnlineUrl), to be the client whose core disagrees
 const mySignature = game => (typeof window !== "undefined" && typeof window.__bbForceSig === "string" ? window.__bbForceSig : levelSignature(game));
 
 // ---------- start and end ----------
@@ -58,7 +58,7 @@ export function startOnlinePlay() {
   // SPEC-076: this kid's own copy of the level's sticker — only when the Room places stickers (its welcome said so) and his save lacks it; the Room decides the pickup (never this device)
   const findSlots = net.findsOn ? { ["p" + (me + 1)]: ownedFindIds() } : undefined;
   const game = createGame({ world: st.world, n: st.n, mode: "online-a", seed: 1, slots, fx: true, findSlots });
-  // SPEC-060 AC 5: the Room names the level it built; a client whose own build of the same level is not the same one (a shared part changed that the version key did not catch) must not draw it
+  // SPEC-060: the Room names the level it built; a client whose own build of the same level is not the same one (a shared part changed that the version key did not catch) must not draw it
   if (st.sig && mySignature(game) !== st.sig) { levelMismatch(); return; }
   const hero = game.littles[me];
   hero.controls = KEYS;
@@ -69,7 +69,7 @@ export function startOnlinePlay() {
   net.view = interp.view;
   resetNetStats();
   resetPredicted();
-  sendPing();                  // SPEC-062 AC 6: the Room learns this kid's round trip (the ping carries the last one) before the first hug
+  sendPing();                  // SPEC-062: the Room learns this kid's round trip (the ping carries the last one) before the first hug
   play.round = st.round;
   hooks.snapshot = onSnapshot;
   resetStep();   // (back from this level the owner is at the choice of the next one)
@@ -88,30 +88,30 @@ export function endOnlinePlay() { if (!play.active) return; stopPlay(); closeOnl
 // "Back to map" on the result screen
 export function backToRoom() {
   ui.onlineResult = false; ui.onlineDone = null; ui.onlineNote = null; ui.onlineNext = null;
-  resetStep();   // SPEC-063 AC 4: the room is at the choice of the next level again (SPEC-046 AC 10: the level the win opened is highlighted)
+  resetStep();   // SPEC-063: the room is at the choice of the next level again (SPEC-046: the level the win opened is highlighted)
   stopPlay();
   closeOnlineLevel();
 }
 // every frame (main.js): the lobby screen turns into the level when the Room says "play", and back when the level is over for another reason than a result
 export function onlineTick(dt) {
-  watchSilence(dt, play.active);   // SPEC-068 AC 6
-  flushAcks(performance.now());    // SPEC-113 AC 5
+  watchSilence(dt, play.active);   // SPEC-068
+  flushAcks(performance.now());    // SPEC-113
   nextOffer();
   if (!net.state && !play.active) return;
   const phase = net.state ? net.state.phase : "lobby";
-  // SPEC-068 AC 5: the old "play" is the round the result ended; another round running is a level to join
+  // SPEC-068: the old "play" is the round the result ended; another round running is a level to join
   if (net.awaitLobby) {
     if (phase === "play" && net.state.round === net.awaitLobby) return;
     net.awaitLobby = 0;
   }
   if (!play.active && mode === "online" && phase === "play" && !ui.onlineResult && net.status === "open") startOnlinePlay();
   else if (play.active && (net.error || net.removed || net.status === "idle")) endOnlinePlay();
-  // SPEC-050 AC 5: the Room tells the lobby and sends the result right after: the level stays on screen for the result (it ends the level itself); only a result that never comes ends it here
+  // SPEC-050: the Room tells the lobby and sends the result right after: the level stays on screen for the result (it ends the level itself); only a result that never comes ends it here
   else if (play.active && phase !== "play") { play.lobbyAt ??= performance.now(); if (performance.now() - play.lobbyAt >= CFG.ONLINE.RESULT_WAIT * 1000) endOnlinePlay(); }
   else if (play.active && net.state && net.state.round !== play.round && net.status === "open") endOnlinePlay();   // another level of the room is running (a kid back from an absence): the next frame starts it
 }
 
-// SPEC-050 AC 7: a friend still on his win screen when the host starts the next level: the card "{name} started the next level!" (ui/online.js) counts CFG.ONLINE.JOIN_COUNTDOWN s down, then he goes
+// SPEC-050: a friend still on his win screen when the host starts the next level: the card "{name} started the next level!" (ui/online.js) counts CFG.ONLINE.JOIN_COUNTDOWN s down, then he goes
 // in (Join: at once); Leave leaves the room. The win screen is the one of an online level (ui.onlineResult) with the Room running a level — his own level is over, so it is a new one
 function nextOffer() {
   const on = onEndScreen() && ui.onlineResult && !play.active && !!net.state && net.state.phase === "play" && net.status === "open" && !net.error && !net.removed;
@@ -123,7 +123,7 @@ function nextOffer() {
 function leaveNext() { backToRoom(); leaveRoom(); setMode("home"); }
 
 // ---------- what arrives ----------
-// SPEC-076 AC 7c: the Room says a kid took the level's sticker. Ours: into the save at once (the "Found it!" plate, the flight), our copy hidden, and the Room is told it has arrived (it resends until then, AC 7d).
+// SPEC-076: the Room says a kid took the level's sticker. Ours: into the save at once (the "Found it!" plate, the flight), our copy hidden, and the Room is told it has arrived (it resends until then).
 // A friend's: a line "… found a sticker!" in the toast place. An id that is no sticker of the list is nothing (the Room is trusted, the message is not)
 function onFound(m) {
   if (!findById(m.id) || !Number.isInteger(m.slot)) return;
@@ -133,7 +133,7 @@ function onFound(m) {
   if (own && own.parts) own.parts["p" + (m.slot + 1)] = "taken";
   send({ type: "foundAck", id: m.id });
 }
-// SPEC-113 AC 5: the economy of THIS kid (star coins, spent kisses, kits and gloves) comes as `econ` messages, not in the snapshots; each (round, id) is applied once, in order — a message the Room sends again after a rejoin
+// SPEC-113: the economy of THIS kid (star coins, spent kisses, kits and gloves) comes as `econ` messages, not in the snapshots; each (round, id) is applied once, in order — a message the Room sends again after a rejoin
 // is acknowledged and not paid twice — straight into the saves (the level need not be on screen). Only events of this kid's slot are paid
 function onEcon(m) {
   if (net.slot < 0) return;
@@ -158,7 +158,7 @@ function onSnapshot(m) {
     else g.fx.push(e);
   }
 }
-// SPEC-046 AC 11: each result id is applied once per session (net.js `applied`, in memory: the token is not stored either, so a rejoin only happens within the same session); the key has the
+// SPEC-046: each result id is applied once per session (net.js `applied`, in memory: the token is not stored either, so a rejoin only happens within the same session); the key has the
 // room's code because every room counts its results from 1
 // what the win opened for the room, in words (a level of this world, or the first level of the next world)
 function openedNote(m) {
@@ -169,7 +169,7 @@ function openedNote(m) {
 }
 const showResult = m => {
   ui.onlinePlay = true;                       // the win screen belongs to this online level until "Back to map"
-  ui.onlineDone ||= backToRoom;               // SPEC-068 AC 4: a result with no level on this screen has its way back too
+  ui.onlineDone ||= backToRoom;               // SPEC-068: a result with no level on this screen has its way back too
   ui.onlineNote = openedNote(m);
   setLastReward({ ...m.reward, slot: m.slot });   // SPEC-109: the win screen's contest block puts this kid's row first
   ui.onlineResult = true;
@@ -201,8 +201,8 @@ function onResult(m) {
 
 // ---------- the state of the view game from a snapshot ----------
 // the decoders are core/snapshot.js (the Room encodes with the same file); here only what is sampled between two snapshots is blended
-// the others and everything that moves, sampled at the moment drawn (interp.js: now − offset − delay); past the newest snapshot a character goes on along his last velocity (SPEC-096 AC 2), and the step back fades
-// SPEC-113 AC 9: the lists of the snapshot a sample is nearest to are decoded once, when that snapshot changes (a frame between two snapshots takes them as they are); `scratch` is the place a character is sampled into
+// the others and everything that moves, sampled at the moment drawn (interp.js: now − offset − delay); past the newest snapshot a character goes on along his last velocity (SPEC-096), and the step back fades
+// SPEC-113: the lists of the snapshot a sample is nearest to are decoded once, when that snapshot changes (a frame between two snapshots takes them as they are); `scratch` is the place a character is sampled into
 // (easePos copies it at once), `littleGet` the getters of the littles' places (one closure per slot for the session)
 const decoded = { near: /** @type {any} */ (null), items: /** @type {any[]} */ ([]), stars: /** @type {any[]} */ ([]), rain: /** @type {any} */ (null), count: 0 };
 const scratch = { x: 0, y: 0 }, littleGet = /** @type {((sn: any) => any)[]} */ ([]);
@@ -248,7 +248,7 @@ function readInput() {
   const hero = play.hero, v = deviceInput(hero, 0);
   return { mx: v.x, my: v.y, tiptoe: !!(ui.tiptoe[0] || ui.tiptoe[hero.id]) };
 }
-// SPEC-096 AC 4: the Room rewinds Dad by what this kid sees, so it is told when the delay of the picture (interp.js) has moved by VIEW_REPORT_MS since the last time (at most once a second); the next ping says it
+// SPEC-096: the Room rewinds Dad by what this kid sees, so it is told when the delay of the picture (interp.js) has moved by VIEW_REPORT_MS since the last time (at most once a second); the next ping says it
 function reportView(now) {
   const view = interp.view;
   if (Math.abs(view - (net.view ?? 0)) < CFG.ONLINE.VIEW_REPORT_MS || now - play.viewAt < CFG.ONLINE.VIEW_REPORT_GAP_MS) return;
@@ -291,9 +291,9 @@ export function onlineFrame(frameTime) {
   }
   const shown = shownPosition(dt);
   hero.x = shown.x; hero.y = shown.y;
-  hero.focusX = predictor.cam.x; hero.focusY = predictor.cam.y;   // SPEC-096 AC 3: the camera follows his own steps, not the corrected drawing
+  hero.focusX = predictor.cam.x; hero.focusY = predictor.cam.y;   // SPEC-096: the camera follows his own steps, not the corrected drawing
   reportView(performance.now());
-  // SPEC-062 AC 5 / 6: his own pickups and hug show at once (he is at predictor.logic: where the Room will have him a moment later; Dad is the one that is drawn)
+  // SPEC-062: his own pickups and hug show at once (he is at predictor.logic: where the Room will have him a moment later; Dad is the one that is drawn)
   const now = performance.now();
   const win = confirmMs(net.ping);
   applyPickups(g, hero, predictor.logic, now, { win, latest: latestKeys(play.latest) });
