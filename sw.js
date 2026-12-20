@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "5de0453f93";
+const SRC_HASH = "5945e5bff3";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=8eb3cd5eb9", "./src/client/ui/win.js?v=fd25f1e6ef", "./src/client/update.js?v=a96c7e6a50",
   "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49", "./src/core/active.js?v=32f9ef8fd6",
   "./src/core/autopilot.js?v=5423c654aa", "./src/core/big.js?v=01d7b2c962", "./src/core/bots.js?v=23b952cd07",
-  "./src/core/build.js?v=93a0a11507", "./src/core/compat.js?v=34c7b05b7a", "./src/core/config.js?v=73c08d8de3",
+  "./src/core/build.js?v=68e4986134", "./src/core/compat.js?v=34c7b05b7a", "./src/core/config.js?v=73c08d8de3",
   "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=2c1c4fbd2e", "./src/core/difficulty.js?v=88995a1ad7",
   "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=2ec6c3a272", "./src/core/finds.js?v=b3c108a684",
   "./src/core/game.js?v=ff3fa26258", "./src/core/grid.js?v=1c2c18a577", "./src/core/hearing.js?v=47d83b2c7e",
@@ -115,7 +115,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/sprinklers.js?v=88ce491a64", "./src/core/tricks/truck.js?v=6c28bbc8c7",
   "./src/core/tricks/waves.js?v=2616d4c127", "./src/core/util.js?v=c5618424a9", "./src/core/vision.js?v=17866d5575",
   "./src/core/wardrobe.js?v=d45989dd72", "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=2376cde951",
-  "./src/i18n.js?v=fc852763b3", "./src/story.js?v=1cdaf55c70"
+  "./src/i18n.js?v=3bc1469f3e", "./src/story.js?v=1cdaf55c70"
 ];
 const THREE_VERSION = "r187";
 const PRECACHE_THREE = [
