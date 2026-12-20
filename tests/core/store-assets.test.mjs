@@ -1,5 +1,4 @@
-// SPEC-056 AC 9: the pictures of the Play listing that are not screenshots (scripts/store-assets.js): the committed 512×512 icon is what Play takes, the feature graphic is made when the banner is there and skipped when it is
-// not, and the title over it is the game's name. The icon file is read as PNG bytes (the core job has no node_modules); the graphic is made with sharp where sharp is installed.
+// SPEC-056 AC 9: the pictures of the Play listing that are not screenshots (scripts/store-assets.js): the committed 512×512 icon is what Play takes, the feature graphic is made from the artist's titled banner when it is there (no overlay), else from the plain banner with the game's name over it, and skipped when neither is there. The icon file is read as PNG bytes (the core job has no node_modules); the graphic is made with sharp where sharp is installed.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -29,15 +28,40 @@ test("the title over the graphic is the game's name, centred, the size of the pi
   assert.ok(svg.includes('x="512"') && svg.includes('text-anchor="middle"'));
 });
 
+const NONE = path.join(os.tmpdir(), "no-such-banner.webp");
+
 test("with no banner the graphic is skipped (null), not an error", async () => {
-  assert.equal(await featureGraphic(path.join(os.tmpdir(), "no-such-banner.webp")), null);
+  assert.equal(await featureGraphic(NONE, NONE), null);
 });
 
-test("with a banner the graphic is 1024×500, whatever the banner's size", { skip: sharp ? false : "sharp is not installed" }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "store-assets-")), banner = path.join(dir, "banner.png");
-  try {
-    await sharp({ create: { width: 1500, height: 700, channels: 3, background: "#3b82f6" } }).png().toFile(banner);
-    const meta = await sharp(await featureGraphic(banner)).metadata();
+async function withBanners(fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "store-assets-"));
+  try { await fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+const solid = (file, background) => sharp({ create: { width: 1500, height: 700, channels: 3, background } }).png().toFile(file);
+
+test("with a plain banner the graphic is 1024×500 with the title over it, whatever the banner's size", { skip: sharp ? false : "sharp is not installed" }, async () => {
+  await withBanners(async dir => {
+    const banner = path.join(dir, "banner.png");
+    await solid(banner, "#3b82f6");
+    const out = await featureGraphic(banner, NONE);
+    const meta = await sharp(out).metadata();
     assert.deepEqual([meta.width, meta.height, meta.format], [GRAPHIC.w, GRAPHIC.h, "png"]);
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    const plain = await sharp(banner).resize(GRAPHIC.w, GRAPHIC.h).png().toBuffer();
+    assert.notDeepEqual(out, plain, "the script drew its title");
+  });
+});
+
+test("with a titled banner the graphic is that picture covered to 1024×500, no overlay of ours", { skip: sharp ? false : "sharp is not installed" }, async () => {
+  await withBanners(async dir => {
+    const banner = path.join(dir, "banner.png"), titled = path.join(dir, "titled.png");
+    await solid(banner, "#3b82f6");
+    await solid(titled, "#ef4444");
+    const out = await featureGraphic(banner, titled);
+    const meta = await sharp(out).metadata();
+    assert.deepEqual([meta.width, meta.height, meta.format], [GRAPHIC.w, GRAPHIC.h, "png"]);
+    const { data } = await sharp(out).raw().toBuffer({ resolveWithObject: true });
+    const px = (x, y) => [...data.subarray((y * GRAPHIC.w + x) * 3, (y * GRAPHIC.w + x) * 3 + 3)];
+    assert.deepEqual([px(512, 400), px(512, 250)], [[239, 68, 68], [239, 68, 68]], "the titled picture only, the title's place included");
+  });
 });
