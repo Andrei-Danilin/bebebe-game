@@ -272,7 +272,7 @@ test("SPEC-026: a win pays 30 % less; the rescue kit costs 50; every upgrade ×1
   expect(r.card, "the shop card shows the new price").toBe(50);
   expect(r.upg, "every upgrade price ×1.5").toEqual({ fastFeet: [150, 300, 450], longItems: [150, 300, 450], quickHelp: [150, 300, 450] });
   // base = 15 + 1 × n + 10 × difficulty; first win = all of it, replay = half (floor); × 0.7 and rounded; new stars 6 each × 0.7
-  expect(r.runs.park1First, "Park 1 first win: 16 → 11, 2 new stars 12 → 8, the bonus star and hugs unchanged").toEqual({ coins: 24, parts: [["firstWin", 11], ["newStars", 8], ["star", 3], ["hugs", 2]] });
+  expect(r.runs.park1First, "Park 1 first win: 16 → 11, 2 new stars 12 → 8, the bonus star unchanged, 2 hugs now 2 each (SPEC-109)").toEqual({ coins: 26, parts: [["firstWin", 11], ["newStars", 8], ["star", 3], ["hugs", 4]] });
   expect(r.runs.school20First, "School 20 first win: 65 → 46 (45.5 rounds up), 2 new stars 12 → 8").toEqual({ coins: 54, parts: [["firstWin", 46], ["newStars", 8]] });
   expect(r.runs.park1Replay, "Park 1 replay: 8 → 6, 1 new star 6 → 4").toEqual({ coins: 10, parts: [["replay", 6], ["newStars", 4]] });
   expect(r.kit49, "49 coins buy no kit").toEqual([49, 0]);

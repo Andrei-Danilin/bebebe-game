@@ -133,7 +133,7 @@ test("the game's own events play: a hug, a push (and the fall after it), a kit, 
   let n = await mark(page);
   await setupHug(page);
   await step(page, 1 / 30);
-  expect((await since(page, n)).map(e => e.name)).toEqual(["hug"]);
+  expect((await since(page, n)).map(e => e.name)).toEqual(["hug", "coin"]);
   // a push: Dad catches the kid in front of him
   await wait(page); await calm(page);
   n = await mark(page);
@@ -169,12 +169,14 @@ test("the game's own events play: a hug, a push (and the fall after it), a kit, 
   await page.evaluate(() => { const b = window.__bb, dt = b.CFG.STEP; for (let i = 0; i < 60 * 20 && b.mode === "play"; i++) b.update(dt); });
   expect(await page.evaluate(() => window.__bb.mode)).toBe("win");
   const names = (await since(page, n)).map(e => e.name);
-  expect(names.slice(0, 2), "the last hug, then Dad turns kind").toEqual(["hug", "kind"]);
+  const kindAt = names.indexOf("kind");   // SPEC-109: the last hug's coins ("+2", "+3") pop between the hug and Dad turning kind
+  expect(names.slice(0, kindAt + 1), "the last hug, its coins, then Dad turns kind").toEqual(["hug", ...Array(Math.max(kindAt - 1, 0)).fill("coin"), "kind"]);
+  expect(kindAt, "one coin sound for the hug and the last hug together").toBe(2);
   expect(names, "the win jingle").toContain("win");
   expect(names.indexOf("kind"), "kind comes before the win jingle").toBeLessThan(names.indexOf("win"));
   expect(names, "the stars are counted once each, then the coins").toEqual(expect.arrayContaining(["star_1", "coin"]));
   const count = await since(page, n);
-  expect(count.filter(e => e.name === "coin").length, "at most AUDIO.WIN_COUNT.coinMax").toBeLessThanOrEqual(12);
+  expect(count.filter(e => e.name === "coin" && e.at > count.find(w => w.name === "win").at).length, "at most AUDIO.WIN_COUNT.coinMax (the count after the jingle starts; the hug's own coin sound is before)").toBeLessThanOrEqual(12);
   expect(count.find(e => e.name === "star_1").at, "the count starts after the jingle starts").toBeGreaterThan(count.find(e => e.name === "win").at + 0.5);
   await page.evaluate(() => window.__bb.toMap());
   expect(await page.evaluate(() => window.__bb.mode)).toBe("map");

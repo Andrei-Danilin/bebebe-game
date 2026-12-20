@@ -260,7 +260,7 @@ test("the event log records gameplay and every coin change", async ({ page }) =>
   expect(r.hug).toEqual([{ type: "spent", slot: "p1", kind: "glove", glove: "mittens" }, { type: "hug", power: 2, who: 0, kind: "player", last: false }]);   // SPEC-109: `last` = this hug took Dad's last heart
   expect(r.push).toEqual([{ type: "push", who: 1, blocked: false }, { type: "down", who: 1, kind: "player" }]);
   expect(r.shield).toEqual([{ type: "push", who: 2, blocked: true }]);
-  expect(r.rescue).toEqual([{ type: "rescued", who: 1, by: "player", helper: 0 }]);
+  expect(r.rescue).toEqual([{ type: "rescued", who: 1, by: "player", helper: 3 }]);
   expect(r.rest).toEqual([{ type: "rest", who: 4 }, { type: "back", who: 4 }]);
   expect(r.kissHit).toEqual([{ type: "spent", slot: "p1", kind: "kiss" }, { type: "kiss", who: 0, result: "hit", blush: true }]);
   expect(r.kissMiss).toEqual([{ type: "spent", slot: "p1", kind: "kiss" }, { type: "kiss", who: 0, result: "miss" }]);
