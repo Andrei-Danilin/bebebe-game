@@ -1,6 +1,6 @@
 # SPEC-111 — The banana snake: she hides in the cover and scares Dad
 
-Status: ready
+Status: done (merged by "Merge SPEC-111", see git log)
 Complexity: L (the core, the online snapshot and COMPAT, 3D, a card, art, audio: the security reviewer joins because of the protocol)
 Branch: SPEC-111-banana-snake
 Decided by: the kids and Andrei, 2026-12-19/20 — the idea, the yellow "banana snake", that she scares only Dad, that Dad scared is easy to hug, one snake in all worlds, the world covers, from level 5, the intro card and its comic, online too, the two sounds. Claude (marked "придумал Claude" in `game-design.md`) — every number of the mechanic (how far, how long, how often), where she may hide, the boss level 20 and the coin rain, how the fright looks.
@@ -48,7 +48,8 @@ From level 5 of every world a **yellow banana snake** lives in the level: she si
 12. Art: `57_snake.webp` → `snake_<world>` (six, sprite sheet), `58_snake_tip.webp` → `snake_tip` (800 px); the budget is raised 6000 → 6100 KB (the seven pictures are 84 KB; total 6079 KB). → test: `tests/assets.spec.js`
 13. Every new text in en, es (voseo), pt (você), ru. → test: `tests/i18n.spec.js`
 14. `COMPAT.version` 5, probe re-pinned, CHANGELOG "Online: older versions must update". → test: `tests/core/compat.test.mjs`
-15. The determinism baseline is re-recorded (two games change: the snake pops in them) with the reason; the Dad stall guard and the balance report run; the loss rate per world is in the final report. → `tests/core/determinism.test.mjs`, `npm run test:stall`, `reports/balance.md`
+15. Review (one pass): `compat-probe` holds the snake's cell, the scared Dad and `decodeSnake`; a kiss at a scared Dad is no double kiss; a Dad a player moves is not scared. → tests: `tests/core/snake.test.mjs`, `tests/core/secrets.test.mjs`, `tests/core/compat.test.mjs`
+16. The determinism baseline is re-recorded (two games change: the snake pops in them) with the reason; the Dad stall guard and the balance report run; the loss rate per world is in the final report. → `tests/core/determinism.test.mjs`, `npm run test:stall`, `reports/balance.md`
 
 ## Numbers and texts
 | key | value |
