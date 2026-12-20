@@ -1,6 +1,6 @@
 # SPEC-116 — The loss counts only the players' rests, not the bots'
 
-Status: in progress
+Status: done (merged by "Merge SPEC-116", see git log)
 Complexity: M
 Branch: SPEC-116-loss-counts-players
 Decided by: Andrei, 2026-12-20 ("the bots must not count, their rest is not counted, only the players'"). This changes the kids' rule of SPEC-110 ("Dad wins if the whole team rested 3 times"). Claude decided: what the houses show, what happens to the coins and the star, and the online room.
@@ -48,6 +48,8 @@ Only the loss and its houses change. (Claude's choice: the smallest change that 
    → `tests/core/` test.
 6. **Docs.** `game-design.md`'s rule line says only the players' rests count (Andrei's decision 2026-12-20, SPEC-116), and the houses line agrees. `npm run docs:numbers` is updated if the row changes.
 7. **Determinism.** Re-record the baseline only if it moves (a seed where bots rested three times now plays on). Read the diff and say so in the commit.
+
+8. **Store listings.** The "no game over" sentence of `docs/store/listing-<lang>.md` (line 26, all four languages) says the game has a loss in words that do not depend on the version: "If Dad wins this time, you can play the level again right away. Nobody gets hurt." (es voseo, pt-BR *você*, ru as the kids' words). `tests/core/listing.test.mjs` stays green. (Andrei, 2026-12-20.)
 
 ## Implementation steps
 1. Failing core tests for AC 1, 2 and 5.

@@ -23,7 +23,7 @@ BeBeBe Atrapar es un juego de acción visto desde arriba para chicos y sus famil
 
 CÓMO SE JUEGA
 • Papá mira alrededor con un cono de visión amarillo. Caminá por detrás, escondete entre los arbustos, las paredes y los árboles, y abrazalo cuando no te ve.
-• Si papá te ve, te empuja y te caés. Un amigo se para al lado tuyo y te ayuda a levantarte. No hay "game over" y nadie se lastima.
+• Si papá te ve, te empuja y te caés. Un amigo se para al lado tuyo y te ayuda a levantarte. Si papá gana esta vez, podés jugar el nivel de nuevo enseguida. Nadie se lastima.
 • Cuando estés cerca de papá, andá en puntas de pie para que no te escuche.
 • Ganá monedas y estrellas y usalas en besitos voladores, curitas mágicas, mejoras y ropa.
 • Al final de cada mundo te espera un jefe: el jefe del parque, el entrenador de fútbol, el constructor y el papá más enojón de todos.

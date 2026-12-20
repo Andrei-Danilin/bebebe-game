@@ -195,7 +195,7 @@ export function installDebug() {
       shirt: "#" + m.mats.shirt.color.getHexString(), pants: "#" + m.mats.pants.color.getHexString() } : null; }, get moodInfo() { return ui.moodInfo && { ...ui.moodInfo, sprites: [...ui.moodInfo.sprites] }; },   // SPEC-017: главы истории (живой список), экран истории этого кадра
     // SPEC-012: the 3D model of Little One i or of the Big One ("big") — models are kept by the client, not on the entities
     model: who => modelOf(who === "big" ? G.big : G.littles[who]) || null,
-    get game() { return G; }, get restsUsed() { return G.stats.rests; }, get restsLeft() { return Math.max(0, CFG.REST_LIMIT - G.stats.rests); },   // SPEC-012: the active game (plain data); SPEC-110: the team's rests this level and how many are left before it is lost
+    get game() { return G; }, get restsUsed() { return G.stats.playerRests; }, get restsLeft() { return Math.max(0, CFG.REST_LIMIT - G.stats.playerRests); },   // SPEC-012: the active game (plain data); SPEC-110, SPEC-116: the players' rests this level and how many are left before it is lost
     get acc() { return ui.acc; },   // SPEC-034: the game-time accumulator of live play (s, read-only; < CFG.STEP between frames)
     // SPEC-025: the local error log (copies); an error as the game reports it (card, log); nextLevel
     get errorLog() { return errorLog(); }, reportError, nextLevel,

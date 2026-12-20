@@ -111,13 +111,13 @@ export function encodeSnapshot(game, tick, events, lost = 0) {
   const s = game.stats;
   return { type: "snapshot", tick, littles: game.littles.map(encodeLittle), big: encodeBig(game.big), items: game.items.map(encodeItem), stars: game.bonusStars.map(encodeStar),
     kisses: game.kisses.map(encodeKiss), shots: game.shots.map(encodeShot),
-    hud: { t: r1(s.time), hugs: s.hugs, rests: s.rests, hp: game.big.hp, mhp: game.big.maxHp, ph: game.phase },   // SPEC-110: rests — the team's rests so far (the houses of the HUD)
+    hud: { t: r1(s.time), hugs: s.hugs, rests: s.playerRests, hp: game.big.hp, mhp: game.big.maxHp, ph: game.phase },   // SPEC-110, SPEC-116: rests — the players' rests so far (the houses of the HUD; the ones that lose the level)
     ...(game.trick ? { trick: encodeTrick(game.trick) } : {}), ...(game.snake?.uses ? { snake: encodeSnake(game.snake) } : {}), ...(game.rain ? { rain: encodeRain(game.rain, game) } : {}), events, ...(lost ? { lost } : {}) };
 }
 /** the hud part of a snapshot onto the view game */
 const WIN_PHASES = Object.freeze(["hugEnd", "kindWalk", "rain", "won"]);   // the phases in which the win is decided (a loss is not one: SPEC-110 "loseBeat", "lost")
 export function decodeHud(g, hud) {
-  g.stats.time = hud.t; g.stats.hugs = hud.hugs; g.stats.rests = wholeOr(hud.rests, 0, CFG.REST_LIMIT, 0); g.phase = hud.ph;
+  g.stats.time = hud.t; g.stats.hugs = hud.hugs; g.stats.playerRests = wholeOr(hud.rests, 0, CFG.REST_LIMIT, 0); g.phase = hud.ph;
   g.pendingWin = WIN_PHASES.includes(hud.ph) ? 1 : 0;
 }
 

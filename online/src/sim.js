@@ -292,10 +292,10 @@ function logCounts(game, spec) {
   (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; }));
   (spec.stars ?? []).forEach((n, i) => times(n, () => { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; }));
 }
-// TEST HOOK (TEST_HOOKS=1 only; room.js): the team's 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's; only in a level that is being played
+// TEST HOOK (TEST_HOOKS=1 only; room.js): the players' 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's; only in a level that is being played
 export function forceLoss(game, spec = {}) {
   if (game.phase !== "play") return;
-  withGame(game, () => { logCounts(game, spec); game.stats.rests = CFG.REST_LIMIT; loseSoon(); });
+  withGame(game, () => { logCounts(game, spec); game.stats.rests = game.stats.playerRests = CFG.REST_LIMIT; loseSoon(); });
 }
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups for kid i, `last`: the kid whose hug took the last heart — so a test can check the
 // rewards without playing a level

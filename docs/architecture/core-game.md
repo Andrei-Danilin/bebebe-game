@@ -16,7 +16,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `structuredClone(g)` copies a whole game that plays on exactly like the original (`tests/core/instances.test.mjs`).
 - **The active game** (`src/core/active.js`): the core works on `G`. `useGame(g)` sets it (one assignment), `withGame(g, fn)` runs `fn` on `g` and restores the previous game (also on a throw), `step(g, dt)` = `useGame(g); update(dt)`. Every core and client read goes through `G.<field>`.
   - Allowed module-level state in `src/core/` is exactly: `G`, the hooks, `rngOff` / `strictRng` (test switches), `levelCache` (pure per level key, shared) and `economy.js`'s `progress` / `ledger` (session data), plus constant tables. `tests/modules.spec.js` "no mutable module-level containers in core" lists them.
-- **Phase vs screen**: the game has `G.phase`, set only by the core and never naming `mode`: `"play"` → the last hug `"hugEnd"` → the walk home `"kindWalk"` → `"won"`; on a level 20 `"kindWalk"` → `"rain"` → `"won"`; the team's 3rd rest `"play"` → `"loseBeat"` → `"lost"` ([States](states.md#game-phase-gphase-set-only-by-the-core)).
+- **Phase vs screen**: the game has `G.phase`, set only by the core and never naming `mode`: `"play"` → the last hug `"hugEnd"` → the walk home `"kindWalk"` → `"won"`; on a level 20 `"kindWalk"` → `"rain"` → `"won"`; the players' 3rd rest `"play"` → `"loseBeat"` → `"lost"` ([States](states.md#game-phase-gphase-set-only-by-the-core)).
   - The screen (`mode`, `setMode`) and the last reward are the client's (`nav.js`, `payout.js`).
   - Pause = the client does not step the game. The 💋 / 🩹 keys and buttons work only on the play screen, and a press still waiting when the screen leaves play is dropped (`setMode`).
 - **Slots**: `createGame({ world, n, seed | rng, mode: "local" | "online-a" | "online-b", slots, stock, practice, fx, replay, keep, finds, findSlots })`.
@@ -238,7 +238,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - one kit is spent from the game's stock (`spent` event; the client saves it at once);
   - `state = "ok"` where he is (in the house he just walks out); `invuln = CFG.KIT_INVULN` (2 s); `rescue`, `downTimer`, `restTimer`, `path` reset; `kx` / `ky` (the push slide) zeroed, so he gets up exactly where he lies; `moving`, `botWait`, `fleeT` reset;
   - `kissCd = max(kissCd, CFG.KIT_SLOT_LOCK)`; pop text `kitUsed`, a star burst, sound `kit`; his first-time hint is hidden (`hint { kind: "kitOff" }`).
-  - `stats.rests` is not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays, no step towards the loss); in `home` / `rest` the rest already counted stays.
+  - `stats.rests` and `stats.playerRests` are not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays, no step towards the loss); in `home` / `rest` the rest already counted stays.
 - **Inputs**: `onKey` (play) → `kitKeyPlayer(code)`: `KeyQ` → 0 always, `ShiftRight` → 1 only with two players (one player: Right Shift does nothing). Gamepad: `LOOK.PAD_KIT` (3 = Y / △) in `onPadButton(b, pad)` (with two players pad i acts for player i). Touch: `kitButton(pi, t)` in the kiss slot (see Air kisses): green, pulsing ring, badge with `inv.rescues`;
   on a phone `drawHUDPhone` does the same for player 0.
 - **First-time hint**: `push(t)` for a player while `!kitHintDone` and he has kits sets `kitHintDone` (once per level in total, not per player; the game's) and emits `hint { kind: "kit", slot }`.

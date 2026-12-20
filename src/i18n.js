@@ -110,7 +110,7 @@ export const I18N = {
     // SPEC-022: заголовок победы — папа (босс, набранное имя) снова добрый; «Ура!» друзей, пока он идёт домой; имена боссов
     kindAgain: n => `${n} is kind again!`, coinRain: "Coin rain!", rLineRain: "Coin rain", cheer: "Yay!", whoosh: "WHOOSH!", splash: "SPLASH!", freeze: "Freeze!", bonk: "Bonk!", yum: "Yum!", brr: "Brrr!", whee: "Whee!",
     bossNames: { park: "The park boss", field: "The coach", city: "The builder", school: "The grumpiest dad" },
-    lose: n => `${n} won this time!`, loseSub: "Three rests this time. Try again!", loseNoCoins: "No coins this time",   // SPEC-110: the screen after the team's 3rd rest
+    lose: n => `${n} won this time!`, loseSub: "Three rests this time. Try again!", loseNoCoins: "No coins this time",   // SPEC-110: the screen after the players' 3rd rest
     again: "Try again",
     big: "Grumpy dad", hug: "Hug! -1", bang: "BAM!", saved: "Saved!", out: "Going home to rest", back: "Back in the game!", resting: (n, t) => `${n}: resting… back in ${t}`, help: n => `${n}: HELP!`,
     touch1: "Drag your finger on the screen to run", touch2: "Player 1: finger on the left  •  Player 2: on the right",

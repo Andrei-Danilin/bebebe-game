@@ -48,7 +48,7 @@ export function teamRect() {
   return { x: mm.x + mm.w - w, y: mm.y + mm.h + btnGap(), w, h, cd, cw };
 }
 
-// SPEC-110: the three little houses of the rests — under the team's chips, right-aligned with them. Shown in a level (not in a practice game): the game's `rests` of `CFG.REST_LIMIT`
+// SPEC-110: the three little houses of the rests — under the team's chips, right-aligned with them. Shown in a level (not in a practice game): the game's `playerRests` of `CFG.REST_LIMIT`
 export const showRests = () => !G.tutorialGame && (mode === "play" || mode === "pause");
 export function housesRect() {
   const H = LOOK.HOUSES, n = CFG.REST_LIMIT;

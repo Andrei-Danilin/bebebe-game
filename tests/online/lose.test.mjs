@@ -16,7 +16,7 @@ test("the 3rd shared rest ends the room's level as a loss: each kid is paid as l
   await until(a.c, "snapshot", m => m.hud.ph === "play");
   a.c.send(JSON.stringify({ type: "_lose", hugs: [2, 1], rescues: [1, 0], stars: [0, 2] }));
   const beat = await until(a.c, "snapshot", m => m.hud.ph === "loseBeat");
-  assert.equal(beat.hud.rests, CFG.REST_LIMIT, "the snapshot carries the team's rests (the houses)");
+  assert.equal(beat.hud.rests, CFG.REST_LIMIT, "the snapshot carries the kids' rests (the houses)");
   const ra = await a.c.recv("result", 10_000), rb = await b.c.recv("result", 10_000);
   for (const r of [ra, rb]) {
     assert.equal(r.win, false);
