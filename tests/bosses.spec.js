@@ -62,10 +62,11 @@ test("boss levels have their boss", { tag: "@fast" }, async ({ simPage: page }) 
   }
   const park = r.park20;
   soft.done();
-  // park 20's chase is the plain level-20 chase + 5 (capped)
+  // park 20's chase is the plain level-20 chase + 5 (capped); SPEC-108: the Park's ease is applied after, so the bonus is eased too
+  const ease = await page.evaluate(() => window.__bb.CFG.WORLD_EASE.park.speed);
   const plain20 = await page.evaluate(() => { const b = window.__bb, C = b.CFG; const save = C.BOSS_SPEED; C.BOSS_SPEED = 0; const d = b.difficulty("park", 20); C.BOSS_SPEED = save; return d; });
-  expect(park.chase).toBeCloseTo(Math.min(r.cap, plain20.chase + 5), 5);
-  expect(park.patrol).toBeCloseTo(Math.min(r.cap, plain20.patrol + 5), 5);
+  expect(park.chase).toBeCloseTo(Math.min(r.cap * ease, plain20.chase + 5 * ease), 5);
+  expect(park.patrol).toBeCloseTo(Math.min(r.cap * ease, plain20.patrol + 5 * ease), 5);
 });
 
 // ---------- AC 6: the grumpiest dad's wide push ----------

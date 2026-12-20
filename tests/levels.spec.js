@@ -377,7 +377,7 @@ test("the Big One gets faster inside a world and never outruns a player", async 
     // a CFG change can never make any speed outrun a player; a short WORLD_SPEED_START list falls back to its last value
     const keep = { patrol: C.BIG_PATROL_SPEED, start: C.WORLD_SPEED_START };
     try {
-      C.BIG_PATROL_SPEED = 400; cfg.fastPatrol = b.difficulty("park", 1);
+      C.BIG_PATROL_SPEED = 400; cfg.fastPatrol = b.difficulty("field", 1);   // SPEC-108: a world with no ease (the Park would be capped, then eased)
       C.BIG_PATROL_SPEED = keep.patrol; C.WORLD_SPEED_START = [0, 5]; cfg.shortStart = b.difficulty("winter", 1).boost;
     } finally { C.BIG_PATROL_SPEED = keep.patrol; C.WORLD_SPEED_START = keep.start; }
     // the game uses it: hearts at the start and the Big One's real speeds
@@ -393,7 +393,7 @@ test("the Big One gets faster inside a world and never outruns a player", async 
     b.big.hp = 1; game.park20 = { lastHeart: b.bigSpeeds() };
     return { d, cfg, game };
   }, WORLDS);
-  const START = [0, 5, 10, 15, 18], PER = 1.2, MAX = 0.95 * 150;   // SPEC-016: start by the difficulty index
+  const START = [0, 5, 10, 15, 18], PER = 1.2, MAX = 0.95 * 150, EASE_PARK = 0.85;   // SPEC-016: start by the difficulty index
   expect(r.cfg.start).toEqual(START);
   expect(r.cfg.per).toBe(PER);
   expect(r.cfg.max).toBeCloseTo(MAX, 6);                  // 142.5, from PLAYER_SPEED
@@ -405,14 +405,14 @@ test("the Big One gets faster inside a world and never outruns a player", async 
   WORLDS.forEach(w => {
     const wi = DIFFICULTY[w];
     for (let n = 1; n <= 20; n++) {
-      const x = r.d[w][n - 1], boost = START[wi] + (n - 1) * PER, at = `${w} ${n}`;
+      const x = r.d[w][n - 1], boost = START[wi] + (n - 1) * PER, at = `${w} ${n}`, ease = w === "park" ? EASE_PARK : 1;   // SPEC-108: the Park is eased
       // SPEC-022: level 20 of a main world is a boss: + 5 px/s on every speed (still capped), + 2 hearts (School: + 3), above the cap of 12
       const boss = n === 20 && ["park", "field", "city", "school"].includes(w), bs = boss ? 5 : 0, extra = !boss ? 0 : w === "school" ? 3 : 2;
       soft(Object.keys(x).sort(), at).toEqual(["boost", "chase", "hearts", "patrol", "search"]);
       soft(x.boost, at).toBeCloseTo(boost, 6);
-      soft(x.chase, at).toBeCloseTo(Math.min(MAX, 112 + boost + bs), 6);
-      soft(x.search, at).toBeCloseTo(Math.min(MAX, 112 * 0.85 + boost + bs), 6);
-      soft(x.patrol, at).toBeCloseTo(70 + boost / 2 + bs, 6);
+      soft(x.chase, at).toBeCloseTo(Math.min(MAX, 112 + boost + bs) * ease, 6);
+      soft(x.search, at).toBeCloseTo(Math.min(MAX, 112 * 0.85 + boost + bs) * ease, 6);
+      soft(x.patrol, at).toBeCloseTo((70 + boost / 2 + bs) * ease, 6);
       soft(x.hearts, at).toBe(Math.min(12, 5 + Math.floor((n - 1) / 4) + wi) + extra);   // SPEC-029: Park 1 = 5 (was 6)
       soft(x.chase, `${at}: faster than a player`).toBeLessThanOrEqual(MAX + 1e-9);
       if (n > 1) soft(x.chase, `${at}: slower than the level before`).toBeGreaterThanOrEqual(r.d[w][n - 2].chase);
@@ -420,8 +420,8 @@ test("the Big One gets faster inside a world and never outruns a player", async 
     }
   });
   // the spec's numbers (SPEC-016: park, field, city, school, beach, winter)
-  expect(WORLDS.map(w => r.d[w][0].chase)).toEqual([112, 117, 122, 127, 127, 130]);
-  expect(r.d.park[19].chase).toBeCloseTo(139.8, 6);      // SPEC-022: the park boss, 134.8 + 5
+  expect(WORLDS.map(w => r.d[w][0].chase)).toEqual([112 * EASE_PARK, 117, 122, 127, 127, 130]);   // SPEC-108: Park 1 is 112 × 0.85
+  expect(r.d.park[19].chase).toBeCloseTo(139.8 * EASE_PARK, 6);      // SPEC-022: the park boss, 134.8 + 5; SPEC-108: × 0.85
   expect(r.d.winter[19].chase).toBeCloseTo(MAX, 6);       // 152.8 before the cap
   expect(WORLDS.map(w => [r.d[w][0].hearts, r.d[w][19].hearts])).toEqual([[5, 11], [6, 12], [7, 13], [8, 15], [8, 12], [9, 12]]);   // SPEC-022: bosses; SPEC-029: one fewer, the cap of 12 stays
   // level 20 is harder than level 1 in every world; every world starts below the previous world's level 20
@@ -442,9 +442,9 @@ test("the Big One gets faster inside a world and never outruns a player", async 
   expect(r.game.winter20.maxHp).toBe(12);
   expect(r.game.winter20.boost).toBeCloseTo(r.game.winter20.d.boost, 6);
   expect(r.game.winter20.lastHeart).toEqual({ chase: r.game.winter20.d.chase, search: r.game.winter20.d.search, patrol: r.game.winter20.d.patrol });
-  for (const s of [r.game.winter20.lastHeart, r.game.winter20.halfHeart, r.game.park20.lastHeart]) {
-    expect(s.chase).toBeCloseTo(MAX, 6);                  // capped (with 11 hearts of anger: far above before the cap)
-    expect(s.search).toBeLessThanOrEqual(MAX + 1e-9);
+  for (const [s, ease] of [[r.game.winter20.lastHeart, 1], [r.game.winter20.halfHeart, 1], [r.game.park20.lastHeart, EASE_PARK]]) {
+    expect(s.chase).toBeCloseTo(MAX * ease, 6);           // capped (with 11 hearts of anger: far above before the cap); SPEC-108: the Park's ease comes after the cap
+    expect(s.search).toBeLessThanOrEqual(MAX * ease + 1e-9);
   }
   expect(r.game.winter20.lastHeart.patrol).toBeCloseTo(70 + (18 + 19 * PER + 11 * 4) / 2, 6);   // patrol + half of the boost, as before (under the cap)
 
