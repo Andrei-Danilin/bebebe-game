@@ -12,6 +12,7 @@ import { openSettings } from "../nav.js";
 import { openStory } from "../scenes.js";
 import { serverChoice } from "../online/net.js";
 import { openOnline } from "./online.js";
+import { isNative } from "../native.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
@@ -98,6 +99,18 @@ function homeIcons(x1, y, langW, w, h) {
     Object.assign(regButton(lx, y, langW, h, "🌐 " + code, nextLang, "home:lang", tw), { size, role: "small" });
   } else fitButton(lx, y, langW, h, "🌐 " + code, M.icon, nextLang, "small").id = "home:lang";
 }
+// SPEC-114: the Android app's exit button (top left, opposite the corner icons): it asks "Leave the game?" the way the system Back and Escape do (ui.homeBack, back.js: one dialog, one way out); the web has none
+function homeExit(x, y, w, h) {
+  if (isNative()) fitButton(x, y, w, h, "🚪 " + L().exit, LOOK.MENU_LOOK.back, () => ui.homeBack?.(), "small").id = "home:exit";
+}
+// the corners: the icons at the top right, the app's exit button at the top left (a phone: the frame's corners; a computer: the screen's with the page picture, else the card's)
+function homeCorners(f, bg) {
+  const D = LOOK.MENU_LOOK.home;
+  if (PHONE) { const H = LOOK.MENU_LOOK.phoneHome; homeIcons(f.X1, f.Y0, c(H.langW), f.B, f.B); homeExit(f.X0, f.Y0, c(H.exitW), f.B); return; }
+  const y = bg ? D.iconPad : D.y + D.iconPad;
+  homeIcons(bg ? UW - D.iconPad : f.x + D.w - D.iconPad, y, D.langW, D.iconW, D.iconH);
+  homeExit(bg ? D.iconPad : f.x + D.iconPad, y, D.exitW, D.iconH);
+}
 // keys and pad buttons of the home screen: the column's buttons (Enter / A Play, S / X Story, B / Y Character, O / LB Online), G / Back — Settings, pad B — as Escape (SPEC-033); true: a press sound goes with it
 export function homeKey(code) {
   const act = homeActions().find(q => q.keys.includes(code))?.act ?? (code === "KeyG" ? openSettings : null);
@@ -144,8 +157,7 @@ export function drawHome() {
   // SPEC-038 AC 5: «Готова новая версия» (SPEC-075: и «Картинка упрощена») — плашки внизу по центру, нижняя — новая версия; колонке остаётся место над ними
   const U = LOOK.UPDATE_NOTE, notes = homeNotes(), oneH = PHONE ? cpx(U.phoneH) : U.h, noteH = notes.length ? notes.length * oneH + (notes.length - 1) * c(U.gap) : 0, noteGap = noteH ? c(U.gap) : 0;
   const top = PHONE ? f.Y0 : bg ? D.top : D.y + D.top, edge = PHONE ? f.Y1 : bg ? UH - D.top : D.y + D.h - D.top, bottom = edge - noteH - noteGap;
-  if (PHONE) homeIcons(f.X1, f.Y0, c(H.langW), f.B, f.B);
-  else homeIcons(bg ? UW - D.iconPad : f.x + D.w - D.iconPad, bg ? D.iconPad : D.y + D.iconPad, D.langW, D.iconW, D.iconH);
+  homeCorners(f, bg);
   const acts = homeActions(), gap = PHONE ? f.g : D.btnGap, minH = PHONE ? f.B : D.subH, colW = Math.min(UW * H.col, PHONE ? c(H.colMax) : D.colW);
   const logo = art("logo"), ratio = logo ? logo.naturalWidth / logo.naturalHeight : 4;
   let lh = logo ? (PHONE ? c(LOOK.PAPER.phoneLogoH) : LOOK.PAPER.logoH) : (PHONE ? c(H.titleSize) : D.titleSize) * 1.3;

@@ -130,7 +130,7 @@
         "drawMood": 19
       },
       "src/client/ui/home.js": {
-        "drawHome": 29
+        "drawHome": 26
       },
       "src/client/ui/hud.js": {
         "drawBellHud": 14,
@@ -1076,7 +1076,7 @@
         "drawMood": 20
       },
       "src/client/ui/home.js": {
-        "drawHome": 38
+        "drawHome": 32
       },
       "src/client/ui/hud.js": {
         "drawHUD": 50,

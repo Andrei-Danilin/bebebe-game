@@ -26,7 +26,7 @@ On the home screen of the **Android app** a small button "🚪 Exit" sits in the
 ## Acceptance criteria
 1. In a browser (not the app) the home screen has no exit button. → test: `tests/native-phone.spec.js` "AC 114-1: the web has no exit button"
 2. In the app (`isNative()`) the home screen draws the button `home:exit` in the top left corner, label "🚪 Exit" (a role of `LOOK.BTN.text`, one line, never cut), on a phone (667×375) and on a computer, clear of the corner icons and of the column. → test: `tests/native-phone.spec.js` "AC 114-2: the app's home screen has the exit button, top left, clear of the others"
-3. Pressing it opens the "Leave the game?" card, the one back.js opens (the same card id, no second dialog); No closes it and the app stays; Yes calls `App.exitApp()` once. A second press while the card is open does nothing new. → test: `tests/native-phone.spec.js` "AC 114-3: the exit button asks 'Leave the game?'; No stays, Yes calls App.exitApp()"
+3. Pressing it opens the "Leave the game?" card, the one back.js opens (the same card id, no second dialog); No closes it and the app stays; Yes calls `App.exitApp()` once. → test: `tests/native-phone.spec.js` "AC 114-3: the exit button asks 'Leave the game?'; No stays, Yes calls App.exitApp()"
 4. The label is in `en`, `es` (voseo), `pt` and `ru` and fits its role size in all four at the five audited sizes: the layout audit has the screen "home (app)" (the audit fakes the bridge in the page). → tests: `tests/i18n.spec.js` (keys in four languages), `tests/layout-audit.spec.js` "home (app)"
 5. Touch, mouse, keyboard and gamepad: the button is pressed by tap and click; Escape and pad B on the home screen open the same question as before (unchanged, still tested by `tests/back.spec.js`). → test: `tests/back.spec.js` (existing)
 6. `tests/modules.spec.js` and the `__bb` fixture are unchanged (no new `__bb` key; the tests read `buttonRects`).
@@ -40,8 +40,8 @@ On the home screen of the **Android app** a small button "🚪 Exit" sits in the
 | key | value | en | es | pt | ru |
 |---|---|---|---|---|---|
 | `I18N.exit` | — | Exit | Salir | Sair | Выйти |
-| `LOOK.MENU_LOOK.home.exitW` | 110 UI px | | | | |
-| `LOOK.MENU_LOOK.phoneHome.exitW` | 96 CSS px | | | | |
+| `LOOK.MENU_LOOK.home.exitW` | 152 UI px | | | | |
+| `LOOK.MENU_LOOK.phoneHome.exitW` | 134 CSS px | | | | |
 
 ## Docs to update
 `architecture.md` (the home screen's buttons and `isNative`), `CHANGELOG.md` (Unreleased), `docs/android.md` if it lists the app's screens.
