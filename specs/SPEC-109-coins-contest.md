@@ -33,7 +33,8 @@ Every hug a player makes now gives +2 coins, every rescue of a friend (a player 
 ## Win screen (compact layout, Claude's decision)
 - The reward lines gain `rescues`, `lastHug`, `badges` (a line is not shown when it is 0), so up to 9 lines: their rows get a smaller step when they do not fit (the font does not shrink below the floor).
 - A **contest block** lists the contestants that matter: every player and every bot that holds a badge, one row each: name, 🤗 hugs, 🩹 rescues, 🪙 coins (players only) and the medal(s) won. On a phone it is in the left column under the three checks, on a computer under them too (the win sheet is taller). When the rows do not all fit at the readable size, the rows of this device's players come first and a "+N" ends the block.
-- Medals are the pictures `badge_hugs` / `badge_rescue` of the new sheet (lazy, listed in the win screen's art), with a code-drawn fallback (a coin disc with 🤗 / 🩹).
+- Medals are the pictures `badge_hugs` / `badge_rescue` of the new sheet (lazy, listed in the win screen's art), with a code-drawn fallback (the 🏅 emoji). There is no room on a phone for a caption ("Most hugs" / "Best rescuer"): the medals are shown by picture, and the reward line is called "Medals". This device's kid comes first in an online room (the result names his slot).
+- The sheet's budget: the sheet is named for the two medals only (the budget of the assets, 5900 KB, has about 7 KB left); the houses and the coin sparkles stay unnamed for SPEC-110, which needs budget.
 
 ## Acceptance criteria
 1. `REWARD` has `PER_HUG: 2`, `PER_RESCUE: 2`, `LAST_HUG: 3`, `BADGE: 3`; `game-design.md` names them as kids' decisions and the numbers section is regenerated. → test: `tests/core/contest.test.mjs` "the numbers of the contest"
@@ -41,14 +42,14 @@ Every hug a player makes now gives +2 coins, every rescue of a friend (a player 
 3. A player's rescue emits a `+PER_RESCUE` pop over the helper; a bot helper and a practice game pop nothing; `stats.playerRescues` counts player rescues only. → test: "a rescue pops coins over the helper"
 4. `levelResult` (win) carries `stats.playerRescues`, `stats.lastHugs`, `stats.badges`, per-slot `rescues` / `lastHugs`, and `contest` (`badges` + `rows`); a loss carries no contest. → test: "the result carries the counts and the contest"
 5. Badge rules: the most hugs / most rescues, all tied kids, none at best 0; players are paid, bots are shown only. → test: "badges: ties, zero, bots"
-6. `computeReward` pays hugs, rescues, last hug and badges as lines in this order (…, `star`, `hugs`, `rescues`, `lastHug`, `badges`, `rain`, `rests`); a loss pays hugs and rescues only. → test: `tests/core/rewards.test.mjs` "contest lines"
-7. Leaving a level early pays the hugs and rescues made so far, no badge. → test: `tests/economy.spec.js` "leaving early pays hugs and rescues, no badge"
+6. `computeReward` pays hugs, rescues, last hug and badges as lines in this order (…, `star`, `hugs`, `rescues`, `lastHug`, `badges`, `rain`, `rests`); a loss pays hugs and rescues only. → test: `tests/core/contest.test.mjs` "contest lines of computeReward, in order; a loss pays hugs and rescues only"
+7. Leaving a level early pays the hugs and rescues made so far, no badge. → test: `tests/economy.spec.js` "SPEC-109: leaving a level early pays the hugs and the rescues made so far, no last hug and no badge"
 8. The win screen (phone 667×375 and 640×360, desktop) shows the contest block and the new lines without overlaps, in four languages, with the wide-font factor, also with the most lines and the longest names; the medal pictures have a fallback. → test: `tests/economy.spec.js` "the win screen lists each reward line and fits" (desktop and phone), `tests/layout-audit.spec.js` (new states in `tests/audit-screens.js`)
 9. Every new text is in en, es (voseo), pt (você) and ru. → test: `tests/economy.spec.js` "every win-screen text is in every language", `tests/i18n.spec.js`
-10. Online: the Room's result has per-slot lines `hugs`, `rescues`, `lastHug`, `badges`, `coins` with the same fields, `reward.parts` and `reward.contest` for every kid; the friends are paid their own actions; a bot's badge pays nobody; `decodeResult` keeps (and checks) the new fields and drops what lies. → tests: `tests/online/result.test.mjs`, `tests/online/rewards.test.mjs`, `tests/core/online-decode.test.mjs`
-11. Online: coins popped by a remote kid reach every client (the pop is a cosmetic event of the Room's snapshot). → test: `tests/online/sim.test.mjs` "the snapshot's events carry the coin pops of a kid"
+10. Online: the Room's result has per-slot lines `hugs`, `rescues`, `lastHug`, `badges`, `coins` with the same fields, `reward.parts` and `reward.contest` for every kid; the friends are paid their own actions; a bot's badge pays nobody; `decodeResult` keeps (and checks) the new fields and drops what lies. → tests: `tests/online/sim.test.mjs` "SPEC-109 AC 10" and the rewards test, `tests/online/rewards.test.mjs`, `tests/core/online-decode.test.mjs` "SPEC-109: decodeResult keeps the contest rows"
+11. Online: coins popped by a remote kid reach every client (the pop is a cosmetic event of the Room's snapshot). → test: `tests/online/sim.test.mjs` "SPEC-109 AC 11"
 12. `COMPAT.version` is raised and `COMPAT.probe` re-pinned; CHANGELOG "Online: older versions must update". → test: `tests/core/compat.test.mjs`
-13. The art: sheet `56_icons_contest.webp` is in `scripts/assets.json` (the houses named for SPEC-110), `npm run assets` is run. → test: `tests/assets.spec.js`, `tests/art.spec.js`
+13. The art: sheet `56_icons_contest.webp` is in `scripts/assets.json` (the two medals named; the houses and the coin sparkles stay unnamed for SPEC-110, the assets budget has no room for them yet), `npm run assets` is run. → test: `tests/assets.spec.js`, `tests/art.spec.js`
 14. Balance: the report is run; any `REWARD` / price change that the red targets need is within the limits of `game-design.md` and reported. → `reports/balance.md`
 
 ## Implementation steps
@@ -66,9 +67,7 @@ Every hug a player makes now gives +2 coins, every rescue of a friend (a player 
 | `REWARD.BADGE` | 3 | | | | |
 | `rw.rescues` | | Rescues | Rescates | Resgates | Спасения |
 | `rw.lastHug` | | Last hug | Último abrazo | Último abraço | Последняя обнимашка |
-| `rw.badges` | | Badges | Medallas | Medalhas | Медали |
-| `contestHugs` | | Most hugs | Más abrazos | Mais abraços | Больше всех обнимашек |
-| `contestRescues` | | Best rescuer | Mejor rescatista | Melhor socorrista | Лучший спасатель |
+| `rw.badges` | | Medals | Medallas | Medalhas | Медали |
 
 ## Docs to update
 game-design.md (the rules, the numbers), architecture.md (module row `core/contest.js`) and the reference files (`core-systems.md` coins economy, `online.md` result), CHANGELOG.md.
