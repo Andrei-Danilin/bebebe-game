@@ -1,6 +1,6 @@
 # SPEC-114 — An exit button on the home screen of the Android app
 
-Status: ready
+Status: done (merged by "Merge SPEC-114", see git log)
 Complexity: S
 Branch: SPEC-114-exit-button
 Decided by: Andrei, 2026-12-20 ("may we add an exit button? There is none now and it is not always convenient to leave") — that the app has the button. Claude: where it sits, its look and its words.
