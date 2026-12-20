@@ -1,6 +1,6 @@
 # SPEC-112 — Lighter play frames on weak phones
 
-Status: in progress
+Status: done (merged by "Merge SPEC-112", see git log)
 Complexity: M
 Branch: SPEC-112-phone-frames
 Decided by: Andrei (2026-12-18/19: "safe optimizations only" after the S20 and A20s rounds, the Fable review `docs/reviews/2026-12-fable.md` P1–P12); the numbers and the tests are Claude's. No rule, no gameplay, no online change: the picture stays the same.

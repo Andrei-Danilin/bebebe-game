@@ -24,9 +24,11 @@ function paintPicture(spec) {
 /** the picture made under `key` — `spec()` runs only the first time (→ a PictureSpec, or null: not a picture) → a Picture or null */
 export function pictureOf(key, spec) {
   if (fitCount !== picturesFit || artVersion !== picturesArt) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
-  if (pictures.size >= LOOK.PICTURES_MAX) pictures.delete(pictures.keys().next().value);   // (a Map keeps the order of insertion)
   let p = pictures.get(key);
-  if (p === undefined) { const s = spec(); pictures.set(key, p = s && paintPicture(s)); }
+  if (p === undefined) {
+    if (pictures.size >= LOOK.PICTURES_MAX) pictures.delete(pictures.keys().next().value);   // (a Map keeps the order of insertion)
+    const s = spec(); pictures.set(key, p = s && paintPicture(s));
+  }
   return p;
 }
 /** a picture copied with its top left corner at (x, y), at a whole device pixel */
