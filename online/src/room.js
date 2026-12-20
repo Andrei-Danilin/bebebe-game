@@ -3,7 +3,7 @@
 //   lobby    written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the gate; restored after a restart or an eviction.
 //            A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }: awayUntil null = connected, a number = dropped and
 //            waiting for his token until then (REJOIN_TIME).
-//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps its SHA-256 only (tokenHash), so a rejoin survives an eviction. Never a device id (RR-56).
+//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps its SHA-256 only (tokenHash, not in the socket attachment), so a rejoin survives an eviction. Never a device id (RR-56).
 //   play     `start` (owner) makes the core game (sim.js) and steps it at CFG.STEP from a timer; a snapshot goes out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid
 //            (kept in lobby.held for a kid who is away until his token comes back) and the Room is a lobby again.
 //   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, the empty / idle room's end, the end of a level nobody plays, the lease renewal, the held-back lobby write.

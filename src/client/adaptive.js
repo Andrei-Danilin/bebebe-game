@@ -3,7 +3,7 @@
 //    times at the high tier, the GPU waited for) picks it by the median ms per frame (LOOK.QUALITY.probe: ≤ 10 ms high, else medium; auto never starts at low). A medium start is probed
 //    once more after the first idle second on the home screen and the better of the two wins (__bb.quality: probeMs, probeMs2). What the start picks — the MSAA and the decor — waits
 //    for the first level build: no second renderer and no second map at the start.
-//  - Play: in auto mode a p95 of the frame times above p95Ms (D-17) over windowS seconds drops one tier (a pause, a menu, a level just built or a hidden tab do not count); never up
+//  - Play: in auto mode a p95 of the frame times above p95Ms (D-17) over windowS seconds, for afterS seconds, drops one tier (a pause, a menu, a level just built or a hidden tab do not count); never up
 //    during a run. The shadow map and the pixel ratio change at once; the MSAA and the decor at the next level build or pause.
 //  - A touch device is never probed: auto starts at LOOK.QUALITY.touchStart (SPEC-097), no retry, no note; the note (once per session, SPEC-075) comes only below that tier.
 //  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode), saved and applied at once.
