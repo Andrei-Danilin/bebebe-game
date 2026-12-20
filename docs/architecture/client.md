@@ -179,7 +179,7 @@ the camera frame from `camRect()` (white line on a faint dark shade), the border
 `drawHUD` → **`drawHUDPhone(t)`** (`ui/phone.js`). Its parts:
 
 - the top bar: Big One name + hearts plate, timer plate, pause, fullscreen when `fullscreenShown()`;
-- team chips in **`teamRect()`** under the mini-map, and under them the three little houses of the rests (`drawHouses` of `ui/houses.js`, called by `teamPlate`; `housesRect()` and `showRests()` of `ui/layout.js`; `LOOK.HOUSES`): `ui_house_rest` for each rest used, `ui_house_free` for each left (`CFG.REST_LIMIT`, `G.stats.rests`), a code-drawn house without the pictures; shown in `play` and `pause`, never in a practice game; the computer HUD draws them under its chips the same way;
+- team chips in **`teamRect()`** under the mini-map, and under them the three little houses of the rests (`drawHouses` of `ui/houses.js`, called by `teamPlate`; `housesRect()` and `showRests()` of `ui/layout.js`; `LOOK.HOUSES`): `ui_house_rest` for each rest used, `ui_house_free` for each left (`CFG.REST_LIMIT`, `G.stats.playerRests`: the players' rests only), a code-drawn house without the pictures; shown in `play` and `pause`, never in a practice game; the computer HUD draws them under its chips the same way;
 - the 💋 button bottom-right (`kissBtnRect`, `CFG.PHONE_KISS_BTN`; the 🩹 `kitButton` takes its place while `canUseKit`);
 - the 👣 `tiptoeButton` left of it (`tiptoeBtnRect`, there even without 💋) with the mittens plate next to it;
 - touch hint, rest bars, the `kitHint` plate (above the rest bars) and the `heardHint` plate (above those) at the bottom left of those buttons;

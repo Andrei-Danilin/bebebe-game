@@ -238,7 +238,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - one kit is spent from the game's stock (`spent` event; the client saves it at once);
   - `state = "ok"` where he is (in the house he just walks out); `invuln = CFG.KIT_INVULN` (2 s); `rescue`, `downTimer`, `restTimer`, `path` reset; `kx` / `ky` (the push slide) zeroed, so he gets up exactly where he lies; `moving`, `botWait`, `fleeT` reset;
   - `kissCd = max(kissCd, CFG.KIT_SLOT_LOCK)`; pop text `kitUsed`, a star burst, sound `kit`; his first-time hint is hidden (`hint { kind: "kitOff" }`).
-  - `stats.rests` is not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays, no step towards the loss); in `home` / `rest` the rest already counted stays.
+  - `stats.rests` and `stats.playerRests` are not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays, no step towards the loss); in `home` / `rest` the rest already counted stays.
 - **Inputs**: `onKey` (play) → `kitKeyPlayer(code)`: `KeyQ` → 0 always, `ShiftRight` → 1 only with two players (one player: Right Shift does nothing). Gamepad: `LOOK.PAD_KIT` (3 = Y / △) in `onPadButton(b, pad)` (with two players pad i acts for player i). Touch: `kitButton(pi, t)` in the kiss slot (see Air kisses): green, pulsing ring, badge with `inv.rescues`;
   on a phone `drawHUDPhone` does the same for player 0.
 - **First-time hint**: `push(t)` for a player while `!kitHintDone` and he has kits sets `kitHintDone` (once per level in total, not per player; the game's) and emits `hint { kind: "kit", slot }`.

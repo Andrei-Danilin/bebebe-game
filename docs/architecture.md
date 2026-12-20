@@ -195,7 +195,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/online-map.js` | the host's map in the online lobby: `hostMapGeom`, `drawHostMap` (world chips, 20 level cells via `paintStop`, share control) | — |
 | `src/client/ui/online-slots.js` | the room's five kid slots: `slotGeom`, `slotName` (`nameFit`), `drawSlot`, `heroBox`; starts the preview render from the 2D layer | `budget`, `totalRenders` |
 | `src/client/ui/hud.js` | the in-game HUD on a computer (`drawHUD`), HUD texts, kit and heard hints, kiss / kit buttons, the 👣 toggle, the level banner (`drawBanner`, `placePhoneBanner`) | — |
-| `src/client/ui/houses.js` | SPEC-110: the three little houses of the team's rests under the chips (`drawHouses`; a house with Zzz = a rest used, a grey one = left; code-drawn without the pictures) | — |
+| `src/client/ui/houses.js` | the three little houses of the players' rests under the chips (`drawHouses`; a house with Zzz = a rest used, a grey one = left; code-drawn without the pictures) | — |
 | `src/client/preview-data.js` | the level card's preview data: `previewDataOf` (core `levelPreview`, built when the card opens, a small cache) | — |
 | `src/client/ui/level-preview.js` | the level card's picture: `levelPreviewOf` (paints the map once on an offscreen canvas), `drawLevelPreview` | — |
 | `src/client/ui/map.js` | the level map (world tabs, 20 stops) and the level card (preview, type, stars, buttons); keep-out areas for the houses (`keepRects`, `stopRects`) | — |
@@ -240,7 +240,7 @@ Both graphs are acyclic (`tests/modules.spec.js` "the core's / the client's impo
 Full reference with every field: [states.md](architecture/states.md).
 
 - **Screen `mode`**: `home` · `map` · `levelCard` · `story` · `shop` (the Character screen) · `play` · `pause` · `win` · `lose` · `scene` · `lang` · `settings` · `grownups` · `online`. Start mode: `home` (first launch: `lang`, then `scene` `intro`).
-- **Game phase** `G.phase` (core only): `play` → `hugEnd` → `kindWalk` → `won`; on level 20 of a world `rain` (the coin rain) comes before `won`. The team's 3rd rest (`CFG.REST_LIMIT`) goes `play` → `loseBeat` (`CFG.LOSE_BEAT`, the game stands still) → `lost`.
+- **Game phase** `G.phase` (core only): `play` → `hugEnd` → `kindWalk` → `won`; on level 20 of a world `rain` (the coin rain) comes before `won`. The players' 3rd rest (`CFG.REST_LIMIT`, `G.stats.playerRests`; a bot's rest does not count) goes `play` → `loseBeat` (`CFG.LOSE_BEAT`, the game stands still) → `lost`.
 - **Little One `state`**: `ok` → `down` (pushed) → rescued (`ok`, `invuln`) or not rescued → `home` → `rest` → `ok`. The rescue kit takes `down | home | rest → ok` at once. `canAct(l)` (= `ok`, no `hugAnim`, no `dizzy`) gates moving, hugging, contacts, stars, kisses. `downTimer` stands still while a helper is next to him or the win is decided (`winDecided()`).
 - **Big One** `state`: `look` / `patrol` / `chase` / `search`, with overlays `stun`, `slip` (banana, football, cupcake, snowball, watermelon: `slipKind`), `pushCd`, `noPush`, `blush`, `kind` (the walk home after the last hug), `boss`. He never stands stuck (the re-path window `BIG_UNSTUCK_*`, `G.bigLearned`).
 - **Bots** `task`: `rescue` / `flee` / `attack` / `lurk` / `kick` / `leave` / `script` (practice game 1).

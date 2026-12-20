@@ -377,7 +377,7 @@ A deploy never ends a running level with an update error when `COMPAT.version` i
 
 Shape: `{ type, tick, ackSeq, q?, littles[], big, items[], stars[], kisses[], shots[], hud { t, hugs, rests, hp, mhp, ph }, trick?, rain?, snake?, events[], lost? }`.
 - `ackSeq` is per client, added by the Room.
-- `hud.rests` is the team's rests so far (`G.stats.rests`; the houses of the HUD). `decodeHud` (`core/snapshot.js`) puts `hud.t`, `hugs`, `rests` and `ph` on the view game and sets `pendingWin` only for the phases in which the win is decided (`hugEnd`, `kindWalk`, `rain`, `won`), so a `loseBeat` / `lost` view game has none.
+- `hud.rests` is the players' rests so far (`G.stats.playerRests`: the rests that lose the level, the houses of the HUD; bots' rests are not in it). The key keeps the name `rests` for compatibility: an older client draws its houses from it, so they match the Room's loss; `decodeHud` puts it into the view game's `stats.playerRests`. `decodeHud` (`core/snapshot.js`) puts `hud.t`, `hugs`, `rests` (as `playerRests`) and `ph` on the view game and sets `pendingWin` only for the phases in which the win is decided (`hugEnd`, `kindWalk`, `rain`, `won`), so a `loseBeat` / `lost` view game has none.
 - `q` = `[queue depth, starved steps since the last snapshot, target]` for this kid only, only when his hello said `netdebug`.
 - **`rain`** (only in the coin rain): `{ t, ov, n, c, g }`: the rain's clock, over, the coins it rained, the coins still lying `[id, x, y, land]` (a taken coin is simply gone), each slot's collected worth in slot order.
   `big.in` = Dad is inside his house (`big.inside`). The client's view game gets `g.rain` of the same shape as the core's (`decodeRain`; a coin has no owner there).
