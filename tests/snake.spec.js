@@ -23,7 +23,10 @@ test("the card comes once per device, before the first level 5 of any world, nev
   await page.evaluate(() => window.__bb.playCard(1));
   expect(await state(page), "Play on level 5 of City: the card comes first, the game has not started").toEqual({ tip: "snake", mode: "levelCard", seen: true });
   expect((await storedSave(page)).progress.seen.snake, "saved").toBe(true);
+  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 20000 });   // (a screen change waits for its pictures; the card's button is there once it is drawn)
+  await frames(page);
   await page.evaluate(() => window.__bb.tapButton("tip:ok"));
+  await frames(page);
   expect(await state(page), "OK starts the level").toEqual({ tip: null, mode: "play", seen: true });
   await page.evaluate(() => { const b = window.__bb; b.resetMenus(); b.mode = "map"; });
   await card(page, "park", 5);
@@ -100,6 +103,8 @@ test("touch: the OK button starts the level, a tap beside the card is Back", asy
   expect(await state(page), "a tap beside the card is Back").toEqual({ tip: null, mode: "map", seen: false });
   await card(page, "city", 5);
   await page.evaluate(() => window.__bb.playCard(1));
+  await frames(page);
+  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 20000 });
   await frames(page);
   await page.evaluate(() => window.__bb.tapButton("tip:ok"));
   await frames(page);
