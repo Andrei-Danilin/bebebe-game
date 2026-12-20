@@ -37,6 +37,7 @@ Part of the code map: [architecture.md](../architecture.md).
   - `hug { power, who, kind }`, `push { who, blocked }` (`blocked`: the shield took it), `down { who, kind }`, `rescued { who, by: "bot"|"player" }`, `rest { who }`, `back { who }`
   - `kiss { who, result: "hit", blush }` / `kiss { who, result: "miss" }`, `kit { who }`, `star { who }`, `item { kind, who }`, `slip {}`, `thrownOut { who }`, `win {}`, `lose {}` (the team's 3rd rest, logged when the beat ends)
   - `heard { who, kind }` (the Big One turned on noise), `hearMiss { who, kind }` (the noise reached `NOISE_TURN` but the `HEAR_CHANCE` roll failed), `widePush`
+  - `snake` (SPEC-111: the banana snake popped; `slot` null, the sound `snake_pop`; the same pop sends `dad_scared` from the Big One's place and the pop text `scared`; see `snake.js`)
   - `secret { id, slot, x?, y? }` and the album's `found` / `albumPageDone` (see `secrets.js`, `finds.js`); `rainCoin` (the boss's coin rain)
   - the tricks' and world items' own lines: `splash`, `sprinkler`, `bell*`, `wave`, `truckNone`, `worldItem`
 - **Economy events** are logged with `logEcon`: the log keeps them like any event and the client also gets them in the effect queue as `{ type: "game", e }`, so each is applied exactly once and in order. They are:

@@ -241,6 +241,7 @@
         "trick_school": false,
         "trick_beach": false,
         "trick_winter": false,
+        "snake": false,
         "tutorial": true
       },
       "finds": {},

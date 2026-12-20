@@ -54,7 +54,7 @@ function onHug(S, e) {
 // a kiss that hit while he was red from the one before (the rules gave it no blush: e.blush false) — a player's kiss
 function onKiss(S, e) {
   const kid = G.littles[e.who];
-  if (e.result === "hit" && !e.blush && S.prevBlush > 0 && kid?.kind === "player") fire("doublekiss", kid.slot);
+  if (e.result === "hit" && !e.blush && S.prevBlush > 0 && G.big.blushBy >= 0 && kid?.kind === "player") fire("doublekiss", kid.slot);
 }
 const onSlip = S => { if (++S.slips === CFG.SECRETS.banana2.slips) fire("banana2", "big"); };   // the banana; the watermelon's slide counts too (onWorldItem)
 function onWorldItem(S, e) {

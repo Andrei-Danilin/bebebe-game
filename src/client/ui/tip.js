@@ -4,8 +4,8 @@
 // (SPEC-041) with the trick's icon. Client module.
 import { CFG, H, W } from "../../core/config.js";
 import { L } from "../../i18n.js";
-import { itemEmoji, TIP_ART, tipPics, TRICK_EMOJI } from "../art.js";   // (the pictures it draws come from tipPics: the one definition screen-art.js lists too)
-import { closeTip, okTip } from "../menus.js";
+import { itemEmoji, SNAKE_TIP_ART, TIP_ART, tipPics, TRICK_EMOJI } from "../art.js";   // (the pictures it draws come from tipPics: the one definition screen-art.js lists too)
+import { closeTip, okTip, SNAKE_TIP } from "../menus.js";
 import { LOOK } from "../look.js";
 import { ctx, OUT, PHONE, UH } from "../screen.js";
 import { ui } from "../state.js";
@@ -15,15 +15,21 @@ import { artOr, drawArtCover } from "./artdraw.js";
 import { fillStroke, rr } from "./draw.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { cpx } from "./layout.js";
-import { noteRows, noteText, rowsAt } from "./text.js";
+import { label, noteRows, noteText, rowsAt } from "./text.js";
 
-// the picture: the world's panel of the tip sheet (cover-fitted into the frame) or, without the art, the level preview with the trick's icon
-function drawTipPicture(world, x, y, w, h) {
-  const TL = LOOK.TIP_LOOK, sheet = tipPics(world).sheet, i = TIP_ART[world][1], P = LOOK.LEVEL_PREVIEW_LOOK, r = Math.min(w, h) * TL.corner;
+// the paper frame round a picture and the picture cover-fitted into it by `draw` () → whether it was drawn (SPEC-111: the snake's card draws its comic the same way)
+function framedArt(x, y, w, h, draw) {
+  const TL = LOOK.TIP_LOOK, P = LOOK.LEVEL_PREVIEW_LOOK, r = Math.min(w, h) * TL.corner;
   rr(x - TL.frame, y - TL.frame, w + 2 * TL.frame, h + 2 * TL.frame, r + TL.frame / 2); fillStroke(P.paper, P.line);
   ctx.save(); rr(x, y, w, h, r); ctx.clip();
-  const [fx, fy, fw, fh] = TL.panels[sheet][i], shown = drawArtCover(sheet, x, y, w, h, fx, fy, fw, fh);
+  const shown = draw();
   ctx.restore();
+  return shown;
+}
+// the picture: the world's panel of the tip sheet (cover-fitted into the frame) or, without the art, the level preview with the trick's icon
+function drawTipPicture(world, x, y, w, h) {
+  const TL = LOOK.TIP_LOOK, sheet = tipPics(world).sheet, i = TIP_ART[world][1];
+  const shown = framedArt(x, y, w, h, () => drawArtCover(sheet, x, y, w, h, ...TL.panels[sheet][i]));
   if (shown) return { x, y, w, h, fallback: false };
   const ph = w * H / W, pr = drawLevelPreview(world, 1, x, y + (h - ph) / 2, w, {});
   const ic = Math.min(w, h) * TL.iconFrac, trick = CFG.WORLD_TRICK[world];
@@ -55,4 +61,20 @@ export function drawTipCard() {
   });
   fitButton(x + pad, y + ch - pad - BH, cw - 2 * pad, BH, L().ok, M.play, okTip, "main").id = "tip:ok";
   ui.tipInfo = { world, fallback: pic.fallback, title, rect: { x, y, w: cw, h: ch }, picture: { x: pic.x, y: pic.y, w: pic.w, h: pic.h } };
+}
+
+// SPEC-111: the banana snake's card (ui.tip = "snake"): the comic of assets/snake_tip.webp (without it a big 🐍) over one line of text, OK. The picture takes the width the screen leaves it after the text
+export function drawSnakeTip() {
+  const M = LOOK.MENU_LOOK, TL = LOOK.TIP_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minHint } = d, title = L().snakeTitle;
+  const bodyMax = UH - 8 * k - 2 * pad - B - 2 * g - BH, size = PHONE ? cpx(15) : 18, textW = cw - 2 * pad;
+  const text = noteRows(L().snakeTip, size, minHint, textW, TL.lines, { maxH: bodyMax * TL.snakeTextFrac }), th = text.rows.length * text.sz * 1.2;
+  const ph = Math.min(bodyMax - th - g - 2 * TL.frame, (textW - 2 * TL.frame) * TL.snakeRatio), pw = ph / TL.snakeRatio;
+  const bodyH = ph + 2 * TL.frame + g + th, ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
+  const px = x + cw / 2 - pw / 2, py = body + TL.frame, shown = framedArt(px, py, pw, ph, () => drawArtCover(SNAKE_TIP_ART[0], px, py, pw, ph));
+  if (!shown) label("🐍", px + pw / 2, py + ph / 2, ph * 0.6, "#fff");
+  ui.hudRects.push({ id: "tip:picture", x: px - TL.frame, y: py - TL.frame, w: pw + 2 * TL.frame, h: ph + 2 * TL.frame });
+  rowsAt("tip:snake", text, x + cw / 2, py + ph + TL.frame + g, M.lockedInk, 800, L().snakeTip);
+  if (PHONE) noteText("hint", text.sz);
+  fitButton(x + pad, y + ch - pad - BH, cw - 2 * pad, BH, L().ok, M.play, okTip, "main").id = "tip:ok";
+  ui.tipInfo = { world: SNAKE_TIP, fallback: !shown, title, rect: { x, y, w: cw, h: ch }, picture: { x: px, y: py, w: pw, h: ph } };
 }

@@ -1,7 +1,7 @@
 // SPEC-042 AC 11–13: the "New here!" card of a world — SPEC-048: shown after Play is tapped on the first time its level 1 card opens (a new save field progress.seen.trick_<world>), again
 // from the ? button, four languages that fit every screen size, the tip pictures (sheets 40 / 41) and the fallback without them.
 const { test, expect } = require("./pw");
-const { openGame, frames, padPress, storedSave, stubPads } = require("./helpers");
+const { openGame, frames, padPress, partsFit, storedSave, stubPads } = require("./helpers");
 
 const WORLDS = ["park", "field", "city", "school", "beach", "winter"];
 const LANGS = ["en", "es", "pt", "ru"];
@@ -135,7 +135,6 @@ test("with the tip art the card draws the panel (not the preview) for every worl
 
 // the card fits: the picture, the two lines with their icons, the title and the buttons are inside the card and the screen, none on another;
 // the text does not overflow; on a phone the smallest text is at least the floor. All six worlds in four languages at the tests' font scales.
-const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
 async function fitProblems(page, phone, scales) {
   const fails = [];
   await page.evaluate(openAll);
@@ -147,11 +146,7 @@ async function fitProblems(page, phone, scales) {
     }, [lang, scale, w]);
     if (!d.rect) { fails.push(`${at}: no card`); continue; }
     const parts = [...d.hud, ...d.buttons.filter(q => q.id.startsWith("tip:"))];
-    for (const h of parts) {
-      if (h.x < -0.01 || h.y < -0.01 || h.x + h.w > d.ui.w + 0.01 || h.y + h.h > d.ui.h + 0.01) fails.push(`${at}: ${h.id} leaves the screen`);
-      if (h.x < d.rect.x - 0.01 || h.x + h.w > d.rect.x + d.rect.w + 0.01 || h.y < d.rect.y - 0.01 || h.y + h.h > d.rect.y + d.rect.h + 0.01) fails.push(`${at}: ${h.id} leaves the card`);
-    }
-    parts.forEach((a, i) => parts.slice(i + 1).forEach(b => { if (overlaps(a, b)) fails.push(`${at}: ${a.id} on ${b.id}`); }));
+    partsFit(parts, d.rect, d.ui, at, fails);
     const ids = d.hud.map(h => h.id);
     for (const id of ["tip:title", "tip:picture", "tip:trick", "tip:item"]) if (!ids.includes(id)) fails.push(`${at}: no ${id}`);
     if (d.over.length) fails.push(`${at}: text overflows ${JSON.stringify(d.over)}`);

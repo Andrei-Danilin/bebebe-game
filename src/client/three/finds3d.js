@@ -15,7 +15,7 @@ import { P, scene } from "./setup.js";
 const TEX = 128;
 /** @type {null | { id: string, cell: { x: number, y: number }, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
 let built = null;
-function canvasTex(draw) {
+export function canvasTex(draw) {
   const cv = document.createElement("canvas"); cv.width = cv.height = TEX;
   draw(cv.getContext("2d"));
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -25,7 +25,7 @@ const paintSticker = cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.
 // the sticker's picture is lazy: when it comes in, the texture that was painted without it (the paper disc) is painted again
 function repaint(mesh, draw) { const old = mesh.material.map; mesh.material.map = canvasTex(draw); mesh.material.needsUpdate = true; old.dispose(); }
 function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
-function quad(draw, size) {
+export function quad(draw, size) {
   const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
 }

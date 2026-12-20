@@ -25,7 +25,7 @@ test("the manifest is fresh: every srcHash matches audio/src/ + scripts/audio.js
 const NEW_052 = ["bell", "bonk", "coin_rain", "crunch", "freeze", "join", "kick", "leave", "munch", "splash", "sprinkler", "truck", "wave", "whee"];
 test("every file is listed and exists, and the kinds match the config", () => {
   const sources = fs.readdirSync(SRC).filter(f => f.endsWith(".mp3")).map(f => f.slice(0, -4)).sort();
-  assert.equal(sources.length, 65, "audio/src/ holds the 49 sources of SPEC-047, the 14 of SPEC-052 and the 2 of SPEC-087 (snore, cheer) (the lose jingle was dropped by SPEC-106 and is back with SPEC-110)");
+  assert.equal(sources.length, 67, "audio/src/ holds the 49 sources of SPEC-047, the 14 of SPEC-052, the 2 of SPEC-087 (snore, cheer) and the 2 of SPEC-111 (snake_pop, dad_scared) (the lose jingle was dropped by SPEC-106 and is back with SPEC-110)");
   assert.deepEqual(config.sounds.map(s => s.name).sort(), sources, "one config entry per source file, no entry without a file");
   assert.deepEqual([...byName.keys()].sort(), sources, "one manifest entry per source");
   const onDisk = fs.readdirSync(OUT).filter(f => f.endsWith(".mp3")).sort();

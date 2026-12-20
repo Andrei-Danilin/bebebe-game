@@ -202,6 +202,8 @@ export const SETTINGS_ART = ["ui_crown", "ui_key"];   // SPEC-075 (sheet 43, laz
 export const GROWNUPS_ART = ["ui_key"];   // SPEC-075: the grown-ups screen's title
 export const CONTEST_WIN_ART = ["badge_hugs", "badge_rescue"];   // SPEC-109 (sheet 56, lazy): the win screen's contest block draws the two medals
 export const REST_ART = ["ui_house_rest", "ui_house_free"];   // SPEC-110 (sheet 56, lazy): the HUD's three little houses (a rest used / left); the level start lists them with the world's icons (levelArt)
+export const snakeName = world => "snake_" + world;   // SPEC-111 (sheet 57, lazy): the banana snake popping out of the world's cover — the 3D draws it as a standing sticker (three/snake3d.js)
+export const SNAKE_TIP_ART = ["snake_tip"];   // SPEC-111 (a lazy picture): the comic of the snake's tip card
 export const LOSE_ART = ["lose_scene"];   // SPEC-110 (a lazy picture): the lose screen's scene — Dad flexing, the kids laughing on the bench
 export const RAIN_WIN_ART = ["ui_coin_rain"];   // SPEC-051 (sheet 43, lazy): the win screen of a boss level lists it when its reward has a coin rain line
 // SPEC-027: новая картинка не загрузилась — прежняя (а нет и её — рисунок кодом или эмодзи, как у всякой картинки SPEC-020)
@@ -224,7 +226,7 @@ export const itemEmoji = world => (WORLD_ITEM_ART[CFG.WORLD_ITEM[world]] || WORL
 // lists the same names, so a picture a screen starts to draw cannot be forgotten there (a test compares what a screen drew with its list)
 export const houseArt = (world, side) => `house_${world}_${side}`;   // side: "kids" | "dad" — the level card's preview (ui/level-preview.js)
 // what the level start shows from the lazy sprites: the world's trick icon and its item icon (HUD, the tip's lines)
-export const levelArt = world => [TRICK_ICON[CFG.WORLD_TRICK[world]], itemIcon(world), ...REST_ART].filter(Boolean);
+export const levelArt = world => [TRICK_ICON[CFG.WORLD_TRICK[world]], itemIcon(world), snakeName(world), ...REST_ART].filter(Boolean);
 // the "New here!" card: { sheet, trick, item } and the list of the three
 export const tipPics = world => ({ sheet: TIP_ART[world]?.[0], trick: TRICK_ICON[CFG.WORLD_TRICK[world]], item: itemIcon(world) });
 export const tipArt = world => Object.values(tipPics(world)).filter(Boolean);

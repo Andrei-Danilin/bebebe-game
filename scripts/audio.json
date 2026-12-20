@@ -43,6 +43,8 @@
     { "name": "sprinkler", "kind": "sfx", "gain": 0 },
     { "name": "snore", "kind": "sfx", "gain": 0 },
     { "name": "cheer", "kind": "sfx", "gain": 0 },
+    { "name": "snake_pop", "kind": "sfx", "gain": 0 },
+    { "name": "dad_scared", "kind": "sfx", "gain": 0 },
     { "name": "truck", "kind": "sfx", "gain": 0 },
     { "name": "wave", "kind": "sfx", "gain": 0 },
     { "name": "whee", "kind": "sfx", "gain": 0 },

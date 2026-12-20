@@ -156,6 +156,8 @@ test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip ico
 
 // SPEC-076: an alpha under 8 of 255 is not seen — the resampling leaves such a trace round secret_unknown (every other sprite counts every alpha)
 const FAINT = n => (n === "secret_unknown" ? 8 : 1);
+// SPEC-111: the snake of the Park sits in a green bush — up to 6 % of its edge is green on purpose (the picture was checked by eye); a fringe of the key colour is the whole edge
+const GREEN_SHARE = n => (n === "snake_park" ? 0.06 : 0.01);
 test("no green left at sprite edges @fast", async () => {
   const bad = [];
   for (const n of keyed) {
@@ -174,7 +176,7 @@ test("no green left at sprite edges @fast", async () => {
       if (g > 100 && g - Math.max(r, b) > 50) green++;           // green-dominant: a fringe of the key colour
     }
     if (!clear) bad.push(`${n}: no transparent pixels`);
-    else if (green > edge * 0.01) bad.push(`${n}: ${green} of ${edge} edge pixels green`);
+    else if (green > edge * GREEN_SHARE(n)) bad.push(`${n}: ${green} of ${edge} edge pixels green`);
   }
   expect(bad).toEqual([]);
 });
@@ -191,7 +193,7 @@ test("assets fit the budget @fast", async () => {
   }
   expect(over).toEqual([]);
   expect(total).toBeLessThanOrEqual(manifest.budget.totalKB * 1024);
-  expect(manifest.budget).toEqual({ totalKB: 6000, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB); SPEC-110: → 6000 (the lose scene at quality 70 and 1000 px, 90 KB, and the two HUD houses, 12 KB: 5893 → 5995 KB)
+  expect(manifest.budget).toEqual({ totalKB: 6100, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB); SPEC-110: → 6000 (the lose scene at quality 70 and 1000 px, 90 KB, and the two HUD houses, 12 KB: 5893 → 5995 KB) SPEC-111: → 6100 (the banana snake: six 128 px sprites, 36 KB, and the 800 px comic, 48 KB, both at quality 70: 5995 → 6079 KB)
   // never upscaled: sprites stay within their size class
   const tooBig = [];
   for (const s of manifest.sources) {

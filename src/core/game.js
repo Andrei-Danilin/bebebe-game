@@ -17,6 +17,7 @@ import { moveEntity } from "./path.js";
 import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
 import { updateRain } from "./rain.js";
 import { initSecrets, updateSecrets } from "./secrets.js";
+import { placeSnake, updateSnake } from "./snake.js";
 import { checkContacts, finishWin, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
@@ -80,6 +81,7 @@ export function newGame(opts = {}) {
     safeZone: null, dangerZone: null, spawns: { small: [], big: { x: 0, y: 0 } }, levelInfo: null,
     secrets: /** @type {any} */ (null),                      // SPEC-077: the watchers of the joke secrets (secrets.js initSecrets), null: none — practice, online
     find: null,                                              // SPEC-076: the level's hidden sticker { id, cell: { x, y }, taken } (finds.js placeFind), null: none
+    snake: null,                                             // SPEC-111: the banana snake { cell, x, y, state: "hidden" | "out", t, cd, uses } (snake.js placeSnake), null: none — a practice game, a level before CFG.SNAKE.fromLevel
     findSlots: opts.findSlots ?? null,                       // SPEC-076: an online game — the kids who take part in finds and the ids each owns (slot name → ids; the Room and the client's view game say); a find is placed per kid
     ownedFinds: opts.finds ?? [],                            // SPEC-076: the sticker ids the device already has (the client says; the core never reads the save) — a find it owns is not placed again
     trick: null,                                             // SPEC-042: the world's trick — { name, pieces, meta, st, fx, t } (tricks/kit.js), null: none (practice, tutorial)
@@ -195,6 +197,7 @@ export function buildGame(world, n, slots) {
   G.autoNavs = {}; G.autoMove = [];
   initTrick();                                               // SPEC-042: the level's trick starts from zero (a practice game has none)
   placeFind();                                               // SPEC-076: after the layout and the trick — its own random stream, the game's is untouched
+  placeSnake();                                              // SPEC-111: the same, after the sticker (it keeps off its spot)
   initSecrets();                                             // SPEC-077: the joke watchers start from zero (they read the game, never draw its rng)
   if (G.tutorialGame) tutorialSetup();                       // SPEC-029: тренировка — папа на поляне, сценарий, подсказки, свой запас
   hooks.rebuild();
@@ -312,6 +315,7 @@ export function update(dt) {
   updateItems(dt);
   updateStars(dt);
   updateFind();
+  updateSnake(dt);                                           // SPEC-111: she pops when Dad comes near (the rest of the step has run: he is scared from the next one)
   updateSecrets(dt);                                         // SPEC-077: last, after every rule of the step has run — it only reads
   // победа в два шага (SPEC-022): последняя обнимашка доигрывает (HUG_ANIM) → папа добреет и идёт домой (KIND_WALK) → экран победы
   if (G.pendingWin > 0) { G.pendingWin -= dt; if (G.pendingWin <= 0 && G.phase !== "won") { if (G.big.kind) winNow(); else startKindWalk(); } }

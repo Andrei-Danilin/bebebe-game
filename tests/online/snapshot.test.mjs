@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
+import { scared } from "../../src/core/hearing.js";
 import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = i => ({ name: { adj: i, animal: i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 5, kits: 3 }, entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null });
@@ -105,4 +106,28 @@ test("Winter's footprints: the frames that show a snapshot add no print; every a
   assert.ok(sent.length > 5, "kids ran: prints were sent");
   const life = CFG.TRICKS.footprints.life, expected = sent.filter(t => view.trick.t - t <= life);
   assert.deepEqual(kept, expected, "each print once, in the order it was made, none lost, none doubled (the old ones aged out)");
+});
+
+// SPEC-111: the banana snake is in the Room's game and in the client's view game on the same cell (both place her from the READY level with her own seeded stream); her state, her seconds and her
+// uses go over the wire, and Dad's fright (`sc`) with them
+test("the banana snake: the view game has her on the Room's cell, her pop and Dad's fright come across, a level without her sends nothing", () => {
+  const server = makeGame({ world: "park", n: 5, slots: [0, 1, 2, 3, 4].map(i => human(i)), owner: 0 }, { seed: 7, auto: true });
+  const view = viewOf("park", 5);
+  assert.ok(server.snake && view.snake, "level 5 has a snake on both sides");
+  assert.deepEqual(view.snake.cell, server.snake.cell, "the same cell");
+  assert.equal("snake" in snapshotOf(server, 1, []), false, "hidden before her first pop: nothing is sent");
+  const g = server.snake;
+  Object.assign(server.big, { x: g.x + 40, y: g.y, state: "look", timer: 99 });
+  for (const l of server.littles) Object.assign(l, { x: g.x + 300, y: g.y });
+  for (let i = 0; i < 20; i++) stepGame(server);
+  assert.equal(server.snake.state, "out", "she popped");
+  const snap = JSON.parse(JSON.stringify(snapshotOf(server, 2, [])));
+  assert.deepEqual([snap.snake.s, snap.snake.u], [1, 1], "state and uses");
+  assert.equal(snap.big.sc, 1, "Dad is scared");
+  apply(view, snap); decodeSnake(view, snap.snake);
+  assert.equal(view.snake.state, "out"); assert.equal(view.snake.uses, 1); near(view.snake.t, server.snake.t, 0.06, "t");
+  assert.equal(scared(view.big), true, "the view Dad is scared too");
+  assert.equal("sc" in JSON.parse(JSON.stringify(snapshotOf(makeGame({ world: "park", n: 5, slots: [human(0)] }, { seed: 7 }), 1, []))).big, false, "a calm Dad sends no flag");
+  const plain = JSON.parse(JSON.stringify(snapshotOf(makeGame({ world: "park", n: 2, slots: [human(0)] }, { seed: 7 }), 1, [])));
+  assert.equal("snake" in plain, false, "level 2: no snake in the snapshot");
 });

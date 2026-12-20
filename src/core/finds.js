@@ -15,7 +15,7 @@ export const findSeed = (world, level) => levelSeed(world, level) * 4721 + 97;
 /** the find of a level (CFG.FINDS.list entry) or null */
 export const findOf = (world, level) => CFG.FINDS.list.find(f => f.world === world && f.level === level) ?? null;
 
-const center = (x, y) => ({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
+export const cellCenter = (x, y) => ({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
 const cellIn = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
 // marks the cells of the zone (px rect) widened by `pad` cells
 function markZone(mark, z, pad) {
@@ -23,9 +23,9 @@ function markZone(mark, z, pad) {
   const x0 = Math.floor(z.x / CELL) - pad, y0 = Math.floor(z.y / CELL) - pad, x1 = Math.ceil((z.x + z.w) / CELL) + pad, y1 = Math.ceil((z.y + z.h) / CELL) + pad;
   for (let y = Math.max(0, y0); y < Math.min(ROWS, y1); y++) for (let x = Math.max(0, x0); x < Math.min(COLS, x1); x++) mark[y * COLS + x] = 1;
 }
-const insideKidsHouse = i => inSafe(center(i % COLS, (i / COLS) | 0));
+const insideKidsHouse = i => inSafe(cellCenter(i % COLS, (i / COLS) | 0));
 // the cells next to cell i that the kids can walk on
-function openNeighbours(i) {
+export function openNeighbours(i) {
   const x = i % COLS, y = (i / COLS) | 0;
   return N4.map(([dx, dy]) => [x + dx, y + dy]).filter(([nx, ny]) => cellIn(nx, ny) && !G.blocked[ny * COLS + nx]).map(([nx, ny]) => ny * COLS + nx);
 }
@@ -37,7 +37,7 @@ export function pathFromKids() {
   return out;
 }
 // the cells a spot never takes: the houses (the Big One's floor with its walls) and their door aprons, and the pieces of the world's trick
-function keepOut() {
+export function keepOut() {
   const m = new Uint8Array(COLS * ROWS);
   markZone(m, G.safeZone, CFG.DOOR_APRON);
   markZone(m, G.dangerZone, 1 + CFG.DOOR_APRON);
@@ -46,7 +46,7 @@ function keepOut() {
 }
 // how well the cell hides a sticker: in or next to a bush, in a dead end or a corner, out of sight of the kids' doors (CFG.FINDS.spot)
 function score(x, y, fronts) {
-  const S = CFG.FINDS.spot, c = center(x, y);
+  const S = CFG.FINDS.spot, c = cellCenter(x, y);
   let s = 0;
   if (G.bushes.some(b => dist(b, c) < b.r + S.bushReach)) s += S.bush;
   if (4 - openNeighbours(y * COLS + x).length >= S.walls) s += S.deadEnd;
@@ -57,7 +57,7 @@ function score(x, y, fronts) {
 export function findSpot() {
   return noGameRng("findSpot", () => {
     const path = pathFromKids(), out = keepOut(), rng = mulberry32(findSeed(G.world, G.level)), cells = [], fronts = [];
-    path.forEach((d, i) => { if (d === 1) fronts.push(center(i % COLS, (i / COLS) | 0)); });
+    path.forEach((d, i) => { if (d === 1) fronts.push(cellCenter(i % COLS, (i / COLS) | 0)); });
     path.forEach((d, i) => { if (d >= CFG.FINDS.spot.minFromKids && !out[i]) cells.push({ x: i % COLS, y: (i / COLS) | 0, d }); });
     if (!cells.length) return null;
     for (const c of cells) c.score = score(c.x, c.y, fronts);
@@ -92,7 +92,7 @@ export function freeFind(slot) { if (G.find?.parts) delete G.find.parts[slot]; }
 export function updateFind() {
   const f = G.find;
   if (!findShown(f)) return;
-  const p = center(f.cell.x, f.cell.y), mine = q => (f.parts ? f.parts[q.slot] === "open" : true);   // online: his own copy, never a friend's
+  const p = cellCenter(f.cell.x, f.cell.y), mine = q => (f.parts ? f.parts[q.slot] === "open" : true);   // online: his own copy, never a friend's
   const l = G.littles.find(q => q.kind === "player" && mine(q) && canAct(q) && dist(q, p) < q.r + CFG.FINDS.pick);
   if (!l) return;
   if (f.parts) f.parts[l.slot] = "taken"; else f.taken = true;

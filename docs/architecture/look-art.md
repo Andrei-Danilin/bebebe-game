@@ -17,8 +17,8 @@ Part of the code map: [architecture.md](../architecture.md).
   - `boxes`: explicit boxes; `key: "paper"` flood-fills the paper away (no source uses it now).
 - Key options per source or per sprite (`rekey`): `coreFrac` / `distFrac`, `edge` (soft unmixed + despilled edge), `holeMin` (keeps enclosed patches of the key colour opaque for that sprite only). Extras: `erase` (circles painted with the colour around them, after keying; also allowed on a `paper` picture), `clear`
   (circles painted with the sheet green before keying, so a part glued to an object keys out), `circles` (the joystick knob).
-- Size classes are caps only, never upscaled: `icon` 256, `button` 512, `logo` 1024, `background` 1600.
-- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 6000 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
+- Size classes are caps only, never upscaled: `icon` 256, `button` 512, `logo` 1024, `background` 1600, `comic` 800 (SPEC-111).
+- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 6100 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
 
 ### Sheets and what they map to
 
@@ -34,6 +34,7 @@ Part of the code map: [architecture.md](../architecture.md).
   The small `icon` class is lazy, because the home screen's sprites must stay under the 25 MB decoded budget: `ui_crown`, `ui_bot`, `ui_reconnect`, `ui_unlock`, `ui_link`, `ui_key`, `ui_plus`, `ui_friends_bonus`, `ui_coin_rain`.
   `EMOJI_ART` draws the first eight in place of the crown, robot, signal, unlock, link, key, plus and friends emoji on the online screens (`ui/online.js` `drawTags`: `LOOK.ONLINE_UI.tagPic`, `tagGap`).
 - `12_icons` is two entries: the four cards' icons resident, `icon_pause` and `icon_sound` lazy.
+- `57_snake` (sheet, lazy, class `smallIcon`; nine pictures, six used) is `snake_<world>` — the banana snake in her cover, one per world (`snakeName(world)`, listed with the world's art by `levelArt`); `58_snake_tip` (paper, class `comic`, 800 px) is `snake_tip`, the comic of her card (`SNAKE_TIP_ART`). Both are standing pictures of `three/snake3d.js`; each has a code-drawn fallback.
 - `56_icons_contest` (sheet, lazy, `small: 8000`, `merge: 40`, `minArea: 8`) is two entries: the win screen's medals `badge_hugs`, `badge_rescue` (class `icon`; `CONTEST_WIN_ART`) and the HUD's two little houses `ui_house_rest`, `ui_house_free` (class `smallIcon`, 128 px; `REST_ART`, listed with the world's icons at a level start by `levelArt`).
 - `55_lose.webp` -> `lose_scene` (`paper`, class `tip` 1000 px, quality 70, lazy; `LOSE_ART`): Dad flexing, the kids laughing on the bench, drawn on the lose screen.
 - `44_buttons_extra` holds `btn_purple` (the `PAPER_BTN` role `M.friends`) and `btn_blue` (not used yet).

@@ -63,6 +63,16 @@ function newGoal() {
   if (dist(q, G.big) >= 2 * CELL) p = q;
   return p;
 }
+// блаш идёт; true — он кончился и Большой уже повернулся (к тому, кто бросил поцелуй, и в погоню; SPEC-111: напуганный змейкой никого не бросал — просто осматривается)
+function blushStep(dt) {
+  G.big.blush = Math.max(0, G.big.blush - dt);
+  if (G.big.blush > 0 || G.big.slip > 0 || G.big.stun > 0) return false;
+  if (G.big.blushBy < 0) { G.big.state = "look"; G.big.timer = rand(1, 2); G.big.lookSign = rng() < 0.5 ? -1 : 1; G.big.path = []; return true; }
+  const th = G.littles[G.big.blushBy] || G.littles[0];
+  G.big.state = "chase"; G.big.lastSeen = { x: th.x, y: th.y };
+  G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
+  return true;
+}
 export function updateBig(dt) {
   G.big.flash = Math.max(0, G.big.flash - dt);
   G.big.hugCd = Math.max(0, G.big.hugCd - dt);
@@ -70,15 +80,7 @@ export function updateBig(dt) {
   G.big.noPush = Math.max(0, G.big.noPush - dt);
   G.big.hearCd = Math.max(0, G.big.hearCd - dt);
   if (bigDeaf()) stopHearing();
-  if (G.big.blush > 0) {                                   // покраснел: время идёт и пока лежит после банана
-    G.big.blush = Math.max(0, G.big.blush - dt);
-    if (G.big.blush <= 0 && G.big.slip <= 0 && G.big.stun <= 0) {   // прошло — поворачивается к тому, кто бросил, и в погоню
-      const th = G.littles[G.big.blushBy] || G.littles[0];
-      G.big.state = "chase"; G.big.lastSeen = { x: th.x, y: th.y };
-      G.big.dir = Math.atan2(th.y - G.big.y, th.x - G.big.x); G.big.path = [];
-      return;
-    }
-  }
+  if (G.big.blush > 0 && blushStep(dt)) return;            // покраснел: время идёт и пока лежит после банана
   if (G.big.slip > 0) { slideStep(dt); G.big.slip -= dt; G.big.moving = false; if (G.big.slip <= 0) { G.big.state = "look"; G.big.timer = 0.8; } return; }
   if (G.big.stun > 0) { G.big.stun -= dt; G.big.dir = turnToward(G.big.dir, G.big.stunFace, G.big.stunTurn * dt); return; }
   if (G.big.blush > 0) return;                             // стоит красный и никого не толкает

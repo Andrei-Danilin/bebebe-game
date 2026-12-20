@@ -32,7 +32,7 @@ async function levelsSection(core) {
       const g = createGame({ world, n, seed: 1, fx: false });
       // SPEC-076: the level's sticker and its spot. The Room and every client each compute the spot with the core's own stream; this line is what notices they stopped agreeing (a rule of the spot changed).
       // It is not in levelSignature: that is what a live Room and an older client compare at every level
-      out[`${world}:${n}`] = `${levelSignature(g)} ${g.levelInfo.type} ${g.trick ? g.trick.name : "-"}${g.find ? ` find ${g.find.id}@${g.find.cell.x},${g.find.cell.y}` : ""}`;
+      out[`${world}:${n}`] = `${levelSignature(g)} ${g.levelInfo.type} ${g.trick ? g.trick.name : "-"}${g.find ? ` find ${g.find.id}@${g.find.cell.x},${g.find.cell.y}` : ""}${g.snake ? ` snake@${g.snake.cell.x},${g.snake.cell.y}` : ""}`;   // SPEC-111: and the banana snake's cell (the Room pops her where the client draws her)
     }
   }
   return out;
@@ -90,6 +90,8 @@ function fixedGame(core) {
     Object.assign(l.fx, { boots: 1.5 + i, cloak: 2.5 + i, shield: 3.5 + i });
   });
   Object.assign(g.big, { x: 300.04, y: 310.06, dir: -1.23, hp: 7, maxHp: 9, state: "chase", moving: true, walk: 5.5, stun: 1.2, slip: 0.8, slipKind: "football", blush: 1.1, kind: true, flash: 0.6, inside: true, hugCd: 1.234 });
+  Object.assign(g.big, { blush: 2.2, blushBy: -1 });   // SPEC-111: scared by the banana snake (`sc` goes over the wire)
+  g.snake = { cell: { x: 4, y: 5 }, x: 144, y: 176, state: "out", t: 1.23, cd: 9, uses: 1 };
   g.items = [{ id: 11, kind: "banana", x: 10.04, y: 20.06, t: 1.5, life: 8.25 }];
   g.bonusStars = [{ id: 12, x: 30.04, y: 40.06, t: 2.5, life: 9.25 }];
   g.kisses = [{ id: 13, owner: 2, x: 50.04, y: 60.06, dx: 0.71, dy: -0.71 }];
@@ -105,7 +107,7 @@ const TRICK_STATES = {
   bell: { ph: 2, rings: 3 }, waves: { up: true, k: 0.5 }, footprints: { prints: [{ x: 1.04, y: 2.06, t: 3.5, id: 4, dir: 1.2, side: 1 }] }
 };
 // the fields a decoder reads: the names after `<param>.` in its source (comments removed) — a new `s.field` read means the Room must send it
-const DECODERS = { decodeLittle: ["s"], decodeBig: ["nb"], decodeItem: ["it"], decodeStar: ["s"], decodeKiss: ["q"], decodeShot: ["q"], decodeRain: ["rs"], decodeTrick: ["ts", "o"], decodeTrail: ["ts", "o"], decodeHud: ["hud"] };
+const DECODERS = { decodeLittle: ["s"], decodeBig: ["nb"], decodeItem: ["it"], decodeStar: ["s"], decodeKiss: ["q"], decodeShot: ["q"], decodeRain: ["rs"], decodeTrick: ["ts", "o"], decodeTrail: ["ts", "o"], decodeHud: ["hud"], decodeSnake: ["o"] };
 function decoderFields(core) {
   const out = {};
   for (const [name, params] of Object.entries(DECODERS)) {
