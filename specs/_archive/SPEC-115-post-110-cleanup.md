@@ -1,6 +1,6 @@
 # SPEC-115 — Cleanup after v1.1.0: release bookkeeping, the flaky Back step, three Fable HIGH rows
 
-Status: ready
+Status: done (merged by "Merge SPEC-115", see git log)
 Complexity: M
 Branch: SPEC-115-post-110-cleanup
 Decided by: Andrei (2026-12-20: the three open HIGH rows of the Fable review, P2, Q3 and Q6, are fixed now, during the closed test). No kids' rule changes.

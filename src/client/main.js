@@ -1,6 +1,6 @@
 // SPEC-011: the entry point and the one place that starts the game: the rng flags of the tests, the init functions in the
 // start order of the one-file game, setHooks (before the saves), await loadSave() (SPEC-025), the first resetWorld, the frame loop frame,
-// registerServiceWorker, installDebug. Client module (moved out of index.html in Phase C).
+// registerServiceWorker, installDebug. Client module.
 // SPEC-025: the start is one guarded boot() (no WebGL2 → the loading screen says noWebGL; any other start error →
 // startFailed with Try again, index.html); the frame loop schedules the next frame first and runs inside a guard.
 
@@ -73,7 +73,7 @@ async function boot() {
   initArt();
   initTextMemo();
   initScreen();
-  // SPEC-011: сторона клиента в порту hooks (Phase C: src/client/main.js) — до загрузки сохранений и до первой игры
+  // SPEC-011: сторона клиента в порту hooks — до загрузки сохранений и до первой игры
   setHooks({ rebuild: rebuild3D });
   // SPEC-025: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
   await useNativeStorage();                   // SPEC-054: in the app the save lives in the native backend (a dead plugin: the game plays from memory, never from localStorage)

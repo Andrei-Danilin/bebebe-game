@@ -3,7 +3,7 @@
 // old keys), persist, …unknown fields kept }.
 // - loadSave() (awaited by main.js's boot before the first level): a storage probe; the old keys (bebebe-progress, -outfits,
 //   -names, -lang) migrate once; they are never written or deleted (only "Erase all data"); an old key whose fingerprint changed
-//   is merged again (mergeStale). A save from a newer version is played and written back with its version and every field it had.
+//   is merged again (mergeStale). A save from a newer version is played and written back with its version and every field it had (a known field failing this version's schema: unchanged; the default only in memory).
 // - Copies: bebebe-save-backup (the previous write), -session (the save as loaded at the start of a session on an earlier day,
 //   at most every CFG.SAVE_SESSION_DAYS), snapshots -before-migration / -before-reset / -before-import; a save that fails to parse
 //   or validate is kept unchanged in -broken and the newest valid copy is loaded (saveRecovered; with none, the old keys, else
@@ -477,7 +477,7 @@ export async function loadSave() {
     dirty = mergeStale(old);
     rotateSession(raw[SAVE_KEYS.session], stored);
   } else {
-    // broken — kept unchanged before anything is written, then the newest valid copy (no gifts after a failed load)
+    // broken — kept unchanged before anything is written (never overwritten while one is there), then the newest valid copy (no gifts after a failed load)
     if (raw[SAVE_KEYS.broken] === null) write(SAVE_KEYS.broken, stored);
     const copy = validCopies(raw).find(c => tryUse(c.save));
     if (copy) { mergeStale(old); saveInfo.recovered = copy.name; noteDue("saveRecovered"); }

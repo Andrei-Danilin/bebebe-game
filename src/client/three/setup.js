@@ -1,5 +1,5 @@
 // SPEC-011: the renderer (created by initThree), the scene and the lights (set up by initScene), the base camera, U/P,
-// WALL_H. A leaf of the client (imports no client module). Client module (moved out of index.html in Phase C).
+// WALL_H. A leaf of the client (imports no client module). Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, W } from "../../core/config.js";

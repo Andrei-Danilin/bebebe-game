@@ -107,7 +107,7 @@ const rule = {
 };
 
 // SPEC-115 (docs/process/simple-code.md §3): a comment says why and may point at a spec by its id; the spec's acceptance-criterion numbers and the story of an older version stay in the spec, the commit and the CHANGELOG
-const HISTORY = /\bACs? ?\d|\bbefore SPEC-\d|\bmoved from\b/;
+const HISTORY = /\bACs? ?\d|\bbefore SPEC-\d|\b(since|until) SPEC-\d|\bmoved (from|out of)\b|\(from [\w/.-]+\.js\)|\bPhase [A-D]\b/;
 const commentsRule = {
   meta: { type: "suggestion", docs: { description: "no acceptance-criterion numbers and no 'before SPEC-x' stories in comments" }, schema: [] },
   create(context) {

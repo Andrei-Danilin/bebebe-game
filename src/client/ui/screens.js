@@ -1,5 +1,4 @@
-// SPEC-011: the 2D pass of a frame (drawUI) and the per-mode dispatch (drawOverlay, drawOverlayPhone). Client module (moved
-// out of index.html in Phase C).
+// SPEC-011: the 2D pass of a frame (drawUI) and the per-mode dispatch (drawOverlay, drawOverlayPhone). Client module.
 
 import { L } from "../../i18n.js";
 import { paperCache, paperUI } from "./paper.js";
@@ -80,7 +79,7 @@ function drawOverlay() {
   } else if (mode === "shop") {
     menuFrame();
     const F = LOOK.MENU_LOOK.frame, tx = UW / 2 - F.w / 2 + F.edge, coinX = UW / 2 + F.w / 2 - F.edge - F.coinsW;
-    shopTabs(tx, LOOK.MENU_LOOK.tabRow.y, LOOK.MENU_LOOK.tabRow.h, coinX - btnGap() - tx);   // SPEC-009: вкладки на месте заголовка (SPEC-017: три; SPEC-026: четыре); SPEC-074: всё место до плашки монеток
+    shopTabs(tx, LOOK.MENU_LOOK.tabRow.y, LOOK.MENU_LOOK.tabRow.h, coinX - btnGap() - tx);   // вкладки на месте заголовка, всё место до плашки монеток
     coinPlate(coinX, 46, F.coinsW, 38);
     ({ progress: progressWithAlbum, album: albumView, upgrades: upgradeCardsDesktop, wardrobe: wardrobeDesktop }[ui.shopTab] ?? itemsDesktop)();
     characterDots();

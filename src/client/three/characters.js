@@ -1,5 +1,5 @@
 // SPEC-011: the Little Ones' and the Big One's models, faces, hair, the cloak, buildCharacters, rebuild3D (the rebuild
-// hook). Client module (moved out of index.html in Phase C).
+// hook). Client module.
 
 import * as THREE from "three";
 import { GLOVES, TAU } from "../../core/config.js";

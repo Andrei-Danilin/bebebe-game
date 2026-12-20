@@ -1,5 +1,4 @@
-// SPEC-011: the wardrobe previews (skinPanels, previewCache, renderPreviews), outfitModel. Client module (moved out of
-// index.html in Phase C).
+// SPEC-011: the wardrobe previews (skinPanels, previewCache, renderPreviews), outfitModel. Client module.
 
 import * as THREE from "three";
 import { BIG_SKINS, DAD_EXTRAS, EXTRAS } from "../../core/wardrobe.js";

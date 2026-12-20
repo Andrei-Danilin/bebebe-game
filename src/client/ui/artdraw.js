@@ -1,4 +1,4 @@
-// SPEC-020 / SPEC-039 (from ui/draw.js): drawing the art on the 2D layer — the sprite primitives (drawArt, drawArtFit, drawArtCover, the
+// SPEC-039: drawing the art on the 2D layer — the sprite primitives (drawArt, drawArtFit, drawArtCover, the
 // nine-piece paper buttons) and the labels with the emoji replaced by pictures (fillT / strokeT), with the count of what was drawn
 // (artUse). They sit below the text, the paper and the screens, which all draw sprites; they need only the art and the screen's
 // context. Client module.

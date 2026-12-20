@@ -1,20 +1,12 @@
 // SPEC-040 (RR-43, D-17): which quality tier the game draws with, and when it changes.
-//  - Start: a pinned tier (the tests: window.__bbQuality) or the grown-ups' choice from the save (setQualityChoice) is used as it is; otherwise
-//    (auto) a short probe picks the tier: the home scene is drawn a few times at the high tier, the GPU waited for each time (readPixels), and the
-//    median ms per frame goes through pickTier (LOOK.QUALITY.probe: ≤ 10 ms high, else medium: auto never starts at low, SPEC-075). A medium start is
-//    probed once more after the first idle second on the home screen (retryIdleS: the page load and the shader compiling are over) and the better of
-//    the two wins (both are on __bb.quality: probeMs, probeMs2). It takes a few tens of ms on a good
-//    phone and at most LOOK.QUALITY.probe.maxMs on a slow one. It always draws at the high tier (a re-pick from the grown-ups page puts the high
-//    tier back first) and draws the scene as it is: at the start the home showcase, on the grown-ups page (a menu) the showcase too. What the
-//    start picks — the MSAA and the decor — waits for the first level build (the warm-up behind the card, or Play): no second renderer and no
-//    second map are made at the start.
-//  - Play: in auto mode the p95 of the frame times over the last windowS seconds above p95Ms (D-17) for afterS seconds drops one tier (a pause, a
-//    menu, a level just built or a hidden tab do not count); the tier never goes up during a run; the next start probes again. The shadow map
-//    and the pixel ratio change at once; the MSAA and the decor at the next level build or the next pause (nothing freezes a frame of play).
-//  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode): the choice is saved and applied at once, the level goes on.
-//  - SPEC-097: a touch device is never probed — auto starts at LOOK.QUALITY.touchStart (medium: there it differs from high in the decor only), with no retry and no note; the note comes only below that tier (a step-down in play).
-//  - SPEC-075: the home screen tells the player once per session, in a yellow note, that auto runs below high (qualityNoteOn): not while the start's retry is
-//    still to come, never after a tier was chosen by hand, and a step-down in play waits for the home screen.
+//  - Start: a pinned tier (tests: window.__bbQuality) or the grown-ups' choice from the save is used as it is; otherwise (auto) a short probe (the home scene drawn a few
+//    times at the high tier, the GPU waited for) picks it by the median ms per frame (LOOK.QUALITY.probe: ≤ 10 ms high, else medium; auto never starts at low). A medium start is probed
+//    once more after the first idle second on the home screen and the better of the two wins (__bb.quality: probeMs, probeMs2). What the start picks — the MSAA and the decor — waits
+//    for the first level build: no second renderer and no second map at the start.
+//  - Play: in auto mode a p95 of the frame times above p95Ms (D-17) over windowS seconds drops one tier (a pause, a menu, a level just built or a hidden tab do not count); never up
+//    during a run. The shadow map and the pixel ratio change at once; the MSAA and the decor at the next level build or pause.
+//  - A touch device is never probed: auto starts at LOOK.QUALITY.touchStart (SPEC-097), no retry, no note; the note (once per session, SPEC-075) comes only below that tier.
+//  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode), saved and applied at once.
 // Client module.
 
 import { LOOK } from "./look.js";

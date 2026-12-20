@@ -1,5 +1,4 @@
-// SPEC-011: the level map (world tabs, the 20 stops) and the level card (SPEC-017), lockedText. Client module (moved out of
-// index.html in Phase C).
+// SPEC-011: the level map (world tabs, the 20 stops) and the level card (SPEC-017), lockedText. Client module.
 
 import { CFG, H, levelsPerWorld, TAU, W, WORLD_SEED, WORLDS } from "../../core/config.js";
 import { levelType } from "../../core/level/generate.js";

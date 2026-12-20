@@ -1,5 +1,5 @@
 // SPEC-011: toon materials, outlines, hatching, wobble, part(), the ground texture, the paper grain (syncPaper). Client
-// module (moved out of index.html in Phase C).
+// module.
 
 import * as THREE from "three";
 import { H, W } from "../../core/config.js";

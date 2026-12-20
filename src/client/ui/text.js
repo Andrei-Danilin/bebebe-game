@@ -1,6 +1,5 @@
 // SPEC-011: text drawing and fitting: label, fitText, wrapText, labelFit, noteRows, sideFit, the phone text sizes (cpx,
-// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime. Client module (moved out of
-// index.html in Phase C).
+// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime. Client module.
 
 import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
@@ -315,7 +314,7 @@ export function nameFit(text, maxW, size, min, kind = "slot") {
 export function noteUnfit(text, b, maxW, maxH) {
   if (ui.textOverflows.length < 50) ui.textOverflows.push({ text, w: Math.round(b.w), maxW: Math.round(maxW), h: Math.round(b.rows.length * b.sz * 1.2), maxH: Math.round(maxH) });
 }
-// SPEC-039 (from win.js): a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…» → { text, sz, w }
+// SPEC-039: a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…» → { text, sz, w }
 export function fitLine(text, size, min, maxW) {
   let sz = size;
   ctx.font = hudFont(sz);

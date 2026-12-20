@@ -1,6 +1,6 @@
 // SPEC-011: the players', the Big One's and the bots' names (stored in bebebe-save by save.js; SPEC-025):
 // cleanName, namesFrom, nameFor, setName, nameOf.
-// Client module (moved out of index.html in Phase C).
+// Client module.
 
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";

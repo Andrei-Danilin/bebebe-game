@@ -47,7 +47,7 @@ async function doCall(env, url, kind, call) {
 }
 
 // SPEC-014: GET /metrics — counts only ({ roomsLive, playersLive, roomsCreatedToday, slowSteps, protocolErrors, rejectedJoins }, from the Stats object). Open where the environment says so
-// (METRICS_OPEN=1: dev only since SPEC-072; staging and production have the secret METRICS_KEY in the X-Metrics-Key header); anything else is a plain 404 (the route does not announce itself)
+// (METRICS_OPEN=1: dev only; staging and production have the secret METRICS_KEY in the X-Metrics-Key header); anything else is a plain 404 (the route does not announce itself)
 const statsOf = env => env.STATS.get(env.STATS.idFromName("global"));
 function metricsAllowed(request, env) {
   if (env.METRICS_OPEN === "1") return true;

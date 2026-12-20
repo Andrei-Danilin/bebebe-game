@@ -1,5 +1,5 @@
 // SPEC-011: the two canvases, fit() (letterbox / phone full screen, the pixel ratios), UW/UH, isTouch, STANDALONE, PHONE, sim mode
-// (simMode, sim()). Client module (moved out of index.html in Phase C).
+// (simMode, sim()). Client module.
 
 import { H, W } from "../core/config.js";
 import { LOOK } from "./look.js";

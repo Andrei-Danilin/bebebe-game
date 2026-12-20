@@ -26,8 +26,8 @@ function bounded(promise, ms, step, what) {
 }
 const sh = (device, cmd, ms = 30_000) => bounded(device.shell(cmd), ms, "adb", `adb shell ${cmd.split(" ")[0]}`);
 const modeIs = (page, mode) => page.waitForFunction(m => window.__bb && window.__bb.mode === m, mode, { timeout: STEP_MS });
-// The hardware Back (adb input keyevent 4) once the game is not waiting for the pictures of a screen change. In that wait (up to LOOK.ART_WAIT, 0.6 s) a key goes to nothing by design (SPEC-048 AC 3,
-// artHolding: no double press into the next screen), so a Back sent at once after a change was lost on a slow emulator and the mode stayed (SPEC-115). `holding` is true from the change itself.
+// The hardware Back (adb input keyevent 4) once the game is not waiting for the pictures of a screen change: a key in that wait (LOOK.ART_WAIT) goes to nothing by design (SPEC-048, artHolding).
+// `holding` is true from the change itself, so a Back sent at once on a slow emulator would be lost (SPEC-115).
 async function pressBack(device, page) {
   await page.waitForFunction(() => !window.__bb.artInfo.holding, null, { timeout: STEP_MS });
   await sh(device, "input keyevent 4");

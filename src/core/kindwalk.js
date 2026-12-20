@@ -1,4 +1,4 @@
-// SPEC-022 / SPEC-011 (from mood.js): the kind walk home after the last hug. Core module.
+// SPEC-011: the kind walk home after the last hug. Core module.
 import { CFG } from "./config.js";
 import { dist, turnToward } from "./util.js";
 import { emit } from "./events.js";

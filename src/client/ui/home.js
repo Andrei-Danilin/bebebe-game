@@ -1,5 +1,4 @@
-// SPEC-011: the home screen (SPEC-017/026): title, language and sound, Play · Story · Character. Client module (moved out of
-// index.html in Phase C).
+// SPEC-011: the home screen (SPEC-017/026): title, language and sound, Play · Story · Character. Client module.
 
 import { MAIN_WORLDS } from "../../core/config.js";
 import { progress } from "../../core/economy.js";
@@ -62,7 +61,7 @@ const homeActions = () => {
     { id: "home:story", icon: "menu_story", emoji: "📖 ", text: L().story, color: M.storyBtn, act: () => openStory(), keys: ["KeyS"], pad: [2] },
     { id: "home:shop", icon: "menu_character", emoji: "🎒 ", text: L().character, color: M.shop, act: () => openShop("home", "progress"), keys: ["KeyB"], pad: [3] },
     { id: "home:online", icon: "menu_online", emoji: "👥 ", text: L().online, color: M.friends, act: openOnline, keys: ["KeyO"], pad: [4] }   // SPEC-013: Online (O, LB)
-  ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050: no server for this mode (the live site until SPEC-014) — no Online button, and its key and pad button do nothing
+  ].filter(a => a.id !== "home:online" || serverChoice().url);   // SPEC-050: no server for this mode — no Online button, and its key and pad button do nothing
 };
 // маленькие значки настроек (справа, w × h), звука (слева от них), музыки (ещё левее) и языка (самый левый, langW × h); x1 — правый край. Два переключателя — 🎵 музыка и 🔊 звуки; выключенный зачёркнут
 // с картинками — круглые значки 21_icons_ui; у языка рядом с глобусом код языка; самый правый — шестерёнка «Настройки» (на бежевом круге картинки, как звук)

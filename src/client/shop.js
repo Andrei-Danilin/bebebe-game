@@ -1,5 +1,5 @@
 // SPEC-011: the Character screen's buy actions: gloves, kisses, the rescue kit, upgrades (buyUpgrade, upgLevel), setEquip.
-// Client module (moved out of index.html in Phase C).
+// Client module.
 
 import { GLOVES, KISSES, RESCUE_KIT, UPGRADES } from "../core/config.js";
 import { progress, spendCoins } from "../core/economy.js";

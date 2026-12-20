@@ -1,5 +1,5 @@
 // SPEC-011: the end screens: win title and lines, bonus note, reward lines, the end and pause buttons, pause / win on
-// a phone and a computer. Client module (moved out of index.html in Phase C).
+// a phone and a computer. Client module.
 
 import { CFG, levelsPerWorld } from "../../core/config.js";
 import { bossFor } from "../../core/mood.js";

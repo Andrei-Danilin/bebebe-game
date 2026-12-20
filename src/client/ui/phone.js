@@ -1,5 +1,4 @@
-// SPEC-011: the phone HUD (SPEC-005): phoneTopBar, team chips, teamRect, phoneOccluders, drawHUDPhone. Client module (moved
-// out of index.html in Phase C).
+// SPEC-011: the phone HUD (SPEC-005): phoneTopBar, team chips, teamRect, phoneOccluders, drawHUDPhone. Client module.
 
 import { L } from "../../i18n.js";
 import { LOOK } from "../look.js";

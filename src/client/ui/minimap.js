@@ -1,4 +1,4 @@
-// SPEC-011: the phone mini-map and the edge arrows (SPEC-005, SPEC-010). Client module (moved out of index.html in Phase C).
+// SPEC-011: the phone mini-map and the edge arrows (SPEC-005, SPEC-010). Client module.
 
 import { H, TAU, W } from "../../core/config.js";
 import { bigCalm } from "../../core/vision.js";

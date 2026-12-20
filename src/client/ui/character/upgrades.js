@@ -1,5 +1,4 @@
-// SPEC-011: Character → Upgrades (SPEC-009): the upgrade cards on a phone and a computer. Client module (moved out of
-// index.html in Phase C).
+// SPEC-011: Character → Upgrades (SPEC-009): the upgrade cards on a phone and a computer. Client module.
 
 import { CFG, TAU, UPGRADES, upgBonus, upgTop } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";

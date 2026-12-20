@@ -1,5 +1,5 @@
 // SPEC-011: the in-game HUD on a computer (drawHUD), the shared HUD texts, the rescue-kit and heard hints, the kiss and kit
-// buttons, the level banner (drawBanner, placePhoneBanner). Client module (moved out of index.html in Phase C).
+// buttons, the level banner (drawBanner, placePhoneBanner). Client module.
 
 import { CFG, TAU } from "../../core/config.js";
 import { clamp } from "../../core/util.js";

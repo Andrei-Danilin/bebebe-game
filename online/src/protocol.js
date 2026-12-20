@@ -100,7 +100,7 @@ const NORMALISE = {
     // token (a rejoin) and ownerKey (the creator's one-time key from POST /rooms) are optional, both random strings of the same shape
     const opt = v => (v === undefined ? undefined : typeof v === "string" && TOKEN_RE.test(v) ? v : null);
     const token = opt(m.token), ownerKey = opt(m.ownerKey);
-    // core: the fingerprint of the client's game core (core/build.js CORE_BUILD): for logs only since SPEC-060 — the Room decides on compat
+    // core: the fingerprint of the client's game core (core/build.js CORE_BUILD): for logs only — the Room decides on compat
     const core = typeof m.core === "string" && CORE_RE.test(m.core) ? m.core : "";
     // compat (SPEC-060): the version of the shared online game (core/compat.js); a missing one is 0 and the Room answers updateRequired, a malformed one is a bad message
     const compat = compatOf(m.compat);

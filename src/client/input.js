@@ -1,5 +1,5 @@
 // SPEC-011: keyboard, touch sticks, pointer buttons, the name input overlay, gamepads, tiptoe keys, deviceInput and fillInputs
-// (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
+// (SPEC-012: the players' input slots). Client module.
 
 import { CFG } from "../core/config.js";
 import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, retryAfterLoss, shopBackKey, switchShopTab, toMap } from "./menus.js";

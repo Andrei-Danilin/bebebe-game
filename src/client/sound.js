@@ -1,6 +1,6 @@
 // SPEC-011: Web Audio beeps: initAudio, beep, SFX (the synth beeps). SPEC-047: the real sounds are src/client/audio/ (engine.js: the context and
 // its buses, sfx.js: the files); playSound(name) plays a name's file and, when it is not loaded or failed, its beep from here (or nothing, if it
-// has none). The context starts on the first gesture (initAudio). Client module (moved out of index.html in Phase C).
+// has none). The context starts on the first gesture (initAudio). Client module.
 
 // The single entry point to src/client/audio/: flow, fx, main and debug use the audio through the names exported here, never the audio folder directly.
 import { wantedLoops } from "../core/soundloops.js";

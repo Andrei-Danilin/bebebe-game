@@ -1,4 +1,4 @@
-// SPEC-039 (from game.js): the active game's effect queue and event log — emit (an effect for the client), logEvent / logEcon (the
+// SPEC-039: the active game's effect queue and event log — emit (an effect for the client), logEvent / logEcon (the
 // gameplay log) and the practice's hint flags the log feeds. A leaf over the config and the active game, so every rule module can
 // use it without importing the game (game.js imports the rules, not the other way round). Core module.
 import { CFG } from "./config.js";

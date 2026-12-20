@@ -1,5 +1,5 @@
 // SPEC-011: window.__bb for the tests (getters and setters over the modules' live state, never copies), CFG_ALL (the
-// __bb.CFG Proxy over CFG and LOOK), SIM_DRAWN. Client module (moved out of index.html in Phase C).
+// __bb.CFG Proxy over CFG and LOOK), SIM_DRAWN. Client module.
 
 import { Vector3 } from "three";
 import { autopilot } from "../core/autopilot.js";

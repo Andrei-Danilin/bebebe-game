@@ -1,5 +1,4 @@
-// SPEC-011: menu building blocks: menuFrame, phoneFrame, phoneSkinCols, worldPicture. Client module (moved out of
-// index.html in Phase C).
+// SPEC-011: menu building blocks: menuFrame, phoneFrame, phoneSkinCols, worldPicture. Client module.
 
 import { progress } from "../../core/economy.js";
 import { drawCard } from "./paper.js";

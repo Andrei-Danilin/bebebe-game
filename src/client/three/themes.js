@@ -1,5 +1,5 @@
 // SPEC-011: THEMES (colours of the six places) and the place objects: trees, palms, rocks, bushes, ponds, goals, street
-// things, cottages, water, fountains, maze decor. Client module (moved out of index.html in Phase C).
+// things, cottages, water, fountains, maze decor. Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, TAU, W } from "../../core/config.js";

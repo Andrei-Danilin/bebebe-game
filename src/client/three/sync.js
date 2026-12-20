@@ -1,5 +1,5 @@
 // SPEC-011: the view cone and hug zone, items / stars / kisses in 3D, the per-frame copy of the game into the scene
-// (syncScene), render3D. Client module (moved out of index.html in Phase C).
+// (syncScene), render3D. Client module.
 
 import * as THREE from "three";
 import { CFG } from "../../core/config.js";

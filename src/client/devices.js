@@ -1,4 +1,4 @@
-// SPEC-011 / SPEC-039 (from input.js): what the fingers and the keyboard leave on the screen — the touch sticks of the players and the
+// SPEC-039: what the fingers and the keyboard leave on the screen — the touch sticks of the players and the
 // name input (an HTML <input> over a rectangle of the canvas). The state the frame loop, the screens and the HUD read; the handlers that
 // create it (pointer, key, pad events) are in input.js, above these. Client module.
 import { CFG } from "../core/config.js";

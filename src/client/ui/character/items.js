@@ -1,5 +1,5 @@
 // SPEC-011: Character → Items: the four cards (shopCards; their pictures are itemPicture of ui/draw.js) and who wears what, on a phone and a computer. Client
-// module (moved out of index.html in Phase C).
+// module.
 
 import { GLOVES, KISSES, RESCUE_KIT } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";

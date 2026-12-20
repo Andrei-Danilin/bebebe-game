@@ -39,10 +39,9 @@ export const BOSS_LOOKS = Object.freeze({
 // папа; extra — аксессуар малыша (0 = ничего), dadExtra — аксессуар папы (индекс в DAD_EXTRAS)
 const DEFAULT_SKINS = { p1: { hair: 0, hat: 1, jacket: 0, pants: 0, extra: 0 }, p2: { hair: 1, hat: 4, jacket: 1, pants: 3, extra: 0 }, big: BIG_SKINS.findIndex(q => q.id === "dad"), dadExtra: 0 };
 export const cloneSkins = o => ({ p1: { ...o.p1 }, p2: { ...o.p2 }, big: o.big, dadExtra: o.dadExtra });
-// SPEC-021: v — версия формы bebebe-outfits (писали 2; SPEC-025: ключ только читается). В сохранении без неё или с v < DAD_SINCE_V (до SPEC-021) big: 0 —
-// почти всегда «не выбирал» (Классика была образом по умолчанию), поэтому такой Большой становится папой (решение координатора,
-// BACKLOG: проверить с Андреем); другие номера остаются. Классика, выбранная после этого, сохраняется с v и остаётся Классикой.
-const DAD_SINCE_V = 2;   // SPEC-025: the old key is only read now (bebebe-save stores ids)
+// SPEC-021: v — версия формы bebebe-outfits. В сохранении без неё или с v < DAD_SINCE_V big: 0 — почти всегда «не выбирал» (Классика была образом по умолчанию),
+// поэтому такой Большой становится папой (решение координатора); другие номера остаются. Классика, выбранная после этого, сохраняется с v и остаётся Классикой.
+const DAD_SINCE_V = 2;
 // чистая функция «сохранение → наряды» (то же при запуске; тесты проверяют формы через __bb.loadOutfits); никогда не бросает
 export function loadOutfits(sv) {
   const out = cloneSkins(DEFAULT_SKINS);

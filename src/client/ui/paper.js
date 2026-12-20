@@ -1,4 +1,4 @@
-// SPEC-020 / SPEC-039 (from art.js): the paper of the menu screens — paperUI (every screen but the game is on paper), the panel drawn from
+// SPEC-039: the paper of the menu screens — paperUI (every screen but the game is on paper), the panel drawn from
 // a page of the notebook (cached per size), the tape on its corners. Client module.
 import { art } from "../art.js";
 import { LOOK } from "../look.js";

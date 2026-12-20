@@ -1,19 +1,14 @@
 // The Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
-// is played, and sleeps otherwise (WebSocket Hibernation API: `ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose`; no timer in the lobby).
-//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (% of the level's coins for the friends), resultSeq, held, step ("choosing" | "waiting", the step of the owner's screen), creator (the salted address hash of the Limiter that holds the room's lease) }, written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the write gate (LOBBY_WRITE_MS), and
-//            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
-//            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
-//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps nothing of it but its SHA-256 (tokenHash, not in the socket's attachment either),
-//            deleted when the slot is freed, so a rejoin survives an eviction. Never a device id, never on the device (RR-56).
-//   play     `start` (owner) makes the core game from the lobby (sim.js) and steps it at CFG.STEP from a timer; `input` drives the kid's slot; a snapshot goes
-//            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
-//            (the owner, or a friend) is kept in lobby.held, by his token hash, and sent when he rejoins with his token; his slot freed → dropped.
-//   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, EMPTY_ROOM_TTL after the last kid left, IDLE_ROOM_TTL after the last action
-//            (lobby only), the end of a level nobody plays (PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start), the next renewal of
-//            the room's lease at its creator's Limiter (LEASE_RENEW_S; the time is kept in memory, so a restarted Room renews at once) and the lobby write the gate has held back; the Room then frees the slot,
-//            ends the level, writes or closes (storage deleted, the lease released, the code is free again).
-//   storage  a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler (store(); alarm() is the one exception: it throws when its re-plan is refused, so the platform runs the alarm again): it is logged once (room_degraded) and the Room
-//            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change that was written at once are refused, with `busy`.
+// is played, and sleeps otherwise (WebSocket Hibernation API; no timer in the lobby).
+//   lobby    written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the gate; restored after a restart or an eviction.
+//            A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }: awayUntil null = connected, a number = dropped and
+//            waiting for his token until then (REJOIN_TIME).
+//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps its SHA-256 only (tokenHash), so a rejoin survives an eviction. Never a device id (RR-56).
+//   play     `start` (owner) makes the core game (sim.js) and steps it at CFG.STEP from a timer; a snapshot goes out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid
+//            (kept in lobby.held for a kid who is away until his token comes back) and the Room is a lobby again.
+//   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, the empty / idle room's end, the end of a level nobody plays, the lease renewal, the held-back lobby write.
+//   storage  a write or an alarm the platform refuses never throws out of a handler (store(); alarm() throws when its re-plan is refused, so the platform runs it again): logged once
+//            (room_degraded), the Room goes on from memory; only a creation and a share change that was written at once are refused, with `busy`.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { Attachments, DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } from "./limits.js";
@@ -300,7 +295,7 @@ export class Room extends DurableObject {
 
   async hello(ws, me, msg) {
     // SPEC-060: only the shared online game must agree (COMPAT.version, core/compat.js), not the whole core: an older client is told to update, a NEWER one (the site was deployed before this
-    // server) that the server is being updated; neither takes a slot. hello.core is no longer compared (it stays in the hello for logs)
+    // server) that the server is being updated; neither takes a slot
     const verdict = compatVerdict(msg.compat, serverCompat(this.env));
     if (verdict !== "ok") {
       log(verdict === "old" ? "compat_old" : "compat_new");

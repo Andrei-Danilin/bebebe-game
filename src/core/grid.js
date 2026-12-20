@@ -1,4 +1,4 @@
-// SPEC-039 (from path.js): the level's grids as the Big One and the Little Ones read them — the cell of a point, A*, the cells the Big
+// SPEC-039: the level's grids as the Big One and the Little Ones read them — the cell of a point, A*, the cells the Big
 // One can reach, the nearest free cell and exit, the walls a lying friend makes for him. Reads the active game's grids (G.blocked,
 // G.blockedBig); no movement and no seeing here (path.js moves along the paths, vision.js is what is seen). Core module.
 import { CELL, CFG, COLS, H, ROWS, W } from "./config.js";
@@ -165,7 +165,11 @@ export function randomFreePoint() {
 export function bigReach(ignoreKids = false) {
   const sc = scratchOf(), grid = bigGrid(), seen = sc.reach[sc.flip ^= 1].fill(0);
   const gapAt = i => downGap(((i % COLS) + 0.5) * CELL, (((i / COLS) | 0) + 0.5) * CELL, ignoreKids);
-  flood(cellIdx(G.big.x, G.big.y), seen, (j, from) => !grid[j] && (gapAt(j) >= 0 || gapAt(j) > gapAt(from)));   // из «рядом» — только прочь от лежащего
+  flood(cellIdx(G.big.x, G.big.y), seen, (j, from) => {
+    if (grid[j]) return false;
+    const gap = gapAt(j);
+    return gap >= 0 || gap > gapAt(from);
+  });   // из «рядом» — только прочь от лежащего
   return seen;
 }
 export function reachableGoal(x, y, ignoreKids = false) {
