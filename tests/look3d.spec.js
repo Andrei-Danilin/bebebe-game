@@ -377,15 +377,18 @@ test("SPEC-102 AC 2: a model drawn from its skinned meshes looks like the model 
       ["cloaked, Dad blushing", () => { b.littles[1].state = "ok"; b.littles[1].fx.cloak = 5; b.big.blush = 5; }]
     ];
     const out = { joined: { bad: 0, of: 1, skinned: skinned.length, retired: retired.length } };
+    const showTops = on => scene.traverse(o => { if (o.userData.retiredTop) o.visible = on; });   // SPEC-112: the tops of the retired subtrees are hidden: shown again with their originals (those of the map stay out of the picture: layer 5)
     for (const [name, pose] of poses) {
       pose();
       render3D(1.3);
       grab(A);
       for (const o of skinned) o.visible = false;
       for (const o of retired) o.layers.set(0);
+      showTops(true);
       grab(B);
       for (const o of skinned) o.visible = true;
       for (const o of retired) o.layers.set(5);
+      showTops(false);
       let bad = 0;
       for (let i = 0; i < A.length; i += 4) {
         const d = Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2]));
@@ -655,5 +658,65 @@ test("equipping a glove re-dresses the kid in the menus", async ({ page }) => {
     const g = await gloves(k);
     expect([g.n > 0, g.color], k).toEqual(k === "none" ? [false, null] : [true, g.want]);   // mitten, cuff and thumb on each hand
   }
+  expect(errors).toEqual([]);
+});
+
+// ---- SPEC-112: retired originals are not walked; pickups are copies of one prototype ----
+async function parkThree(page) {
+  const errors = await openGame(page);
+  await play(page, "park", 3);
+  await frames(page);
+  return errors;
+}
+test("SPEC-112 AC 5: the tops of retired subtrees are hidden: the renderer's walk visits under half of the graph and reaches next to none of the retired originals", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await parkThree(page);
+  const r = await page.evaluate(async () => {
+    const { scene } = await import("./src/client/three/setup.js");
+    const b = window.__bb;
+    let total = 0, walked = 0, reached = 0, retired = 0, tops = 0;
+    scene.traverse(() => { total++; });
+    const walk = (o, hiddenAbove) => {
+      if (o.userData.batched) { retired++; if (!hiddenAbove && o.visible) reached++; }   // (a fade original is drawn on its own layer only while it fades)
+      if (o.userData.retiredTop) tops++;
+      if (!o.visible) { o.traverse(c => { if (c !== o && c.userData.batched) retired++; }); return; }
+      walked++;
+      o.children.forEach(c => walk(c, hiddenAbove));
+    };
+    walk(scene, false);
+    const batch = b.look3D("batch").batch;
+    return { total, walked, reached, retired, tops, batch };
+  });
+  expect(r.tops, "subtrees hidden at their top").toBeGreaterThan(20);
+  expect(r.retired, "the map and the models leave many originals behind").toBeGreaterThan(300);
+  expect(r.reached, "and the walk by visibility reaches only the few retired parts that the models' own code shows and hides (boots, rings) — on layer 5 they are never drawn").toBeLessThan(20);
+  expect(r.walked, "so it visits well under half of the graph").toBeLessThan(r.total * 0.5);
+  expect(errors).toEqual([]);
+});
+test("SPEC-112 AC 7: an item, a star and a kiss are copies of one prototype: spawning and picking them up makes and frees no geometry, material or program", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await parkThree(page);
+  const r = await page.evaluate(async () => {
+    const b = window.__bb, { renderer } = await import("./src/client/three/setup.js"), raf = () => new Promise(res => requestAnimationFrame(res));
+    const kinds = ["boots", "cloak", "shield", "banana"], l = b.littles[0], mem = () => ({ geometries: renderer.info.memory.geometries, programs: renderer.info.programs.length });
+    const round = async n => {
+      b.items.length = 0; b.stars.length = 0;
+      kinds.forEach((kind, i) => b.items.push({ id: 900 + n * 10 + i, kind, x: l.x + 20 * i, y: l.y + 30, t: 0, life: 99 }));
+      b.spawnStar(l.x, l.y + 60); b.spawnStar(l.x + 40, l.y + 60);
+      l.kissCd = 0; b.throwKiss(0);
+      await raf(); await raf();
+      b.items.length = 0; b.stars.length = 0;
+      await raf(); await raf();
+    };
+    await round(0);                 // the first copy of each kind makes its prototype
+    const THREE = await import("three"), freed = { geometries: 0, materials: 0 }, gd = THREE.BufferGeometry.prototype.dispose, md = THREE.Material.prototype.dispose;
+    THREE.BufferGeometry.prototype.dispose = function () { freed.geometries++; return gd.call(this); };
+    THREE.Material.prototype.dispose = function () { freed.materials++; return md.call(this); };
+    const base = mem(), made = [];
+    try { for (let n = 1; n <= 12; n++) { await round(n); made.push(mem()); } } finally { THREE.BufferGeometry.prototype.dispose = gd; THREE.Material.prototype.dispose = md; }
+    return { base, made, freed };
+  });
+  for (const [i, m] of r.made.entries()) expect(m, `after round ${i + 1}`).toEqual(r.base);
+  expect(r.freed, "twelve rounds of spawns and pick-ups free no geometry and no material (a copy shares them with its prototype)").toEqual({ geometries: 0, materials: 0 });
   expect(errors).toEqual([]);
 });

@@ -64,7 +64,7 @@ Module state with one owner keeps its `let` and a setter for other modules (anot
 `debug.js` builds it from explicit imports. A live value is a getter (and a setter that calls the owner's setter, or writes `ui`), never a copy; `tests/modules.spec.js` "the __bb surface is unchanged" checks the kinds. `CFG_ALL` (the `__bb.CFG` Proxy) and `SIM_DRAWN` live there too. Full reference: [debug-bb.md](debug-bb.md).
 
 - The setter of `__bb.mode` accepts only a value of `MODES` and refuses `"grownups"` (that screen is opened only through the parents' question, `grownUps.open`).
-- `__bb.dropTextPictures()` empties the name pictures of `ui/text.js`; a test that hooks `fillText` / `strokeText` calls it first so the next draw writes the names.
+- `__bb.dropTextPictures()` empties the store of pictures of the 2D layer (`ui/picture.js`: names, HUD texts, plates, discs); a test that hooks `fillText` / `strokeText` calls it first so the next draw writes its texts. `__bb.picturesMade` counts the pictures painted so far. See [Pictures of the 2D layer](look-art.md#pictures-of-the-2d-layer).
 - `__bb.rain` is the core's `G.rain` as a copy (`t`, `over`, `count`, `left`, `got` per slot, `radius` per slot, `coins`; null outside the rain). `__bb.rainHud` is what is drawn: `rect` (the countdown digit), `banner`, `plate` (the count plate), `meshes` (the coin meshes alive), `fadeT`.
 
 ### Module names worth knowing
@@ -164,7 +164,7 @@ Shown only when `showMinimap()` = phone and `play` / `pause`. A non-fountain pon
 **`minimapBase(r)`** is an offscreen base layer **without ground or floor fills**: walls, cottages, arena / maze walls as dark silhouettes of their `THEMES[levelInfo.world]` colour (`mixHex(col, MM_DARK, MINIMAP_LOOK.dark)`), water / ponds `MM_WATER`, `safeZone` / `dangerZone` as a light tint + outline in `walls.home` / `walls.bighome` colour, trees, rocks and bushes as small dark dots.
 It is cached by the key `levelInfo.world : lv : attempt : fallback : r.w : VIEW` (`mmDraws` counts redraws; restarting the same level redraws nothing).
 
-**`drawMinimap(t)`**, each frame, everything × `mmAlpha`: panel at `MINIMAP_BG_ALPHA`, base at `MINIMAP_BASE_ALPHA`, cone (yellow `cone`, calm white `coneCalm`), then full-opacity dots with a thin `MM_DARK` outline (radius ≥ `MINIMAP_LOOK.dot`): stars, items, bots / downed (blinking) / the Big One / the hero;
+**`drawMinimap(t)`** copies the mini-map from a canvas of its own (a little larger than the plate: the border reaches half its width outside). The canvas is painted at most `LOOK.MINIMAP_HZ` (12) times a second (of the visual clock and of the game's clock), and at once when its place, size, the screen scale, its opacity or the game (a new level) change; `__bb.minimap.paints` counts the paints. `mmState.markers` are filled by the paint (as fresh as the picture); the edge arrows are drawn every frame as before. A paint draws, everything × `mmAlpha`: panel at `MINIMAP_BG_ALPHA`, base at `MINIMAP_BASE_ALPHA`, cone (yellow `cone`, calm white `coneCalm`), then full-opacity dots with a thin `MM_DARK` outline (radius ≥ `MINIMAP_LOOK.dot`): stars, items, bots / downed (blinking) / the Big One / the hero;
 the camera frame from `camRect()` (white line on a faint dark shade), the border. Every marker goes through `mark(kind, x, y, r)` into `mmState.markers` (reused objects, `mmCount` this frame; `r` = dot radius, 0 for `cone` / `view`); `mmState.alpha` = the alpha drawn.
 
 **Fade rule.** `minimapUnder()` = the screen point (`toScreen`) of `camHero()` or `big` lies inside `minimapRect()` grown by `MINIMAP_UNDER_PAD`. **`updateMinimapFade(dt)`** is called from `frame()` right after `updateCamera(dt)` (not from `update`, so the tests' `step()` does not fade):
@@ -184,6 +184,8 @@ the camera frame from `camRect()` (white line on a faint dark shade), the border
 - the 👣 `tiptoeButton` left of it (`tiptoeBtnRect`, there even without 💋) with the mittens plate next to it;
 - touch hint, rest bars, the `kitHint` plate (above the rest bars) and the `heardHint` plate (above those) at the bottom left of those buttons;
 - then the mini-map and the arrows.
+
+A plate, a disc and a text that stays the same on most frames (Dad's name, the chips, the timer, the gloves count, the kiss badge, the houses' plate) are copied from pictures (`platePicture`, `discPicture`, `fitText` / `labelFit` with `STABLE`: [Pictures of the 2D layer](look-art.md#pictures-of-the-2d-layer)), so a still frame writes no letters and builds no path; the layout, `hudRects`, `noteText` and `noteOverflow` run every frame all the same. The pop texts (`+2` over a head included) are pictures of (text, size, colour) copied at their place and fade; the glow of a helped kid is one radial gradient of the session (`glow` in `ui/draw.js`).
 
 Plates are recorded in `hudRects` `{ id, x, y, w, h }`. `phoneTopBar()` / `teamRect()` / `phoneOccluders()` are shared by the HUD, the camera and the arrows; the top-right corner they hide starts at `Math.min(mm.x, tr.x)` (the 5-chip plate is wider than the small mini-map) and ends at `cornerBottom()` (the chips, or the houses when they show), in `phoneOccluders` and in `followGoal`.
 

@@ -81,6 +81,16 @@ Never edit them by hand; `tests/assets.spec.js` fails when they are stale.
 - `endInk(key, dark)`: win texts in `CFG.PAPER.ink` on paper. `label()` skips its outline for ink colours, and gives any other dark text (brightness `colorLum` below `CFG.PAPER.darkInk`: the HUD timer, xN, the red name) a thin light halo `PAPER.halo` instead of the dark `OUT` outline.
 - All sizes are in `CFG.PAPER` (and `CFG.ART`). Button and card layout: [How a screen is built](client.md#how-a-screen-is-built).
 
+### Pictures of the 2D layer
+
+`ui/picture.js` is the one store of pictures: a piece of the 2D layer that is the same on most frames is painted once on a canvas of its own and copied on every frame.
+
+- `pictureOf(key, spec)` makes the picture under `key` (`spec()` runs only the first time and gives `{ w, h, paint }` in UI px, or null: not a picture, the caller draws it); `blitPicture(p, x, y)` copies it at a whole device pixel. The canvas is painted at the screen's density (`VIEW`: one canvas pixel is one device pixel, never resampled), so the copy looks like the direct drawing within a device pixel.
+- Users: `platePicture({ x, y, w, h, r, fill, lw })` and `discPicture({ cx, cy, r, fill, lw })` of `ui/draw.js` (keyed by size, radius, fill and line; the outline reaches half its width outside, the picture is that much larger); `labelPicture` and the `how` argument of `fitText` / `labelFit` of `ui/text.js`: `PLAIN` (drawn directly), `SCALED` (a test's wider text counts for the overflow list), `STABLE` (copied from a picture), `SCALED_STABLE`; the name tags over heads; the pop texts.
+- A text with an emoji that is drawn as a sprite is not a picture (the sprite may arrive later): `pictureOf` stores `null` and the caller draws it directly.
+- The store holds at most `LOOK.PICTURES_MAX` (96) pictures; a timer drops the oldest one a second. All are dropped when the screen is refitted, when a sprite arrives (the art version changes) and on leaving a level (`payout.js`).
+- Tests: a test that hooks `fillText` / `strokeText` calls `__bb.dropTextPictures()` first, so every draw is a first draw; `__bb.picturesMade` counts the pictures painted.
+
 ### Paper screens and always-on art
 
 - `paperUI()` is true in every mode except `play`. There `menuFrame` / `phoneFrame` cards are notebook paper, `addButton` draws paper buttons by colour, `coinPlate` uses `coin_badge`, and item pictures use the sprites.
@@ -196,7 +206,7 @@ Drawn state (in `SIM_DRAWN`). Parts: `outline`, `materials`, `paper`, `ground`, 
 
 ### Measuring tools
 
-- `src/client/perf.js` is in the game. `__bb.perf()` (drawn state) returns fps, frame time p50 / p95 / max, draw calls, triangles, three.js memory and programs, cache sizes, heap, the 2D layer's pixel ratio (`dpr`) and both canvas sizes (`canvas.ui`, `canvas.gl`; the 3D ratio is their quotient with the CSS size).
+- `src/client/perf.js` is in the game. `__bb.perf()` (drawn state) returns fps, frame time p50 / p95 / max, `cost` (the median and p95 in ms of the 2D pass `ui2d` and the 3D pass `render3d` per drawn frame; `main.js` times them with `timed`), draw calls, triangles, three.js memory and programs, cache sizes, heap, the 2D layer's pixel ratio (`dpr`) and both canvas sizes (`canvas.ui`, `canvas.gl`; the 3D ratio is their quotient with the CSS size).
   `?perf=1` shows it as a small overlay with a copy button, for checks on a real device.
 - `node scripts/perf.js [--base <ref>] [--rounds N] [--grain]` is a dev script: paired A/B frame times (another build vs the working copy) on the phone and desktop viewports, both over http (A = `git archive` of the ref in a temp folder, B = the repo root, each from its own `startServer()`). Not part of any test run.
 - `tests/perf.spec.js`: the `__bb.perf()` fields, the overlay, and that 30 levels in all six worlds + 10 wardrobe opens keep three.js counts, caches and heap flat; and the texture rule above.
@@ -231,8 +241,10 @@ How the pieces fit, and where the numbers are. The [module table](../architectur
 
 - `part()` shares geometries. After `buildMap3D`, `batchMap` draws what stands still as one `InstancedMesh` per shape and material (outline hulls included), or joins it by material with the parts' colours as vertex colours.
 - `mergeModels` (SPEC-102) joins a character's parts across its moving nodes into skinned meshes on one skeleton: a Little One 13 -> 2 draw calls, Dad 25 -> 6-7. The picture is the same: `tests/look3d.spec.js` draws a model from its skinned meshes and from its retired parts and compares the pixels.
-- The originals stay in the scene graph on an unused layer (hulls never cast shadows). A subtree of retired originals only gets a do-nothing `updateMatrixWorld` on its top node (`isFrozen`). `look3D("batch")` counts `updating` (the nodes the per-frame update still walks) and `retired` (the originals): on Park 1 the walk covers 366 of 1423 scene objects.
+- The originals stay in the scene graph on an unused layer (hulls never cast shadows). The top of a subtree that holds only retired originals is `visible = false` and marked `userData.retiredTop` (the renderer's walk stops there), and gets a do-nothing `updateMatrixWorld` (`isFrozen`). The originals of a fading tree or bush (`userData.fade`) are shown again by `setFading`, so only the other nodes of such a subtree are hidden. Game code never shows a retired subtree again; a test that draws the originals switches the nodes marked `retiredTop` on. `look3D("batch")` counts `updating` (the nodes the per-frame update still walks) and `retired` (the originals): on Park 1 the walk covers 366 of 1423 scene objects.
 - Trees, bushes and roofs are opaque until a fade starts, then switch to their own transparent drawing (`setFading`).
+- **The coin rain** (`three/rain3d.js`): the coins are four `InstancedMesh`es (edge, faces, glint, ring), built when the rain starts for as many coins as it has (`coins` of `pools.js`: `parts`, `cap`, `n`); the glint and the ring read their opacity per instance (`instanceAlphaMat` in `materials.js`: one program for every material made so). 40 coins build no more geometry than 20; `__bb.rainHud.meshes` is the number of coins drawn.
+- **Pickups** (`three/sync.js`, `copyOf` in `pools.js`): an item, a star and a kiss are copies of one prototype per kind, built on the first spawn and kept for the session. The key is the kind plus `shadowsOn()`; whatever else the build depends on must go into the key. `Object3D.clone` shares geometries and materials, so a spawn or a pick-up makes and frees no geometry, material or program; the prototype's geometries are marked `userData.shared` and `disposeTree` skips them. An item's static body is joined once (`joinParts` of `batch.js`) into a mesh of colours and one of outlines; a star's and a kiss's parts move, so they share geometry and materials only. `link` points the copy's `userData` at its own parts.
 - Results: a phone draws 145-172 calls on the busiest level of each world, a tablet 203-234 (before batching: 690-1160 and 1510-3061). Without the shadow pass a touch device draws about 150 with everyone near.
 
 ### Sprites
@@ -299,6 +311,6 @@ Files: `quality.js`, `adaptive.js`, `three/tier.js`; numbers in `LOOK.QUALITY`.
 
 ### Overlay and numbers (`perf.js`)
 
-- `?perf=1` shows fps (p50 / p95), the draw calls and triangles of the last world frame (the 3D is not redrawn under a cover, so they stay at the last frame drawn), the tier and its mode (auto or pinned), the decoded sprite memory, three.js counts, the heap, and game time over real time (below 20 fps the loop's clamp slows the game). `__bb.perf()` returns the same.
+- `?perf=1` shows fps (p50 / p95), the cost of the 2D and the 3D pass (p50 / p95 ms), the draw calls and triangles of the last world frame (the 3D is not redrawn under a cover, so they stay at the last frame drawn), the tier and its mode (auto or pinned), the decoded sprite memory, three.js counts, the heap, and game time over real time (below 20 fps the loop's clamp slows the game). `__bb.perf()` returns the same.
 - `tests/perf.spec.js` records every measure through `record()` (`PERF_OUT=<file>` writes one JSON line each; `PW_GPU=0` for SwiftShader). The counts are the gates; the times are only recorded. The time gates (the first-60-frames p95 ratio, the frame times) run on a real GPU only; on CI (software WebGL) only the counts gate.
 - `tests/core/*.test.mjs` also runs the pure client leaves (`cadence.js`, `quality.js`) with fake times.

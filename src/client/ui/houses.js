@@ -7,7 +7,7 @@ import { LOOK } from "../look.js";
 import { ctx, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { drawArtFit } from "./artdraw.js";
-import { fillStroke, rr } from "./draw.js";
+import { fillStroke, platePicture } from "./draw.js";
 import { cpx, housesRect, showRests } from "./layout.js";
 import { label } from "./text.js";
 
@@ -22,7 +22,7 @@ function codeHouse(cx, cy, side, used) {
 export function drawHouses() {
   if (!showRests()) return;
   const r = housesRect(), n = CFG.REST_LIMIT, used = Math.min(n, G.stats.rests ?? 0), pad = PHONE ? cpx(LOOK.HOUSES.pad) : LOOK.HOUSES.pad, side = Math.min(r.cell, r.h) * 0.92;
-  rr(r.x, r.y, r.w, r.h, r.h / 2.2); fillStroke("rgba(255,255,255,.8)", 3);
+  platePicture({ x: r.x, y: r.y, w: r.w, h: r.h, r: r.h / 2.2, fill: "rgba(255,255,255,.8)" });
   for (let i = 0; i < n; i++) {
     const cx = r.x + pad + i * r.cell + r.cell / 2, cy = r.y + r.h / 2, isUsed = i < used;
     if (!drawArtFit(isUsed ? "ui_house_rest" : "ui_house_free", cx, cy, side)) codeHouse(cx, cy, side, isUsed);

@@ -18,9 +18,9 @@ import { camHero, toScreen } from "../three/camera.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
 import { btnWide, fitButton } from "./btnlayout.js";
-import { circle, drawKiss, drawKit, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, nameTagH, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
+import { circle, discPicture, drawKiss, drawKit, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, nameTagH, platePicture, playerNameTag, rr, tagFit, toggleFullscreen } from "./draw.js";
 import { drawArtFit, emojiAt, fillT } from "./artdraw.js";
-import { fitText, fmtTime, fz, label, labelFit, noteRows, noteText } from "./text.js";
+import { fitText, fmtTime, fz, label, labelFit, labelPicture, noteRows, noteText, SCALED } from "./text.js";
 import { cpx, deskTeamRect, hudFont, minimapRect, minPx, phoneTopBar } from "./layout.js";
 import { G } from "../../core/active.js";
 import { gloveOf, invOf } from "../../core/rules.js";
@@ -142,10 +142,10 @@ export function drawBellHud(x, y, w, h, r, t, size, min, phone = false) {
   const { phase, left } = bellPhase(T.t);
   if (phase === "idle") return null;
   const BL = LOOK.BELL_LOOK, ring = phase === "ring", ang = Math.sin(t * (ring ? BL.ringHz : BL.warnHz)) * (ring ? BL.ringSwing : BL.warnSwing);
-  rr(x, y, w, h, r); fillStroke(ring ? BL.plateRing : BL.plateWarn, 3);
+  platePicture({ x, y, w, h, r, fill: ring ? BL.plateRing : BL.plateWarn });
   drawBellIcon(x + h * 0.62, y + h * 0.56, h * 0.66, ang);
   const text = ring ? L().freeze : String(Math.ceil(left)), tx = x + h * 1.05, tw = w - h * 1.05 - h * 0.25;
-  if (phone) noteText("main", fitText(text, tx + tw / 2, y + h / 2 + 1, size, tw / LOOK.TEXT_TEST_SCALE + 0.01, "center", ring ? BL.inkRing : OUT, 900, min, true));
+  if (phone) noteText("main", fitText(text, tx + tw / 2, y + h / 2 + 1, size, tw / LOOK.TEXT_TEST_SCALE + 0.01, "center", ring ? BL.inkRing : OUT, 900, min, SCALED));
   else fitText(text, tx + tw / 2, y + h / 2 + 1, size, tw, "center", ring ? BL.inkRing : OUT, 900);
   ui.bellRect = { x, y, w, h, phase, count: ring ? 0 : Math.ceil(left), text };
   return ui.bellRect;
@@ -156,8 +156,8 @@ export function drawFreeze(cx, y, w, h, r, size, min, phone = false) {
   if (mode !== "play" || ui.freezeT <= 0) return;
   const a = clamp(Math.min(ui.freezeT, LOOK.BELL_LOOK.freezeTime - ui.freezeT + 0.05) / LOOK.BELL_LOOK.freezeFade, 0, 1), text = L().freeze;
   ctx.save(); ctx.globalAlpha = a;
-  rr(cx - w / 2, y, w, h, r); fillStroke(LOOK.BELL_LOOK.freezePlate, 4);
-  if (phone) noteText("title", fitText(text, cx, y + h / 2 + 1, size, (w - 2 * r) / LOOK.TEXT_TEST_SCALE, "center", LOOK.BELL_LOOK.freezeInk, 900, min, true));
+  platePicture({ x: cx - w / 2, y, w, h, r, fill: LOOK.BELL_LOOK.freezePlate, lw: 4 });
+  if (phone) noteText("title", fitText(text, cx, y + h / 2 + 1, size, (w - 2 * r) / LOOK.TEXT_TEST_SCALE, "center", LOOK.BELL_LOOK.freezeInk, 900, min, SCALED));
   else fitText(text, cx, y + h / 2 + 1, size, w - 2 * r, "center", LOOK.BELL_LOOK.freezeInk, 900);
   ctx.restore();
   ui.freezeRect = { x: cx - w / 2, y, w, h, text };
@@ -169,7 +169,7 @@ export const kitHintOn = () => mode === "play" && ui.kitHintT > 0 && canKitNow(G
 const kitHintText = () => L().kitHint + (PHONE || isTouch ? "" : ` (${G.players === 2 && ui.kitHintPi === 1 ? L().kitKey2 : L().kitKey1})`);
 export function drawKitHint(x, y, w, h, r, note, size, min) {
   const text = kitHintText();
-  rr(x, y, w, h, r); fillStroke("rgba(255,250,235,.95)", 3);
+  platePicture({ x, y, w, h, r, fill: "rgba(255,250,235,.95)" });
   ui.hudRects.push({ id: "kitHint", x, y, w, h });
   note(fitText(text, x + w / 2, y + h / 2 + 1, size, w - 2 * r, "center", "#be185d", 900, min));
   ui.kitHintRect = { x, y, w, h, text };
@@ -191,7 +191,7 @@ export function drawHeardHint(x, bottom, w, size, min, pad) {
 // плашка подсказки (SPEC-019; SPEC-029: и подсказки тренировки): нижним краем на bottom, до двух строк; → { x, y, w, h, text, rows, size }
 export function hintPlate(id, text, x, bottom, w, size, min, pad) {
   const b = noteRows(text, size, min, w - 2 * pad, 2), lh = b.sz * 1.2, h = b.rows.length * lh + pad, y = bottom - h;
-  rr(x, y, w, h, Math.min(pad * 1.4, h / 2)); fillStroke("rgba(255,250,235,.95)", 3);
+  platePicture({ x, y, w, h, r: Math.min(pad * 1.4, h / 2), fill: "rgba(255,250,235,.95)" });
   ctx.font = `800 ${b.sz}px system-ui, "Segoe UI", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#7c3aed";
   b.rows.forEach((q, i) => fillT(q, x + w / 2, y + pad / 2 + lh * (i + 0.5)));
   ui.hudRects.push({ id, x, y, w, h });
@@ -222,10 +222,13 @@ export function kissButton(pi) {
     ctx.beginPath(); ctx.arc(cx, cy, r - 6, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - l.kissCd / CFG.KISS_COOLDOWN)); ctx.stroke(); ctx.lineCap = "butt";
   }
   ctx.restore();
-  const br = PHONE ? cpx(15) : 13;
-  circle(cx + r * 0.72, cy - r * 0.72, br); fillStroke("#ff4d8d", 2.5);
-  label(String(invOf(l).kisses), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  countBadge(cx + r * 0.72, cy - r * 0.72, invOf(l).kisses, "#ff4d8d");
   ui.buttons.push({ ...rc, act: () => pressKiss(pi), id: "kiss:" + pi });
+}
+// the count over a round button (the kisses, the kits): a disc of its colour and the number
+function countBadge(x, y, n, fill) {
+  discPicture({ cx: x, cy: y, r: PHONE ? cpx(15) : 13, fill, lw: 2.5 });
+  labelPicture(String(n), x, y + 1, fz(13, "hint"), "#fff");
 }
 // Круглая кнопка 🩹 игрока pi — на месте 💋 (поцелуй лёжа всё равно не бросить); мигает кольцом, сверху — сколько спасалок
 export function kitButton(pi, t) {
@@ -237,9 +240,7 @@ export function kitButton(pi, t) {
   ctx.globalAlpha = 0.35 + 0.5 * pulse; circle(cx, cy, r - 6); ctx.lineWidth = 4; ctx.strokeStyle = "#22c55e"; ctx.stroke();
   ctx.globalAlpha = 1; if (!pic) drawKit(cx, cy, r * 1.3);
   ctx.restore();
-  const br = PHONE ? cpx(15) : 13;
-  circle(cx + r * 0.72, cy - r * 0.72, br); fillStroke("#16a34a", 2.5);
-  label(String(invOf(G.littles[pi]).kits), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  countBadge(cx + r * 0.72, cy - r * 0.72, invOf(G.littles[pi]).kits, "#16a34a");
   ui.buttons.push({ ...rc, act: () => pressKit(pi), id: "kit:" + pi });
 }
 // SPEC-032 AC 1: круглая кнопка 👣 игрока pi рядом с 💋 / 🩹 (касания): переключатель «на цыпочках» (придумал Claude: детям проще, чем
@@ -325,7 +326,7 @@ export function drawBanner() {
     if (!ui.banner.place.spot) { ctx.restore(); return; }       // нигде не влезло — не показываем
     const { x, y, w, h, text, variant } = ui.banner.place.spot, size = minPx("title");
     rr(x, y, w, h, cpx(P.radius)); fillStroke("rgba(255,250,235,.93)", 3);
-    const sz = fitText(text, x + w / 2, y + h / 2 + 1, size, (w - 2 * cpx(P.edge)) / LOOK.TEXT_TEST_SCALE, "center", "#ff6fa8", 900, size, true);
+    const sz = fitText(text, x + w / 2, y + h / 2 + 1, size, (w - 2 * cpx(P.edge)) / LOOK.TEXT_TEST_SCALE, "center", "#ff6fa8", 900, size, SCALED);
     noteText("title", sz);
     ui.bannerRect = { x, y, w, h, text, size: sz, short: text !== ui.banner.text, variant };   // variant: full | short | tiny
     ctx.restore(); return;

@@ -28,6 +28,7 @@
 | a script's `--name value` / `--name` options, a pause | `scripts/cli.js`: `arg`, `flag`, `pause` (SPEC-087) |
 | a promise that must not wait for ever | `within(promise, seconds)` (`src/client/within.js`): the one timeout helper (`storage.js` still has its own for the native plugin, a BACKLOG row) |
 | timers | `dt`-based, in the owning module's tick (never frame counts or `setInterval` in game code) |
+| a piece of the 2D layer that is the same on most frames (plate, disc, stable text) | `ui/picture.js` (`platePicture`, `discPicture`, `labelPicture`, `fitText` / `labelFit` with `STABLE`; SPEC-112) |
 | texts | `I18N` + `L()` (`src/i18n.js`), four languages |
 
 ## 3. Small, flat, readable

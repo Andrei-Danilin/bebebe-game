@@ -5,13 +5,13 @@
 import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { paperUI } from "./paper.js";
-import { artVersion } from "../art.js";
 import { LOOK } from "../look.js";
-import { CSS_H, CSS_W, ctx, fitCount, OUT, PHONE, VIEW } from "../screen.js";
+import { CSS_H, CSS_W, ctx, OUT, PHONE } from "../screen.js";
 import { cpx, hudFont, minPx, textFont } from "./layout.js";
 import { ui } from "../state.js";
 import { fillT, hasArtGlyph, strokeT } from "./artdraw.js";
 import { fits, syncTextMemo, textW } from "./measure.js";
+import { blitPicture, pictureOf } from "./picture.js";
 
 export const fmtTime = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -56,38 +56,38 @@ export function label(text, x, y, size, color, align = "center") {
   ctx.fillStyle = color; fillT(text, x, y);
   if (PHONE) noteText("drawn", size);
 }
-// SPEC-102: a name over a head is a picture. A tag is the same text at the same size and colour on every frame of a level, and writing it (an outline and a
-// fill of glyphs) was a sixth of a phone's frame: it is written once into a canvas of its own (at the layer's density: one canvas pixel = one device pixel)
-// and copied, at a whole device pixel. The pictures are made again when the screen is refitted (VIEW), when a sprite arrives (an emoji of the text may now be
-// a picture: label() draws it so), on leaving a level (dropTextPictures) and are never more than LOOK.TAG_PICTURES_MAX. A text with an emoji picture in it
-// is drawn as before. Only stable text (a name, a fixed word) goes through here: a changing text (a timer) would make a picture per value.
-// Tests that hook fillText / strokeText call dropTextPictures first (every draw is then the first).
-const pictures = new Map();   // "size|colour|text" → { cv, w, h } (UI px: cv.width / VIEW, cv.height / VIEW), or null: this text is drawn by label()
-let picturesFit = -1, picturesArt = -1;
-export const dropTextPictures = () => pictures.clear();
-function makePicture(text, size, color) {
+// SPEC-102: a name over a head is a picture (ui/picture.js): a tag is the same text at the same size and colour on every frame of a level, and writing it (an outline and a fill of glyphs) was a sixth of a phone's frame.
+// SPEC-112: so are the HUD's stable texts (labelFit / fitText with `stable`), made at the same size, colour and font as label() / fitText write them. A text with an emoji picture in it is drawn as before (hasArtGlyph).
+const textSpec = (text, size, color, font, outlined) => () => {
   if (hasArtGlyph(text)) return null;
-  ctx.font = hudFont(size);
-  const w = Math.ceil(labelInk(text, size) + Math.max(0, size * LOOK.PAPER.haloW - labelStroke(size)) + 2), h = Math.ceil(size * LOOK.NAME_TAG.pictureH);   // the ink and its outline; pictureH: the accents, the descenders and the outline above and below the middle line
-  const cv = document.createElement("canvas");
-  cv.width = Math.ceil(w * VIEW); cv.height = Math.ceil(h * VIEW);
-  const pw = cv.width / VIEW, ph = cv.height / VIEW, c = cv.getContext("2d");   // (the picture is drawn at its own size: a canvas pixel is a device pixel, never resampled)
-  c.scale(VIEW, VIEW); c.font = ctx.font; c.textAlign = "center"; c.textBaseline = "middle";
-  if (labelPen(c, size, color)) c.strokeText(text, pw / 2, ph / 2);
-  c.fillStyle = color; c.fillText(text, pw / 2, ph / 2);
-  return { cv, w: pw, h: ph };
+  ctx.font = font;
+  const w = Math.ceil((outlined ? labelInk(text, size) + Math.max(0, size * LOOK.PAPER.haloW - labelStroke(size)) : textW(text)) + 2), h = Math.ceil(size * LOOK.NAME_TAG.pictureH);   // the ink and its outline; pictureH: the accents, the descenders and the outline above and below the middle line
+  return { w, h, paint: (c, pw, ph) => {
+    c.font = font; c.textAlign = "center"; c.textBaseline = "middle";
+    if (outlined && labelPen(c, size, color)) c.strokeText(text, pw / 2, ph / 2);
+    c.fillStyle = color; c.fillText(text, pw / 2, ph / 2);
+  } };
+};
+// the picture of a text (null: it is not a picture — an emoji picture in it — and the caller draws it); an outlined text and a plain one are different pictures
+const textPicture = (text, size, color, font, outlined) => pictureOf(`${outlined ? "L" : "F"}|${font}|${color}|${text}`, textSpec(text, size, color, font, outlined));
+// the picture of a text copied centred at (x, y)
+function blitText(p, x, y, size) {
+  blitPicture(p, x - p.w / 2, y - p.h / 2);
+  if (PHONE) noteText("drawn", size);
 }
 /** label() of the same look, drawn from a picture made once (centred at x, y) */
 export function labelPicture(text, x, y, size, color) {
-  if (fitCount !== picturesFit || artVersion !== picturesArt || pictures.size >= LOOK.TAG_PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
-  const key = size + "|" + color + "|" + text;
-  let p = pictures.get(key);
-  if (p === undefined) pictures.set(key, p = makePicture(text, size, color));
-  if (!p) return label(text, x, y, size, color);
-  ctx.drawImage(p.cv, Math.round((x - p.w / 2) * VIEW) / VIEW, Math.round((y - p.h / 2) * VIEW) / VIEW, p.w, p.h);
-  if (PHONE) noteText("drawn", size);
+  const p = textPicture(text, size, color, hudFont(size), true);
+  if (p) blitText(p, x, y, size); else label(text, x, y, size, color);
 }
-export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, scaled = false) {
+// how a fitted text is drawn, besides its size (the last argument of fitText and labelFit): SCALED — a test's wider text counts for the overflow list, STABLE — it is the same on most frames (the timer, a count): copied from its picture
+/** @typedef {{ scaled?: boolean, stable?: boolean }} FitHow */
+/** @type {FitHow} */
+export const PLAIN = Object.freeze({});
+/** @type {FitHow} */ export const SCALED = Object.freeze({ scaled: true }), STABLE = Object.freeze({ stable: true }), SCALED_STABLE = Object.freeze({ scaled: true, stable: true });
+// where the centre of a text of width w is when it starts at x ("left"), ends at x ("right") or is centred on it
+const CENTRE_K = { center: 0, left: 0.5, start: 0.5, right: -0.5, end: -0.5 };
+export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, how = PLAIN) {
   // SPEC-040 AC 9: the fit (the size and the width it ends with) is remembered per (text, size, weight, width, min) — see measure.js
   syncTextMemo();
   const key = `f|${weight}|${size}|${maxW}|${min}|${text}`;
@@ -99,9 +99,13 @@ export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, s
   }
   const { sz, w } = m;
   ctx.font = textFont(weight, sz);
-  noteOverflow(text, w * min / sz, maxW, scaled);
-  ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle"; ctx.fillStyle = color;
-  fillT(text, x, y);
+  noteOverflow(text, w * min / sz, maxW, how.scaled);
+  const p = how.stable && textPicture(text, sz, color, ctx.font, false);
+  if (p) blitText(p, x + w * (CENTRE_K[align] ?? 0), y, sz);   // SPEC-112
+  else {
+    ctx.textAlign = /** @type {CanvasTextAlign} */ (align); ctx.textBaseline = "middle"; ctx.fillStyle = color;
+    fillT(text, x, y);
+  }
   if (PHONE) noteText("drawn", sz);
   return sz;   // размер, которым написано
 }
@@ -133,7 +137,7 @@ export function wrapText(text, x, y, size, maxW, lines, color, weight) {
   rows.forEach((r, i) => fillT(r, x, y0 + i * lh));
 }
 // Подпись с контуром, которая сжимается под ширину (не мельче 11px), а если не влезает — обрезается «…» → { sz, text, w }: что нарисовано
-export function labelFit(text, x, y, size, maxW, color, align = "center", min = 11, scaled = false) {
+export function labelFit(text, x, y, size, maxW, color, align = "center", min = 11, how = PLAIN) {
   syncTextMemo();
   const key = `l|${size}|${maxW}|${min}|${text}`;   // SPEC-040 AC 9: the size, the cut text and the widths are remembered
   let m = fits.get(key);
@@ -145,8 +149,9 @@ export function labelFit(text, x, y, size, maxW, color, align = "center", min = 
     fits.set(key, m = { sz, text: cut, w0, w: textW(cut) });
   }
   ctx.font = hudFont(m.sz);
-  if (m.sz <= min || LOOK.TEXT_TEST_SCALE !== 1) noteOverflow(text, m.w0 * min / m.sz, maxW, scaled);   // крупнее min при ×1 — влезло
-  label(m.text, x, y, m.sz, color, align);
+  if (m.sz <= min || LOOK.TEXT_TEST_SCALE !== 1) noteOverflow(text, m.w0 * min / m.sz, maxW, how.scaled);   // крупнее min при ×1 — влезло
+  if (how.stable) labelPicture(m.text, x + m.w * (CENTRE_K[align] ?? 0), y, m.sz, color);   // SPEC-112: the same ink from a picture (centred where the text would be)
+  else label(m.text, x, y, m.sz, color, align);
   return { sz: m.sz, text: m.text, w: m.w };
 }
 // the longest start of `text` with "…" that is no wider than maxW by `width` (the text itself when it fits)

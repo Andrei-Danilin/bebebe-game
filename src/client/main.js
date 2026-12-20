@@ -27,7 +27,7 @@ import { initBack } from "./back.js";
 import { initLifecycle, pauseForWall } from "./lifecycle.js";
 import { endTryOn } from "./outfits.js";
 import { LOOK } from "./look.js";
-import { initPerf, noteFrame } from "./perf.js";
+import { initPerf, noteFrame, timed } from "./perf.js";
 import { setPorts } from "./ports.js";
 import { progressReplaced } from "./reset.js";
 import { acceptedIssued, adoptStale, langPending, loadSave, queueSave, readErrorLog, savesSettled, setAcceptedIssued, useNativeStorage } from "./save.js";
@@ -181,11 +181,11 @@ function tick(now) {
     const rotated = rotateWall(), previews = previewsShown(), draw = cadence(view3D.cadence, { mode, rotated, page: !!document.getElementById("grownups"), previews,
       snap: snapshotValid(), menuFps, seq: ui.screenSeq, fit: fitCount, builds: rebuilt.n, settling: view3D.settling }, now);
     warmUpload(draw === "world");            // SPEC-040 AC 4: the world of the open card's level, uploaded a few parts a frame (warm.js)
-    if (draw === "world") view3D.settling = render3D(ui.T, previews);
+    if (draw === "world") view3D.settling = timed("render3d", () => render3D(ui.T, previews));
     else if (draw === "previews") previewsOverSnapshot(ui.T);
     // SPEC-048: the screen's pictures are asked for (and the next screen's); a change to a screen whose pictures are not in yet keeps the old canvas for ≤ ART_WAIT s
     const due = uiCadence(ui2D, { touch: isTouch, mode, rotated, dirty: ui.redraw, fps: menuFps, seq: ui.screenSeq, fit: fitCount }, now);   // SPEC-099: the 2D layer is drawn when something changed (a touch device), in play every frame
-    if (screenGate(now, fitCount) && due) { drawUI(ui.T); uiDrew(ui2D, now); ui.redraw = false; }
+    if (screenGate(now, fitCount) && due) { timed("ui2d", () => drawUI(ui.T)); uiDrew(ui2D, now); ui.redraw = false; }
   });
 }
 

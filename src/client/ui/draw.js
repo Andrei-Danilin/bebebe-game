@@ -22,6 +22,7 @@ import { moodOf } from "../three/sync.js";
 import { art9Visible, drawArt, drawArt9, drawArtFit, emojiAt } from "./artdraw.js";
 import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
+import { blitPicture, pictureOf } from "./picture.js";
 import { drawSticker } from "./sticker.js";
 import { fitText, fmtTime, fz, label, labelInk, labelPicture, labelStroke, nameFit, noteText, scaledW } from "./text.js";
 import { cpx, deskTeamRect, housesRect, hudFont, minimapRect, minPx, px, showMinimap, showRests, teamRect } from "./layout.js";
@@ -36,6 +37,21 @@ export const rr = (x, y, w, h, r) => rrOn(ctx, x, y, w, h, r);
 export const circle = (x, y, r) => circleOn(ctx, x, y, r);
 const ellipse = (x, y, rx, ry) => ellipseOn(ctx, x, y, rx, ry);
 export const fillStroke = (fill, lw = 3, stroke = OUT) => fillStrokeOn(ctx, fill, lw, stroke);
+// SPEC-112: a plate (a rounded rectangle) or a disc with its outline, drawn from a picture made once (ui/picture.js) instead of its path on every frame. The outline reaches half its width outside the shape: the picture is that much bigger
+function shapePicture(key, at, size, lw, paint) {
+  const pad = Math.ceil(lw / 2) + 1, p = pictureOf(key, () => ({ w: size.w + 2 * pad, h: size.h + 2 * pad, paint: c => { c.translate(pad, pad); paint(c); } }));
+  blitPicture(p, at.x - pad, at.y - pad);
+}
+/** a plate: { x, y, w, h, r (the corner), fill, lw (the outline, 3) } */
+export function platePicture(o) {
+  const { w, h, r, fill, lw = 3 } = o;
+  shapePicture(`P|${w}|${h}|${r}|${fill}|${lw}`, o, o, lw, c => { rrOn(c, 0, 0, w, h, r); fillStrokeOn(c, fill, lw, OUT); });
+}
+/** a disc: { cx, cy, r, fill, lw (the outline, 3) } */
+export function discPicture(o) {
+  const { cx, cy, r, fill, lw = 3 } = o;
+  shapePicture(`D|${r}|${fill}|${lw}`, { x: cx - r, y: cy - r }, { w: 2 * r, h: 2 * r }, lw, c => { circleOn(c, r, r, r); fillStrokeOn(c, fill, lw, OUT); });
+}
 // кнопка без рисунка кодом (картинку нарисовал вызывающий): только в список кнопок кадра
 export function regButton(x, y, w, h, text, act, id, textW) {
   const b = { x, y, w, h, act, text, textW, id };
@@ -151,9 +167,12 @@ export function nameLabel(name, x, y, size, color, cat, prefix = "") {
   if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: prefix + name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });
   return b;
 }
+// SPEC-112: the one tag object (and the point over the head in it) is written again by each call and read at once, by the caller, before the next call: no new object per kid per frame
+const tagOut = { hd: { x: 0, y: 0 }, x: 0, y: 0, size: 0, stroke: 0 };
 export function playerNameTag(l) {
-  const T = LOOK.NAME_TAG, hd = toScreen(l.x, l.y, nameTagH()), size = PHONE ? Math.max(T.size, minPx("main")) : T.size;
-  return { hd, x: hd.x, y: hd.y - T.up, size, stroke: labelStroke(size) };
+  const T = LOOK.NAME_TAG, hd = toScreenTo(tagOut.hd, l.x, l.y, nameTagH()), size = PHONE ? Math.max(T.size, minPx("main")) : T.size;
+  tagOut.x = hd.x; tagOut.y = hd.y - T.up; tagOut.size = size; tagOut.stroke = labelStroke(size);
+  return tagOut;
 }
 // SPEC-019: «топ-топ» — короткие штрихи у ног того, кого Большой сейчас слышит (бежит рядом, вне взгляда); tapLines — чьи (тесты)
 export let tapLines = [];
@@ -177,6 +196,15 @@ function drawTapLines() {
     }
     ctx.restore();
   }
+}
+// SPEC-112: the halo of a helped kid is one gradient round the origin (drawn translated to the kid), made once
+let glow = null;
+function helpedGlow() {
+  if (glow) return glow;
+  const H = LOOK.HELPED_LOOK;
+  glow = ctx.createRadialGradient(0, 0, H.glowIn, 0, 0, H.glowOut);
+  glow.addColorStop(0, H.glow[0]); glow.addColorStop(H.glowPeak, H.glow[1]); glow.addColorStop(1, H.glow[2]);
+  return glow;
 }
 const moodNow = { mood: "", face: "", sprites: [], cloud: 0 };   // один объект на все кадры (moodInfo указывает на него, когда что-то нарисовано)
 const STEAM_BOTH = [-1, 1], STEAM_L = [-1], STEAM_R = [1];
@@ -230,13 +258,13 @@ export function drawMarkers(t) {
     ctx.save(); ctx.globalAlpha = 0.75; fitText("🛡 " + L().safe, s.x, s.y, fz(14, "hint"), PHONE ? cpx(200) : 150, "center", "#14532d", 900, PHONE ? minPx("hint") : 9); ctx.restore();
   }
   if (G.big.stun <= 0 && !G.big.inside) {
-    const back = G.big.dir + Math.PI, p = toScreen(G.big.x + Math.cos(back) * (G.big.r + 16), G.big.y + Math.sin(back) * (G.big.r + 16), 4);
+    const back = G.big.dir + Math.PI, p = toScreenTo(scrA, G.big.x + Math.cos(back) * (G.big.r + 16), G.big.y + Math.sin(back) * (G.big.r + 16), 4);
     drawHeart(p.x, p.y - 7, 14, "#ff6fa8");
   }
   for (const l of G.littles) {
     const isPlayer = l.kind === "player", name = nameOf(l);
     if (l.state === "home" || l.state === "rest") {
-      const hd = toScreen(l.x, l.y, nameTagH() - (l.state === "rest" ? LOOK.NAME_TAG.rest : 0));
+      const hd = toScreenTo(scrA, l.x, l.y, nameTagH() - (l.state === "rest" ? LOOK.NAME_TAG.rest : 0));
       if (l.state === "rest") {
         const z = (t * 1.2 + l.id * 0.3) % 1;
         ctx.save(); ctx.globalAlpha = 1 - z; label("z", hd.x + 10 + z * 14, hd.y - 6 - z * 22, fz(12, "hint") + z * 8, "#e0e7ff"); ctx.restore();
@@ -260,12 +288,10 @@ export function drawMarkers(t) {
       }
       if (ic) emojiAt(ic, hd.x, hd.y - (isPlayer ? 30 : 20), 15);
     } else {
-      const c = toScreen(l.x, l.y, 10);
+      const c = toScreenTo(scrA, l.x, l.y, 10);
       const H = LOOK.HELPED_LOOK, helped = !!l.helped;           // SPEC-036: помощник рядом — таймер стоит: зелёный круг, свечение
       if (helped) {                                              // ореол вокруг круга таймера: центр прозрачный — ребёнок виден
-        const gr = ctx.createRadialGradient(c.x, c.y, H.glowIn, c.x, c.y, H.glowOut);
-        gr.addColorStop(0, H.glow[0]); gr.addColorStop(H.glowPeak, H.glow[1]); gr.addColorStop(1, H.glow[2]);
-        ctx.save(); ctx.globalAlpha = H.glowA + Math.sin(t * H.glowSpeed) * H.glowPulse; ctx.fillStyle = gr; circle(c.x, c.y, H.glowOut); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.translate(c.x, c.y); ctx.globalAlpha = H.glowA + Math.sin(t * H.glowSpeed) * H.glowPulse; ctx.fillStyle = helpedGlow(); circle(0, 0, H.glowOut); ctx.fill(); ctx.restore();
       }
       ctx.lineWidth = 4; ctx.lineCap = "round";
       ctx.strokeStyle = "rgba(0,0,0,.3)"; circle(c.x, c.y, 24); ctx.stroke();
@@ -281,7 +307,7 @@ export function drawMarkers(t) {
       label(isPlayer ? L().help(name) : "SOS", c.x, c.y - 40, PHONE ? fz(12, "main") * (pulse + 0.1) : 12 * pulse, "#fde047");
     }
   }
-  const bh = toScreen(G.big.x, G.big.y, 134);
+  const bh = toScreenTo(scrB, G.big.x, G.big.y, 134);
   ui.bigTag = null;
   if (G.big.slip <= 0 && !G.big.inside) {                                    // имя Большого над головой — выше значков «!», «?!», «💦» (они на bh.y − 18…+14)
     ctx.save(); if (inBush(G.big)) ctx.globalAlpha = 0.4;
@@ -291,7 +317,7 @@ export function drawMarkers(t) {
     const w = textW(nm) + 2 * labelStroke(sz), h = sz * LOOK.NAME_TAG.box;
     const blocks = cornerBlocks();
     const hits = (x, y) => blocks.find(b => x - w / 2 < b.x + b.w && b.x < x + w / 2 && y - h / 2 < b.y + b.h && b.y < y + h / 2);
-    const feet = toScreen(G.big.x, G.big.y, 0), above = { x: bh.x, y: bh.y - 34 }, beneath = { x: feet.x, y: feet.y + sz * LOOK.NAME_TAG.below };
+    const feet = toScreenTo(scrC, G.big.x, G.big.y, 0), above = { x: bh.x, y: bh.y - 34 }, beneath = { x: feet.x, y: feet.y + sz * LOOK.NAME_TAG.below };
     let at = above, under = false;
     if (hits(above.x, above.y)) {
       if (!hits(beneath.x, beneath.y)) { at = beneath; under = true; }
@@ -315,6 +341,7 @@ export function drawMarkers(t) {
 // всплывающие надписи с burst (BONK, обнимашка, поцелуй, «выгнали») — на нарисованном взрыве. Точки экрана — в переиспользуемых объектах
 const FX_SIZE = { heart: "fxHeart", star: "fxStar", dust: "fxDust", confetti: "fxConfetti" };
 const fxA = { x: 0, y: 0 }, fxB = { x: 0, y: 0 };
+const scrA = { x: 0, y: 0 }, scrB = { x: 0, y: 0 }, scrC = { x: 0, y: 0 };   // SPEC-112: scratch points of drawMarkers (a kid's, Dad's head and feet), read at once
 // SPEC-076: the sticker just picked up flies from its place to the top right corner and fades there (the 2D layer, over the 3D)
 function drawFoundFlight() {
   const p = foundFlight(), f = G.find;
@@ -355,7 +382,7 @@ export function drawFx() {
       if (tx.w === undefined) { ctx.font = hudFont(sz); tx.w = textW(tx.text); }   // ширина надписи — один раз
       drawArt(boom, fxA.x - tx.w * P.popBurst / 2, fxA.y - sz * P.popH / 2, tx.w * P.popBurst, sz * P.popH);
     }
-    label(tx.text, fxA.x, fxA.y, sz, tx.color);
+    labelPicture(tx.text, fxA.x, fxA.y, sz, tx.color);   // SPEC-112: a pop is the same ink on every frame of its second: a picture, moved and faded
   }
   ctx.globalAlpha = 1;
 }

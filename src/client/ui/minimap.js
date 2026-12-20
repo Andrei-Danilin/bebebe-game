@@ -10,7 +10,9 @@ import { mode, ui } from "../state.js";
 import { camHero, camRect, toScreen } from "../three/camera.js";
 import { coneBuf } from "../three/sync.js";
 import { THEMES } from "../three/themes.js";
-import { circle, drawHeart, fillStroke, rr } from "./draw.js";
+import { circle, drawHeart, fillStroke } from "./draw.js";
+import { circleOn, rrOn } from "./canvas.js";
+import { blitPicture } from "./picture.js";
 import { label } from "./text.js";
 import { cpx, minimapRect, phoneOccluders, showMinimap } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -90,51 +92,86 @@ export function updateMinimapFade(dt) {
   const lo = LOOK.MINIMAP_UNDER_ALPHA, to = minimapUnder() ? lo : 1, d = dt * (1 - lo) / LOOK.MINIMAP_FADE_TIME;
   mmAlpha = to < mmAlpha ? Math.max(to, mmAlpha - d) : Math.min(to, mmAlpha + d);
 }
-// верхний слой каждый кадр: герой, боты, упавшие (мигают), Большой с конусом, звёздочки, предметы, рамка камеры.
-// Точки — полной яркости (× mmAlpha) с тонким тёмным контуром, не меньше MINIMAP_LOOK.dot
-export function drawMinimap(t) {
-  const r = minimapRect(), sx = r.w / W, sy = r.h / H, L = LOOK.MINIMAP_LOOK, A = mmAlpha;
-  const X = x => r.x + x * sx, Y = y => r.y + y * sy;
-  const dot = (kind, x, y, rad, fill, ring) => {
-    const R = Math.max(rad, L.dot), px = X(x), py = Y(y);
-    circle(px, py, R); ctx.fillStyle = fill; ctx.fill();
-    if (ring) { circle(px, py, R - L.outline); ctx.lineWidth = L.ringW; ctx.strokeStyle = ring; ctx.stroke(); }
-    circle(px, py, R); ctx.lineWidth = L.outline; ctx.strokeStyle = MM_DARK; ctx.stroke();
-    mark(kind, px, py, R);
-  };
-  mmCount = 0;
-  ctx.save();
-  rr(r.x, r.y, r.w, r.h, L.radius); ctx.globalAlpha = A * LOOK.MINIMAP_BG_ALPHA; ctx.fillStyle = "#0f172a"; ctx.fill();
-  ctx.clip();
-  ctx.globalAlpha = A * LOOK.MINIMAP_BASE_ALPHA; ctx.drawImage(minimapBase(r), r.x, r.y, r.w, r.h);
-  // конус Большого — тот же многоугольник и то же «спокоен», что в 3D
-  const vp = coneBuf, calm = bigCalm();   // посчитан в этом же кадре для 3D-конуса (updateCone)
-  if (!G.big.inside) {                                    // SPEC-051: Dad is inside his house during the coin rain — no cone
-    ctx.beginPath(); ctx.moveTo(X(vp[0]), Y(vp[1]));
-    for (let i = 2; i < vp.length; i += 2) ctx.lineTo(X(vp[i]), Y(vp[i + 1]));
-    ctx.closePath(); ctx.globalAlpha = A * (calm ? L.coneCalm : L.cone); ctx.fillStyle = calm ? "#fff" : "#facc15"; ctx.fill();
-    mark("cone", X(G.big.x), Y(G.big.y));
-  }
-  ctx.globalAlpha = A;
-  for (const s of G.bonusStars) dot("star", s.x, s.y, L.dots.star, "#facc15");
-  if (G.rain) for (const c of G.rain.coins) if (!c.by && !G.rain.over && G.rain.t >= c.land) dot("star", c.x, c.y, L.dots.star, "#facc15");   // SPEC-051: the coins of the rain, like the bonus stars
-  for (const it of G.items) dot("item", it.x, it.y, L.dots.item, "#fb923c");
-  const hero = camHero(), blink = Math.sin(t * 10) > 0;
+// верхний слой: герой, боты, упавшие (мигают), Большой с конусом, звёздочки, предметы, рамка камеры.
+// Точки — полной яркости (× mmAlpha) с тонким тёмным контуром, не меньше MINIMAP_LOOK.dot.
+// SPEC-112: the mini-map has a canvas of its own (its plate, base, cone, dots and frame), painted at most LOOK.MINIMAP_HZ times a second of the visual clock `t` and of the game's clock — and at once when its place, its
+// size, the screen scale, its opacity or the game change — and copied on every frame. The canvas is a little larger than the plate: its border reaches half its width outside.
+const MM_PAD = 3;
+const painted = { cv: null, pic: null, key: "", game: null, t: -Infinity, gt: -Infinity };
+export let mmPaints = 0;   // for the tests (__bb.minimap.paints)
+// what the painting steps share: the canvas, the plate, the opacity and the scale of the map
+const S = { c: null, r: null, A: 1, sx: 1, sy: 1 };
+const X = x => S.r.x + x * S.sx, Y = y => S.r.y + y * S.sy;
+// a dot at the place of o (anything with x and y) of at least MINIMAP_LOOK.dot, with a dark outline and, for the hero, a white ring; the touch tests find it by its mark
+function dot(kind, o, rad, fill, ring) {
+  const { c } = S, L = LOOK.MINIMAP_LOOK, R = Math.max(rad, L.dot), px = X(o.x), py = Y(o.y);
+  circleOn(c, px, py, R); c.fillStyle = fill; c.fill();
+  if (ring) { circleOn(c, px, py, R - L.outline); c.lineWidth = L.ringW; c.strokeStyle = ring; c.stroke(); }
+  circleOn(c, px, py, R); c.lineWidth = L.outline; c.strokeStyle = MM_DARK; c.stroke();
+  mark(kind, px, py, R);
+}
+function paintBackdrop() {
+  const { c, r, A } = S;
+  rrOn(c, r.x, r.y, r.w, r.h, LOOK.MINIMAP_LOOK.radius); c.globalAlpha = A * LOOK.MINIMAP_BG_ALPHA; c.fillStyle = "#0f172a"; c.fill();
+  c.clip();
+  c.globalAlpha = A * LOOK.MINIMAP_BASE_ALPHA; c.drawImage(minimapBase(r), r.x, r.y, r.w, r.h);
+}
+// конус Большого — тот же многоугольник и то же «спокоен», что в 3D
+function paintCone() {
+  const { c, A } = S, L = LOOK.MINIMAP_LOOK, vp = coneBuf, calm = bigCalm();   // посчитан в этом же кадре для 3D-конуса (updateCone)
+  if (G.big.inside) return;                               // SPEC-051: Dad is inside his house during the coin rain — no cone
+  c.beginPath(); c.moveTo(X(vp[0]), Y(vp[1]));
+  for (let i = 2; i < vp.length; i += 2) c.lineTo(X(vp[i]), Y(vp[i + 1]));
+  c.closePath(); c.globalAlpha = A * (calm ? L.coneCalm : L.cone); c.fillStyle = calm ? "#fff" : "#facc15"; c.fill();
+  mark("cone", X(G.big.x), Y(G.big.y));
+}
+function paintPickups() {
+  const D = LOOK.MINIMAP_LOOK.dots;
+  S.c.globalAlpha = S.A;
+  for (const s of G.bonusStars) dot("star", s, D.star, "#facc15");
+  if (G.rain) for (const k of G.rain.coins) if (!k.by && !G.rain.over && G.rain.t >= k.land) dot("star", k, D.star, "#facc15");   // SPEC-051: the coins of the rain, like the bonus stars
+  for (const it of G.items) dot("item", it, D.item, "#fb923c");
+}
+function paintKids(blink) {
+  const { c, A } = S, L = LOOK.MINIMAP_LOOK, hero = camHero();
   for (const l of G.littles) {
     if (l === hero) continue;
-    if (l.state === "down") { dot("downed", l.x, l.y, L.dots.downed, blink ? "#22c55e" : "#fff"); continue; }
-    ctx.globalAlpha = A * (l.state === "home" || l.state === "rest" ? L.rest : 1);
-    dot("bot", l.x, l.y, L.dots.bot, "#fff"); ctx.globalAlpha = A;
+    if (l.state === "down") { dot("downed", l, L.dots.downed, blink ? "#22c55e" : "#fff"); continue; }
+    c.globalAlpha = A * (l.state === "home" || l.state === "rest" ? L.rest : 1);
+    dot("bot", l, L.dots.bot, "#fff"); c.globalAlpha = A;
   }
-  if (!G.big.inside) dot("big", G.big.x, G.big.y, L.dots.big, "#ef4444");
-  if (hero) dot("hero", hero.x, hero.y, L.dots.hero, hero.state === "down" && blink ? "#fff" : P_COLORS[0], "#fff");
-  const v = camRect();
-  ctx.globalAlpha = A * L.frameShade; ctx.lineWidth = L.frameShadeW; ctx.strokeStyle = MM_DARK; ctx.strokeRect(X(v.x), Y(v.y), v.w * sx, v.h * sy);
-  ctx.globalAlpha = A * L.frame; ctx.lineWidth = L.frameW; ctx.strokeStyle = "#fff"; ctx.strokeRect(X(v.x), Y(v.y), v.w * sx, v.h * sy);
+  if (!G.big.inside) dot("big", G.big, L.dots.big, "#ef4444");
+  if (hero) dot("hero", hero, L.dots.hero, hero.state === "down" && blink ? "#fff" : P_COLORS[0], "#fff");
+}
+function paintFrame() {
+  const { c, A } = S, L = LOOK.MINIMAP_LOOK, v = camRect();
+  c.globalAlpha = A * L.frameShade; c.lineWidth = L.frameShadeW; c.strokeStyle = MM_DARK; c.strokeRect(X(v.x), Y(v.y), v.w * S.sx, v.h * S.sy);
+  c.globalAlpha = A * L.frame; c.lineWidth = L.frameW; c.strokeStyle = "#fff"; c.strokeRect(X(v.x), Y(v.y), v.w * S.sx, v.h * S.sy);
   mark("view", X(v.x + v.w / 2), Y(v.y + v.h / 2));
-  ctx.restore();
-  ctx.save(); ctx.globalAlpha = A * L.border;
-  rr(r.x, r.y, r.w, r.h, L.radius); ctx.lineWidth = L.borderW; ctx.strokeStyle = "#fff"; ctx.stroke();
+}
+function paintMinimap(c, r, t, A) {
+  Object.assign(S, { c, r, A, sx: r.w / W, sy: r.h / H });
+  mmCount = 0;
+  c.setTransform(VIEW, 0, 0, VIEW, 0, 0);
+  c.clearRect(0, 0, r.w + 2 * MM_PAD, r.h + 2 * MM_PAD);
+  c.translate(MM_PAD - r.x, MM_PAD - r.y);
+  c.save();
+  paintBackdrop(); paintCone(); paintPickups(); paintKids(Math.sin(t * 10) > 0); paintFrame();
+  c.restore();
+  const L = LOOK.MINIMAP_LOOK;
+  c.globalAlpha = A * L.border;
+  rrOn(c, r.x, r.y, r.w, r.h, L.radius); c.lineWidth = L.borderW; c.strokeStyle = "#fff"; c.stroke();
+}
+export function drawMinimap(t) {
+  const r = minimapRect(), A = mmAlpha, key = [r.x, r.y, r.w, r.h, VIEW, A].join(":"), every = 1 / LOOK.MINIMAP_HZ, p = painted;
+  if (key !== p.key || G !== p.game || Math.abs(t - p.t) >= every || Math.abs(G.stats.time - p.gt) >= every) {
+    const cv = p.cv || (p.cv = document.createElement("canvas")), w = Math.ceil((r.w + 2 * MM_PAD) * VIEW), h = Math.ceil((r.h + 2 * MM_PAD) * VIEW);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; p.pic = { cv, w: w / VIEW, h: h / VIEW }; }
+    paintMinimap(cv.getContext("2d"), r, t, A);
+    Object.assign(p, { key, game: G, t, gt: G.stats.time }); mmPaints++;
+  }
+  ctx.save(); ctx.globalAlpha = 1;   // (the opacity is in the picture)
+  blitPicture(p.pic, r.x - MM_PAD, r.y - MM_PAD);
   ctx.restore();
   Object.assign(mmState, r); mmState.alpha = A; ui.mmShown = true;
 }

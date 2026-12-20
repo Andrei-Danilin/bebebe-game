@@ -191,6 +191,7 @@
  "outfits": "getter",
  "perf": "function",
  "phone": "value",
+ "picturesMade": "getter",
  "popText": "function",
  "portraitHeadroom": "function",
  "previewInfo": "getter",

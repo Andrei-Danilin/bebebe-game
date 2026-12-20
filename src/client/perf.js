@@ -28,6 +28,20 @@ export function noteFrame(real, game) {
   frames.i = (frames.i + 1) % frames.real.length;
   frames.n = Math.min(frames.n + 1, frames.real.length);
 }
+// SPEC-112: what a frame's two passes cost, in ms: the 2D layer (drawUI) and the 3D world (render3D), the last LOOK.PERF_LOOK.frames of each that was drawn. main.js times them; perfReport gives the median and the p95
+const ring = () => ({ v: new Float64Array(LOOK.PERF_LOOK.frames), i: 0, n: 0 });
+const costs = { ui2d: ring(), render3d: ring() };
+function noteCost(kind, ms) {
+  const c = costs[kind];
+  c.v[c.i] = ms; c.i = (c.i + 1) % c.v.length; c.n = Math.min(c.n + 1, c.v.length);
+}
+/** runs fn and notes its milliseconds as the cost of `kind` */
+export function timed(kind, fn) {
+  const t0 = performance.now(), out = fn();
+  noteCost(kind, performance.now() - t0);
+  return out;
+}
+const costOf = c => { const a = Array.from(c.v.subarray(0, c.n)).sort((x, y) => x - y); return { n: c.n, p50: round(pct(a, 0.5), 3), p95: round(pct(a, 0.95), 3) }; };
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
 const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
 
@@ -41,6 +55,7 @@ export function perfReport() {
     frames: frames.n,
     fps: sumReal > 0 ? round(frames.n / sumReal, 1) : 0,
     frameMs: { p50: round(pct(ms, 0.5)), p95: round(pct(ms, 0.95)), max: round(ms.length ? ms[ms.length - 1] : 0) },
+    cost: { ui2d: costOf(costs.ui2d), render3d: costOf(costs.render3d) },   // SPEC-112: ms per drawn frame
     draw: { calls: ui.mainPass.calls, triangles: ui.mainPass.triangles },   // of the last world frame (the 3D is not drawn when covered)
     fpsP: { p50: ms.length && pct(ms, 0.5) > 0 ? round(1000 / pct(ms, 0.5), 1) : 0, p95: ms.length && pct(ms, 0.95) > 0 ? round(1000 / pct(ms, 0.95), 1) : 0 },   // p95 = the slow end (95 % of frames are at least this fast)
     tier: { name: Q.tier, mode: Q.pinned ? "pinned" : Q.mode },
@@ -74,6 +89,8 @@ export function initPerf() {
   const show = () => {
     const r = perfReport();
     pre.textContent = `${r.fps} fps (p50 ${r.fpsP.p50} · p95 ${r.fpsP.p95}) · ${r.frameMs.p50}/${r.frameMs.p95}/${r.frameMs.max} ms
+` +
+      `2D ${r.cost.ui2d.p50}/${r.cost.ui2d.p95} ms · 3D ${r.cost.render3d.p50}/${r.cost.render3d.p95} ms (p50/p95 of the pass)
 ` +
       `last world frame: ${r.draw.calls} calls ${r.draw.triangles} tris · tier ${r.tier.name} (${r.tier.mode})
 ` +

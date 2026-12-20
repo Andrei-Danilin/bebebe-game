@@ -351,7 +351,8 @@ export const LOOK = {
   PHONE_BANNER: { h: 42, pad: 20, edge: 10, radius: 18, scan: 2, heroSide: 1.5, heroText: 0.75, heroFeet: 0.6 },
   // drawMarkers: имя игрока над головой: up — подъём, size — кегль (на телефоне ≥ PHONE_TEXT.main), rest — отдыхающий; below / box / beside — имя Большого (SPEC-048)
   CHAR_SPHERE: { lift: 2, scale: 1.15 },   // SPEC-102: culling sphere of a skinned character (poseSphere): the rig's largest offset in a pose (Dad's back 1.9) and its pulse
-  TAG_PICTURES_MAX: 64,      // SPEC-102: name pictures kept (ui/text.js labelPicture) before they are made again
+  PICTURES_MAX: 96,          // SPEC-102 / SPEC-112: pictures kept (ui/picture.js: names over heads, the HUD's plates and texts) before they are made again
+  MINIMAP_HZ: 12,            // SPEC-112: how many times a second the mini-map is painted (it is copied from its own canvas in the other frames)
   NAME_TAG: { up: 10, size: 15, rest: 16, below: 1.1, box: 1.3, pictureH: 1.7, beside: 4, maxW: 135, minDesk: 11, lineK: 1.15 },   // maxW — самое широкое имя над головой (UI px; телефон CSS px), длиннее — две строки; minDesk — мельчайший кегль на компьютере
   CARD_SCROLL: 28,           // SPEC-086: px — a step of ↑/↓ and the D-pad on a card with a long text (scrollCard); about a line
   BANNER_SAVE_NOTE: 6,       // SPEC-025: сек — заметка о сохранении (восстановили / новая игра / не сохраняет) внизу меню
