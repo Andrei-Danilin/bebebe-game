@@ -749,3 +749,7 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-106 review, simplicity, needs a spec) Pad B means "Escape" on every screen: the table could drop the `pad: [1]` entries and call `goBack`; a few screens (Pause: B = the map) differ today, so the kids' rule must be named first.
 - (SPEC-106 review, simplicity) Export `div` of `ui/card.js` (it is written again in `ui/grownups.js` and the Oops card).
 - (SPEC-106 review, simplicity) One `isObj` for `save.js` (`plainObj`) and `core/snapshot.js` (which the Worker's message check already shares since SPEC-106).
+- (SPEC-107 review) The pause screen's Q (to the map) has no guard when the pause was not the player's own press (a lost pad, a blur): a held Q key can leave the level; the same guard as the win screen's.
+- (SPEC-107 review) `staleButtons` in `input.js` has a sim exception (`!simMode`): set `ui.buttonsGen` in sim's frame step instead, so the predicate has one rule.
+- (SPEC-107 review) A behaviour test for the Room's socket attachment (`{ slot, nd? }`, no token): today `tests/online/protocol.test.mjs` scans the source.
+- (SPEC-107 review) Log one line when an app update is held because the saves were not stored ("update held: save not stored"), so a grown-up can see why it waits.
