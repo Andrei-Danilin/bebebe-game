@@ -40,14 +40,14 @@ module.exports = [
     files: ["src/core/**/*.js", "src/i18n.js", "src/story.js"],
     languageOptions: { ...MODULE, globals: CORE_GLOBALS },
     plugins: { local },
-    rules: { ...RULES, "local/imports": "error", "no-restricted-globals": ["error", ...CORE_FORBIDDEN] }
+    rules: { ...RULES, "local/imports": "error", "local/comments": "error", "no-restricted-globals": ["error", ...CORE_FORBIDDEN] }
   },
   // the client
   {
     files: ["src/client/**/*.js"],
     languageOptions: { ...MODULE, globals: { ...globals.browser } },
     plugins: { local },
-    rules: { ...RULES, "local/imports": "error" }
+    rules: { ...RULES, "local/imports": "error", "local/comments": "error" }
   },
   // Node scripts (and the configs)
   {
@@ -65,7 +65,8 @@ module.exports = [
   {
     files: ["online/src/**/*.js"],
     languageOptions: { ...MODULE, globals: { ...globals.serviceworker, WebSocketPair: "readonly" } },
-    rules: RULES
+    plugins: { local },
+    rules: { ...RULES, "local/comments": "error" }
   },
   // the core's Node tests (SPEC-012: node --test)
   {
