@@ -705,10 +705,8 @@ test("SPEC-112 AC 7: an item, a star and a kiss are copies of one prototype: spa
       b.spawnStar(l.x, l.y + 60); b.spawnStar(l.x + 40, l.y + 60);
       l.kissCd = 0; b.throwKiss(0);
       await raf(); await raf();
-      const meshes = { items: b.worldItemMeshes ? 1 : 0 };
       b.items.length = 0; b.stars.length = 0;
       await raf(); await raf();
-      return meshes;
     };
     await round(0);                 // the first copy of each kind makes its prototype
     const THREE = await import("three"), freed = { geometries: 0, materials: 0 }, gd = THREE.BufferGeometry.prototype.dispose, md = THREE.Material.prototype.dispose;

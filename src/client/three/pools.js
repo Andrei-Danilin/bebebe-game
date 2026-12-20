@@ -2,7 +2,7 @@
 // map each, emptied when a game is rebuilt (three/characters.js) and filled each frame (three/sync.js). Held here so the builder and the
 // sync need not import each other. Client module.
 import * as THREE from "three";
-import { disposeTree, sharedGeometry } from "./materials.js";
+import { disposeTree, sharedTex } from "./materials.js";
 import { scene } from "./setup.js";
 
 // SPEC-112: a pickup (an item, a star, a kiss) is a copy of one prototype per kind: built once, copied for each spawn — Object3D.clone shares the geometries and the materials, so nothing is made on the GPU, and nothing freed
@@ -14,7 +14,7 @@ export function copyOf(key, build, link) {
   if (!p) {
     p = build();
     p.traverse(o => {
-      if (o.geometry) sharedGeometry(o.geometry);
+      if (o.geometry) sharedTex(o.geometry);   // (marks a geometry as well as a texture: disposeTree never frees it)
       if (o.material) o.material.userData.own = false;
       for (const k of Object.keys(o.userData)) if (o.userData[k] && o.userData[k].isObject3D) delete o.userData[k];
     });

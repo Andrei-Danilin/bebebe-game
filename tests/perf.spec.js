@@ -819,6 +819,20 @@ test.describe("SPEC-112 the phone's 2D layer", () => {
     expect(r.namedAgain.texts.filter(t => t === "Zed"), "and copied").toEqual([]);
     expect(errors).toEqual([]);
   });
+  test("SPEC-112 AC 2: a full picture store lets the oldest picture go, not all of them (a timer makes one a second)", async ({ page }) => {
+    const errors = await openPlay(page);
+    const r = await page.evaluate(async () => {
+      const P = await import("./src/client/ui/picture.js"), max = window.__bb.CFG.PICTURES_MAX, made = {};
+      const spec = k => () => { made[k] = (made[k] || 0) + 1; return { w: 4, h: 4, paint: () => {} }; };
+      P.dropPictures();
+      for (let i = 0; i < max + 20; i++) P.pictureOf("k" + i, spec("k" + i));
+      for (const i of [0, 30, max + 5, max + 19]) P.pictureOf("k" + i, spec("k" + i));   // asked again
+      return { first: made.k0, kept: made.k30, recent: made["k" + (max + 5)], last: made["k" + (max + 19)] };
+    });
+    expect(r.first, "the oldest went: made again").toBe(2);
+    expect([r.kept, r.recent, r.last], "the others are still there: not made again").toEqual([1, 1, 1]);
+    expect(errors).toEqual([]);
+  });
   test("SPEC-112 AC 3: a pop text is written once whatever its place and fade; the glow of a helped kid is one gradient", async ({ page }) => {
     test.setTimeout(90_000);
     const errors = await openPlay(page);

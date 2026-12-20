@@ -12,6 +12,7 @@ import { coneBuf } from "../three/sync.js";
 import { THEMES } from "../three/themes.js";
 import { circle, drawHeart, fillStroke } from "./draw.js";
 import { circleOn, rrOn } from "./canvas.js";
+import { blitPicture } from "./picture.js";
 import { label } from "./text.js";
 import { cpx, minimapRect, phoneOccluders, showMinimap } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -96,7 +97,7 @@ export function updateMinimapFade(dt) {
 // SPEC-112: the mini-map has a canvas of its own (its plate, base, cone, dots and frame), painted at most LOOK.MINIMAP_HZ times a second of the visual clock `t` and of the game's clock — and at once when its place, its
 // size, the screen scale, its opacity or the game change — and copied on every frame. The canvas is a little larger than the plate: its border reaches half its width outside.
 const MM_PAD = 3;
-const painted = { cv: null, key: "", game: null, t: -Infinity, gt: -Infinity };
+const painted = { cv: null, pic: null, key: "", game: null, t: -Infinity, gt: -Infinity };
 export let mmPaints = 0;   // for the tests (__bb.minimap.paints)
 // what the painting steps share: the canvas, the plate, the opacity and the scale of the map
 const S = { c: null, r: null, A: 1, sx: 1, sy: 1 };
@@ -165,11 +166,13 @@ export function drawMinimap(t) {
   const r = minimapRect(), A = mmAlpha, key = [r.x, r.y, r.w, r.h, VIEW, A].join(":"), every = 1 / LOOK.MINIMAP_HZ, p = painted;
   if (key !== p.key || G !== p.game || Math.abs(t - p.t) >= every || Math.abs(G.stats.time - p.gt) >= every) {
     const cv = p.cv || (p.cv = document.createElement("canvas")), w = Math.ceil((r.w + 2 * MM_PAD) * VIEW), h = Math.ceil((r.h + 2 * MM_PAD) * VIEW);
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; p.pic = { cv, w: w / VIEW, h: h / VIEW }; }
     paintMinimap(cv.getContext("2d"), r, t, A);
     Object.assign(p, { key, game: G, t, gt: G.stats.time }); mmPaints++;
   }
-  ctx.drawImage(p.cv, Math.round((r.x - MM_PAD) * VIEW) / VIEW, Math.round((r.y - MM_PAD) * VIEW) / VIEW, p.cv.width / VIEW, p.cv.height / VIEW);
+  ctx.save(); ctx.globalAlpha = 1;   // (the opacity is in the picture)
+  blitPicture(p.pic, r.x - MM_PAD, r.y - MM_PAD);
+  ctx.restore();
   Object.assign(mmState, r); mmState.alpha = A; ui.mmShown = true;
 }
 // стрелки у края экрана: Большой (красная) и упавшие друзья (зелёная с ❗), если их не видно —

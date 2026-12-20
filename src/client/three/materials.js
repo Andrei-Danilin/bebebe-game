@@ -13,9 +13,8 @@ import { renderer, scene, sun } from "./setup.js";
 // SPEC-021: два тона, как фломастер — свет и тень (TOON_LOOK.tones), без бликов (MeshToonMaterial)
 // SPEC-025 AC 15: marks a texture the whole game shares (the toon gradient, the ground canvas, the paper grain) — disposeTree
 // never frees it. A module that makes a texture for the whole game passes it through here.
+// a texture or a geometry the whole game shares: disposeTree never frees it
 export function sharedTex(t) { t.userData.shared = true; return t; }
-/** SPEC-112: the same for a geometry (disposeTree never frees it) */
-export const sharedGeometry = g => { g.userData.shared = true; return g; };
 export const gradTex = sharedTex(new THREE.DataTexture(new Uint8Array(LOOK.TOON_LOOK.tones), LOOK.TOON_LOOK.tones.length, 1, THREE.RedFormat));
 
 const matCache = new Map();

@@ -36,15 +36,16 @@ function isDead(o) {
 }
 // SPEC-112: a dead subtree is also hidden at its top (visible = false: the renderer's walk stops there instead of visiting hundreds of retired parts a frame; `retiredTop` marks the node for the tests that draw the originals
 // once). What setFading shows again — the originals of a fading tree or bush, `userData.fade` — and the nodes above them stay visible; the rest of such a subtree is hidden node by node.
+const hide = o => { o.visible = false; o.userData.retiredTop = true; };   // (the tests that draw the originals once show the nodes marked so)
 const holdsFade = o => !!o.userData.fade || o.children.some(holdsFade);
 function hideDead(o) {
   if (holdsFade(o)) { for (const c of o.children) hideDead(c); return; }
-  o.visible = false; o.userData.retiredTop = true;
+  hide(o);
 }
 // a fade object whose parts were not all batched (a mirrored one) stays what it was: its own meshes, shown; the others' originals are hidden until they fade (setFading)
 function settleFades(fades) {
   for (const f of fades) {
-    if (f.inst.length) { for (const o of f.own) { o.visible = false; o.userData.retiredTop = true; } continue; }
+    if (f.inst.length) { f.own.forEach(hide); continue; }
     f.fading = true;
     for (const o of f.own) o.layers.set(0);
   }

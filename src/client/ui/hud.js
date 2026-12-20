@@ -222,10 +222,13 @@ export function kissButton(pi) {
     ctx.beginPath(); ctx.arc(cx, cy, r - 6, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - l.kissCd / CFG.KISS_COOLDOWN)); ctx.stroke(); ctx.lineCap = "butt";
   }
   ctx.restore();
-  const br = PHONE ? cpx(15) : 13;
-  discPicture({ cx: cx + r * 0.72, cy: cy - r * 0.72, r: br, fill: "#ff4d8d", lw: 2.5 });
-  labelPicture(String(invOf(l).kisses), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  countBadge(cx + r * 0.72, cy - r * 0.72, invOf(l).kisses, "#ff4d8d");
   ui.buttons.push({ ...rc, act: () => pressKiss(pi), id: "kiss:" + pi });
+}
+// the count over a round button (the kisses, the kits): a disc of its colour and the number
+function countBadge(x, y, n, fill) {
+  discPicture({ cx: x, cy: y, r: PHONE ? cpx(15) : 13, fill, lw: 2.5 });
+  labelPicture(String(n), x, y + 1, fz(13, "hint"), "#fff");
 }
 // Круглая кнопка 🩹 игрока pi — на месте 💋 (поцелуй лёжа всё равно не бросить); мигает кольцом, сверху — сколько спасалок
 export function kitButton(pi, t) {
@@ -237,9 +240,7 @@ export function kitButton(pi, t) {
   ctx.globalAlpha = 0.35 + 0.5 * pulse; circle(cx, cy, r - 6); ctx.lineWidth = 4; ctx.strokeStyle = "#22c55e"; ctx.stroke();
   ctx.globalAlpha = 1; if (!pic) drawKit(cx, cy, r * 1.3);
   ctx.restore();
-  const br = PHONE ? cpx(15) : 13;
-  discPicture({ cx: cx + r * 0.72, cy: cy - r * 0.72, r: br, fill: "#16a34a", lw: 2.5 });
-  labelPicture(String(invOf(G.littles[pi]).kits), cx + r * 0.72, cy - r * 0.72 + 1, fz(13, "hint"), "#fff");
+  countBadge(cx + r * 0.72, cy - r * 0.72, invOf(G.littles[pi]).kits, "#16a34a");
   ui.buttons.push({ ...rc, act: () => pressKit(pi), id: "kit:" + pi });
 }
 // SPEC-032 AC 1: круглая кнопка 👣 игрока pi рядом с 💋 / 🩹 (касания): переключатель «на цыпочках» (придумал Claude: детям проще, чем

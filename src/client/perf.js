@@ -29,10 +29,17 @@ export function noteFrame(real, game) {
   frames.n = Math.min(frames.n + 1, frames.real.length);
 }
 // SPEC-112: what a frame's two passes cost, in ms: the 2D layer (drawUI) and the 3D world (render3D), the last LOOK.PERF_LOOK.frames of each that was drawn. main.js times them; perfReport gives the median and the p95
-const costs = { ui2d: { v: new Float64Array(LOOK.PERF_LOOK.frames), i: 0, n: 0 }, render3d: { v: new Float64Array(LOOK.PERF_LOOK.frames), i: 0, n: 0 } };
-export function noteCost(kind, ms) {
+const ring = () => ({ v: new Float64Array(LOOK.PERF_LOOK.frames), i: 0, n: 0 });
+const costs = { ui2d: ring(), render3d: ring() };
+function noteCost(kind, ms) {
   const c = costs[kind];
   c.v[c.i] = ms; c.i = (c.i + 1) % c.v.length; c.n = Math.min(c.n + 1, c.v.length);
+}
+/** runs fn and notes its milliseconds as the cost of `kind` */
+export function timed(kind, fn) {
+  const t0 = performance.now(), out = fn();
+  noteCost(kind, performance.now() - t0);
+  return out;
 }
 const costOf = c => { const a = Array.from(c.v.subarray(0, c.n)).sort((x, y) => x - y); return { n: c.n, p50: round(pct(a, 0.5), 3), p95: round(pct(a, 0.95), 3) }; };
 const pct = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);

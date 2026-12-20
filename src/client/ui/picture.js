@@ -1,7 +1,6 @@
-// SPEC-112 (from ui/text.js, SPEC-102): a piece of the 2D layer that is the same on every frame — a name over a head, the HUD's plates and texts — is a picture: painted once into a canvas of its own at the layer's density
-// (one canvas pixel = one device pixel, so it is never resampled) and copied at a whole device pixel. One store for all of them. It is emptied when the screen is refitted (VIEW) or a sprite arrives (an emoji of a text
-// may now be a picture: a text with one is not made a picture at all), on leaving a level (dropPictures) and when it holds LOOK.PICTURES_MAX. Only stable things go through here: a changing value would make a picture per value.
-// Tests that hook fillText / strokeText call dropPictures (`__bb.dropTextPictures`) first: every draw is then the first. Client module.
+// SPEC-112: the pictures of the 2D layer (names, HUD plates and texts): painted once into a canvas of their own at the layer's density (one canvas pixel = one device pixel, never resampled) and copied at a whole device pixel.
+// All are dropped when the screen is refitted (VIEW) or a sprite arrives (an emoji of a text may now be a picture: a text with one is not made a picture at all) and on leaving a level (dropPictures); when the store holds
+// LOOK.PICTURES_MAX the oldest goes (a timer makes one a second). Tests that hook fillText / strokeText call dropPictures (`__bb.dropTextPictures`) first: every draw is then the first. Client module.
 
 import { artVersion } from "../art.js";
 import { LOOK } from "../look.js";
@@ -24,7 +23,8 @@ function paintPicture(spec) {
 }
 /** the picture made under `key` — `spec()` runs only the first time (→ a PictureSpec, or null: not a picture) → a Picture or null */
 export function pictureOf(key, spec) {
-  if (fitCount !== picturesFit || artVersion !== picturesArt || pictures.size >= LOOK.PICTURES_MAX) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
+  if (fitCount !== picturesFit || artVersion !== picturesArt) { pictures.clear(); picturesFit = fitCount; picturesArt = artVersion; }
+  if (pictures.size >= LOOK.PICTURES_MAX) pictures.delete(pictures.keys().next().value);   // (a Map keeps the order of insertion)
   let p = pictures.get(key);
   if (p === undefined) { const s = spec(); pictures.set(key, p = s && paintPicture(s)); }
   return p;

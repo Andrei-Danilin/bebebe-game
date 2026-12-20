@@ -91,13 +91,13 @@ function buildItem(kind) {
   const own = makeWorldItemMesh(kind);                   // SPEC-043: the world's own item
   const g = own || new THREE.Group(), body = own ? own.userData.body : new THREE.Group();
   if (!own) { g.add(body); ITEM_PARTS[kind](body); }
-  if (!(own ? LYING_KINDS.includes(kind) : kind === "banana")) g.add(hoverRing());   // the ones you run into hover on a ring, like the pickups
+  if (kind !== "banana" && !LYING_KINDS.includes(kind)) g.add(hoverRing());   // the ones you run into hover on a ring, like the pickups
   body.name = "body";
   g.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
   joinParts(body);
   return g;
 }
-const linkItem = g => { g.userData.body = g.getObjectByName("body"); g.userData.ring = g.getObjectByName("ring") ?? undefined; };
+const linkItem = g => { g.userData.body = g.getObjectByName("body"); g.userData.ring = g.getObjectByName("ring"); };
 const makeItemMesh = kind => copyOf(`item|${kind}|${shadowsOn()}`, () => buildItem(kind), linkItem);
 function syncItems(t) {
   const alive = new Set(G.items.map(it => it.id));

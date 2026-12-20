@@ -49,6 +49,7 @@ function buildCoins(n) {
   const parts = { edge: mk(new THREE.CylinderGeometry(R.coin * 0.96, R.coin * 0.96, R.thick, R.seg), toon("#b45309"), n, false), faces: mk(new THREE.CircleGeometry(R.coin, R.seg), coinFace(), 2 * n, false),
     glint: mk(new THREE.CircleGeometry(R.coin * 0.22, 8), glintMat, n, true), ring: mk(new THREE.RingGeometry(R.coin * 0.9, R.coin * 1.3, 18), ringMat, n, true) };
   parts.edge.castShadow = parts.faces.castShadow = shadowsOn();
+  parts.glint.renderOrder = 1; parts.ring.renderOrder = 2;   // (the faces write depth: the glint is drawn after them, the ring last)
   Object.assign(coins, { parts, cap: n, n: 0 });
 }
 // the coin i drawn from `body` (its place, spin, tilt to the camera and size) and its place on the ground (x, z) for the ring
@@ -78,9 +79,10 @@ function heightOf(c, t) {
 // every frame: the coins of the rain (none outside a rain level); t — the frame's visual time
 export function syncRain(t) {
   const rain = G.rain, R = LOOK.RAIN_LOOK;
-  if (!rain) { if (coins.n) showCoins(0); return; }       // nothing outside a rain level: no sets, no arrays
+  if (!rain) { if (coins.n) showCoins(0); return; }       // nothing outside a rain level
   if (!coins.parts || coins.cap < rain.coins.length) buildCoins(rain.coins.length);
-  const fade = rain.over ? Math.min(1, ui.rainFadeT / CFG.RAIN.FADE) : 0, glintA = coins.parts.glint.geometry.attributes.instanceAlpha.array, ringA = coins.parts.ring.geometry.attributes.instanceAlpha.array;
+  const fade = rain.over ? Math.min(1, ui.rainFadeT / CFG.RAIN.FADE) : 0;
+  const glintA = coins.parts.glint.geometry.attributes.instanceAlpha.array, ringA = coins.parts.ring.geometry.attributes.instanceAlpha.array;
   let i = 0;
   for (const c of rain.coins) {
     if (c.by || fade >= 1) continue;
