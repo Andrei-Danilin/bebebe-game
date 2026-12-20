@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, createGame } from "../../src/core/index.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
+import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick, encodeTrick } from "../../src/core/snapshot.js";
 import { scared } from "../../src/core/hearing.js";
 import { drainEvents, makeGame, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
@@ -130,4 +130,16 @@ test("the banana snake: the view game has her on the Room's cell, her pop and Da
   assert.equal("sc" in JSON.parse(JSON.stringify(snapshotOf(makeGame({ world: "park", n: 5, slots: [human(0)] }, { seed: 7 }), 1, []))).big, false, "a calm Dad sends no flag");
   const plain = JSON.parse(JSON.stringify(snapshotOf(makeGame({ world: "park", n: 2, slots: [human(0)] }, { seed: 7 }), 1, [])));
   assert.equal("snake" in plain, false, "level 2: no snake in the snapshot");
+});
+
+test("SPEC-113 AC 5: decodeEcon keeps only star coins and spent kisses, kits and gloves of a slot p1…p9, with a whole round and id; the rest is dropped", () => {
+  const ok = [{ rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 3 } }, { rd: 1, id: 2, e: { type: "spent", slot: "p2", kind: "kiss" } }, { rd: 2, id: 1, e: { type: "spent", slot: "p1", kind: "glove", glove: "boxing" } }];
+  assert.deepEqual(decodeEcon({ type: "econ", events: ok }), ok);
+  const junk = [null, 5, {}, { rd: -1, id: 1, e: ok[0].e }, { rd: 1, id: 0, e: ok[0].e }, { rd: 1.5, id: 1, e: ok[0].e }, { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "hug", amount: 2 } },
+    { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 0 } }, { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 1e9 } }, { rd: 1, id: 1, e: { type: "coins", slot: "x", reason: "star", amount: 1 } },
+    { rd: 1, id: 1, e: { type: "spent", slot: "p1", kind: "rocket" } }, { rd: 1, id: 1, e: { type: "result", slot: "p1" } }, { rd: 1, id: 1, e: "coins" }];
+  assert.deepEqual(decodeEcon({ events: junk }), []);
+  assert.deepEqual(decodeEcon({ events: "x" }), []);
+  assert.deepEqual(decodeEcon(null), []);
+  assert.equal(decodeEcon({ events: Array.from({ length: CFG.ONLINE.ECON_KEEP + 50 }, (_, i) => ({ rd: 1, id: i + 1, e: ok[1].e })) }).length, CFG.ONLINE.ECON_KEEP, "at most ECON_KEEP");
 });

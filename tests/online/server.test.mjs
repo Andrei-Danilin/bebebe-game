@@ -120,11 +120,11 @@ test("the owner leaving passes ownership to the longest-connected player", async
   const code = await newRoom(server, ip(6));
   const a = await join(server, code, { ip: ip(6) }), b = await join(server, code, { ip: ip(6) }), d = await join(server, code, { ip: ip(6) });
   assert.equal(a.state.owner, 0);
-  a.c.close();                                   // a socket drop, not a "leave"
+  a.c.send({ type: "leave" });                   // a leave passes the crown at once (a socket drop waits REJOIN_TIME for him: tests/online/robust.test.mjs)
   let s = await b.c.recv("roomState");
   while (s.owner !== 1) s = await b.c.recv("roomState");
   assert.equal(s.owner, 1, "slot 1 joined before slot 2");
-  assert.deepEqual([s.slots[0].kind, s.slots[0].connected], ["human", false], "the dropped kid's slot waits for his token (a bot plays it in a level)");
+  assert.equal(s.slots[0].kind, "bot", "his slot is free");
   b.c.send({ type: "leave" });
   await b.c.closed;
   s = await d.c.recv("roomState");
@@ -199,8 +199,8 @@ test("the wire answers of protocol validation (AC 4)", async () => {
   c.send(HELLO);
   assert.equal((await c.recv("error")).code, "badMessage", "hello twice");
   // an input message is accepted silently (there is no game yet), a wild vector too
-  c.send({ type: "input", seq: 1, mx: 30, my: 40, kiss: true });
-  c.send({ type: "input", seq: 2, mx: "x", my: 0 });
+  c.send({ type: "input", seq: 1, rd: 0, mx: 30, my: 40, kiss: true });
+  c.send({ type: "input", seq: 2, rd: 0, mx: "x", my: 0 });
   assert.equal((await c.recv("error")).code, "badMessage");
   // oversize: tooBig and the socket is closed
   c.send(JSON.stringify({ type: "ping", pad: "x".repeat(CFG.ONLINE.MAX_MSG + 1) }));

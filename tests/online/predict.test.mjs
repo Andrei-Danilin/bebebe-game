@@ -226,3 +226,27 @@ test("SPEC-098 AC 2: reconcile replays the steps with the same keep-out as predi
   const e = reconcile(view, hero, { x: 900 + min, y: 600 }, 0);   // the Room has him at r + R; ten steps are not acknowledged yet
   assert.ok(e < CFG.ONLINE.DEAD_ZONE, `a correction of ${e} px for a contact`);
 });
+
+test("SPEC-113 AC 10: a snapshot that agrees with where the client had the hero skips the replay; one that does not (Dad's push, a rescue home) still replays and corrects", () => {
+  const calmRun = run({ lagMs: 150 });
+  const p = calmRun.predictor;
+  assert.equal(p.skipped + p.replays, p.snaps, "every snapshot is either skipped or replayed");
+  assert.ok(p.skipped > p.snaps * 0.8, `${p.skipped} of ${p.snaps} snapshots skipped the replay`);
+  assert.ok(Math.max(...calmRun.errors) < 8, "and the error is as before");
+  // a push at 5 s: the Room moves him 50 px; the client had him elsewhere: the replay runs, the offset takes the difference, the hero ends where the Room has him
+  const push = run({ lagMs: 150, events: { 300: s => { s.littles[0].x += 40; s.littles[0].y += 30; } } });
+  const at = push.log.findIndex(e => e.err > 20);
+  assert.ok(at >= 0 && push.log[at].err > 40, "the far-off prediction was measured");
+  assert.ok(push.predictor.replays >= 1, "and replayed");
+  assert.ok(Math.max(...push.errors.slice(at + 30)) < 8, "after the correction the error is small again: the trail kept for the next skips was rewritten");
+  // far from the trail (a hero put somewhere else): reconcile replays and moves the logic position to the Room's
+  const view = createGame({ world: "park", n: 1, seed: 1, mode: "online-a", slots: [{ slot: "p1", kind: "player" }] });
+  const hero = view.littles[0];
+  resetPredict(hero.x, hero.y);
+  hero.state = "ok";
+  predictStep(view, hero, { mx: 1, my: 0, tiptoe: false });
+  const e = reconcile(view, hero, { x: hero.x + 20, y: hero.y }, 1);
+  assert.ok(e > 15 && predictor.replays === 1 && predictor.skipped === 0);
+  const e2 = reconcile(view, hero, { x: hero.x, y: hero.y }, 1);
+  assert.ok(e2 < CFG.ONLINE.DEAD_ZONE && predictor.skipped === 1, "the corrected place is the new trail: an agreeing snapshot skips");
+});

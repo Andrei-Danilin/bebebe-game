@@ -128,8 +128,8 @@ export async function newRoom(server, ip, entitlement = "full", share = undefine
   ownerKeys.set(code, ownerKey);
   return code;
 }
-// a client's `input` message (seq, and the fields that differ from standing still)
-export const INPUT = (seq, patch = {}) => ({ type: "input", seq, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false, ...patch });
+// a client's `input` message (seq, and the fields that differ from standing still; SPEC-113: `rd`, the round of the level — the first one unless the patch says another)
+export const INPUT = (seq, patch = {}) => ({ type: "input", seq, rd: 1, mx: 0, my: 0, kiss: false, kit: false, tiptoe: false, ...patch });
 
 export const takeOwnerKey = code => { const k = ownerKeys.get(code); ownerKeys.delete(code); return k; };
 

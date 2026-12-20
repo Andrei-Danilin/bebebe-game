@@ -1,13 +1,13 @@
-// SPEC-013 review fix H1: the reward of a level belongs to the kid who STARTED it. The crown may pass at once when the owner drops, but the owner's reward (stars, the next level,
-// computed on his own map) is pinned at Start (L.play) and paid only to that same kid — a rejoin with his token counts — and only for a level open on that pinned map. A guest who
-// becomes owner mid-level and sends his own map changes nothing for this level (the map is kept for the next lobby).
+// SPEC-013 review fix H1: the reward of a level belongs to the kid who STARTED it. The crown passes when the owner leaves, or when a dropped owner's REJOIN_TIME (4 s here) ran out (SPEC-113:
+// until then it waits for him), but the owner's reward (stars, the next level, computed on his own map) is pinned at Start (L.play) and paid only to that same kid — a rejoin with his token
+// counts — and only for a level open on that pinned map. A guest who becomes owner mid-level and sends his own map changes nothing for this level (the map is kept for the next lobby).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { REWARD } from "../../src/core/config.js";
 import { drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
 let server;
-before(async () => { server = await startServer(); }, { timeout: 120_000 });
+before(async () => { server = await startServer({ vars: { TEST_REJOIN_TIME: "4" } }); }, { timeout: 120_000 });
 after(async () => { await server?.stop(); });
 
 const world = (open, unlocked, won, stars = "") => ({ open, reason: open ? "start" : "locked", unlocked, won, stars });
@@ -28,37 +28,52 @@ async function room() {
   return { who, code, a, b, c };
 }
 
-test("the owner drops mid-level, a guest becomes owner and sends his own map: the level's gain is not his; the old owner back with his token gets it", async () => {
+test("the owner drops mid-level: the crown waits for him, a guest's map is not the room's, and back with his token he gets the level's gain", async () => {
   const { who, code, a, b, c } = await room();
   const token = a.welcome.token;
   a.c.close();
-  const owner = await until(b.c, "roomState", m => m.owner === 1);
-  assert.equal(owner.owner, 1, "the crown passed at once");
+  const away = await until(b.c, "roomState", m => m.slots[0].connected === false);
+  assert.equal(away.owner, 0, "the crown waits for the dropped owner");
   b.c.send({ type: "setProgress", worlds: mapB });
-  b.c.send({ type: "setLevel", world: "field", n: 7 });
-  assert.equal((await until(b.c, "error", () => true)).code, "badPhase", "no level choice during a level");
+  assert.equal((await until(b.c, "error", () => true)).code, "notOwner", "a guest cannot send the room's map meanwhile");
   const a2 = await join(server, code, { ip: who, hello: { token } });
   assert.equal(a2.welcome.slot, 0, "the same kid, the same slot");
-  b.c.send(JSON.stringify({ type: "_win", hugs: [2, 1, 0], stars: [0, 0, 0] }));
+  assert.equal(a2.state.owner, 0, "and still the owner");
+  a2.c.send(JSON.stringify({ type: "_win", hugs: [2, 1, 0], stars: [0, 0, 0] }));
   const [ra, rb, rc] = [await a2.c.recv("result"), await b.c.recv("result"), await c.c.recv("result")];
   assert.equal(ra.owner, true, "the kid who started the level is paid as the owner");
   assert.deepEqual(ra.gain, { name: "park", n: 3, stars: ra.gain.stars, unlocked: 4 }, "on HIS map");
+  assert.equal(rb.owner, false, "a guest");
+  assert.equal(rb.gain, null, "no stars and no unlock");
+  assert.equal(rc.gain, null);
+  assert.deepEqual([rb.mine.hugs, rb.lines.filter(l => l.reason === "hugs")], [1, [{ reason: "hugs", amount: REWARD.PER_HUG }]]);
+  for (const x of [a2, b, c]) x.c.close();
+});
+
+test("the owner drops, REJOIN_TIME passes, a guest becomes owner and sends his own map: the level's gain is not his", async () => {
+  const { a, b, c } = await room();
+  a.c.close();
+  assert.equal((await until(b.c, "roomState", m => m.owner === 1, 9000)).owner, 1, "the crown passed after REJOIN_TIME");
+  b.c.send({ type: "setProgress", worlds: mapB });
+  b.c.send({ type: "setLevel", world: "field", n: 7 });
+  assert.equal((await until(b.c, "error", () => true)).code, "badPhase", "no level choice during a level");
+  b.c.send(JSON.stringify({ type: "_win", hugs: [0, 1, 0], stars: [0, 0, 0] }));
+  const [rb, rc] = [await b.c.recv("result"), await c.c.recv("result")];
   assert.equal(rb.owner, false, "the new owner is a guest for this level");
   assert.equal(rb.gain, null, "no stars and no unlock, whatever his own map says");
   assert.equal(rc.gain, null);
-  assert.deepEqual([rb.mine.hugs, rb.lines.filter(l => l.reason === "hugs")], [1, [{ reason: "hugs", amount: REWARD.PER_HUG }]]);
   // the lobby again: B's map is the room's map from now on
   await sleep(300);
   const back = drain(b.c, "roomState").at(-1);
   assert.equal(back.phase, "lobby");
   assert.equal(back.map.field?.unlocked, 12, "his map, kept for the next lobby");
-  for (const x of [a2, b, c]) x.c.close();
+  for (const x of [b, c]) x.c.close();
 });
 
 test("the owner dropped and did not come back: nobody gets the owner's reward", async () => {
   const { a, b, c } = await room();
   a.c.close();
-  await until(b.c, "roomState", m => m.owner === 1);
+  await until(b.c, "roomState", m => m.owner === 1, 9000);
   b.c.send({ type: "setProgress", worlds: mapB });
   b.c.send(JSON.stringify({ type: "_win", hugs: [0, 2, 0], stars: [0, 0, 0] }));
   const [rb, rc] = [await b.c.recv("result"), await c.c.recv("result")];

@@ -49,21 +49,55 @@ test("a kid back with his token inside REJOIN_TIME has his slot, and the timer d
   a.c.close(); back.close();
 });
 
-test("the owner dropping passes ownership to the longest-connected kid; back with his token he is a kid again", async () => {
+test("SPEC-113 AC 2: the owner dropping keeps the crown for REJOIN_TIME: back in time he is still the owner, nobody else could act as one meanwhile", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who }), c = await join(server, code, { ip: who });
   a.c.close();
-  assert.equal((await until(b.c, "roomState", m => m.owner === 1)).owner, 1, "slot 1 joined before slot 2");
+  const away = await until(b.c, "roomState", m => m.slots[0].connected === false);
+  assert.equal(away.owner, 0, "the crown waits: slot 0 is still the owner");
+  b.c.send({ type: "remove", slot: 0 });
+  assert.equal((await until(b.c, "error", () => true)).code, "notOwner", "a guest cannot remove the away owner");
+  b.c.send({ type: "lock", on: true });
+  assert.equal((await until(b.c, "error", () => true)).code, "notOwner");
   const back = connect(server, code, { ip: who });
   await back.opened;
   back.send({ ...HELLO, token: a.welcome.token });
-  await back.recv("welcome");
+  assert.equal((await back.recv("welcome")).slot, 0);
   const s = await until(b.c, "roomState", m => m.slots[0].connected === true);
-  assert.equal(s.owner, 1, "ownership stays with the new owner");
-  // the others leave for good: ownership comes back to the kid who is still here
+  assert.equal(s.owner, 0, "he kept the crown");
+  await sleep(2600);                                                   // past the old deadline: the timer does not pass the crown of a kid who is back
+  b.c.send({ type: "ping", t: 1 });
+  assert.equal(drain(b.c, "roomState").some(m => m.owner !== 0), false);
+  back.send({ type: "lock", on: true });
+  assert.equal((await until(b.c, "roomState", m => m.locked === true)).owner, 0, "and he acts as the owner");
+  back.close(); b.c.close(); c.c.close();
+});
+
+test("SPEC-113 AC 2: the owner who does not come back in REJOIN_TIME: the crown passes to the longest-connected kid, and his old token is a new kid's", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who }), c = await join(server, code, { ip: who });
+  a.c.close();
+  assert.equal((await until(b.c, "roomState", m => m.owner === 1, 6000)).owner, 1, "slot 1 joined before slot 2");
+  assert.equal((await until(c.c, "roomState", m => m.owner === 1)).slots[0].kind, "bot", "his slot is free");
+  const back = connect(server, code, { ip: who });
+  await back.opened;
+  back.send({ ...HELLO, token: a.welcome.token });
+  const w = await back.recv("welcome");
+  assert.notEqual(w.token, a.welcome.token, "a new kid");
+  const s = await until(b.c, "roomState", m => m.slots[0].connected === true);
+  assert.equal(s.owner, 1, "the crown stays with the new owner");
+  // the others leave for good: the crown goes to the kid who is still here
   b.c.send({ type: "leave" }); c.c.send({ type: "leave" });
   await until(back, "roomState", m => m.owner === 0);
   back.close();
+});
+
+test("SPEC-113 AC 2: the owner leaving on purpose passes the crown at once", async () => {
+  const who = ip(), code = await newRoom(server, who);
+  const a = await join(server, code, { ip: who }), b = await join(server, code, { ip: who });
+  a.c.send({ type: "leave" });
+  assert.equal((await until(b.c, "roomState", m => m.owner === 1, 1500)).owner, 1);
+  b.c.close();
 });
 
 test("an empty room closes (EMPTY_ROOM_TTL) and its code can be made again", async () => {
