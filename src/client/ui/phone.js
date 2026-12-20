@@ -7,11 +7,11 @@ import { ctx, fullscreenShown, OUT, UH, UW } from "../screen.js";
 import { mode, onEndScreen, ui } from "../state.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
-import { circle, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, rr, toggleFullscreen } from "./draw.js";
+import { discPicture, drawSticks, hpHeart, iconButton, itemPicture, platePicture, toggleFullscreen } from "./draw.js";
 import { fitButton } from "./btnlayout.js";
 import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, tiptoeBtnRect, tiptoeButton } from "./hud.js";
 import { drawEdgeArrows, drawMinimap } from "./minimap.js";
-import { fitText, fz, labelFit, noteText, scaledW } from "./text.js";
+import { fitText, fz, labelFit, noteText, SCALED_STABLE, scaledW, STABLE } from "./text.js";
 import { drawHouses } from "./houses.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -27,9 +27,9 @@ function teamPlate(plate, hint) {
   G.littles.forEach((l, i) => {
     const cx = tr.x + cpx(5) + i * tr.cw + tr.cw / 2, cy = tr.y + tr.h / 2;
     ctx.globalAlpha = l.state === "home" || l.state === "rest" ? 0.45 : 1;
-    circle(cx, cy, tr.cd / 2); fillStroke(chipFill(l), 2.5); noteChip(l);
+    discPicture({ cx, cy, r: tr.cd / 2, fill: chipFill(l), lw: 2.5 }); noteChip(l);
     ctx.globalAlpha = 1;
-    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint).sz);
+    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint, STABLE).sz);
   });
   drawHouses();
 }
@@ -39,7 +39,7 @@ export function drawHUDPhone(t) {
   if (onEndScreen()) return;   // итоги — свой экран
   const m = cpx(8), gap = cpx(LOOK.BTN.gap), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
   const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038 AC 4
-  const plate = (id, x, y, w, h) => { rr(x, y, w, h, cpx(14)); fillStroke("rgba(255,255,255,.85)", 3); ui.hudRects.push({ id, x, y, w, h }); };
+  const plate = (id, x, y, w, h) => { platePicture({ x, y, w, h, r: cpx(14), fill: "rgba(255,255,255,.85)" }); ui.hudRects.push({ id, x, y, w, h }); };
   // уровень и время + кнопки
   const timeTxt = timerText();
   ctx.font = hudFont(main);
@@ -60,7 +60,7 @@ export function drawHUDPhone(t) {
   if (plateW() > room) nameW = Math.max(cpx(36), nameW - (plateW() - room));
   const pw = plateW();
   plate("hearts", m, top, pw, bh);
-  const bf = labelFit(bigName, m + pp, top + bh / 2, main, nameW / LOOK.TEXT_TEST_SCALE + 0.01, "#9b2c3a", "left", main, true);
+  const bf = labelFit(bigName, m + pp, top + bh / 2, main, nameW / LOOK.TEXT_TEST_SCALE + 0.01, "#9b2c3a", "left", main, SCALED_STABLE);
   noteText("main", bf.sz);   // + 0.01: × и ÷ масштаба не точны
   const hx = m + pp + nameW + pp * 0.6 + hStep / 2;
   Object.assign(ui.hudRects.find(r => r.id === "hearts"), { label: bf.text, labelX: m + pp, labelW: bf.w * LOOK.TEXT_TEST_SCALE, lastX: hx + (G.big.maxHp - 1) * hStep, cloud: Math.max(hSize, hStep) * LOOK.PAPER.heart });   // SPEC-022: подпись злости — в плашке hearts; SPEC-048: where the last cloud is
@@ -68,7 +68,7 @@ export function drawHUDPhone(t) {
   // группа по центру свободного места
   const gx = m + pw + Math.max(gap, (mm.x - gap - (m + pw) - gw) / 2);
   plate("timer", gx, top, tw, bh);
-  noteText("main", fitText(timeTxt, gx + tw / 2, top + bh / 2 + 1, main, tw, "center", OUT, 900, main));
+  noteText("main", fitText(timeTxt, gx + tw / 2, top + bh / 2 + 1, main, tw, "center", OUT, 900, main, STABLE));
   drawBellHud(gx, top + bh + gap, tw + gap + bh, bh, cpx(14), t, main, main, true);   // SPEC-042: the school bell under the timer
   drawRainPlate(gx, top + bh + gap, tw, bh, cpx(14), main, main, true);   // SPEC-051: in the coin rain the bell's place shows the rain count (as wide as the timer plate above: the team plate may be near on a wide font)
   drawFreeze(UW / 2, top + 2 * (bh + gap), Math.min(UW * 0.55, cpx(260)), cpx(46), cpx(18), minPx("title"), minPx("title"), true);
@@ -88,7 +88,7 @@ export function drawHUDPhone(t) {
     const gx0 = rightEdge - gEach, gy0 = UH - m - gh;
     plate("gloves", gx0, gy0, gEach, gh);
     itemPicture(gl, gx0 + cpx(22), gy0 + gh / 2, cpx(28), true);
-    noteText("main", fitText("×" + gloveLeft(hero, gl), gx0 + cpx(54), gy0 + gh / 2 + 1, main, gEach - cpx(40), "center", OUT, 900, main));
+    noteText("main", fitText("×" + gloveLeft(hero, gl), gx0 + cpx(54), gy0 + gh / 2 + 1, main, gEach - cpx(40), "center", OUT, 900, main, STABLE));
     rightEdge = gx0 - gap;
   }
   drawSticks();
@@ -101,7 +101,7 @@ export function drawHUDPhone(t) {
   const resting = G.littles.filter(l => l.kind === "player" && (l.state === "home" || l.state === "rest"));
   resting.forEach((l, i) => {
     const rh = cpx(40), ry = UH - m - rh - i * (rh + gap) - (G.stats.time < 5 ? cpx(36) : 0);
-    rr(m, ry, bw, rh, cpx(14)); fillStroke("rgba(30,41,59,.8)", 3); ui.hudRects.push({ id: "rest", x: m, y: ry, w: bw, h: rh });
+    platePicture({ x: m, y: ry, w: bw, h: rh, r: cpx(14), fill: "rgba(30,41,59,.8)" }); ui.hudRects.push({ id: "rest", x: m, y: ry, w: bw, h: rh });
     noteText("main", fitText(restText(l), bcx, ry + rh / 2, cpx(17), bw - 2 * pad, "center", "#e0e7ff", 800, main));
   });
   if (kitHintOn()) {                                     // «Нажми 🩹» — над плашками «отдыхает»

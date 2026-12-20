@@ -8,10 +8,10 @@ import { myHeroes } from "../level.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UW } from "../screen.js";
 import { mode, ui } from "../state.js";
-import { fillStroke, rr } from "./draw.js";
+import { platePicture } from "./draw.js";
 import { textW } from "./measure.js";
 import { cpx, hudFont, minimapRect, minPx } from "./layout.js";
-import { fitText, labelFit, noteText } from "./text.js";
+import { fitText, labelFit, noteText, PLAIN, SCALED } from "./text.js";
 
 // is the coin rain on screen (the phase, in play or its pause)
 const rainOn = () => !!G.rain && G.phase === "rain" && (mode === "play" || mode === "pause");
@@ -24,9 +24,9 @@ export function drawRainPlate(x, y, w, h, r, size, min, phone = false) {
   ui.rainPlate = null;
   if (!rainOn()) return;
   const text = rainPlateText(), R = LOOK.RAIN_LOOK;
-  rr(x, y, w, h, r); fillStroke(R.plate, 3);
+  platePicture({ x, y, w, h, r, fill: R.plate });
   ui.hudRects.push({ id: "rainPlate", x, y, w, h, text });
-  const sz = fitText(text, x + w / 2, y + h / 2 + 1, size, (w - 2 * r) / (phone ? LOOK.TEXT_TEST_SCALE : 1) + 0.01, "center", R.ink, 900, min, phone);
+  const sz = fitText(text, x + w / 2, y + h / 2 + 1, size, (w - 2 * r) / (phone ? LOOK.TEXT_TEST_SCALE : 1) + 0.01, "center", R.ink, 900, min, phone ? SCALED : PLAIN);
   if (phone) noteText("main", sz);
   ui.rainPlate = { x, y, w, h, text, size: sz };
 }
@@ -55,7 +55,7 @@ function rainText(kind, text, size, spot, cy, alpha, swell) {
   const cx = PHONE ? spot.x + spot.w / 2 : UW / 2, y = PHONE ? spot.y + spot.h / 2 : cy;
   const maxW = PHONE ? (spot.w - 2 * cpx(LOOK.PHONE_BANNER.pad)) / LOOK.TEXT_TEST_SCALE + 0.01 : UW * 0.8;
   ctx.save(); ctx.globalAlpha = alpha;
-  const f = labelFit(text, cx, y, size * swell, maxW, R.gold, "center", min, PHONE);   // (PHONE: the fit is judged ×TEXT_TEST_SCALE, as the box was made)
+  const f = labelFit(text, cx, y, size * swell, maxW, R.gold, "center", min, PHONE ? SCALED : PLAIN);   // (PHONE: the fit is judged ×TEXT_TEST_SCALE, as the box was made)
   ctx.restore();
   if (PHONE) noteText("title", f.sz / swell);
   const r = { kind, text, x: cx - f.w / 2, y: y - f.sz * 0.6, w: f.w, h: f.sz * 1.2, size: f.sz };

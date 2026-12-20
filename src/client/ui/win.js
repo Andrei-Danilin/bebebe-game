@@ -18,7 +18,7 @@ import { rowButtons } from "./btnlayout.js";
 import { drawArtFit } from "./artdraw.js";
 import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
 import { phoneFrame } from "./menu.js";
-import { clipRows, fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, titleRows } from "./text.js";
+import { clipRows, fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, SCALED, titleRows } from "./text.js";
 import { cpx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW as measuredW } from "./measure.js";
@@ -42,7 +42,7 @@ function drawBonusNote(cx, cy, maxW, h, css) {
   notes.forEach(([id, text], i) => {
     const nh = two ? h * LOOK.WIN_NOTES_TWO : h, nmax = maxW, ncx = cx;
     const ncy = !two ? cy : PHONE ? cy + h / 2 - nh / 2 - (1 - i) * (nh + gap) : cy - h / 2 + nh / 2 + i * (nh + gap);
-    const size = fitText(text, -9999, -9999, start, (nmax - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, true);
+    const size = fitText(text, -9999, -9999, start, (nmax - padX) / LOOK.TEXT_TEST_SCALE, "center", OUT, 900, min, SCALED);
     const textW = measuredW(text) * LOOK.TEXT_TEST_SCALE, w = Math.min(nmax, textW + padX), x = ncx - w / 2, y = ncy - nh / 2;
     rr(x, y, w, nh, nh / 2); fillStroke("#fde047", PHONE ? cpx(3) : 4, "#db2777");
     fitText(text, ncx, ncy + 1, size, Infinity, "center", "#831843", 900, size);

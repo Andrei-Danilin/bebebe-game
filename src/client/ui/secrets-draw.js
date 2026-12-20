@@ -13,7 +13,7 @@ import { placePhoneBanner } from "./hud.js";
 import { hudFont, minPx, px } from "./layout.js";
 import { textW } from "./measure.js";
 import { M } from "./panel.js";
-import { fitText, label } from "./text.js";
+import { fitText, label, SCALED } from "./text.js";
 
 const S = LOOK.SECRET_LOOK;
 let drawn = { cloud: false, eyes: false, note: null };   // what this frame drew (the probe of the tests)
@@ -80,8 +80,8 @@ export function drawSecretNote() {
   rr(x, y, z.w, z.h, px(S.noteRadius)); fillStroke(S.noteColor, 4, S.noteEdge);
   secretPicture(n.id, x + z.pad + z.pic / 2, y + z.h / 2, z.pic);
   const tx = x + 2 * z.pad + z.pic;
-  fitText(L().secretNew, tx, y + z.h * 0.3, z.s1, z.fit, "left", S.noteInk, 900, z.s1, true);
-  fitText(secretName(n.id), tx, y + z.h * 0.68, z.s2, z.fit, "left", S.nameInk, 900, z.s2, true);
+  fitText(L().secretNew, tx, y + z.h * 0.3, z.s1, z.fit, "left", S.noteInk, 900, z.s1, SCALED);
+  fitText(secretName(n.id), tx, y + z.h * 0.68, z.s2, z.fit, "left", S.nameInk, 900, z.s2, SCALED);
   ctx.restore();
   drawn.note = { x, y, w: z.w, h: z.h, id: n.id, text: secretName(n.id), title: L().secretNew };
 }

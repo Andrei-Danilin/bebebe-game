@@ -58,7 +58,7 @@ import { disposeCheck, extraProbe, look3D } from "./three/look3d.js";
 import { perfReport } from "./perf.js";
 import { mapGroup } from "./three/mapstate.js";
 import { trickMeshes } from "./three/tricks3d.js";
-import { coinMeshes } from "./three/pools.js";
+import { coins } from "./three/pools.js";
 import { findsInfo } from "./finds.js";
 import { findMeshes } from "./three/finds3d.js";
 import { snakeMeshes } from "./three/snake3d.js";
@@ -82,7 +82,7 @@ import { nameTagH, SHOP_PICTURES, tapLines } from "./ui/draw.js";
 import { artUse, resetArtUse } from "./ui/artdraw.js";
 import { chooseLang, openLangScreen } from "./ui/lang.js";
 import { heardHintOn, heardHintText, heartFill, heroScreenRect, timerText } from "./ui/hud.js";
-import { mmAlpha, mmCount, mmDraws, mmState, updateMinimapFade } from "./ui/minimap.js";
+import { mmAlpha, mmCount, mmDraws, mmPaints, mmState, updateMinimapFade } from "./ui/minimap.js";
 import { clearLevelPreviews, previewCacheSize, previewDataOf, previewStats } from "./preview-data.js";
 import { levelPreviewOf } from "./ui/level-preview.js";
 import { gateState, openFullCard, openGrownUps, parentGate } from "./ui/grownups.js";
@@ -94,7 +94,8 @@ import { heroRenders, slotPictures } from "./ui/online-slots.js";
 import * as lobby from "./online/lobby.js";
 import { onlineFrames, onlinePlayInfo, onlineTick } from "./online/play.js";
 import { cleanCode, createRoom, joinRoom, leaveRoom, netInfo, send, serverChoice } from "./online/net.js";
-import { dropTextPictures, labelInk, storyPx } from "./ui/text.js";
+import { dropPictures, picturesMade } from "./ui/picture.js";
+import { labelInk, storyPx } from "./ui/text.js";
 import { winTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
@@ -302,7 +303,7 @@ export function installDebug() {
     // SPEC-032 AC 12: облачка без букв (кадр сравнивается с обычным); кегль текста истории на телефоне
     get bubbleTextOff() { return ui.bubbleTextOff; }, set bubbleTextOff(v) { ui.bubbleTextOff = !!v; }, storyPx,
     get textOverflows() { return ui.textOverflows.map(q => ({ ...q })); }, get rotateShown() { return ui.rotateShown; }, get bannerRect() { return ui.bannerRect && { ...ui.bannerRect }; },
-    get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
+    get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, paints: mmPaints, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
     get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
@@ -327,12 +328,12 @@ export function installDebug() {
     GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007 AC 10
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard: openLevelCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
-    levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); }, dropTextPictures,   // SPEC-041: the card previews live with the level cache; SPEC-102: a test that hooks fillText / strokeText drops the name pictures first, so the next draw writes them
+    levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); }, dropTextPictures: dropPictures, get picturesMade() { return picturesMade; },   // SPEC-041: the card previews live with the level cache; SPEC-102: a test that hooks fillText / strokeText drops the name pictures first, so the next draw writes them
      CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, snakeMeshes, openSnakeTip: showSnakeTip, snakeTipDue, get snake() { return G.snake && { ...G.snake, cell: { ...G.snake.cell } }; }, get dadPose() { return dadPose(G.big); }, get dadScared() { return scared(G.big); }, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-078: extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },
-    get rainHud() { return { rect: ui.rainRect && { ...ui.rainRect }, banner: ui.rainBanner && { ...ui.rainBanner }, plate: ui.rainPlate && { ...ui.rainPlate }, meshes: coinMeshes.size, fadeT: ui.rainFadeT }; },
+    get rainHud() { return { rect: ui.rainRect && { ...ui.rainRect }, banner: ui.rainBanner && { ...ui.rainBanner }, plate: ui.rainPlate && { ...ui.rainPlate }, meshes: coins.n, fadeT: ui.rainFadeT }; },
     // всё состояние мира, которое levelReport сохраняет и возвращает (для теста «не трогает идущую игру»)
     worldState() { return JSON.stringify({ obstacles: G.obstacles, bushes: G.bushes, floors: G.floors, decor: G.decor, trees: G.trees, flowers: G.flowers, safeZone: G.safeZone, dangerZone: G.dangerZone, trick: G.trick && { name: G.trick.name, pieces: G.trick.pieces, meta: G.trick.meta }, spawns: G.spawns, reachable: Array.from(G.reachable).join(""), grids: [G.blocked, G.blockedBig, G.moveGrid, G.seeGrid, G.moveGridBig].map(g => g.join("")) }); },
     // детали 3D-карты с метками: [{ piece, color }] (для тестов оформления) и цвет текстуры земли в точке

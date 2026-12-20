@@ -15,7 +15,7 @@ import { adoptStale, setLastWorld } from "./save.js";
 import { foundSecret } from "./secrets.js";
 import { winCountSounds } from "./sound.js";
 import { mode, ui } from "./state.js";
-import { dropTextPictures } from "./ui/text.js";
+import { dropPictures } from "./ui/picture.js";
 
 // the reward of the last level paid (payLevel's result: the win screen shows it), null after a new game is built
 export let lastReward = null;
@@ -54,7 +54,7 @@ export function applyGameEvent(e) {
 // the kid leaves a running level before the win (pause → Menu, restart or another level): the hugs and the rescues are paid.
 // The last heart is already taken (pendingWin runs) — that is a win and counts as if the kid had watched it (the kids' rule: hug him, you win)
 export function leaveLevel() {
-  dropTextPictures();   // the names of this level are not needed any more
+  dropPictures();   // the names of this level are not needed any more
   // a win settled on hide, the rain went on, and the kid leaves in it: what he collected since is paid now (the result event will not come); settledRain makes a second call pay nothing
   if (!G.tutorialGame && settledGame === G && G.phase === "rain" && (mode === "play" || mode === "pause")) payRainLate({ stats: { rainCoins: G.stats.rainCoins } });
   if (G.tutorialGame || !G.rewardDue || (mode !== "play" && mode !== "pause")) return;
