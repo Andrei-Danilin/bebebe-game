@@ -34,7 +34,7 @@ function runLevel({ world, n, style, seed, progress = null }) {
   for (const e of ev) if (e.type === "hug") { noHug = Math.max(noHug, e.t - lastHug); lastHug = e.t; }
   noHug = Math.max(noHug, res.time - lastHug);
   const out = {
-    world, n, type: b.levelType(world, n), style, seed, win: res.win, ended: res.ended, time: res.time,
+    world, n, type: b.levelType(world, n), style, seed, win: res.win, lost: !!res.lost, ended: res.ended, time: res.time,   // SPEC-110: lost = the team's 3rd rest ended the run
     target: b.fastTarget(world, n),                     // SPEC-016: by the world's difficulty index, as the game's third star
     hugs: count("hug"), playerHugs: count("hug", e => e.kind === "player"), pushes: count("push"), falls: count("down"), playerFalls: count("down", e => e.kind === "player"),
     rescues: count("rescued"), rests: count("rest"), kits: count("kit"), kisses: count("kiss"), bonusStars: count("star"),
@@ -98,7 +98,7 @@ function analyse(runs, B, worlds, perWorld) {
     for (const r of rs) for (const p of r.parts) parts[p.reason] = (parts[p.reason] || 0) + p.amount / rs.length;
     const falls = rs.reduce((s, r) => s + r.falls, 0), rescues = rs.reduce((s, r) => s + r.rescues, 0);
     levels.push({
-      world: w, n, type: rs[0].type, target: rs[0].target, runs: rs.length, wins: rs.filter(r => r.win).length,
+      world: w, n, type: rs[0].type, target: rs[0].target, runs: rs.length, wins: rs.filter(r => r.win).length, lost: rs.filter(r => r.lost).length,
       time: median(rs.map(r => runTime(r, limit))), winTimes: rs.filter(r => r.win).map(r => r.time),
       hugs: mean(rs.map(r => r.hugs)), playerHugs: mean(rs.map(r => r.playerHugs)), pushes: mean(rs.map(r => r.pushes)),
       falls: mean(rs.map(r => r.falls)), rescueRate: falls ? rescues / falls : null, rests: median(rs.map(r => r.rests)),
@@ -274,21 +274,21 @@ function markdown(rep) {
     `## Targets — ${greens} green, ${targets.length - greens} red`, "", "| Target | Value | Want | Result | Detail |", "|---|---|---|---|---|");
   for (const t of targets) L.push(`| ${t.name} | ${t.value} | ${t.want} | ${t.ok ? "🟢 green" : "🔴 red"} | ${t.detail} |`);
   L.push("", "## Worlds", "", `Trend: median time per level 1→${rep.perWorld}, \`${TREND}\` from fast to ${fmt(maxT)} s.`, "",
-    `| World | Wins | Median time | Hugs (player) | Pushes | Falls | Rescue rate | Rests | Stars | Coins | Bonus stars | World items | Trend 1→${rep.perWorld} |`, "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    `| World | Wins | Lost (3 rests) | Median time | Hugs (player) | Pushes | Falls | Rescue rate | Rests | Stars | Coins | Bonus stars | World items | Trend 1→${rep.perWorld} |`, "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
   for (const w of worlds) {
     const ls = levels.filter(l => l.world === w), rs = runs.filter(r => r.world === w && r.style === "careful");
     const f = rs.reduce((s, r) => s + r.falls, 0), rr = f ? rs.reduce((s, r) => s + r.rescues, 0) / f : 0;
-    L.push(`| ${w} | ${rs.filter(r => r.win).length}/${rs.length} | ${fmt(median(ls.map(l => l.time)))} | ${fmt(mean(ls.map(l => l.hugs)), 1)} (${fmt(mean(ls.map(l => l.playerHugs)), 1)}) | ` +
+    L.push(`| ${w} | ${rs.filter(r => r.win).length}/${rs.length} | ${rs.filter(r => r.lost).length}/${rs.length} (${pct(rs.length ? rs.filter(r => r.lost).length / rs.length : 0)}) | ${fmt(median(ls.map(l => l.time)))} | ${fmt(mean(ls.map(l => l.hugs)), 1)} (${fmt(mean(ls.map(l => l.playerHugs)), 1)}) | ` +
       `${fmt(mean(ls.map(l => l.pushes)), 1)} | ${fmt(mean(ls.map(l => l.falls)), 1)} | ${pct(rr)} | ${fmt(mean(ls.map(l => l.rests)), 1)} | ${fmt(mean(ls.map(l => l.stars)), 1)} | ` +
       `${fmt(mean(ls.map(l => l.coins)), 1)} | ${fmt(mean(ls.map(l => l.bonusStars)), 1)} | ${fmt(mean(ls.map(l => l.worldItems)), 1)} | \`${trend(ls, maxT)}\` |`);
   }
   L.push("", "## Levels", "", "Per level, means over its runs (rests: median). Coins = all coins earned in the level (reward + bonus stars); parts = the mean reward parts of the wins.");
   for (const w of worlds) {
-    L.push("", `### ${w}`, "", "| Level | Type | Wins | Median time | Fast-star time | Hugs (player) | Pushes | Falls | Rescue rate | Rests | Stars | Coins | Parts | Bonus stars |",
-      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+    L.push("", `### ${w}`, "", "| Level | Type | Wins | Lost | Median time | Fast-star time | Hugs (player) | Pushes | Falls | Rescue rate | Rests | Stars | Coins | Parts | Bonus stars |",
+      "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     for (const l of levels.filter(q => q.world === w)) {
       const parts = Object.entries(l.parts).map(([k, v]) => `${k} ${fmt(v, 1)}`).join(" · ");
-      L.push(`| ${l.n} | ${l.type} | ${l.wins}/${l.runs} | ${fmt(l.time)} | ${l.target} | ${fmt(l.hugs, 1)} (${fmt(l.playerHugs, 1)}) | ${fmt(l.pushes, 1)} | ${fmt(l.falls, 1)} | ` +
+      L.push(`| ${l.n} | ${l.type} | ${l.wins}/${l.runs} | ${l.lost}/${l.runs} | ${fmt(l.time)} | ${l.target} | ${fmt(l.hugs, 1)} (${fmt(l.playerHugs, 1)}) | ${fmt(l.pushes, 1)} | ${fmt(l.falls, 1)} | ` +
         `${l.rescueRate === null ? "—" : pct(l.rescueRate)} | ${fmt(l.rests, 1)} | ${fmt(l.stars, 1)} | ${fmt(l.coins, 1)} | ${parts} | ${fmt(l.bonusStars, 1)} |`);
     }
   }

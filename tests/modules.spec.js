@@ -272,7 +272,7 @@ test("no `mode` identifier in src/core/", { tag: "@fast" }, () => {
   expect(coreCode().filter(([, t]) => MODE.test(codeOnly(t))).map(([f]) => f), "src/core/ files that name `mode`").toEqual([]);
   expect(MODE.test(codeOnly("if (mode === \"play\") x();")), "the scan sees a planted use").toBe(true);
   const sets = [...coreCode().map(([, t]) => t).join("\n").matchAll(/G\.phase = "(\w+)"/g)].map(m => m[1]);
-  expect([...new Set(sets)].sort(), "the phases the core sets").toEqual(["hugEnd", "kindWalk", "play", "rain", "won"]);
+  expect([...new Set(sets)].sort(), "the phases the core sets").toEqual(["hugEnd", "kindWalk", "loseBeat", "lost", "play", "rain", "won"]);   // SPEC-110: the loss beat and the lost game
   expect(allSrc().filter(f => f.startsWith("src/client/") && /G\.phase\s*=[^=]/.test(readRoot(f))), "the client never sets the phase").toEqual([]);
 });
 
@@ -343,7 +343,7 @@ test("no `L()` / `I18N` use in src/core/", { tag: "@fast" }, () => {
 // AC 2c: CFG is split by meaning — src/core/config.js holds the rules, generator and balance, src/client/look.js (LOOK) the look/UI
 // keys; key names did not change. No key in both; no look-named key in the core config except these (each with why); the core
 // never reads a LOOK key.
-const LOOK_NAME = /^(CARD_SCROLL$|ONLINE_UI$|HERO_PIC$|NET_PANEL$|MENU_FPS(_TOUCH)?$|WARM_START_MS$|TEXT_MEMO_MAX$|TAG_PICTURES_MAX$|CHAR_SPHERE$|QUALITY$|UI_DPR_CAP$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$|BTN$|CARD$|PANEL$|SAVE_NATIVE_TIMEOUT$|WEBVIEW_MIN_CHROME$|SPLASH_MAX_S$)|_LOOK$/;   // SPEC-054: + SAVE_NATIVE_TIMEOUT, WEBVIEW_MIN_CHROME, SPLASH_MAX_S (client numbers, no rule: it is not in the core config, so a change of it never changes CORE_BUILD or redeploys the server); SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
+const LOOK_NAME = /^(CARD_SCROLL$|ONLINE_UI$|HERO_PIC$|NET_PANEL$|MENU_FPS(_TOUCH)?$|WARM_START_MS$|TEXT_MEMO_MAX$|TAG_PICTURES_MAX$|CHAR_SPHERE$|QUALITY$|UI_DPR_CAP$|FADE_SETTLED$|CAM_|PHONE_|MINIMAP_|ART$|ART_(WAIT|FADE|LOG_MAX)$|HUD_PLATE$|PAPER|STORY_TEXT_|STORY_PIC$|TEXT_TEST_SCALE$|HOUSE_STYLE$|HOUSES$|LOSE_(DESK|PHONE)$|NAME_TAG$|BANNER_|PAD_|KISS_BTN$|TIPTOE_BTN$|STICK_ZONE$|ARROW_D$|OUTLINE_|SAFE_GLOW$|BOSS_SCALE$|STAR_BLINK$|DANGER_WARN$|BUBBLE_MIN$|LANG_SCREEN$|WIN_|PRICE_FIT_MARGIN$|BACK_CLOSE_WAIT$|VIEW_DT_MAX$|STICK_STACK_MAX$|UPDATE_NOTE$|AUDIO$|BTN$|CARD$|PANEL$|SAVE_NATIVE_TIMEOUT$|WEBVIEW_MIN_CHROME$|SPLASH_MAX_S$)|_LOOK$/;   // SPEC-054: + SAVE_NATIVE_TIMEOUT, WEBVIEW_MIN_CHROME, SPLASH_MAX_S (client numbers, no rule: it is not in the core config, so a change of it never changes CORE_BUILD or redeploys the server); SPEC-032: + TIPTOE_BTN, BUBBLE_MIN, LANG_SCREEN; SPEC-033: + WIN_GAP; SPEC-034: + VIEW_DT_MAX; SPEC-035: + LOSE_TITLE_DESK; SPEC-047: + AUDIO
 const CONFIG_LOOK_ALLOW = {
   TUTORIAL_LOOK: "the practice game reads TUTORIAL_LOOK.dadStart (where Dad stands in practice 1): gameplay, so the whole table stays in core config",
   HEAR_LOOK: "a rule, not a look: how many seconds the Big One keeps looking where he heard running feet (hearing.js)"
@@ -755,15 +755,14 @@ test("the old flow.js names live in one module each", { tag: "@fast" }, () => {
   for (const f of ["flow", "nav", "payout", "level", "scenes", "menus"].map(m => `src/client/${m}.js`)) expect(noComments(readRoot(f)), `${f}: no re-export of another module`).not.toMatch(/^export\s*(\*|\{[^}]*\})\s*from\b/m);
 });
 
-// SPEC-106 AC 5: the core has no lost phase ("no game over" is the kids' rule), so no screen for it is drawn, audited, translated or sounded
-test("the lose screen is gone: no mode, no draw, no text, no look number, no jingle", { tag: "@fast" }, () => {
-  const strings = f => readRoot(f);
-  expect(strings("src/client/state.js"), "MODES").not.toMatch(/"lose"/);
-  const users = allSrc().filter(f => /"lose"|loseDesktop|shopAfterLose|loseTitle|LOSE_TITLE_DESK|loseBox/.test(noComments(strings(f))));
-  expect(users, "modules that still name the lose screen").toEqual([]);
-  expect(noComments(strings("src/i18n.js")), "the lose / loseSub / forHugs / starCoins texts").not.toMatch(/\b(lose|loseSub|forHugs|starCoins):/);
-  expect(strings("scripts/audio.json"), "the jingle is not in the audio list").not.toMatch(/"lose"/);
-  expect(fs.existsSync(path.join(ROOT, "assets", "audio", "lose.mp3")) || fs.existsSync(path.join(ROOT, "audio", "src", "lose.mp3")), "no lose.mp3").toBe(false);
+// SPEC-110: the lose screen is back (SPEC-106 had removed the unreachable one): its mode, its keys, its texts and its jingle each live in one place
+test("the lose screen is one mode with its table row, texts and jingle", { tag: "@fast" }, () => {
+  expect(noComments(readRoot("src/client/state.js")), "MODES").toMatch(/"win", "lose"/);
+  expect(noComments(readRoot("src/client/input.js")), "the key table has a lose row").toMatch(/\blose: \[/);
+  const texts = noComments(readRoot("src/i18n.js"));
+  for (const key of ["lose: n =>", "loseSub:", "loseNoCoins:"]) expect(texts.split(key).length - 1, `${key} in each of the four languages`).toBe(4);
+  expect(readRoot("scripts/audio.json"), "the jingle is in the audio list").toMatch(/"lose"/);
+  expect(fs.existsSync(path.join(ROOT, "audio", "src", "lose.mp3")) && fs.existsSync(path.join(ROOT, "assets", "audio", "lose.mp3")), "lose.mp3").toBe(true);
 });
 
 // SPEC-106 AC 3: the keys and the pad buttons of every screen are one table in input.js (ACTIONS); the Enter keys are one set, so no screen can take Enter and miss the keypad's

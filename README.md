@@ -14,7 +14,11 @@ All rights reserved, see `LICENSE`.
 - Another kid must stand next to you for 3 seconds to help you up. If the friend steps away, the progress slowly
   drains; if the friend gets pushed, it starts over. Bots set off to help 2–3 seconds after you fall.
   If nobody helps you up within 18 seconds, you go home to rest for 30 seconds, then come back.
-  There is no game over — but every rest costs coins (−3 from the win line).
+  **Three rests lose the level:** the whole team (players and bots together) may rest only 3 times in a level, and
+  three little houses in the corner of the screen count them (a house with Zzz is a rest used, a grey one is a rest left).
+  The 3rd rest stops the game for a moment, then the screen says **"Dad won this time!"** with **Try again** and **Map**; you keep
+  the coins for your hugs and rescues. Every rest also costs coins on a win (−3 from the win line). There is no loss in the
+  practice games and in the coin rain. Online, the room shares the 3 rests and the loss ends the game for everyone.
 - **Near Dad — tiptoe!** If you run close to the Big One where he can't see you, he hears you: an 👂 pops up
   over his head, then a ❓ and he turns round to look — but not every time: sometimes he misses it. Tiptoe (hold
   `Shift`, tap the 👣 button on a touch screen, or tilt a gamepad stick just a little) and he hears nothing — tiptoeing is only a bit slower. Little "tap-tap" lines at your feet mean he can hear you.
@@ -95,8 +99,8 @@ pencil sketch says "Comic coming soon". **❓ How to play** on the story screen 
 pictures, the tutorial's first picture sheet and the controls; its **Pictures** button pages through all the tutorial
 pictures, and **Practice** plays the two practice games.
 
-After a level: the win screen offers the next level, the **Map** and **Character** (its Items tab); the pause
-menu offers Continue, Map and Home.
+After a level: the win screen offers the next level, the **Map** and **Character** (its Items tab); a lost level offers **Try again**
+and the **Map**; the pause menu offers Continue, Map and Home.
 
 ## Install on iPhone
 
@@ -176,6 +180,7 @@ Menus:
 | Home | `Enter` / `Space` — Play, `S` — Story, `B` — Character, `O` — Online, `G` — Settings, `Esc` — "Leave the game?" (Yes / No) | A — Play, X — Story, Y — Character, LB — Online, Back / Select — Settings, B — "Leave the game?" | tap the buttons and the corner icons; Android Back — "Leave the game?" |
 | Settings, For grown-ups | arrows — move the highlight, `Enter` / `Space` — press, `Esc` — back (a grown-ups card → For grown-ups → Settings → home) | D-pad — move, A — press, B — back | tap; Android Back — the same way back |
 | Level map | `←` / `→` — world (locked worlds are skipped), `↑` / `↓` — pick a stop, `Enter` — its level card, `Esc` — home | D-pad left/right or the shoulder buttons (LB / RB) — world, D-pad up/down — stop, A — card, B — home | tap a tab or a stop; swipe left/right — world |
+| Level lost ("Dad won this time!") | `Enter` / `Space` — Try again, `Q` / `Esc` — Map | A / Start — Try again, B — Map | Try again, Map |
 | Level card | `Enter` or `1` — one player, `2` — two players, `S` — the world's story chapter, `Esc` — close | A — one player, X — two players, Y — story chapter, B — close | Play (computer: 1 / 2 players), ✕ or a tap outside — close |
 | Story | `←` / `→` — chapter, `V` — watch the chapter's scene again, `Esc` — back | D-pad or shoulders — chapter, X — watch the scene, Y — How to play, B — back | ◀ ▶ or swipe, ▶ on the picture — watch the scene |
 | Story scene | `Enter` / `Space` / `→` — next, `←` — back, `Esc` — skip | A — next, B — skip | tap — next, Skip |
@@ -247,10 +252,11 @@ Coins (the win screen shows one line for each):
 | 🔁 Replay of a won level | half of the base × 0.7, −3 for every rest (never below 3) — playing on pays more than replaying |
 | ⭐ New stars | 6 × 0.7 for each star above your best on that level (the line rounded) — each star pays only once, ever |
 | ✨ Bonus stars | +3 each, every time (rests never eat them; they go into the coin box the moment you pick them up) |
-| 🤗 Hugs | +1 for every hug by a player, every time |
+| 🤗 Hugs | +2 for every hug by a player, every time |
+| 🩹 Rescues | +2 for every friend a player helps up, every time |
 | 🌧 Coin rain | +1 for every coin you collect in the rain after level 20 (not scaled, not cut by rests; online never shared) |
 
-Leaving a level before the win (pause → Map or Home) pays the hugs only; leaving during the final hug still counts as the win.
+Leaving a level before the win (pause → Map or Home) pays the hugs and the rescues only, and so does a lost level; leaving during the final hug still counts as the win.
 
 **Character** (home screen; after a level the **Character** button opens it on Items) has four tabs: **Progress** ·
 **Items** · **Wardrobe** (outfits and names, see below) · **Upgrades**. **Progress** (opened from home) shows player 1's

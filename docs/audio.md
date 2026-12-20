@@ -100,7 +100,7 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | thrown out of Dad's house / a player inside it | `thrown_out` / `danger_tick` (loop) | core / `wantedLoops` |
 | a player running / tiptoeing within `HEAR_RADIUS` of Dad | `run_steps` / `tiptoe_steps` (loops) | `wantedLoops` |
 | win | `win` jingle | core |
-| the 3rd rest of the team: the level is lost (SPEC-110) | `lose` jingle | core |
+| the 3rd rest of the team (the level is lost), at the start of the beat | `lose` jingle | core |
 | the win screen: each star / each coin | `star_1`…`star_3` / `coin` — **in sound only**: the screen shows the numbers at once, so `winCountSounds` schedules them after `AUDIO.WIN_COUNT.start` 0.9 s, a star every 0.45 s, then a coin every 0.07 s (at most 12); leaving the screen cancels the rest | client |
 | a button / back or close / a comic page, a tab, a chapter | `tap` / `back` / `page` (`clickSound`; Enter and the pad's A on a menu button also `tap`) | client |
 | bought / not enough coins or a locked level | `buy` / `nope` | client |

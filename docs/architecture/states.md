@@ -8,17 +8,19 @@ The full reference of every state machine of the game. The hub keeps a short sum
 
 `MODES` in `src/client/state.js`; the screen is written only by `setMode` in `nav.js` (a test checks it).
 
-- `home` · `map` · `levelCard` (an overlay over the map) · `story` · `shop` (the Character screen; its tabs; the Wardrobe tab has the `wardrobePage` `looks` | `friends`) · `play` · `pause` · `win` · `scene` (a story scene over the menus, `storyScene`) · `lang` (the first-launch language screen) · `online` (the online screens, a menu mode: [online.md](online.md#online-rooms)).
-- There is no `lose` mode: the game has no game over (SPEC-106 removed the unreachable screen).
+- `home` · `map` · `levelCard` (an overlay over the map) · `story` · `shop` (the Character screen; its tabs; the Wardrobe tab has the `wardrobePage` `looks` | `friends`) · `play` · `pause` · `win` · `lose` · `scene` (a story scene over the menus, `storyScene`) · `lang` (the first-launch language screen) · `online` (the online screens, a menu mode: [online.md](online.md#online-rooms)).
+- `win` and `lose` are the two screens a level ends on (`onEndScreen()` in `state.js`, `END_MODES`). `lose` opens when the client applies a `result` event with `win: false` (`applyGameEvent` in `payout.js`: `payLevel` pays it as leaving early, `lastReward` is the loss reward). Its keys: Enter / Space / pad A / Start = Try again (`retryLevel`; online: back to the room), Q / pad B / Escape = the map.
 - Start mode: `home`. On the first launch it is `lang`, then `scene` `intro` ([client.md](client.md#screens-and-menus)).
 
 ### Game phase (`G.phase`, set only by the core)
 
 `play` → `hugEnd` (the last hug, `CFG.HUG_ANIM`) → `kindWalk` (Dad's walk home, `CFG.KIND_WALK`) → `won`.
 
+- **The loss:** `play` → **`loseBeat`** → **`lost`**. `G.stats.rests` counts every Little One's rest (players and bots together; the rescue kit is no rest). The rest that makes it `CFG.REST_LIMIT` (3) calls `loseSoon` (`rules.js`): `G.phase = "loseBeat"`, `G.loseT = CFG.LOSE_BEAT`, the `lose` sound. `update` returns early while `lossOn()` (`loseBeat` or `lost`): nothing moves and no timer runs except `updateLoseBeat`, which at 0 sets `lost`, logs `lose` and one `result` economy event (`levelResult(false)`). Rests are not counted in a practice game (`G.tutorialGame`), outside `play` (the coin rain) or once the win is decided (`winDecided()`). `throwKiss` and `canUseKit` work only in `play`; `playersMove` is false while the loss is on. `simRun` ends on `won` or `lost` and returns `{ ended, win, lost, time }`.
+
 - On level 20 of any world (`isRainLevel`, never a practice game) the walk is cut to `CFG.RAIN.WAIT` at most and `winNow` starts the **`rain`** phase instead of `won` (`startRain` in `src/core/rain.js`): the win is logged and the jingle plays at once, Dad goes inside (`big.inside`), every kid is `ok` and unpushable, the map is cleared, `G.rain` is made. `update` runs only the players' movement and `updateRain`. After `CFG.RAIN.TIME` `finishWin` sets `won` and logs the `result` (`levelResult`, with `rainCoins` in `stats` and per slot). `simRun` keeps stepping through the rain.
 - `G.replay` (a creator option: the client from its progress, the Room from the host's map) halves the coin count.
-- The screen `mode` is the client's: the client shows the win screen when it applies the `result` event (after the rain).
+- The screen `mode` is the client's: the client shows the win screen when it applies the `result` event with `win: true` (after the rain).
 - Leaving in the rain: `giveReward(true)` pays the win and the coins so far. A win settled earlier (app hidden) has the later rain coins paid by `payRainLate` as one more `rain` line.
 
 ### Little One `state`

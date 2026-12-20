@@ -22,7 +22,7 @@ async function main() {
   });
   const build = performance.now() - t0, times = [];
   for (let s = 0; s < STEPS; s++) for (const g of games) {
-    if (g.phase === "won") continue;                       // a won room is closed: nothing to step
+    if (g.phase === "won" || g.phase === "lost") continue;                       // a won room is closed: nothing to step
     const a = performance.now();
     step(g, DT);
     times.push(performance.now() - a);

@@ -18,6 +18,8 @@ function screensOf(b) {
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
   };
   const win = (world, n, played) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); played?.(); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
+  // SPEC-110: the lose screen after the team's 3rd rest — with the coins of 5 hugs, 3 rescues and 3 star coins paid as leaving early, or with none
+  const lose = coins => () => { fresh(); b.progress.seen.ending = true; b.world = "park"; b.level = 5; b.startGame(1); Object.assign(b.stats, coins ? { playerHugs: 5, playerRescues: 3, starCoins: 3 } : {}); b.giveReward(false); b.mode = "lose"; };
   const card = (world, n, open) => () => { if (open) openAll(); else fresh(); b.resetMenus(); b.world = world; b.mode = "map"; b.showCard(n); };
   // the list: [name, how to get there, { mode: the mode the screen must be in, id: a button it must have, cardless: no paper card on this screen (the page picture is its background, or it is the game itself: its buttons are checked against the screen) }]
   // SPEC-075: auto at a start probe of `ms` (3: high, 15: medium; the page's quality is pinned, so the probe is faked) or a tier by hand ("medium": no new renderer, the audit stays on one canvas)
@@ -81,6 +83,8 @@ function screensOf(b) {
     ["win (contest, the kid's medals)", contest([6, 2, 1], [3, 1, 0]), { mode: "win", id: "nextLevel" }],
     ["win (contest, a bot's medals)", contest([2, 1, 5], [0, 0, 4]), { mode: "win", id: "nextLevel" }],
     ["win (world done)", win("park", 20), { mode: "win", id: "toMap" }],
+    ["lose", lose(true), { mode: "lose", id: "retryLevel" }],
+    ["lose (no coins)", lose(false), { mode: "lose", id: "retryLevel" }],
     ["win (boss, school)", win("school", 20), { mode: "win", id: "toMap" }],
     ["win (a friend started the next level)", () => { win("park", 3)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
     // SPEC-089: Progress has the Album and Secrets buttons (the longest counts: every sticker and every secret found; the dots: a new find) — the tabs are four, the Album a view the Album button opens
