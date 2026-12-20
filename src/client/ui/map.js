@@ -10,7 +10,7 @@ import { mulberry32 } from "../../core/util.js";
 import { L } from "../../i18n.js";
 import { art, artFade, mapBgArt, worldArt } from "../art.js";
 import { levelFind, worldFinds } from "../finds.js";
-import { chooseStop, mapSelN, nextStop, openTip, playCard, tapWorldTab } from "../menus.js";
+import { chooseStop, mapSelN, nextStop, openTip, playCard, SNAKE_TIP, tapWorldTab } from "../menus.js";
 import { goBack } from "../flow.js";
 import { openStory } from "../scenes.js";
 import { LOOK, WORLD_ICONS } from "../look.js";
@@ -28,7 +28,7 @@ import { paintStop, stopArea, stopReach } from "./stop.js";
 import { drawFindSlot } from "./sticker.js";
 import { drawLevelPreview } from "./level-preview.js";
 import { dialogCard, dialogGeom, menuFrame, phoneFrame, worldStarsOf } from "./menu.js";
-import { drawTipCard } from "./tip.js";
+import { drawSnakeTip, drawTipCard } from "./tip.js";
 import { fitLine, lineAt, noteRows, noteText, plainText, rowsAt, scaledW, wordRows } from "./text.js";
 import { cpx, hudFont, minPx, px } from "./layout.js";
 import { G } from "../../core/active.js";
@@ -275,7 +275,7 @@ function starsRow(tx, yy, sr, stars, row) {
 // SPEC-017: карточка уровня — «Мир · Уровень n», тип, строка про тип (у 20-го — про босса), звёзды; внизу 📖 (глава мира) и
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
 export function drawLevelCard() {
-  if (ui.tip) { drawTipCard(); return; }   // SPEC-042: the "New here!" card stands in its place
+  if (ui.tip) { (ui.tip === SNAKE_TIP ? drawSnakeTip : drawTipCard)(); return; }   // SPEC-042: the "New here!" card (SPEC-111: or the snake's) stands in its place
   const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minMain, minHint } = d, n = ui.cardLevel, sr = A.cardStar * k;
   const title = `${L().worlds[G.world]} · ${L().level} ${n}`, type = L().types[levelType(G.world, n)];
   // SPEC-022: строка босса — только у мира с боссом (у бонусных миров босса нет — обычная строка типа)

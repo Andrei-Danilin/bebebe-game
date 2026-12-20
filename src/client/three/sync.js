@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { CFG } from "../../core/config.js";
 import { bigMood } from "../../core/mood.js";
+import { scared } from "../../core/snake.js";
 import { bigCalm, visionPoly } from "../../core/vision.js";
 import { vrand } from "../../core/util.js";
 import { LOOK } from "../look.js";
@@ -21,6 +22,7 @@ import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.
 import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
 import { jokeOn } from "../secrets.js";
 import { syncFind } from "./finds3d.js";
+import { syncSnake } from "./snake3d.js";
 import { syncSecrets3D } from "./secrets3d.js";
 import { syncRain } from "./rain3d.js";
 import { bigWorldPose, LYING_KINDS, lyingPose, makeWorldItemMesh, syncShots } from "./worlditems3d.js";
@@ -256,6 +258,21 @@ function syncLittle(l, t) {
 }
 // SPEC-022: настроение на экране: злой / средний / добреет (bigMood), подобрел и идёт домой — "happy" (лицо как у образа)
 export const moodOf = b => (b.kind ? "happy" : bigMood());
+// SPEC-022: a hug squeezes him a little (the boss is bigger)
+function squashBig(m, b, t) {
+  const bs = BIG_SCALE * bossScale(b), wob = G.littles.some(l => l.hugAnim > 0) ? Math.sin(t * 20) * 0.03 : 0;
+  m.rig.scale.set(bs * (1 + wob), bs * (1 - wob), bs * (1 + wob));
+}
+// SPEC-111: scared by the banana snake (the blush state of a snake, `scared`): he jumps, both arms up, sweat on his face, no red cheeks, the mouth open
+function frightPose(m, t) {
+  const J = LOOK.SNAKE_LOOK;
+  m.rig.position.y = Math.abs(Math.sin(t * J.jumpSpeed)) * J.jump;
+  m.legs[0].rotation.x = Math.sin(t * 2 * J.jumpSpeed) * 0.7; m.legs[1].rotation.x = -m.legs[0].rotation.x;
+  m.arms[0].rotation.x = -2.7 + Math.sin(t * 14) * 0.2; m.arms[1].rotation.x = -2.7 - Math.sin(t * 14) * 0.2;
+  m.sweat.visible = true; m.cheeks.visible = false; m.head.rotation.x = 0; m.head.rotation.z = Math.sin(t * 6) * 0.15; m.face.mouth.rotation.z = 0;
+  for (const fm of m.faceMats) fm.emissive.setRGB(0, 0, 0);
+  for (const br of m.face.brows) br.rotation.z = br.userData.k * 0.3;
+}
 function syncBig(b, t) {
   const m = modelOf(b);
   const mood = moodOf(b);
@@ -266,7 +283,6 @@ function syncBig(b, t) {
   m.root.position.set(P(b.x), 0, P(b.y));
   m.root.rotation.y = Math.PI / 2 - bigFacing();
   const slipped = b.slip > 0, shocked = b.stun > 0 || slipped, resting = b.noPush > 0 && !shocked;
-  const hugged = G.littles.some(l => l.hugAnim > 0);
   if (lyingPose(b)) {                                    // упал на спину после банана (SPEC-043: или арбуза)
     m.rig.rotation.set(-1.3, 0, 0); m.rig.position.set(0, 0.55, 0.9);
     m.legs[0].rotation.x = -0.6 + Math.sin(t * 10) * 0.4; m.legs[1].rotation.x = -0.6 - Math.sin(t * 10) * 0.4;
@@ -275,8 +291,7 @@ function syncBig(b, t) {
     m.rig.position.set(0, b.moving ? Math.abs(Math.sin(b.walk)) * 0.07 : 0, 0);
     m.legs[0].rotation.x = b.moving ? Math.sin(b.walk) * 0.6 : 0; m.legs[1].rotation.x = -m.legs[0].rotation.x;
   }
-  const bs = BIG_SCALE * bossScale(b), s = bs * (hugged ? 1 + Math.sin(t * 20) * 0.03 : 1);   // SPEC-022: босс крупнее
-  m.rig.scale.set(s, bs * (hugged ? 1 - Math.sin(t * 20) * 0.03 : 1), s);
+  squashBig(m, b, t);
   const armX = shocked ? -2.7 : (b.state === "chase" ? -1.25 : (b.moving ? -Math.sin(b.walk) * 0.5 : 0));
   m.arms[0].rotation.x = shocked ? armX + Math.sin(t * 14) * 0.2 : armX;
   m.arms[1].rotation.x = shocked ? armX - Math.sin(t * 14) * 0.2 : (b.state === "chase" ? armX : -armX);
@@ -303,6 +318,7 @@ function syncBig(b, t) {
     m.arms[1].rotation.x = b.moving ? Math.sin(b.walk) * 0.5 : 0; m.arms[1].rotation.z = 0.25;
   } else { m.arms[0].rotation.z = -0.25; m.arms[1].rotation.z = 0.25; }   // как при постройке (k × 0.25)
   if (m.blink) m.blink.material.emissiveIntensity = Math.floor(t * 3) % 2 ? 1 : 0.2;
+  if (scared(b)) frightPose(m, t);                       // SPEC-111: the snake popped out
   bigWorldPose(m, b, t);                                 // SPEC-043: the cupcake in his hands, the ice, the plane look — over the pose above
 }
 // SPEC-040 AC 5: a tree or bush is the opaque instanced drawing until its fade starts; while it fades (and while it stays faded) it is drawn
@@ -327,6 +343,7 @@ function syncScene(t) {
   syncKisses(t);
   syncShots(t);
   syncFind(t);                                           // SPEC-076: the hidden sticker (only near a player), its sparkle farther out
+  syncSnake(t);                                          // SPEC-111: the banana snake — her cover, or she herself when she is out
   updateCone();
   // обратный отсчёт у игрока в доме Большого — стены мигают красным (SPEC-067: не пока победа решена — часы дома Большого стоят)
   const warn = mode === "play" && !timersStopped() && G.littles.some(l => l.kind === "player" && l.state === "ok" && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN);

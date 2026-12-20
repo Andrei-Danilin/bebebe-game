@@ -6,13 +6,13 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, CONTEST_WIN_ART, GROWNUPS_ART, LOSE_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, SNAKE_TIP_ART, ONLINE_WIN_ART, RAIN_WIN_ART, CONTEST_WIN_ART, GROWNUPS_ART, LOSE_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
 import { albumArt, albumStartPage, bookPage, levelFindArt, SECRETS_ART, worldFindArt, worldStickerArt } from "./finds.js";
 import { chosen } from "./online/lobby.js";
 import { wardrobeArt } from "./rewards.js";
 import { chapterOpen, scenePages, storyCh } from "./scenes.js";
 import { lastReward } from "./payout.js";
-import { tipDue } from "./menus.js";
+import { SNAKE_TIP, snakeTipDue, tipDue } from "./menus.js";
 import { LOOK } from "./look.js";
 import { simMode } from "./screen.js";
 import { mode, ui } from "./state.js";
@@ -48,6 +48,12 @@ const SIMPLE_ART = {
 };
 // the screens that draw from one fixed list: SPEC-075 settings (the crown and the key)
 const FIXED_ART = { settings: SETTINGS_ART, grownups: GROWNUPS_ART };
+// the level card (SPEC-111: or the banana snake's card over it, or the world's "New here!" card)
+function levelCardArt() {
+  if (ui.tip === SNAKE_TIP) return { sig: "tip:snake", now: [mapBgArt(G.world), ...worldFindArt(G.world), ...SNAKE_TIP_ART], next: [] };   // SPEC-111
+  if (ui.tip) return { sig: `tip:${ui.tip}`, now: [mapBgArt(ui.tip), ...worldFindArt(ui.tip), ...tipArt(ui.tip)], next: [] };   // (the map page is under the dimmed card)
+  return { sig: `levelCard:${G.world}:${ui.cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, ui.cardLevel)], next: [...levelArt(G.world), ...(ui.cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : []), ...(snakeTipDue(ui.cardLevel) ? SNAKE_TIP_ART : [])] };
+}
 // → { sig, now, next }: the screen (a string that changes when the screen does: the mode, the page, the card), the pictures it shows and the ones the
 // next screen shows
 export function screenArt() {
@@ -57,10 +63,7 @@ export function screenArt() {
     return { sig: `story:${ui.storyPage}`, now: rules ? [sheetArt("a"), ...RULE_ART] : chapterArt(storyCh), next: rules ? [] : [...chapterArt(storyCh - 1), ...chapterArt(storyCh + 1)] };
   }
   if (mode === "map") return { sig: "map", now: [mapBgArt(G.world), ...worldFindArt(G.world)], next: [...cardArt(G.world), ...levelArt(G.world), ...worldStickerArt(G.world), ...(tipDue(G.world) ? tipArt(G.world) : [])] };
-  if (mode === "levelCard") {
-    if (ui.tip) return { sig: `tip:${ui.tip}`, now: [mapBgArt(ui.tip), ...worldFindArt(ui.tip), ...tipArt(ui.tip)], next: [] };   // (the map page is under the dimmed card)
-    return { sig: `levelCard:${G.world}:${ui.cardLevel}`, now: [...cardArt(G.world), ...worldFindArt(G.world), ...levelFindArt(G.world, ui.cardLevel)], next: [...levelArt(G.world), ...(ui.cardLevel === 1 && tipDue(G.world) ? tipArt(G.world) : [])] };
-  }
+  if (mode === "levelCard") return levelCardArt();
   if (FIXED_ART[mode]) return { sig: mode, now: FIXED_ART[mode], next: [] };
   if (mode === "win") return { sig: "win", now: winArt(), next: [...cardArt(G.world), ...levelArt(G.world), ...worldFindArt(G.world)] };   // the next level's card and the stickers the map draws in its corners (lazy pictures: asked for here so the map does not wait for them)
   if (SIMPLE_ART[mode]) return SIMPLE_ART[mode]();

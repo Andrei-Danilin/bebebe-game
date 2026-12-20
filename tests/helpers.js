@@ -347,6 +347,15 @@ async function setupHug(page) {
 
 // SPEC-031: the floor (CSS px) of a textSizes kind on the phone; floors = __bb.textFloors (CFG.PHONE_TEXT + story = STORY_TEXT_MIN);
 // "drawn" (label/fitText) counts against the hint floor. A kind with no floor throws, so a new kind cannot slip past the checks.
+// SPEC-111: the parts of a card (`parts`: rects { id, x, y, w, h }) are inside the screen `ui` and the card `rect`, and none is on another; the problems go into `fails`, each starting with `at`
+const overlap = (a, b) => a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01;
+function partsFit(parts, rect, ui, at, fails) {
+  for (const h of parts) {
+    if (h.x < -0.01 || h.y < -0.01 || h.x + h.w > ui.w + 0.01 || h.y + h.h > ui.h + 0.01) fails.push(`${at}: ${h.id} leaves the screen`);
+    if (h.x < rect.x - 0.01 || h.x + h.w > rect.x + rect.w + 0.01 || h.y < rect.y - 0.01 || h.y + h.h > rect.y + rect.h + 0.01) fails.push(`${at}: ${h.id} leaves the card`);
+  }
+  parts.forEach((a, i) => parts.slice(i + 1).forEach(b => { if (overlap(a, b)) fails.push(`${at}: ${a.id} on ${b.id}`); }));
+}
 function textFloor(floors, cat) {
   const v = cat === "drawn" ? floors.hint : floors[cat];
   if (typeof v !== "number") throw new Error(`no phone text floor for the kind "${cat}" (add it to __bb.textFloors)`);
@@ -439,4 +448,4 @@ async function playContest(page, spec) {
     Object.assign(g.stats, { hugs: sum(hugs, () => true), playerHugs: sum(hugs, player), playerRescues: sum(rescues, player), lastHugs: last !== null && player(ls[last]) ? 1 : 0 });
   }, spec);
 }
-module.exports = { playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, holdMapArt, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, waitWinKeys, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { partsFit, playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, holdMapArt, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, waitWinKeys, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

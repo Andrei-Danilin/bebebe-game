@@ -78,6 +78,7 @@ function screensOf(b) {
     ["level card (a sticker found)", () => { card("park", 3, true)(); b.progress.finds = { "park-3": new Date(Date.now() - 60_000).toISOString() }; }, { mode: "levelCard", id: "card:close" }],
     ["map park (stickers found)", () => { openAll(); b.progress.finds = Object.fromEntries(["park-3", "park-6", "park-12"].map(id => [id, new Date(Date.now() - 60_000).toISOString()])); b.resetMenus(); b.world = "park"; b.mode = "map"; }, { mode: "map", id: "maptab:park" }],
     ["tip card", () => { card("field", 1, true)(); b.openTip(); }, { mode: "levelCard", id: "tip:ok" }],
+    ["tip card (the banana snake)", () => { card("park", 5, true)(); b.openSnakeTip(1); }, { mode: "levelCard", id: "tip:ok" }],   // SPEC-111
     ["pause", () => { fresh(); b.startGame(1); b.mode = "pause"; }, { mode: "pause", id: "resumeGame" }],
     ["win", win("park", 3), { mode: "win", id: "nextLevel" }],
     ["win (contest, the kid's medals)", contest([6, 2, 1], [3, 1, 0]), { mode: "win", id: "nextLevel" }],

@@ -197,7 +197,8 @@ export const LOOK = {
   // SPEC-042: the "New here!" card — panels: fractions [x, y, w, h] of the tip sheets (tips_main: Park, Field, City, School; tips_bonus: Beach, Winter)
   TIP_LOOK: { panels: { tips_main: [[0.0258, 0.0346, 0.4642, 0.4542], [0.5108, 0.0346, 0.4625, 0.4542], [0.0258, 0.5156, 0.4642, 0.4554], [0.5108, 0.5156, 0.4625, 0.4554]],
       tips_bonus: [[0.0112, 0.029, 0.4784, 0.94], [0.5103, 0.029, 0.4793, 0.94]] },
-    frame: 5, corner: 0.05, ratio: 0.73, deskFrac: 0.5, phoneFrac: 0.44, iconBox: 0.8, iconFrac: 0.34, lines: 6 },
+    frame: 5, corner: 0.05, ratio: 0.73, deskFrac: 0.5, phoneFrac: 0.44, iconBox: 0.8, iconFrac: 0.34, lines: 6,
+    snakeRatio: 0.5625, snakeTextFrac: 0.4 },   // SPEC-111: the snake's card — the comic's height / width (assets/snake_tip.webp is 800×450), the share of the body its line may take
   // SPEC-042: the school bell's HUD: colours, plates (warning / ring), swing (rad) and speed (rad/s), banner time (s)
   BELL_LOOK: { gold: "#facc15", clapper: "#b45309", plateWarn: "rgba(255,244,200,.92)", plateRing: "rgba(255,214,230,.95)", inkRing: "#d6336c", warnSwing: 0.35, warnHz: 34, ringSwing: 0.42, ringHz: 16, freezeTime: 1.8, freezeFade: 0.3, freezePlate: "rgba(255,250,235,.95)", freezeInk: "#ff6fa8" },
   // SPEC-043: the world items' 3D: scale, colours, flight, and how Dad looks under them (ice tint, shiver, arms, held cupcake)
@@ -323,6 +324,11 @@ export const LOOK = {
   FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], flyHeight: 20, flyEdge: 12, flyFade: 0.3, cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12", paper: "#fff", outline: "#1f2937", outlineW: 0.04, letter: 0.55, letterDrop: 0.04,
     glow: "#fff7c2", glowLine: "#f59e0b", sparkleTilt: -0.95, sparklePulse: [0.8, 0.2, 9], bobSpeed: 3, tapeFit: 1.4, tapeThick: 0.2, tapeStrip: 0.24, tapeColor: "rgba(226,205,150,.85)" },
+  // SPEC-111 (придумал Claude): банановая змейка в 3D — картинка мира (snake_<мир>) стоит на земле, наклонена к камере; size — сторона (клеток), tilt — наклон, cover — с какой доли высоты картинки (сверху) начинается укрытие без змейки
+  // (пока она спрятана рисуется только оно), pop / hide — сек, за которые она выскакивает с «пружинкой» и прячется; jump — высота прыжка папы (единицы модели); mound — запасной рисунок кодом: цвет укрытия мира, ink — контур, body / belly — змейка
+  SNAKE_LOOK: { size: 1.7, tilt: -0.6, lift: 0.02, pop: 0.25, hide: 0.25, wobble: 0.06, wobbleSpeed: 9, jump: 0.45, jumpSpeed: 9,
+    cover: { park: 0.42, field: 0.42, city: 0.45, school: 0.4, beach: 0.55, winter: 0.6 },
+    mound: { park: "#4d9a4d", field: "#e3c35a", city: "#9aa3ab", school: "#d9534f", beach: "#ead9a0", winter: "#f4f8ff" }, ink: "#1f2937", inkW: 3, body: "#facc15", belly: "#fde68a", spot: "#d97706", tongue: "#ef4444" },
   // SPEC-077: joke secrets (secrets.js, jokeFx, ui/secrets-draw.js, three/secrets3d.js): note* — the "New secret!" plate; jokes — per secret id: at (big / kid / net), up (px), time (s), sfx (name in assets/audio; none → silent), keep (cone / cap: till the level end);
   // yawn* / cloud / eyes / drip / cap / cone / board — Dad's poses and props (model units)
   SECRET_LOOK: {

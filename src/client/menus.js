@@ -2,7 +2,7 @@
 // and pages. Client module.
 
 import { G } from "../core/active.js";
-import { levelsPerWorld, MAIN_WORLDS, worldIndex, WORLDS } from "../core/config.js";
+import { CFG, levelsPerWorld, MAIN_WORLDS, worldIndex, WORLDS } from "../core/config.js";
 import { progress, worldProgress } from "../core/economy.js";
 import { worldComplete } from "../core/progress-rules.js";
 import { trickOf } from "../core/tricks/index.js";
@@ -99,12 +99,20 @@ export const tipDue = w => window.__bbNoTips !== true && trickOf(w) !== null && 
 // the ? button of the level card shows it again; OK / ✕ / Back close it (back to the level card).
 // After Play on a world's level 1 (playCard) it comes alone — the level card closed first, the level loads behind it (ui.warm stays): OK
 // (okTip) starts the level; Back / Esc / ✕ (closeTip) go to the map and the tip stays due (seen is taken back: the kids did not see it)
+// SPEC-111: the banana snake's card — `ui.tip` is "snake" (no world): the comic and one line, over the level card of the first level ≥ CFG.SNAKE.fromLevel a player starts, once per device (seen.snake,
+// set as it shows; a Back / Esc / ✕ takes it back like the trick card's). It uses everything the "New here!" card has: the keys, the pad, OK, Back, the tap outside
+export const SNAKE_TIP = "snake";
+export const snakeTipDue = n => window.__bbNoTips !== true && n >= CFG.SNAKE.fromLevel && !progress.seen.snake;
+const tipSeenKey = tip => (tip === SNAKE_TIP ? "snake" : "trick_" + tip);
+export function showSnakeTip(players) {
+  ui.tip = SNAKE_TIP; ui.tipPlay = players; progress.seen.snake = true; saveProgress(); screenChanged();
+}
 export function openTip() {
   ui.tip = G.world; ui.tipPlay = null; screenChanged();
   if (!progress.seen["trick_" + G.world]) { progress.seen["trick_" + G.world] = true; saveProgress(); }   // shown through the ? button: seen, so Play does not show it again
 }
 export function closeTip() {
-  if (ui.tipPlay) { const w = ui.tip; ui.tip = null; ui.tipPlay = null; progress.seen["trick_" + w] = false; saveProgress(); closeCard(); return; }
+  if (ui.tipPlay) { const w = ui.tip; ui.tip = null; ui.tipPlay = null; progress.seen[tipSeenKey(w)] = false; saveProgress(); closeCard(); return; }
   ui.tip = null; screenChanged();
 }
 export function okTip() {
@@ -121,7 +129,11 @@ export function tapWorldTab(w) {
 }
 export const closeCard = () => { ui.warm = null; ui.tip = null; ui.tipPlay = null; setMode("map"); };
 // "Play" on the card: startGame (a scene first when it is due)
-function startCardLevel(players) { G.level = ui.cardLevel; withScene(sceneBefore(G.world, G.level), () => startGame(players)); }
+function startCardLevel(players) {
+  G.level = ui.cardLevel;
+  if (snakeTipDue(G.level)) { showSnakeTip(players); return; }   // SPEC-111: the first level 5 or later of this device: the snake's card first (OK comes back here)
+  withScene(sceneBefore(G.world, G.level), () => startGame(players));
+}
 export function playCard(players) {
   if (ui.cardLevel > worldProgress().unlocked) { toMap(); return; }
   // "New here!" — the first Play of this world's level 1: the tip card alone first (progress.seen.trick_<world> is set as it shows)
@@ -186,7 +198,9 @@ export function toHome() {
 export function retryAfterLoss() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; } retryLevel(); }
 // the next level of the same world; after the last one the world is complete — the level map. Never past the open level (a stale double tap, a test that set the level) — then the map
 export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // the online result screen goes back to the room
-  if (G.level >= levelsPerWorld() || G.level + 1 > worldProgress().unlocked) { toMap(); return; } G.level = G.level + 1; withScene(sceneBefore(G.world, G.level), () => startGame(G.players)); }
+  if (G.level >= levelsPerWorld() || G.level + 1 > worldProgress().unlocked) { toMap(); return; } G.level = G.level + 1;
+  if (snakeTipDue(G.level)) { openLevelCard(G.level); showSnakeTip(G.players); return; }   // SPEC-111: Next into the first level 5: the level's card, with the snake's over it
+  withScene(sceneBefore(G.world, G.level), () => startGame(G.players)); }
 // the result screen → the Character screen; "Done" there leads to the map. After a win — already the next level (as "Next")
 export function shopAfterWin() {
   if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }
