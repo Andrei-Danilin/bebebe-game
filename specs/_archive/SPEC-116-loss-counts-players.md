@@ -1,6 +1,6 @@
 # SPEC-116 — The loss counts only the players' rests, not the bots'
 
-Status: in progress
+Status: done (merged by "Merge SPEC-116", see git log)
 Complexity: M
 Branch: SPEC-116-loss-counts-players
 Decided by: Andrei, 2026-12-20 ("the bots must not count, their rest is not counted, only the players'"). This changes the kids' rule of SPEC-110 ("Dad wins if the whole team rested 3 times"). Claude decided: what the houses show, what happens to the coins and the star, and the online room.
