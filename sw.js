@@ -29,7 +29,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 // precache:start
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
-const SW_VERSION = "bebebe-1.0.2-dev-b18";
+const SW_VERSION = "bebebe-1.1.0-b18";
 const SRC_HASH = "5a4d9c8138";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",

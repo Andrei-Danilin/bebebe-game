@@ -7,6 +7,8 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
 ### Changed
 
 - Online is more robust (SPEC-113): when the host's connection drops, the crown waits a minute for him — the others see "Waiting for … to come back…" and nobody can remove him; star coins and spent kisses and kits reach the kid even over a bad connection, and a result is kept until the kid has it; a late move of the last level can no longer freeze a kid in the next one; the server and the phones do less work per frame. Online: older versions must update.
