@@ -1,6 +1,6 @@
 {
- "generated": "2026-12-18 21:59 UTC",
- "durationSec": 73,
+ "generated": "2026-12-20 00:10 UTC",
+ "durationSec": 85,
  "step": 0.016666666666666666,
  "settings": {
   "SEEDS": 3,
@@ -139,7 +139,7 @@
   },
   {
    "name": "park: median time grows with the level (Spearman ρ)",
-   "value": "0.73",
+   "value": "0.94",
    "want": "≥ 0.5",
    "ok": true,
    "detail": ""
@@ -181,10 +181,10 @@
   },
   {
    "name": "park: the maze block (17–20) is the slowest block",
-   "value": "maze 96 s",
-   "want": "slowest (now: maze 96 s)",
+   "value": "maze 66 s",
+   "want": "slowest (now: maze 66 s)",
    "ok": true,
-   "detail": "classic 19, meadow 21, village 36, river 49, rooms 41, arena 46, maze 96"
+   "detail": "classic 19, meadow 22, village 27, river 33, rooms 42, arena 48, maze 66"
   },
   {
    "name": "field: the maze block (17–20) is the slowest block",
@@ -223,38 +223,38 @@
   },
   {
    "name": "park 1–5: median time ≤ the level's fast-star time",
-   "value": "1: 19/75, 2: 21/90, 3: 21/105, 4: 22/120, 5: 61/135",
+   "value": "1: 19/75, 2: 21/90, 3: 30/105, 4: 23/120, 5: 27/135",
    "want": "each ≤ target",
    "ok": true,
    "detail": ""
   },
   {
    "name": "winter 17–20 median ≥ 1.5 × park 1–5",
-   "value": "127 s vs 22 s (× 5.70)",
+   "value": "127 s vs 23 s (× 5.58)",
    "want": "≥ × 1.5",
    "ok": true,
    "detail": ""
   },
   {
    "name": "rescue rate (rescued / falls, all Little Ones)",
-   "value": "78 % (2971/3812)",
+   "value": "79 % (2870/3624)",
    "want": "50 %–90 %",
    "ok": true,
-   "detail": "park 77 %, field 75 %, city 73 %, school 80 %, beach 79 %, winter 83 %"
+   "detail": "park 91 %, field 75 %, city 73 %, school 80 %, beach 79 %, winter 83 %"
   },
   {
    "name": "median rests per level ≤ 2",
-   "value": "95/120 levels",
+   "value": "97/120 levels",
    "want": "every level",
    "ok": false,
-   "detail": "park 12 (5), park 20 (5), field 13 (5), field 17 (5), field 20 (5), city 5 (5), city 7 (5), city 11 (5), city 16 (5), city 17 (5), city 19 (5), city 20 (10), school 1 (5), school 15 (5), school 17 (7), school 20 (10), beach 3 (5), beach 13 (5), beach 17 (6), beach 18 (5), beach 20 (5), winter 7 (5), winter 10 (5), winter 17 (5), winter 19 (5)"
+   "detail": "field 13 (5), field 17 (5), field 20 (5), city 5 (5), city 7 (5), city 11 (5), city 16 (5), city 17 (5), city 19 (5), city 20 (10), school 1 (5), school 15 (5), school 17 (7), school 20 (10), beach 3 (5), beach 13 (5), beach 17 (6), beach 18 (5), beach 20 (5), winter 7 (5), winter 10 (5), winter 17 (5), winter 19 (5)"
   },
   {
    "name": "reckless wins less often or slower than careful (every 5th level)",
-   "value": "reckless 100 % wins, median 72 s; careful 100 %, 79 s",
+   "value": "reckless 100 % wins, median 51 s; careful 100 %, 74 s",
    "want": "reckless fewer wins or slower",
    "ok": false,
-   "detail": "player falls per run: reckless 3.8, careful 3.1; all falls: reckless 11.5, careful 13.1"
+   "detail": "player falls per run: reckless 3.6, careful 2.9; all falls: reckless 10.5, careful 12.2"
   },
   {
    "name": "no run's event log is full (CFG.EVENT_LOG_MAX)",
@@ -272,10 +272,10 @@
   },
   {
    "name": "coin rain: a careful player collects 55 %–85 % of the coins on a first win, at least 55 % on a replay, every world (median)",
-   "value": "park 85 %/100 %, field 79 %/92 %, city 75 %/93 %, school 81 %/84 %, beach 63 %/88 %, winter 61 %/83 %",
+   "value": "park 90 %/100 %, field 79 %/92 %, city 75 %/93 %, school 81 %/84 %, beach 63 %/88 %, winter 61 %/83 %",
    "want": "55 %–85 %",
-   "ok": true,
-   "detail": ""
+   "ok": false,
+   "detail": "park first 90 %"
   }
  ],
  "stuck": [
@@ -340,35 +340,35 @@
   "targets": [
    {
     "name": "park: median first-win income per level (1.575–4 × the cheapest pack, 20)",
-    "value": "36.5",
+    "value": "38.5",
     "want": "31.5–80",
     "ok": true,
-    "detail": "1: 29, 2: 28, 3: 30, 4: 30, 5: 22, 6: 33, 7: 33, 8: 35, 9: 35, 10: 38, 11: 38, 12: 25, 13: 41, 14: 42, 15: 41, 16: 42, 17: 44, 18: 44, 19: 44, 20: 50"
+    "detail": "1: 29, 2: 29, 3: 32, 4: 31, 5: 32, 6: 33, 7: 33, 8: 34, 9: 35, 10: 38, 11: 40, 12: 39, 13: 41, 14: 40, 15: 42, 16: 43, 17: 43, 18: 45, 19: 48, 20: 67"
    },
    {
     "name": "any 4 first wins in a row ≥ mega mittens + 2 cheapest packs, every world",
-    "value": "park 110, field 152, city 150, school 190, beach 191, winter 238",
+    "value": "park 121, field 152, city 150, school 190, beach 191, winter 238",
     "want": "≥ 100",
     "ok": true,
     "detail": ""
    },
    {
     "name": "each world's first-win income ≥ a 150-coin item + 10 cheapest packs",
-    "value": "park 724, field 865, city 975, school 1183, beach 1160, winter 1363",
+    "value": "park 774, field 865, city 975, school 1183, beach 1160, winter 1363",
     "want": "≥ 350",
     "ok": true,
     "detail": ""
    },
    {
     "name": "all upgrades (2700) ≤ 116 % of the first 60 levels' income",
-    "value": "2700 vs 2564 (105 %)",
+    "value": "2700 vs 2614 (103 %)",
     "want": "≤ 116 %",
     "ok": true,
     "detail": ""
    },
    {
     "name": "replay income per game-minute ≤ 60 % of first-win income (park 1–5, beach 1–5, 1 seed)",
-    "value": "11.3 vs 28.2 coins/min (40 %)",
+    "value": "13.5 vs 33.8 coins/min (40 %)",
     "want": "≤ 60 %",
     "ok": true,
     "detail": ""
@@ -391,30 +391,30 @@
   "worlds": [
    {
     "world": "park",
-    "total": 724,
-    "median": 36.5,
-    "streak": 110,
+    "total": 774,
+    "median": 38.5,
+    "streak": 121,
     "perLevel": [
      29,
-     28,
-     30,
-     30,
-     22,
+     29,
+     32,
+     31,
+     32,
      33,
      33,
-     35,
+     34,
      35,
      38,
-     38,
-     25,
+     40,
+     39,
      41,
+     40,
      42,
-     41,
-     42,
-     44,
-     44,
-     44,
-     50
+     43,
+     43,
+     45,
+     48,
+     67
     ]
    },
    {
@@ -559,50 +559,50 @@
    }
   ],
   "pace": {
-   "parkMedian": 36.5,
-   "earlyMedian": 44,
+   "parkMedian": 38.5,
+   "earlyMedian": 43.5,
    "packs": [
     {
      "k": "mittens",
      "price": 30,
-     "levels": 0.821917808219178
+     "levels": 0.7792207792207793
     },
     {
      "k": "mega",
      "price": 60,
-     "levels": 1.643835616438356
+     "levels": 1.5584415584415585
     },
     {
      "k": "kisses",
      "price": 20,
-     "levels": 0.547945205479452
+     "levels": 0.5194805194805194
     },
     {
      "k": "rescues",
      "price": 50,
-     "levels": 1.36986301369863
+     "levels": 1.2987012987012987
     }
    ],
    "upgrades": [
     {
      "level": 1,
      "price": 150,
-     "levels": 3.409090909090909
+     "levels": 3.4482758620689653
     },
     {
      "level": 2,
      "price": 300,
-     "levels": 6.818181818181818
+     "levels": 6.896551724137931
     },
     {
      "level": 3,
      "price": 450,
-     "levels": 10.227272727272727
+     "levels": 10.344827586206897
     }
    ],
    "allUpgrades": {
     "price": 2700,
-    "levels": 61.36363636363637
+    "levels": 62.06896551724138
    }
   },
   "replay": [
@@ -611,8 +611,8 @@
     "n": 1,
     "firstCoins": 29,
     "replayCoins": 11,
-    "firstTime": 23.116666666666635,
-    "replayTime": 23.116666666666635,
+    "firstTime": 17.8833333333336,
+    "replayTime": 17.8833333333336,
     "parts": [
      {
       "reason": "replay",
@@ -627,14 +627,18 @@
    {
     "world": "park",
     "n": 2,
-    "firstCoins": 29,
-    "replayCoins": 10,
-    "firstTime": 21.3833333333334,
-    "replayTime": 21.3833333333334,
+    "firstCoins": 32,
+    "replayCoins": 13,
+    "firstTime": 20.2166666666668,
+    "replayTime": 20.2166666666668,
     "parts": [
      {
       "reason": "replay",
       "amount": 6
+     },
+     {
+      "reason": "star",
+      "amount": 3
      },
      {
       "reason": "hugs",
@@ -645,10 +649,10 @@
    {
     "world": "park",
     "n": 3,
-    "firstCoins": 33,
-    "replayCoins": 13,
-    "firstTime": 20.53333333333345,
-    "replayTime": 20.53333333333345,
+    "firstCoins": 32,
+    "replayCoins": 12,
+    "firstTime": 21.18333333333341,
+    "replayTime": 21.18333333333341,
     "parts": [
      {
       "reason": "replay",
@@ -660,17 +664,17 @@
      },
      {
       "reason": "hugs",
-      "amount": 4
+      "amount": 3
      }
     ]
    },
    {
     "world": "park",
     "n": 4,
-    "firstCoins": 29,
-    "replayCoins": 9,
-    "firstTime": 22.31666666666668,
-    "replayTime": 22.31666666666668,
+    "firstCoins": 31,
+    "replayCoins": 11,
+    "firstTime": 23.21666666666663,
+    "replayTime": 23.21666666666663,
     "parts": [
      {
       "reason": "replay",
@@ -678,33 +682,25 @@
      },
      {
       "reason": "hugs",
-      "amount": 3
+      "amount": 5
      }
     ]
    },
    {
     "world": "park",
     "n": 5,
-    "firstCoins": 20,
-    "replayCoins": 10,
-    "firstTime": 113.01666666666154,
-    "replayTime": 113.01666666666154,
+    "firstCoins": 32,
+    "replayCoins": 12,
+    "firstTime": 29.533333333332937,
+    "replayTime": 29.533333333332937,
     "parts": [
      {
       "reason": "replay",
       "amount": 7
      },
      {
-      "reason": "star",
-      "amount": 3
-     },
-     {
       "reason": "hugs",
-      "amount": 4
-     },
-     {
-      "reason": "rests",
-      "amount": -4
+      "amount": 5
      }
     ]
    },
@@ -820,33 +816,33 @@
     "world": "park",
     "n": 5,
     "win": true,
-    "time": 35.049999999999294,
+    "time": 25.649999999999824,
     "baseWin": true,
-    "baseTime": 113.01666666666154
+    "baseTime": 29.533333333332937
    },
    {
     "world": "park",
     "n": 10,
     "win": true,
-    "time": 50.51666666666508,
+    "time": 42.66666666666553,
     "baseWin": true,
-    "baseTime": 47.33333333333193
+    "baseTime": 37.56666666666582
    },
    {
     "world": "park",
     "n": 15,
     "win": true,
-    "time": 73.43333333333045,
+    "time": 55.333333333331474,
     "baseWin": true,
-    "baseTime": 46.216666666665326
+    "baseTime": 47.53333333333192
    },
    {
     "world": "park",
     "n": 20,
     "win": true,
-    "time": 44.99999999999873,
+    "time": 39.18333333333239,
     "baseWin": true,
-    "baseTime": 162.8833333333551
+    "baseTime": 75.83333333333032
    },
    {
     "world": "field",
@@ -1039,9 +1035,9 @@
    {
     "world": "park",
     "firstRuns": 9,
-    "firstCoins": 17,
+    "firstCoins": 18,
     "firstCount": 20,
-    "firstShare": 0.85,
+    "firstShare": 0.9,
     "replayRuns": 9,
     "replayCoins": 10,
     "replayCount": 10,
@@ -1105,10 +1101,10 @@
   ],
   "target": {
    "name": "coin rain: a careful player collects 55 %–85 % of the coins on a first win, at least 55 % on a replay, every world (median)",
-   "value": "park 85 %/100 %, field 79 %/92 %, city 75 %/93 %, school 81 %/84 %, beach 63 %/88 %, winter 61 %/83 %",
+   "value": "park 90 %/100 %, field 79 %/92 %, city 75 %/93 %, school 81 %/84 %, beach 63 %/88 %, winter 61 %/83 %",
    "want": "55 %–85 %",
-   "ok": true,
-   "detail": ""
+   "ok": false,
+   "detail": "park first 90 %"
   }
  },
  "levels": [
@@ -1119,17 +1115,17 @@
    "target": 75,
    "runs": 3,
    "wins": 3,
-   "time": 19.300000000000185,
+   "time": 19.13333333333353,
    "winTimes": [
-    23.116666666666635,
-    19.300000000000185,
-    19.16666666666686
+    17.8833333333336,
+    31.683333333332815,
+    19.13333333333353
    ],
    "hugs": 5,
    "playerHugs": 4.666666666666667,
-   "pushes": 1.6666666666666667,
-   "falls": 1.6666666666666667,
-   "rescueRate": 0.8,
+   "pushes": 2,
+   "falls": 2,
+   "rescueRate": 0.8333333333333334,
    "rests": 0,
    "stars": 3,
    "coins": 28.666666666666668,
@@ -1148,52 +1144,22 @@
    "target": 90,
    "runs": 3,
    "wins": 3,
-   "time": 21.3833333333334,
+   "time": 20.700000000000106,
    "winTimes": [
-    21.3833333333334,
-    89.34999999999621,
-    20.91666666666676
-   ],
-   "hugs": 5,
-   "playerHugs": 4,
-   "pushes": 2.6666666666666665,
-   "falls": 2.3333333333333335,
-   "rescueRate": 0.2857142857142857,
-   "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 25,
-   "parts": {
-    "firstWin": 12,
-    "newStars": 11.333333333333332,
-    "hugs": 4,
-    "rests": -2.3333333333333335
-   },
-   "bonusStars": 0,
-   "worldItems": 0
-  },
-  {
-   "world": "park",
-   "n": 3,
-   "type": "meadow",
-   "target": 105,
-   "runs": 3,
-   "wins": 3,
-   "time": 21.23333333333341,
-   "winTimes": [
-    20.53333333333345,
-    21.23333333333341,
-    46.19999999999866
+    20.2166666666668,
+    21.73333333333338,
+    20.700000000000106
    ],
    "hugs": 5,
    "playerHugs": 3.6666666666666665,
-   "pushes": 3.3333333333333335,
-   "falls": 3.3333333333333335,
-   "rescueRate": 0.9,
+   "pushes": 0,
+   "falls": 0,
+   "rescueRate": null,
    "rests": 0,
    "stars": 3,
-   "coins": 30.666666666666668,
+   "coins": 29.666666666666668,
    "parts": {
-    "firstWin": 13,
+    "firstWin": 12,
     "newStars": 13,
     "star": 1,
     "hugs": 3.6666666666666665
@@ -1203,32 +1169,61 @@
   },
   {
    "world": "park",
+   "n": 3,
+   "type": "meadow",
+   "target": 105,
+   "runs": 3,
+   "wins": 3,
+   "time": 29.86666666666625,
+   "winTimes": [
+    21.18333333333341,
+    29.86666666666625,
+    32.666666666666096
+   ],
+   "hugs": 5,
+   "playerHugs": 4,
+   "pushes": 2.3333333333333335,
+   "falls": 2.3333333333333335,
+   "rescueRate": 0.8571428571428571,
+   "rests": 0,
+   "stars": 3,
+   "coins": 32,
+   "parts": {
+    "firstWin": 13,
+    "newStars": 13,
+    "star": 2,
+    "hugs": 4
+   },
+   "bonusStars": 0.6666666666666666,
+   "worldItems": 0
+  },
+  {
+   "world": "park",
    "n": 4,
    "type": "meadow",
    "target": 120,
    "runs": 3,
    "wins": 3,
-   "time": 22.31666666666668,
+   "time": 22.78333333333332,
    "winTimes": [
-    22.31666666666668,
-    20.866666666666763,
-    22.483333333333338
+    23.21666666666663,
+    21.250000000000075,
+    22.78333333333332
    ],
    "hugs": 5,
-   "playerHugs": 4,
-   "pushes": 0.3333333333333333,
-   "falls": 0.3333333333333333,
-   "rescueRate": 0,
+   "playerHugs": 4.333333333333333,
+   "pushes": 0,
+   "falls": 0,
+   "rescueRate": null,
    "rests": 0,
    "stars": 3,
-   "coins": 31,
+   "coins": 30.333333333333332,
    "parts": {
     "firstWin": 13,
     "newStars": 13,
-    "hugs": 4,
-    "star": 1
+    "hugs": 4.333333333333334
    },
-   "bonusStars": 0.3333333333333333,
+   "bonusStars": 0,
    "worldItems": 0
   },
   {
@@ -1238,28 +1233,26 @@
    "target": 135,
    "runs": 3,
    "wins": 3,
-   "time": 60.7166666666645,
+   "time": 27.18333333333307,
    "winTimes": [
-    113.01666666666154,
-    60.7166666666645,
-    32.49999999999944
+    29.533333333332937,
+    27.18333333333307,
+    24.8833333333332
    ],
    "hugs": 6,
-   "playerHugs": 4.666666666666667,
-   "pushes": 9.333333333333334,
-   "falls": 9.333333333333334,
-   "rescueRate": 0.7142857142857143,
-   "rests": 2,
-   "stars": 2.3333333333333335,
-   "coins": 25.333333333333332,
+   "playerHugs": 5,
+   "pushes": 1.3333333333333333,
+   "falls": 1.3333333333333333,
+   "rescueRate": 0.75,
+   "rests": 0,
+   "stars": 3,
+   "coins": 32,
    "parts": {
     "firstWin": 14,
-    "newStars": 9.666666666666666,
-    "star": 2,
-    "hugs": 4.666666666666666,
-    "rests": -5
+    "newStars": 13,
+    "hugs": 5
    },
-   "bonusStars": 0.6666666666666666,
+   "bonusStars": 0,
    "worldItems": 0
   },
   {
@@ -1269,28 +1262,26 @@
    "target": 150,
    "runs": 3,
    "wins": 3,
-   "time": 44.816666666665405,
+   "time": 23.583333333333275,
    "winTimes": [
-    125.51666666666083,
-    36.18333333333256,
-    44.816666666665405
+    31.516666666666158,
+    23.583333333333275,
+    22.883333333333315
    ],
    "hugs": 6,
    "playerHugs": 5.333333333333333,
-   "pushes": 10.333333333333334,
-   "falls": 9.666666666666666,
-   "rescueRate": 0.7241379310344828,
+   "pushes": 2,
+   "falls": 2,
+   "rescueRate": 0.6666666666666666,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 29.333333333333332,
+   "stars": 3,
+   "coins": 33.333333333333336,
    "parts": {
     "firstWin": 15,
-    "newStars": 11.333333333333332,
-    "hugs": 5.333333333333334,
-    "rests": -3.3333333333333335,
-    "star": 1
+    "newStars": 13,
+    "hugs": 5.333333333333334
    },
-   "bonusStars": 0.3333333333333333,
+   "bonusStars": 0,
    "worldItems": 0
   },
   {
@@ -1300,17 +1291,17 @@
    "target": 165,
    "runs": 3,
    "wins": 3,
-   "time": 25.23333333333318,
+   "time": 27.516666666666385,
    "winTimes": [
-    24.41666666666656,
-    27.716666666666374,
-    25.23333333333318
+    25.916666666666476,
+    27.516666666666385,
+    46.86666666666529
    ],
    "hugs": 6,
    "playerHugs": 5,
-   "pushes": 1,
-   "falls": 1,
-   "rescueRate": 0.6666666666666666,
+   "pushes": 3.6666666666666665,
+   "falls": 3.3333333333333335,
+   "rescueRate": 1,
    "rests": 0,
    "stars": 3,
    "coins": 33,
@@ -1329,26 +1320,25 @@
    "target": 180,
    "runs": 3,
    "wins": 3,
-   "time": 48.93333333333184,
+   "time": 35.09999999999929,
    "winTimes": [
-    48.083333333331886,
-    48.93333333333184,
-    184.68333333337245
+    25.416666666666504,
+    35.09999999999929,
+    46.766666666665294
    ],
    "hugs": 6,
    "playerHugs": 5,
-   "pushes": 13.333333333333334,
-   "falls": 13.333333333333334,
-   "rescueRate": 0.65,
+   "pushes": 4,
+   "falls": 4,
+   "rescueRate": 0.9166666666666666,
    "rests": 0,
-   "stars": 2.3333333333333335,
-   "coins": 28.333333333333332,
+   "stars": 3,
+   "coins": 35,
    "parts": {
     "firstWin": 16,
-    "newStars": 10,
+    "newStars": 13,
     "star": 1,
-    "hugs": 5,
-    "rests": -3.6666666666666665
+    "hugs": 5
    },
    "bonusStars": 0.3333333333333333,
    "worldItems": 0
@@ -1360,25 +1350,24 @@
    "target": 195,
    "runs": 3,
    "wins": 3,
-   "time": 59.09999999999793,
+   "time": 28.849999999999643,
    "winTimes": [
-    59.09999999999793,
-    27.216666666666402,
-    170.0166666666941
+    36.89999999999919,
+    26.883333333333088,
+    28.849999999999643
    ],
    "hugs": 7,
    "playerHugs": 5.666666666666667,
-   "pushes": 9.666666666666666,
-   "falls": 9.666666666666666,
-   "rescueRate": 0.5862068965517241,
+   "pushes": 2.6666666666666665,
+   "falls": 2.6666666666666665,
+   "rescueRate": 0.875,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 30,
+   "stars": 3,
+   "coins": 35.666666666666664,
    "parts": {
     "firstWin": 17,
-    "newStars": 11.333333333333332,
-    "hugs": 5.666666666666667,
-    "rests": -4
+    "newStars": 13,
+    "hugs": 5.666666666666667
    },
    "bonusStars": 0,
    "worldItems": 0
@@ -1390,25 +1379,25 @@
    "target": 210,
    "runs": 3,
    "wins": 3,
-   "time": 47.33333333333193,
+   "time": 33.18333333333273,
    "winTimes": [
-    47.33333333333193,
-    32.316666666666116,
-    55.58333333333146
+    37.56666666666582,
+    30.549999999999546,
+    33.18333333333273
    ],
    "hugs": 7,
-   "playerHugs": 6.333333333333333,
-   "pushes": 6,
-   "falls": 5.333333333333333,
-   "rescueRate": 1,
+   "playerHugs": 6.666666666666667,
+   "pushes": 3,
+   "falls": 3,
+   "rescueRate": 0.7777777777777778,
    "rests": 0,
    "stars": 3,
-   "coins": 38.333333333333336,
+   "coins": 38.666666666666664,
    "parts": {
     "firstWin": 18,
     "newStars": 13,
-    "star": 1,
-    "hugs": 6.333333333333334
+    "hugs": 6.666666666666667,
+    "star": 1
    },
    "bonusStars": 0.3333333333333333,
    "worldItems": 0
@@ -1420,26 +1409,27 @@
    "target": 225,
    "runs": 3,
    "wins": 3,
-   "time": 35.283333333332614,
+   "time": 41.84999999999891,
    "winTimes": [
-    35.283333333332614,
-    33.333333333332725,
-    37.59999999999915
+    34.699999999999314,
+    41.84999999999891,
+    51.316666666665036
    ],
    "hugs": 7,
-   "playerHugs": 7,
-   "pushes": 5.333333333333333,
-   "falls": 5.333333333333333,
-   "rescueRate": 1,
+   "playerHugs": 6.666666666666667,
+   "pushes": 7.666666666666667,
+   "falls": 7.666666666666667,
+   "rescueRate": 0.8695652173913043,
    "rests": 0,
    "stars": 3,
-   "coins": 38,
+   "coins": 39.666666666666664,
    "parts": {
     "firstWin": 18,
     "newStars": 13,
-    "hugs": 7
+    "hugs": 6.666666666666667,
+    "star": 2
    },
-   "bonusStars": 0,
+   "bonusStars": 0.6666666666666666,
    "worldItems": 0
   },
   {
@@ -1449,28 +1439,27 @@
    "target": 240,
    "runs": 3,
    "wins": 3,
-   "time": 100.59999999999557,
+   "time": 38.316666666665775,
    "winTimes": [
-    100.59999999999557,
-    54.56666666666485,
-    123.96666666666091
+    31.69999999999948,
+    51.58333333333169,
+    38.316666666665775
    ],
    "hugs": 7,
-   "playerHugs": 6.333333333333333,
-   "pushes": 11.333333333333334,
-   "falls": 11,
-   "rescueRate": 0.696969696969697,
-   "rests": 5,
-   "stars": 2.3333333333333335,
-   "coins": 28.666666666666668,
+   "playerHugs": 5,
+   "pushes": 6.666666666666667,
+   "falls": 6.666666666666667,
+   "rescueRate": 0.85,
+   "rests": 0,
+   "stars": 3,
+   "coins": 39,
    "parts": {
     "firstWin": 19,
-    "newStars": 9.666666666666666,
-    "hugs": 6.333333333333334,
-    "rests": -9.333333333333334,
-    "star": 3
+    "newStars": 13,
+    "hugs": 5,
+    "star": 2
    },
-   "bonusStars": 1,
+   "bonusStars": 0.6666666666666666,
    "worldItems": 0
   },
   {
@@ -1480,27 +1469,26 @@
    "target": 255,
    "runs": 3,
    "wins": 3,
-   "time": 41.14999999999895,
+   "time": 53.28333333333159,
    "winTimes": [
-    34.91666666666597,
-    41.14999999999895,
-    43.78333333333213
+    53.28333333333159,
+    75.38333333333034,
+    35.4833333333326
    ],
    "hugs": 8,
-   "playerHugs": 7.333333333333333,
-   "pushes": 4,
-   "falls": 3.3333333333333335,
+   "playerHugs": 7.666666666666667,
+   "pushes": 6.666666666666667,
+   "falls": 6.666666666666667,
    "rescueRate": 1,
    "rests": 0,
    "stars": 3,
-   "coins": 41.333333333333336,
+   "coins": 40.666666666666664,
    "parts": {
     "firstWin": 20,
     "newStars": 13,
-    "hugs": 7.333333333333333,
-    "star": 1
+    "hugs": 7.666666666666666
    },
-   "bonusStars": 0.3333333333333333,
+   "bonusStars": 0,
    "worldItems": 0
   },
   {
@@ -1510,27 +1498,27 @@
    "target": 270,
    "runs": 3,
    "wins": 3,
-   "time": 51.24999999999837,
+   "time": 51.783333333331676,
    "winTimes": [
-    51.24999999999837,
-    52.799999999998285,
-    48.69999999999852
+    51.783333333331676,
+    54.166666666664874,
+    37.2833333333325
    ],
    "hugs": 8,
    "playerHugs": 7,
-   "pushes": 7,
-   "falls": 6.666666666666667,
-   "rescueRate": 0.95,
+   "pushes": 5,
+   "falls": 5,
+   "rescueRate": 0.8666666666666667,
    "rests": 0,
    "stars": 3,
-   "coins": 42,
+   "coins": 41,
    "parts": {
     "firstWin": 20,
     "newStars": 13,
-    "star": 2,
+    "star": 1,
     "hugs": 7
    },
-   "bonusStars": 0.6666666666666666,
+   "bonusStars": 0.3333333333333333,
    "worldItems": 0
   },
   {
@@ -1540,24 +1528,24 @@
    "target": 285,
    "runs": 3,
    "wins": 3,
-   "time": 37.8666666666658,
+   "time": 47.53333333333192,
    "winTimes": [
-    46.216666666665326,
-    37.8666666666658,
-    30.599999999999543
+    47.53333333333192,
+    42.96666666666551,
+    50.733333333331736
    ],
    "hugs": 8,
-   "playerHugs": 7.333333333333333,
-   "pushes": 2.6666666666666665,
-   "falls": 2.3333333333333335,
-   "rescueRate": 1,
+   "playerHugs": 7.666666666666667,
+   "pushes": 5.333333333333333,
+   "falls": 5.333333333333333,
+   "rescueRate": 0.9375,
    "rests": 0,
    "stars": 3,
-   "coins": 41.333333333333336,
+   "coins": 41.666666666666664,
    "parts": {
     "firstWin": 21,
     "newStars": 13,
-    "hugs": 7.333333333333334
+    "hugs": 7.666666666666666
    },
    "bonusStars": 0,
    "worldItems": 0
@@ -1569,26 +1557,25 @@
    "target": 300,
    "runs": 3,
    "wins": 3,
-   "time": 45.516666666665365,
+   "time": 37.48333333333249,
    "winTimes": [
-    45.516666666665365,
-    155.233333333349,
-    44.9166666666654
+    50.499999999998415,
+    37.48333333333249,
+    35.59999999999926
    ],
    "hugs": 8,
    "playerHugs": 7.666666666666667,
-   "pushes": 11.333333333333334,
-   "falls": 11,
-   "rescueRate": 0.8181818181818182,
+   "pushes": 4,
+   "falls": 4,
+   "rescueRate": 0.8333333333333334,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 37,
+   "stars": 3,
+   "coins": 43.666666666666664,
    "parts": {
     "firstWin": 22,
-    "newStars": 11.333333333333332,
-    "hugs": 7.666666666666666,
-    "rests": -5,
-    "star": 1
+    "newStars": 13,
+    "star": 1,
+    "hugs": 7.666666666666666
    },
    "bonusStars": 0.3333333333333333,
    "worldItems": 0
@@ -1600,28 +1587,27 @@
    "target": 315,
    "runs": 3,
    "wins": 3,
-   "time": 91.03333333332945,
+   "time": 58.46666666666463,
    "winTimes": [
-    91.03333333332945,
-    180.25000000003558,
-    34.966666666665965
+    63.44999999999768,
+    47.8833333333319,
+    58.46666666666463
    ],
    "hugs": 9,
-   "playerHugs": 8,
-   "pushes": 14.333333333333334,
-   "falls": 14.333333333333334,
-   "rescueRate": 0.6744186046511628,
+   "playerHugs": 7.666666666666667,
+   "pushes": 10.333333333333334,
+   "falls": 10.333333333333334,
+   "rescueRate": 1,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 37.666666666666664,
+   "stars": 3,
+   "coins": 43.666666666666664,
    "parts": {
     "firstWin": 22,
-    "newStars": 11.333333333333332,
-    "star": 2,
-    "hugs": 8,
-    "rests": -5.666666666666667
+    "newStars": 13,
+    "star": 1,
+    "hugs": 7.666666666666666
    },
-   "bonusStars": 0.6666666666666666,
+   "bonusStars": 0.3333333333333333,
    "worldItems": 0
   },
   {
@@ -1631,28 +1617,26 @@
    "target": 330,
    "runs": 3,
    "wins": 3,
-   "time": 84.06666666666318,
+   "time": 68.93333333333071,
    "winTimes": [
-    71.66666666666389,
-    126.11666666666079,
-    84.06666666666318
+    68.93333333333071,
+    50.04999999999844,
+    78.21666666666351
    ],
    "hugs": 9,
-   "playerHugs": 6.666666666666667,
-   "pushes": 14,
-   "falls": 13.666666666666666,
-   "rescueRate": 0.7560975609756098,
+   "playerHugs": 8.666666666666666,
+   "pushes": 9,
+   "falls": 9,
+   "rescueRate": 0.8888888888888888,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 37,
+   "stars": 3,
+   "coins": 44.666666666666664,
    "parts": {
     "firstWin": 23,
-    "newStars": 11.333333333333332,
-    "star": 1,
-    "hugs": 6.666666666666666,
-    "rests": -5
+    "newStars": 13,
+    "hugs": 8.666666666666666
    },
-   "bonusStars": 0.3333333333333333,
+   "bonusStars": 0,
    "worldItems": 0
   },
   {
@@ -1662,28 +1646,27 @@
    "target": 345,
    "runs": 3,
    "wins": 3,
-   "time": 99.083333333329,
+   "time": 75.73333333333032,
    "winTimes": [
-    99.083333333329,
-    134.41666666666578,
-    59.066666666664595
+    47.966666666665226,
+    75.73333333333032,
+    78.33333333333017
    ],
    "hugs": 9,
    "playerHugs": 7.666666666666667,
-   "pushes": 13.666666666666666,
-   "falls": 13.333333333333334,
-   "rescueRate": 0.8,
+   "pushes": 11.666666666666666,
+   "falls": 11.666666666666666,
+   "rescueRate": 0.9428571428571428,
    "rests": 0,
-   "stars": 2.6666666666666665,
-   "coins": 41,
+   "stars": 3,
+   "coins": 46.666666666666664,
    "parts": {
     "firstWin": 24,
-    "newStars": 11.333333333333332,
-    "star": 3,
-    "hugs": 7.666666666666666,
-    "rests": -5
+    "newStars": 13,
+    "star": 2,
+    "hugs": 7.666666666666666
    },
-   "bonusStars": 1,
+   "bonusStars": 0.6666666666666666,
    "worldItems": 0
   },
   {
@@ -1693,29 +1676,28 @@
    "target": 360,
    "runs": 3,
    "wins": 3,
-   "time": 162.8833333333551,
+   "time": 75.83333333333032,
    "winTimes": [
-    162.8833333333551,
-    207.3833333333905,
-    93.099999999996
+    75.83333333333032,
+    45.38333333333204,
+    78.53333333333016
    ],
    "hugs": 11,
-   "playerHugs": 9.333333333333334,
-   "pushes": 24,
-   "falls": 23.333333333333332,
-   "rescueRate": 0.8285714285714286,
-   "rests": 5,
-   "stars": 2.3333333333333335,
-   "coins": 53.333333333333336,
+   "playerHugs": 10.333333333333334,
+   "pushes": 10.666666666666666,
+   "falls": 10.666666666666666,
+   "rescueRate": 1,
+   "rests": 0,
+   "stars": 3,
+   "coins": 67,
    "parts": {
     "firstWin": 25,
-    "newStars": 9.666666666666666,
-    "star": 4,
-    "hugs": 9.333333333333334,
-    "rain": 16.333333333333332,
-    "rests": -11
+    "newStars": 13,
+    "star": 2,
+    "hugs": 10.333333333333332,
+    "rain": 16.666666666666668
    },
-   "bonusStars": 1.3333333333333333,
+   "bonusStars": 0.6666666666666666,
    "worldItems": 0
   },
   {
@@ -4763,70 +4745,70 @@
   }
  ],
  "runs": [
-{"world":"park","n":1,"type":"classic","style":"careful","seed":101013,"win":true,"ended":true,"time":23.116666666666635,"target":75,"hugs":5,"playerHugs":5,"pushes":3,"falls":3,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":23.116666666666635,"reason":"firstWin","amount":11},{"t":23.116666666666635,"reason":"newStars","amount":13},{"t":23.116666666666635,"reason":"hugs","amount":5}],"events":19,"logFull":false,"maxGap":4.183333333333324,"noHug":9.483333333333384},
-{"world":"park","n":1,"type":"classic","style":"careful","seed":101020,"win":true,"ended":true,"time":19.300000000000185,"target":75,"hugs":5,"playerHugs":4,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":28,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":19.300000000000185,"reason":"firstWin","amount":11},{"t":19.300000000000185,"reason":"newStars","amount":13},{"t":19.300000000000185,"reason":"hugs","amount":4}],"events":15,"logFull":false,"maxGap":7.04999999999998,"noHug":7.04999999999998},
-{"world":"park","n":1,"type":"classic","style":"careful","seed":101027,"win":true,"ended":true,"time":19.16666666666686,"target":75,"hugs":5,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":19.16666666666686,"reason":"firstWin","amount":11},{"t":19.16666666666686,"reason":"newStars","amount":13},{"t":19.16666666666686,"reason":"hugs","amount":5}],"events":13,"logFull":false,"maxGap":4.849999999999988,"noHug":5.433333333333319},
-{"world":"park","n":2,"type":"meadow","style":"careful","seed":102022,"win":true,"ended":true,"time":21.3833333333334,"target":90,"hugs":5,"playerHugs":4,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":21.3833333333334,"reason":"firstWin","amount":12},{"t":21.3833333333334,"reason":"newStars","amount":13},{"t":21.3833333333334,"reason":"hugs","amount":4}],"events":14,"logFull":false,"maxGap":8.733333333333347,"noHug":8.733333333333347},
-{"world":"park","n":2,"type":"meadow","style":"careful","seed":102029,"win":true,"ended":true,"time":89.34999999999621,"target":90,"hugs":5,"playerHugs":5,"pushes":7,"falls":6,"playerFalls":1,"rescues":1,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":18,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":8},{"reason":"hugs","amount":5},{"reason":"rests","amount":-7}],"coinsEvents":[{"t":89.34999999999621,"reason":"firstWin","amount":12},{"t":89.34999999999621,"reason":"newStars","amount":8},{"t":89.34999999999621,"reason":"hugs","amount":5},{"t":89.34999999999621,"reason":"rests","amount":-7}],"events":39,"logFull":false,"maxGap":26.333333333331844,"noHug":76.58333333333027},
-{"world":"park","n":2,"type":"meadow","style":"careful","seed":102036,"win":true,"ended":true,"time":20.91666666666676,"target":90,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":28,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":13},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":20.91666666666676,"reason":"firstWin","amount":12},{"t":20.91666666666676,"reason":"newStars","amount":13},{"t":20.91666666666676,"reason":"hugs","amount":3}],"events":13,"logFull":false,"maxGap":8.666666666666677,"noHug":8.666666666666677},
-{"world":"park","n":3,"type":"meadow","style":"careful","seed":103031,"win":true,"ended":true,"time":20.53333333333345,"target":105,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":12.5000000000002,"reason":"star","amount":3},{"t":20.53333333333345,"reason":"firstWin","amount":13},{"t":20.53333333333345,"reason":"newStars","amount":13},{"t":20.53333333333345,"reason":"hugs","amount":4}],"events":14,"logFull":false,"maxGap":8.283333333333324,"noHug":8.283333333333324},
-{"world":"park","n":3,"type":"meadow","style":"careful","seed":103038,"win":true,"ended":true,"time":21.23333333333341,"target":105,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":30,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":21.23333333333341,"reason":"firstWin","amount":13},{"t":21.23333333333341,"reason":"newStars","amount":13},{"t":21.23333333333341,"reason":"hugs","amount":4}],"events":13,"logFull":false,"maxGap":8.98333333333336,"noHug":8.98333333333336},
-{"world":"park","n":3,"type":"meadow","style":"careful","seed":103045,"win":true,"ended":true,"time":46.19999999999866,"target":105,"hugs":5,"playerHugs":3,"pushes":10,"falls":10,"playerFalls":2,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":46.19999999999866,"reason":"firstWin","amount":13},{"t":46.19999999999866,"reason":"newStars","amount":13},{"t":46.19999999999866,"reason":"hugs","amount":3}],"events":44,"logFull":false,"maxGap":6.883333333333314,"noHug":21.466666666665546},
-{"world":"park","n":4,"type":"meadow","style":"careful","seed":104040,"win":true,"ended":true,"time":22.31666666666668,"target":120,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":22.31666666666668,"reason":"firstWin","amount":13},{"t":22.31666666666668,"reason":"newStars","amount":13},{"t":22.31666666666668,"reason":"hugs","amount":3}],"events":15,"logFull":false,"maxGap":10.066666666666746,"noHug":10.066666666666746},
-{"world":"park","n":4,"type":"meadow","style":"careful","seed":104047,"win":true,"ended":true,"time":20.866666666666763,"target":120,"hugs":5,"playerHugs":4,"pushes":1,"falls":1,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":30,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":20.866666666666763,"reason":"firstWin","amount":13},{"t":20.866666666666763,"reason":"newStars","amount":13},{"t":20.866666666666763,"reason":"hugs","amount":4}],"events":13,"logFull":false,"maxGap":8.550000000000004,"noHug":8.550000000000004},
-{"world":"park","n":4,"type":"meadow","style":"careful","seed":104054,"win":true,"ended":true,"time":22.483333333333338,"target":120,"hugs":5,"playerHugs":5,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":14.266666666666955,"reason":"star","amount":3},{"t":22.483333333333338,"reason":"firstWin","amount":13},{"t":22.483333333333338,"reason":"newStars","amount":13},{"t":22.483333333333338,"reason":"hugs","amount":5}],"events":14,"logFull":false,"maxGap":8.433333333333332,"noHug":10.233333333333421},
-{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":113.01666666666154,"target":135,"hugs":6,"playerHugs":4,"pushes":14,"falls":14,"playerFalls":3,"rescues":8,"rests":5,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":20,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":8},{"reason":"star","amount":3},{"reason":"hugs","amount":4},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":21.533333333333392,"reason":"star","amount":3},{"t":113.01666666666154,"reason":"firstWin","amount":14},{"t":113.01666666666154,"reason":"newStars","amount":8},{"t":113.01666666666154,"reason":"hugs","amount":4},{"t":113.01666666666154,"reason":"rests","amount":-9}],"events":72,"logFull":false,"maxGap":26.183333333331852,"noHug":67.64999999999617},
-{"world":"park","n":5,"type":"village","style":"careful","seed":105056,"win":true,"ended":true,"time":60.7166666666645,"target":135,"hugs":6,"playerHugs":6,"pushes":8,"falls":8,"playerFalls":3,"rescues":6,"rests":2,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":2,"coins":22,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":8},{"reason":"hugs","amount":6},{"reason":"rests","amount":-6}],"coinsEvents":[{"t":60.7166666666645,"reason":"firstWin","amount":14},{"t":60.7166666666645,"reason":"newStars","amount":8},{"t":60.7166666666645,"reason":"hugs","amount":6},{"t":60.7166666666645,"reason":"rests","amount":-6}],"events":44,"logFull":false,"maxGap":5.983333333333317,"noHug":35.41666666666594},
-{"world":"park","n":5,"type":"village","style":"careful","seed":105063,"win":true,"ended":true,"time":32.49999999999944,"target":135,"hugs":6,"playerHugs":4,"pushes":6,"falls":6,"playerFalls":2,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":26.316666666666453,"reason":"star","amount":3},{"t":32.49999999999944,"reason":"firstWin","amount":14},{"t":32.49999999999944,"reason":"newStars","amount":13},{"t":32.49999999999944,"reason":"hugs","amount":4}],"events":38,"logFull":false,"maxGap":5.633333333333319,"noHug":10.38333333333326},
-{"world":"park","n":5,"type":"village","style":"reckless","seed":105049,"win":true,"ended":true,"time":49.799999999998455,"target":135,"hugs":6,"playerHugs":5,"pushes":8,"falls":8,"playerFalls":2,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":49.799999999998455,"reason":"firstWin","amount":14},{"t":49.799999999998455,"reason":"newStars","amount":13},{"t":49.799999999998455,"reason":"hugs","amount":5}],"events":40,"logFull":false,"maxGap":5.799999999999985,"noHug":26.883333333333088},
-{"world":"park","n":6,"type":"village","style":"careful","seed":106058,"win":true,"ended":true,"time":125.51666666666083,"target":150,"hugs":6,"playerHugs":6,"pushes":18,"falls":18,"playerFalls":3,"rescues":11,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":1,"thrownOut":0,"stars":2,"coins":19,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":8},{"reason":"hugs","amount":6},{"reason":"rests","amount":-10}],"coinsEvents":[{"t":125.51666666666083,"reason":"firstWin","amount":15},{"t":125.51666666666083,"reason":"newStars","amount":8},{"t":125.51666666666083,"reason":"hugs","amount":6},{"t":125.51666666666083,"reason":"rests","amount":-10}],"events":89,"logFull":false,"maxGap":9.84999999999944,"noHug":71.91666666666259},
-{"world":"park","n":6,"type":"village","style":"careful","seed":106065,"win":true,"ended":true,"time":36.18333333333256,"target":150,"hugs":6,"playerHugs":5,"pushes":4,"falls":3,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":3,"slips":0,"thrownOut":0,"stars":3,"coins":36,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":19.616666666666834,"reason":"star","amount":3},{"t":36.18333333333256,"reason":"firstWin","amount":15},{"t":36.18333333333256,"reason":"newStars","amount":13},{"t":36.18333333333256,"reason":"hugs","amount":5}],"events":30,"logFull":false,"maxGap":9.116666666666832,"noHug":11.933333333333506},
-{"world":"park","n":6,"type":"village","style":"careful","seed":106072,"win":true,"ended":true,"time":44.816666666665405,"target":150,"hugs":6,"playerHugs":5,"pushes":9,"falls":8,"playerFalls":1,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":44.816666666665405,"reason":"firstWin","amount":15},{"t":44.816666666665405,"reason":"newStars","amount":13},{"t":44.816666666665405,"reason":"hugs","amount":5}],"events":41,"logFull":false,"maxGap":5.000000000000005,"noHug":15.08333333333248},
-{"world":"park","n":7,"type":"village","style":"careful","seed":107067,"win":true,"ended":true,"time":24.41666666666656,"target":165,"hugs":6,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":24.41666666666656,"reason":"firstWin","amount":15},{"t":24.41666666666656,"reason":"newStars","amount":13},{"t":24.41666666666656,"reason":"hugs","amount":4}],"events":16,"logFull":false,"maxGap":6.099999999999984,"noHug":9.133333333333367},
-{"world":"park","n":7,"type":"village","style":"careful","seed":107074,"win":true,"ended":true,"time":27.716666666666374,"target":165,"hugs":6,"playerHugs":6,"pushes":2,"falls":2,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":27.716666666666374,"reason":"firstWin","amount":15},{"t":27.716666666666374,"reason":"newStars","amount":13},{"t":27.716666666666374,"reason":"hugs","amount":6}],"events":17,"logFull":false,"maxGap":8.066666666666647,"noHug":11.96666666666684},
-{"world":"park","n":7,"type":"village","style":"careful","seed":107081,"win":true,"ended":true,"time":25.23333333333318,"target":165,"hugs":6,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":25.23333333333318,"reason":"firstWin","amount":15},{"t":25.23333333333318,"reason":"newStars","amount":13},{"t":25.23333333333318,"reason":"hugs","amount":5}],"events":15,"logFull":false,"maxGap":9.433333333333382,"noHug":9.433333333333382},
-{"world":"park","n":8,"type":"river","style":"careful","seed":108076,"win":true,"ended":true,"time":48.083333333331886,"target":180,"hugs":6,"playerHugs":5,"pushes":8,"falls":8,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":45.89999999999868,"reason":"star","amount":3},{"t":48.083333333331886,"reason":"firstWin","amount":16},{"t":48.083333333331886,"reason":"newStars","amount":13},{"t":48.083333333331886,"reason":"hugs","amount":5}],"events":41,"logFull":false,"maxGap":9.600000000000056,"noHug":26.233333333331846},
-{"world":"park","n":8,"type":"river","style":"careful","seed":108083,"win":true,"ended":true,"time":48.93333333333184,"target":180,"hugs":6,"playerHugs":6,"pushes":10,"falls":10,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":48.93333333333184,"reason":"firstWin","amount":16},{"t":48.93333333333184,"reason":"newStars","amount":13},{"t":48.93333333333184,"reason":"hugs","amount":6}],"events":43,"logFull":false,"maxGap":5.933333333333318,"noHug":17.683333333332506},
-{"world":"park","n":8,"type":"river","style":"careful","seed":108090,"win":true,"ended":true,"time":184.68333333337245,"target":180,"hugs":6,"playerHugs":4,"pushes":22,"falls":22,"playerFalls":4,"rescues":12,"rests":10,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":1,"coins":13,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":4},{"reason":"hugs","amount":4},{"reason":"rests","amount":-11}],"coinsEvents":[{"t":184.68333333337245,"reason":"firstWin","amount":16},{"t":184.68333333337245,"reason":"newStars","amount":4},{"t":184.68333333337245,"reason":"hugs","amount":4},{"t":184.68333333337245,"reason":"rests","amount":-11}],"events":99,"logFull":false,"maxGap":21.033333333350072,"noHug":94.41666666666259},
-{"world":"park","n":9,"type":"river","style":"careful","seed":109085,"win":true,"ended":true,"time":59.09999999999793,"target":195,"hugs":7,"playerHugs":5,"pushes":7,"falls":7,"playerFalls":3,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":59.09999999999793,"reason":"firstWin","amount":17},{"t":59.09999999999793,"reason":"newStars","amount":13},{"t":59.09999999999793,"reason":"hugs","amount":5}],"events":40,"logFull":false,"maxGap":9.333333333333377,"noHug":34.69999999999814},
-{"world":"park","n":9,"type":"river","style":"careful","seed":109092,"win":true,"ended":true,"time":27.216666666666402,"target":195,"hugs":7,"playerHugs":7,"pushes":3,"falls":3,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":27.216666666666402,"reason":"firstWin","amount":17},{"t":27.216666666666402,"reason":"newStars","amount":13},{"t":27.216666666666402,"reason":"hugs","amount":7}],"events":23,"logFull":false,"maxGap":8.099999999999982,"noHug":9.333333333333377},
-{"world":"park","n":9,"type":"river","style":"careful","seed":109099,"win":true,"ended":true,"time":170.0166666666941,"target":195,"hugs":7,"playerHugs":5,"pushes":19,"falls":19,"playerFalls":4,"rescues":8,"rests":10,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":18,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":8},{"reason":"hugs","amount":5},{"reason":"rests","amount":-12}],"coinsEvents":[{"t":170.0166666666941,"reason":"firstWin","amount":17},{"t":170.0166666666941,"reason":"newStars","amount":8},{"t":170.0166666666941,"reason":"hugs","amount":5},{"t":170.0166666666941,"reason":"rests","amount":-12}],"events":88,"logFull":false,"maxGap":20.416666666682914,"noHug":80.3500000000304},
-{"world":"park","n":10,"type":"river","style":"careful","seed":110094,"win":true,"ended":true,"time":47.33333333333193,"target":210,"hugs":7,"playerHugs":5,"pushes":6,"falls":5,"playerFalls":2,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":39,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":13.016666666666893,"reason":"star","amount":3},{"t":47.33333333333193,"reason":"firstWin","amount":18},{"t":47.33333333333193,"reason":"newStars","amount":13},{"t":47.33333333333193,"reason":"hugs","amount":5}],"events":37,"logFull":false,"maxGap":8.733333333333347,"noHug":15.916666666667037},
-{"world":"park","n":10,"type":"river","style":"careful","seed":110101,"win":true,"ended":true,"time":32.316666666666116,"target":210,"hugs":7,"playerHugs":7,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":32.316666666666116,"reason":"firstWin","amount":18},{"t":32.316666666666116,"reason":"newStars","amount":13},{"t":32.316666666666116,"reason":"hugs","amount":7}],"events":16,"logFull":false,"maxGap":14.43333333333363,"noHug":14.43333333333363},
-{"world":"park","n":10,"type":"river","style":"careful","seed":110108,"win":true,"ended":true,"time":55.58333333333146,"target":210,"hugs":7,"playerHugs":7,"pushes":11,"falls":10,"playerFalls":2,"rescues":10,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":55.58333333333146,"reason":"firstWin","amount":18},{"t":55.58333333333146,"reason":"newStars","amount":13},{"t":55.58333333333146,"reason":"hugs","amount":7}],"events":53,"logFull":false,"maxGap":5.583333333333319,"noHug":17.99999999999898},
-{"world":"park","n":10,"type":"river","style":"reckless","seed":110094,"win":true,"ended":true,"time":35.91666666666591,"target":210,"hugs":7,"playerHugs":7,"pushes":6,"falls":6,"playerFalls":1,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":35.91666666666591,"reason":"firstWin","amount":18},{"t":35.91666666666591,"reason":"newStars","amount":13},{"t":35.91666666666591,"reason":"hugs","amount":7}],"events":42,"logFull":false,"maxGap":5.449999999999986,"noHug":18.03333333333359},
-{"world":"park","n":11,"type":"rooms","style":"careful","seed":111103,"win":true,"ended":true,"time":35.283333333332614,"target":225,"hugs":7,"playerHugs":7,"pushes":6,"falls":6,"playerFalls":1,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":35.283333333332614,"reason":"firstWin","amount":18},{"t":35.283333333332614,"reason":"newStars","amount":13},{"t":35.283333333332614,"reason":"hugs","amount":7}],"events":31,"logFull":false,"maxGap":6.899999999999981,"noHug":11.999999999999318},
-{"world":"park","n":11,"type":"rooms","style":"careful","seed":111110,"win":true,"ended":true,"time":33.333333333332725,"target":225,"hugs":7,"playerHugs":7,"pushes":5,"falls":5,"playerFalls":1,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":33.333333333332725,"reason":"firstWin","amount":18},{"t":33.333333333332725,"reason":"newStars","amount":13},{"t":33.333333333332725,"reason":"hugs","amount":7}],"events":29,"logFull":false,"maxGap":7.14999999999998,"noHug":10.466666666666956},
-{"world":"park","n":11,"type":"rooms","style":"careful","seed":111117,"win":true,"ended":true,"time":37.59999999999915,"target":225,"hugs":7,"playerHugs":7,"pushes":5,"falls":5,"playerFalls":1,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":37.59999999999915,"reason":"firstWin","amount":18},{"t":37.59999999999915,"reason":"newStars","amount":13},{"t":37.59999999999915,"reason":"hugs","amount":7}],"events":30,"logFull":false,"maxGap":6.983333333333314,"noHug":14.58333333333276},
-{"world":"park","n":12,"type":"rooms","style":"careful","seed":112112,"win":true,"ended":true,"time":100.59999999999557,"target":240,"hugs":7,"playerHugs":6,"pushes":9,"falls":8,"playerFalls":1,"rescues":3,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":19,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":8},{"reason":"hugs","amount":6},{"reason":"rests","amount":-14}],"coinsEvents":[{"t":100.59999999999557,"reason":"firstWin","amount":19},{"t":100.59999999999557,"reason":"newStars","amount":8},{"t":100.59999999999557,"reason":"hugs","amount":6},{"t":100.59999999999557,"reason":"rests","amount":-14}],"events":58,"logFull":false,"maxGap":27.099999999998467,"noHug":73.1166666666638},
-{"world":"park","n":12,"type":"rooms","style":"careful","seed":112119,"win":true,"ended":true,"time":54.56666666666485,"target":240,"hugs":7,"playerHugs":7,"pushes":12,"falls":12,"playerFalls":3,"rescues":12,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":48.61666666666519,"reason":"star","amount":3},{"t":54.56666666666485,"reason":"firstWin","amount":19},{"t":54.56666666666485,"reason":"newStars","amount":13},{"t":54.56666666666485,"reason":"hugs","amount":7}],"events":60,"logFull":false,"maxGap":3.6166666666666543,"noHug":17.133333333333642},
-{"world":"park","n":12,"type":"rooms","style":"careful","seed":112126,"win":true,"ended":true,"time":123.96666666666091,"target":240,"hugs":7,"playerHugs":6,"pushes":13,"falls":13,"playerFalls":3,"rescues":8,"rests":5,"kits":0,"kisses":0,"bonusStars":2,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":25,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":8},{"reason":"star","amount":6},{"reason":"hugs","amount":6},{"reason":"rests","amount":-14}],"coinsEvents":[{"t":14.516666666666968,"reason":"star","amount":3},{"t":81.34999999999667,"reason":"star","amount":3},{"t":123.96666666666091,"reason":"firstWin","amount":19},{"t":123.96666666666091,"reason":"newStars","amount":8},{"t":123.96666666666091,"reason":"hugs","amount":6},{"t":123.96666666666091,"reason":"rests","amount":-14}],"events":73,"logFull":false,"maxGap":29.716666666664985,"noHug":99.44999999999519},
-{"world":"park","n":13,"type":"rooms","style":"careful","seed":113121,"win":true,"ended":true,"time":34.91666666666597,"target":255,"hugs":8,"playerHugs":8,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":34.91666666666597,"reason":"firstWin","amount":20},{"t":34.91666666666597,"reason":"newStars","amount":13},{"t":34.91666666666597,"reason":"hugs","amount":8}],"events":16,"logFull":false,"maxGap":14.216666666666953,"noHug":14.216666666666953},
-{"world":"park","n":13,"type":"rooms","style":"careful","seed":113128,"win":true,"ended":true,"time":41.14999999999895,"target":255,"hugs":8,"playerHugs":8,"pushes":5,"falls":3,"playerFalls":0,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":41.14999999999895,"reason":"firstWin","amount":20},{"t":41.14999999999895,"reason":"newStars","amount":13},{"t":41.14999999999895,"reason":"hugs","amount":8}],"events":37,"logFull":false,"maxGap":9.366666666666998,"noHug":14.850000000000318},
-{"world":"park","n":13,"type":"rooms","style":"careful","seed":113135,"win":true,"ended":true,"time":43.78333333333213,"target":255,"hugs":8,"playerHugs":6,"pushes":6,"falls":6,"playerFalls":1,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":12.30000000000019,"reason":"star","amount":3},{"t":43.78333333333213,"reason":"firstWin","amount":20},{"t":43.78333333333213,"reason":"newStars","amount":13},{"t":43.78333333333213,"reason":"hugs","amount":6}],"events":34,"logFull":false,"maxGap":10.566666666666771,"noHug":10.566666666666771},
-{"world":"park","n":14,"type":"arena","style":"careful","seed":114130,"win":true,"ended":true,"time":51.24999999999837,"target":270,"hugs":8,"playerHugs":6,"pushes":6,"falls":5,"playerFalls":2,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":22.066666666666695,"reason":"star","amount":3},{"t":51.24999999999837,"reason":"firstWin","amount":20},{"t":51.24999999999837,"reason":"newStars","amount":13},{"t":51.24999999999837,"reason":"hugs","amount":6}],"events":34,"logFull":false,"maxGap":5.733333333333318,"noHug":11.783333333333498},
-{"world":"park","n":14,"type":"arena","style":"careful","seed":114137,"win":true,"ended":true,"time":52.799999999998285,"target":270,"hugs":8,"playerHugs":8,"pushes":8,"falls":8,"playerFalls":0,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":52.799999999998285,"reason":"firstWin","amount":20},{"t":52.799999999998285,"reason":"newStars","amount":13},{"t":52.799999999998285,"reason":"hugs","amount":8}],"events":41,"logFull":false,"maxGap":6.9166666666662735,"noHug":11.116666666666262},
-{"world":"park","n":14,"type":"arena","style":"careful","seed":114144,"win":true,"ended":true,"time":48.69999999999852,"target":270,"hugs":8,"playerHugs":7,"pushes":7,"falls":7,"playerFalls":1,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":43,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":40.13333333333234,"reason":"star","amount":3},{"t":48.69999999999852,"reason":"firstWin","amount":20},{"t":48.69999999999852,"reason":"newStars","amount":13},{"t":48.69999999999852,"reason":"hugs","amount":7}],"events":39,"logFull":false,"maxGap":13.63333333333359,"noHug":13.63333333333359},
-{"world":"park","n":15,"type":"arena","style":"careful","seed":115139,"win":true,"ended":true,"time":46.216666666665326,"target":285,"hugs":8,"playerHugs":8,"pushes":2,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":46.216666666665326,"reason":"firstWin","amount":21},{"t":46.216666666665326,"reason":"newStars","amount":13},{"t":46.216666666665326,"reason":"hugs","amount":8}],"events":26,"logFull":false,"maxGap":18.08333333333348,"noHug":23.983333333333253},
-{"world":"park","n":15,"type":"arena","style":"careful","seed":115146,"win":true,"ended":true,"time":37.8666666666658,"target":285,"hugs":8,"playerHugs":7,"pushes":5,"falls":5,"playerFalls":1,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":37.8666666666658,"reason":"firstWin","amount":21},{"t":37.8666666666658,"reason":"newStars","amount":13},{"t":37.8666666666658,"reason":"hugs","amount":7}],"events":31,"logFull":false,"maxGap":6.750000000000011,"noHug":16.566666666667007},
-{"world":"park","n":15,"type":"arena","style":"careful","seed":115153,"win":true,"ended":true,"time":30.599999999999543,"target":285,"hugs":8,"playerHugs":7,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":30.599999999999543,"reason":"firstWin","amount":21},{"t":30.599999999999543,"reason":"newStars","amount":13},{"t":30.599999999999543,"reason":"hugs","amount":7}],"events":21,"logFull":false,"maxGap":7.450000000000047,"noHug":9.366666666666712},
-{"world":"park","n":15,"type":"arena","style":"reckless","seed":115139,"win":true,"ended":true,"time":67.44999999999746,"target":285,"hugs":8,"playerHugs":8,"pushes":13,"falls":13,"playerFalls":3,"rescues":9,"rests":3,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":2,"coins":28,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":8},{"reason":"hugs","amount":8},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":67.44999999999746,"reason":"firstWin","amount":21},{"t":67.44999999999746,"reason":"newStars","amount":8},{"t":67.44999999999746,"reason":"hugs","amount":8},{"t":67.44999999999746,"reason":"rests","amount":-9}],"events":66,"logFull":false,"maxGap":3.916666666666653,"noHug":31.833333333331527},
-{"world":"park","n":16,"type":"arena","style":"careful","seed":116148,"win":true,"ended":true,"time":45.516666666665365,"target":300,"hugs":8,"playerHugs":7,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":45.516666666665365,"reason":"firstWin","amount":22},{"t":45.516666666665365,"reason":"newStars","amount":13},{"t":45.516666666665365,"reason":"hugs","amount":7}],"events":32,"logFull":false,"maxGap":10.183333333333419,"noHug":17.216666666666008},
-{"world":"park","n":16,"type":"arena","style":"careful","seed":116155,"win":true,"ended":true,"time":155.233333333349,"target":300,"hugs":8,"playerHugs":8,"pushes":25,"falls":24,"playerFalls":6,"rescues":19,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":23,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":8},{"reason":"hugs","amount":8},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":155.233333333349,"reason":"firstWin","amount":22},{"t":155.233333333349,"reason":"newStars","amount":8},{"t":155.233333333349,"reason":"hugs","amount":8},{"t":155.233333333349,"reason":"rests","amount":-15}],"events":105,"logFull":false,"maxGap":20.433333333332172,"noHug":84.36666666666189},
-{"world":"park","n":16,"type":"arena","style":"careful","seed":116162,"win":true,"ended":true,"time":44.9166666666654,"target":300,"hugs":8,"playerHugs":8,"pushes":5,"falls":5,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":46,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":23.283333333333292,"reason":"star","amount":3},{"t":44.9166666666654,"reason":"firstWin","amount":22},{"t":44.9166666666654,"reason":"newStars","amount":13},{"t":44.9166666666654,"reason":"hugs","amount":8}],"events":33,"logFull":false,"maxGap":10.400000000000096,"noHug":16.633333333332985},
-{"world":"park","n":17,"type":"maze","style":"careful","seed":117157,"win":true,"ended":true,"time":91.03333333332945,"target":315,"hugs":9,"playerHugs":8,"pushes":19,"falls":19,"playerFalls":4,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":2,"items":0,"slips":1,"thrownOut":0,"stars":3,"coins":49,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"star","amount":6},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":12.516666666666868,"reason":"star","amount":3},{"t":37.733333333332475,"reason":"star","amount":3},{"t":91.03333333332945,"reason":"firstWin","amount":22},{"t":91.03333333332945,"reason":"newStars","amount":13},{"t":91.03333333332945,"reason":"hugs","amount":8}],"events":82,"logFull":false,"maxGap":7.899999999999977,"noHug":25.433333333331888},
-{"world":"park","n":17,"type":"maze","style":"careful","seed":117164,"win":true,"ended":true,"time":180.25000000003558,"target":315,"hugs":9,"playerHugs":7,"pushes":20,"falls":20,"playerFalls":4,"rescues":9,"rests":10,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":1,"thrownOut":0,"stars":2,"coins":20,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":8},{"reason":"hugs","amount":7},{"reason":"rests","amount":-17}],"coinsEvents":[{"t":180.25000000003558,"reason":"firstWin","amount":22},{"t":180.25000000003558,"reason":"newStars","amount":8},{"t":180.25000000003558,"reason":"hugs","amount":7},{"t":180.25000000003558,"reason":"rests","amount":-17}],"events":96,"logFull":false,"maxGap":20.1500000000041,"noHug":137.1666666666751},
-{"world":"park","n":17,"type":"maze","style":"careful","seed":117171,"win":true,"ended":true,"time":34.966666666665965,"target":315,"hugs":9,"playerHugs":9,"pushes":4,"falls":4,"playerFalls":0,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9}],"coinsEvents":[{"t":34.966666666665965,"reason":"firstWin","amount":22},{"t":34.966666666665965,"reason":"newStars","amount":13},{"t":34.966666666665965,"reason":"hugs","amount":9}],"events":26,"logFull":false,"maxGap":7.999999999999977,"noHug":10.033333333333411},
-{"world":"park","n":18,"type":"maze","style":"careful","seed":118166,"win":true,"ended":true,"time":71.66666666666389,"target":330,"hugs":9,"playerHugs":6,"pushes":12,"falls":12,"playerFalls":3,"rescues":12,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":45,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":29.616666666666266,"reason":"star","amount":3},{"t":71.66666666666389,"reason":"firstWin","amount":23},{"t":71.66666666666389,"reason":"newStars","amount":13},{"t":71.66666666666389,"reason":"hugs","amount":6}],"events":56,"logFull":false,"maxGap":11.350000000000144,"noHug":24.41666666666528},
-{"world":"park","n":18,"type":"maze","style":"careful","seed":118173,"win":true,"ended":true,"time":126.11666666666079,"target":330,"hugs":9,"playerHugs":6,"pushes":12,"falls":12,"playerFalls":3,"rescues":6,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":3,"slips":0,"thrownOut":0,"stars":2,"coins":22,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":8},{"reason":"hugs","amount":6},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":126.11666666666079,"reason":"firstWin","amount":23},{"t":126.11666666666079,"reason":"newStars","amount":8},{"t":126.11666666666079,"reason":"hugs","amount":6},{"t":126.11666666666079,"reason":"rests","amount":-15}],"events":63,"logFull":false,"maxGap":20.799999999998825,"noHug":66.39999999999628},
-{"world":"park","n":18,"type":"maze","style":"careful","seed":118180,"win":true,"ended":true,"time":84.06666666666318,"target":330,"hugs":9,"playerHugs":8,"pushes":18,"falls":17,"playerFalls":4,"rescues":13,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":84.06666666666318,"reason":"firstWin","amount":23},{"t":84.06666666666318,"reason":"newStars","amount":13},{"t":84.06666666666318,"reason":"hugs","amount":8}],"events":72,"logFull":false,"maxGap":10.866666666666786,"noHug":39.69999999999774},
-{"world":"park","n":19,"type":"maze","style":"careful","seed":119175,"win":true,"ended":true,"time":99.083333333329,"target":345,"hugs":9,"playerHugs":8,"pushes":15,"falls":15,"playerFalls":4,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":2,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":51,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":13},{"reason":"star","amount":6},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":26.149999999999796,"reason":"star","amount":3},{"t":69.23333333333069,"reason":"star","amount":3},{"t":99.083333333329,"reason":"firstWin","amount":24},{"t":99.083333333329,"reason":"newStars","amount":13},{"t":99.083333333329,"reason":"hugs","amount":8}],"events":73,"logFull":false,"maxGap":11.800000000000166,"noHug":34.116666666664734},
-{"world":"park","n":19,"type":"maze","style":"careful","seed":119182,"win":true,"ended":true,"time":134.41666666666578,"target":345,"hugs":9,"playerHugs":8,"pushes":15,"falls":14,"playerFalls":4,"rescues":8,"rests":5,"kits":0,"kisses":0,"bonusStars":1,"items":3,"slips":1,"thrownOut":0,"stars":2,"coins":28,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":8},{"reason":"star","amount":3},{"reason":"hugs","amount":8},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":132.1499999999973,"reason":"star","amount":3},{"t":134.41666666666578,"reason":"firstWin","amount":24},{"t":134.41666666666578,"reason":"newStars","amount":8},{"t":134.41666666666578,"reason":"hugs","amount":8},{"t":134.41666666666578,"reason":"rests","amount":-15}],"events":73,"logFull":false,"maxGap":23.69999999999866,"noHug":85.36666666666183},
-{"world":"park","n":19,"type":"maze","style":"careful","seed":119189,"win":true,"ended":true,"time":59.066666666664595,"target":345,"hugs":9,"playerHugs":7,"pushes":11,"falls":11,"playerFalls":2,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":59.066666666664595,"reason":"firstWin","amount":24},{"t":59.066666666664595,"reason":"newStars","amount":13},{"t":59.066666666664595,"reason":"hugs","amount":7}],"events":55,"logFull":false,"maxGap":12.133333333333516,"noHug":14.883333333332487},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":162.8833333333551,"target":360,"hugs":11,"playerHugs":9,"pushes":22,"falls":21,"playerFalls":5,"rescues":15,"rests":6,"kits":0,"kisses":0,"bonusStars":2,"items":4,"slips":0,"thrownOut":0,"stars":2,"coins":45,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"star","amount":6},{"reason":"hugs","amount":9},{"reason":"rain","amount":15},{"reason":"rests","amount":-18}],"coinsEvents":[{"t":36.04999999999924,"reason":"star","amount":3},{"t":82.48333333332994,"reason":"star","amount":3},{"t":162.8833333333551,"reason":"firstWin","amount":25},{"t":162.8833333333551,"reason":"newStars","amount":8},{"t":162.8833333333551,"reason":"hugs","amount":9},{"t":162.8833333333551,"reason":"rain","amount":15},{"t":162.8833333333551,"reason":"rests","amount":-18}],"events":121,"logFull":false,"maxGap":24.083333333345337,"noHug":68.3000000000125,"rain":{"got":15,"count":20,"radius":6.5}},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120191,"win":true,"ended":true,"time":207.3833333333905,"target":360,"hugs":11,"playerHugs":10,"pushes":33,"falls":33,"playerFalls":8,"rescues":27,"rests":5,"kits":0,"kisses":0,"bonusStars":2,"items":4,"slips":0,"thrownOut":0,"stars":2,"coins":50,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"star","amount":6},{"reason":"hugs","amount":10},{"reason":"rain","amount":16},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":106.09999999999526,"reason":"star","amount":3},{"t":196.33333333338172,"reason":"star","amount":3},{"t":207.3833333333905,"reason":"firstWin","amount":25},{"t":207.3833333333905,"reason":"newStars","amount":8},{"t":207.3833333333905,"reason":"hugs","amount":10},{"t":207.3833333333905,"reason":"rain","amount":16},{"t":207.3833333333905,"reason":"rests","amount":-15}],"events":163,"logFull":false,"maxGap":27.683333333355364,"noHug":85.50000000006197,"rain":{"got":16,"count":20,"radius":6.5}},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120198,"win":true,"ended":true,"time":93.099999999996,"target":360,"hugs":11,"playerHugs":9,"pushes":17,"falls":16,"playerFalls":4,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":65,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9},{"reason":"rain","amount":18}],"coinsEvents":[{"t":93.099999999996,"reason":"firstWin","amount":25},{"t":93.099999999996,"reason":"newStars","amount":13},{"t":93.099999999996,"reason":"hugs","amount":9},{"t":93.099999999996,"reason":"rain","amount":18}],"events":94,"logFull":false,"maxGap":7.299999999999979,"noHug":27.466666666665112,"rain":{"got":18,"count":20,"radius":6.5}},
-{"world":"park","n":20,"type":"maze","style":"reckless","seed":120184,"win":true,"ended":true,"time":134.08333333333218,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":5,"rescues":6,"rests":9,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":2,"coins":39,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"hugs","amount":10},{"reason":"rain","amount":16},{"reason":"rests","amount":-20}],"coinsEvents":[{"t":134.08333333333218,"reason":"firstWin","amount":25},{"t":134.08333333333218,"reason":"newStars","amount":8},{"t":134.08333333333218,"reason":"hugs","amount":10},{"t":134.08333333333218,"reason":"rain","amount":16},{"t":134.08333333333218,"reason":"rests","amount":-20}],"events":97,"logFull":false,"maxGap":18.09999999999897,"noHug":95.0499999999947,"rain":{"got":16,"count":20,"radius":6.5}},
+{"world":"park","n":1,"type":"classic","style":"careful","seed":101013,"win":true,"ended":true,"time":17.8833333333336,"target":75,"hugs":5,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":17.8833333333336,"reason":"firstWin","amount":11},{"t":17.8833333333336,"reason":"newStars","amount":13},{"t":17.8833333333336,"reason":"hugs","amount":5}],"events":15,"logFull":false,"maxGap":5.18333333333332,"noHug":5.633333333333319},
+{"world":"park","n":1,"type":"classic","style":"careful","seed":101020,"win":true,"ended":true,"time":31.683333333332815,"target":75,"hugs":5,"playerHugs":4,"pushes":3,"falls":3,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":28,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":31.683333333332815,"reason":"firstWin","amount":11},{"t":31.683333333332815,"reason":"newStars","amount":13},{"t":31.683333333332815,"reason":"hugs","amount":4}],"events":21,"logFull":false,"maxGap":7.333333333333313,"noHug":14.399999999999181},
+{"world":"park","n":1,"type":"classic","style":"careful","seed":101027,"win":true,"ended":true,"time":19.13333333333353,"target":75,"hugs":5,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":11},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":19.13333333333353,"reason":"firstWin","amount":11},{"t":19.13333333333353,"reason":"newStars","amount":13},{"t":19.13333333333353,"reason":"hugs","amount":5}],"events":13,"logFull":false,"maxGap":6.716666666666648,"noHug":6.716666666666648},
+{"world":"park","n":2,"type":"meadow","style":"careful","seed":102022,"win":true,"ended":true,"time":20.2166666666668,"target":90,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":15.200000000000335,"reason":"star","amount":3},{"t":20.2166666666668,"reason":"firstWin","amount":12},{"t":20.2166666666668,"reason":"newStars","amount":13},{"t":20.2166666666668,"reason":"hugs","amount":4}],"events":15,"logFull":false,"maxGap":7.966666666666644,"noHug":7.966666666666644},
+{"world":"park","n":2,"type":"meadow","style":"careful","seed":102029,"win":true,"ended":true,"time":21.73333333333338,"target":90,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":21.73333333333338,"reason":"firstWin","amount":12},{"t":21.73333333333338,"reason":"newStars","amount":13},{"t":21.73333333333338,"reason":"hugs","amount":4}],"events":16,"logFull":false,"maxGap":7.649999999999978,"noHug":9.483333333333384},
+{"world":"park","n":2,"type":"meadow","style":"careful","seed":102036,"win":true,"ended":true,"time":20.700000000000106,"target":90,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":28,"parts":[{"reason":"firstWin","amount":12},{"reason":"newStars","amount":13},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":20.700000000000106,"reason":"firstWin","amount":12},{"t":20.700000000000106,"reason":"newStars","amount":13},{"t":20.700000000000106,"reason":"hugs","amount":3}],"events":15,"logFull":false,"maxGap":8.45,"noHug":8.45},
+{"world":"park","n":3,"type":"meadow","style":"careful","seed":103031,"win":true,"ended":true,"time":21.18333333333341,"target":105,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":12.750000000000213,"reason":"star","amount":3},{"t":21.18333333333341,"reason":"firstWin","amount":13},{"t":21.18333333333341,"reason":"newStars","amount":13},{"t":21.18333333333341,"reason":"hugs","amount":3}],"events":15,"logFull":false,"maxGap":8.933333333333357,"noHug":8.933333333333357},
+{"world":"park","n":3,"type":"meadow","style":"careful","seed":103038,"win":true,"ended":true,"time":29.86666666666625,"target":105,"hugs":5,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":1,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":14.883333333333653,"reason":"star","amount":3},{"t":29.86666666666625,"reason":"firstWin","amount":13},{"t":29.86666666666625,"reason":"newStars","amount":13},{"t":29.86666666666625,"reason":"hugs","amount":5}],"events":16,"logFull":false,"maxGap":7.6333333333333115,"noHug":17.616666666666948},
+{"world":"park","n":3,"type":"meadow","style":"careful","seed":103045,"win":true,"ended":true,"time":32.666666666666096,"target":105,"hugs":5,"playerHugs":4,"pushes":6,"falls":6,"playerFalls":2,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":30,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":32.666666666666096,"reason":"firstWin","amount":13},{"t":32.666666666666096,"reason":"newStars","amount":13},{"t":32.666666666666096,"reason":"hugs","amount":4}],"events":28,"logFull":false,"maxGap":7.116666666666647,"noHug":9.633333333332786},
+{"world":"park","n":4,"type":"meadow","style":"careful","seed":104040,"win":true,"ended":true,"time":23.21666666666663,"target":120,"hugs":5,"playerHugs":5,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":31,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":23.21666666666663,"reason":"firstWin","amount":13},{"t":23.21666666666663,"reason":"newStars","amount":13},{"t":23.21666666666663,"reason":"hugs","amount":5}],"events":10,"logFull":false,"maxGap":10.966666666666791,"noHug":10.966666666666791},
+{"world":"park","n":4,"type":"meadow","style":"careful","seed":104047,"win":true,"ended":true,"time":21.250000000000075,"target":120,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":29,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":21.250000000000075,"reason":"firstWin","amount":13},{"t":21.250000000000075,"reason":"newStars","amount":13},{"t":21.250000000000075,"reason":"hugs","amount":3}],"events":14,"logFull":false,"maxGap":9.000000000000027,"noHug":9.000000000000027},
+{"world":"park","n":4,"type":"meadow","style":"careful","seed":104054,"win":true,"ended":true,"time":22.78333333333332,"target":120,"hugs":5,"playerHugs":5,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":31,"parts":[{"reason":"firstWin","amount":13},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":22.78333333333332,"reason":"firstWin","amount":13},{"t":22.78333333333332,"reason":"newStars","amount":13},{"t":22.78333333333332,"reason":"hugs","amount":5}],"events":10,"logFull":false,"maxGap":10.533333333333436,"noHug":10.533333333333436},
+{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":29.533333333332937,"target":135,"hugs":6,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":29.533333333332937,"reason":"firstWin","amount":14},{"t":29.533333333332937,"reason":"newStars","amount":13},{"t":29.533333333332937,"reason":"hugs","amount":5}],"events":19,"logFull":false,"maxGap":8.633333333333342,"noHug":11.366666666666811},
+{"world":"park","n":5,"type":"village","style":"careful","seed":105056,"win":true,"ended":true,"time":27.18333333333307,"target":135,"hugs":6,"playerHugs":6,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":27.18333333333307,"reason":"firstWin","amount":14},{"t":27.18333333333307,"reason":"newStars","amount":13},{"t":27.18333333333307,"reason":"hugs","amount":6}],"events":18,"logFull":false,"maxGap":5.883333333333318,"noHug":11.866666666666836},
+{"world":"park","n":5,"type":"village","style":"careful","seed":105063,"win":true,"ended":true,"time":24.8833333333332,"target":135,"hugs":6,"playerHugs":4,"pushes":2,"falls":2,"playerFalls":1,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":31,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":24.8833333333332,"reason":"firstWin","amount":14},{"t":24.8833333333332,"reason":"newStars","amount":13},{"t":24.8833333333332,"reason":"hugs","amount":4}],"events":22,"logFull":false,"maxGap":5.899999999999984,"noHug":9.816666666666734},
+{"world":"park","n":5,"type":"village","style":"reckless","seed":105049,"win":true,"ended":true,"time":35.94999999999924,"target":135,"hugs":6,"playerHugs":6,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":35.94999999999924,"reason":"firstWin","amount":14},{"t":35.94999999999924,"reason":"newStars","amount":13},{"t":35.94999999999924,"reason":"hugs","amount":6}],"events":36,"logFull":false,"maxGap":5.7666666666666515,"noHug":20.88333333333343},
+{"world":"park","n":6,"type":"village","style":"careful","seed":106058,"win":true,"ended":true,"time":31.516666666666158,"target":150,"hugs":6,"playerHugs":6,"pushes":5,"falls":5,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":31.516666666666158,"reason":"firstWin","amount":15},{"t":31.516666666666158,"reason":"newStars","amount":13},{"t":31.516666666666158,"reason":"hugs","amount":6}],"events":27,"logFull":false,"maxGap":4.033333333333534,"noHug":15.083333333333663},
+{"world":"park","n":6,"type":"village","style":"careful","seed":106065,"win":true,"ended":true,"time":23.583333333333275,"target":150,"hugs":6,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":23.583333333333275,"reason":"firstWin","amount":15},{"t":23.583333333333275,"reason":"newStars","amount":13},{"t":23.583333333333275,"reason":"hugs","amount":5}],"events":16,"logFull":false,"maxGap":5.599999999999991,"noHug":8.199999999999987},
+{"world":"park","n":6,"type":"village","style":"careful","seed":106072,"win":true,"ended":true,"time":22.883333333333315,"target":150,"hugs":6,"playerHugs":5,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":22.883333333333315,"reason":"firstWin","amount":15},{"t":22.883333333333315,"reason":"newStars","amount":13},{"t":22.883333333333315,"reason":"hugs","amount":5}],"events":15,"logFull":false,"maxGap":4.399999999999984,"noHug":7.816666666666644},
+{"world":"park","n":7,"type":"village","style":"careful","seed":107067,"win":true,"ended":true,"time":25.916666666666476,"target":165,"hugs":6,"playerHugs":5,"pushes":2,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":25.916666666666476,"reason":"firstWin","amount":15},{"t":25.916666666666476,"reason":"newStars","amount":13},{"t":25.916666666666476,"reason":"hugs","amount":5}],"events":18,"logFull":false,"maxGap":6.11666666666665,"noHug":8.550000000000004},
+{"world":"park","n":7,"type":"village","style":"careful","seed":107074,"win":true,"ended":true,"time":27.516666666666385,"target":165,"hugs":6,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":1,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":27.516666666666385,"reason":"firstWin","amount":15},{"t":27.516666666666385,"reason":"newStars","amount":13},{"t":27.516666666666385,"reason":"hugs","amount":5}],"events":20,"logFull":false,"maxGap":7.333333333333313,"noHug":10.633333333333441},
+{"world":"park","n":7,"type":"village","style":"careful","seed":107081,"win":true,"ended":true,"time":46.86666666666529,"target":165,"hugs":6,"playerHugs":5,"pushes":7,"falls":7,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":1,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"firstWin","amount":15},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":46.86666666666529,"reason":"firstWin","amount":15},{"t":46.86666666666529,"reason":"newStars","amount":13},{"t":46.86666666666529,"reason":"hugs","amount":5}],"events":40,"logFull":false,"maxGap":9.266666666666707,"noHug":16.49999999999944},
+{"world":"park","n":8,"type":"river","style":"careful","seed":108076,"win":true,"ended":true,"time":25.416666666666504,"target":180,"hugs":6,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":17.3000000000003,"reason":"star","amount":3},{"t":25.416666666666504,"reason":"firstWin","amount":16},{"t":25.416666666666504,"reason":"newStars","amount":13},{"t":25.416666666666504,"reason":"hugs","amount":5}],"events":18,"logFull":false,"maxGap":9.233333333333372,"noHug":9.233333333333372},
+{"world":"park","n":8,"type":"river","style":"careful","seed":108083,"win":true,"ended":true,"time":35.09999999999929,"target":180,"hugs":6,"playerHugs":5,"pushes":5,"falls":5,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":35.09999999999929,"reason":"firstWin","amount":16},{"t":35.09999999999929,"reason":"newStars","amount":13},{"t":35.09999999999929,"reason":"hugs","amount":5}],"events":28,"logFull":false,"maxGap":6.349999999999983,"noHug":13.649999999999444},
+{"world":"park","n":8,"type":"river","style":"careful","seed":108090,"win":true,"ended":true,"time":46.766666666665294,"target":180,"hugs":6,"playerHugs":5,"pushes":6,"falls":6,"playerFalls":3,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":34,"parts":[{"reason":"firstWin","amount":16},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":46.766666666665294,"reason":"firstWin","amount":16},{"t":46.766666666665294,"reason":"newStars","amount":13},{"t":46.766666666665294,"reason":"hugs","amount":5}],"events":34,"logFull":false,"maxGap":6.849999999999981,"noHug":24.833333333333204},
+{"world":"park","n":9,"type":"river","style":"careful","seed":109085,"win":true,"ended":true,"time":36.89999999999919,"target":195,"hugs":7,"playerHugs":5,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":36.89999999999919,"reason":"firstWin","amount":17},{"t":36.89999999999919,"reason":"newStars","amount":13},{"t":36.89999999999919,"reason":"hugs","amount":5}],"events":27,"logFull":false,"maxGap":9.633333333333391,"noHug":9.633333333333391},
+{"world":"park","n":9,"type":"river","style":"careful","seed":109092,"win":true,"ended":true,"time":26.883333333333088,"target":195,"hugs":7,"playerHugs":5,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":26.883333333333088,"reason":"firstWin","amount":17},{"t":26.883333333333088,"reason":"newStars","amount":13},{"t":26.883333333333088,"reason":"hugs","amount":5}],"events":19,"logFull":false,"maxGap":7.899999999999977,"noHug":7.899999999999977},
+{"world":"park","n":9,"type":"river","style":"careful","seed":109099,"win":true,"ended":true,"time":28.849999999999643,"target":195,"hugs":7,"playerHugs":7,"pushes":3,"falls":3,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":17},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":28.849999999999643,"reason":"firstWin","amount":17},{"t":28.849999999999643,"reason":"newStars","amount":13},{"t":28.849999999999643,"reason":"hugs","amount":7}],"events":20,"logFull":false,"maxGap":9.516666666666719,"noHug":9.516666666666719},
+{"world":"park","n":10,"type":"river","style":"careful","seed":110094,"win":true,"ended":true,"time":37.56666666666582,"target":210,"hugs":7,"playerHugs":7,"pushes":4,"falls":4,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":37.56666666666582,"reason":"firstWin","amount":18},{"t":37.56666666666582,"reason":"newStars","amount":13},{"t":37.56666666666582,"reason":"hugs","amount":7}],"events":26,"logFull":false,"maxGap":5.5333333333335695,"noHug":19.683333333333497},
+{"world":"park","n":10,"type":"river","style":"careful","seed":110101,"win":true,"ended":true,"time":30.549999999999546,"target":210,"hugs":7,"playerHugs":7,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":30.549999999999546,"reason":"firstWin","amount":18},{"t":30.549999999999546,"reason":"newStars","amount":13},{"t":30.549999999999546,"reason":"hugs","amount":7}],"events":14,"logFull":false,"maxGap":7.516666666666888,"noHug":12.650000000000208},
+{"world":"park","n":10,"type":"river","style":"careful","seed":110108,"win":true,"ended":true,"time":33.18333333333273,"target":210,"hugs":7,"playerHugs":6,"pushes":5,"falls":5,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":40,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":12.90000000000022,"reason":"star","amount":3},{"t":33.18333333333273,"reason":"firstWin","amount":18},{"t":33.18333333333273,"reason":"newStars","amount":13},{"t":33.18333333333273,"reason":"hugs","amount":6}],"events":33,"logFull":false,"maxGap":6.16666666666665,"noHug":8.899999999999714},
+{"world":"park","n":10,"type":"river","style":"reckless","seed":110094,"win":true,"ended":true,"time":32.283333333332784,"target":210,"hugs":7,"playerHugs":6,"pushes":5,"falls":4,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":32.283333333332784,"reason":"firstWin","amount":18},{"t":32.283333333332784,"reason":"newStars","amount":13},{"t":32.283333333332784,"reason":"hugs","amount":6}],"events":29,"logFull":false,"maxGap":5.583333333333319,"noHug":14.350000000000293},
+{"world":"park","n":11,"type":"rooms","style":"careful","seed":111103,"win":true,"ended":true,"time":34.699999999999314,"target":225,"hugs":7,"playerHugs":7,"pushes":5,"falls":5,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":34.699999999999314,"reason":"firstWin","amount":18},{"t":34.699999999999314,"reason":"newStars","amount":13},{"t":34.699999999999314,"reason":"hugs","amount":7}],"events":29,"logFull":false,"maxGap":6.033333333333317,"noHug":14.03333333333361},
+{"world":"park","n":11,"type":"rooms","style":"careful","seed":111110,"win":true,"ended":true,"time":41.84999999999891,"target":225,"hugs":7,"playerHugs":7,"pushes":8,"falls":8,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":40.499999999998984,"reason":"star","amount":3},{"t":41.84999999999891,"reason":"firstWin","amount":18},{"t":41.84999999999891,"reason":"newStars","amount":13},{"t":41.84999999999891,"reason":"hugs","amount":7}],"events":41,"logFull":false,"maxGap":6.033333333333317,"noHug":14.5000000000003},
+{"world":"park","n":11,"type":"rooms","style":"careful","seed":111117,"win":true,"ended":true,"time":51.316666666665036,"target":225,"hugs":7,"playerHugs":6,"pushes":10,"falls":10,"playerFalls":2,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":40,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":38.91666666666574,"reason":"star","amount":3},{"t":51.316666666665036,"reason":"firstWin","amount":18},{"t":51.316666666665036,"reason":"newStars","amount":13},{"t":51.316666666665036,"reason":"hugs","amount":6}],"events":59,"logFull":false,"maxGap":7.383333333333312,"noHug":19.450000000000177},
+{"world":"park","n":12,"type":"rooms","style":"careful","seed":112112,"win":true,"ended":true,"time":31.69999999999948,"target":240,"hugs":7,"playerHugs":6,"pushes":4,"falls":4,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":31.69999999999948,"reason":"firstWin","amount":19},{"t":31.69999999999948,"reason":"newStars","amount":13},{"t":31.69999999999948,"reason":"hugs","amount":6}],"events":25,"logFull":false,"maxGap":4.0499999999999865,"noHug":8.816666666666684},
+{"world":"park","n":12,"type":"rooms","style":"careful","seed":112119,"win":true,"ended":true,"time":51.58333333333169,"target":240,"hugs":7,"playerHugs":5,"pushes":10,"falls":10,"playerFalls":3,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":40,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":41.21666666666561,"reason":"star","amount":3},{"t":51.58333333333169,"reason":"firstWin","amount":19},{"t":51.58333333333169,"reason":"newStars","amount":13},{"t":51.58333333333169,"reason":"hugs","amount":5}],"events":48,"logFull":false,"maxGap":4.250000000000211,"noHug":15.149999999999142},
+{"world":"park","n":12,"type":"rooms","style":"careful","seed":112126,"win":true,"ended":true,"time":38.316666666665775,"target":240,"hugs":7,"playerHugs":4,"pushes":6,"falls":6,"playerFalls":2,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":39,"parts":[{"reason":"firstWin","amount":19},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":32.23333333333279,"reason":"star","amount":3},{"t":38.316666666665775,"reason":"firstWin","amount":19},{"t":38.316666666665775,"reason":"newStars","amount":13},{"t":38.316666666665775,"reason":"hugs","amount":4}],"events":36,"logFull":false,"maxGap":4.51666666666641,"noHug":9.216666666666146},
+{"world":"park","n":13,"type":"rooms","style":"careful","seed":113121,"win":true,"ended":true,"time":53.28333333333159,"target":255,"hugs":8,"playerHugs":8,"pushes":9,"falls":9,"playerFalls":2,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":53.28333333333159,"reason":"firstWin","amount":20},{"t":53.28333333333159,"reason":"newStars","amount":13},{"t":53.28333333333159,"reason":"hugs","amount":8}],"events":47,"logFull":false,"maxGap":6.383333333333316,"noHug":15.333333333332462},
+{"world":"park","n":13,"type":"rooms","style":"careful","seed":113128,"win":true,"ended":true,"time":75.38333333333034,"target":255,"hugs":8,"playerHugs":7,"pushes":7,"falls":7,"playerFalls":3,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":40,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":75.38333333333034,"reason":"firstWin","amount":20},{"t":75.38333333333034,"reason":"newStars","amount":13},{"t":75.38333333333034,"reason":"hugs","amount":7}],"events":42,"logFull":false,"maxGap":7.650000000000168,"noHug":26.349999999998587},
+{"world":"park","n":13,"type":"rooms","style":"careful","seed":113135,"win":true,"ended":true,"time":35.4833333333326,"target":255,"hugs":8,"playerHugs":8,"pushes":4,"falls":4,"playerFalls":0,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":35.4833333333326,"reason":"firstWin","amount":20},{"t":35.4833333333326,"reason":"newStars","amount":13},{"t":35.4833333333326,"reason":"hugs","amount":8}],"events":28,"logFull":false,"maxGap":11.96666666666684,"noHug":11.96666666666684},
+{"world":"park","n":14,"type":"arena","style":"careful","seed":114130,"win":true,"ended":true,"time":51.783333333331676,"target":270,"hugs":8,"playerHugs":8,"pushes":5,"falls":5,"playerFalls":2,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":48.33333333333187,"reason":"star","amount":3},{"t":51.783333333331676,"reason":"firstWin","amount":20},{"t":51.783333333331676,"reason":"newStars","amount":13},{"t":51.783333333331676,"reason":"hugs","amount":8}],"events":37,"logFull":false,"maxGap":10.083333333333414,"noHug":22.333333333333346},
+{"world":"park","n":14,"type":"arena","style":"careful","seed":114137,"win":true,"ended":true,"time":54.166666666664874,"target":270,"hugs":8,"playerHugs":6,"pushes":8,"falls":8,"playerFalls":3,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":39,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":54.166666666664874,"reason":"firstWin","amount":20},{"t":54.166666666664874,"reason":"newStars","amount":13},{"t":54.166666666664874,"reason":"hugs","amount":6}],"events":41,"logFull":false,"maxGap":6.3833333333334945,"noHug":14.666666666665833},
+{"world":"park","n":14,"type":"arena","style":"careful","seed":114144,"win":true,"ended":true,"time":37.2833333333325,"target":270,"hugs":8,"playerHugs":7,"pushes":2,"falls":2,"playerFalls":1,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":40,"parts":[{"reason":"firstWin","amount":20},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":37.2833333333325,"reason":"firstWin","amount":20},{"t":37.2833333333325,"reason":"newStars","amount":13},{"t":37.2833333333325,"reason":"hugs","amount":7}],"events":20,"logFull":false,"maxGap":12.983333333333558,"noHug":12.983333333333558},
+{"world":"park","n":15,"type":"arena","style":"careful","seed":115139,"win":true,"ended":true,"time":47.53333333333192,"target":285,"hugs":8,"playerHugs":8,"pushes":3,"falls":3,"playerFalls":1,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":47.53333333333192,"reason":"firstWin","amount":21},{"t":47.53333333333192,"reason":"newStars","amount":13},{"t":47.53333333333192,"reason":"hugs","amount":8}],"events":24,"logFull":false,"maxGap":12.983333333333656,"noHug":14.90000000000032},
+{"world":"park","n":15,"type":"arena","style":"careful","seed":115146,"win":true,"ended":true,"time":42.96666666666551,"target":285,"hugs":8,"playerHugs":7,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":41,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":42.96666666666551,"reason":"firstWin","amount":21},{"t":42.96666666666551,"reason":"newStars","amount":13},{"t":42.96666666666551,"reason":"hugs","amount":7}],"events":29,"logFull":false,"maxGap":7.2833333333333705,"noHug":14.683333333333106},
+{"world":"park","n":15,"type":"arena","style":"careful","seed":115153,"win":true,"ended":true,"time":50.733333333331736,"target":285,"hugs":8,"playerHugs":8,"pushes":9,"falls":9,"playerFalls":2,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":50.733333333331736,"reason":"firstWin","amount":21},{"t":50.733333333331736,"reason":"newStars","amount":13},{"t":50.733333333331736,"reason":"hugs","amount":8}],"events":46,"logFull":false,"maxGap":7.183333333333367,"noHug":9.366666666666134},
+{"world":"park","n":15,"type":"arena","style":"reckless","seed":115139,"win":true,"ended":true,"time":35.91666666666591,"target":285,"hugs":8,"playerHugs":8,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":35.91666666666591,"reason":"firstWin","amount":21},{"t":35.91666666666591,"reason":"newStars","amount":13},{"t":35.91666666666591,"reason":"hugs","amount":8}],"events":29,"logFull":false,"maxGap":4.016666666666653,"noHug":15.216666666667003},
+{"world":"park","n":16,"type":"arena","style":"careful","seed":116148,"win":true,"ended":true,"time":50.499999999998415,"target":300,"hugs":8,"playerHugs":8,"pushes":5,"falls":5,"playerFalls":2,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":46,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":38.96666666666574,"reason":"star","amount":3},{"t":50.499999999998415,"reason":"firstWin","amount":22},{"t":50.499999999998415,"reason":"newStars","amount":13},{"t":50.499999999998415,"reason":"hugs","amount":8}],"events":34,"logFull":false,"maxGap":6.833333333333314,"noHug":12.783333333333548},
+{"world":"park","n":16,"type":"arena","style":"careful","seed":116155,"win":true,"ended":true,"time":37.48333333333249,"target":300,"hugs":8,"playerHugs":7,"pushes":3,"falls":3,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":37.48333333333249,"reason":"firstWin","amount":22},{"t":37.48333333333249,"reason":"newStars","amount":13},{"t":37.48333333333249,"reason":"hugs","amount":7}],"events":22,"logFull":false,"maxGap":11.950000000000173,"noHug":13.716666666666928},
+{"world":"park","n":16,"type":"arena","style":"careful","seed":116162,"win":true,"ended":true,"time":35.59999999999926,"target":300,"hugs":8,"playerHugs":8,"pushes":4,"falls":4,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":43,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":35.59999999999926,"reason":"firstWin","amount":22},{"t":35.59999999999926,"reason":"newStars","amount":13},{"t":35.59999999999926,"reason":"hugs","amount":8}],"events":24,"logFull":false,"maxGap":8.98333333333336,"noHug":8.98333333333336},
+{"world":"park","n":17,"type":"maze","style":"careful","seed":117157,"win":true,"ended":true,"time":63.44999999999768,"target":315,"hugs":9,"playerHugs":8,"pushes":12,"falls":12,"playerFalls":3,"rescues":12,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":46,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":48.81666666666518,"reason":"star","amount":3},{"t":63.44999999999768,"reason":"firstWin","amount":22},{"t":63.44999999999768,"reason":"newStars","amount":13},{"t":63.44999999999768,"reason":"hugs","amount":8}],"events":58,"logFull":false,"maxGap":8.433333333333332,"noHug":20.06666666666681},
+{"world":"park","n":17,"type":"maze","style":"careful","seed":117164,"win":true,"ended":true,"time":47.8833333333319,"target":315,"hugs":9,"playerHugs":7,"pushes":8,"falls":8,"playerFalls":1,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":42,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":47.8833333333319,"reason":"firstWin","amount":22},{"t":47.8833333333319,"reason":"newStars","amount":13},{"t":47.8833333333319,"reason":"hugs","amount":7}],"events":43,"logFull":false,"maxGap":8.58333333333334,"noHug":10.333333333333426},
+{"world":"park","n":17,"type":"maze","style":"careful","seed":117171,"win":true,"ended":true,"time":58.46666666666463,"target":315,"hugs":9,"playerHugs":8,"pushes":11,"falls":11,"playerFalls":3,"rescues":11,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":43,"parts":[{"reason":"firstWin","amount":22},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":58.46666666666463,"reason":"firstWin","amount":22},{"t":58.46666666666463,"reason":"newStars","amount":13},{"t":58.46666666666463,"reason":"hugs","amount":8}],"events":52,"logFull":false,"maxGap":8.016666666666644,"noHug":23.816666666665316},
+{"world":"park","n":18,"type":"maze","style":"careful","seed":118166,"win":true,"ended":true,"time":68.93333333333071,"target":330,"hugs":9,"playerHugs":8,"pushes":9,"falls":9,"playerFalls":2,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":68.93333333333071,"reason":"firstWin","amount":23},{"t":68.93333333333071,"reason":"newStars","amount":13},{"t":68.93333333333071,"reason":"hugs","amount":8}],"events":46,"logFull":false,"maxGap":12.616666666666873,"noHug":23.616666666665687},
+{"world":"park","n":18,"type":"maze","style":"careful","seed":118173,"win":true,"ended":true,"time":50.04999999999844,"target":330,"hugs":9,"playerHugs":9,"pushes":3,"falls":3,"playerFalls":1,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":45,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9}],"coinsEvents":[{"t":50.04999999999844,"reason":"firstWin","amount":23},{"t":50.04999999999844,"reason":"newStars","amount":13},{"t":50.04999999999844,"reason":"hugs","amount":9}],"events":24,"logFull":false,"maxGap":14.83333333333365,"noHug":14.83333333333365},
+{"world":"park","n":18,"type":"maze","style":"careful","seed":118180,"win":true,"ended":true,"time":78.21666666666351,"target":330,"hugs":9,"playerHugs":9,"pushes":15,"falls":15,"playerFalls":4,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":3,"slips":0,"thrownOut":0,"stars":3,"coins":45,"parts":[{"reason":"firstWin","amount":23},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9}],"coinsEvents":[{"t":78.21666666666351,"reason":"firstWin","amount":23},{"t":78.21666666666351,"reason":"newStars","amount":13},{"t":78.21666666666351,"reason":"hugs","amount":9}],"events":67,"logFull":false,"maxGap":12.266666666666856,"noHug":25.933333333332257},
+{"world":"park","n":19,"type":"maze","style":"careful","seed":119175,"win":true,"ended":true,"time":47.966666666665226,"target":345,"hugs":9,"playerHugs":8,"pushes":8,"falls":8,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":48,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":18.333333333333574,"reason":"star","amount":3},{"t":47.966666666665226,"reason":"firstWin","amount":24},{"t":47.966666666665226,"reason":"newStars","amount":13},{"t":47.966666666665226,"reason":"hugs","amount":8}],"events":43,"logFull":false,"maxGap":7.516666666666645,"noHug":11.500000000000151},
+{"world":"park","n":19,"type":"maze","style":"careful","seed":119182,"win":true,"ended":true,"time":75.73333333333032,"target":345,"hugs":9,"playerHugs":7,"pushes":13,"falls":13,"playerFalls":3,"rescues":13,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":3,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":75.73333333333032,"reason":"firstWin","amount":24},{"t":75.73333333333032,"reason":"newStars","amount":13},{"t":75.73333333333032,"reason":"hugs","amount":7}],"events":63,"logFull":false,"maxGap":8.166666666666652,"noHug":15.066666666665814},
+{"world":"park","n":19,"type":"maze","style":"careful","seed":119189,"win":true,"ended":true,"time":78.33333333333017,"target":345,"hugs":9,"playerHugs":8,"pushes":14,"falls":14,"playerFalls":2,"rescues":13,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":48,"parts":[{"reason":"firstWin","amount":24},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":19.66666666666683,"reason":"star","amount":3},{"t":78.33333333333017,"reason":"firstWin","amount":24},{"t":78.33333333333017,"reason":"newStars","amount":13},{"t":78.33333333333017,"reason":"hugs","amount":8}],"events":63,"logFull":false,"maxGap":10.566666666666771,"noHug":19.283333333332237},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":75.83333333333032,"target":360,"hugs":11,"playerHugs":9,"pushes":12,"falls":12,"playerFalls":4,"rescues":12,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":62,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":9},{"reason":"rain","amount":12}],"coinsEvents":[{"t":55.5166666666648,"reason":"star","amount":3},{"t":75.83333333333032,"reason":"firstWin","amount":25},{"t":75.83333333333032,"reason":"newStars","amount":13},{"t":75.83333333333032,"reason":"hugs","amount":9},{"t":75.83333333333032,"reason":"rain","amount":12}],"events":74,"logFull":false,"maxGap":7.883333333333311,"noHug":22.833333333333318,"rain":{"got":12,"count":20,"radius":6.5}},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120191,"win":true,"ended":true,"time":45.38333333333204,"target":360,"hugs":11,"playerHugs":11,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":67,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":11},{"reason":"rain","amount":18}],"coinsEvents":[{"t":45.38333333333204,"reason":"firstWin","amount":25},{"t":45.38333333333204,"reason":"newStars","amount":13},{"t":45.38333333333204,"reason":"hugs","amount":11},{"t":45.38333333333204,"reason":"rain","amount":18}],"events":50,"logFull":false,"maxGap":9.083333333333364,"noHug":10.150000000000084,"rain":{"got":18,"count":20,"radius":6.5}},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120198,"win":true,"ended":true,"time":78.53333333333016,"target":360,"hugs":11,"playerHugs":11,"pushes":16,"falls":16,"playerFalls":3,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":72,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":20}],"coinsEvents":[{"t":66.19999999999753,"reason":"star","amount":3},{"t":78.53333333333016,"reason":"firstWin","amount":25},{"t":78.53333333333016,"reason":"newStars","amount":13},{"t":78.53333333333016,"reason":"hugs","amount":11},{"t":78.53333333333016,"reason":"rain","amount":20}],"events":95,"logFull":false,"maxGap":8.299999999999992,"noHug":21.399999999998784,"rain":{"got":20,"count":20,"radius":6.5}},
+{"world":"park","n":20,"type":"maze","style":"reckless","seed":120184,"win":true,"ended":true,"time":43.23333333333216,"target":360,"hugs":11,"playerHugs":9,"pushes":5,"falls":5,"playerFalls":2,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":58,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9},{"reason":"rain","amount":11}],"coinsEvents":[{"t":43.23333333333216,"reason":"firstWin","amount":25},{"t":43.23333333333216,"reason":"newStars","amount":13},{"t":43.23333333333216,"reason":"hugs","amount":9},{"t":43.23333333333216,"reason":"rain","amount":11}],"events":47,"logFull":false,"maxGap":5.466666666666653,"noHug":8.49999999999952,"rain":{"got":11,"count":20,"radius":6.5}},
 {"world":"field","n":1,"type":"classic","style":"careful","seed":501025,"win":true,"ended":true,"time":23.266666666666627,"target":85,"hugs":6,"playerHugs":6,"pushes":3,"falls":3,"playerFalls":0,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":23.266666666666627,"reason":"firstWin","amount":18},{"t":23.266666666666627,"reason":"newStars","amount":13},{"t":23.266666666666627,"reason":"hugs","amount":6}],"events":32,"logFull":false,"maxGap":4.2833333333333234,"noHug":8.066666666666647},
 {"world":"field","n":1,"type":"classic","style":"careful","seed":501032,"win":true,"ended":true,"time":26.499999999999776,"target":85,"hugs":6,"playerHugs":6,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":37,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":26.499999999999776,"reason":"firstWin","amount":18},{"t":26.499999999999776,"reason":"newStars","amount":13},{"t":26.499999999999776,"reason":"hugs","amount":6}],"events":24,"logFull":false,"maxGap":5.016666666666654,"noHug":11.400000000000146},
 {"world":"field","n":1,"type":"classic","style":"careful","seed":501039,"win":true,"ended":true,"time":21.750000000000046,"target":85,"hugs":6,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":36,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":21.750000000000046,"reason":"firstWin","amount":18},{"t":21.750000000000046,"reason":"newStars","amount":13},{"t":21.750000000000046,"reason":"hugs","amount":5}],"events":29,"logFull":false,"maxGap":5.016666666666654,"noHug":6.683333333333315},
@@ -5149,11 +5131,11 @@
 {"world":"winter","n":20,"type":"maze","style":"reckless","seed":420193,"win":true,"ended":true,"time":173.3500000000301,"target":400,"hugs":12,"playerHugs":12,"pushes":15,"falls":15,"playerFalls":11,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":107,"parts":[{"reason":"firstWin","amount":53},{"reason":"newStars","amount":13},{"reason":"hugs","amount":12},{"reason":"rain","amount":29}],"worldItems":2,"coinsEvents":[{"t":173.3500000000301,"reason":"firstWin","amount":53},{"t":173.3500000000301,"reason":"newStars","amount":13},{"t":173.3500000000301,"reason":"hugs","amount":12},{"t":173.3500000000301,"reason":"rain","amount":29}],"events":107,"logFull":false,"maxGap":11.01666666666604,"noHug":112.94999999999438,"rain":{"got":29,"count":36,"radius":6.5}}
  ],
  "replayRuns": [
-{"world":"park","n":1,"type":"classic","style":"careful","seed":101013,"win":true,"ended":true,"time":23.116666666666635,"target":75,"hugs":5,"playerHugs":5,"pushes":3,"falls":3,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":11,"parts":[{"reason":"replay","amount":6},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":23.116666666666635,"reason":"replay","amount":6},{"t":23.116666666666635,"reason":"hugs","amount":5}],"events":18,"logFull":false,"maxGap":4.183333333333324,"noHug":9.483333333333384,"pass":"replay"},
-{"world":"park","n":2,"type":"meadow","style":"careful","seed":102022,"win":true,"ended":true,"time":21.3833333333334,"target":90,"hugs":5,"playerHugs":4,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":10,"parts":[{"reason":"replay","amount":6},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":21.3833333333334,"reason":"replay","amount":6},{"t":21.3833333333334,"reason":"hugs","amount":4}],"events":13,"logFull":false,"maxGap":8.733333333333347,"noHug":8.733333333333347,"pass":"replay"},
-{"world":"park","n":3,"type":"meadow","style":"careful","seed":103031,"win":true,"ended":true,"time":20.53333333333345,"target":105,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":13,"parts":[{"reason":"replay","amount":6},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":12.5000000000002,"reason":"star","amount":3},{"t":20.53333333333345,"reason":"replay","amount":6},{"t":20.53333333333345,"reason":"hugs","amount":4}],"events":13,"logFull":false,"maxGap":8.283333333333324,"noHug":8.283333333333324,"pass":"replay"},
-{"world":"park","n":4,"type":"meadow","style":"careful","seed":104040,"win":true,"ended":true,"time":22.31666666666668,"target":120,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":9,"parts":[{"reason":"replay","amount":6},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":22.31666666666668,"reason":"replay","amount":6},{"t":22.31666666666668,"reason":"hugs","amount":3}],"events":14,"logFull":false,"maxGap":10.066666666666746,"noHug":10.066666666666746,"pass":"replay"},
-{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":113.01666666666154,"target":135,"hugs":6,"playerHugs":4,"pushes":14,"falls":14,"playerFalls":3,"rescues":8,"rests":5,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":10,"parts":[{"reason":"replay","amount":7},{"reason":"star","amount":3},{"reason":"hugs","amount":4},{"reason":"rests","amount":-4}],"coinsEvents":[{"t":21.533333333333392,"reason":"star","amount":3},{"t":113.01666666666154,"reason":"replay","amount":7},{"t":113.01666666666154,"reason":"hugs","amount":4},{"t":113.01666666666154,"reason":"rests","amount":-4}],"events":71,"logFull":false,"maxGap":26.183333333331852,"noHug":67.64999999999617,"pass":"replay"},
+{"world":"park","n":1,"type":"classic","style":"careful","seed":101013,"win":true,"ended":true,"time":17.8833333333336,"target":75,"hugs":5,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":11,"parts":[{"reason":"replay","amount":6},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":17.8833333333336,"reason":"replay","amount":6},{"t":17.8833333333336,"reason":"hugs","amount":5}],"events":14,"logFull":false,"maxGap":5.18333333333332,"noHug":5.633333333333319,"pass":"replay"},
+{"world":"park","n":2,"type":"meadow","style":"careful","seed":102022,"win":true,"ended":true,"time":20.2166666666668,"target":90,"hugs":5,"playerHugs":4,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":13,"parts":[{"reason":"replay","amount":6},{"reason":"star","amount":3},{"reason":"hugs","amount":4}],"coinsEvents":[{"t":15.200000000000335,"reason":"star","amount":3},{"t":20.2166666666668,"reason":"replay","amount":6},{"t":20.2166666666668,"reason":"hugs","amount":4}],"events":14,"logFull":false,"maxGap":7.966666666666644,"noHug":7.966666666666644,"pass":"replay"},
+{"world":"park","n":3,"type":"meadow","style":"careful","seed":103031,"win":true,"ended":true,"time":21.18333333333341,"target":105,"hugs":5,"playerHugs":3,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":12,"parts":[{"reason":"replay","amount":6},{"reason":"star","amount":3},{"reason":"hugs","amount":3}],"coinsEvents":[{"t":12.750000000000213,"reason":"star","amount":3},{"t":21.18333333333341,"reason":"replay","amount":6},{"t":21.18333333333341,"reason":"hugs","amount":3}],"events":14,"logFull":false,"maxGap":8.933333333333357,"noHug":8.933333333333357,"pass":"replay"},
+{"world":"park","n":4,"type":"meadow","style":"careful","seed":104040,"win":true,"ended":true,"time":23.21666666666663,"target":120,"hugs":5,"playerHugs":5,"pushes":0,"falls":0,"playerFalls":0,"rescues":0,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":11,"parts":[{"reason":"replay","amount":6},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":23.21666666666663,"reason":"replay","amount":6},{"t":23.21666666666663,"reason":"hugs","amount":5}],"events":9,"logFull":false,"maxGap":10.966666666666791,"noHug":10.966666666666791,"pass":"replay"},
+{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":29.533333333332937,"target":135,"hugs":6,"playerHugs":5,"pushes":2,"falls":2,"playerFalls":0,"rescues":2,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":12,"parts":[{"reason":"replay","amount":7},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":29.533333333332937,"reason":"replay","amount":7},{"t":29.533333333332937,"reason":"hugs","amount":5}],"events":18,"logFull":false,"maxGap":8.633333333333342,"noHug":11.366666666666811,"pass":"replay"},
 {"world":"beach","n":1,"type":"classic","style":"careful","seed":301019,"win":true,"ended":true,"time":34.933333333332634,"target":105,"hugs":8,"playerHugs":7,"pushes":5,"falls":5,"playerFalls":0,"rescues":5,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":23,"parts":[{"reason":"replay","amount":16},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":34.933333333332634,"reason":"replay","amount":16},{"t":34.933333333332634,"reason":"hugs","amount":7}],"events":33,"logFull":false,"maxGap":4.999999999999988,"noHug":10.449999999999806,"pass":"replay"},
 {"world":"beach","n":2,"type":"meadow","style":"careful","seed":302028,"win":true,"ended":true,"time":106.48333333332857,"target":120,"hugs":8,"playerHugs":7,"pushes":10,"falls":10,"playerFalls":3,"rescues":5,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":10,"parts":[{"reason":"replay","amount":16},{"reason":"hugs","amount":7},{"reason":"rests","amount":-13}],"coinsEvents":[{"t":106.48333333332857,"reason":"replay","amount":16},{"t":106.48333333332857,"reason":"hugs","amount":7},{"t":106.48333333332857,"reason":"rests","amount":-13}],"events":66,"logFull":false,"maxGap":10.566666666666073,"noHug":55.29999999999687,"pass":"replay"},
 {"world":"beach","n":3,"type":"meadow","style":"careful","seed":303037,"win":true,"ended":true,"time":103.04999999999544,"target":135,"hugs":8,"playerHugs":4,"pushes":10,"falls":10,"playerFalls":2,"rescues":3,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":7,"parts":[{"reason":"replay","amount":17},{"reason":"hugs","amount":4},{"reason":"rests","amount":-14}],"coinsEvents":[{"t":103.04999999999544,"reason":"replay","amount":17},{"t":103.04999999999544,"reason":"hugs","amount":4},{"t":103.04999999999544,"reason":"rests","amount":-14}],"events":64,"logFull":false,"maxGap":13.999999999999204,"noHug":70.66666666666266,"pass":"replay"},
@@ -5161,10 +5143,10 @@
 {"world":"beach","n":5,"type":"village","style":"careful","seed":305055,"win":true,"ended":true,"time":58.86666666666461,"target":165,"hugs":9,"playerHugs":7,"pushes":10,"falls":10,"playerFalls":2,"rescues":10,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":1,"thrownOut":0,"stars":3,"coins":25,"parts":[{"reason":"replay","amount":18},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":58.86666666666461,"reason":"replay","amount":18},{"t":58.86666666666461,"reason":"hugs","amount":7}],"events":55,"logFull":false,"maxGap":7.216666666666646,"noHug":15.083333333333323,"pass":"replay"}
  ],
  "upgradeRuns": [
-{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":35.049999999999294,"target":135,"hugs":6,"playerHugs":6,"pushes":3,"falls":3,"playerFalls":1,"rescues":3,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":36,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":22.883333333333315,"reason":"star","amount":3},{"t":35.049999999999294,"reason":"firstWin","amount":14},{"t":35.049999999999294,"reason":"newStars","amount":13},{"t":35.049999999999294,"reason":"hugs","amount":6}],"events":27,"logFull":false,"maxGap":6.366666666666649,"noHug":13.66666666666632,"pass":"upgrades"},
-{"world":"park","n":10,"type":"river","style":"careful","seed":110094,"win":true,"ended":true,"time":50.51666666666508,"target":210,"hugs":7,"playerHugs":5,"pushes":8,"falls":7,"playerFalls":2,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":39,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":5}],"coinsEvents":[{"t":39.63333333333237,"reason":"star","amount":3},{"t":50.51666666666508,"reason":"firstWin","amount":18},{"t":50.51666666666508,"reason":"newStars","amount":13},{"t":50.51666666666508,"reason":"hugs","amount":5}],"events":41,"logFull":false,"maxGap":8.733333333333347,"noHug":19.866666666665584,"pass":"upgrades"},
-{"world":"park","n":15,"type":"arena","style":"careful","seed":115139,"win":true,"ended":true,"time":73.43333333333045,"target":285,"hugs":8,"playerHugs":8,"pushes":8,"falls":8,"playerFalls":2,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":2,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":48,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"star","amount":6},{"reason":"hugs","amount":8}],"coinsEvents":[{"t":58.99999999999793,"reason":"star","amount":3},{"t":69.49999999999734,"reason":"star","amount":3},{"t":73.43333333333045,"reason":"firstWin","amount":21},{"t":73.43333333333045,"reason":"newStars","amount":13},{"t":73.43333333333045,"reason":"hugs","amount":8}],"events":48,"logFull":false,"maxGap":12.416666666666954,"noHug":21.149999999998805,"pass":"upgrades"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":44.99999999999873,"target":360,"hugs":11,"playerHugs":11,"pushes":9,"falls":9,"playerFalls":0,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":68,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":16}],"coinsEvents":[{"t":14.76666666666698,"reason":"star","amount":3},{"t":44.99999999999873,"reason":"firstWin","amount":25},{"t":44.99999999999873,"reason":"newStars","amount":13},{"t":44.99999999999873,"reason":"hugs","amount":11},{"t":44.99999999999873,"reason":"rain","amount":16}],"events":65,"logFull":false,"maxGap":6.883333333333314,"noHug":9.450000000000049,"rain":{"got":16,"count":20,"radius":6.5},"pass":"upgrades"},
+{"world":"park","n":5,"type":"village","style":"careful","seed":105049,"win":true,"ended":true,"time":25.649999999999824,"target":135,"hugs":6,"playerHugs":6,"pushes":1,"falls":1,"playerFalls":0,"rescues":1,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":36,"parts":[{"reason":"firstWin","amount":14},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":6}],"coinsEvents":[{"t":15.116666666666998,"reason":"star","amount":3},{"t":25.649999999999824,"reason":"firstWin","amount":14},{"t":25.649999999999824,"reason":"newStars","amount":13},{"t":25.649999999999824,"reason":"hugs","amount":6}],"events":19,"logFull":false,"maxGap":5.633333333333319,"noHug":8.04999999999998,"pass":"upgrades"},
+{"world":"park","n":10,"type":"river","style":"careful","seed":110094,"win":true,"ended":true,"time":42.66666666666553,"target":210,"hugs":7,"playerHugs":7,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":38,"parts":[{"reason":"firstWin","amount":18},{"reason":"newStars","amount":13},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":42.66666666666553,"reason":"firstWin","amount":18},{"t":42.66666666666553,"reason":"newStars","amount":13},{"t":42.66666666666553,"reason":"hugs","amount":7}],"events":28,"logFull":false,"maxGap":9.416666666666714,"noHug":22.649999999999995,"pass":"upgrades"},
+{"world":"park","n":15,"type":"arena","style":"careful","seed":115139,"win":true,"ended":true,"time":55.333333333331474,"target":285,"hugs":8,"playerHugs":7,"pushes":7,"falls":7,"playerFalls":3,"rescues":7,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":44,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":7}],"coinsEvents":[{"t":53.54999999999824,"reason":"star","amount":3},{"t":55.333333333331474,"reason":"firstWin","amount":21},{"t":55.333333333331474,"reason":"newStars","amount":13},{"t":55.333333333331474,"reason":"hugs","amount":7}],"events":42,"logFull":false,"maxGap":12.866666666666976,"noHug":14.666666666666975,"pass":"upgrades"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":39.18333333333239,"target":360,"hugs":11,"playerHugs":10,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":65,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":14}],"coinsEvents":[{"t":36.88333333333252,"reason":"star","amount":3},{"t":39.18333333333239,"reason":"firstWin","amount":25},{"t":39.18333333333239,"reason":"newStars","amount":13},{"t":39.18333333333239,"reason":"hugs","amount":10},{"t":39.18333333333239,"reason":"rain","amount":14}],"events":47,"logFull":false,"maxGap":5.499999999999986,"noHug":8.78333333333335,"rain":{"got":14,"count":20,"radius":6.5},"pass":"upgrades"},
 {"world":"field","n":5,"type":"village","style":"careful","seed":505061,"win":true,"ended":true,"time":110.53333333332834,"target":145,"hugs":7,"playerHugs":7,"pushes":11,"falls":11,"playerFalls":3,"rescues":5,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":21,"parts":[{"reason":"firstWin","amount":21},{"reason":"newStars","amount":8},{"reason":"hugs","amount":7},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":110.53333333332834,"reason":"firstWin","amount":21},{"t":110.53333333332834,"reason":"newStars","amount":8},{"t":110.53333333332834,"reason":"hugs","amount":7},{"t":110.53333333332834,"reason":"rests","amount":-15}],"events":107,"logFull":false,"maxGap":4.999999999999989,"noHug":77.36666666666228,"pass":"upgrades"},
 {"world":"field","n":10,"type":"river","style":"careful","seed":510106,"win":true,"ended":true,"time":46.19999999999866,"target":220,"hugs":8,"playerHugs":7,"pushes":6,"falls":6,"playerFalls":1,"rescues":6,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":48,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":7}],"worldItems":2,"coinsEvents":[{"t":30.49999999999955,"reason":"star","amount":3},{"t":46.19999999999866,"reason":"firstWin","amount":25},{"t":46.19999999999866,"reason":"newStars","amount":13},{"t":46.19999999999866,"reason":"hugs","amount":7}],"events":52,"logFull":false,"maxGap":3.2999999999998124,"noHug":20.216666666666356,"pass":"upgrades"},
 {"world":"field","n":15,"type":"arena","style":"careful","seed":515151,"win":true,"ended":true,"time":133.16666666666478,"target":295,"hugs":9,"playerHugs":9,"pushes":17,"falls":17,"playerFalls":4,"rescues":12,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":4,"slips":0,"thrownOut":0,"stars":2,"coins":30,"parts":[{"reason":"firstWin","amount":28},{"reason":"newStars","amount":8},{"reason":"hugs","amount":9},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":133.16666666666478,"reason":"firstWin","amount":28},{"t":133.16666666666478,"reason":"newStars","amount":8},{"t":133.16666666666478,"reason":"hugs","amount":9},{"t":133.16666666666478,"reason":"rests","amount":-15}],"events":142,"logFull":false,"maxGap":4.999999999999716,"noHug":93.88333333332801,"pass":"upgrades"},
@@ -5190,21 +5172,21 @@
 {"world":"winter","n":20,"type":"maze","style":"careful","seed":420193,"win":true,"ended":true,"time":85.68333333332976,"target":400,"hugs":12,"playerHugs":11,"pushes":9,"falls":9,"playerFalls":3,"rescues":9,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":96,"parts":[{"reason":"firstWin","amount":53},{"reason":"newStars","amount":13},{"reason":"hugs","amount":11},{"reason":"rain","amount":19}],"worldItems":1,"coinsEvents":[{"t":85.68333333332976,"reason":"firstWin","amount":53},{"t":85.68333333332976,"reason":"newStars","amount":13},{"t":85.68333333332976,"reason":"hugs","amount":11},{"t":85.68333333332976,"reason":"rain","amount":19}],"events":68,"logFull":false,"maxGap":12.066666666666846,"noHug":19.516666666665678,"rain":{"got":19,"count":36,"radius":6.5},"pass":"upgrades"}
  ],
  "rainRuns": [
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120205,"win":true,"ended":true,"time":80.2166666666634,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":3,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":68,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":17}],"coinsEvents":[{"t":31.9333333333328,"reason":"star","amount":3},{"t":80.2166666666634,"reason":"firstWin","amount":25},{"t":80.2166666666634,"reason":"newStars","amount":13},{"t":80.2166666666634,"reason":"hugs","amount":10},{"t":80.2166666666634,"reason":"rain","amount":17}],"events":87,"logFull":false,"maxGap":6.966666666666647,"noHug":34.83333333333166,"rain":{"got":17,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120212,"win":true,"ended":true,"time":94.44999999999592,"target":360,"hugs":11,"playerHugs":8,"pushes":15,"falls":15,"playerFalls":6,"rescues":14,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":1,"thrownOut":0,"stars":3,"coins":68,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":8},{"reason":"rain","amount":19}],"coinsEvents":[{"t":64.44999999999763,"reason":"star","amount":3},{"t":94.44999999999592,"reason":"firstWin","amount":25},{"t":94.44999999999592,"reason":"newStars","amount":13},{"t":94.44999999999592,"reason":"hugs","amount":8},{"t":94.44999999999592,"reason":"rain","amount":19}],"events":91,"logFull":false,"maxGap":8.099999999999982,"noHug":32.066666666665014,"rain":{"got":19,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120219,"win":true,"ended":true,"time":141.33333333333795,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":3,"rescues":9,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":1,"thrownOut":0,"stars":2,"coins":45,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"hugs","amount":10},{"reason":"rain","amount":17},{"reason":"rests","amount":-15}],"coinsEvents":[{"t":141.33333333333795,"reason":"firstWin","amount":25},{"t":141.33333333333795,"reason":"newStars","amount":8},{"t":141.33333333333795,"reason":"hugs","amount":10},{"t":141.33333333333795,"reason":"rain","amount":17},{"t":141.33333333333795,"reason":"rests","amount":-15}],"events":90,"logFull":false,"maxGap":25.083333333331915,"noHug":70.74999999999599,"rain":{"got":17,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120226,"win":true,"ended":true,"time":75.89999999999698,"target":360,"hugs":11,"playerHugs":11,"pushes":17,"falls":17,"playerFalls":3,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":2,"items":3,"slips":0,"thrownOut":0,"stars":3,"coins":72,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":6},{"reason":"hugs","amount":11},{"reason":"rain","amount":17}],"coinsEvents":[{"t":16.383333333333685,"reason":"star","amount":3},{"t":43.883333333332125,"reason":"star","amount":3},{"t":75.89999999999698,"reason":"firstWin","amount":25},{"t":75.89999999999698,"reason":"newStars","amount":13},{"t":75.89999999999698,"reason":"hugs","amount":11},{"t":75.89999999999698,"reason":"rain","amount":17}],"events":95,"logFull":false,"maxGap":6.299999999999983,"noHug":26.399999999998506,"rain":{"got":17,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120233,"win":true,"ended":true,"time":95.26666666666254,"target":360,"hugs":11,"playerHugs":11,"pushes":15,"falls":15,"playerFalls":4,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":70,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":18}],"coinsEvents":[{"t":22.86666666666665,"reason":"star","amount":3},{"t":95.26666666666254,"reason":"firstWin","amount":25},{"t":95.26666666666254,"reason":"newStars","amount":13},{"t":95.26666666666254,"reason":"hugs","amount":11},{"t":95.26666666666254,"reason":"rain","amount":18}],"events":89,"logFull":false,"maxGap":7.166666666666259,"noHug":46.449999999998646,"rain":{"got":18,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120240,"win":true,"ended":true,"time":38.99999999999907,"target":360,"hugs":11,"playerHugs":11,"pushes":5,"falls":5,"playerFalls":0,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":62,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":11},{"reason":"rain","amount":13}],"coinsEvents":[{"t":38.99999999999907,"reason":"firstWin","amount":25},{"t":38.99999999999907,"reason":"newStars","amount":13},{"t":38.99999999999907,"reason":"hugs","amount":11},{"t":38.99999999999907,"reason":"rain","amount":13}],"events":46,"logFull":false,"maxGap":6.299999999999983,"noHug":9.850000000000069,"rain":{"got":13,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":162.8833333333551,"target":360,"hugs":11,"playerHugs":9,"pushes":22,"falls":21,"playerFalls":5,"rescues":15,"rests":6,"kits":0,"kisses":0,"bonusStars":2,"items":4,"slips":0,"thrownOut":0,"stars":2,"coins":25,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":6},{"reason":"hugs","amount":9},{"reason":"rain","amount":7},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":36.04999999999924,"reason":"star","amount":3},{"t":82.48333333332994,"reason":"star","amount":3},{"t":162.8833333333551,"reason":"replay","amount":12},{"t":162.8833333333551,"reason":"hugs","amount":9},{"t":162.8833333333551,"reason":"rain","amount":7},{"t":162.8833333333551,"reason":"rests","amount":-9}],"events":112,"logFull":false,"maxGap":24.083333333345337,"noHug":68.3000000000125,"rain":{"got":7,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120191,"win":true,"ended":true,"time":207.3833333333905,"target":360,"hugs":11,"playerHugs":10,"pushes":33,"falls":33,"playerFalls":8,"rescues":27,"rests":5,"kits":0,"kisses":0,"bonusStars":2,"items":4,"slips":0,"thrownOut":0,"stars":2,"coins":29,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":6},{"reason":"hugs","amount":10},{"reason":"rain","amount":10},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":106.09999999999526,"reason":"star","amount":3},{"t":196.33333333338172,"reason":"star","amount":3},{"t":207.3833333333905,"reason":"replay","amount":12},{"t":207.3833333333905,"reason":"hugs","amount":10},{"t":207.3833333333905,"reason":"rain","amount":10},{"t":207.3833333333905,"reason":"rests","amount":-9}],"events":156,"logFull":false,"maxGap":27.683333333355364,"noHug":85.50000000006197,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120198,"win":true,"ended":true,"time":93.099999999996,"target":360,"hugs":11,"playerHugs":9,"pushes":17,"falls":16,"playerFalls":4,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":28,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":9},{"reason":"rain","amount":7}],"coinsEvents":[{"t":93.099999999996,"reason":"replay","amount":12},{"t":93.099999999996,"reason":"hugs","amount":9},{"t":93.099999999996,"reason":"rain","amount":7}],"events":82,"logFull":false,"maxGap":7.299999999999979,"noHug":27.466666666665112,"rain":{"got":7,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120205,"win":true,"ended":true,"time":80.2166666666634,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":3,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":10}],"coinsEvents":[{"t":31.9333333333328,"reason":"star","amount":3},{"t":80.2166666666634,"reason":"replay","amount":12},{"t":80.2166666666634,"reason":"hugs","amount":10},{"t":80.2166666666634,"reason":"rain","amount":10}],"events":79,"logFull":false,"maxGap":6.966666666666647,"noHug":34.83333333333166,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120212,"win":true,"ended":true,"time":94.44999999999592,"target":360,"hugs":11,"playerHugs":8,"pushes":15,"falls":15,"playerFalls":6,"rescues":14,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":1,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":8},{"reason":"rain","amount":10}],"coinsEvents":[{"t":64.44999999999763,"reason":"star","amount":3},{"t":94.44999999999592,"reason":"replay","amount":12},{"t":94.44999999999592,"reason":"hugs","amount":8},{"t":94.44999999999592,"reason":"rain","amount":10}],"events":81,"logFull":false,"maxGap":8.099999999999982,"noHug":32.066666666665014,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120219,"win":true,"ended":true,"time":141.33333333333795,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":3,"rescues":9,"rests":5,"kits":0,"kisses":0,"bonusStars":0,"items":2,"slips":1,"thrownOut":0,"stars":2,"coins":23,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":10},{"reason":"rain","amount":10},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":141.33333333333795,"reason":"replay","amount":12},{"t":141.33333333333795,"reason":"hugs","amount":10},{"t":141.33333333333795,"reason":"rain","amount":10},{"t":141.33333333333795,"reason":"rests","amount":-9}],"events":82,"logFull":false,"maxGap":25.083333333331915,"noHug":70.74999999999599,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120226,"win":true,"ended":true,"time":75.89999999999698,"target":360,"hugs":11,"playerHugs":11,"pushes":17,"falls":17,"playerFalls":3,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":2,"items":3,"slips":0,"thrownOut":0,"stars":3,"coins":39,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":6},{"reason":"hugs","amount":11},{"reason":"rain","amount":10}],"coinsEvents":[{"t":16.383333333333685,"reason":"star","amount":3},{"t":43.883333333332125,"reason":"star","amount":3},{"t":75.89999999999698,"reason":"replay","amount":12},{"t":75.89999999999698,"reason":"hugs","amount":11},{"t":75.89999999999698,"reason":"rain","amount":10}],"events":87,"logFull":false,"maxGap":6.299999999999983,"noHug":26.399999999998506,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120233,"win":true,"ended":true,"time":95.26666666666254,"target":360,"hugs":11,"playerHugs":11,"pushes":15,"falls":15,"playerFalls":4,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":36,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":10}],"coinsEvents":[{"t":22.86666666666665,"reason":"star","amount":3},{"t":95.26666666666254,"reason":"replay","amount":12},{"t":95.26666666666254,"reason":"hugs","amount":11},{"t":95.26666666666254,"reason":"rain","amount":10}],"events":80,"logFull":false,"maxGap":7.166666666666259,"noHug":46.449999999998646,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
-{"world":"park","n":20,"type":"maze","style":"careful","seed":120240,"win":true,"ended":true,"time":38.99999999999907,"target":360,"hugs":11,"playerHugs":11,"pushes":5,"falls":5,"playerFalls":0,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":31,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":11},{"reason":"rain","amount":8}],"coinsEvents":[{"t":38.99999999999907,"reason":"replay","amount":12},{"t":38.99999999999907,"reason":"hugs","amount":11},{"t":38.99999999999907,"reason":"rain","amount":8}],"events":40,"logFull":false,"maxGap":6.299999999999983,"noHug":9.850000000000069,"rain":{"got":8,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120205,"win":true,"ended":true,"time":128.76666666666128,"target":360,"hugs":11,"playerHugs":10,"pushes":21,"falls":21,"playerFalls":4,"rescues":20,"rests":1,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":63,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":20},{"reason":"rests","amount":-3}],"coinsEvents":[{"t":112.16666666666158,"reason":"star","amount":3},{"t":128.76666666666128,"reason":"firstWin","amount":25},{"t":128.76666666666128,"reason":"newStars","amount":8},{"t":128.76666666666128,"reason":"hugs","amount":10},{"t":128.76666666666128,"reason":"rain","amount":20},{"t":128.76666666666128,"reason":"rests","amount":-3}],"events":115,"logFull":false,"maxGap":7.433333333333312,"noHug":69.58333333332939,"rain":{"got":20,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120212,"win":true,"ended":true,"time":269.23333333341714,"target":360,"hugs":11,"playerHugs":10,"pushes":25,"falls":25,"playerFalls":9,"rescues":15,"rests":10,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":1,"thrownOut":0,"stars":2,"coins":42,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":16},{"reason":"rests","amount":-20}],"coinsEvents":[{"t":186.65000000004068,"reason":"star","amount":3},{"t":269.23333333341714,"reason":"firstWin","amount":25},{"t":269.23333333341714,"reason":"newStars","amount":8},{"t":269.23333333341714,"reason":"hugs","amount":10},{"t":269.23333333341714,"reason":"rain","amount":16},{"t":269.23333333341714,"reason":"rests","amount":-20}],"events":139,"logFull":false,"maxGap":22.983333333351624,"noHug":151.40000000003977,"rain":{"got":16,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120219,"win":true,"ended":true,"time":89.21666666666289,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":4,"rescues":14,"rests":1,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":63,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":8},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":20},{"reason":"rests","amount":-3}],"coinsEvents":[{"t":78.89999999999681,"reason":"star","amount":3},{"t":89.21666666666289,"reason":"firstWin","amount":25},{"t":89.21666666666289,"reason":"newStars","amount":8},{"t":89.21666666666289,"reason":"hugs","amount":10},{"t":89.21666666666289,"reason":"rain","amount":20},{"t":89.21666666666289,"reason":"rests","amount":-3}],"events":96,"logFull":false,"maxGap":7.566666666666645,"noHug":26.816666666666425,"rain":{"got":20,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120226,"win":true,"ended":true,"time":62.566666666664396,"target":360,"hugs":11,"playerHugs":11,"pushes":8,"falls":8,"playerFalls":2,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":66,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":14}],"coinsEvents":[{"t":17.41666666666696,"reason":"star","amount":3},{"t":62.566666666664396,"reason":"firstWin","amount":25},{"t":62.566666666664396,"reason":"newStars","amount":13},{"t":62.566666666664396,"reason":"hugs","amount":11},{"t":62.566666666664396,"reason":"rain","amount":14}],"events":70,"logFull":false,"maxGap":7.766666666666644,"noHug":21.650000000000052,"rain":{"got":14,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120233,"win":true,"ended":true,"time":70.54999999999728,"target":360,"hugs":11,"playerHugs":11,"pushes":15,"falls":15,"playerFalls":3,"rescues":14,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":65,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":11},{"reason":"rain","amount":16}],"coinsEvents":[{"t":70.54999999999728,"reason":"firstWin","amount":25},{"t":70.54999999999728,"reason":"newStars","amount":13},{"t":70.54999999999728,"reason":"hugs","amount":11},{"t":70.54999999999728,"reason":"rain","amount":16}],"events":88,"logFull":false,"maxGap":8.38333333333333,"noHug":13.616666666665896,"rain":{"got":16,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120240,"win":true,"ended":true,"time":83.74999999999653,"target":360,"hugs":11,"playerHugs":10,"pushes":18,"falls":18,"playerFalls":3,"rescues":17,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":66,"parts":[{"reason":"firstWin","amount":25},{"reason":"newStars","amount":13},{"reason":"hugs","amount":10},{"reason":"rain","amount":18}],"coinsEvents":[{"t":83.74999999999653,"reason":"firstWin","amount":25},{"t":83.74999999999653,"reason":"newStars","amount":13},{"t":83.74999999999653,"reason":"hugs","amount":10},{"t":83.74999999999653,"reason":"rain","amount":18}],"events":98,"logFull":false,"maxGap":7.599999999999978,"noHug":21.7333333333321,"rain":{"got":18,"count":20,"radius":6.5},"pass":"rain","rainKind":"first"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120184,"win":true,"ended":true,"time":75.83333333333032,"target":360,"hugs":11,"playerHugs":9,"pushes":12,"falls":12,"playerFalls":4,"rescues":12,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":9},{"reason":"rain","amount":8}],"coinsEvents":[{"t":55.5166666666648,"reason":"star","amount":3},{"t":75.83333333333032,"reason":"replay","amount":12},{"t":75.83333333333032,"reason":"hugs","amount":9},{"t":75.83333333333032,"reason":"rain","amount":8}],"events":69,"logFull":false,"maxGap":7.883333333333311,"noHug":22.833333333333318,"rain":{"got":8,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120191,"win":true,"ended":true,"time":45.38333333333204,"target":360,"hugs":11,"playerHugs":11,"pushes":4,"falls":4,"playerFalls":1,"rescues":4,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":11},{"reason":"rain","amount":10}],"coinsEvents":[{"t":45.38333333333204,"reason":"replay","amount":12},{"t":45.38333333333204,"reason":"hugs","amount":11},{"t":45.38333333333204,"reason":"rain","amount":10}],"events":41,"logFull":false,"maxGap":9.083333333333364,"noHug":10.150000000000084,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120198,"win":true,"ended":true,"time":78.53333333333016,"target":360,"hugs":11,"playerHugs":11,"pushes":16,"falls":16,"playerFalls":3,"rescues":16,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":9}],"coinsEvents":[{"t":66.19999999999753,"reason":"star","amount":3},{"t":78.53333333333016,"reason":"replay","amount":12},{"t":78.53333333333016,"reason":"hugs","amount":11},{"t":78.53333333333016,"reason":"rain","amount":9}],"events":83,"logFull":false,"maxGap":8.299999999999992,"noHug":21.399999999998784,"rain":{"got":9,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120205,"win":true,"ended":true,"time":128.76666666666128,"target":360,"hugs":11,"playerHugs":10,"pushes":21,"falls":21,"playerFalls":4,"rescues":20,"rests":1,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":2,"coins":32,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":10},{"reason":"rests","amount":-3}],"coinsEvents":[{"t":112.16666666666158,"reason":"star","amount":3},{"t":128.76666666666128,"reason":"replay","amount":12},{"t":128.76666666666128,"reason":"hugs","amount":10},{"t":128.76666666666128,"reason":"rain","amount":10},{"t":128.76666666666128,"reason":"rests","amount":-3}],"events":104,"logFull":false,"maxGap":7.433333333333312,"noHug":69.58333333332939,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120212,"win":true,"ended":true,"time":269.23333333341714,"target":360,"hugs":11,"playerHugs":10,"pushes":25,"falls":25,"playerFalls":9,"rescues":15,"rests":10,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":1,"thrownOut":0,"stars":2,"coins":26,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":10},{"reason":"rests","amount":-9}],"coinsEvents":[{"t":186.65000000004068,"reason":"star","amount":3},{"t":269.23333333341714,"reason":"replay","amount":12},{"t":269.23333333341714,"reason":"hugs","amount":10},{"t":269.23333333341714,"reason":"rain","amount":10},{"t":269.23333333341714,"reason":"rests","amount":-9}],"events":132,"logFull":false,"maxGap":22.983333333351624,"noHug":151.40000000003977,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120219,"win":true,"ended":true,"time":89.21666666666289,"target":360,"hugs":11,"playerHugs":10,"pushes":15,"falls":15,"playerFalls":4,"rescues":14,"rests":1,"kits":0,"kisses":0,"bonusStars":1,"items":1,"slips":0,"thrownOut":0,"stars":2,"coins":32,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":10},{"reason":"rain","amount":10},{"reason":"rests","amount":-3}],"coinsEvents":[{"t":78.89999999999681,"reason":"star","amount":3},{"t":89.21666666666289,"reason":"replay","amount":12},{"t":89.21666666666289,"reason":"hugs","amount":10},{"t":89.21666666666289,"reason":"rain","amount":10},{"t":89.21666666666289,"reason":"rests","amount":-3}],"events":85,"logFull":false,"maxGap":7.566666666666645,"noHug":26.816666666666425,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120226,"win":true,"ended":true,"time":62.566666666664396,"target":360,"hugs":11,"playerHugs":11,"pushes":8,"falls":8,"playerFalls":2,"rescues":8,"rests":0,"kits":0,"kisses":0,"bonusStars":1,"items":2,"slips":0,"thrownOut":0,"stars":3,"coins":35,"parts":[{"reason":"replay","amount":12},{"reason":"star","amount":3},{"reason":"hugs","amount":11},{"reason":"rain","amount":9}],"coinsEvents":[{"t":17.41666666666696,"reason":"star","amount":3},{"t":62.566666666664396,"reason":"replay","amount":12},{"t":62.566666666664396,"reason":"hugs","amount":11},{"t":62.566666666664396,"reason":"rain","amount":9}],"events":64,"logFull":false,"maxGap":7.766666666666644,"noHug":21.650000000000052,"rain":{"got":9,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120233,"win":true,"ended":true,"time":70.54999999999728,"target":360,"hugs":11,"playerHugs":11,"pushes":15,"falls":15,"playerFalls":3,"rescues":14,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":33,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":11},{"reason":"rain","amount":10}],"coinsEvents":[{"t":70.54999999999728,"reason":"replay","amount":12},{"t":70.54999999999728,"reason":"hugs","amount":11},{"t":70.54999999999728,"reason":"rain","amount":10}],"events":81,"logFull":false,"maxGap":8.38333333333333,"noHug":13.616666666665896,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
+{"world":"park","n":20,"type":"maze","style":"careful","seed":120240,"win":true,"ended":true,"time":83.74999999999653,"target":360,"hugs":11,"playerHugs":10,"pushes":18,"falls":18,"playerFalls":3,"rescues":17,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":32,"parts":[{"reason":"replay","amount":12},{"reason":"hugs","amount":10},{"reason":"rain","amount":10}],"coinsEvents":[{"t":83.74999999999653,"reason":"replay","amount":12},{"t":83.74999999999653,"reason":"hugs","amount":10},{"t":83.74999999999653,"reason":"rain","amount":10}],"events":89,"logFull":false,"maxGap":7.599999999999978,"noHug":21.7333333333321,"rain":{"got":10,"count":10,"radius":6.5},"pass":"rain","rainKind":"replay"},
 {"world":"field","n":20,"type":"maze","style":"careful","seed":520217,"win":true,"ended":true,"time":73.28333333333046,"target":370,"hugs":12,"playerHugs":9,"pushes":11,"falls":11,"playerFalls":4,"rescues":11,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":0,"slips":0,"thrownOut":0,"stars":3,"coins":74,"parts":[{"reason":"firstWin","amount":32},{"reason":"newStars","amount":13},{"reason":"hugs","amount":9},{"reason":"rain","amount":20}],"coinsEvents":[{"t":73.28333333333046,"reason":"firstWin","amount":32},{"t":73.28333333333046,"reason":"newStars","amount":13},{"t":73.28333333333046,"reason":"hugs","amount":9},{"t":73.28333333333046,"reason":"rain","amount":20}],"events":108,"logFull":false,"maxGap":3.6999999999999917,"noHug":17.249999999999023,"rain":{"got":20,"count":24,"radius":6.5},"pass":"rain","rainKind":"first"},
 {"world":"field","n":20,"type":"maze","style":"careful","seed":520224,"win":true,"ended":true,"time":189.1166666667093,"target":370,"hugs":12,"playerHugs":10,"pushes":21,"falls":19,"playerFalls":5,"rescues":9,"rests":10,"kits":0,"kisses":0,"bonusStars":0,"items":5,"slips":0,"thrownOut":0,"stars":2,"coins":41,"parts":[{"reason":"firstWin","amount":32},{"reason":"newStars","amount":8},{"reason":"hugs","amount":10},{"reason":"rain","amount":18},{"reason":"rests","amount":-27}],"coinsEvents":[{"t":189.1166666667093,"reason":"firstWin","amount":32},{"t":189.1166666667093,"reason":"newStars","amount":8},{"t":189.1166666667093,"reason":"hugs","amount":10},{"t":189.1166666667093,"reason":"rain","amount":18},{"t":189.1166666667093,"reason":"rests","amount":-27}],"events":201,"logFull":false,"maxGap":5.000000000003979,"noHug":87.6666666667019,"rain":{"got":18,"count":24,"radius":6.5},"pass":"rain","rainKind":"first"},
 {"world":"field","n":20,"type":"maze","style":"careful","seed":520231,"win":true,"ended":true,"time":108.73333333332845,"target":370,"hugs":12,"playerHugs":8,"pushes":15,"falls":15,"playerFalls":4,"rescues":15,"rests":0,"kits":0,"kisses":0,"bonusStars":0,"items":1,"slips":0,"thrownOut":0,"stars":3,"coins":70,"parts":[{"reason":"firstWin","amount":32},{"reason":"newStars","amount":13},{"reason":"hugs","amount":8},{"reason":"rain","amount":17}],"coinsEvents":[{"t":108.73333333332845,"reason":"firstWin","amount":32},{"t":108.73333333332845,"reason":"newStars","amount":13},{"t":108.73333333332845,"reason":"hugs","amount":8},{"t":108.73333333332845,"reason":"rain","amount":17}],"events":135,"logFull":false,"maxGap":4.999999999999716,"noHug":36.916666666664575,"rain":{"got":17,"count":24,"radius":6.5},"pass":"rain","rainKind":"first"},

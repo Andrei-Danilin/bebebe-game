@@ -5,6 +5,9 @@ import { DadTrail, InputQueue, drainEvents, feedInput, lagCompensate, makeGame, 
 import { predictStep, predictor, reconcile, resetPredict, shownPosition } from "../../src/client/online/predict.js";
 import { interp, lerpAngle, pushSnapshot, resetInterp, sample, samplePos } from "../../src/client/online/interp.js";
 
+// SPEC-108: the labs measure the link at the Park's old Dad speed and rest (their margins were tuned on it), not the Park's gentleness; each test file is its own process
+CFG.WORLD_EASE = {};
+
 const DT = CFG.STEP, MS = DT * 1000, SNAP_EVERY = Math.max(1, Math.round(1 / DT / CFG.ONLINE.SNAP_HZ));   // steps per snapshot, as the Room sends them
 const human = () => ({ name: null, look: null, gear: null, entitlement: "full", joined: 1, tokenHash: "h0", awayUntil: null });
 export const flat = g => withGame(g, () => {   // an empty level: nothing to walk round, nothing to bump into; the other kids asleep; Dad moved by a script

@@ -1,6 +1,6 @@
 // SPEC-011: the rules — push (and the wide push), hug, win, kisses, items, bonus stars, contacts, the rescue kit, downed,
 // danger, resting. Core module.
-import { CELL, CFG, COLS, GLOVES, levelsPerWorld, ROWS, upgBonus } from "./config.js";
+import { CELL, CFG, COLS, GLOVES, levelsPerWorld, ROWS, upgBonus, worldEase } from "./config.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
 import { emit, logEcon, logEvent } from "./events.js";
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
@@ -41,15 +41,15 @@ function widePush(t) {
   const down = hit.filter(l => l.state === "down").length;
   if (!down) return;                                       // всех спас щит — как обычный толчок в щит (PUSH_STAND), без «ВЖУХ!»
   logEvent("widePush", { n: down });
-  G.big.pushCd = CFG.WIDE_PUSH_STAND; G.big.noPush = CFG.PUSH_RECOVER;   // стоит дольше; передышка (правило детей) — как после любого толчка
+  G.big.pushCd = CFG.WIDE_PUSH_STAND; G.big.noPush = pushRecover();   // стоит дольше; передышка (правило детей) — как после любого толчка
   emit("wave", { x: G.big.x, y: G.big.y, r: reach });
   emit("pop", { key: "whoosh", args: [], x: G.big.x + Math.cos(G.big.dir) * G.big.r * 2, y: G.big.y + Math.sin(G.big.dir) * G.big.r * 2 - G.big.r * 2, color: "#fde047", meaning: "whoosh" });
   emit("shake", { t: CFG.WIDE_PUSH_SHAKE });
   emit("sfx", { name: "wide_push", slot: BIG });
   countPush();
 }
-// SPEC-029: передышка папы после толчка; в тренировке 2 он слабее — × TUTORIAL.pushCooldownMult
-const pushRecover = () => CFG.PUSH_RECOVER * (G.tutorialGame === 2 ? CFG.TUTORIAL.pushCooldownMult : 1);
+// SPEC-029: передышка папы после толчка; в тренировке 2 он слабее — × TUTORIAL.pushCooldownMult; SPEC-108: в Парке дольше — × WORLD_EASE.recover
+const pushRecover = () => CFG.PUSH_RECOVER * worldEase(G.world).recover * (G.tutorialGame === 2 ? CFG.TUTORIAL.pushCooldownMult : 1);
 function push(t, wide = false) {
   const a = Math.atan2(t.y - G.big.y, t.x - G.big.x);
   for (const l of G.littles) if (l.state === "down" && helps(t, l)) l.rescue = 0;   // помощника толкнули — спасение сначала

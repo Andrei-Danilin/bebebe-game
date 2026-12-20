@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- Dad is slower and gentler in the Park: he walks and runs about 15 % slower and rests longer after a push (SPEC-108).
 - The numeric keypad's Enter works on every screen where Enter does: the Character screen, the win screen and the story chapters too (SPEC-106).
 - Phones: a level runs lighter — each character is drawn in a few pieces instead of a dozen and the names over heads are pictures made once (SPEC-102).
 - Bots that wait for their turn stand spread out behind Dad instead of gathering in a heap (SPEC-100).

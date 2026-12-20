@@ -1,5 +1,5 @@
 // SPEC-006 / SPEC-011: the Big One's numbers per world and level (speed, hearts, anger). Core module.
-import { BOSSES, CFG, WORLDS, levelPos, worldDifficulty } from "./config.js";
+import { BOSSES, CFG, WORLDS, levelPos, worldDifficulty, worldEase } from "./config.js";
 import { bossFor } from "./mood.js";
 import { G } from "./active.js";
 
@@ -14,8 +14,9 @@ const chaseCap = v => Math.min(CFG.BIG_CHASE_MAX, v);
 export function difficulty(world, n, lost = 0) {
   const boost = levelBoost(world, n) + Math.floor(lost) * CFG.BIG_SPEED_PER_HIT, boss = bossFor(world, n), bs = boss ? CFG.BOSS_SPEED : 0;
   const extra = boss ? CFG[BOSSES[boss].extraHp] : 0;
-  return { chase: chaseCap(CFG.BIG_CHASE_SPEED + boost + bs), search: chaseCap(CFG.BIG_CHASE_SPEED * 0.85 + boost + bs),
-    patrol: chaseCap(CFG.BIG_PATROL_SPEED + boost * 0.5 + bs), hearts: bigHearts(world, n) + extra, boost };
+  const ease = worldEase(world).speed;   // SPEC-108: помягче мир — после босса и потолка, чтобы босс был мягче на ту же долю
+  return { chase: chaseCap(CFG.BIG_CHASE_SPEED + boost + bs) * ease, search: chaseCap(CFG.BIG_CHASE_SPEED * 0.85 + boost + bs) * ease,
+    patrol: chaseCap(CFG.BIG_PATROL_SPEED + boost * 0.5 + bs) * ease, hearts: bigHearts(world, n) + extra, boost };
 }
 const bigDifficulty = () => difficulty(G.world, G.level, G.big.maxHp - G.big.hp);
 export const bigBoost = () => bigDifficulty().boost;                     // насколько Большой быстрее сейчас (без потолка)

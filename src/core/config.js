@@ -27,6 +27,8 @@ export const CFG = {
   BIG_CHASE_SPEED: 112,      // px/s — Большой догоняет (Парк, уровень 1)
   // индекс сложности мира: по нему скорость, сердечки, монетки и третья звезда; бонусный Пляж как Школа, Зима труднее
   WORLD_DIFFICULTY: { park: 0, field: 1, city: 2, school: 3, beach: 3, winter: 4 },
+  // SPEC-108 (решение детей и Андрея, 2026-12-19; числа — Claude): мир помягче — Большой медленнее (× speed: погоня, поиск, прогулка) и дольше отдыхает после толчка (× recover); нет мира в таблице — как был
+  WORLD_EASE: { park: { speed: 0.85, recover: 1.4 } },
   WORLD_SPEED_START: [0, 5, 10, 15, 18],   // px/s — начало мира по индексу сложности
   SPEED_PER_LEVEL: 1.2,      // px/s — Большой быстрее на каждом уровне мира
   BIG_SPEED_PER_HIT: 4,      // быстрее после каждого целого снятого сердечка (не шкала злости)
@@ -389,6 +391,9 @@ export const WORLD_SEED = Object.freeze({ park: 1, school: 2, beach: 3, winter: 
 export const worldIndex = world => Math.max(0, WORLDS.indexOf(world));
 // индекс сложности мира (CFG.WORLD_DIFFICULTY): скорость и сердечки Большого, монетки, время третьей звезды; неизвестный мир → 0
 export const worldDifficulty = world => CFG.WORLD_DIFFICULTY[world] ?? 0;
+// SPEC-108: { speed, recover } мира из CFG.WORLD_EASE; мир без записи — 1 и 1 (всё как было)
+const NO_EASE = Object.freeze({ speed: 1, recover: 1 });
+export const worldEase = world => CFG.WORLD_EASE[world] ?? NO_EASE;
 export const levelsPerWorld = () => CFG.WORLD_TYPES.length;
 // SPEC-076: the sticker with this id, or null (here: the protocol and save rules read it without the level code)
 export const findById = id => CFG.FINDS.list.find(f => f.id === id) ?? null;
