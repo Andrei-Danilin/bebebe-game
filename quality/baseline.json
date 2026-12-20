@@ -74,7 +74,6 @@
         "saveObject": 26
       },
       "src/client/screen-art.js": {
-        "screenArt": 15,
         "screenGate": 17
       },
       "src/client/three/batch.js": {
@@ -99,7 +98,7 @@
         "syncRain": 15
       },
       "src/client/three/sync.js": {
-        "syncBig": 39,
+        "syncBig": 38,
         "syncLittle": 33,
         "syncScene": 26
       },
@@ -181,7 +180,7 @@
         "autoGoalCareful": 28
       },
       "src/core/big.js": {
-        "updateBig": 52
+        "updateBig": 49
       },
       "src/core/bots.js": {
         "updateBots": 59
@@ -402,7 +401,7 @@
         "storyFitCases > check": 30
       },
       "tests/tip.spec.js": {
-        "fitProblems": 23
+        "fitProblems": 14
       },
       "tests/tutorial.spec.js": {
         "cardFitCases": 21,
@@ -551,7 +550,7 @@
         "drawHUDPhone": 74
       },
       "src/core/big.js": {
-        "updateBig": 89
+        "updateBig": 81
       },
       "src/core/bots.js": {
         "updateBots": 78
@@ -1019,7 +1018,6 @@
         "saveObject": 38
       },
       "src/client/screen-art.js": {
-        "screenArt": 19,
         "screenGate": 20
       },
       "src/client/three/batch.js": {
@@ -1055,7 +1053,7 @@
         "syncRain": 19
       },
       "src/client/three/sync.js": {
-        "syncBig": 48,
+        "syncBig": 47,
         "syncLittle": 43,
         "syncScene": 27
       },
@@ -1133,7 +1131,7 @@
         "autoGoalCareful": 24
       },
       "src/core/big.js": {
-        "updateBig": 73
+        "updateBig": 71
       },
       "src/core/bots.js": {
         "updateBots": 92
@@ -1347,7 +1345,7 @@
         "storyFitCases > check": 35
       },
       "tests/tip.spec.js": {
-        "fitProblems": 58
+        "fitProblems": 44
       },
       "tests/tutorial.spec.js": {
         "cardFitCases": 43,
@@ -1658,12 +1656,6 @@
       "file": "src/core/rain.js",
       "name": "rainLeft",
       "reason": "declared and never used anywhere: delete it."
-    },
-    {
-      "category": "exports",
-      "file": "src/core/snapshot.js",
-      "name": "encodeBig",
-      "reason": "used only inside its own file: the `export` is not needed (drop it)."
     },
     {
       "category": "exports",
