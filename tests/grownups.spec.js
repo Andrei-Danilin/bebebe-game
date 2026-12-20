@@ -213,7 +213,7 @@ test("every adult action calls the gate", { tag: "@fast" }, () => {
   expect(screen).toMatch(/const adult = fn => hide\(\(\) => parentGate\(fn\)\);/);
   // review fix: erasing everything asks the gate again even on the screen (askGate, not the screen's pass)
   expect(screen).toMatch(/id: ID \+ "erase",[^}]*act: hide\(askErase\)/);
-  expect(src).toMatch(/export const askErase = \(\) => askGate\(confirmErase, false\);/);
+  expect(src).toMatch(/export const askErase = \(\) => askGate\(eraseQuestion, false\);/);
   expect(src, "the screen itself is behind the gate").toMatch(/export function openGrownUps\(\) \{ parentGate\(\(\) => \{[^\n]*setMode\("grownups"\)/);
   expect(src, "on the screen an action passes at once").toMatch(/if \(mode === "grownups"\) \{ onPass\(\); return; \}/);
   expect(fs.readFileSync(path.join(__dirname, "..", "src", "client", "ui", "online.js"), "utf8"), "the Share of a room's link asks the gate too (SPEC-056, docs/store/play-console.md)").toMatch(/mk\("online:share",[^\n]*\(\) => parentGate\(doShare\)\)/);

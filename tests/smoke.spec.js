@@ -42,7 +42,7 @@ test("drawUI empties every per-frame drawn field at the start of a frame", { tag
 // SPEC-023 AC 5: every getter of window.__bb is either drawn state (in __bb.SIM_DRAWN: throws in sim mode) or on this
 // list of logic state that a sim test may read. A new getter must be put in one of the two, so a drawn one can't slip past
 // the sim guard.
-const LOGIC_GETTERS = ["online", "onlineName", "onlineShare", "errorLog", "glRestored", "mode", "muted", "wardrobePage", "littles", "big", "stats", "level", "world", "toast", "openedWorld", "worldBanner", "mapTab", "items", "shots", "progress",
+const LOGIC_GETTERS = ["online", "onlineName", "onlineShare", "errorLog", "glRestored", "mode", "modeAt", "muted", "wardrobePage", "littles", "big", "stats", "level", "world", "toast", "openedWorld", "worldBanner", "mapTab", "items", "shots", "progress",
   "lastReward", "upgrades", "shopTab", "outfits", "events", "rngDraws", "strictRng", "shake", "sticks", "uiSize", "names", "stars",
   "dangerZone", "safeZone", "texts", "kisses", "bigMark", "levelInfo", "banner", "artInfo", "artVersion", "scene", "pushWaves", "lang",   // SPEC-028: lang
   "finds", "secrets", "particles",  // SPEC-076 / SPEC-077: the stickers and secrets the device has (plain state), the particles of the client's effects
