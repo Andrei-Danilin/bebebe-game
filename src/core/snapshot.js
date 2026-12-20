@@ -2,7 +2,7 @@
 // the client (client/online/play.js) DECODES it onto its view game. What one side writes the other reads, so a field is added in one place (and a round-trip test, tests/online/snapshot.test.mjs,
 // checks that every field the client draws survives). Compactness: positions are rounded to a tenth of a pixel, keys are short, a field at its zero is left out, and the level itself is
 // not sent (a client builds it from world + n with its own core: the same generator) nor are the world trick's pieces — only its moving state. Pure: no Workers API, no client. Core module.
-import { CFG, levelsPerWorld, WORLDS } from "./config.js";
+import { CFG, GLOVES, levelsPerWorld, WORLDS } from "./config.js";
 import { BADGE_KEYS } from "./contest.js";
 import { scared } from "./hearing.js";
 import { validShare } from "./online-reward.js";
@@ -183,7 +183,7 @@ const ECON_KIND = Object.freeze(["kiss", "kit", "glove"]);
 const econEvent = e => {
   if (!isObj(e) || typeof e.slot !== "string" || !/^p[1-9]$/.test(e.slot)) return null;
   if (e.type === "coins") return e.reason === "star" && isWhole(e.amount, 1, CFG.ONLINE.RESULT_LINE_MAX) ? { type: "coins", slot: e.slot, reason: "star", amount: e.amount } : null;
-  if (e.type === "spent") return ECON_KIND.includes(e.kind) ? { type: "spent", slot: e.slot, kind: e.kind, ...(e.kind === "glove" && typeof e.glove === "string" && e.glove.length <= 16 ? { glove: e.glove } : {}) } : null;
+  if (e.type === "spent") return ECON_KIND.includes(e.kind) ? { type: "spent", slot: e.slot, kind: e.kind, ...(e.kind === "glove" && typeof e.glove === "string" && Object.hasOwn(GLOVES, e.glove) ? { glove: e.glove } : {}) } : null;
   return null;
 };
 /** @param {any} m the `econ` message @returns {{ rd: number, id: number, e: any }[]} */

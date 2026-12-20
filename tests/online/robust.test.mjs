@@ -53,6 +53,20 @@ test("SPEC-113 AC 2: the owner drops — the crown waits, a guest cannot act as 
   back.c.close(); b.c.close();
 });
 
+test("SPEC-113 AC 2: the owner and then the only other kid drop; the owner's minute runs out with nobody connected — the kid who comes back is the owner (never a room with no crown)", async () => {
+  const who = ip(), code = await newRoom(quick, who);
+  const a = await join(quick, code, { ip: who }), b = await join(quick, code, { ip: who });
+  a.c.close();
+  await until(b.c, "roomState", m => m.slots[0].connected === false);
+  b.c.close();                                                // nobody is connected any more; the room still waits for both
+  await sleep(2700);                                          // REJOIN_TIME is 2 s here: the owner's slot is freed with nobody to pass the crown to
+  const back = await join(quick, code, { ip: who, hello: { token: b.welcome.token } });
+  assert.equal(back.state.owner, back.welcome.slot, "the kid who came back is the owner");
+  back.c.send({ type: "lock", on: true });
+  assert.equal((await until(back.c, "roomState", m => m.locked === true)).locked, true, "and can act as one");
+  back.c.close();
+});
+
 test("SPEC-113 AC 3: after a Room restart the crown waits for the owner too, then passes after REJOIN_TIME", async () => {
   const who = ip(), code = await newRoom(quick, who);
   const a = await join(quick, code, { ip: who }), b = await join(quick, code, { ip: who });
@@ -84,7 +98,10 @@ test("SPEC-113 AC 5: a star's coins reach the kid as an `econ` message (not in a
   await until(b.c, "roomState", s => s.slots[0].connected === false);
   const again = await join(server, code, { ip: who, hello: { token: a.welcome.token } });
   assert.deepEqual((await again.c.recv("econ")).events.map(e => [e.rd, e.id]), [[1, 1]], "sent again at the rejoin");
-  again.c.send({ type: "econAck", rd: 1, id: 1 });
+  again.c.send({ type: "_star", dx: 0, dy: 0 });                // a new event: the kid gets his whole unacknowledged queue, oldest first, so a resend never overtakes it
+  const both = await until(again.c, "econ", x => x.events.length > 1);
+  assert.deepEqual(both.events.map(e => [e.rd, e.id]), [[1, 1], [1, 2]]);
+  again.c.send({ type: "econAck", rd: 1, id: 2 });
   await sleep(300);
   again.c.close();
   const last = await join(server, code, { ip: who, hello: { token: a.welcome.token } });

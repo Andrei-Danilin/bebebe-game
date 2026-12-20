@@ -288,9 +288,11 @@ export class Room extends DurableObject {
   att(ws) { return this.atts.get(ws); }
   shut(ws, closeCode, reason, msg = null) {
     if (msg) send(ws, msg);
-    this.atts.set(ws, { slot: null, at: Date.now(), closed: 1 });
+    this.markClosed(ws);
     try { ws.close(closeCode, reason); } catch { /* already closed */ }
   }
+  // SPEC-113 AC 6: a socket the Room closed (or that dropped) is closed for good: no slot, and what it sends is ignored — also after hibernation (the attachment is stored)
+  markClosed(ws) { this.atts.set(ws, { slot: null, at: Date.now(), closed: 1 }); }
   refuse(ws, code, closeCode = 1008) { this.shut(ws, closeCode, code, errorMsg(code)); }
 
   // a join the Room turns away (full, locked, needs the Full game, gone): counted for GET /metrics, answered as before
@@ -338,12 +340,11 @@ export class Room extends DurableObject {
       slot = L.slots.findIndex(s => s === null);
       if (slot < 0) return this.rejectJoin(ws, "roomFull");
       token = fresh;
-      delete this.econ[slot];
       L.slots[slot] = { name: null, look: null, gear: null, entitlement: msg.entitlement, joined: ++L.seq, joinedAt: Date.now(), tokenHash: freshHash, awayUntil: null, finds: null };   // finds (SPEC-076): the sticker ids he owns (mergeFinds below); null — he takes no part (an old client)
       if (keyHash && keyHash === L.ownerKeyHash) { L.owner = slot; L.ownerKeyHash = null; }       // the creator
-      else if (L.owner === null && L.ownerKeyHash === null) L.owner = slot;                            // the creator is gone and nobody else owns the room
       log("player_joined", { slot });
     }
+    if (L.owner === null && L.ownerKeyHash === null) L.owner = slot;   // the creator is gone and nobody else owns the room: the next kid who comes (new, or back after the crown passed with nobody connected)
     this.mergeFinds(L.slots[slot], msg.finds);
     L.emptySince = null;
     this.touch();
@@ -371,20 +372,21 @@ export class Room extends DurableObject {
   mergeFinds(s, finds) { if (finds) s.finds = [...new Set([...(s.finds ?? []), ...finds])]; }
   // SPEC-076 AC 7d: a sticker he took and never acknowledged (the connection dropped with the message) is sent again
   resendFind(ws, slot) { const id = this.lobby.slots[slot].pendingFind; if (id) send(ws, { type: "found", id, slot }); }
-  // SPEC-113 AC 5: the economy events (star coins, spent kisses / kits) the kid has not acknowledged are sent again at his rejoin; the client applies each (round, id) once
+  // SPEC-113 AC 5: the economy events (star coins, spent kisses / kits) the kid has not acknowledged are sent (again) with each new one and at his rejoin; the client applies each (round, id) once
   resendEcon(ws, slot) { const q = this.econ[slot]; if (q && q.length) send(ws, { type: "econ", events: q }); }
-  // the events of this tick for the kids who play (a slot a bot plays has no kid to pay) → { slot: [{ rd, id, e }] }, also kept until `econAck`
+  // the events of this tick for the kids who play (a slot a bot plays has no kid to pay), kept until `econAck` → the slots that have news. A kid is sent his whole unacknowledged queue (in order, small:
+  // acknowledged every 250 ms), so a resend and a new event never reach him the wrong way round
   keepEcon(list) {
-    const L = this.lobby, fresh = /** @type {Record<number, any[]>} */ ({});
+    const L = this.lobby, news = new Set();
     for (const { slot, e } of list) {
       const s = L.slots[slot];
       if (!s || s.awayUntil !== null) continue;
       const ev = { rd: L.round, id: (this.econId[slot] = (this.econId[slot] ?? 0) + 1), e }, q = this.econ[slot] ??= [];
       q.push(ev);
       if (q.length > CFG.ONLINE.ECON_KEEP) q.shift();
-      (fresh[slot] ??= []).push(ev);
+      news.add(slot);
     }
-    return fresh;
+    return news;
   }
   // SPEC-113 AC 1: an input is played back one per game step (feedInputs) — one of another round (a late one of the last level) or past what the level's real time allows is nobody's honest step: ignored
   takeInput(slot, msg) {
@@ -402,17 +404,20 @@ export class Room extends DurableObject {
   // a slot becomes a bot for good (the kid left, or his waiting time ran out): his token is forgotten, ownership moves on
   freeSlot(i) {
     const L = this.lobby;
-    this.dropHeld(L.slots[i]);
-    delete this.econ[i];
+    this.forgetKid(i);
     L.slots[i] = null;
     if (this.game) findFreed(this.game, i);                              // SPEC-076: his copy of the sticker goes with him
     this.forgetClient(i);                         // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
-  // the kid's token is forgotten: a result kept for him is dropped with it (SPEC-046 AC 6)
-  dropHeld(slot) { const L = this.lobby; if (slot && L.held.length) L.held = L.held.filter(h => h.hash !== slot.tokenHash); }
-  // ownership to the longest-connected kid (the one who joined first among those connected); nobody connected → nobody (the next to join, or the
-  // returning owner for a dropped one — see drop, which keeps a dropped owner when no other kid is there)
+  // the kid's token is forgotten: a result kept for him (SPEC-046 AC 6) and his economy events not yet acknowledged go with it
+  forgetKid(i) {
+    const L = this.lobby, s = L.slots[i];
+    if (s && L.held.length) L.held = L.held.filter(h => h.hash !== s.tokenHash);
+    delete this.econ[i];
+  }
+  // ownership to the longest-connected kid (the one who joined first among those connected); nobody connected → nobody (the next kid to join or come back takes it: helloNow). Called when a slot is
+  // freed — a kid who left, or whose REJOIN_TIME ran out — never when one only dropped: his crown waits for him
   passOwner() {
     const L = this.lobby;
     let best = null;
@@ -424,7 +429,7 @@ export class Room extends DurableObject {
   // REJOIN_TIME for the token (and so does the crown). Idempotent per socket
   async drop(ws, why) {
     const me = this.att(ws);
-    this.atts.set(ws, { slot: null, at: Date.now(), closed: 1 });   // (SPEC-113 AC 6: closed for good)
+    this.markClosed(ws);
     if (why === "leave") { try { ws.close(1000, "leave"); } catch { /* already closed */ } }
     const L = this.lobby;
     if (me.slot === null || !L || !L.slots[me.slot]) return;
@@ -572,8 +577,7 @@ export class Room extends DurableObject {
     const L = this.lobby, target = L.slots[slot];
     if (!target || slot === L.owner) return send(ws, errorMsg("badSlot"));
     L.banned.push(target.tokenHash);
-    this.dropHeld(target);
-    delete this.econ[slot];
+    this.forgetKid(slot);
     if (L.banned.length > 200) L.banned.shift();
     for (const other of this.ctx.getWebSockets()) {
       if (this.att(other).slot !== slot) continue;
@@ -685,14 +689,14 @@ export class Room extends DurableObject {
   tellFinds(game) { for (const f of foundEvents(game)) this.found(f); }
   sendSnapshots(game = this.game) {
     this.tellFinds(game);
-    const { events, econ, lost } = drainEvents(game), fresh = this.keepEcon(econ), text = snapshotText(snapshotOf(game, this.tick, events, lost));   // SPEC-113 AC 8: made into text once per tick
+    const { events, econ, lost } = drainEvents(game), news = this.keepEcon(econ), text = snapshotText(snapshotOf(game, this.tick, events, lost));   // SPEC-113 AC 8: made into text once per tick
     for (const ws of this.ctx.getWebSockets()) {
       const a = this.att(ws);
       if (a.slot === null) continue;
       const q = this.queues[a.slot];
       // SPEC-062 AC 2: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot, SPEC-096: the depth it aims at] — only for a client that said netdebug in its hello
       sendText(ws, text(q?.consumed ?? 0, a.nd && q ? [q.depth(), q.takeStarved(), q.target()] : null));
-      if (fresh[a.slot]) send(ws, { type: "econ", events: fresh[a.slot] });
+      if (news.has(a.slot)) this.resendEcon(ws, a.slot);
     }
   }
   // the level is over (won or, SPEC-110, lost) or nobody is left: the timer off and the lobby again; a win or a loss (`over`) also sends a last snapshot and makes the results (kept in the lobby for the kids who are away; afterWin moves the owner's

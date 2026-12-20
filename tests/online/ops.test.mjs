@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { CFG, } from "../../src/core/config.js";
 import { I18N } from "../../src/i18n.js";
 import { acceptedProtocol, parseClientMessage } from "../../online/src/protocol.js";
-import { SlidingLimit, armLeases, dropLease, holdLease, leaseAlarm, loadWindows, saveWindows } from "../../online/src/limits.js";
+import { SlidingLimit, WindowLog, armLeases, dropLease, holdLease, leaseAlarm, loadWindows, saveWindows } from "../../online/src/limits.js";
 import { HELLO, connect, drain, issuedTokens, join, newRoom, sleep, startServer, takeOwnerKey, until } from "./harness.mjs";
 
 const DAY = 86_400_000, day = s => Date.parse(s + "T00:00:00Z");
@@ -97,12 +97,38 @@ test("the Limiter's alarm: set for the last lease, prunes what ran out, wipes th
   assert.deepEqual([m.size, alarm.wiped], [0, 1], "none left: the object's rows are deleted");
 });
 
-// SPEC-113 AC 7: the minute windows are written down at checkpoints, read back by a woken Limiter, kept alive by the alarm and deleted with the rest when nothing is left
-test("the Limiter's windows: a checkpoint every WINDOW_SAVE_EVERY accepted hits and at the limit; a rebuilt Limiter reads the minute back; the alarm keeps it a minute and then wipes the object", async () => {
-  const every = CFG.ONLINE.WINDOW_SAVE_EVERY, limit = CFG.ONLINE.JOINS_PER_IP_MIN, t0 = 3_000_000;
-  const lim = new SlidingLimit(limit, 60_000), due = [];
-  for (let i = 0; i < limit + 3; i++) if (lim.hit(t0 + i * 100) && lim.due(every)) due.push(lim.stamps.length);
-  assert.deepEqual(due, [4, 8, 12, 16, 20], "every 4th accepted hit, and the one that reaches the limit; the refused ones write nothing");
+// SPEC-113 AC 7: the minute windows are written down by a WindowLog — after every WINDOW_SAVE_EVERY counted hits, however full the window is — read back by a woken Limiter, kept alive by the alarm and
+// deleted with the rest when nothing is left
+const windowStorage = (m, count) => ({
+  ...mapStorage(m), put: async (k, v) => { count.puts++; m.set(k, structuredClone(v)); },
+  setAlarm: async at => { count.alarms++; count.at = at; }, getAlarm: async () => count.at, deleteAlarm: async () => { count.at = null; }, deleteAll: async () => { m.clear(); count.wiped++; }
+});
+test("the Limiter's windows: one write per WINDOW_SAVE_EVERY hits and one alarm — also for an address that stays at its limit, whose every hit finds the window full; a refused write is not the address's problem", async () => {
+  const limit = CFG.ONLINE.JOINS_PER_IP_MIN, every = CFG.ONLINE.WINDOW_SAVE_EVERY, t0 = 3_000_000;
+  const mk = () => {
+    const m = new Map(), count = { puts: 0, alarms: 0, at: null, wiped: 0 }, rooms = new SlidingLimit(5, 60_000), joins = new SlidingLimit(limit, 60_000);
+    return { m, count, rooms, joins, log: new WindowLog(windowStorage(m, count), rooms, joins, every) };
+  };
+  const steady = mk();                                          // one join every 3 s for 5 minutes: 20 a minute, every one the one that makes the window full
+  let took = 0;
+  for (let t = t0; t < t0 + 300_000; t += 3000) if (steady.joins.hit(t)) { took++; await steady.log.checkpoint(t); }
+  assert.equal(took, 100);
+  assert.equal(steady.count.puts, took / every, `${steady.count.puts} writes for ${took} accepted joins`);
+  assert.equal(steady.count.alarms, 1, "the alarm is set once: it sets itself again when it runs");
+  const burst = mk();                                           // 20 joins in two seconds, then the Limiter is evicted: at most every - 1 are lost
+  for (let i = 0; i < limit; i++) { burst.joins.hit(t0 + i * 100); await burst.log.checkpoint(t0 + i * 100); }
+  assert.equal(burst.m.get("windows").joins.length, limit, "the full minute is what is on disk");
+  const odd = mk();
+  for (let i = 0; i < 7; i++) { odd.joins.hit(t0 + i); await odd.log.checkpoint(t0 + i); }
+  assert.ok(odd.joins.stamps.length - odd.m.get("windows").joins.length < every, "an eviction loses fewer than WINDOW_SAVE_EVERY hits");
+  const failing = mk();
+  failing.log.storage.put = async () => { throw new Error("Exceeded allowed rows written in Durable Objects free tier."); };
+  for (let i = 0; i < every; i++) failing.joins.hit(t0 + i);
+  for (let i = 0; i < every - 1; i++) await failing.log.checkpoint(t0 + i);
+  assert.equal(await failing.log.checkpoint(t0 + every), false, "no throw: the join goes on, counted in memory");
+});
+test("the Limiter's windows: a rebuilt Limiter reads the minute back; the alarm keeps it a minute and then wipes the object", async () => {
+  const limit = CFG.ONLINE.JOINS_PER_IP_MIN, t0 = 3_000_000;
   const m = new Map(), alarm = { at: null, wiped: 0 };
   const s = { ...mapStorage(m), setAlarm: async at => { alarm.at = at; }, deleteAlarm: async () => { alarm.at = null; }, deleteAll: async () => { m.clear(); alarm.wiped++; } };
   const rooms = new SlidingLimit(5, 60_000), joins = new SlidingLimit(limit, 60_000);

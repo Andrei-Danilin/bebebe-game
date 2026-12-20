@@ -312,7 +312,7 @@ test("SPEC-063 AC 7: setStep takes choosing or waiting and nothing else; owner o
 test("the Room puts no session token in a socket's attachment", () => {
   const src = readFileSync(new URL("../../online/src/room.js", import.meta.url), "utf8");
   const calls = [...src.matchAll(/atts\.set\([^,]+, ([^;]*)\);/g)].map(m => m[1]);   // (SPEC-113: every attachment is written through `this.atts.set`)
-  assert.ok(calls.length >= 5, "the attachment calls were found");
+  assert.ok(calls.length >= 3, "the attachment calls were found");
   assert.ok(!/serializeAttachment/.test(src), "no attachment is written behind the cache's back");
   for (const c of calls) assert.ok(!/\btoken\b/.test(c), `an attachment with the token: ${c}`);
 });

@@ -133,12 +133,14 @@ test("the banana snake: the view game has her on the Room's cell, her pop and Da
 });
 
 test("SPEC-113 AC 5: decodeEcon keeps only star coins and spent kisses, kits and gloves of a slot p1…p9, with a whole round and id; the rest is dropped", () => {
-  const ok = [{ rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 3 } }, { rd: 1, id: 2, e: { type: "spent", slot: "p2", kind: "kiss" } }, { rd: 2, id: 1, e: { type: "spent", slot: "p1", kind: "glove", glove: "boxing" } }];
+  const ok = [{ rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 3 } }, { rd: 1, id: 2, e: { type: "spent", slot: "p2", kind: "kiss" } }, { rd: 2, id: 1, e: { type: "spent", slot: "p1", kind: "glove", glove: "mittens" } }];
   assert.deepEqual(decodeEcon({ type: "econ", events: ok }), ok);
   const junk = [null, 5, {}, { rd: -1, id: 1, e: ok[0].e }, { rd: 1, id: 0, e: ok[0].e }, { rd: 1.5, id: 1, e: ok[0].e }, { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "hug", amount: 2 } },
     { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 0 } }, { rd: 1, id: 1, e: { type: "coins", slot: "p1", reason: "star", amount: 1e9 } }, { rd: 1, id: 1, e: { type: "coins", slot: "x", reason: "star", amount: 1 } },
     { rd: 1, id: 1, e: { type: "spent", slot: "p1", kind: "rocket" } }, { rd: 1, id: 1, e: { type: "result", slot: "p1" } }, { rd: 1, id: 1, e: "coins" }];
   assert.deepEqual(decodeEcon({ events: junk }), []);
+  const odd = decodeEcon({ events: [{ rd: 1, id: 1, e: { type: "spent", slot: "p1", kind: "glove", glove: "constructor" } }] });
+  assert.equal("glove" in odd[0].e, false, "a glove id that is no glove is not passed on (it would become a key of the save)");
   assert.deepEqual(decodeEcon({ events: "x" }), []);
   assert.deepEqual(decodeEcon(null), []);
   assert.equal(decodeEcon({ events: Array.from({ length: CFG.ONLINE.ECON_KEEP + 50 }, (_, i) => ({ rd: 1, id: i + 1, e: ok[1].e })) }).length, CFG.ONLINE.ECON_KEEP, "at most ECON_KEEP");
