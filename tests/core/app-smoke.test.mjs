@@ -58,6 +58,25 @@ test("requiring app-smoke.js or app-tour.js starts nothing (the tour once ran th
   assert.ok(tour.CHECKS.every(c => !CHECKS.includes(c)), "and share none");
 });
 
+// SPEC-115: the hardware Back of map-back failed on slow emulators (android.yml runs 50650065002, 50627923258, 50626269716, 50564982427): a screen change waits up to LOOK.ART_WAIT for its pictures and a key
+// in that wait goes to nothing by design (SPEC-048 AC 3, artHolding), so a Back sent at once after the change was lost and the mode stayed. The smoke sends Back only when the game is not holding.
+test("SPEC-115: pressBack sends the hardware Back only after the screen has stopped waiting for its pictures (a Back in that wait is dropped by design), and both Backs of map-back go through it", async () => {
+  assert.equal(typeof smoke.pressBack, "function");
+  const bb = { artInfo: { holding: true } }, keys = [];
+  globalThis.window = { __bb: bb };
+  try {
+    const page = { waitForFunction: async fn => { for (let i = 0; i < 200; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 5)); } throw new Error("timeout"); } };
+    const device = { shell: async cmd => { keys.push([cmd, bb.artInfo.holding]); return ""; } };
+    setTimeout(() => { bb.artInfo.holding = false; }, 40);
+    await smoke.pressBack(device, page);
+    assert.deepEqual(keys, [["input keyevent 4", false]], "the key went out after the hold ended, not before");
+  } finally { delete globalThis.window; }
+  const mapBack = CHECKS.find(c => c.id === "map-back").run.toString(), back = CHECKS.find(c => c.id === "back").run.toString();
+  assert.equal(mapBack.match(/pressBack\(/g)?.length, 2, "map-back: both Backs");
+  assert.equal(back.match(/pressBack\(/g)?.length, 2, "back: both Backs");
+  assert.doesNotMatch(mapBack + back, /keyevent 4/, "no Back that skips the wait");
+});
+
 test("robustness: a wait that hangs becomes an error of its step; an attach that fails or a page that closes is tried again (3 tries, each on the log) and then fails as `attach`", async () => {
   await assert.rejects(smoke.bounded(new Promise(() => {}), 30, "install", "installing the APK"), e => e.step === "install" && /^installing the APK timed out after \d+ s$/.test(e.message));
   assert.equal(await smoke.bounded(Promise.resolve(7), 1000, "x", "x"), 7);

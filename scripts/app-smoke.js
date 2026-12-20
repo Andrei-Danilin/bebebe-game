@@ -26,6 +26,12 @@ function bounded(promise, ms, step, what) {
 }
 const sh = (device, cmd, ms = 30_000) => bounded(device.shell(cmd), ms, "adb", `adb shell ${cmd.split(" ")[0]}`);
 const modeIs = (page, mode) => page.waitForFunction(m => window.__bb && window.__bb.mode === m, mode, { timeout: STEP_MS });
+// The hardware Back (adb input keyevent 4) once the game is not waiting for the pictures of a screen change. In that wait (up to LOOK.ART_WAIT, 0.6 s) a key goes to nothing by design (SPEC-048 AC 3,
+// artHolding: no double press into the next screen), so a Back sent at once after a change was lost on a slow emulator and the mode stayed (SPEC-115). `holding` is true from the change itself.
+async function pressBack(device, page) {
+  await page.waitForFunction(() => !window.__bb.artInfo.holding, null, { timeout: STEP_MS });
+  await sh(device, "input keyevent 4");
+}
 const waitReady = page => page.waitForFunction(() => window.__bbReady === true, null, { timeout: READY_MS });
 // what the Playwright tests do to start a game without the first-launch screens, and a low picture tier for the software renderer
 const quietStart = () => { window.__bbNoIntro = true; window.__bbNoTutorial = true; window.__bbNoTips = true; window.__bbQuality = "low"; };
@@ -152,9 +158,9 @@ const CHECKS = [
     run: async ({ device, page }) => {
       await page.evaluate(() => { const b = window.__bb; b.mode = "home"; b.openMap(); b.chooseStop(1); });
       await modeIs(page, "levelCard");
-      await sh(device, "input keyevent 4");
+      await pressBack(device, page);
       await modeIs(page, "map");
-      await sh(device, "input keyevent 4");
+      await pressBack(device, page);
       await modeIs(page, "home");
     } },
   { id: "level", what: "Play opens a level (__bb.startGame(1): mode play)",
@@ -162,9 +168,9 @@ const CHECKS = [
   // play → pause, pause → play (the home question is pinned by tests/native-phone.spec.js)
   { id: "back", what: "the hardware Back (adb input keyevent 4): from play it pauses, a second Back resumes",
     run: async ({ device, page }) => {
-      await sh(device, "input keyevent 4");
+      await pressBack(device, page);
       await modeIs(page, "pause");
-      await sh(device, "input keyevent 4");
+      await pressBack(device, page);
       await modeIs(page, "play");
     } },
   // AC 5: the save survives an app update (the same APK installed over the app, as the store does) and a cleared cache (the cache, not the data: Settings → Storage → Clear cache)
@@ -249,4 +255,4 @@ const main = () => execute({ name: "app-smoke", checks: CHECKS, setup: async ctx
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, quietStart, quietly, startApp, stopApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, appGone, crashed, runChecks, execute, bounded, sh, savedCoins };
+module.exports = { CHECKS, STEP_MS, READY_MS, must, modeIs, pressBack, quietStart, quietly, startApp, stopApp, attach, attachReady, waitReady, relaunch, ensureAlive, survivingKill, appGone, crashed, runChecks, execute, bounded, sh, savedCoins };
