@@ -193,7 +193,7 @@ function createBundles({ adapter, cfg, settle }) {
 export function createUpdater({ adapter, versionCode, get, settled, issued = memoryIssued(), log = () => {}, booted = () => true, now = Date.now, cfg = CFG.APP_UPDATE, network = () => backgroundNetworkOk(cfg) }) {
   let last = null, busy = false, applying = false, pressed = false, ready = false, waiting = false;   // waiting: a newer bundle waits for Wi-Fi
   const logged = new Set(), logOnce = text => { if (!logged.has(text)) log(text); logged.add(text); };
-  const flushed = async () => (await within(Promise.resolve().then(settled).then(ok => ok !== false, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or the write failed: the save module logged it)
+  const flushed = async () => (await within(Promise.resolve().then(settled).then(ok => ok !== false, () => false), cfg.FLUSH_WAIT)) === true;   // true: the saves are written (false: too slow, or a write failed)
   const reader = createManifestReader({ adapter, versionCode, get, issued, cfg });
   const bundles = createBundles({ adapter, cfg, settle: flushed });
   const play = createPlayUpdates({ adapter, cfg, settle: flushed, network });

@@ -303,8 +303,7 @@ export function queueSave() {
 const UPDATE_ISSUED = "native-update-issued";
 export const acceptedIssued = async () => { try { return Number(await backend.get(UPDATE_ISSUED)) || 0; } catch { return 0; } };
 export const setAcceptedIssued = n => backend.set(UPDATE_ISSUED, String(n));
-// every pending key written now, and a promise that the backend has answered every write: true when each was stored and the main key is not left unstored (app-update.js waits for it, a bounded time,
-// before it switches bundle or installs an update: the page is about to go away)
+// every pending key written now → true when every write was stored and the main key is not left unstored (a failed main write is tried again); app-update.js waits for it before it switches bundle
 export async function savesSettled() {
   if (mainFailed) queueSave();             // the retry's answer is the one that counts
   flushSaves();

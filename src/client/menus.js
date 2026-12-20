@@ -178,7 +178,7 @@ export function toMap() {
 }
 export function toHome() {
   if (onlineHolds()) return;
-  leaveLevel(); clearTutorial();   // (a practice left by Home or the Oops card must not come back as the next level or the next "Practice")
+  leaveLevel(); clearTutorial();   // a practice left this way must not come back as the next level
   if (endingDue()) { openScene("ending", toHome); return; }
   resetWorld(G.players); setMode("home"); ui.worldBanner = null;
 }

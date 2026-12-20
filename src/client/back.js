@@ -115,7 +115,7 @@ function onPop() {
 // one system Back, the browser's (onPop) and the app's (initBack): a card is open → its way out (the Leave dialog's No, a ✕, "No, keep it" — card.js cardCancel) closes it, the Oops card has none and stays;
 // no card: it is Escape (flow.js goBack — on the home screen that asks "Leave the game?" through ui.homeBack)
 function backStep() {
-  if (artHolding()) return;   // a screen change waits for its pictures: Escape and the pad do nothing then, and so does Back (a second one would act on a screen not drawn yet)
+  if (artHolding()) return;   // as Escape and the pad: nothing while a screen waits for its pictures
   if (cardOpen()) cardCancel();
   else goBack();
 }

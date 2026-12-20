@@ -63,7 +63,7 @@ export function parseTag(tag) {
 export function manifestVerdict(m, { versionCode, running, bad = [], issued = 0 }) {
   if (m.issued < issued) return "replayed";
   if (m.hold === true) return "hold";
-  if (!(m.minNative <= versionCode)) return "needsNative";   // (not `>`: an app version that is no number — the plugin answered something odd — must not pass every bundle)
+  if (!(m.minNative <= versionCode)) return "needsNative";   // (not `>`: a version code that is no number must not pass)
   if (running && m.version === running.version) return "current";
   if (bad.includes(m.version)) return "bad";
   if (running && m.built < running.built && m.rollback !== true) return "older";
