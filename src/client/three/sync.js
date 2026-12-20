@@ -12,14 +12,14 @@ import { CSS_H, CSS_W, PHONE } from "../screen.js";
 import { inMenus, mode, ui } from "../state.js";
 import { cam, camDist } from "./camera.js";
 import { bossScale, modelOf, setBigFace, setCloak } from "./characters.js";
-import { setFading } from "./batch.js";
+import { joinParts, setFading } from "./batch.js";
 import { initBlobs, syncBlobs } from "./blobs.js";
 import { fadeRoofs } from "./houses.js";
 import { bigHomeMats, fadeBushes, fadeTrees, safeGlow, snow } from "./map3d.js";
 import { waves } from "./mapstate.js";
 import { syncTrick3D } from "./tricks3d.js";
 import { disposeTree, ownMat, part, sphere, syncPaper, toon } from "./materials.js";
-import { coinGroup, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
+import { coinGroup, copyOf, itemGroup, itemMeshes, kissGroup, kissMeshes, starGroup, starMeshes } from "./pools.js";
 import { jokeOn } from "../secrets.js";
 import { syncFind } from "./finds3d.js";
 import { syncSnake } from "./snake3d.js";
@@ -57,43 +57,48 @@ const backMesh = new THREE.Mesh(new THREE.CircleGeometry(P(22 + 20), 20, -(Math.
 
 const backPivot = new THREE.Group();
 // ---------- Предметы в 3D ----------
-function makeItemMesh(kind) {
-  const own = makeWorldItemMesh(kind);                   // SPEC-043: the world's own item
-  if (own) {
-    if (!LYING_KINDS.includes(kind)) {                   // the ones you run into hover on a ring, like the pickups
-      const rm = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }); rm.userData.own = true;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 24), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; own.add(ring); own.userData.ring = ring;
-    }
-    own.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
-    return own;
-  }
-  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  if (kind === "boots") {
+// SPEC-112: a pickup is a copy of its kind's prototype (pools.js copyOf): the parts of an item's body are joined once into a mesh of colours and a mesh of outlines, and the ring is one material of all the items' rings
+const hoverRing = () => {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 24), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.name = "ring";
+  return ring;
+};
+// the parts of the pickups without a picture of their own (a world's own item is makeWorldItemMesh's)
+const ITEM_PARTS = {
+  boots(body) {
     const shaft = part(new THREE.BoxGeometry(0.2, 0.32, 0.18), "#ef4444", 0.025); shaft.position.y = 0.05; body.add(shaft);
     const foot = part(new THREE.BoxGeometry(0.22, 0.12, 0.34), "#ef4444", 0.025); foot.position.set(0, -0.12, 0.08); body.add(foot);
     for (const k of [-1, 1]) { const w = part(new THREE.ConeGeometry(0.06, 0.22, 4), "#ffffff", 0.012); w.rotation.z = k * 1.2; w.position.set(k * 0.15, 0.12, -0.04); body.add(w); }
-  } else if (kind === "cloak") {
+  },
+  cloak(body) {
     const bottle = part(sphere(0.18, 14, 10), "#a855f7", 0.025); body.add(bottle);
     const neck = part(new THREE.CylinderGeometry(0.06, 0.08, 0.14, 10), "#c4b5fd", 0.015); neck.position.y = 0.2; body.add(neck);
     const cork = part(new THREE.CylinderGeometry(0.065, 0.065, 0.06, 10), "#a16207", 0.012); cork.position.y = 0.3; body.add(cork);
     const hl = new THREE.Mesh(sphere(0.05, 8, 6), toon("#ffffff")); hl.position.set(-0.08, 0.07, 0.12); body.add(hl);
-  } else if (kind === "shield") {
+  },
+  shield(body) {
     const sh = part(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 22), "#3b82f6", 0.025); sh.rotation.x = Math.PI / 2; body.add(sh);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.035, 6, 24), toon("#facc15")); body.add(rim);
     const star = part(new THREE.OctahedronGeometry(0.11), "#facc15", 0.012); star.scale.z = 0.35; star.position.z = 0.05; body.add(star);
-  } else {                                               // банан — лежит на земле
+  },
+  banana(body) {                                         // лежит на земле
     const b = part(new THREE.TorusGeometry(0.22, 0.075, 8, 18, Math.PI * 0.85), "#facc15", 0.02); b.rotation.x = -Math.PI / 2; body.add(b);
     const tip = new THREE.Mesh(sphere(0.045, 6, 5), toon("#7c4a1e")); tip.position.set(0.22, 0, 0); body.add(tip);
     for (const k of [-1, 1]) { const peel = part(new THREE.ConeGeometry(0.06, 0.2, 5), "#fde047", 0.012); peel.rotation.set(Math.PI / 2, 0, k * 0.8); peel.position.set(-0.2, 0, k * 0.08); body.add(peel); }
   }
-  if (kind !== "banana") {
-    const rm = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }); rm.userData.own = true;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 24), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); g.userData.ring = ring;
-  }
-  g.userData.body = body;
+};
+function buildItem(kind) {
+  const own = makeWorldItemMesh(kind);                   // SPEC-043: the world's own item
+  const g = own || new THREE.Group(), body = own ? own.userData.body : new THREE.Group();
+  if (!own) { g.add(body); ITEM_PARTS[kind](body); }
+  if (!(own ? LYING_KINDS.includes(kind) : kind === "banana")) g.add(hoverRing());   // the ones you run into hover on a ring, like the pickups
+  body.name = "body";
   g.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
+  joinParts(body);
   return g;
 }
+const linkItem = g => { g.userData.body = g.getObjectByName("body"); g.userData.ring = g.getObjectByName("ring") ?? undefined; };
+const makeItemMesh = kind => copyOf(`item|${kind}|${shadowsOn()}`, () => buildItem(kind), linkItem);
 function syncItems(t) {
   const alive = new Set(G.items.map(it => it.id));
   for (const [id, g] of itemMeshes) if (!alive.has(id)) { itemGroup.remove(g); disposeTree(g); itemMeshes.delete(id); }
@@ -110,7 +115,7 @@ function syncItems(t) {
 }
 
 // ---------- Бонусные звёздочки в 3D: золотая пятиконечная, крутится и подпрыгивает ----------
-function makeStarMesh() {
+function buildStar() {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const sh = new THREE.Shape();
   for (let k = 0; k < 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.19 : 0.44; if (k) sh.lineTo(Math.cos(a) * r, Math.sin(a) * r); else sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -119,15 +124,17 @@ function makeStarMesh() {
   const sm = ownMat("#facc15"); sm.emissive = new THREE.Color("#a16207"); sm.emissiveIntensity = 0.35;
   // звезда смотрит в камеру (камера сверху под 63°), крутится в своей плоскости и покачивается
   const tilt = new THREE.Group(); tilt.rotation.x = -0.95; body.add(tilt);
-  const spin = new THREE.Group(); tilt.add(spin);
+  const spin = new THREE.Group(); spin.name = "spin"; tilt.add(spin);
   spin.add(part(geo, "", 0.03, sm));
   const hl = new THREE.Mesh(sphere(0.05, 8, 6), toon("#fff7c2")); hl.position.set(-0.1, 0.12, 0.1); spin.add(hl);
-  const rm = new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.6, depthWrite: false }); rm.userData.own = true;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.48, 5), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
-  g.userData.body = body; g.userData.spin = spin; g.userData.ring = ring;
+  const rm = new THREE.MeshBasicMaterial({ color: "#fde047", transparent: true, opacity: 0.6, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.48, 5), rm); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.name = "ring"; g.add(ring);
+  body.name = "body";
   body.traverse(o => { if (o.isMesh) o.castShadow = shadowsOn(); });
   return g;
 }
+const linkStar = g => { g.userData.body = g.getObjectByName("body"); g.userData.spin = g.getObjectByName("spin"); g.userData.ring = g.getObjectByName("ring"); };
+const makeStarMesh = () => copyOf(`star|${shadowsOn()}`, buildStar, linkStar);
 function syncStars(t) {
   const alive = new Set(G.bonusStars.map(s => s.id));
   for (const [id, g] of starMeshes) if (!alive.has(id)) { starGroup.remove(g); disposeTree(g); starMeshes.delete(id); }
@@ -146,7 +153,7 @@ function syncStars(t) {
 
 // ---------- Воздушные поцелуи в 3D: розовое сердечко на высоте груди и искристый хвостик ----------
 const KISS_Y = 0.8;                       // высота полёта (грудь маленького)
-function makeKissMesh() {
+function buildKiss() {
   const g = new THREE.Group();
   const sh = new THREE.Shape();                          // сердечко
   sh.moveTo(0, -0.2);
@@ -158,16 +165,16 @@ function makeKissMesh() {
   geo.center();
   const hm = ownMat("#ff4d8d"); hm.emissive = new THREE.Color("#ff2d75"); hm.emissiveIntensity = 0.45;
   const tilt = new THREE.Group(); tilt.rotation.x = -0.95; g.add(tilt);   // смотрит в камеру
-  const heart = part(geo, "", 0.025, hm); tilt.add(heart);
-  const trail = [];
+  const heart = part(geo, "", 0.025, hm); heart.name = "heart"; tilt.add(heart);
   for (let i = 0; i < 5; i++) {                          // хвостик из искорок
-    const sm = new THREE.MeshBasicMaterial({ color: i % 2 ? "#ffffff" : "#ff8fb8", transparent: true, opacity: 0.95 - i * 0.15, depthWrite: false }); sm.userData.own = true;
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.12 - i * 0.017), sm); g.add(s); trail.push(s);
+    const sm = new THREE.MeshBasicMaterial({ color: i % 2 ? "#ffffff" : "#ff8fb8", transparent: true, opacity: 0.95 - i * 0.15, depthWrite: false });
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.12 - i * 0.017), sm); s.name = "trail"; g.add(s);
   }
-  g.userData.heart = heart; g.userData.trail = trail;
   heart.castShadow = shadowsOn();
   return g;
 }
+const linkKiss = g => { g.userData.heart = g.getObjectByName("heart"); g.userData.trail = g.children.filter(o => o.name === "trail"); };
+const makeKissMesh = () => copyOf(`kiss|${shadowsOn()}`, buildKiss, linkKiss);
 function syncKisses(t) {
   if (!G.kisses.length && !kissMeshes.size) return;
   const alive = new Set(G.kisses.map(k => k.id));

@@ -34,8 +34,23 @@ function isDead(o) {
   if (o.userData.bone || (o.isMesh ? !o.userData.batched : o.children.length === 0)) return false;   // (a bone of a model's skeleton moves: its matrix is read every frame)
   return o.children.every(isDead);
 }
+// SPEC-112: a dead subtree is also hidden at its top (visible = false: the renderer's walk stops there instead of visiting hundreds of retired parts a frame; `retiredTop` marks the node for the tests that draw the originals
+// once). What setFading shows again — the originals of a fading tree or bush, `userData.fade` — and the nodes above them stay visible; the rest of such a subtree is hidden node by node.
+const holdsFade = o => !!o.userData.fade || o.children.some(holdsFade);
+function hideDead(o) {
+  if (holdsFade(o)) { for (const c of o.children) hideDead(c); return; }
+  o.visible = false; o.userData.retiredTop = true;
+}
+// a fade object whose parts were not all batched (a mirrored one) stays what it was: its own meshes, shown; the others' originals are hidden until they fade (setFading)
+function settleFades(fades) {
+  for (const f of fades) {
+    if (f.inst.length) { for (const o of f.own) { o.visible = false; o.userData.retiredTop = true; } continue; }
+    f.fading = true;
+    for (const o of f.own) o.layers.set(0);
+  }
+}
 function freezeRetired(o) {
-  for (const c of o.children) { if (isDead(c)) c.updateMatrixWorld = noUpdate; else freezeRetired(c); }
+  for (const c of o.children) { if (isDead(c)) { c.updateMatrixWorld = noUpdate; hideDead(c); } else freezeRetired(c); }
 }
 /** whether the per-frame matrix update walks this node (false: it is under a frozen subtree's top node, or is one) */
 export const isFrozen = o => o.updateMatrixWorld === noUpdate;
@@ -70,7 +85,7 @@ function fadeMeshesOf(f) {
 export function setFading(f, on) {
   if (f.fading === on) return;
   f.fading = on;
-  for (const o of f.own) o.layers.set(on ? 0 : RETIRED);
+  for (const o of f.own) { o.layers.set(on ? 0 : RETIRED); o.visible = on; }   // (SPEC-112: a fade object's originals are hidden while the instances are drawn: the renderer's walk skips them)
   for (const q of f.inst) q.im.setMatrixAt(q.i, on ? ZERO : q.mtx);
   for (const q of f.inst) q.im.instanceMatrix.needsUpdate = true;
 }
@@ -102,7 +117,7 @@ export function batchMap(root, { skip = new Set(), fades = [] } = {}) {
     if (skip.has(o)) return;
     if (o.isMesh) {
       const f = fadeOf.get(o);
-      if (f) { if (o.matrixWorld.determinant() > 0) { add(o, o.userData.hull ? OUTLINE : opaqueTwin(o.material), f); f.own.push(o); } }
+      if (f) { if (o.matrixWorld.determinant() > 0) { add(o, o.userData.hull ? OUTLINE : opaqueTwin(o.material), f); f.own.push(o); o.userData.fade = true; } }
       else if (batchable(o)) add(o, o.material, null);
     }
     for (const c of o.children) visit(c);                       // a part's outline hull is its child
@@ -133,10 +148,19 @@ export function batchMap(root, { skip = new Set(), fades = [] } = {}) {
     instanced += list.length; batches++;
   }
   for (const list of singles.values()) if (list.length > 1) instanced += joinMeshes(root, list, inv) && list.length;
-  // a fade object whose parts were not all batched (a mirrored one) stays what it was: its own meshes, shown
-  for (const f of fades) if (!f.inst.length) { f.fading = true; for (const o of f.own) o.layers.set(0); }
+  settleFades(fades);
   freezeRetired(root);
   return { instanced, batches, hidden: instanced };
+}
+
+// SPEC-112: a small thing that is made once and copied (a pickup's prototype): the parts of `root` of one material are joined into one mesh and the hulls into another (batchMap), then the originals — retired, hidden,
+// never drawn — are cut off, so the copies carry only what is drawn. The vertices are in root's own space: root may move, turn and scale afterwards.
+function dropRetired(o) {
+  for (const c of [...o.children]) { if (isDead(c)) o.remove(c); else dropRetired(c); }
+}
+export function joinParts(root) {
+  batchMap(root);
+  dropRetired(root);
 }
 
 /** the opacity a fade object shows, for the probes: drawn from which material */

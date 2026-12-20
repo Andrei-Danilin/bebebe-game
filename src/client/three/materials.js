@@ -14,6 +14,8 @@ import { renderer, scene, sun } from "./setup.js";
 // SPEC-025 AC 15: marks a texture the whole game shares (the toon gradient, the ground canvas, the paper grain) — disposeTree
 // never frees it. A module that makes a texture for the whole game passes it through here.
 export function sharedTex(t) { t.userData.shared = true; return t; }
+/** SPEC-112: the same for a geometry (disposeTree never frees it) */
+export const sharedGeometry = g => { g.userData.shared = true; return g; };
 export const gradTex = sharedTex(new THREE.DataTexture(new Uint8Array(LOOK.TOON_LOOK.tones), LOOK.TOON_LOOK.tones.length, 1, THREE.RedFormat));
 
 const matCache = new Map();
@@ -61,6 +63,20 @@ const hatchCache = new Map();
 export function toonH(color) {                    // как toon(color), но со штриховкой; общий на цвет (не own — живёт всю игру)
   let m = hatchCache.get(color);
   if (!m) { m = addHatch(new THREE.MeshToonMaterial({ color, gradientMap: gradTex })); m.userData.outline = OUTLINE; hatchCache.set(color, m); }
+  return m;
+}
+// SPEC-112: a transparent flat material of one colour whose opacity is read per instance (the attribute `instanceAlpha` of the InstancedMesh's geometry): one InstancedMesh of flashing things — the coins' glints and
+// rings — is one draw call. Shared by the whole game, never freed (not marked own); one program for every material made so.
+export function instanceAlphaMat(color) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
+  m.customProgramCacheKey = () => "instanceAlpha";
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute float instanceAlpha;\nvarying float vInstanceAlpha;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvInstanceAlpha = instanceAlpha;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vInstanceAlpha;")
+      .replace("#include <opaque_fragment>", "diffuseColor.a *= vInstanceAlpha;\n#include <opaque_fragment>");
+    if (!sh.vertexShader.includes("vInstanceAlpha = ") || !sh.fragmentShader.includes("diffuseColor.a *= vInstanceAlpha")) console.error("SPEC-112 instanceAlpha: shader chunks not found (three.js changed?)");
+  };
   return m;
 }
 // SPEC-021: дрожание контура — своя случайность с зерна (не игровая rng(), не Math.random): одна и та же карта рисуется одинаково.
@@ -119,7 +135,7 @@ export function part(geo, color, outline = 0.03, mat = null) {
 const TEX_SLOTS = ["map", "alphaMap", "aoMap", "bumpMap", "emissiveMap", "gradientMap", "lightMap", "normalMap", "displacementMap", "specularMap"];
 export function disposeTree(root) {
   root.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();   // SPEC-112: a geometry the whole game shares (the pickups' prototypes) is never freed
     if (o.isInstancedMesh) o.dispose();                  // буфер матриц InstancedMesh
     if (o.isSkinnedMesh) o.skeleton.dispose();           // SPEC-102: the bone texture of a model
     if (o.material && o.material.userData && o.material.userData.own) {
