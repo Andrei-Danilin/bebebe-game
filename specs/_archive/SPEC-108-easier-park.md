@@ -1,6 +1,6 @@
 # SPEC-108 — Easier Park
 
-Status: ready
+Status: done (merged by "Merge SPEC-108", see git log)
 Complexity: S
 Branch: SPEC-108-easier-park
 Decided by: the kids and Andrei, 2026-12-19: make the start easier — in the Park Dad is too fast and pushes too eagerly. The numbers (−15 % speed, a rest × 1.4) are Claude's.
@@ -25,7 +25,7 @@ The first world is gentler from level 1, because the next specs bring back a los
 2. `difficulty(world, n)` multiplies chase, search and patrol by `speed` of the world after the boss bonus and the cap; Park 1 chase 112 → 95.2 and patrol 70 → 59.5, Park 20 (boss) 139.8 → 118.8; every other world's numbers are unchanged. → test: "Park Dad is slower on every checked level…"
 3. The rest after a push (`pushRecover`, and the wide push) is `PUSH_RECOVER × recover` of the world: Park 3.5 s, other worlds 2.5 s. → test: "the rest after a push is longer in the Park only"
 4. Dad never stands stuck in the Park. → test: `npm run test:stall`
-5. The online game changed (movement of Dad): `COMPAT.version` is bumped. → test: `tests/core/compat.test.mjs`
+5. No `COMPAT.version` bump: Dad is decided only by the Room and the client only shows him (`docs/architecture/online.md` "Online compatibility"); the probe is unchanged. → test: `tests/core/compat.test.mjs` stays green
 6. game-design.md names the rule and the numbers (`npm run docs:numbers`), CHANGELOG has the line.
 
 ## Implementation steps
