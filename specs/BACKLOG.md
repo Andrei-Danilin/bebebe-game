@@ -752,3 +752,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-106 review, simplicity) Export `div` of `ui/card.js` (it is written again in `ui/grownups.js` and the Oops card).
 - (SPEC-106 review, simplicity) One `isObj` for `save.js` (`plainObj`) and `core/snapshot.js` (which the Worker's message check already shares since SPEC-106).
 - (SPEC-106 review, simplicity) The room-creation path of the Worker should use `validCode` (`online/src/limits.js`) instead of its own code check.
+- (SPEC-107 fix check) `eraseAll` counts an unreadable store as gone when `saveOff` is set, so an erase can report success while the save comes back once the store is readable again. Either document this trade-off in `docs/architecture/saves.md` or show `eraseFailed` when nothing was confirmed removed. Also: after a failed erase `saveInfo.copies = {}` hides copies that may still be on the device.

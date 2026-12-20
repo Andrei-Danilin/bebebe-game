@@ -2816,8 +2816,11 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(ra.gain).toMatchObject({ name: "park", n: 1, unlocked: 2 });
       expect(rb.gain, "nothing of the world for a friend").toBeNull();
       const sumA = ra.lines.reduce((s, l) => s + l.amount, 0), sumB = rb.lines.reduce((s, l) => s + l.amount, 0);
-      expect(rb.coins.hugs, "his 3 hugs").toBe(3);
-      expect(sumB, "his share of the level's coins and his hugs").toBe(rb.coins.share + 3);
+      const R = await a.evaluate(() => window.__bb.REWARD);
+      expect(rb.coins.hugs, "his 3 hugs").toBe(3 * R.PER_HUG);
+      expect(sumB, "his share of the level's coins, his hugs and the medal of the most hugs (SPEC-109)").toBe(rb.coins.share + 3 * R.PER_HUG + R.BADGE);
+      expect(rb.reward.contest.rows.find(r => r.slot === "p2"), "the contest row the win screen draws").toMatchObject({ hugs: 3, badges: ["hugs"], coins: 3 * R.PER_HUG + R.BADGE });
+      expect(ra.reward.contest, "the same rows for the owner").toEqual(rb.reward.contest);
       await expect.poll(() => a.evaluate(() => window.__bb.progress.worlds.park.unlocked)).toBe(2);
       expect(await a.evaluate(() => window.__bb.progress.worlds.park.stars[1]), "the owner's stars").toBeGreaterThanOrEqual(1);
       expect(await a.evaluate(() => window.__bb.progress.coins) - coinsA, "the owner's coins: the level, his hugs").toBe(sumA);
@@ -2980,9 +2983,10 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       const [ra, rb, rc] = await Promise.all([a, b, c].map(p => online(p).then(o => o.result)));
       const want = splitOnlineReward({ levelCoins: ra.coins.level, friends: 2, share: 40 });
       expect([ra.owner, rb.owner, rc.owner, ra.friends]).toEqual([true, false, false, 2]);
-      expect(ra.coins).toEqual({ level: ra.coins.level, bonus: want.bonusCoins, toFriends: want.each * 2, hugs: 2, total: want.owner + 2 });
-      expect([rb.coins, rc.coins]).toEqual([{ share: want.each, hugs: 1, total: want.each + 1 }, { share: want.each, hugs: 3, total: want.each + 3 }]);
-      expect(ra.coins.total - 2 + rb.coins.share + rc.coins.share, "the host's part and the friends' shares are the pool").toBe(want.pool);
+      const R = await a.evaluate(() => window.__bb.REWARD), H = R.PER_HUG;   // SPEC-109: C has the most hugs: the medal and its coins are his
+      expect(ra.coins).toEqual({ level: ra.coins.level, bonus: want.bonusCoins, toFriends: want.each * 2, hugs: 2 * H, total: want.owner + 2 * H });
+      expect([rb.coins, rc.coins]).toEqual([{ share: want.each, hugs: H, total: want.each + H }, { share: want.each, hugs: 3 * H, badges: R.BADGE, total: want.each + 3 * H + R.BADGE }]);
+      expect(ra.coins.total - 2 * H + rb.coins.share + rc.coins.share, "the host's part and the friends' shares are the pool").toBe(want.pool);
       // the screens say the same numbers
       const num = (p, id) => p.evaluate(k => window.__bb.hudRects.find(h => h.id === k)?.text, id);
       await a.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "win-num:total"), null, { timeout: 30000 });

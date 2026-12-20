@@ -687,7 +687,7 @@ test("star coins are added to the reward", async ({ page }) => {
   expect(r.starCoins).toBe(3);
   expect(part("firstWin") + part("rests")).toBe(r.R.FIRST_MIN);   // SPEC-009: the floor of a first win
   expect(part("star")).toBe(3);                                     // star coins on top
-  expect(r.coins).toBe(r.R.FIRST_MIN + part("newStars") + part("hugs") + 3);
+  expect(r.coins).toBe(r.R.FIRST_MIN + part("newStars") + part("hugs") + part("rescues") + part("lastHug") + part("badges") + 3);
   expect(await page.evaluate(() => window.__bb.progress.coins)).toBe(3 + r.coins);
   // a lost level: the reward keeps the star coins apart, nothing is counted twice
   await page.evaluate(() => { const b = window.__bb; b.world = "park"; b.level = 1; b.startGame(1); });
