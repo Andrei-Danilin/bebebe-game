@@ -7,7 +7,7 @@
 const { test, expect } = require("./pw");
 const fs = require("fs");
 const path = require("path");
-const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
+const { openGame, frames, padPress, ROOT, stubPads, HTTP_BASE, LANGS, storedSave, reloadGame, step, winKeysOpen, textFloor, COMPAT_VERSION, mockHealth } = require("./helpers");
 const { MOCK, setUrl, mockServer, human, BOT, waitView, drawnOnline, buttonDrawn, tap } = require("./online-mock");
 
 // the fingerprint of the core a client sends in its hello (the generated src/core/build.js)
@@ -1656,7 +1656,7 @@ test.describe("a friend on the win screen when the host starts the next level", 
       ctl.next();
       await page.waitForFunction(() => window.__bb.online.next, null, { timeout: 15000 });
       await frames(page);
-      if (press.key) await page.keyboard.press(press.key);
+      if (press.key) { await winKeysOpen(page); await page.keyboard.press(press.key); }   // (SPEC-107: the win screen takes no key at first)
       else {
         const set = k => page.evaluate(n => { window.__pads = [{ index: 0, mapping: "standard", axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === n, value: 0 })) }]; }, k);
         await page.evaluate(() => { Object.defineProperty(navigator, "getGamepads", { configurable: true, value: () => window.__pads }); });
@@ -1770,6 +1770,7 @@ test.describe("the online result screen on a phone, 667×375", () => {
       expect(await page.evaluate(() => window.__bb.progress.worlds.park.unlocked), "his next level").toBe(2);
       expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + I.back]);
       // Enter goes back to the room: step 1 with the map, the level the win opened chosen
+      await winKeysOpen(page);
       await page.keyboard.press("Enter");
       await waitView(page, "lobby");
       expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
@@ -1882,6 +1883,7 @@ test.describe("results that arrive with no level on screen, 667×375", () => {
     // the host starts another level: Back to map (Enter) — the running level starts for him
     sock.send(JSON.stringify(roomState("play", 3)));
     await page.waitForFunction(() => window.__bb.online.next);
+    await winKeysOpen(page);
     await page.keyboard.press("Enter");
     await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
   });
@@ -1911,7 +1913,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
   test("a lost gamepad in an online level asks to leave the room, never opens the local pause", async ({ page }) => {
     await levelOn(page);
     await stubPads(page);
-    await page.evaluate(() => { window.__level68 = window.__bb.game; window.__pads = [window.__pad(0)]; });
+    await page.evaluate(() => { window.__level68 = window.__bb.game; const pad = window.__pad(0); pad.axes = [1, 0]; window.__pads = [pad]; });   // (a pad that steered: SPEC-107, an idle pad pauses nothing)
     await frames(page);
     await page.evaluate(() => { window.__pads = []; });
     await leaveAsked(page);
@@ -1953,6 +1955,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
         send(roomState("lobby", 1));
         await win();
         await frames(page);
+        await winKeysOpen(page);
         await page.keyboard.press("Enter");
         await back("Enter after the round");
       } else {
@@ -1960,7 +1963,7 @@ test.describe("SPEC-068: an online level can only do the online things, 667×375
       }
       const leaves = {
         "the button": async () => { await frames(page); const id = await page.evaluate(() => window.__bb.buttonRects.find(r => r.text.includes(window.__bb.I18N[window.__bb.lang].backToRoom)).id); await tap(page, id); },
-        Enter: () => page.keyboard.press("Enter"),
+        Enter: async () => { await winKeysOpen(page); await page.keyboard.press("Enter"); },
         Escape: () => page.keyboard.press("Escape"),
         "pad B": async () => { for (const down of [[], [1], []]) { await page.evaluate(d => { window.__pads = [window.__pad(0, d)]; }, down); await frames(page); } },   // (a button held as the pad connects fires nothing: connect, press, release)
         "the shop's return": () => page.evaluate(() => window.__bb.shopAfterWin()),
@@ -2873,7 +2876,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(await b.evaluate(() => { const p = window.__bb.progress.worlds.park; return [p.unlocked, p.stars[1], Object.keys(p.won).join()]; }), "the friend's save: no stars, no unlock, even though the level is open in it").toEqual([20, 1, "1"]);
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the owner's save is written").toBe(2);
       // the win screen has one way on: back to the room (Enter); then the lobby again, the owner's new map reaches the friend
-      for (const p of [a, b]) await p.keyboard.press("Enter");
+      for (const p of [a, b]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b]) await waitView(p, "lobby", 30000);
       await b.waitForFunction(() => window.__bb.online.state.map?.park?.unlocked === 2, null, { timeout: 20000 });
       expect(errA, "errors of A").toEqual([]);
@@ -2973,7 +2976,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       const ra = await online(a).then(o => o.result), rb = await online(b).then(o => o.result);
       expect([ra.owner, rb.owner, ra.mine.hugs, rb.mine.hugs]).toEqual([true, false, 1, 2]);
       expect(await online(c).then(o => o.result)).toBeNull();
-      for (const p of [a, b]) await p.keyboard.press("Enter");
+      for (const p of [a, b]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b]) await waitView(p, "lobby", 30000);
       expect(await a.evaluate(() => window.__bb.online.state.slots.map(s => s.kind))).toEqual(["human", "human", "bot", "bot", "bot"]);
       for (const e of errs) expect(e).toEqual([]);
@@ -3050,7 +3053,7 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect((await storedSave(a)).progress.worlds.park.unlocked, "the host's save is written").toBe(2);
       expect((await storedSave(a)).online.share, "and so is his share").toBe(40);
       // Back to map: the host is at step 1 with his map, the opened level (2) highlighted and open — and, with his friends still in the room, Start directly (AC 4); the friends' cards say Level 2
-      for (const p of [a, b, c]) await p.keyboard.press("Enter");
+      for (const p of [a, b, c]) { await winKeysOpen(p); await p.keyboard.press("Enter"); }
       for (const p of [a, b, c]) await waitView(p, "lobby", 30000);
       await a.waitForFunction(() => window.__bb.online.map && window.__bb.online.map.n === 2 && window.__bb.online.map.stops[1].chosen, null, { timeout: 30000 });
       const oa2 = await online(a), m = oa2.map;

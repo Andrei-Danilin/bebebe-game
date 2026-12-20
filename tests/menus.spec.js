@@ -122,6 +122,7 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   await click(page, "home:story");
   expect(await page.evaluate(() => window.__bb.mode)).toBe("story");
   await page.keyboard.press("Escape");
+  await frames(page);                                                      // (a key on the home screen meets the frame that drew it)
   await page.keyboard.press("KeyS");                                       // S = Story
   expect(await page.evaluate(() => window.__bb.mode)).toBe("story");
   await page.keyboard.press("Escape");
@@ -129,9 +130,11 @@ test("home is minimal: the logo, language and sound, Play · Story · Character"
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.shopTab])).toEqual(["shop", "progress"]);
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+  await frames(page);
   await page.keyboard.press("KeyB");                                       // the old shop key opens Character
   expect(await page.evaluate(() => [window.__bb.mode, window.__bb.shopTab])).toEqual(["shop", "progress"]);
   await page.keyboard.press("Escape");
+  await frames(page);
   await page.keyboard.press("Enter");
   expect(await page.evaluate(() => window.__bb.mode)).toBe("map");
   await page.evaluate(() => { window.__bb.mode = "home"; });
@@ -621,11 +624,13 @@ test("the map switches worlds", { tag: "@fast" }, async ({ page }) => {
   // back home: the button and Escape
   await click(page, "back:home");
   expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
+  await frames(page);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
   // the gamepad walk: A on home → the map, A → the next level's card, Y → its story chapter, B back to the card, the map, home
   await page.evaluate(() => { const b = window.__bb; b.setProgress(null); b.progress.lastWorld = "park"; b.resetMenus(); b.mode = "home"; });
+  await frames(page);
   const walk = [];
   for (const k of [0, 0, 3, 1, 1, 1]) { await pad(page, k); walk.push(await page.evaluate(() => window.__bb.mode)); }
   expect(walk).toEqual(["map", "levelCard", "story", "levelCard", "map", "home"]);
