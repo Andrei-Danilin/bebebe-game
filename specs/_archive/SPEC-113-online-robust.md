@@ -1,6 +1,6 @@
 # SPEC-113 — Online robustness: rounds in input, the crown that waits, acked coins, a cheaper tick
 
-Status: ready
+Status: done (merged by "Merge SPEC-113", see git log)
 Complexity: L
 Branch: SPEC-113-online-robust
 Decided by: Andrei (2026-12-19, S1: when the owner's connection drops, the crown waits `REJOIN_TIME` for him; nobody else gets it meanwhile; only after that it passes to the longest-connected kid). Everything else is Claude's, from the Fable review (`docs/reviews/2026-12-fable.md` rows B2, B5, B6, S1, S3, S4, P7, P8, P9); no kids' rule changes.
