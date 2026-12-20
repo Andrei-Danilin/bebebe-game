@@ -194,7 +194,6 @@
       },
       "src/core/level/build.js": {
         "applyWorld": 14,
-        "connectivity": 13,
         "layoutLevel": 17
       },
       "src/core/level/layouts.js": {
@@ -1757,7 +1756,7 @@
   "duplication": {
     "online/src": 0,
     "scripts": 0.15,
-    "src": 0.65,
+    "src": 0.52,
     "tests": 4.03
   },
   "version": 1

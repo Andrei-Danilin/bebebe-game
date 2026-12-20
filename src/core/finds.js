@@ -3,13 +3,13 @@
 // his feet who touches the spot takes it (the event "found", which the client writes into the save at once); bots never go for it. Core module.
 import { CELL, CFG, COLS, ROWS } from "./config.js";
 import { emit, logEcon } from "./events.js";
+import { N4 } from "./grid.js";
 import { levelSeed } from "./level/generate.js";
 import { cellsOf } from "./tricks/kit.js";
 import { dist, mulberry32, noGameRng } from "./util.js";
 import { canAct, inSafe, los, seeSolidAt } from "./world.js";
 import { G } from "./active.js";
 
-const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
 /** the seed of a level's own stream for the hiding spot */
 export const findSeed = (world, level) => levelSeed(world, level) * 4721 + 97;
 /** the find of a level (CFG.FINDS.list entry) or null */

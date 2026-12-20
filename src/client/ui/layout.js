@@ -62,7 +62,7 @@ export function housesRect() {
 // the bottom of the top right corner of the phone screen (the chips, and the houses when they show): the camera and the edge arrows keep the hero out from under it
 export const cornerBottom = () => { const tr = teamRect(), h = housesRect(); return showRests() ? h.y + h.h : tr.y + tr.h; };
 
-// SPEC-048 AC 8: the team's chips plate of the desktop HUD (top right): the chips are CHIP_W wide, 7 px of plate on each side
+// SPEC-048: the team's chips plate of the desktop HUD (top right): the chips are CHIP_W wide, 7 px of plate on each side
 export function deskTeamRect() {
   const w = G.littles.length * LOOK.HUD_PLATE.chipW + 14;
   return { x: UW - w - 10, y: 8, w, h: 34 };
@@ -79,7 +79,7 @@ export function phoneOccluders(pad = 0, sides = 0) {
 }
 
 // ---------- Рамки экранов меню и колонки Персонажа ----------
-// SPEC-064 AC 6: a card's content box — the paper minus its line minus LOOK.CARD.pad (a phone: phonePad, CSS px). The ONE place that says how far from the edge of a card its rows and buttons start:
+// SPEC-064: a card's content box — the paper minus its line minus LOOK.CARD.pad (a phone: phonePad, CSS px). The ONE place that says how far from the edge of a card its rows and buttons start:
 // the frames below, the level and tip cards and the end cards take their insets from here; drawCard (paper.js) draws the paper and returns this box
 export const cardInset = () => (PHONE ? cpx(LOOK.CARD.border + LOOK.CARD.phonePad) : LOOK.CARD.border + LOOK.CARD.pad);
 export const cardBox = (x, y, w, h) => { const i = cardInset(); return { x: x + i, y: y + i, w: w - 2 * i, h: h - 2 * i }; };

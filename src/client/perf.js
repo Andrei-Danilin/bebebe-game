@@ -1,8 +1,8 @@
-// SPEC-025 AC 15b: the perf hook for the manual device checks (debug only, not player-facing: no I18N). noteFrame — called by
+// SPEC-025: the perf hook for the manual device checks (debug only, not player-facing: no I18N). noteFrame — called by
 // main.js's frame loop with each frame's real and game time; perfReport — what __bb.perf() returns: fps and frame time p50 /
 // p95 / max over the last LOOK.PERF_LOOK.frames frames, the draw calls and triangles of the main 3D pass (its shadow pass included:
 // three.js counts both in one render call), renderer.info.memory and programs, the cache sizes, the JS heap (where the browser
-// tells it), the 2D pixel ratio, the canvas sizes (2D and 3D), the level and the game-time / real-time ratio; SPEC-040 AC 11: the quality tier and its mode, the decoded
+// tells it), the 2D pixel ratio, the canvas sizes (2D and 3D), the level and the game-time / real-time ratio; SPEC-040: the quality tier and its mode, the decoded
 // sprite memory, the fps at p50 / p95. The draw counts are those of the LAST world frame: the 3D is not drawn under a cover (menus, pause), so
 // they stay at the last frame drawn — the overlay says so. ?perf=1 shows it as a small overlay with a
 // "copy" button (initPerf). Client module.

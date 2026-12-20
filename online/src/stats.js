@@ -1,8 +1,8 @@
-// SPEC-014 AC 6: the Stats Durable Object — one for the whole service (worker.js names it "global"). Counts only: how many rooms and kids are live now, and today's (UTC) number of rooms
-// created, slow steps, protocol errors, refused joins, and (SPEC-060) the clients turned away for their version (compatOld: the client must update; compatNew: the server is older) and the kids who
+// SPEC-014: the Stats Durable Object — one for the whole service (worker.js names it "global"). Counts only: how many rooms and kids are live now, and today's (UTC) number of rooms
+// created, slow steps, protocol errors, refused joins, and the clients turned away for their version (compatOld: the client must update; compatNew: the server is older) and the kids who
 // left a level because their own build of it was not the Room's (levelMismatches). No code, no name, no token, no address: a room is known by the id of its Durable Object (a hash, not its code) and is
 // only a number of kids. The Rooms report themselves (Room.report: on create, on every lobby change, on close) and batch their counters; the Worker adds the refused joins it sees.
-// GET /metrics (worker.js) reads snapshot(). SPEC-072 AC 9: written to storage at most every STATS_WRITE_MS (and on its alarm), not on every call: the counters are batched by their senders already,
+// GET /metrics (worker.js) reads snapshot(). SPEC-072: written to storage at most every STATS_WRITE_MS (and on its alarm), not on every call: the counters are batched by their senders already,
 // and a restart of Stats loses at most the counts of the last STATS_WRITE_MS (a minute).
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";

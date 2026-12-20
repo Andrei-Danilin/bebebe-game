@@ -13,7 +13,7 @@ export const isRunning = l => !!l && l.state === "ok" && l.moving && l.speedFrac
 export const bigDeaf = () => G.phase === "won" || G.pendingWin > 0 || G.big.stun > 0 || G.big.blush > 0 || G.big.slip > 0 || G.big.pushCd > 0;
 export const stopHearing = () => { G.big.noise = 0; G.big.hearTurnT = 0; G.big.hearLook = 0; };
 // Прислушивается: не в шоке, не красный, не лежит, не стоит после толчка. Пока видит кого-то и гонится — не слышит (ранний выход
-// в updateBig); ищет того, кого только что потерял, — слышит (решение прогона: баланс SPEC-019 AC 5)
+// в updateBig); ищет того, кого только что потерял, — слышит (решение прогона: баланс SPEC-019)
 export const bigListens = () => !bigDeaf();
 // Шум за кадр: каждый бегущий рядом (HEAR_RADIUS клеток) вне взгляда (по углу), не невидимка и не в домике, — NOISE_RATE
 // (через стену × HEAR_WALL); никто не шумит — шум тает. Набралось NOISE_TURN — поворачивается к самому громкому (при равных —

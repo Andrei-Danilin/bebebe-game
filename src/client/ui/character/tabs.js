@@ -1,5 +1,4 @@
-// SPEC-011: the Character screen's tabs and top bar (shopTabs, phoneShopBar). Client module (moved out of index.html in
-// Phase C).
+// SPEC-011: the Character screen's tabs and top bar (shopTabs, phoneShopBar). Client module.
 
 import { progress } from "../../../core/economy.js";
 import { L } from "../../../i18n.js";

@@ -1,8 +1,8 @@
-// SPEC-047 AC 6 / 7: the music — streamed, never decoded: every track is two HTMLAudioElements (A and B) through MediaElementSourceNodes into
+// SPEC-047: the music — streamed, never decoded: every track is two HTMLAudioElements (A and B) through MediaElementSourceNodes into
 // one gain per track, into the music bus. The two play alternately: B starts under the end of A and the two cross over AUDIO.LOOP_XFADE (2 s,
 // equal power) before A's last AUDIO.LOOP_XFADE seconds, so MP3 padding never makes a gap. The loop point is the shipped length (manifest `dur`, else the element's
 // own); the check runs on the element's timeupdate and every frame, and the fade itself is scheduled on the audio clock.
-// Which track plays where: wantedTrack() (the table of AC 7). A change of screen crossfades over AUDIO.SCREEN_XFADE (the old track fades out,
+// Which track plays where: wantedTrack(). A change of screen crossfades over AUDIO.SCREEN_XFADE (the old track fades out,
 // the new one in); the same track goes on across screens (menu → map → a Park level). A track that is not loaded yet (a world not heard before,
 // offline) plays `theme` until it is, then crossfades; one that fails stays on `theme` (and is tried again after AUDIO.MUSIC_RETRY[n] s, n = its failures in a row; SPEC-097: 1, 2, 5, 10, 20, and a real failure only — an element's error counts for the
 // file it was asked for, never for the unlock wav or a released element — is logged with its media error code). The bus is at MUSIC_MENU in
@@ -41,7 +41,7 @@ export const musicOn = () => ui.music;
 export function setMusicInfo(files) { for (const f of files) if (f.kind === "music" || f.kind === "song") lengths.set(f.name, f.dur); }
 const exists = name => lengths.size === 0 || lengths.has(name);      // before the manifest is there every track is taken to exist
 
-// ---------- which track plays where (AC 7) ----------
+// ---------- which track plays where ----------
 const levelTrack = () => {
   if (G.level === levelsPerWorld() && exists("boss")) return "boss";
   return G.world !== "park" && exists("world_" + G.world) ? "world_" + G.world : "theme";   // a world without a track of its own plays theme
@@ -240,7 +240,7 @@ export function duck(at, len) {
 }
 
 // the app went to the background / a call (or the context was interrupted): the elements that play pause (the context is suspended by sound.js: the fades on its clock wait too);
-// the first gesture after it plays them again (SPEC-047 AC 10)
+// the first gesture after it plays them again (SPEC-047)
 export function pauseMusic() {
   if (paused) return;
   paused = true;

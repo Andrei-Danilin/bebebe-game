@@ -143,7 +143,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `applyWorld` turns the `danger` item into `G.dangerZone` (see The Big One's house below). New world state added to the game must be reset there and shown by `__bb.worldState()`.
 - **`buildGrids()`** (`world.js`) rasterizes: each obstacle marks only the fine / coarse cells of its own bounding box (same rules as `covers()`), because a level may be built up to `CFG.LEVEL_ATTEMPTS` (40) times. Then `moveGridBig` / `blockedBig` add the safe zone.
 - **`validateLevel(gen, type)`** (on the applied world) → `{ ok, fails, seen, freeRatio, bigReachAll, smallReachAll, housePath, doorClear, deadEnds: { count, longest, before }, bushes, trick }`. The rules:
-  - `smallReach` (`connectivity()`) and `bigReach` (`floodCells` on `blockedBig` from his spawn);
+  - `smallReach` (`connectivity()`) and `bigReach` (`floodFree` of `grid.js` on `blockedBig` from his spawn: the one grid fill is `flood` there, with `N4` / `N8` for the neighbour order that every search keeps; the truck keeps its own seeded `WALK`);
   - `housePath`: A* on `blockedBig`, √2 diagonal, the shortest big-door → cell-in-front-of-small-door pair, inside `CFG.HOUSE_PATH` ([18, 70]); skipped for `classic`;
   - `free`: `CFG.FREE_MIN[type]`, counted outside both houses;
   - `doors`: `CFG.DOOR_APRON` rows in front of every door free on both grids;

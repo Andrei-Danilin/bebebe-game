@@ -1,4 +1,4 @@
-// SPEC-011 AC 2b: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
+// SPEC-011: the progress rules — the save shape (fresh, clean, load), which worlds are open, the reward of a level.
 // SPEC-039: stateless — every function takes the progress it works on (economy.js owns the live one and imports this module, not the
 // other way round; no active game here either). Core module.
 import { BONUS_WORLDS, CFG, GLOVES, MAIN_WORLDS, REWARD, UPGRADES, WORLDS, findById, levelsPerWorld, secretById, upgTop, worldDifficulty, worldFindList } from "./config.js";
@@ -8,13 +8,12 @@ import { BIG_SKINS, EXTRA_SLOTS, HATS, JACKETS, PANTS, isFree } from "./wardrobe
 import { SEEN_IDS, TUTORIAL_STOPS } from "../story.js";
 
 // ---------- Прогресс: миры (открытые уровни, звёзды), монетки, рукавицы (хранится в этом браузере) ----------
-// SPEC-006: progress.worlds = { [мир из WORLDS]: { unlocked, stars: { [n]: 1..3 } } }, lastWorld — мир в меню
-// (SPEC-016: шесть миров; в старом сохранении нет field/city — они приходят новыми)
-// SPEC-009: won = { [n]: true } — уровни, уже выигранные хоть раз (первая победа платит всю основу, повтор — половину)
+// progress.worlds = { [мир из WORLDS]: { unlocked, stars: { [n]: 1..3 } } }, lastWorld — мир в меню; миры, которых нет в старом сохранении, приходят новыми
+// won = { [n]: true } — уровни, уже выигранные хоть раз (первая победа платит всю основу, повтор — половину)
 function freshWorld() { return { unlocked: 1, stars: {}, won: {} }; }
-// SPEC-022: seen = { [заставка из SCENE_IDS]: true, если уже показана } — все ключи всегда есть (SPEC-029: + tutorial)
-// SPEC-025 AC 9: the save schema's progress part (JSDoc for `npm run typecheck`; the checks themselves: loadProgress,
-// badProgressFields). Unknown fields, worlds and ids are kept (SPEC-025 AC 3), so every object is open.
+// seen = { [заставка из SCENE_IDS]: true, если уже показана } — все ключи всегда есть (+ tutorial)
+// SPEC-025: the save schema's progress part (JSDoc for `npm run typecheck`; the checks themselves: loadProgress,
+// badProgressFields). Unknown fields, worlds and ids are kept (SPEC-025), so every object is open.
 /**
  * @typedef {{ unlocked: number, stars: Record<string, number>, won: Record<string, boolean>, [field: string]: any }} WorldProgress
  * @typedef {{ worlds: Record<string, WorldProgress>, lastWorld: string, coins: number,
@@ -82,10 +81,10 @@ function cleanWorld(v) {
 // Поля unlocked/stars из объекта убираются. Никогда не бросает.
 // монетки из сохранения: целое 0…CFG.SAVE_MAX_COINS (испорченное → 0, дробное → вниз, больше — обрезается); правильное число не меняется
 const wholeCoins = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(CFG.SAVE_MAX_COINS, Math.floor(n)) : 0; };
-// SPEC-025 AC 3d: заряды запаса — целые 0…CFG.SAVE_MAX_CHARGES (испорченное → 0)
+// SPEC-025: заряды запаса — целые 0…CFG.SAVE_MAX_CHARGES (испорченное → 0)
 const wholeCharges = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(CFG.SAVE_MAX_CHARGES, Math.floor(n)) : 0; };
 const INV_KEYS = Object.freeze(["mittens", "mega", "kisses", "rescues"]);
-// SPEC-025 AC 3d: надетые рукавицы — два значения из none / id рукавиц; не список → обе none, чужое значение → none
+// SPEC-025: надетые рукавицы — два значения из none / id рукавиц; не список → обе none, чужое значение → none
 const EQUIP_IDS = () => ["none", ...Object.keys(GLOVES)];
 function cleanEquip(v) {
   if (!Array.isArray(v)) return ["none", "none"];
@@ -101,7 +100,7 @@ const tooLate = d => Date.parse(d) > Date.now() + CFG.FINDS.dateSlackDays * 864e
 const cleanDated = (v, known) => (plainObj(v) ? Object.fromEntries(Object.entries(v).filter(([id, d]) => isDate(d) && !!known(id)).map(([id, d]) => [id, new Date(tooLate(d) ? Date.now() : Date.parse(d)).toISOString()])) : {});
 const cleanFinds = v => cleanDated(v, findById), cleanSecrets = v => cleanDated(v, secretById);
 const wholeIn = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
-// SPEC-025 AC 3 / 3d: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
+// SPEC-025: known fields of a stored progress that fail this version's schema (type and range) → their names. loadProgress
 // defaults them; the save module writes them back unchanged in a save from a newer version (its own shape of that field)
 export function badProgressFields(pv) {
   if (!plainObj(pv)) return [];
@@ -119,20 +118,20 @@ export const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocke
 /** @param {any} pv @returns {Progress} */
 export function loadProgress(pv) {
   const p = freshProgress();
-  if (!pv || typeof pv !== "object" || Array.isArray(pv)) return p;   // SPEC-025 AC 3d: the root must be a plain object
+  if (!pv || typeof pv !== "object" || Array.isArray(pv)) return p;   // SPEC-025: the root must be a plain object
   const { unlocked, stars, worlds, lastWorld, ...rest } = pv;
   const src = worlds && typeof worlds === "object" ? worlds : {};
   const out = { ...p, ...rest, worlds: {}, lastWorld: WORLDS.includes(lastWorld) ? lastWorld : WORLDS[0],
     inv: { ...p.inv, ...(pv.inv && typeof pv.inv === "object" ? pv.inv : {}) }, equip: cleanEquip(pv.equip), owned: cleanOwned(pv.owned), upgrades: cleanUpgrades(pv.upgrades), coins: wholeCoins(pv.coins), seen: cleanSeen(pv.seen), finds: cleanFinds(pv.finds), secrets: cleanSecrets(pv.secrets) };
   for (const w of WORLDS) out.worlds[w] = cleanWorld(src[w]);
-  grantRewards(out);   // SPEC-078 AC 4: recomputed on every load, whatever way the save came (a code, a copy, a merge)
+  grantRewards(out);   // SPEC-078: recomputed on every load, whatever way the save came (a code, a copy, a merge)
   if (hasFlatProgress(pv)) {
     const old = cleanWorld({ unlocked, stars }), park = out.worlds[WORLDS[0]];
     park.unlocked = Math.max(park.unlocked, old.unlocked);
     for (const [n, st] of Object.entries(old.stars)) park.stars[n] = Math.max(park.stars[n] || 0, st);
     for (const n of Object.keys(old.won)) park.won[n] = true;
   }
-  // старые сохранения без поцелуев и спасалок (или испорченные) → 0; SPEC-025 AC 3d: каждый заряд — целый 0…SAVE_MAX_CHARGES
+  // старые сохранения без поцелуев и спасалок (или испорченные) → 0; SPEC-025: каждый заряд — целый 0…SAVE_MAX_CHARGES
   for (const key of INV_KEYS) out.inv[key] = wholeCharges(out.inv[key]);
   if (!rulesOpen(out.lastWorld, out)) out.lastWorld = WORLDS[0];   // SPEC-016/030: закрытый мир → меню открывается на Парке
   return out;
@@ -174,19 +173,18 @@ export function rewardGift(from, entitlement = FULL) {
   if (kind === "page") return shutByPurchase(what, entitlement);
   return kind === "secrets" && Number(what) > openSecrets(entitlement).length;
 }
-/** SPEC-078 AC 5: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt; SPEC-083: only the accessories this entitlement can wear count */
+/** SPEC-078: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt; SPEC-083: only the accessories this entitlement can wear count */
 export const newestReward = (p, entitlement = FULL) => {
   const worn = Object.values(EXTRA_SLOTS).flat().filter(q => rewardUsable(p, q.from, entitlement));
   return Math.max(0, ...worn.map(q => earnedAt(p, q.from, entitlement)).filter(t => t !== null));
 };
-/** SPEC-078 AC 4: puts the earned accessories missing from p.owned into it (never takes one away) */
+/** SPEC-078: puts the earned accessories missing from p.owned into it (never takes one away) */
 export function grantRewards(p) {
   for (const [slot, ids] of Object.entries(rewardsOwed(p))) for (const id of ids) if (!p.owned[slot].includes(id)) p.owned[slot].push(id);
 }
 export const worldComplete = (w, p) => { const won = p?.worlds?.[w]?.won ?? {}; for (let n = 1; n <= levelsPerWorld(); n++) if (won[n] !== true) return false; return true; };
 // SPEC-016: бонусные миры открываются, когда пройдены все главные миры
-// SPEC-045: progress only — it knows nothing of the purchase (a free device that finishes the main worlds still gets reward.bonusUnlocked; the bonus worlds then show the gift).
-// SPEC-046 will revisit what the bonus announcement says on a free device
+// SPEC-045: progress only — it knows nothing of the purchase (a free device that finishes the main worlds still gets reward.bonusUnlocked)
 export const bonusUnlocked = p => MAIN_WORLDS.every(w => worldComplete(w, p));
 // в мире есть прогресс: открыт дальше 1-го уровня или есть победа/звёзды
 const worldHasProgress = (w, p) => { const v = p?.worlds?.[w]; return !!v && (v.unlocked > 1 || Object.keys(v.won ?? {}).length > 0 || Object.keys(v.stars ?? {}).length > 0); };
@@ -194,11 +192,10 @@ const worldHasProgress = (w, p) => { const v = p?.worlds?.[w]; return !!v && (v.
 // когда пройден предыдущий («previous»); бонусные — когда пройдены все главные («bonus»); мир, где уже есть прогресс, открыт всегда
 // («played»: старые сохранения времён «все миры открыты» ничего не теряют); иначе «locked» и needs — что пройти: главный мир перед
 // ним или null (бонусный — все главные; неизвестный мир). Сюда же — другая причина (и что для неё нужно), если появится
-// SPEC-045 (Andrei's model: the Park is free, one purchase opens the rest): the entitlement — "full" | "free" — is what the caller says the device (or, on a
-// server, the room's HOST) has; "free" closes every world outside CFG.MONETIZATION.freeWorlds with the reason "purchase", even when the progress would open
-// it (the progress keeps counting: buying opens what was earned); `needs` is still what the progress asks for (null when the progress would open it).
-// FULL is the default (nothing is bought-only), so a caller that must enforce MUST pass the entitlement itself: the client through entitlement.js
-// (worldOpenNow / isOpenNow), the SPEC-013 server with the host's entitlement (a joiner's never enters the check). rulesOpen is the progress-only question.
+// SPEC-045 (Andrei's model: the Park is free, one purchase opens the rest): the entitlement "full" | "free" is the caller's word for the device (on a
+// server, the room's HOST); "free" closes every world outside CFG.MONETIZATION.freeWorlds with the reason "purchase", even when the progress would open
+// it (buying opens what was earned); `needs` is still what the progress asks for.
+// FULL is the default, so a caller that must enforce MUST pass the entitlement itself (client: entitlement.js; server: the host's). rulesOpen is the progress-only question.
 export const FULL = "full", FREE = "free";
 function progressOpen(world, p) {
   const i = MAIN_WORLDS.indexOf(world);
@@ -236,7 +233,7 @@ const winScale = v => Math.round(Number((v * REWARD.WIN_SCALE).toFixed(6)));
 // время третьей звезды уровня n мира (сек); его же берёт отчёт баланса (scripts/balance.js)
 export const fastTarget = (world, n) => CFG.FAST_TIME(n) + worldDifficulty(world) * CFG.FAST_PER_WORLD;
 // Награда (SPEC-009). Строки по порядку экрана победы: первая победа / повтор, новые звёзды, бонусные звёздочки, обнимашки, отдых.
-// SPEC-012 AC 6: чистая — computeReward(p, result): прогресс p (не меняется) и итог уровня (levelResult в rules.js) →
+// SPEC-012: чистая — computeReward(p, result): прогресс p (не меняется) и итог уровня (levelResult в rules.js) →
 // { reward — награда (клиент хранит её как lastReward), lines — строки в книгу (addCoins по порядку; кроме звёздочек — они уже в
 // копилке с подбора; нулевых нет), world — что победа меняет в мире { name, n, stars, unlocked } (или null) }. Клиент применяет
 // её (payout.js payLevel). Числа те же, что раньше у payReward

@@ -7,6 +7,10 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing new to play: the Android app's own self-test no longer fails by chance on its Back button step, the level grid is searched by one shared piece of code, and the code comments no longer carry spec numbers (SPEC-115).
+
 ## [1.1.0] - 2026-12-20
 
 ### Changed

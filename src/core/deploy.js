@@ -35,7 +35,7 @@ export const DEPLOY = {
     // through serverUrls below — an address that ended in /ws made the live site call /ws/rooms, a 404)
     SERVERS: { local: "ws://localhost:8787", staging: "wss://bebebe-online-staging.bebebe-atrapar.workers.dev", prod: "wss://bebebe-online.bebebe-atrapar.workers.dev" },
     // PROTOCOL_HISTORY — the protocol versions in order, with the UTC day the server began to require each; PROTOCOL (config.js) is the last, and the one before is accepted for PROTOCOL_GRACE_DAYS
-    // after the day of the next (SPEC-014 AC 8), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. SPEC-060: the Room also compares COMPAT.version (compat.js),
+    // after the day of the next (SPEC-014), then updateRequired. To raise the protocol: PROTOCOL + 1 and a new entry with today's day. SPEC-060: the Room also compares COMPAT.version (compat.js),
     // and CFG.ONLINE.PROTOCOL is part of the compat probe, so a PROTOCOL bump is ALWAYS a COMPAT bump too: the grace below no longer keeps an old client online across it (its hello carries the old
     // COMPAT.version and gets updateRequired). It stays as the protocol gate only; a change of the wire format is a COMPAT bump (docs/architecture/online.md "Online compatibility")
     PROTOCOL_GRACE_DAYS: 30,
@@ -53,8 +53,8 @@ export const DEPLOY = {
   // SPEC-086: who the privacy policy names (Andrei, D-13, 2026-12-03: publisher "BeBeBe Games"; the contact address is Cloudflare Email Routing to the developer's account) and the day the text last changed
   // (raise DATE with every change of privacyText in src/i18n.js: tests/core/privacy.test.mjs pins a hash of the text next to it); URL — the page (scripts/privacy.js writes it into the site, tests pin the path). privacyDoc() of src/i18n.js fills the texts with these
   PRIVACY: { PUBLISHER: "BeBeBe Games", CONTACT: "support@bebebegames.com", DATE: "2026-12-20", URL: SHARE_BASE + "privacy" },
-  // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014 AC 13); FAREWELL_DAYS — how many days the old address
-  // (GitHub Pages) keeps the farewell page before the repository goes private (SPEC-014 AC 14)
+  // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014); FAREWELL_DAYS — how many days the old address
+  // (GitHub Pages) keeps the farewell page before the repository goes private (SPEC-014)
   MOVE_MAX: 65536,
   FAREWELL_DAYS: 14
 };

@@ -1,6 +1,6 @@
-// SPEC-013 AC 14 (client): the other characters are drawn a little behind the newest snapshot, between the two snapshots around that moment. The Room's clock is the snapshot's tick (CFG.STEP per tick):
+// SPEC-013 (client): the other characters are drawn a little behind the newest snapshot, between the two snapshots around that moment. The Room's clock is the snapshot's tick (CFG.STEP per tick):
 // the client learns how far its own clock is from it from the snapshots' arrival (the smallest delay seen lately, smoothed: a late one does not move it), then asks for the picture at "now − offset − delay".
-// SPEC-096 AC 2: the delay is not fixed — it is the longest stall the snapshots showed lately (a high percentile of their gaps plus a spread of them), never under INTERP_MS nor over INTERP_MAX_MS; and the
+// SPEC-096: the delay is not fixed — it is the longest stall the snapshots showed lately (a high percentile of their gaps plus a spread of them), never under INTERP_MS nor over INTERP_MAX_MS; and the
 // moment drawn (`rt`) is a clock of its own that runs at 95…105 % of real time toward where it should be, so a change of the delay is a slow stretch, never a jump, and time never goes back. When the
 // buffer still runs dry, a character goes on along his last velocity for EXTRAP_MS and then holds (`ex` of the sample; samplePos); easePos fades the step back when the next snapshot arrives.
 // No drawing here (play.js applies what is sampled).
@@ -60,7 +60,7 @@ export function sample(nowMs) {
   return { a: A.snap, b: B.snap, k: (rt - A.t) / (B.t - A.t), rt, p: i >= 2 ? s[i - 2].snap : null, ex: 0 };
 }
 export const lerp = (a, b, k) => a + (b - a) * k;
-/** SPEC-096 AC 2: where a character is in a sample — `get(snap)` → { x, y } of him in that snapshot (or nothing): between a and b, SPEC-113: into `out` when given (no object made per frame), and past the newest snapshot along his last velocity (up to `ex` s; none after a jump of TELEPORT_PX) */
+/** SPEC-096: where a character is in a sample — `get(snap)` → { x, y } of him in that snapshot (or nothing): between a and b, SPEC-113: into `out` when given (no object made per frame), and past the newest snapshot along his last velocity (up to `ex` s; none after a jump of TELEPORT_PX) */
 export function samplePos(s, get, out = { x: 0, y: 0 }) {
   const A = get(s.a), B = get(s.b);
   if (!A || !B) return null;
@@ -70,7 +70,7 @@ export function samplePos(s, get, out = { x: 0, y: 0 }) {
   if (P && dt > 0 && Math.hypot(B.x - P.x, B.y - P.y) <= CFG.ONLINE.TELEPORT_PX) { out.x += (B.x - P.x) / dt * s.ex; out.y += (B.y - P.y) / dt * s.ex; }
   return out;
 }
-/** SPEC-096 AC 2: a drawn place (`pos`, from samplePos) of character `key`; `extrapolating` = the sample was past the newest snapshot. The frame a snapshot arrives after an extrapolation, the step between where he was drawn and where the picture has him now is kept and fades at EASE_RATE per second (not after a jump). → { x, y } */
+/** SPEC-096: a drawn place (`pos`, from samplePos) of character `key`; `extrapolating` = the sample was past the newest snapshot. The frame a snapshot arrives after an extrapolation, the step between where he was drawn and where the picture has him now is kept and fades at EASE_RATE per second (not after a jump). → { x, y } */
 export function easePos(key, pos, extrapolating, dt) {
   let e = eased.get(key);
   if (!e) eased.set(key, e = { x: 0, y: 0, px: pos.x, py: pos.y, ex: false, out: { x: 0, y: 0 } });

@@ -1,6 +1,6 @@
 // SPEC-011: 2D drawing helpers: shapes, art on the canvas (drawArt*, artUse), buttons (addButton, iconButton), hearts,
 // coins, kisses, the rescue kit, name tags, tap lines, the Big One's mood, markers, particles and texts, touch sticks.
-// Client module (moved out of index.html in Phase C).
+// Client module.
 
 import { BOSSES, CELL, CFG, GLOVES, TAU } from "../../core/config.js";
 import { audible, bigListens, bigMark, SLIP_MARKS } from "../../core/hearing.js";
@@ -123,7 +123,7 @@ export function drawKiss(x, y, s) {
   heartPath(14, -20, 13); fillStroke("#ff8fb8", 2.5);                    // летящее сердечко
   ctx.restore();
 }
-// the pictures of the shop's cards drawn by code: s as drawMitten's; a new shop card adds its own here (SPEC-008 AC 10 test)
+// the pictures of the shop's cards drawn by code: s as drawMitten's; a new shop card adds its own here (SPEC-008 test)
 export const SHOP_PICTURES = {
   mittens: (x, y, s) => drawMitten(x, y, s, "mittens"),
   mega: (x, y, s) => drawMitten(x, y, s, "mega"),
@@ -153,7 +153,7 @@ export function drawKit(x, y, s) {
 // рисует drawMarkers, обходит надпись уровня на телефоне (heroScreenRect) — один источник
 // SPEC-021: высота точки имени над ногами (px мира) — верх головы с шапкой: голова больше (LOOK.KID_LOOK), имя выше
 export const nameTagH = () => (LOOK.KID_LOOK.headY + (KID_HEAD_R + LOOK.KID_LOOK.tagTop) * LOOK.KID_LOOK.head) * LITTLE_SCALE * CELL;
-// SPEC-063 AC 8a: a name over a head is at most LOOK.NAME_TAG.maxW wide (a phone: CSS px); a longer one — two online words — goes on two lines (the first word above the rest) and shrinks only when a word
+// SPEC-063: a name over a head is at most LOOK.NAME_TAG.maxW wide (a phone: CSS px); a longer one — two online words — goes on two lines (the first word above the rest) and shrinks only when a word
 // is still too wide, down to the floor of its kind (cat: "main" for a player's own tag, "hint" for the others'; a computer: NAME_TAG.minDesk). Never cut, never over the box.
 const tagMaxW = () => (px(LOOK.NAME_TAG.maxW));
 // `prefix` (the 🏠 of a kid at home) is put in front of the first row: the NAME alone is fitted, in a box narrower by the prefix
@@ -311,7 +311,7 @@ export function drawMarkers(t) {
   ui.bigTag = null;
   if (G.big.slip <= 0 && !G.big.inside) {                                    // имя Большого над головой — выше значков «!», «?!», «💦» (они на bh.y − 18…+14)
     ctx.save(); if (inBush(G.big)) ctx.globalAlpha = 0.4;
-    // SPEC-048 AC 8: over the team's chips (or the mini-map) the name goes below his feet instead (his marks stay above)
+    // SPEC-048: over the team's chips (or the mini-map) the name goes below his feet instead (his marks stay above)
     const nm = nameFor("big"), sz = fz(14, "main");
     ctx.font = hudFont(sz);
     const w = textW(nm) + 2 * labelStroke(sz), h = sz * LOOK.NAME_TAG.box;
@@ -395,10 +395,10 @@ function plainButton(x, y, w, h, color) {
 }
 export function addButton(x, y, w, h, text, color, act, size = 24) {
   const paper = paperUI() && PAPER_BTN[color], corner = Math.min(w, h) * LOOK.PAPER.btnCorner;   // SPEC-020: бумажная кнопка, если есть картинка
-  let vis = null;   // SPEC-074 AC 7: the paper you see (the tests measure the label's padding from it); null for a plain button
+  let vis = null;   // SPEC-074: the paper you see (the tests measure the label's padding from it); null for a plain button
   if (paper && drawArt9(paper, x, y, w, h, corner)) vis = art9Visible(paper, x, y, w, h, corner);
   else plainButton(x, y, w, h, color);
-  label(text, vis ? vis.x + vis.w / 2 : x + w / 2, (vis ? vis.y + vis.h / 2 : y + h / 2) + 1, size, "#fff");   // SPEC-074 AC 6: centred in the paper you see
+  label(text, vis ? vis.x + vis.w / 2 : x + w / 2, (vis ? vis.y + vis.h / 2 : y + h / 2) + 1, size, "#fff");   // SPEC-074: centred in the paper you see
   if (PHONE) noteText("main", size);
   const b = { x, y, w, h, act, text, textW: labelInk(text, size), size, vis, paper: !!paper };   // textW: what is painted inside, the label with its outline (the one place it is measured); paper: a paper button is expected to have its visible box
   ui.buttons.push(b);
@@ -409,7 +409,7 @@ export function toggleFullscreen() {
   try {
     const p = !d.fullscreenElement && !d.webkitFullscreenElement ? (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen).call(d.documentElement)
       : (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-    if (p && p.catch) p.catch(() => { /* SPEC-025 AC 7c: refused (no user activation, not allowed) — no unhandled rejection */ });
+    if (p && p.catch) p.catch(() => { /* SPEC-025: refused (no user activation, not allowed) — no unhandled rejection */ });
   } catch (e) { /* не везде поддерживается */ }
 }
 
@@ -417,7 +417,7 @@ export function toggleFullscreen() {
 export function drawSticks() {
   const SR = stickR();
   const P = LOOK.PAPER, base = art("phone_stick_base"), knob = art("phone_stick_knob");   // SPEC-020: джойстик 25_phone_controls
-  for (const st of activeSticks()) {   // SPEC-038 AC 1: only the newest finger of each player is drawn
+  for (const st of activeSticks()) {   // SPEC-038: only the newest finger of each player is drawn
     ctx.globalAlpha = base ? P.stickBase : 0.35;
     if (!drawArtFit("phone_stick_base", st.ox, st.oy, SR * 2.1)) { circle(st.ox, st.oy, SR); fillStroke("#fff", 3); }
     ui.stickMarks.push({ x: st.ox, y: st.oy, R: SR });

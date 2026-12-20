@@ -1,19 +1,14 @@
-// SPEC-013 AC 1-6: the Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
-// is played, and sleeps otherwise (WebSocket Hibernation API: `ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose`; no timer in the lobby).
-//   lobby    { code, owner, slots, world, n, locked, phase, map, seq, lastAction, emptySince, ownerKeyHash, share (SPEC-046: % of the level's coins for the friends), resultSeq, held, step (SPEC-063: "choosing" | "waiting", the step of the owner's screen), creator (SPEC-072: the salted address hash of the Limiter that holds the room's lease) }, written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the write gate (LOBBY_WRITE_MS, SPEC-072), and
-//            restored after a restart or an eviction. A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }:
-//            awayUntil null = the kid is connected; a number = he dropped and the slot waits for his token until then (REJOIN_TIME), a bot plays it.
-//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps nothing of it but its SHA-256 (tokenHash, not in the socket's attachment either),
-//            deleted when the slot is freed, so a rejoin survives an eviction. Never a device id, never on the device (RR-56).
-//   play     `start` (owner) makes the core game from the lobby (sim.js) and steps it at CFG.STEP from a timer; `input` drives the kid's slot; a snapshot goes
-//            out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid and the Room is a lobby again (timer stopped, it may hibernate). The result of a kid who is away
-//            (SPEC-046 AC 6: the owner, or a friend) is kept in lobby.held, by his token hash, and sent when he rejoins with his token; his slot freed → dropped.
-//   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, EMPTY_ROOM_TTL after the last kid left, IDLE_ROOM_TTL after the last action
-//            (lobby only), the end of a level nobody plays (SPEC-072: PLAY_IDLE_TTL after the last change of any kid's input, PLAY_MAX after the start), the next renewal of
-//            the room's lease at its creator's Limiter (LEASE_RENEW_S; the time is kept in memory, so a restarted Room renews at once) and the lobby write the gate has held back; the Room then frees the slot,
-//            ends the level, writes or closes (storage deleted, the lease released, the code is free again).
-//   storage  SPEC-072 AC 13: a write or an alarm the platform refuses (a spending cap, the Free day used up) never throws out of a handler (store(); alarm() is the one exception: it throws when its re-plan is refused, so the platform runs the alarm again): it is logged once (room_degraded) and the Room
-//            goes on from memory — a level plays to its end and its results are sent; only a creation (create) and a share change that was written at once are refused, with `busy`.
+// The Room Durable Object — one per room code. It holds the lobby (five kid slots, the owner, the choices), runs the game while a level
+// is played, and sleeps otherwise (WebSocket Hibernation API; no timer in the lobby).
+//   lobby    written to storage at once on every real event (join, leave, start, end) and, for a kid's choices, through the gate; restored after a restart or an eviction.
+//            A slot is null (a bot plays it) or { name, look, gear, entitlement, joined, tokenHash, awayUntil }: awayUntil null = connected, a number = dropped and
+//            waiting for his token until then (REJOIN_TIME).
+//   tokens   the session token a kid gets in `welcome` lives only in his client; the Room keeps its SHA-256 only (tokenHash, not in the socket attachment), so a rejoin survives an eviction. Never a device id (RR-56).
+//   play     `start` (owner) makes the core game (sim.js) and steps it at CFG.STEP from a timer; a snapshot goes out at CFG.ONLINE.SNAP_HZ; at the end a `result` per kid
+//            (kept in lobby.held for a kid who is away until his token comes back) and the Room is a lobby again.
+//   alarms   one Durable Object alarm at the earliest of: a dropped slot's expiry, the empty / idle room's end, the end of a level nobody plays, the lease renewal, the held-back lobby write.
+//   storage  a write or an alarm the platform refuses never throws out of a handler (store(); alarm() throws when its re-plan is refused, so the platform runs it again): logged once
+//            (room_degraded), the Room goes on from memory; only a creation and a share change that was written at once are refused, with `busy`.
 import { DurableObject } from "cloudflare:workers";
 import { CFG } from "../../src/core/config.js";
 import { Attachments, DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } from "./limits.js";
@@ -52,9 +47,9 @@ function timing(env) {
   return { rejoin: num("TEST_REJOIN_TIME", o.REJOIN_TIME), empty: num("TEST_EMPTY_TTL", o.EMPTY_ROOM_TTL), idle: num("TEST_IDLE_TTL", o.IDLE_ROOM_TTL),
     renew: o.LEASE_RENEW_S, playIdle: num("TEST_PLAY_IDLE_TTL", o.PLAY_IDLE_TTL), playMax: num("TEST_PLAY_MAX", o.PLAY_MAX), lobbyWrite: num("TEST_LOBBY_WRITE_MS", o.LOBBY_WRITE_MS), statsFails: t && hookThrows(env.TEST_DO_THROW, "stats"),
     speed: num("TEST_SPEED", 1), auto: t && env.TEST_AUTO === "1", hooks: t, hello: num("TEST_HELLO_TIMEOUT", o.HELLO_TIMEOUT), quick: num("TEST_QUICK_DROP", o.QUICK_DROP), flush: num("TEST_STATS_FLUSH_MS", STATS_FLUSH_MS),
-    adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062 AC 7: the adaptive input queue (a test server may switch it off to measure what it does)
+    adapt: CFG.ONLINE.QUEUE_ADAPT > 0 && !(t && env.TEST_NO_CATCHUP === "1"),   // SPEC-062: the adaptive input queue (a test server may switch it off to measure what it does)
     catchup: t && env.TEST_CATCHUP === "1",   // a test machine that starves the Room or the page (SwiftShader beside it) must not make the Room lose game time or shed a burst of steps: it plays every step it owes
-    // SPEC-045 / AC 7: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
+    // SPEC-045: the Full game rules; a test server (TEST_HOOKS=1 and TEST_ENFORCE=1) turns enforcement on, the shipped value is CFG.MONETIZATION
     mon: t && env.TEST_ENFORCE === "1" ? { ...CFG.MONETIZATION, enforce: true } : CFG.MONETIZATION };
 }
 
@@ -74,7 +69,7 @@ export class Room extends DurableObject {
     this.helloing = new WeakSet();      // sockets whose hello is being processed (it hashes, which waits): a second hello meanwhile is refused
     this.gate = new WriteGate(this.t.lobbyWrite);   // the lobby's write gate (LOBBY_WRITE_MS): a kid's choices are broadcast at once and stored at most once a window (the alarm writes the last ones)
     this.renewedAt = 0;                 // when this Room last renewed its lease at the Limiter (memory only: a restarted Room renews at once)
-    this.game = null;                   // the running level (memory only: a restart ends it, AC 6)
+    this.game = null;                   // the running level (memory only: a restart ends it)
     this.failSettle = null;             // TEST_HOOKS only (`_failSettle`): the next settle() ("results") or afterWin() ("map") throws once
     this.sigFor = null; this.sigValue = ""; // SPEC-060: the level signature of this.game (levelSig)
     this.loop = null; this.last = 0; this.acc = 0; this.tick = 0;
@@ -95,7 +90,7 @@ export class Room extends DurableObject {
   }
 
   // ---------- storage, alarms ----------
-  // every write and alarm of this Room goes through here (SPEC-072 AC 13): one the platform refuses is logged once (room_degraded) and never throws out of a handler (except alarm(), which throws so the platform retries a refused re-plan) → true when it went through. A test server
+  // every write and alarm of this Room goes through here (SPEC-072): one the platform refuses is logged once (room_degraded) and never throws out of a handler (except alarm(), which throws so the platform retries a refused re-plan) → true when it went through. A test server
   // counts them (`ev`: write_room | alarm_room) and can refuse them (`TEST_STORAGE_FAIL`, `_storageFail`)
   async store(ev, op) {
     try {
@@ -116,7 +111,7 @@ export class Room extends DurableObject {
   }
   connected() { return this.lobby.slots.filter(s => s && s.awayUntil === null).length; }
   // a restart or an eviction: the slots follow the sockets that are really there (a kid whose socket is gone waits for his token), and a level that was
-  // in progress is over — everybody is in the lobby again (AC 6)
+  // in progress is over — everybody is in the lobby again
   async reconcile() {
     const L = this.lobby, now = Date.now(), live = new Set(this.ctx.getWebSockets().map(ws => this.att(ws).slot).filter(s => s !== null));
     let changed = false;
@@ -152,10 +147,10 @@ export class Room extends DurableObject {
     const at = this.lobby ? this.alarmAt(this.lobby) : Infinity;
     return this.store("alarm_room", () => (at === Infinity ? this.ctx.storage.deleteAlarm() : this.ctx.storage.setAlarm(at)));
   }
-  // SPEC-072 AC 1 / 2: a level ends when no kid has changed his input for PLAY_IDLE_TTL, and at the latest PLAY_MAX after it began
+  // SPEC-072: a level ends when no kid has changed his input for PLAY_IDLE_TTL, and at the latest PLAY_MAX after it began
   playDeadline() { return Math.min(this.playStart + this.t.playMax * 1000, this.lastInputAt + this.t.playIdle * 1000); }
   playOver(now) { return now >= this.playDeadline(); }
-  // SPEC-072 AC 6: the lease this room holds at its creator's Limiter is renewed every LEASE_RENEW_S (a room made before leases existed has none)
+  // SPEC-072: the lease this room holds at its creator's Limiter is renewed every LEASE_RENEW_S (a room made before leases existed has none)
   leaseDue(L) { return L.creator ? this.renewedAt + this.t.renew * 1000 : Infinity; }
   limiter(L) { return this.env.LIMITER.get(this.env.LIMITER.idFromName(L.creator)); }
   renewLease(L) {
@@ -168,7 +163,7 @@ export class Room extends DurableObject {
     return o && L.mapFor && o.tokenHash === L.mapFor ? L.map : null;
   }
   // the chosen level must be open on the owner's map; when the owner changed (or his map did) and it is not, the room goes back to the first level of the Park (always open).
-  // SPEC-050 AC 4: while the current owner's map has not arrived (the crown has just passed: ownerMap() is null) there is nothing to check against — the choice stays, and the check
+  // SPEC-050: while the current owner's map has not arrived (the crown has just passed: ownerMap() is null) there is nothing to check against — the choice stays, and the check
   // runs when his setProgress comes (that message ends in changed() → fixLevel). Start and setLevel still check against ownerMap(), so nothing unchecked is played meanwhile
   fixLevel() {
     const L = this.lobby, map = this.ownerMap();
@@ -190,7 +185,7 @@ export class Room extends DurableObject {
   }
   touch() { this.lobby.lastAction = Date.now(); }
 
-  // ---------- counts for GET /metrics (SPEC-014 AC 6): numbers only, sent to the Stats object; a failure never touches a game ----------
+  // ---------- counts for GET /metrics (SPEC-014): numbers only, sent to the Stats object; a failure never touches a game ----------
   stats() {
     const failing = () => Promise.reject(new Error(DO_ERRORS.cap));   // TEST_HOOKS: `TEST_DO_THROW=stats`
     return this.t.statsFails ? { count: failing, report: failing, closed: failing } : this.env.STATS.get(this.env.STATS.idFromName("global"));
@@ -239,7 +234,7 @@ export class Room extends DurableObject {
       if (a.slot === null && !a.closed && !this.helloing.has(ws) && a.at && now >= a.at + this.t.hello * 1000) { log("hello_timeout"); this.refuse(ws, "badMessage", 1008); }
     }
   }
-  // a level nobody plays (or one that reached PLAY_MAX) ends without results: the kids are back in the lobby (SPEC-072 AC 1 / 2)
+  // a level nobody plays (or one that reached PLAY_MAX) ends without results: the kids are back in the lobby (SPEC-072)
   endIdle() {
     log("play_timeout", { cap: Date.now() - this.playStart >= this.t.playMax * 1000 ? 1 : 0 });
     return this.endPlay(false);
@@ -284,14 +279,14 @@ export class Room extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // SPEC-113 AC 6: the Room closes a socket for good — it is told why (`msg`), its attachment says `closed` (a Room woken from hibernation still ignores it, and its hello timeout is over), the close is sent
+  // SPEC-113: the Room closes a socket for good — it is told why (`msg`), its attachment says `closed` (a Room woken from hibernation still ignores it, and its hello timeout is over), the close is sent
   att(ws) { return this.atts.get(ws); }
   shut(ws, closeCode, reason, msg = null) {
     if (msg) send(ws, msg);
     this.markClosed(ws);
     try { ws.close(closeCode, reason); } catch { /* already closed */ }
   }
-  // SPEC-113 AC 6: a socket the Room closed (or that dropped) is closed for good: no slot, and what it sends is ignored — also after hibernation (the attachment is stored)
+  // SPEC-113: a socket the Room closed (or that dropped) is closed for good: no slot, and what it sends is ignored — also after hibernation (the attachment is stored)
   markClosed(ws) { this.atts.set(ws, { slot: null, at: Date.now(), closed: 1 }); }
   refuse(ws, code, closeCode = 1008) { this.shut(ws, closeCode, code, errorMsg(code)); }
 
@@ -299,8 +294,8 @@ export class Room extends DurableObject {
   rejectJoin(ws, code) { this.count("rejectedJoins"); this.refuse(ws, code); }
 
   async hello(ws, me, msg) {
-    // SPEC-060 AC 4: only the shared online game must agree (COMPAT.version, core/compat.js), not the whole core: an older client is told to update, a NEWER one (the site was deployed before this
-    // server) that the server is being updated; neither takes a slot. hello.core is no longer compared (it stays in the hello for logs)
+    // SPEC-060: only the shared online game must agree (COMPAT.version, core/compat.js), not the whole core: an older client is told to update, a NEWER one (the site was deployed before this
+    // server) that the server is being updated; neither takes a slot
     const verdict = compatVerdict(msg.compat, serverCompat(this.env));
     if (verdict !== "ok") {
       log(verdict === "old" ? "compat_old" : "compat_new");
@@ -326,12 +321,12 @@ export class Room extends DurableObject {
       this.shut(ws, 1000, "removed", { type: "removed" });
       return;
     }
-    if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.rejectJoin(ws, "needFull");   // AC 7: the host needs the Full game when enforced
+    if (keyHash && keyHash === L.ownerKeyHash && !canHost(msg.entitlement, this.t.mon)) return this.rejectJoin(ws, "needFull");   // the host needs the Full game when enforced
     let slot = hash ? L.slots.findIndex(s => s && s.tokenHash === hash) : -1, token = msg.token;
     const rejoined = slot >= 0;
     let late = [];
     if (rejoined) {                                                   // the same kid back, within REJOIN_TIME (or from a second tab: the old socket goes)
-      late = L.held.filter(h => h.hash === hash).map(h => h.msg);   // SPEC-046 AC 6: the result(s) of a level that ended while he was away; SPEC-113 AC 5: and any he has not acknowledged (they stay held until `resultAck`)
+      late = L.held.filter(h => h.hash === hash).map(h => h.msg);   // SPEC-046: the result(s) of a level that ended while he was away; SPEC-113: and any he has not acknowledged (they stay held until `resultAck`)
       for (const other of this.ctx.getWebSockets()) if (other !== ws && this.att(other).slot === slot) this.shut(other, 1000, "replaced");
       L.slots[slot].awayUntil = null;
       log("player_rejoined", { slot });
@@ -354,7 +349,7 @@ export class Room extends DurableObject {
     if (this.game) {   // joining during play takes a bot's slot (and his gear is not there yet: setGear brings it)
       this.freshQueue(slot);
       humanJoined(this.game, slot, L.slots[slot], { gear: !rejoined });
-      findJoined(this.game, slot, L.slots[slot]);   // SPEC-076 AC 7b: his own copy of the sticker, as his client places it
+      findJoined(this.game, slot, L.slots[slot]);   // SPEC-076: his own copy of the sticker, as his client places it
     }
     await this.save();
     await this.schedule();
@@ -370,9 +365,9 @@ export class Room extends DurableObject {
   welcomeOf(token, slot, msg) { return { type: "welcome", token, slot, ...(msg.finds ? { finds: true } : {}) }; }
   // a rejoining kid's hello list joins the Room's own (a sticker he took here and has not acknowledged is not in his save yet; the Room's list keeps it); no list: nothing changes
   mergeFinds(s, finds) { if (finds) s.finds = [...new Set([...(s.finds ?? []), ...finds])]; }
-  // SPEC-076 AC 7d: a sticker he took and never acknowledged (the connection dropped with the message) is sent again
+  // SPEC-076: a sticker he took and never acknowledged (the connection dropped with the message) is sent again
   resendFind(ws, slot) { const id = this.lobby.slots[slot].pendingFind; if (id) send(ws, { type: "found", id, slot }); }
-  // SPEC-113 AC 5: the economy events (star coins, spent kisses / kits) the kid has not acknowledged are sent (again) with each new one and at his rejoin; the client applies each (round, id) once
+  // SPEC-113: the economy events (star coins, spent kisses / kits) the kid has not acknowledged are sent (again) with each new one and at his rejoin; the client applies each (round, id) once
   resendEcon(ws, slot) { const q = this.econ[slot]; if (q && q.length) send(ws, { type: "econ", events: q }); }
   // the events of this tick for the kids who play (a slot a bot plays has no kid to pay), kept until `econAck` → the slots that have news. A kid is sent his whole unacknowledged queue (in order, small:
   // acknowledged every 250 ms), so a resend and a new event never reach him the wrong way round
@@ -388,7 +383,7 @@ export class Room extends DurableObject {
     }
     return news;
   }
-  // SPEC-113 AC 1: an input is played back one per game step (feedInputs) — one of another round (a late one of the last level) or past what the level's real time allows is nobody's honest step: ignored
+  // SPEC-113: an input is played back one per game step (feedInputs) — one of another round (a late one of the last level) or past what the level's real time allows is nobody's honest step: ignored
   takeInput(slot, msg) {
     if (!this.game || msg.rd !== this.lobby.round || msg.seq > seqCeiling(Date.now() - this.playStart, this.t.speed)) return;
     this.noteInput(slot, msg);
@@ -410,7 +405,7 @@ export class Room extends DurableObject {
     this.forgetClient(i);                         // SPEC-062: the next kid in this slot has his own round trip
     if (L.owner === i) this.passOwner();
   }
-  // the kid's token is forgotten: a result kept for him (SPEC-046 AC 6) and his economy events not yet acknowledged go with it
+  // the kid's token is forgotten: a result kept for him (SPEC-046) and his economy events not yet acknowledged go with it
   forgetKid(i) {
     const L = this.lobby, s = L.slots[i];
     if (s && L.held.length) L.held = L.held.filter(h => h.hash !== s.tokenHash);
@@ -440,7 +435,7 @@ export class Room extends DurableObject {
     const quick = why !== "leave" && this.t.quick > 0 && L.owner !== i && !L.slots[i].acted && typeof L.slots[i].joinedAt === "number" && Date.now() - L.slots[i].joinedAt < this.t.quick * 1000;
     if (why === "leave" || quick) this.freeSlot(i);
     else {
-      L.slots[i].awayUntil = Date.now() + this.t.rejoin * 1000;   // SPEC-113 AC 2: the crown stays with him for REJOIN_TIME (nobody else is owner meanwhile); the alarm that frees the slot passes it (freeSlot)
+      L.slots[i].awayUntil = Date.now() + this.t.rejoin * 1000;   // SPEC-113: the crown stays with him for REJOIN_TIME (nobody else is owner meanwhile); the alarm that frees the slot passes it (freeSlot)
     }
     if (this.connected() === 0) {
       L.emptySince = Date.now();
@@ -452,7 +447,7 @@ export class Room extends DurableObject {
   }
 
   // ---------- messages ----------
-  // SPEC-072 AC 5: the socket's token bucket for this kind of message → true when the message may be handled; an ignored one is counted, a flood closes the socket
+  // SPEC-072: the socket's token bucket for this kind of message → true when the message may be handled; an ignored one is counted, a flood closes the socket
   admit(ws, claimsInput) {
     let b = this.buckets.get(ws);
     if (!b) this.buckets.set(ws, b = { input: new TokenBucket(CFG.ONLINE.INPUT_RATE, CFG.ONLINE.INPUT_BURST), other: new TokenBucket(CFG.ONLINE.MSG_RATE, CFG.ONLINE.MSG_BURST) });
@@ -464,10 +459,10 @@ export class Room extends DurableObject {
   // TEST_HOOKS only: the `{"type":"_…"}` messages a test sends to steer the Room → true when the message was one (a hook that needs a level is no hook when none runs)
   testHook(ws, message) {
     const type = /^\{"type":"(_\w+)"/.exec(message)?.[1], g = this.game, me = this.att(ws), slot = me.slot ?? -1;
-    if (type === "_failSettle") this.failSettle = message.includes('"map"') ? "map" : "results";   // the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068 AC 8)
-    else if (type === "_storageFail") this.failing = new Set(message.includes('"off"') ? [] : ["write_room", "alarm_room"]);   // every write and alarm of this Room is refused (SPEC-072 AC 13)
+    if (type === "_failSettle") this.failSettle = message.includes('"map"') ? "map" : "results";   // the next settle() (or, with "map", the next afterWin()) throws once (SPEC-068)
+    else if (type === "_storageFail") this.failing = new Set(message.includes('"off"') ? [] : ["write_room", "alarm_room"]);   // every write and alarm of this Room is refused (SPEC-072)
     else if (!g) return false;
-    else if (type === "_stall") this.stopLoop();                                                  // the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
+    else if (type === "_stall") this.stopLoop();                                                  // the step loop stops and the level stays: only the alarm can end it (SPEC-072)
     else if (type === "_calm") calmWorld(g, slot);
     else if (Object.hasOwn(FORCE_END, type)) { try { FORCE_END[type](g, JSON.parse(message)); } catch { /* a bad hook message */ } }   // the level ends now: _win, _lose (SPEC-110)
     else if (type === "_star") this.hookStar(ws, g, slot, message);
@@ -523,14 +518,14 @@ export class Room extends DurableObject {
       case "input": return this.takeInput(me.slot, msg);
       case "econAck": case "resultAck": return this.ack(me.slot, mine, msg);
       case "netdebug": this.atts.set(ws, { ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
-      case "foundAck": return this.ackFind(mine, msg.id);            // SPEC-076 AC 7d: his save has it: no more resending
+      case "foundAck": return this.ackFind(mine, msg.id);            // SPEC-076: his save has it: no more resending
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
       case "setGear": this.takeGear(me.slot, mine, msg); break;
-      // what the owner can play (AC 12). During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
+      // what the owner can play. During a level it waits (nextMap): this level's reward was pinned at Start, and the map is the next lobby's
       case "setProgress": if (L.phase === "play") { L.nextMap = msg.worlds; L.nextFor = mine.tokenHash; } else { L.map = msg.worlds; L.mapFor = mine.tokenHash; } break;
       case "leave": return this.drop(ws, "leave");
-      case "mismatch":                                                // SPEC-060 AC 5: this client's own build of the level is not the Room's: it leaves, the others play on
+      case "mismatch":                                                // SPEC-060: this client's own build of the level is not the Room's: it leaves, the others play on
         if (!this.game) return;                                       // no level is running: nothing to say about a level
         log("level_mismatch"); this.count("levelMismatches");
         return this.drop(ws, "leave");
@@ -540,18 +535,18 @@ export class Room extends DurableObject {
         if (!levelOpenOnMap(this.ownerMap(), msg.world, msg.n, this.hostEntitlement())) return send(ws, errorMsg("levelLocked"));
         L.world = msg.world; L.n = msg.n;
         break;
-      // SPEC-046 AC 4: the share of the level's coins for the friends — the lobby only (the level's result is computed with it); everybody is told
+      // SPEC-046: the share of the level's coins for the friends — the lobby only (the level's result is computed with it); everybody is told
       case "setShare": {
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
         if (msg.pct === L.share) return;
         const old = L.share;
         L.share = msg.pct;
         this.touch();
-        if (!(await this.changed({ gated: true, undo: () => { L.share = old; } }))) return send(ws, errorMsg("busy"));   // a write made at once was refused: the old share stays (SPEC-072 AC 13)
+        if (!(await this.changed({ gated: true, undo: () => { L.share = old; } }))) return send(ws, errorMsg("busy"));   // a write made at once was refused: the old share stays (SPEC-072)
         this.shout({ type: "shareChanged", by: me.slot, pct: msg.pct });
         return;
       }
-      // SPEC-063 AC 7: the step the owner's screen is on (choosing a level / waiting for friends) — the friends' screen says it; the Room only keeps and tells it (Start works from either)
+      // SPEC-063: the step the owner's screen is on (choosing a level / waiting for friends) — the friends' screen says it; the Room only keeps and tells it (Start works from either)
       case "setStep":
         if (L.phase !== "lobby") return send(ws, errorMsg("badPhase"));
         L.step = msg.step;
@@ -566,12 +561,12 @@ export class Room extends DurableObject {
     await this.changed({ gated: true });
   }
 
-  // the HOST's entitlement (the owner's hello): the Full game's rules apply to the room through him, a joiner's never counts (AC 7); everything is open unless enforced
+  // the HOST's entitlement (the owner's hello): the Full game's rules apply to the room through him, a joiner's never counts; everything is open unless enforced
   hostEntitlement() {
     const L = this.lobby, owner = L.owner === null ? null : L.slots[L.owner];
     return this.t.mon.enforce ? owner?.entitlement ?? "free" : "full";
   }
-  // the owner takes a kid out (AC 9): he gets `removed` and his socket closes, his slot is a bot (in a level) or empty (in the lobby), and his token is banned for
+  // the owner takes a kid out: he gets `removed` and his socket closes, his slot is a bot (in a level) or empty (in the lobby), and his token is banned for
   // this room. The owner cannot remove himself, nor an empty slot
   async removeKid(ws, slot) {
     const L = this.lobby, target = L.slots[slot];
@@ -612,7 +607,7 @@ export class Room extends DurableObject {
     this.loop = setInterval(() => { try { this.onTimer(); } catch { log("sim_error"); this.endPlay(false).catch(() => {}); } }, TIMER_MS);
   }
   stopLoop() { if (this.loop !== null) { clearInterval(this.loop); this.loop = null; } }
-  // SPEC-072 AC 1: a kid's input is activity when it differs from his last one in the stick or a press (`seq` grows with every message and says nothing)
+  // SPEC-072: a kid's input is activity when it differs from his last one in the stick or a press (`seq` grows with every message and says nothing)
   noteInput(slot, m) {
     const key = `${m.mx},${m.my},${m.kiss},${m.kit},${m.tiptoe}`;
     if (key === this.inputKeys[slot]) return;
@@ -623,7 +618,7 @@ export class Room extends DurableObject {
   freshQueue(i) { this.metrics.starved += this.queues[i]?.starvedTotal ?? 0; this.queues[i] = this.newQueue(); this.forgetClient(i); }
   // a slot's next kid has his own round trip and view: his first pings tell them
   forgetClient(i) { delete this.rtts[i]; delete this.views[i]; }
-  // SPEC-062 AC 6 / SPEC-096 AC 4: what a kid's ping tells the Room — his round trip (smoothed) and the delay his screen draws the others behind (rewindMs cuts it to what a client can draw behind at most)
+  // SPEC-062 / SPEC-096: what a kid's ping tells the Room — his round trip (smoothed) and the delay his screen draws the others behind (rewindMs cuts it to what a client can draw behind at most)
   noteClientView(slot, msg) {
     if (slot === null) return;
     if (msg.rtt !== undefined) this.noteRtt(slot, msg.rtt);
@@ -633,7 +628,7 @@ export class Room extends DurableObject {
   rewoundReply(slot, l, g) {
     return { type: "_rewound", slot, id: l ? l.id : -1, rtt: this.rtts[slot] ?? null, view: this.views[slot] ?? null, trail: this.trail.list.length, depth: this.queues[slot]?.depth() ?? -1, rewound: l && g.rewind ? g.rewind(l) : null, present: { x: g.big.x, y: g.big.y, dir: g.big.dir } };
   }
-  // SPEC-062 AC 6: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading); SPEC-098: a reading beyond what the rewind can use (REWIND_CAP_MS) is taken as that, so the protocol's bound means nothing
+  // SPEC-062: a kid's round trip, smoothed (CFG.ONLINE.RTT_SMOOTH of each new reading); SPEC-098: a reading beyond what the rewind can use (REWIND_CAP_MS) is taken as that, so the protocol's bound means nothing
   noteRtt(i, rtt) { rtt = Math.min(rtt, CFG.ONLINE.REWIND_CAP_MS); const old = this.rtts[i]; this.rtts[i] = old === undefined ? rtt : old + (rtt - old) * CFG.ONLINE.RTT_SMOOTH; }
   newQueue() { return new InputQueue(this.t.catchup ? Infinity : undefined); }   // (TEST_CATCHUP: a stalled test page's burst of steps is kept, not shed)
   // the timer: the game's clock is the elapsed real time (× TEST_SPEED in tests) in whole steps of CFG.STEP; a backlog beyond MAX_CATCHUP steps is dropped
@@ -670,13 +665,13 @@ export class Room extends DurableObject {
     mine.gear = gear;
     if (this.game && first) humanJoined(this.game, slot, mine, { gear: true });
   }
-  // SPEC-076 AC 7d: the kid says his save has the sticker of a `found` message: it is not sent again
+  // SPEC-076: the kid says his save has the sticker of a `found` message: it is not sent again
   ackFind(mine, id) {
     if (mine.pendingFind !== id) return;
     delete mine.pendingFind;
     this.tell(this.save());
   }
-  // SPEC-076 AC 7c: a kid took the sticker: everybody in the room hears it (the kid writes his save, the friends read "… found a sticker!"); his own list holds it from now on and it stays pending until he
+  // SPEC-076: a kid took the sticker: everybody in the room hears it (the kid writes his save, the friends read "… found a sticker!"); his own list holds it from now on and it stays pending until he
   // acknowledges (a `found` is sent again at his rejoin)
   found({ slot, id }) {
     const s = this.lobby?.slots[slot];
@@ -689,12 +684,12 @@ export class Room extends DurableObject {
   tellFinds(game) { for (const f of foundEvents(game)) this.found(f); }
   sendSnapshots(game = this.game) {
     this.tellFinds(game);
-    const { events, econ, lost } = drainEvents(game), news = this.keepEcon(econ), text = snapshotText(snapshotOf(game, this.tick, events, lost));   // SPEC-113 AC 8: made into text once per tick
+    const { events, econ, lost } = drainEvents(game), news = this.keepEcon(econ), text = snapshotText(snapshotOf(game, this.tick, events, lost));   // SPEC-113: made into text once per tick
     for (const ws of this.ctx.getWebSockets()) {
       const a = this.att(ws);
       if (a.slot === null) continue;
       const q = this.queues[a.slot];
-      // SPEC-062 AC 2: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot, SPEC-096: the depth it aims at] — only for a client that said netdebug in its hello
+      // SPEC-062: `q` [steps waiting, steps the Room had no input for since this kid's last snapshot, SPEC-096: the depth it aims at] — only for a client that said netdebug in its hello
       sendText(ws, text(q?.consumed ?? 0, a.nd && q ? [q.depth(), q.takeStarved(), q.target()] : null));
       if (news.has(a.slot)) this.resendEcon(ws, a.slot);
     }
@@ -711,7 +706,7 @@ export class Room extends DurableObject {
     if (!L) return;
     let settled = null;
     const failed = () => log("settle_failed", { won: won ? 1 : 0 });
-    // SPEC-068 AC 8: whatever fails while the level is settled (gear, last snapshot, results, the map), the room still goes back to the lobby; that level sends no results
+    // SPEC-068: whatever fails while the level is settled (gear, last snapshot, results, the map), the room still goes back to the lobby; that level sends no results
     try {
       gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
       if (!over) this.tellFinds(game);
@@ -728,7 +723,7 @@ export class Room extends DurableObject {
     }
     if (settled) this.deliver(settled);
   }
-  // SPEC-046 AC 5 / 6: a result per kid in the room — made here, stored for the kids who cannot get it now (lobby.held: away within REJOIN_TIME, or no live socket), sent by deliver()
+  // SPEC-046: a result per kid in the room — made here, stored for the kids who cannot get it now (lobby.held: away within REJOIN_TIME, or no live socket), sent by deliver()
   settle(game, L) {
     const id = ++L.resultSeq, out = resultsOf(game, L, { id, now: Date.now() }), live = new Map(), now = Date.now(), sendTo = [], held = [];
     for (const ws of this.ctx.getWebSockets()) { const a = this.att(ws); if (a.slot !== null) live.set(a.slot, ws); }
@@ -736,7 +731,7 @@ export class Room extends DurableObject {
       if (!s) return;
       const ws = live.get(i);
       if (s.awayUntil === null && ws) sendTo.push([ws, out.results[i]]);
-      if (s.awayUntil === null || s.awayUntil > now) held.push({ hash: s.tokenHash, msg: out.results[i] });   // SPEC-113 AC 5: every kid in the room keeps his result until `resultAck` (one sent to a socket that was dead is delivered at his rejoin)
+      if (s.awayUntil === null || s.awayUntil > now) held.push({ hash: s.tokenHash, msg: out.results[i] });   // SPEC-113: every kid in the room keeps his result until `resultAck` (one sent to a socket that was dead is delivered at his rejoin)
     });
     if (this.failSettle === "results") { this.failSettle = null; throw new Error("test"); }   // (set only by the TEST_HOOKS message `_failSettle`)
     L.held.push(...held);   // only once everything above went through: a throw stores nothing for this level
@@ -751,7 +746,7 @@ export class Room extends DurableObject {
   // the results of the kids who are connected, after the lobby has been written
   deliver(out) { for (const [ws, msg] of out.sendTo) send(ws, msg); }
   // the lobby after a win: the owner's world change is on the room's map at once (when the map is still his), and the level just opened is the chosen one, so every screen back on
-  // the map shows it highlighted (AC 5, AC 10)
+  // the map shows it highlighted
   afterWin(L, out) {
     if (this.failSettle === "map") { this.failSettle = null; throw new Error("test"); }   // (TEST_HOOKS: `_failSettle` with "map")
     const o = out.owner;
@@ -762,13 +757,13 @@ export class Room extends DurableObject {
   // back to the lobby: the pin goes, the map sent during the level becomes the room's
   leavePlay(L) {
     L.phase = "lobby";
-    L.step = "choosing";   // SPEC-063 AC 4: after a level the room is back at the choice of the next one
+    L.step = "choosing";   // SPEC-063: after a level the room is back at the choice of the next one
     delete L.play;
     if (L.nextMap) { L.map = L.nextMap; L.mapFor = L.nextFor; }
     delete L.nextMap; delete L.nextFor;
   }
 
-  // SPEC-113 AC 8: the roomState is the same for every kid: made into text once
+  // SPEC-113: the roomState is the same for every kid: made into text once
   broadcast() {
     const text = this.stateText();
     if (text === null) return;
@@ -785,7 +780,7 @@ export class Room extends DurableObject {
       slots: L.slots.map((s, i) => (s ? { kind: "human", name: s.name, look: shownLook(s.look, i === L.owner), connected: s.awayUntil === null } : { kind: "bot" })) });
   }
 
-  // SPEC-060 AC 5: the signature of the level that is running (core/compat.js levelSignature of the Room's own built level), told in the roomState so each client can compare the level IT built. Cached per game
+  // SPEC-060: the signature of the level that is running (core/compat.js levelSignature of the Room's own built level), told in the roomState so each client can compare the level IT built. Cached per game
   levelSig() {
     if (!this.game) return null;
     if (this.sigFor !== this.game) { this.sigFor = this.game; this.sigValue = levelSignature(this.game); }

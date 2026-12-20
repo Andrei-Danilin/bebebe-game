@@ -2,7 +2,7 @@
 // The win on level 20 of any world (the Boss stop of the map): Dad is already kind and home; every kid stands up where he is, coins fall
 // around the players, the players collect for CFG.RAIN.TIME s (bots never do), then the result is final and the win screen shows the line.
 import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config.js";
-import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
+import { cellIdx, freeCellNear, N8, nearestExit, stepCost } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { mulberry32 } from "./util.js";
@@ -12,7 +12,7 @@ import { G } from "./active.js";
 
 // the rain falls after the win on level 20 of a world, never in a practice game
 export const isRainLevel = () => !G.tutorialGame && G.level === levelsPerWorld();
-// AC 3: the coins of a rain: BASE + PER_WORLD × the world's difficulty index on a first win, a share of it (rounded up) on a replay
+// the coins of a rain: BASE + PER_WORLD × the world's difficulty index on a first win, a share of it (rounded up) on a replay
 export function rainCount(world, replay) {
   const R = CFG.RAIN, full = R.BASE + R.PER_WORLD * worldDifficulty(world);
   return replay ? Math.ceil(full * R.REPLAY_SHARE) : full;
@@ -20,9 +20,8 @@ export function rainCount(world, replay) {
 // the game's rain state while the phase lasts (and after it, for the client's fade): G.rain = { t, over, count, seq, coins: [{ id, x, y, land, slot, by }],
 // got: { [slot]: the coins' worth collected }, radius: { [slot]: the radius the coins fell in (cells) } }
 // a coin: land — the second of the rain it lands (it can be taken from then on), slot — the player it fell for, by — the slot that took it ("" while it lies)
-// AC 4: the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
+// the walking distance (in cells) from kid l's cell to every cell: a Dijkstra over the cells a kid can walk (not a wall, a tree or water; Dad's house is not walked through),
 // 8 ways, a diagonal step √2 and only when both cells beside it are free — so a hedge, a wall or the water lengthen the way; Infinity: no way
-const STEPS = Object.freeze([[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]]);
 export function walkDistances(l) {
   const N = COLS * ROWS, d = new Float64Array(N).fill(Infinity), done = new Uint8Array(N);
   const mask = new Uint8Array(N);                            // the walkable cells, made once per call
@@ -36,8 +35,8 @@ export function walkDistances(l) {
     if (u < 0) break;
     done[u] = 1;
     const ux = u % COLS, uy = (u / COLS) | 0;
-    for (const [dx, dy, w] of STEPS) {
-      const x = ux + dx, y = uy + dy;
+    for (const [dx, dy] of N8) {
+      const w = stepCost(dx, dy, Math.SQRT2), x = ux + dx, y = uy + dy;
       if (x < 0 || y < 0 || x >= COLS || y >= ROWS) continue;
       const v = y * COLS + x;
       if (done[v] || !open(v) || (dx && dy && (!open(uy * COLS + x) || !open(y * COLS + ux)))) continue;
@@ -59,7 +58,7 @@ function cellsAround(dist, radius, taken) {
   }
   return out;
 }
-// AC 4: the coins for one player: `quota` of them on free cells within the radius of walking (it grows until they fit), at least SPACING cells apart and
+// the coins for one player: `quota` of them on free cells within the radius of walking (it grows until they fit), at least SPACING cells apart and
 // not on a cell another player's coin took; picked in a shuffled order of the rain's own rng (deterministic)
 function placeFor(l, quota, placed, rnd, rain) {
   const R = CFG.RAIN, far = (COLS + ROWS) * 2, walk = walkDistances(l);
@@ -84,7 +83,7 @@ function leaveDadsHouse(l) {
   const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
   l.x = p.x; l.y = p.y;
 }
-// AC 1 / 2: the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed
+// the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed
 export function startRain() {
   const R = CFG.RAIN, B = G.big, z = G.dangerZone;
   G.phase = "rain"; G.pendingWin = 0;

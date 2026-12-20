@@ -1,5 +1,5 @@
 // SPEC-011: window.__bb for the tests (getters and setters over the modules' live state, never copies), CFG_ALL (the
-// __bb.CFG Proxy over CFG and LOOK), SIM_DRAWN. Client module (moved out of index.html in Phase C).
+// __bb.CFG Proxy over CFG and LOOK), SIM_DRAWN. Client module.
 
 import { Vector3 } from "three";
 import { autopilot } from "../core/autopilot.js";
@@ -100,7 +100,7 @@ import { winTitle } from "./ui/win.js";
 import { G } from "../core/active.js";
 
 // для отладки и тестов
-// SPEC-011 AC 2c: __bb.CFG — один вид на числа ядра (src/core/config.js CFG) и вида (src/client/look.js LOOK): чтение, запись и
+// SPEC-011: __bb.CFG — один вид на числа ядра (src/core/config.js CFG) и вида (src/client/look.js LOOK): чтение, запись и
 // возврат любого ключа доходят до объекта, где он лежит (тесты меняют ключи и возвращают их через __bb.CFG)
 const CFG_ALL = new Proxy({}, {
   get: (t, k) => Reflect.get(Object.hasOwn(LOOK, k) ? LOOK : CFG, k),
@@ -120,12 +120,12 @@ function secretFire(id, slot) {
   const own = LOOK.SECRET_LOOK.jokes[id].at === "big" ? "big" : G.littles[0].slot;
   runCore(() => logEcon("secret", { id, slot: slot ?? own, x: G.big.x, y: G.big.y }));
 }
-// SPEC-023 AC 5: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
+// SPEC-023: в sim ничего не рисуется — состояние, которое заполняют drawUI / 3D, устарело или пусто. Чтение бросает
 // ошибку, чтобы визуальный тест, открытый в sim, падал громко, а не проверял пустоту.
 const SIM_DRAWN = ["layoutShrunk", "buttonRects", "buttonNames", "tapButton", "hudRects", "mapInfo", "levelCard", "storyInfo", "textSizes", "minimap",
   "bannerRect", "bellHud", "rainHud", "tipCard", "trickMeshes", "worldItemMeshes", "findMeshes", "snakeMeshes", "dadPose", "secretMeshes", "secretDrawn", "rotateShown", "winPanel", "winLine", "bonusNote", "shopLayout", "kitHint", "heardHint", "edgeArrows", "downDrawn", "stickMarks",
   "tapLines", "cards", "textOverflows", "tutorialHint", "homeInfo", "settingsInfo", "progressInfo", "outfit3D", "bibClear", "hat3D", "extra3D", "extrasSheet", "capeClear", "cardRect", "mapPieces", "groundColorAt", "camera", "minimapAlpha", "artUse", "bigTag", "frameLog", "sceneInfo", "moodInfo", "bigLook", "look3D", "drawNow", "model",
-  "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025 AC 15 / 15b: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
+  "portraitHeadroom", "perf", "disposeCheck", "slotPictures", "heroRenders", "heroRect", "albumInfo"];   // SPEC-025: the renderer's numbers and textures — a rendered page only; SPEC-063: the lobby's hero pictures and the hero's screen rect too
 
 
 // sim(on): включить/выключить режим симуляции; без аргумента — только узнать. Выключили — 3D строится заново (SPEC-039: из screen.js —
@@ -146,16 +146,16 @@ export function installDebug() {
       ...Object.values(WARDROBE_ART).flatMap(Object.values), ...Object.values(EMOJI_ART), ...Object.entries(ART_FALLBACK).flat(), ...Object.values(STORY_ART), ...tutorialArtNames(), ...HEART_ART, ...Object.values(FX_ART), ...Object.values(POP_ART),
       ...WORLDS.flatMap(w => [worldArt(w), mapBgArt(w)])], fxBurst: burst, popText,   // SPEC-020: частицы и всплывающие надписи (тест картинок эффектов)
     art, ART_NAMES, ART_RESIDENT,
-    // SPEC-040 AC 1: total — every sprite; resident — those loaded at start; ok — resident ones loaded, bad — sprites that failed to load (any); loaded — in memory now (resident + the
+    // SPEC-040: total — every sprite; resident — those loaded at start; ok — resident ones loaded, bad — sprites that failed to load (any); loaded — in memory now (resident + the
     // non-resident ones a screen is using); pending — non-resident ones still loading; bytes — their decoded RGBA; done — the resident ones settled and nothing pending
     get artInfo() { const z = artLazy(); return { total: ART_NAMES.length, resident: ART_RESIDENT.length, ok: artCount.ok, bad: artCount.bad + z.bad, loaded: artCount.ok + z.loaded, pending: z.loading, bytes: artBytes(), done: artDone(), holding: artHolding(), loadingShown: !!document.getElementById("loading") }; },
-    // SPEC-048 AC 9: the frame recorder (recordFrames(true) starts it, false stops it; frameLog = the frames: { n, screen, target, held, late, missing }) and the pictures of the screen now
+    // SPEC-048: the frame recorder (recordFrames(true) starts it, false stops it; frameLog = the frames: { n, screen, target, held, late, missing }) and the pictures of the screen now
     recordFrames, get frameLog() { return frameLog(); }, get screenArt() { return screenArt(); },
     // SPEC-013: the online screens — the connection state (a copy: status, error, code, slot, the last roomState, ping), the view drawn, the screen state, what Share did
     get online() { return { ...netInfo(), next: ui.onlineNext && { at: ui.onlineNext.at }, view: onlineView(), drawnView: ui.online.view, joining: ui.online.joining, step: lobby.step(), friends: lobby.friends().length, map: ui.online.mapInfo && JSON.parse(JSON.stringify(ui.online.mapInfo)), ring: ui.online.ring, focus: ui.online.focus, shared: ui.online.shared && { ...ui.online.shared }, serverChoice: serverChoice(), play: onlinePlayInfo() }; },
     onlineFrames, onlineTick, sendOnline: send, nameLayout, layoutRow, layoutPass, noteMisfit, paperGap, roleSize, labelInk, get layoutShrunk() { return layoutShrunk(); }, setOnlineNext: on => { ui.onlineNext = on ? { at: performance.now(), join: () => {}, leave: () => {} } : null; },   // SPEC-064: layoutRow — the buttons' row layout (pure; a test gives its own `measure`)
      heroRect: i => heroScreenRect(G.littles[i]), get slotPictures() { return slotPictures(); }, get heroRenders() { return heroRenders(); },   // SPEC-063: where a name goes (slot, tag, toast), and the heroes' pictures the lobby holds
-    myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050 AC 8: the ids of the heroes this device plays now
+    myHeroes: () => myHeroes().map(l => l.id),   // SPEC-050: the ids of the heroes this device plays now
     get onlineName() { return onlineNameField(); }, setOnlineName: setOnlineNameField,
     get onlineShare() { return onlineShareField(); }, setOnlineShare: setOnlineShareField,
     openOnline, openOnlineLink, joinOnline: joinRoom, createOnline: createRoom, leaveOnline: leaveRoom, cleanCode,
@@ -185,7 +185,7 @@ export function installDebug() {
     // SPEC-029: обучение — шаги, идёт ли ({ step, page — страница листа, game — 1 / 2 в тренировке, иначе 0, back } или null), начать
     // (back «map» / «story», с шага from), пропустить; firstTutorial(p) — откроется ли само после комикса (чистая)
     TUTORIAL_STEPS, get tutorial() { const s = tutorialStep(); return s && { step: s, page: ui.storyScene && TUTORIAL_SCENES.includes(ui.storyScene.id) ? ui.storyScene.page : 0, game: s.startsWith("game") ? Number(s.slice(4)) : 0, hint: G.tutorialGame ? G.tut.hint : 0, back: tutorial.back }; },
-    FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032 AC 8: «Картинки» и «Тренировка» на «Как играть»
+    FIRST_STEPS, openTutorial, openFirstTutorial, tutorialSkip, askTutorialResume, firstTutorial, openPictures, openPractice,   // SPEC-032: «Картинки» и «Тренировка» на «Как играть»
     // SPEC-029: клетки поляны тренировок { x, y, w, h }; подпись времени в HUD; подсказка тренировки этого кадра (плашка) или null
     get tutorialMapRect() { return tutorialMapRect(); }, timerText, get tutorialHint() { return ui.tutorialHintRect && { ...ui.tutorialHintRect, rows: [...ui.tutorialHintRect.rows] }; }, winTitle, get pushWaves() { return ui.waves.map(w => ({ ...w })); }, get scene() { return ui.storyScene && { id: ui.storyScene.id, page: ui.storyScene.page, pages: scenePageCount() }; },
     get bigTag() { return ui.bigTag && { ...ui.bigTag, blocks: ui.bigTag.blocks.map(b => ({ ...b })) }; }, get sceneInfo() { return ui.sceneInfo && { ...ui.sceneInfo }; }, drawNow() { drawUI(ui.T); }, bossFor,   // SPEC-031: drawNow — нарисовать слой интерфейса сейчас (тест раскладки рисует много экранов за один evaluate)
@@ -193,13 +193,13 @@ export function installDebug() {
     // SPEC-022: вид Большого в 3D (для тестов): образ, босс и его детали, масштаб, цвета футболки и штанов
     bigLook() { const m = modelOf(G.big); return m ? { look: m.look, boss: m.boss || null, parts: Object.keys(m.bossParts || {}), scale: m.rig.scale.x,
       shirt: "#" + m.mats.shirt.color.getHexString(), pants: "#" + m.mats.pants.color.getHexString() } : null; }, get moodInfo() { return ui.moodInfo && { ...ui.moodInfo, sprites: [...ui.moodInfo.sprites] }; },   // SPEC-017: главы истории (живой список), экран истории этого кадра
-    // SPEC-012 AC 1b: the 3D model of Little One i or of the Big One ("big") — models are kept by the client, not on the entities
+    // SPEC-012: the 3D model of Little One i or of the Big One ("big") — models are kept by the client, not on the entities
     model: who => modelOf(who === "big" ? G.big : G.littles[who]) || null,
     get game() { return G; }, get restsUsed() { return G.stats.rests; }, get restsLeft() { return Math.max(0, CFG.REST_LIMIT - G.stats.rests); },   // SPEC-012: the active game (plain data); SPEC-110: the team's rests this level and how many are left before it is lost
     get acc() { return ui.acc; },   // SPEC-034: the game-time accumulator of live play (s, read-only; < CFG.STEP between frames)
-    // SPEC-025 AC 7: the local error log (copies); an error as the game reports it (card, log); nextLevel (AC 7d)
+    // SPEC-025: the local error log (copies); an error as the game reports it (card, log); nextLevel
     get errorLog() { return errorLog(); }, reportError, nextLevel,
-    // SPEC-025: forget every pad (AC 7e: the tests' gamepad stubs); the one "back" (AC 14d); the audio context (AC 14); restored (AC 14c)
+    // SPEC-025: forget every pad (the tests' gamepad stubs); the one "back"; the audio context; restored
     resetPads, goBack, audioContext, get glRestored() { return glRestored; },
     // SPEC-047: the audio, for the tests (sound.js audioDebug): log — the last 50 plays { name, at, n, synth?, loop?, other?, stolen? }, track — the music that sounds, music — its pair, levels — the bus gains
     // (null before the first gesture), loaded / failed / loops / voices, settings, musicPaused, decodedBytes, loopRegion(buffer), seekMusic(s), tick() — one audioTick
@@ -208,15 +208,15 @@ export function installDebug() {
     // parents' code (code(), readCode(text) → { ok, error }), the keys, the pure helpers (validSave, fingerprint, outfits by id ↔ indexes)
     save: Object.freeze({ get info() { return saveState(); }, queue: queueSave, flush: flushSaves, settled: savesSettled, code: saveCode, readCode: t => { const r = readCode(t); return { ok: r.ok, error: r.error || null }; },
       KEYS: SAVE_KEYS, OLD_KEYS, VERSION: SAVE_VERSION, validSave, fingerprint, promptsForPersist, outfitsFromIds: v => outfitsOf(v), outfitsToIds: o => outfitsOf(o, true) }),
-    // SPEC-025 AC 6: the grown-ups page (open — behind the gate), the gate itself, the open question { a, b, answers } or null
-    // SPEC-040 AC 3: the pure rule of when a frame draws the 3D (a test drives it with fake timestamps): view3D.wanted(view3D.newState(), inputs, ms)
-    get quality() { return qualityInfo(); }, setQuality: setQualityMode, resetQualityNote, qualityFrame,   // SPEC-040 AC 6 / 7: { tier, mode, probeMs, steps }; setQuality("auto" | "high" | "medium" | "low")
-    get warm() { return warmInfo(); },   // SPEC-040 AC 4: { key, phase: "" | game | map | chars | upload | done, done } of the warm-up behind the level card
+    // SPEC-025: the grown-ups page (open — behind the gate), the gate itself, the open question { a, b, answers } or null
+    // SPEC-040: the pure rule of when a frame draws the 3D (a test drives it with fake timestamps): view3D.wanted(view3D.newState(), inputs, ms)
+    get quality() { return qualityInfo(); }, setQuality: setQualityMode, resetQualityNote, qualityFrame,   // SPEC-040: { tier, mode, probeMs, steps }; setQuality("auto" | "high" | "medium" | "low")
+    get warm() { return warmInfo(); },   // SPEC-040: { key, phase: "" | game | map | chars | upload | done, done } of the warm-up behind the level card
     view3D: Object.freeze({ newState: newCadence, wanted: cadence, COVERED }),
     grownUps: Object.freeze({ open: openGrownUps, parentGate, get gate() { return gateState(); } }),
     // SPEC-045: the Full game — value / info (live), hasFull, set(value, source) (a test's purchase), the online seam (hello, canHost), the child's card
     entitlement: Object.freeze({ get value() { return entitlement(); }, get info() { return entitlementInfo(); }, hasFull, set: setEntitlement, get hello() { return helloFields(); }, canHost, openCard: openFullCard, init: initEntitlement }),
-    // SPEC-012 AC 1f: the menus' state a screen change resets (logic state: the same in sim and rendered pages) and the actions
+    // SPEC-012: the menus' state a screen change resets (logic state: the same in sim and rendered pages) and the actions
     // that set it up: the shop, its friends page, the name input of a slot, a map stop or world tab (a locked one shows a hint)
     get screenState() { return { mode, shopTab: ui.shopTab, wardrobePage: ui.wardrobePage, toast: ui.toast && ui.toast.text, mapBgCache: !!ui.mapBgCache, nameInput: !!nameInput }; },
     openShop, openFriends, chooseStop, tapWorldTab, openNameInput: slot => openNameInput({ x: 0, y: 0, w: 100, h: 30 }, slot),
@@ -283,7 +283,7 @@ export function installDebug() {
     autopilot, autoThink: dt => runCore(() => readInputs(dt)),   // SPEC-008: autopilot(on, "careful"|"reckless") → { on, style }; autoThink(dt) — только решение (для теста)
     autoStick: i => G.autoMove[i] ? { x: G.autoMove[i].x, y: G.autoMove[i].y } : null,   // SPEC-019: «стик» автопилота игрока i после autoThink (копия)
     get strictRng() { return strictRng; }, set strictRng(v) { setStrictRng(!!v); },   // SPEC-008: тесты — генератор/3D с игровым rng() падает
-    // SPEC-008 AC 10: карточки магазина простыми данными (без функций); picture — у карточки есть картинка
+    // SPEC-008: карточки магазина простыми данными (без функций); picture — у карточки есть картинка
     shopCards: () => shopCards().map(({ k, price, packN, name, desc }) => ({ k, price, packN, name, desc, picture: k in SHOP_PICTURES })),
     loadProgress,   // SPEC-018 (тесты): чистая функция «сохранение → прогресс», та же, что при запуске; игру не трогает
     // SPEC-005 (телефон): phone; camera — позиция и точка взгляда в единицах 3D (1 = клетка), точка взгляда и видимая земля в px мира,
@@ -300,14 +300,14 @@ export function installDebug() {
     updateCamera, camSnap, stickR, updateMinimapFade, get minimapAlpha() { return mmAlpha; }, skinPanels, portraitHeadroom, resetBannerTimer() { ui.bannerShownAt = -Infinity; }, showBanner,
     // SPEC-031: textFloors — самый мелкий текст телефона по видам textSizes (CSS px)
     get textSizes() { return { ...ui.textSizes }; }, get textFloors() { return { ...LOOK.PHONE_TEXT, story: LOOK.STORY_TEXT_MIN, bubble: LOOK.BUBBLE_MIN.phone }; },
-    // SPEC-032 AC 12: облачка без букв (кадр сравнивается с обычным); кегль текста истории на телефоне
+    // SPEC-032: облачка без букв (кадр сравнивается с обычным); кегль текста истории на телефоне
     get bubbleTextOff() { return ui.bubbleTextOff; }, set bubbleTextOff(v) { ui.bubbleTextOff = !!v; }, storyPx,
     get textOverflows() { return ui.textOverflows.map(q => ({ ...q })); }, get rotateShown() { return ui.rotateShown; }, get bannerRect() { return ui.bannerRect && { ...ui.bannerRect }; },
     get minimap() { return ui.mmShown ? { x: mmState.x, y: mmState.y, w: mmState.w, h: mmState.h, alpha: mmState.alpha, baseDraws: mmDraws, paints: mmPaints, markers: mmState.markers.slice(0, mmCount).map(m => ({ ...m })) } : null; },
     get edgeArrows() { return ui.edgeArrows.map(a => ({ ...a })); }, get hudRects() { return ui.hudRects.map(r => ({ ...r })); }, get cards() { return ui.cards.map(r => ({ ...r })); }, get downDrawn() { return ui.downDrawn.map(r => ({ ...r })); },
     get sticks() { return [...sticks].map(([id, s]) => ({ id, ...s })); },
     // слой интерфейса: размер в UI px, размер холста в CSS px, scale = CSS px на UI px (SPEC-005)
-    get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow(); }, setAppUpdateNow, get appUpdateHome() { return appUpdateHome(); }, setAppUpdateHome, get appUpdateWaiting() { return appUpdateWaiting(); }, setAppUpdateWaiting,   // SPEC-061: the app's Update now state (phase and percent, app-update.js; SPEC-097: appUpdateWaiting = the home note's bundle waits); SPEC-038: how many times fit() rebuilt the canvases; the "turn your device" test
+    get fitCount() { return fitCount; }, rotateWall, get updateReady() { return updateReady(); }, get updateChecks() { return updateChecks(); }, get appUpdateNow() { return appUpdateNow(); }, setAppUpdateNow, get appUpdateHome() { return appUpdateHome(); }, setAppUpdateHome, get appUpdateWaiting() { return appUpdateWaiting(); }, setAppUpdateWaiting,   // SPEC-061: the app's Update now state (phase and percent, app-update.js; appUpdateWaiting = the home note's bundle waits); how many times fit() rebuilt the canvases; the "turn your device" test
     get uiSize() { return { w: UW, h: UH, cssW: CSS_W, cssH: CSS_H, scale: CSS_W / UW }; }, toGame,
     get names() { return allNames(); }, setName, nameOf, inDanger, get stars() { return G.bonusStars; }, spawnStar, giveReward,
     get dangerZone() { return G.dangerZone; }, get safeZone() { return G.safeZone; }, get texts() { return ui.texts; }, generateLevel,
@@ -319,17 +319,17 @@ export function installDebug() {
     // SPEC-019: бежит ли маленький i (true/false); значок над Большим; подсказка «услышал топот» (текст, чья, плашка этого кадра) или null;
     // джойстики этого кадра { x, y, R }
     isRunning: i => isRunning(G.littles[i]), get bigMark() { return bigMark(); },
-    // SPEC-032 AC 1: кнопки 👣 игроков (включено ли «на цыпочках»); текст подсказки «услышал топот» по устройству; страницы листа обучения
+    // SPEC-032: кнопки 👣 игроков (включено ли «на цыпочках»); текст подсказки «услышал топот» по устройству; страницы листа обучения
     get tiptoe() { return [...ui.tiptoe]; }, heardHintText, tutorialPages,
-    // SPEC-032 AC 13: the language screen of the first launch (open it, pick a language or the highlighted one), its names and highlight
+    // SPEC-032: the language screen of the first launch (open it, pick a language or the highlighted one), its names and highlight
     openLangScreen, chooseLang, LANG_NAMES, get langSel() { return ui.langSel; },
     get heardHint() { return heardHintOn() ? { text: heardHintText(), pi: ui.heardHintPi, rect: ui.heardHintRect && { ...ui.heardHintRect, rows: [...ui.heardHintRect.rows] } } : null; },
     get stickMarks() { return ui.stickMarks.map(q => ({ ...q })); }, get tapLines() { return [...tapLines]; },
-    GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007 AC 10
+    GLOVES, KISSES, get shopLayout() { return ui.shopLayout; },                         // SPEC-007
     // SPEC-041: картинка карточки уровня — levelPreview(мир, n) → { canvas, data } (из кеша или построить), previewInfo — сколько построено / взято из кеша / держится
     showCard: openLevelCard, levelPreview: (world, lv) => { previewDataOf(world, lv); return levelPreviewOf(world, lv); }, get previewInfo() { return { ...previewStats, size: previewCacheSize() }; }, clearLevelPreviews,
     levelType, levelReport, get levelInfo() { return G.levelInfo; }, get trick() { return G.trick; }, trickMeshes, worldItemMeshes, get tipCard() { return { open: ui.tip, play: ui.tipPlay, info: ui.tipInfo && { ...ui.tipInfo } }; }, openTip, closeTip, okTip, playCard, tipDue, get bellHud() { return { bell: ui.bellRect && { ...ui.bellRect }, freeze: ui.freezeRect && { ...ui.freezeRect }, freezeT: ui.freezeT }; }, clearLevelCache: () => { clearLevelCache(); clearLevelPreviews(); }, dropTextPictures: dropPictures, get picturesMade() { return picturesMade; },   // SPEC-041: the card previews live with the level cache; SPEC-102: a test that hooks fillText / strokeText drops every picture (ui/picture.js) first, so the next draw writes them
-     CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, snakeMeshes, openSnakeTip: showSnakeTip, snakeTipDue, get snake() { return G.snake && { ...G.snake, cell: { ...G.snake.cell } }; }, get dadPose() { return dadPose(G.big); }, get dadScared() { return scared(G.big); }, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // SPEC-078: extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; SPEC-021: look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
+     CFG: CFG_ALL, THEMES, look3D, disposeCheck, extra3D: extraProbe, extrasSheet: renderExtrasSheet, perf: perfReport, setBigFace, findMeshes, snakeMeshes, openSnakeTip: showSnakeTip, snakeTipDue, get snake() { return G.snake && { ...G.snake, cell: { ...G.snake.cell } }; }, get dadPose() { return dadPose(G.big); }, get dadScared() { return scared(G.big); }, get finds() { return findsInfo(); }, get secrets() { return secretsInfo(); }, secretMeshes, get secretDrawn() { return secretDrawn(); }, secretFire, get particles() { return ui.particles; }, get albumInfo() { return { ...ui.albumInfo, dots: [...ui.dots] }; }, showAlbumSlot: i => { ui.album.big = i; screenChanged(); }, showAlbumPage: i => { ui.album.page = i; ui.album.big = null; screenChanged(); },   // extra3D(kind, id, opt) — the 3D accessory of a fresh model, measured; extrasSheet(w, h) — a canvas with every accessory on a kid and on each of Dad's looks; look3D() — как нарисована 3D-сцена; SPEC-076: finds = { spot (the hiding cell until it is taken), taken, found (the device's ids → dates), list, banner }, findMeshes = what is drawn
     get banner() { return ui.banner; }, bannerAlpha,
     // SPEC-051: the coin rain — the core's state (clock, coins, what each slot collected) and what is drawn (banner / countdown, the count plate, the coin meshes)
     get rain() { const r = G.rain; return r && { t: r.t, over: r.over, count: r.count, left: Math.max(0, CFG.RAIN.TIME - r.t), got: { ...r.got }, radius: { ...r.radius }, coins: r.coins.map(c => ({ ...c })) }; },

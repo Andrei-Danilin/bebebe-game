@@ -120,15 +120,15 @@ function hug(l, a) {
   if (G.big.hp <= 0) winSoon();   // победа — после последней обнимашки
 }
 function winSoon() { G.pendingWin = CFG.HUG_ANIM; G.big.stun = 99; G.phase = "hugEnd"; }
-// SPEC-012 AC 1c / 6: the game is won (phase "won"): the result event (the client pays the reward and shows the win screen)
-// SPEC-012 AC 2 / 6b: the stock the game spends from — a practice game's own, else the game's (local play: the shared pool the client
+// the game is won (phase "won"): the result event (the client pays the reward and shows the win screen)
+// the stock the game spends from — a practice game's own, else the game's (local play: the shared pool the client
 // keeps equal to the saves); the glove of player pi (his slot's, while the stock has its charges; none in practice)
 export const gameInv = () => (G.tutorialGame ? G.tutorialInv : G.stock);
 // SPEC-013: an online game spends per kid — his own kisses, kits and glove charges are fields of his Little One (the slot's gear); every other game has the one shared stock
 const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
 export const invOf = l => (perKid() ? l : gameInv());
 export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
-// SPEC-012 AC 6: what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
+// what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
 // reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests
 export function levelResult(win) {
   const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts();
@@ -236,7 +236,7 @@ export function updateHugAnim(dt) {
   }
 }
 // ---------- Предметы ----------
-// SPEC-043 AC 1: the kind of a normal item from one draw r: boots, cloak, shield, banana — and in a world with its own item (the top `world` share) that item
+// SPEC-043: the kind of a normal item from one draw r: boots, cloak, shield, banana — and in a world with its own item (the top `world` share) that item
 function normalKind(r) {
   const S = CFG.WORLD_ITEMS.shares, own = worldItemKind();
   if (r < S.boots) return "boots";

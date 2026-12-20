@@ -1,4 +1,4 @@
-// SPEC-042 AC 10: Winter — footprints. A kid who runs leaves a print in the snow every `every` s; it fades over `life` s (at most `max` prints are
+// SPEC-042: Winter — footprints. A kid who runs leaves a print in the snow every `every` s; it fades over `life` s (at most `max` prints are
 // kept, the oldest go first). Tiptoeing leaves none, and nothing is left or followed in the kids' house. Dad in patrol or search who sees a print
 // in his cone (within followRange cells, no older than followAge s) goes to the freshest print of that kid's trail (lastSeen + search; bigStep returns false, the normal search does the walking); a
 // trail whose freshest print he stands at or has been to is nothing new. The whole map is snow: bots and the careful autopilot tiptoe when Dad is within

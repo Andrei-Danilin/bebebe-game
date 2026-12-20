@@ -1,5 +1,5 @@
 // SPEC-011: toon materials, outlines, hatching, wobble, part(), the ground texture, the paper grain (syncPaper). Client
-// module (moved out of index.html in Phase C).
+// module.
 
 import * as THREE from "three";
 import { H, W } from "../../core/config.js";
@@ -11,7 +11,7 @@ import { renderer, scene, sun } from "./setup.js";
 
 // ---------- Материалы ----------
 // SPEC-021: два тона, как фломастер — свет и тень (TOON_LOOK.tones), без бликов (MeshToonMaterial)
-// SPEC-025 AC 15: marks a texture the whole game shares (the toon gradient, the ground canvas, the paper grain) — disposeTree
+// SPEC-025: marks a texture the whole game shares (the toon gradient, the ground canvas, the paper grain) — disposeTree
 // never frees it. A module that makes a texture for the whole game passes it through here.
 // a texture or a geometry the whole game shares: disposeTree never frees it
 export function sharedTex(t) { t.userData.shared = true; return t; }
@@ -85,7 +85,7 @@ export const wobbleSeed = n => { wobRng = mulberry32(LOOK.OUTLINE_LOOK.seed + n)
 const wob = a => (wobRng() * 2 - 1) * a;
 // Деталь с контуром (контур — та же форма чуть больше, изнанкой наружу). SPEC-021: толщина × OUTLINE_LOOK.k, чуть неровная:
 // по каждой оси своя толщина (± wobble) и оболочка чуть сдвинута (± shift толщины) — одна сторона линии толще другой
-// SPEC-040 AC 2: shared geometries. While a map is being built (beginGeoScope … endGeoScope, called by buildMap3D) a standard geometry
+// SPEC-040: shared geometries. While a map is being built (beginGeoScope … endGeoScope, called by buildMap3D) a standard geometry
 // (BoxGeometry, CylinderGeometry, … with plain-number parameters) that has been made before is not made again: part() and the batching
 // pass take the first one of the same type and parameters; the duplicate is dropped (it was never uploaded). A geometry that was
 // moved after its construction (translate) or has no plain parameters (shapes, custom buffers) is never merged with another.
@@ -103,7 +103,7 @@ export function sharedGeo(g) {
   if (first !== g) g.dispose();
   return first;
 }
-// SPEC-040 AC 2: a hull never casts a shadow (the part's own shadow is the same shape; the hull doubled the shadow pass). The many
+// SPEC-040: a hull never casts a shadow (the part's own shadow is the same shape; the hull doubled the shadow pass). The many
 // "castShadow = true" over a whole model (traverse) must not switch it on again, so this mesh ignores the write.
 class HullMesh extends THREE.Mesh {
   /** @param {any} geo @param {any} mat */
@@ -128,7 +128,7 @@ export function part(geo, color, outline = 0.03, mat = null) {
   }
   return m;
 }
-// SPEC-025 AC 15: ownership. A tree's geometries are its own; an own material (userData.own: ownMat and the like) belongs to the
+// SPEC-025: ownership. A tree's geometries are its own; an own material (userData.own: ownMat and the like) belongs to the
 // tree that uses it, and so do its textures — unless marked by sharedTex() (the whole game's: gradient, ground canvas, paper
 // grain). Shared materials (toon(), OUTLINE) and shared textures are never freed here. TEX_SLOTS: the texture slots looked at.
 const TEX_SLOTS = ["map", "alphaMap", "aoMap", "bumpMap", "emissiveMap", "gradientMap", "lightMap", "normalMap", "displacementMap", "specularMap"];
@@ -200,7 +200,7 @@ export function initMaterials() {
   groundCanvas = document.createElement("canvas");
   groundCanvas.width = W * 2;
   groundCanvas.height = H * 2;
-  groundTex = sharedTex(new THREE.CanvasTexture(groundCanvas));   // SPEC-025 AC 15: repainted per level, never freed
+  groundTex = sharedTex(new THREE.CanvasTexture(groundCanvas));   // SPEC-025: repainted per level, never freed
   groundTex.colorSpace = THREE.SRGBColorSpace;
   groundTex.anisotropy = 8;
   paperMesh.frustumCulled = false;

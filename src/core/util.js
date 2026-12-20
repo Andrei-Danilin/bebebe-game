@@ -48,7 +48,7 @@ export function frameSteps(acc, frameTime, lock) {
 // SPEC-008: случайность. Игровая — только rng() (mulberry32): __bb.seedRandom(n) задаёт зерно, без зерна — случайное
 // (игра как раньше). rand() — игровой. Визуальная — vrand() на Math.random: частицы burst, сердечки при обнимашках,
 // тряска камеры, снег, randomOutfit; она не трогает rng(), поэтому sim (без частиц) тянет тот же ряд, что и игра.
-// Без зерна — случайное. SPEC-011 AC 8d: тесты задают window.__bbSeed — клиент сеет им игру при запуске (до первой игры).
+// Без зерна — случайное. Тесты задают window.__bbSeed — клиент сеет им игру при запуске (до первой игры).
 // rngOff — имя кода, которому игровая случайность запрещена (генератор уровней, 3D, рисование): у него свой сид (lc.rng, mulberry32).
 // Забыл взять свой rng: в тестах (strictRng, его включает openGame) — громкая ошибка; в игре — визуальная vrand(),
 // чтобы начало уровня у игрока не сломалось, а посев игры остался цел.
@@ -85,5 +85,5 @@ export function mulberry32(a) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
-// SPEC-011 AC 5: other modules change this module's state only through these setters (live bindings are read-only there)
+// Other modules change this module's state only through these setters (live bindings are read-only there)
 export function setStrictRng(v) { return (strictRng = v); }

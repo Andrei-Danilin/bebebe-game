@@ -1,5 +1,5 @@
 // SPEC-011: the renderer (created by initThree), the scene and the lights (set up by initScene), the base camera, U/P,
-// WALL_H. A leaf of the client (imports no client module). Client module (moved out of index.html in Phase C).
+// WALL_H. A leaf of the client (imports no client module). Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, W } from "../../core/config.js";
@@ -25,7 +25,7 @@ export const camBase = new THREE.Vector3();
 
 export const sun = new THREE.DirectionalLight(0xfff1dc, 2.0);
 
-// SPEC-025 AC 7b: three.js r187 needs WebGL2 — a probe on a canvas of its own (the game's canvas keeps its context attributes
+// SPEC-025: three.js r187 needs WebGL2 — a probe on a canvas of its own (the game's canvas keeps its context attributes
 // free for the renderer); the probe's context is released at once
 export function hasWebGL2() {
   try {
@@ -43,7 +43,7 @@ export const msaaOn = () => msaa;
 function makeRenderer(canvas, antialias) {
   let r;
   try { r = new THREE.WebGLRenderer({ canvas, antialias }); }
-  catch (e) { throw Object.assign(new Error("the WebGL renderer cannot be created: " + (e && e.message)), { noWebGL: true }); }   // SPEC-025 AC 7b
+  catch (e) { throw Object.assign(new Error("the WebGL renderer cannot be created: " + (e && e.message)), { noWebGL: true }); }   // SPEC-025
   r.shadowMap.enabled = shadows;                           // SPEC-095: off on touch devices — their characters stand on blob shadows (three/blobs.js)
   r.shadowMap.type = THREE.PCFShadowMap;                   // SPEC-069: one type for every tier (a type change would build every shader again)
   r.outputColorSpace = THREE.SRGBColorSpace;
@@ -56,14 +56,14 @@ export function initThree(touch) {
   glCanvas = document.getElementById("gl");
   renderer = makeRenderer(glCanvas, tierNumbers().msaa);   // SPEC-040: MSAA by the tier chosen so far (a saved or pinned one; the start probe may change it)
 }
-// SPEC-040 AC 7: a tier with another MSAA than the renderer has: a new canvas (a context's attributes are fixed) and a new renderer in the old
+// SPEC-040: a tier with another MSAA than the renderer has: a new canvas (a context's attributes are fixed) and a new renderer in the old
 // one's place — the scene, its materials and textures are the game's, the new renderer uploads them on first use. onCanvas(new canvas) runs
 // before the old context is given up (the lifecycle moves its context-loss listeners: giving up a context must not look like a loss). The caller
 // sets the size again (fit) and rebuilds nothing. Returns the new canvas.
 export function recreateRenderer(antialias, onCanvas = null) {
   const old = renderer, oldCanvas = old.domElement, cv = document.createElement("canvas");
   cv.id = oldCanvas.id; cv.className = oldCanvas.className; cv.style.cssText = oldCanvas.style.cssText;
-  const next = makeRenderer(cv, antialias);                // SPEC-069 AC 6: made first — if it throws, the old canvas and renderer stay in place
+  const next = makeRenderer(cv, antialias);                // SPEC-069: made first — if it throws, the old canvas and renderer stay in place
   oldCanvas.replaceWith(cv);
   glCanvas = cv;
   renderer = next;

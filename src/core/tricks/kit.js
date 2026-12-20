@@ -2,7 +2,7 @@
 // and the effect fields a trick writes each step (G.trick.fx). A low module (config and util only). Core module.
 import { CFG, COLS, ROWS } from "../config.js";
 
-// SPEC-042 AC 1: a trick is a module { name, place, validate, init, step, bigStep, … } (every one optional beyond name). The game calls:
+// SPEC-042: a trick is a module { name, place, validate, init, step, bigStep, … } (every one optional beyond name). The game calls:
 //   place(pcx) → pieces[]   the generator (build.js layoutLevel), after the layout is mirrored; pcx = placeCtx(...): seeded, in final cells
 //   validate(T, gen) → string[]   extra fairness fails of this trick (index.js already checks house / apron / blocked / path)
 //   init(T)                 a game starts (buildGame): T = G.trick, set T.st (the trick's own state: timers, trails) from T.pieces

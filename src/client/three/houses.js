@@ -71,5 +71,5 @@ export function dressHouses(place) {
   make("dad", H.big, DAD_BUILDERS);
   houseInfo = info;
 }
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (SPEC-011: other modules change this module's state only through them)
 export function setHouseInfo(v) { houseInfo = v; }

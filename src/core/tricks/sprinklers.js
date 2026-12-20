@@ -1,4 +1,4 @@
-// SPEC-042 AC 6: Field — sprinklers. 2–3 per level, each on a `cycle` s cycle: off, `warn` s of drip, `spray` s of spray (radius r cells). Their
+// SPEC-042: Field — sprinklers. 2–3 per level, each on a `cycle` s cycle: off, `warn` s of drip, `spray` s of spray (radius r cells). Their
 // phases are offset (seeded) so they never spray together. During the spray Dad never enters it (fx.noDad: his A* and his line keep out; one
 // that starts under him makes him step out) and a kid inside is hidden from his eyes like in a bush (fx.hide). Bots and the careful autopilot
 // hide in an active spray (query.js trickHideSpot). Core module.

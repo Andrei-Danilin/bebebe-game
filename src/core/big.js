@@ -12,7 +12,7 @@ import { canSee, isPrey } from "./vision.js";
 import { G } from "./active.js";
 import { emit } from "./events.js";
 
-// SPEC-012 AC 4: a Big One a player moves (G.inputs.big): his timers run, he walks where the stick points at his chase speed
+// SPEC-012: a Big One a player moves (G.inputs.big): his timers run, he walks where the stick points at his chase speed
 // (not while stunned, slipping or red); no AI — no seeing, chasing, hearing or patrol (the push and button rules: SPEC-015)
 export function updateBigPlayer(dt) {
   const b = G.big, inp = G.inputs.big;

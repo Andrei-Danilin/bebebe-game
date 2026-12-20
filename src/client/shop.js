@@ -1,5 +1,5 @@
 // SPEC-011: the Character screen's buy actions: gloves, kisses, the rescue kit, upgrades (buyUpgrade, upgLevel), setEquip.
-// Client module (moved out of index.html in Phase C).
+// Client module.
 
 import { GLOVES, KISSES, RESCUE_KIT, UPGRADES } from "../core/config.js";
 import { progress, spendCoins } from "../core/economy.js";
@@ -14,7 +14,7 @@ export function buyGloves(kind) {
   progress.inv[kind] += g.charges;
   if (progress.equip[0] === "none") progress.equip[0] = kind;
   saveProgress(); playSound("buy");
-  if (progress.equip[0] === kind) redress();   // SPEC-049 AC 7: the worn glove (first purchase, or its refill) — the menu kid wears it at once
+  if (progress.equip[0] === kind) redress();   // SPEC-049: the worn glove (first purchase, or its refill) — the menu kid wears it at once
 }
 export function buyKisses() {
   if (!spendCoins("kisses", KISSES.price)) { playSound("nope"); return; }

@@ -1,4 +1,4 @@
-// SPEC-047 AC 4: the audio engine — the one AudioContext and its buses: master → music bus + sfx bus, each with a gain
+// SPEC-047: the audio engine — the one AudioContext and its buses: master → music bus + sfx bus, each with a gain
 // (AUDIO.MASTER, AUDIO.MUSIC_MENU / MUSIC_PLAY / MUSIC_PAUSE for music, 1 for sounds). Nothing exists before the first gesture:
 // startEngine() is called by sound.js initAudio on a tap, key or pad press. Client module (no game state, no DOM but the context).
 import { LOOK } from "../look.js";
@@ -11,7 +11,7 @@ export const onContextState = fn => { stateHook = fn; };
 // the context and its buses (made once; null where Web Audio is missing or refused)
 export function startEngine() {
   if (ctx) return ctx;
-  try { const s = /** @type {any} */ (navigator).audioSession; if (s) s.type = "ambient"; } catch (e) { /* not on this browser */ }   // SPEC-047 AC 10: on iPhone the game's audio follows the silent switch
+  try { const s = /** @type {any} */ (navigator).audioSession; if (s) s.type = "ambient"; } catch (e) { /* not on this browser */ }   // SPEC-047: on iPhone the game's audio follows the silent switch
   try {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = A.MASTER; master.connect(ctx.destination);

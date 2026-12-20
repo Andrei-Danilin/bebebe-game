@@ -1,4 +1,4 @@
-// SPEC-020 / SPEC-039 (from ui/draw.js): drawing the art on the 2D layer — the sprite primitives (drawArt, drawArtFit, drawArtCover, the
+// SPEC-039: drawing the art on the 2D layer — the sprite primitives (drawArt, drawArtFit, drawArtCover, the
 // nine-piece paper buttons) and the labels with the emoji replaced by pictures (fillT / strokeT), with the count of what was drawn
 // (artUse). They sit below the text, the paper and the screens, which all draw sprites; they need only the art and the screen's
 // context. Client module.
@@ -13,7 +13,7 @@ import { textW } from "./measure.js";
 export const artUse = {};
 export function noteArt(name) { artUse[name] = (artUse[name] || 0) + 1; }
 export function resetArtUse() { for (const k in artUse) delete artUse[k]; }
-// SPEC-048 AC 3: a picture the screen change stopped waiting for fades in over LOOK.ART_FADE s: fadeIn(name) sets the alpha, fadeOut(a) puts it back
+// SPEC-048: a picture the screen change stopped waiting for fades in over LOOK.ART_FADE s: fadeIn(name) sets the alpha, fadeOut(a) puts it back
 export const fadeIn = name => { const a = ctx.globalAlpha, k = artFade(name); if (k < 1) ctx.globalAlpha = a * k; return a; };
 export const fadeOut = a => { ctx.globalAlpha = a; };
 // растянуть в прямоугольник
@@ -148,9 +148,9 @@ export function drawArtCover(name, x, y, w, h, fx = 0, fy = 0, fw = 1, fh = 1) {
   return true;
 }
 // бумажная кнопка «девятью кусками»: углы картинки (доля cut) — в размер c без искажения, края и середина тянутся
-// SPEC-032 AC 6: доля картинки в углах «девятки» (видимый край кнопки считается по ней: поле картинки l → l × c / ART9_CUT на экране)
+// SPEC-032: доля картинки в углах «девятки» (видимый край кнопки считается по ней: поле картинки l → l × c / ART9_CUT на экране)
 const ART9_CUT = 0.3;
-// SPEC-032 AC 6: видимая часть кнопки drawArt9(name, x, y, w, h, c) на экране (без прозрачного поля картинки)
+// SPEC-032: видимая часть кнопки drawArt9(name, x, y, w, h, c) на экране (без прозрачного поля картинки)
 export function art9Visible(name, x, y, w, h, c) {
   const q = artInset(name), k = Math.min(c, w / 2, h / 2) / ART9_CUT;
   return { x: x + q.l * k, y: y + q.t * k, w: w - (q.l + q.r) * k, h: h - (q.t + q.b) * k };

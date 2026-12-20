@@ -429,6 +429,16 @@ test("SPEC-065 AC 1 / 4: the real ESLint reports every numbered rule with a numb
   }
 });
 
+test("SPEC-115: no AC numbers and no 'before SPEC-x' stories in the comments of src/ and online/src (the rule local/comments), a spec id as a pointer is fine", { tag: "@fast" }, async () => {
+  const { ESLint } = require("eslint");
+  const eslint = new ESLint({ cwd: ROOT });
+  const comments = async (text, file) => (await eslint.lintText(text, { filePath: path.join(ROOT, file) }))[0].messages.filter(m => m.ruleId === "local/comments").map(m => m.line);
+  const bad = ["// SPEC-012 AC 6: the cell", "/* the grid\n * (AC 3b) */", "// AC3", "// before SPEC-040 it was a list", "// moved from path.js"];
+  for (const c of bad) for (const file of ["src/core/zz-probe.js", "src/client/zz-probe.js", "online/src/zz-probe.js"]) expect(await comments(`${c}\nexport const a = 1;\n`, file), `${c} in ${file}`).not.toEqual([]);
+  for (const ok of ["// SPEC-036: the helped kid's timer stops", "// a stack of ACs and ABCs", "// the card is closed by its X"]) expect(await comments(`${ok}\nexport const a = 1;\n`, "src/core/zz-probe.js"), ok).toEqual([]);
+  expect(await comments("// AC 3\nexport const a = 1;\n", "scripts/zz-probe.js"), "the rule is for src/ and online/src only").toEqual([]);
+});
+
 test("SPEC-065 AC 2 / 3 / 4 / 6 / 7: knip and jscpd are configured, `npm run quality` is in prepush and in a CI job of the quick set that does not gate a rollback, the baseline is complete", { tag: "@fast" }, () => {
   const quality = require(path.join(ROOT, "scripts", "quality.js"));
   const knip = read("knip.jsonc");

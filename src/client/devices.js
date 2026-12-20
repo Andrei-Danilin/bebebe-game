@@ -1,4 +1,4 @@
-// SPEC-011 / SPEC-039 (from input.js): what the fingers and the keyboard leave on the screen — the touch sticks of the players and the
+// SPEC-039: what the fingers and the keyboard leave on the screen — the touch sticks of the players and the
 // name input (an HTML <input> over a rectangle of the canvas). The state the frame loop, the screens and the HUD read; the handlers that
 // create it (pointer, key, pad events) are in input.js, above these. Client module.
 import { CFG } from "../core/config.js";
@@ -12,9 +12,9 @@ import { CSS_W, PHONE, UW, wrap } from "./screen.js";
 export const sticks = new Map();
 export const chipName = l => G.players === 1 ? L().me : String(l.id + 1);   // короткая метка игрока в кружке HUD
 const STICK_R = 55;
-// радиус джойстика в UI px: на телефоне — PHONE_STICK_R в CSS px (под палец), иначе как было
+// радиус джойстика в UI px: на телефоне — PHONE_STICK_R в CSS px (под палец), иначе STICK_R
 export const stickR = () => PHONE ? LOOK.PHONE_STICK_R * UW / CSS_W : STICK_R;
-// SPEC-038 AC 1: a player's stick is a stack of his pointers (the Map keeps them in the order they landed): the newest finger
+// SPEC-038: a player's stick is a stack of his pointers (the Map keeps them in the order they landed): the newest finger
 // steers; lifting it falls back to the previous one; lifting an older one changes nothing; all lifted — the hero stops
 export const activeStick = player => { let a = null; for (const s of sticks.values()) if (s.player === player) a = s; return a; };
 export const clearSticks = () => sticks.clear();   // SPEC-038: the fingers are gone (the "turn your device" wall, a level left)
@@ -43,7 +43,7 @@ export function openNameInput(rect, slot) {
   wrap.appendChild(el);
   el.focus(); el.select();
 }
-// SPEC-013 AC 13: the room code is typed in the same overlay (slot "room"): upper-cased and cut to the alphabet as it is typed; done(text, kept) when it closes
+// SPEC-013: the room code is typed in the same overlay (slot "room"): upper-cased and cut to the alphabet as it is typed; done(text, kept) when it closes
 // (Enter / a tap beside the field: kept true; Escape: false). The code has no name: nothing is saved here
 export function openCodeInput(rect, done) {
   closeNameInput(true);

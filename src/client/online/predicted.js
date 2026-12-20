@@ -1,13 +1,13 @@
-// SPEC-062 AC 5 / 6 (client): what a kid does on his own screen shows at once, ahead of the Room — his own pickups (a bonus star, an item, a rain coin) and his own hug.
+// SPEC-062 (client): what a kid does on his own screen shows at once, ahead of the Room — his own pickups (a bonus star, an item, a rain coin) and his own hug.
 // The world the picture shows is the Room's, drawn from the past (interp.js: the others, the stars, the items and Dad are INTERP_MS + half a round trip old), so a thing the predicted hero
 // touches is still there in it. Here the client:
-//   - hides it at once and plays this kid's pop, burst and sound (the same pickup check and the same effects as the core: core/pickup.js, no copy of a radius, a colour or a sound name);
-//   - drops the Room's later effects of the same pickup (they carry its key, `pk`: "star#12") so nothing plays twice for this kid — the other kids' effects play as always;
-//   - puts the thing back, without a sound, when the Room has not given it to him after confirmMs(ping) — at least CFG.ONLINE.PICK_CONFIRM_MS, and long enough for his ping, two snapshots and a margin —
-//     AND the newest snapshot still shows it (a thing that is gone from it was taken by somebody); counts it. A confirmation that comes late hides it again and plays nothing;
-//   - a hug: when the hero meets the Dad that is drawn from behind and the core's hug rule allows it (hugContact / hugReady; Dad's cooldown comes in the snapshot), starts his hug animation and the
-//     sound of the hug (hugPower: the mega one with a glove); the Room's hearts, Dad's shock and the pop still come from the Room; no hug of the Room in time: the animation stops, the cooldown is given
-//     back, and the hug is not tried again until he has moved off Dad (no hug flashing on and off while he leans on him).
+//   - hides it at once and plays this kid's pop, burst and sound (the same pickup check and effects as the core: core/pickup.js, no copy of a radius, a colour or a sound name);
+//   - drops the Room's later effects of the same pickup (they carry its key, `pk`: "star#12") so nothing plays twice for this kid;
+//   - puts the thing back, without a sound, when the Room has not given it to him after confirmMs(ping) (at least CFG.ONLINE.PICK_CONFIRM_MS, long enough for
+//     his ping, two snapshots and a margin) AND the newest snapshot still shows it; counts it. A confirmation that comes late hides it again and plays nothing;
+//   - a hug: when the hero meets the Dad that is drawn from behind and the core's hug rule allows it (hugContact / hugReady; Dad's cooldown comes in the snapshot),
+//     starts his hug animation and sound (hugPower); the Room's hearts, Dad's shock and the pop still come from the Room; no hug of the Room in time: the animation
+//     stops, the cooldown is given back, and the hug is not tried again until he has moved off Dad (no hug flashing on and off).
 // Coins and the economy are never predicted: they come only from the Room's events (play.js applies them). No drawing here. Client module.
 import { CFG } from "../../core/config.js";
 import { hugContact, hugReady, hugSound, pickKey, pickupEffects, pickupKind, touchesItem, touchesStar } from "../../core/pickup.js";

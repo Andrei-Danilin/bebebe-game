@@ -1,9 +1,9 @@
-// SPEC-075 AC 3–6 / 11 (the approved mock-up, board 2): the Settings screen, mode "settings", drawn on the canvas in the paper style of the lobby and the level picker (one paper card, drawCard through menuFrame) — a title
+// SPEC-075: the Settings screen, mode "settings", drawn on the canvas in the paper style of the lobby and the level picker (one paper card, drawCard through menuFrame) — a title
 // row (◀ Home, the gear and "Settings", the version) and below it two bands: the "Game" box (Picture with its "Now: …" line, Music and Sounds side by side, Language: each a picture, a name and chips — the chosen one green
 // with ✓, the others grey) and, under it, the "Full game" box (yellow: the crown, one line, an orange button; once owned a ✓ line and no button) and the "For grown-ups" box (the key, one line, a blue button → the gate → the
-// grown-ups page). The mock-up has the two boxes in a column beside the Game box; on the card of the game (880 UI px, a phone 600 CSS px) four tier chips and the boxes do not fit side by side in every language, so they
-// sit under it (SPEC-075 report); on a phone the two boxes are two paper buttons with their picture (the lines and names do not fit: the pictures say what a row is). A change applies and saves at once, nothing here
-// asks the gate (only "For grown-ups" does). Every chip and button is made by btnlayout.js (rowButtons / fitButton / iconTab, the roles of SPEC-074); the keyboard and the gamepad move the ring of ui/ring.js over them
+// grown-ups page). The two boxes sit under the Game box, not beside it: on the card of the game (880 UI px, a phone 600 CSS px) four tier chips and the boxes do not fit side by side in every language;
+// on a phone the two boxes are two paper buttons with their picture (the lines and names do not fit: the pictures say what a row is). A change applies and saves at once, nothing here
+// asks the gate (only "For grown-ups" does). Every chip and button is made by btnlayout.js (rowButtons / fitButton / iconTab, the roles); the keyboard and the gamepad move the ring of ui/ring.js over them
 // (Enter / A press, Escape / B go home). Client module.
 import { clamp } from "../../core/util.js";
 import { L, lang, LANGS } from "../../i18n.js";

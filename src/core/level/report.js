@@ -1,4 +1,4 @@
-// SPEC-011 (from validate.js): the level report for the tests; SPEC-041: levelPreview — the map of a level for the level card. Core module.
+// SPEC-011: the level report for the tests; SPEC-041: levelPreview — the map of a level for the level card. Core module.
 import { COLS, ROWS, CELL } from "../config.js";
 import { newGame, withGame } from "../game.js";
 import { loadLevel } from "./load.js";

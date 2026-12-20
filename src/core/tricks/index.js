@@ -14,7 +14,7 @@ import { sprinklers } from "./sprinklers.js";
 import { truck } from "./truck.js";
 import { waves } from "./waves.js";
 
-// SPEC-042 AC 1: the tricks by name (a test may swap one for a fake; the world → name table is CFG.WORLD_TRICK)
+// SPEC-042: the tricks by name (a test may swap one for a fake; the world → name table is CFG.WORLD_TRICK)
 export const TRICK_MODS = { puddles, sprinklers, truck, bell, waves, footprints };
 // a world's trick name, or null: a world with none, a name no module has
 export function trickOf(world) {

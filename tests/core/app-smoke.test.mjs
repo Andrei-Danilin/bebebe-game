@@ -38,7 +38,7 @@ test("step 7: the tour's checks, in order — splash, home, rotate, cutout, a le
 
 test("step 7: what the tour touches — one attach / relaunch / FAIL line with the smoke, rotation settings, a cutout overlay, the win shims, force-stop, the live site's address from one place, Back and Home keys", () => {
   for (const s of ["accelerometer_rotation", "user_rotation", "cmd overlay enable", "cmd overlay disable", "cmd overlay list", "env(safe-area-inset-top", "window.__bb.startGame(1)", "big.hp = 1", "b.update(dt)", "worlds.park.won[1]",
-    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "async function evidence(", "page.on(\"pageerror\"", "GET /health of the production server", "setQuality(\"high\")", "onAttach: page => listen(page", "attachReady(ctx, waitReady)", "a.done && !a.loadingShown", "at: \"home\"", "input keyevent 4", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
+    "am force-stop", "tapButton(\"online:create\")", "joinOnline(c)", "leaveOnline()", "siteUrl()", "async function live(ctx)", "await relaunch(ctx)", "async function drawn(page)", "async function evidence(", "page.on(\"pageerror\"", "GET /health of the production server", "setQuality(\"high\")", "onAttach: page => listen(page", "attachReady(ctx, waitReady)", "a.done && !a.loadingShown", "at: \"home\"", "pressBack(device, page)", "input keyevent 3", "tour.md", "device.screenshot", "chromium.launch"]) assert.ok(tourSource.includes(s), s);
   assert.match(tourSource, /= require\("\.\/app-smoke"\);/, "the smoke's helpers, no second copy of the attach and relaunch code");
   assert.match(tourSource, /= require\("\.\/site-url"\);/, "the site's address is read, never written here");
   assert.doesNotMatch(tourSource, /workers\.dev|https?:\/\/(?!localhost)/, "no address of the live site or the servers in the tour");
@@ -56,6 +56,24 @@ test("requiring app-smoke.js or app-tour.js starts nothing (the tour once ran th
   assert.deepEqual([lines, seen], [["ok a", "FAIL b: wb — boom"], ["mine"]]);
   assert.notDeepEqual(tour.CHECKS.map(c => c.id), CHECKS.map(c => c.id), "the tour's checks are not the smoke's");
   assert.ok(tour.CHECKS.every(c => !CHECKS.includes(c)), "and share none");
+});
+
+// SPEC-115: a screen change waits for its pictures and a key in that wait is dropped by design (artHolding), so the smoke's Backs wait for `holding` to end
+test("SPEC-115: pressBack sends the hardware Back only after the screen has stopped waiting for its pictures (a Back in that wait is dropped by design), and both Backs of map-back go through it", async () => {
+  assert.equal(typeof smoke.pressBack, "function");
+  const bb = { artInfo: { holding: true } }, keys = [];
+  globalThis.window = { __bb: bb };
+  try {
+    const page = { waitForFunction: async fn => { for (let i = 0; i < 200; i++) { if (fn()) return; await new Promise(r => setTimeout(r, 5)); } throw new Error("timeout"); } };
+    const device = { shell: async cmd => { keys.push([cmd, bb.artInfo.holding]); return ""; } };
+    setTimeout(() => { bb.artInfo.holding = false; }, 40);
+    await smoke.pressBack(device, page);
+    assert.deepEqual(keys, [["input keyevent 4", false]], "the key went out after the hold ended, not before");
+  } finally { delete globalThis.window; }
+  const mapBack = CHECKS.find(c => c.id === "map-back").run.toString(), back = CHECKS.find(c => c.id === "back").run.toString();
+  assert.equal(mapBack.match(/pressBack\(/g)?.length, 2, "map-back: both Backs");
+  assert.equal(back.match(/pressBack\(/g)?.length, 2, "back: both Backs");
+  assert.doesNotMatch(mapBack + back, /keyevent 4/, "no Back that skips the wait");
 });
 
 test("robustness: a wait that hangs becomes an error of its step; an attach that fails or a page that closes is tried again (3 tries, each on the log) and then fails as `attach`", async () => {

@@ -1,4 +1,4 @@
-// SPEC-062 AC 1: the network panel — a small box in the corner of an online level (?netdebug=1, or the switch on the grown-ups page; off by default, never saved), updated twice a second, with a
+// SPEC-062: the network panel — a small box in the corner of an online level (?netdebug=1, or the switch on the grown-ups page; off by default, never saved), updated twice a second, with a
 // Copy button that puts the numbers into the clipboard as one line of plain numbers. A DOM overlay (the rows are I18N texts of the four languages); the numbers are online/netstats.js's.
 // Not part of what a kid sees: nothing here is drawn unless net.netdebug is on. Client module.
 import { L } from "../../i18n.js";

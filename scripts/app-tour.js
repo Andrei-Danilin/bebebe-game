@@ -11,7 +11,7 @@ const path = require("path");
 const { APP_ID } = require("./app-permissions");
 const { siteUrl, serverUrl } = require("./site-url");
 const { pause } = require("./cli");
-const { STEP_MS, READY_MS, bounded, sh, must, modeIs, quietStart, quietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
+const { STEP_MS, READY_MS, bounded, sh, must, modeIs, pressBack, quietStart, quietly, startApp, attachReady, waitReady, relaunch, execute } = require("./app-smoke");
 
 const OUT = path.join(__dirname, "..", "tour-out");
 const LOG = path.join(OUT, "tour.md");
@@ -319,11 +319,11 @@ const STEPS = [
     run: async ctx => {
       const { device, page } = ctx;
       try {
-        await sh(device, "input keyevent 4");
+        await pressBack(device, page);
         await page.waitForSelector("#leave", { state: "attached", timeout: STEP_MS });   // (the DOM card of tests/native-phone.spec.js: document.getElementById("leave"))
         await frames(page);
         await ctx.shot("back-leave-question");
-        await sh(device, "input keyevent 4");
+        await pressBack(device, page);
         await page.waitForSelector("#leave", { state: "detached", timeout: STEP_MS });
         must((await page.evaluate(() => window.__bb.mode)) === "home", "after the second Back the game is not on the home screen");
       } catch (e) {

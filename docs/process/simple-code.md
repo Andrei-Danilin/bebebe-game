@@ -46,7 +46,7 @@
   - a lookup table over a long `switch`.
 - **Names say what a thing is in the game's words** (`littles`, `big`, `hug`, `room`), the same word everywhere for the same thing.
 - **Export only what other modules use.** A module is "deep": a small interface over its work. Unused exports are dead code (knip finds them).
-- **Comments say why, in one short line.** At most a spec id as the pointer to the long reason: `// SPEC-036: the helped kid's timer stops`. A comment that repeats the code is removed. A long comment is a sign the code should be simpler, or that the reason belongs in the spec.
+- **Comments say why, in one short line.** At most a spec id as the pointer to the long reason: `// SPEC-036: the helped kid's timer stops`. A comment that repeats the code is removed. A long comment is a sign the code should be simpler, or that the reason belongs in the spec. `npm run lint` checks it for `src/` and `online/src` (`local/comments`: no `AC <n>`, no "before SPEC-x", no "moved from").
   - Not in a comment: chains of AC numbers (`AC 3b; SPEC-012 AC 6`), "before SPEC-x it was ...", "moved from ...", the story of a past version, a list of what changed. The spec (`specs/_archive/`), the commit message and `CHANGELOG.md` keep that history; code and `docs/architecture/` say how things are now.
   - Stay in a comment: a unit, a range, what a number means, an invariant, a kids' or Andrei's decision, or "придумал Claude", as a short tag (`решение детей`, `Andrei`, `придумал Claude`; the numbers table of `game-design.md` shows whose rule it is), a workaround's reason.
   - Config files (`config.js`, `look.js`): a trailing comment is the number's meaning and unit, one line.

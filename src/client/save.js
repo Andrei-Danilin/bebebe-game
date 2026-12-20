@@ -1,16 +1,13 @@
-// SPEC-025 phase 2 (AC 3, 3b, 3c, 3d, 4, 4b, 5, 6b, 6c): the save module — the one owner of storage. It talks to storage only
-// through a backend (storage.js: Promises; the default is localStorage). One key, bebebe-save = { version, progress, outfits (by
-// item id), names, lang, migrated (the fingerprints of the old keys), persist, …unknown fields kept }.
+// The save module — the one owner of storage. It talks to storage only through a backend (storage.js: Promises; the default is
+// localStorage). One key, bebebe-save = { version, progress, outfits (by item id), names, lang, migrated (the fingerprints of the
+// old keys), persist, …unknown fields kept }.
 // - loadSave() (awaited by main.js's boot before the first level): a storage probe; the old keys (bebebe-progress, -outfits,
-//   -names, -lang) migrate once, in order (raw reads → key-presence facts → build, write, read back → the fingerprints in the
-//   record); the old keys are never written or deleted (only "Erase all data", grown-ups page); an old key whose fingerprint
-//   changed (an old tab or build wrote it) is merged again: best stars, the higher unlocked, owned items and seen scenes joined,
-//   coins and stock from bebebe-save. A save from a newer version is played and written back with its version and every field it
-//   had (a known field failing this version's schema: unchanged; the default only in memory). Fields are only ever added.
+//   -names, -lang) migrate once; they are never written or deleted (only "Erase all data"); an old key whose fingerprint changed
+//   is merged again (mergeStale). A save from a newer version is played and written back with its version and every field it had (a known field failing this version's schema: unchanged; the default only in memory).
 // - Copies: bebebe-save-backup (the previous write), -session (the save as loaded at the start of a session on an earlier day,
 //   at most every CFG.SAVE_SESSION_DAYS), snapshots -before-migration / -before-reset / -before-import; a save that fails to parse
-//   or validate is kept unchanged in -broken (never overwritten while one is there) and the newest valid copy is loaded
-//   (saveRecovered; with none, the old keys, else a fresh game: freshStart); one-time gifts (adoptWorn) never run after that.
+//   or validate is kept unchanged in -broken and the newest valid copy is loaded (saveRecovered; with none, the old keys, else
+//   a fresh game: freshStart); one-time gifts (adoptWorn) never run after that.
 // - Writes: queueSave() keeps the last pending write per key and flushes on a microtask, on hide and pagehide (lifecycle.js);
 //   a failed write or probe → the game plays from memory and the menu shows noSave once.
 // - The parents' code (base64url(JSON) + checksum, with version), restoring a copy, the reset snapshot and undo, erase all.
@@ -36,11 +33,11 @@ import { LOOK } from "./look.js";
 import { nativePlugin } from "./native.js";
 import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } from "./storage.js";
 
-// SPEC-025 AC 9: the save schema (JSDoc for `npm run typecheck`; the checks themselves: validSave, loadProgress). Fields are only
-// ever added; unknown fields are kept (AC 3), so the object is open.
+// The save schema (JSDoc for `npm run typecheck`; the checks themselves: validSave, loadProgress). Fields are only
+// ever added; unknown fields are kept, so the object is open.
 /** @import { Progress } from "../core/progress-rules.js" */
 /**
- * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, extra?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id (AC 3c)
+ * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, extra?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id
  * @typedef {{ version: number, progress: Progress,
  *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string, dadExtra?: string }, names: { p1: string, p2: string, big: string, bots: string[] },
  *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
@@ -70,20 +67,20 @@ const pending = new Map();                 // key → text: only the last write 
 let held = emptyHeld();                    // parts of the stored save written back unchanged (unknown fields, a newer version's shapes)
 let future = false, futureVersion = SAVE_VERSION;
 let migrated = {};                         // old key → the fingerprint of its raw value at the last migration (null = absent)
-let persist = null;                        // { asked, granted } — navigator.storage.persist() (AC 5)
-// SPEC-032 AC 13 (review fix): the first-launch language screen — false: asked, not answered yet (the first save of a device with
+let persist = null;                        // { asked, granted } — navigator.storage.persist()
+// SPEC-032: the first-launch language screen — false: asked, not answered yet (the first save of a device with
 // nothing stored carries it, so an app closed on the screen asks again), true: answered, null: no field (older saves: never asked)
 let langAsked = null;
-// SPEC-040 AC 7: the picture quality a grown-up chose on the grown-ups page — "auto" | "high" | "medium" | "low"; null: no field (never chosen: auto).
+// SPEC-040: the picture quality a grown-up chose on the grown-ups page — "auto" | "high" | "medium" | "low"; null: no field (never chosen: auto).
 // A device's setting: a code or an import does not carry it, a restore keeps this device's
 let qualityPref = null;
-// SPEC-047 AC 9: the Music and Sounds switches — { music, sfx, … } (default on; null: no field yet, every switch on). A device's setting like the quality: a code or an import
+// SPEC-047: the Music and Sounds switches — { music, sfx, … } (default on; null: no field yet, every switch on). A device's setting like the quality: a code or an import
 // does not carry it, a restore keeps this device's. An old save with `muted: true` (and no settings) turns both off; its `muted` stays as it was written. ui.music / ui.sfx follow it
 let settings = null;
-// SPEC-045 AC 1: the Full game — { value: "full" | "free", source: "beta" | "store" | "test", at } as stored (null: no field = free). A device's purchase like the
+// SPEC-045: the Full game — { value: "full" | "free", source: "beta" | "store" | "test", at } as stored (null: no field = free). A device's purchase like the
 // quality: a code or an import does not carry it, a restore keeps this device's. Written by entitlement.js's setEntitlement only (never for the web beta's open access)
 let entitlementRaw = null;
-// SPEC-013 AC 10: the online part of the save — { name: { adj, animal } } (the picked online name: two indices into I18N.onlineAdj / onlineAnimal; a typed name is never sent). A NEW field
+// SPEC-013: the online part of the save — { name: { adj, animal } } (the picked online name: two indices into I18N.onlineAdj / onlineAnimal; a typed name is never sent). A NEW field
 // (hard rule 7: fields are only added); unknown fields inside it are kept; null: no field. It travels with the save like the names do (a code, a restore, an import)
 let onlineRaw = null;
 let errCache = null;                       // the stored error log (read by loadSave)
@@ -109,12 +106,12 @@ function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_
 const PLAYERS = ["p1", "p2"];
 const DROP_LEVELS = 5;                     // the structure dropDeep looks into: root → progress → map (worlds, owned…) → world → its stars / won map
 function emptyProgressHeld() { return { fields: {}, worlds: {}, worldFields: {}, worldOver: {}, owned: {}, ownedKeys: {}, upgrades: {}, seen: {}, finds: {}, secrets: {}, lastWorld: null, outfits: [] }; }
-// extra = what names and outfits hold beyond this build's shape: unknown keys of the roots and of each player's outfit, bot names past the fourth (SPEC-066 AC 7)
+// extra = what names and outfits hold beyond this build's shape: unknown keys of the roots and of each player's outfit, bot names past the fourth (SPEC-066)
 function emptyHeld() { return { top: {}, extra: { names: { bots: [] }, outfits: {} }, ...emptyProgressHeld() }; }
-// SPEC-066 AC 1: held maps are built from entries (Object.fromEntries), so a key named __proto__ or constructor is only a key
+// SPEC-066: held maps are built from entries (Object.fromEntries), so a key named __proto__ or constructor is only a key
 const pickKeys = (o, keep) => (plainObj(o) ? Object.fromEntries(Object.entries(o).filter(([k]) => keep(k))) : {});
 const unknownOf = (o, known) => pickKeys(o, k => !known.includes(k));
-// SPEC-066 AC 5: an unknown value is kept (and written back) only down to CFG.SAVE_HELD_DEPTH levels. A loop, not recursion: the check itself cannot overflow the stack
+// SPEC-066: an unknown value is kept (and written back) only down to CFG.SAVE_HELD_DEPTH levels. A loop, not recursion: the check itself cannot overflow the stack
 const isObj = x => !!x && typeof x === "object";
 function depthOk(v, max) {
   let level = [v];
@@ -130,7 +127,7 @@ function dropDeep(o, levels) {
   }
 }
 // the part of a stored world this build does not know (fields) or cannot play (the levels past its last: stars and won entries, unlocked) — written back unchanged;
-// unlocked only while this build has not changed it (SPEC-066 AC 8: every save version)
+// unlocked only while this build has not changed it (SPEC-066: every save version)
 function holdWorld(h, w, v) {
   if (!plainObj(v)) return;
   const extra = unknownOf(v, WORLD_FIELDS), max = levelsPerWorld(), beyond = o => pickKeys(o, n => Number(n) > max);
@@ -139,7 +136,7 @@ function holdWorld(h, w, v) {
   if (Number(v.unlocked) > max) Object.assign(over, { unlocked: v.unlocked, unlockedLoaded: max });
   if (Object.keys(over.stars).length || Object.keys(over.won).length || "unlocked" in over) h.worldOver[w] = over;
 }
-// AC 3: what a stored progress has that this version does not know (worlds, world fields, ids, keys) — kept and written back;
+// what a stored progress has that this version does not know (worlds, world fields, ids, keys) — kept and written back;
 // in a newer version's save also its known fields that fail this version's schema (unchanged)
 function holdProgress(h, pv, fut) {
   if (!plainObj(pv)) return;
@@ -152,7 +149,7 @@ function holdProgress(h, pv, fut) {
   for (const w of WORLDS) holdWorld(h, w, pv.worlds?.[w]);
   for (const [k, list] of Object.entries(OWNED_LISTS)) if (Array.isArray(pv.owned?.[k])) h.owned[k] = pv.owned[k].filter(id => !list.some(q => q.id === id));
   if (fut) h.fields = Object.fromEntries(badProgressFields(pv).map(k => [k, pv[k]]));
-  // SPEC-066 AC 9: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back until play sets the last world (setLastWorld)
+  // SPEC-066: a world this build does not know is the last world of a newer one — loadProgress opens the Park; written back until play sets the last world (setLastWorld)
   if (typeof pv.lastWorld === "string" && !WORLDS.includes(pv.lastWorld)) h.lastWorld = pv.lastWorld;
 }
 // an outfit id this version does not know: the slot shows its default and keeps the stored id while it stays on that default; the keys it does not know are held too
@@ -242,7 +239,7 @@ const goodRev = v => Number.isSafeInteger(v) && v >= 0 && v < REV_LIMIT;
 const revOf = t => { const v = parse(t); return plainObj(v) && goodRev(v.rev) ? v.rev : 0; };
 const stamp = (payload, rev) => `${payload.slice(0, -1)},"rev":${rev}}`;
 const EMPTY = Symbol("erased on purpose");
-// SPEC-071 AC 1, 2, 5: what the stored main key says to this window — a save to adopt (valid, its rev missing or not older than ours, its text not ours), EMPTY (the key is
+// SPEC-071: what the stored main key says to this window — a save to adopt (valid, its rev missing or not older than ours, its text not ours), EMPTY (the key is
 // gone and the erase marker is newer than anything this window saw) or null (nothing to take: a text of ours, a refused or broken one, an older one, storage cleared by accident)
 function newerSave(text, markerText) {
   if (lastText === null || text === undefined || text === lastText || text === refused) return null;
@@ -285,17 +282,17 @@ function writeMain(payload) {
   if (lastText !== null && text !== lastText) write(SAVE_KEYS.backup, wrapCopy(lastText));
   lastText = text;                                                       // at once: a second write of this task compares with this text, not with the one before
   write(SAVE_KEYS.save, text).then(ok => { if (!ok && lastText === text) { lastText = prev; seenRev = prevRev; } });   // review fix: only a stored text is the next backup, and its rev the counter
-  // AC 5: this write has honoured the erase marker. Web only (peek is localStorage's): the app has one window and its marker only lifts the rev counter (a start reads it, the next write is above it), so it stays
+  // SPEC-071: this write has honoured the erase marker. Web only (peek is localStorage's): the app has one window and its marker only lifts the rev counter (a start reads it, the next write is above it), so it stays
   if (backend.peek(SAVE_KEYS.marker)) remove(SAVE_KEYS.marker);
 }
 
-// ---------- the write queue (AC 3b) ----------
+// ---------- the write queue ----------
 // every change of progress, outfits, names or language: the whole save, written on the next microtask (several changes of one
 // task are one write); nothing before loadSave has applied the stored save, nothing after "Erase all data"
 export function queueSave() {
   if (!loaded || loading || erased) return;
   const out = saveObject();
-  try { pending.set(SAVE_KEYS.save, JSON.stringify(out)); } catch (e) { ports.logError(e); storageFailed(); return; }   // SPEC-066 AC 6: a value that cannot be written (a cycle): logged, the one-time note, the game plays from memory
+  try { pending.set(SAVE_KEYS.save, JSON.stringify(out)); } catch (e) { ports.logError(e); storageFailed(); return; }   // SPEC-066: a value that cannot be written (a cycle): logged, the one-time note, the game plays from memory
   if (!flushQueued) { flushQueued = true; queueMicrotask(() => { flushQueued = false; flushSaves(); }); }
 }
 // SPEC-061: the highest `issued` (signing time) of a game-update manifest the app has accepted (app-update.js: an older one is a replay). ONE key in the store, with no bebebe-* name ON PURPOSE (like native-save-moved):
@@ -343,7 +340,7 @@ async function probe() {
   await backend.remove(SAVE_KEYS.probe);
   return back === t;
 }
-// SPEC-066 AC 3: a stored save that makes the loader throw is a broken one — the caller takes the corrupt-save path, the game never stops
+// SPEC-066: a stored save that makes the loader throw is a broken one — the caller takes the corrupt-save path, the game never stops
 function tryUse(s) {
   try { useSave(s); return true; } catch (e) { ports.logError(e); return false; }   // the error log never holds the save (errors.js: the message and the stack head)
 }
@@ -369,12 +366,12 @@ function useSave(s) {
   applyLang(LANGS.includes(s.lang) ? s.lang : detectLang(null, navLangs(), true));
   fitOutfitsToOwned();                     // a copy or a code may wear what its progress does not own: the slot's default
 }
-// AC 3: the old keys → the game, in order: the key-presence facts first (a first launch picks the browser's language; a save without
+// the old keys → the game, in order: the key-presence facts first (a first launch picks the browser's language; a save without
 // owned adopts what is worn — gifts, only on a real migration; a flat save moves into the Park; outfits v < 2 with big 0 → Dad)
 function migrateOld(old, gifts, first = false) {
   const pv = parse(old["bebebe-progress"]) ?? null, hadOwned = plainObj(pv) && "owned" in pv, played = old["bebebe-progress"] !== null;
   future = false; futureVersion = SAVE_VERSION; persist = null;
-  langAsked = first ? false : null;           // SPEC-032 AC 13: nothing stored at all → the language screen asks (until answered)
+  langAsked = first ? false : null;           // SPEC-032: nothing stored at all → the language screen asks (until answered)
   qualityPref = null;
   settings = null; applySettings();
   entitlementRaw = null;
@@ -386,7 +383,7 @@ function migrateOld(old, gifts, first = false) {
   const o = loadOutfits(parse(old["bebebe-outfits"]) ?? null);
   setSkinSel(o); setSkinKeep(cloneSkins(o));
   setNamesTyped(namesFrom(parse(old["bebebe-names"])) || noNames());
-  // SPEC-032 AC 14: the very first launch (nothing stored) starts in English and asks on the language screen — no detection;
+  // SPEC-032: the very first launch (nothing stored) starts in English and asks on the language screen — no detection;
   // an old device (any old key) keeps SPEC-028's rule (its saved language, else English for a player with progress)
   applyLang(first ? "en" : detectLang(old["bebebe-lang"], navLangs(), played));
   if (gifts && !hadOwned) adoptWorn(); else fitOutfitsToOwned();
@@ -396,7 +393,7 @@ function migrateOld(old, gifts, first = false) {
 function unionDated(mine, other) {
   for (const [id, at] of Object.entries(other)) if (!mine[id] || Date.parse(at) < Date.parse(mine[id])) mine[id] = at;
 }
-// AC 3: an old key written after the migration (an old tab or an old cached build) is merged again: the best stars of each level,
+// an old key written after the migration (an old tab or an old cached build) is merged again: the best stars of each level,
 // the higher unlocked, the union of owned items and seen scenes; coins and stock stay bebebe-save's. → something changed
 function mergeStale(old) {
   const changed = OLD_KEYS.filter(k => (Object.hasOwn(migrated, k) ? migrated[k] !== fingerprint(old[k]) : old[k] !== null));
@@ -414,7 +411,7 @@ function mergeStale(old) {
     for (const k of Object.keys(progress.seen)) if (o.seen[k] === true) progress.seen[k] = true;
     unionDated(progress.finds, o.finds);
     unionDated(progress.secrets, o.secrets);   // (an old key has none: kept in step with the finds, so a later key that does is merged the same way)
-    grantRewards(progress);   // SPEC-078 AC 4: the merged finds and secrets may fill a page
+    grantRewards(progress);   // SPEC-078: the merged finds and secrets may fill a page
   }
   for (const k of changed) migrated[k] = fingerprint(old[k]);
   return true;
@@ -435,9 +432,9 @@ function rotateSession(sessionText, text) {
   if (plainObj(c) && Number.isFinite(c.at) && dayOf(now) - dayOf(c.at) < CFG.SAVE_SESSION_DAYS) return;
   write(SAVE_KEYS.session, `{"at":${now},"save":${text}}`);
 }
-// AC 3b: the game boots with `await loadSave()` before the first level is built (it replaced SPEC-011's initSaves): the stored save,
+// the game boots with `await loadSave()` before the first level is built: the stored save,
 // recovered or migrated, applied to the game; the menu opens on the last world and its newest level
-// SPEC-054 AC 5 (RR-21): in the app the save lives in Capacitor's Preferences (Auto Backup carries it to a new phone) and the WebView's localStorage save moves there once (storage.js moveSave).
+// SPEC-054: in the app the save lives in Capacitor's Preferences (Auto Backup carries it to a new phone) and the WebView's localStorage save moves there once (storage.js moveSave).
 // Called by main.js before loadSave. No plugin (the web, an app without it): localStorage stays the backend, as on the web. A plugin that does not answer a read in LOOK.SAVE_NATIVE_TIMEOUT s gets one more
 // try with twice the wait; then the game plays from memory (silentBackend: loadSave's probe fails → saveOff and the noSave note) — localStorage is never the store of an app whose plugin exists, or a stale
 // copy of it would be played and written over the real save the plugin still holds.
@@ -456,7 +453,7 @@ export async function useNativeStorage() {
   await moveSave({ to: native, from: localBackend, key: SAVE_KEYS.save, mark: NATIVE_MOVED, rank: saveRank });
 }
 export async function loadSave() {
-  if (window.__bbSaveBackend) backend = wrapBackend(window.__bbSaveBackend);   // the tests' async in-memory store (AC 3b)
+  if (window.__bbSaveBackend) backend = wrapBackend(window.__bbSaveBackend);   // the tests' async in-memory store
   loading = true;
   saveInfo.noSave = false;
   const ok = await probe();
@@ -471,16 +468,16 @@ export async function loadSave() {
   errCache = parseLog(raw[SAVE_KEYS.errors]);
   const old = Object.fromEntries(OLD_KEYS.map(k => [k, raw[k]]));
   const stored = raw[SAVE_KEYS.save], s = parse(stored);
-  seenRev = Math.max(revOf(stored), revOf(raw[SAVE_KEYS.marker]));   // SPEC-071 AC 5: a fresh game after an erase writes above the marker
+  seenRev = Math.max(revOf(stored), revOf(raw[SAVE_KEYS.marker]));   // SPEC-071: a fresh game after an erase writes above the marker
   let dirty = true;
-  // no bebebe-save yet: the one migration (or a first launch: nothing stored at all — SPEC-032 AC 13)
+  // no bebebe-save yet: the one migration (or a first launch: nothing stored at all — SPEC-032)
   if (stored === null) migrateOld(old, true, OLD_KEYS.every(k => old[k] === null));
   else if (validSave(s) && tryUse(s)) {
     lastText = stored;
     dirty = mergeStale(old);
     rotateSession(raw[SAVE_KEYS.session], stored);
   } else {
-    // AC 4: broken — kept unchanged before anything is written, then the newest valid copy (no gifts after a failed load)
+    // broken — kept unchanged before anything is written (never overwritten while one is there), then the newest valid copy (no gifts after a failed load)
     if (raw[SAVE_KEYS.broken] === null) write(SAVE_KEYS.broken, stored);
     const copy = validCopies(raw).find(c => tryUse(c.save));
     if (copy) { mergeStale(old); saveInfo.recovered = copy.name; noteDue("saveRecovered"); }
@@ -495,13 +492,13 @@ export async function loadSave() {
   if (dirty && !saveInfo.saveOff) {
     queueSave(); flushSaves();
     await lastWrite;
-    // AC 3 (3): written, read back and validated — the migration record counts only when this worked
+    // written, read back and validated — the migration record counts only when this worked
     if ((await backend.get(SAVE_KEYS.save)) !== lastText) storageFailed();
   }
   if (!saveInfo.saveOff) requestPersist();
 }
 
-// ---------- AC 5: persistent storage, asked once and only where it never prompts ----------
+// ---------- persistent storage, asked once and only where it never prompts ----------
 // Firefox / Gecko shows a permission doorhanger for persist() — skipped there; already persisted → kept without asking
 export const promptsForPersist = ua => /Firefox\/|\bGecko\/\d/.test(ua);
 function requestPersist() {
@@ -515,12 +512,12 @@ function requestPersist() {
   } catch (e) { /* no storage manager */ }
 }
 export const persistState = () => (persist ? { ...persist } : null);
-// SPEC-032 AC 13 (review fix): the language screen is due while the save says asked-but-not-answered; answered → saved at once
+// SPEC-032: the language screen is due while the save says asked-but-not-answered; answered → saved at once
 export const langPending = () => langAsked === false;
-// SPEC-040 AC 7: the grown-ups' choice of picture quality (null: never chosen = auto); written through the save queue like everything else
+// SPEC-040: the grown-ups' choice of picture quality (null: never chosen = auto); written through the save queue like everything else
 export const qualityChoice = () => qualityPref;
 export function setQualityChoice(m) { if (MODES.includes(m) && qualityPref !== m) { qualityPref = m; queueSave(); } }
-// SPEC-047 AC 9: the switches of a stored save: settings.music / settings.sfx (anything but false is on); no settings and `muted: true` (an old save): both off
+// SPEC-047: the switches of a stored save: settings.music / settings.sfx (anything but false is on); no settings and `muted: true` (an old save): both off
 const settingsOf = s => (plainObj(s.settings) ? { ...s.settings, music: s.settings.music !== false, sfx: s.settings.sfx !== false } : s.muted === true ? { music: false, sfx: false } : null);
 const applySettings = () => { ui.music = settings ? settings.music !== false : true; ui.sfx = settings ? settings.sfx !== false : true; };
 // a grown-up or a child switched the music or the sounds: kept in the save
@@ -530,16 +527,16 @@ export function setSoundSetting(key, on) {
   settings = { ...settings, music: ui.music, sfx: ui.sfx };
   queueSave();
 }
-// SPEC-045 AC 1: the stored Full-game record (a copy; null: none) and its writer (entitlement.js validates the words)
+// SPEC-045: the stored Full-game record (a copy; null: none) and its writer (entitlement.js validates the words)
 export const entitlementField = () => (entitlementRaw ? { ...entitlementRaw } : null);
 export function setEntitlementField(value, source, at) { entitlementRaw = { ...entitlementRaw, value, source, at }; queueSave(); }
-// SPEC-013 AC 10: the picked online name as stored — { adj, animal } with both in 0…NAME_PARTS-1, else null (no field, or a damaged one) — and its writer (lobby.js picks the values)
+// SPEC-013: the picked online name as stored — { adj, animal } with both in 0…NAME_PARTS-1, else null (no field, or a damaged one) — and its writer (lobby.js picks the values)
 export function onlineNameField() {
   const n = onlineRaw && onlineRaw.name;
   return plainObj(n) && Number.isInteger(n.adj) && n.adj >= 0 && n.adj < CFG.ONLINE.NAME_PARTS && Number.isInteger(n.animal) && n.animal >= 0 && n.animal < CFG.ONLINE.NAME_PARTS ? { adj: n.adj, animal: n.animal } : null;
 }
 export function setOnlineNameField(adj, animal) { onlineRaw = { ...onlineRaw, name: { adj, animal } }; queueSave(); }
-// SPEC-046 AC 4 / 8: the share of an online level's coins that goes to the friends (a percent, 0…100 in steps of CFG.ONLINE.SHARE_STEP): a new inner field of online (fields are only added;
+// SPEC-046: the share of an online level's coins that goes to the friends (a percent, 0…100 in steps of CFG.ONLINE.SHARE_STEP): a new inner field of online (fields are only added;
 // unknown ones stay); a missing or damaged value reads as the default CFG.ONLINE.SHARE_DEFAULT
 export function onlineShareField() {
   const v = onlineRaw && onlineRaw.share;
@@ -548,7 +545,7 @@ export function onlineShareField() {
 export function setOnlineShareField(pct) { onlineRaw = { ...onlineRaw, share: pct }; queueSave(); }
 export function answerLang() { if (langAsked === false) { langAsked = true; queueSave(); } }
 
-// ---------- copies for the grown-ups page (AC 4, 6b) ----------
+// ---------- copies for the grown-ups page ----------
 // the stored copies that hold a valid save: [{ name, at, stars, coins }] in the recovery order
 export async function listCopies() {
   const raw = {};
@@ -573,7 +570,7 @@ function takeSave(s, before = saveObject()) {
   return ok;
 }
 // a whole save replaces the game's (restore, undo, import): this device's migration record, persist and language-screen answers stay, and the save before it is kept first as copy `key`.
-// SPEC-066 AC 2: when the loader throws on it, saving stays on and → false
+// SPEC-066: when the loader throws on it, saving stays on and → false
 function replaceWith(s, key) {
   flushSaves(); checkStored();             // SPEC-071: the newest save of another window first — the snapshot and the replaced game are not stale memory
   const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
@@ -586,8 +583,8 @@ function replaceWith(s, key) {
 }
 // a grown-up restored or reset: the broken copy is no longer needed
 const clearBroken = () => remove(SAVE_KEYS.broken);
-// restoreCopy (AC 4): → true when the copy was valid and is the save now (the save before it becomes the backup)
-// review fix: the save before a restore is kept first as bebebe-save-before-restore (the page can restore it back)
+// restoreCopy: → true when the copy was valid and is the save now (the save before it becomes the backup)
+// the save before a restore is kept first as bebebe-save-before-restore (the page can restore it back)
 export async function restoreCopy(name) {
   const s = await copySave(name);
   if (!s || !replaceWith(s, SAVE_KEYS.restore)) return false;
@@ -605,7 +602,7 @@ function holding(save) {
 }
 // a holds less than b: fewer stars, or as many and fewer owned items, or as many of both and fewer coins (Claude's order)
 const holdsLess = (a, b) => { const x = holding(a), y = holding(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
-// AC 6b: before a reset wipes the progress, the save as it is now is kept. Review fix: two reset copies — bebebe-save-before-reset
+// before a reset wipes the progress, the save as it is now is kept: two reset copies — bebebe-save-before-reset
 // (undo) and -before-reset-2. The save of this reset is always kept; of the older reset copies the one that holds more stays with
 // it (the weakest of the three goes); of the pair, the one that holds more is before-reset (undo), the other -2. Both are listed
 // under Restore a copy
@@ -625,12 +622,12 @@ async function copyText(name) {
   const t = await backend.get(SAVE_KEYS[name]), c = parse(t);
   return plainObj(c) && validSave(c.save) ? { text: t, save: c.save } : null;
 }
-// a reset (fresh progress): what the stored progress held for newer versions goes too; the migration record stays (AC 6b)
+// a reset (fresh progress): what the stored progress held for newer versions goes too; the migration record stays
 // the last world is set by play (a world picked, a level won): the unknown last world of a newer save is no longer written back
 export function setLastWorld(w) { progress.lastWorld = w; held.lastWorld = null; }
 export function forgetHeldProgress() { held = { ...held, ...emptyProgressHeld() }; }
-// AC 6b: "Erase all data on this device" — every bebebe-* key, the old keys included (the one exception); nothing is written after
-// SPEC-071 AC 5: the one key it keeps is the marker { rev } — "erased on purpose", so another open window follows instead of writing its save back
+// "Erase all data on this device" — every bebebe-* key, the old keys included (the one exception); nothing is written after
+// SPEC-071: the one key it keeps is the marker { rev } — "erased on purpose", so another open window follows instead of writing its save back
 // every key of a store that "Erase all data" removes: the stored bebebe-* keys and every name the game ever wrote
 const eraseKeys = async b => new Set([...(await b.keys()), ...Object.values(SAVE_KEYS), ...OLD_KEYS, "bebebe-place", "bebebe-skins"]);
 // → true when the save is gone from every store that held it (read back), false when a store kept it: nothing was erased for sure, and the game goes on saving until the next try
@@ -657,7 +654,7 @@ export async function eraseAll() {
   return false;
 }
 
-// ---------- AC 6c: the parents' code ----------
+// ---------- the parents' code ----------
 // "BB1." + base64url(UTF-8 JSON of the save, without this device's migration record) + "." + its checksum; the JSON carries version
 const b64url = s => { let bin = ""; for (const c of new TextEncoder().encode(s)) bin += String.fromCharCode(c); return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64url = s => { const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/")); return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
@@ -682,7 +679,7 @@ export function readCode(code) {
   return { ok: true, save: s };
 }
 // import: a snapshot first (undo through restoreCopy("import")), then the code's save through the normal schema
-// `withSettings` (SPEC-014 AC 13, the move from the old address): the music and sound switches of the imported save are taken too — a parents' code leaves them out (they are a device's), a moved
+// `withSettings` (SPEC-014, the move from the old address): the music and sound switches of the imported save are taken too — a parents' code leaves them out (they are a device's), a moved
 // save is the same device's game on a new address, so its switches come along
 // → false when the save could not be loaded (the game is as it was)
 export function importSave(s, { withSettings = false } = {}) {

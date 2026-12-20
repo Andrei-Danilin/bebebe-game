@@ -106,4 +106,20 @@ const rule = {
   }
 };
 
-module.exports = { meta: { name: "bebebe-local" }, rules: { imports: rule }, importMapKeys };
+// SPEC-115 (docs/process/simple-code.md §3): a comment says why and may point at a spec by its id; the spec's acceptance-criterion numbers and the story of an older version stay in the spec, the commit and the CHANGELOG
+const HISTORY = /\bACs? ?\d|\bbefore SPEC-\d|\b(since|until) SPEC-\d|\bmoved (from|out of)\b|\(from [\w/.-]+\.js\)|\bPhase [A-D]\b/;
+const commentsRule = {
+  meta: { type: "suggestion", docs: { description: "no acceptance-criterion numbers and no 'before SPEC-x' stories in comments" }, schema: [] },
+  create(context) {
+    return {
+      "Program:exit"() {
+        for (const c of context.sourceCode.getAllComments()) {
+          const m = HISTORY.exec(c.value);
+          if (m) context.report({ loc: c.loc, message: `comment history "${m[0]}": keep at most the spec id (SPEC-nnn) as a pointer; the acceptance criteria and the story of a change belong to the spec, the commit and CHANGELOG.md` });
+        }
+      }
+    };
+  }
+};
+
+module.exports = { meta: { name: "bebebe-local" }, rules: { imports: rule, comments: commentsRule }, importMapKeys };

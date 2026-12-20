@@ -502,7 +502,7 @@ function listBlocks(manifest = loadManifest(), dir = path.join(ROOT, "assets")) 
   const names = spriteNames(manifest);
   return {
     index: ["export const ART_NAMES = [", arrayLines(names, "  "), "];",
-      "// SPEC-040 AC 1: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops",
+      "// SPEC-040: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops",
       "export const ART_RESIDENT = [", arrayLines(residentNames(manifest), "  "), "];"].join(NL),
     sw: [`const ASSETS_HASH = "${assetsHash(names, dir)}";`, "const PRECACHE_ASSETS = [",
       arrayLines(names.map(n => "./assets/" + n + ".webp"), "  "), "];"].join(NL)

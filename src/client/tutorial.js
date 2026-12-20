@@ -1,5 +1,5 @@
-// SPEC-011: the tutorial step machine (SPEC-029): openTutorial, tutorialNext (after a practiceWin event after the step), tutorialEnd —
-// the actions, which open the screens and build the practice games (level.js, scenes.js, menus.js). SPEC-039: the state, the steps, the pages and the hint
+// The tutorial step machine (SPEC-029): openTutorial, tutorialNext (after a practiceWin event after the step), tutorialEnd —
+// the actions, which open the screens and build the practice games (level.js, scenes.js, menus.js). The state, the steps, the pages and the hint
 // texts are in tutorial-data.js, below menus.js, which reads them. Client module.
 
 import { WORLDS } from "../core/config.js";
@@ -14,7 +14,7 @@ import { ui } from "./state.js";
 import { clearTutorial, FIRST_STEPS, PRACTICE_STEPS, practiceStep, setPracticeStep, setTutorial, tutorial, TUTORIAL_STEPS, tutorialStep } from "./tutorial-data.js";
 import { G } from "../core/active.js";
 
-// SPEC-033 AC 1: первый запуск, после комикса: карточка «Как играть», потом всё обучение (из main.js)
+// SPEC-033: первый запуск, после комикса: карточка «Как играть», потом всё обучение (из main.js)
 // SPEC-049: this pass is tracked — each step it reaches is kept in seen.tutorialPending, so a tutorial left before its end is offered once more (askTutorialResume)
 export const openFirstTutorial = () => openTutorial("map", FIRST_STEPS[0], FIRST_STEPS, true);
 // steps — шаги этого прохода (весь TUTORIAL_STEPS при первом запуске; PRACTICE_STEPS — «Тренировка» на «Как играть», SPEC-032); track — SPEC-049: только первый запуск
@@ -23,13 +23,13 @@ export function openTutorial(back = "map", from = null, steps = TUTORIAL_STEPS, 
   tutorial.i = Math.max(0, tutorial.steps.indexOf(from ?? tutorial.steps[0]));
   tutorialShow();
 }
-// SPEC-032 AC 8: «Тренировка» — тренировка 1, сразу тренировка 2, потом снова «Как играть»; «Пропустить» — как раньше
+// SPEC-032: «Тренировка» — тренировка 1, сразу тренировка 2, потом снова «Как играть»; «Пропустить» — как раньше
 export const openPractice = () => openTutorial("story", PRACTICE_STEPS[0], PRACTICE_STEPS);
-// SPEC-032 AC 8: «Картинки» — страницы листов A1…C4 (без тренировок): «Дальше» / «Назад» / точки; последняя «Дальше», «Назад» на
+// SPEC-032: «Картинки» — страницы листов A1…C4 (без тренировок): «Дальше» / «Назад» / точки; последняя «Дальше», «Назад» на
 // первой странице и Escape — снова «Как играть»
 const backToRules = () => { setMode("story"); ui.storyPage = "rules"; };
 export const openPictures = () => openScene("tutorial_pics", backToRules, { mark: false, skip: backToRules, back: true });
-// SPEC-049 AC 1: where the first-launch tutorial is now — in the save (absent from the last page on: the end is reached, nothing is left to finish)
+// SPEC-049: where the first-launch tutorial is now — in the save (absent from the last page on: the end is reached, nothing is left to finish)
 function notePending(step) {
   if (!TUTORIAL_STOPS.includes(step)) { clearPending(); return; }
   if (progress.seen.tutorialPending !== step) { progress.seen.tutorialPending = step; saveProgress(); }
@@ -52,7 +52,7 @@ function startTutorialGame(g) {
   startGame(1);
   G.rewardDue = false; ui.banner = null;
 }
-// SPEC-049 AC 1: the step a left first-launch tutorial stopped at (or null), forgetting it, and going on from it (the card is resume.js)
+// SPEC-049: the step a left first-launch tutorial stopped at (or null), forgetting it, and going on from it (the card is resume.js)
 export function pendingStop() { const at = progress.seen.tutorialPending; return typeof at === "string" && TUTORIAL_STOPS.includes(at) ? at : null; }
 export function clearPending() { if (progress.seen.tutorialPending !== undefined) { delete progress.seen.tutorialPending; saveProgress(); } }
 // Yes (resume.js, which cleared the flag when it showed the card): on from the page or the practice game it stopped at (untracked: it is not offered a third time)

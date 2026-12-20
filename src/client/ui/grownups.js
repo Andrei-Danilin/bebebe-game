@@ -1,10 +1,10 @@
-// SPEC-025 phase 2 (AC 4, 4b, 6, 6b, 6c): the DOM parts of the saves for grown-ups.
+// The DOM parts of the saves for grown-ups.
 // - parentGate(onPass): the one gate of every adult-only action — a multiplication of two factors CFG.GATE_MIN…GATE_MAX written in
 //   words in the current language, CFG.GATE_ANSWERS answer buttons, a new question after a wrong answer (no long press, no tap
 //   count). While the grown-ups page is open its actions pass at once (the page itself was gated).
 // - SPEC-075: the "For grown-ups" screen is a canvas mode (ui/grownups-screen.js, reached from Settings through the gate; the gate is asked once, its actions pass at once). What needs a selectable text
 //   area or a question stays DOM, a card over the canvas (id "grownups", paper buttons): the parents' code (copy: clipboard + selectable text; paste: a text field, then importConfirm), reset progress
-//   (SPEC-033: the question, with undo offered next to it afterwards), the list of older copies, the error log with Copy, the erase question, and the Full game section (SPEC-045). Their Back closes the card:
+//   (the question, with undo offered next to it afterwards), the list of older copies, the error log with Copy, the erase question, and the Full game section. Their Back closes the card:
 //   the screen is under it.
 // - The save notes (saveRecovered, freshStart, noSave): shown once each, in the menus, as a small note that goes away by itself.
 // DOM (class bb-card like the other cards: keys and pad reach it, not the game). Client module.
@@ -159,7 +159,7 @@ function showFullGame() {
   const ok = v.el.querySelector("[data-act=back]");
   v.el.querySelectorAll("button").forEach(b => b.classList.remove("hl")); ok.classList.add("hl"); /** @type {HTMLElement} */ (ok).focus({ preventScroll: true });
 }
-// ---------- reset progress (SPEC-025 AC 6b, moved here by SPEC-033 AC 10) ----------
+// ---------- reset progress ----------
 // the first tap arms the reset (progress.js: armReset) and shows the question on its own view — the confirm is at another place and
 // ignores taps for CFG.RESET_CONFIRM_DELAY s (faded until it listens: a double tap never resets); "No, keep it" disarms
 function cancelReset() { if (ui.resetArmed) armReset(); }

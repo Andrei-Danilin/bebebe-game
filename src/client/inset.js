@@ -1,4 +1,4 @@
-// SPEC-074 AC 6: where the painted paper of a button picture really starts. Pure (RGBA bytes in, fractions out): art.js runs it on the canvas pixels of the loaded picture, and the Node test
+// SPEC-074: where the painted paper of a button picture really starts. Pure (RGBA bytes in, fractions out): art.js runs it on the canvas pixels of the loaded picture, and the Node test
 // (tests/core/art-insets.test.mjs) runs it on the same file read with sharp, so the two cannot disagree. Client module (a leaf: no imports, no DOM).
 
 const middle = n => Array.from({ length: Math.max(0, Math.ceil(2 * n / 3) - Math.floor(n / 3) - 1) }, (_, i) => Math.floor(n / 3) + 1 + i);   // the indices strictly inside the middle third

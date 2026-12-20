@@ -1,4 +1,4 @@
-// SPEC-011: Character → Progress (SPEC-026): progressGeom, progressPage. Client module (moved out of index.html in Phase C).
+// SPEC-011: Character → Progress (SPEC-026): progressGeom, progressPage. Client module.
 
 import { BONUS_WORLDS, CFG, levelsPerWorld, MAIN_WORLDS, UPGRADES, upgTop, WORLDS } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";

@@ -1,5 +1,5 @@
 // SPEC-011: THEMES (colours of the six places) and the place objects: trees, palms, rocks, bushes, ponds, goals, street
-// things, cottages, water, fountains, maze decor. Client module (moved out of index.html in Phase C).
+// things, cottages, water, fountains, maze decor. Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, TAU, W } from "../../core/config.js";
@@ -8,6 +8,7 @@ import { INK3, ownMat, part, sphere, toon, toonH } from "./materials.js";
 import { P, WALL_H } from "./setup.js";
 import { circleOn } from "../ui/canvas.js";
 import { G } from "../../core/active.js";
+import { N4 } from "../../core/grid.js";
 
 // ---------- Места: оформление поверх одного и того же генератора ----------
 export const THEMES = {
@@ -419,7 +420,7 @@ export function riverBanks(place) {
   const strips = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     if (!wet[y * COLS + x]) continue;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of N4) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS || wet[ny * COLS + nx] || deck[ny * COLS + nx]) continue;
       strips.push([x + 0.5 + dx * 0.5, y + 0.5 + dy * 0.5, dx !== 0]);

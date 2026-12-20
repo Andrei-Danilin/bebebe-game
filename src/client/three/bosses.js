@@ -1,4 +1,4 @@
-// SPEC-011: the bosses' clothes (BOSS_PARTS, dressBoss). Client module (moved out of index.html in Phase C).
+// SPEC-011: the bosses' clothes (BOSS_PARTS, dressBoss). Client module.
 
 import * as THREE from "three";
 import { BOSSES, TAU } from "../../core/config.js";

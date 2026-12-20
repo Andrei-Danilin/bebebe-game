@@ -1,4 +1,4 @@
-// SPEC-062 AC 1: the numbers of the network panel — what an online level measures about its own connection, over a sliding window of the last second (jitter: the last two). Pure data and arithmetic,
+// SPEC-062: the numbers of the network panel — what an online level measures about its own connection, over a sliding window of the last second (jitter: the last two). Pure data and arithmetic,
 // no drawing and no DOM (ui/netpanel.js shows them; the lag lab test reads them through __bb.online.play.net). play.js feeds it: a frame (`frame`), a snapshot (`snapshot`) and the predictions
 // it makes or takes back (`count`). Client module.
 import { meanSd } from "../../core/util.js";
@@ -11,9 +11,9 @@ export const netStats = {
   frames: /** @type {{ t: number, steps: number }[]} */ ([]),     // the frames of the last second: when, how many game steps they ran
   snaps: /** @type {{ t: number, starved: number }[]} */ ([]),    // the snapshots of the last JITTER_WINDOW seconds: when they arrived, the steps the Room had no input for since the one before
   depth: -1,                                                         // the Room's queue depth for this kid, from the newest snapshot that carried `q` (-1: none)
-  target: -1,                                                        // SPEC-096 AC 5: the depth the Room is aiming at for this kid (the third number of `q`; -1: none, or an older Room)
+  target: -1,                                                        // SPEC-096: the depth the Room is aiming at for this kid (the third number of `q`; -1: none, or an older Room)
   starvedTotal: 0, snapTotal: 0,                                     // starved steps and snapshots since the level began
-  counts: { pick: 0, pickUndone: 0, hug: 0, hugUndone: 0 },          // SPEC-062 AC 5 / 6: predicted pickups and hugs, and the ones the Room did not confirm
+  counts: { pick: 0, pickUndone: 0, hug: 0, hugUndone: 0 },          // SPEC-062: predicted pickups and hugs, and the ones the Room did not confirm
   largest: 0                                                         // the largest gap between two snapshots this level, ms
 };
 export function resetNetStats() {
@@ -52,7 +52,7 @@ export function readNetStats(nowMs, ping = null) {
     err: r1(predictor.error), maxErr: r1(predictor.maxError), jumps: predictor.jumps,
     queue: netStats.depth, starved1s: s1.reduce((t, x) => t + x.starved, 0), starvedTotal: netStats.starvedTotal, snapTotal: netStats.snapTotal,
     buffer: ahead(), delay: Math.round(interp.view + (ping ?? 0) / 2),   // the measured age of the drawn picture: how far behind the newest snapshot it is drawn now (interp.view), which was half a round trip on its way
-    view: interp.view, qtarget: netStats.target,   // SPEC-096 AC 5: that drawn delay alone, and the Room's aim for this kid's input queue
+    view: interp.view, qtarget: netStats.target,   // SPEC-096: that drawn delay alone, and the Room's aim for this kid's input queue
     pick: netStats.counts.pick, pickUndone: netStats.counts.pickUndone, hug: netStats.counts.hug, hugUndone: netStats.counts.hugUndone
   };
 }

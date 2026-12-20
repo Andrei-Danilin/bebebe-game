@@ -1,6 +1,5 @@
 // SPEC-011: text drawing and fitting: label, fitText, wrapText, labelFit, noteRows, sideFit, the phone text sizes (cpx,
-// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime. Client module (moved out of
-// index.html in Phase C).
+// minPx, fz, hudFont), the menu text helpers (pLabel, pRows, pWrap), fmtTime. Client module.
 
 import { clamp } from "../../core/util.js";
 import { L } from "../../i18n.js";
@@ -16,7 +15,7 @@ import { blitPicture, pictureOf } from "./picture.js";
 export const fmtTime = sec => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export const labelStroke = size => Math.max(3, size / 4.5);   // толщина обводки надписи label()
-/** SPEC-074 AC 6: the width a label is painted over at `size`: the text (LOOK.TEXT_TEST_SCALE applies) and the outline label() draws outside it, half of labelStroke at each end (`plain`: a dark label with no outline).
+/** SPEC-074: the width a label is painted over at `size`: the text (LOOK.TEXT_TEST_SCALE applies) and the outline label() draws outside it, half of labelStroke at each end (`plain`: a dark label with no outline).
  * The one measure of a button's label: the layout and the audit use it */
 export function labelInk(text, size, plain = false) {
   ctx.font = hudFont(size);
@@ -88,7 +87,7 @@ export const PLAIN = Object.freeze({});
 // where the centre of a text of width w is when it starts at x ("left"), ends at x ("right") or is centred on it
 const CENTRE_K = { center: 0, left: 0.5, start: 0.5, right: -0.5, end: -0.5 };
 export function fitText(text, x, y, size, maxW, align, color, weight, min = 9, how = PLAIN) {
-  // SPEC-040 AC 9: the fit (the size and the width it ends with) is remembered per (text, size, weight, width, min) — see measure.js
+  // SPEC-040: the fit (the size and the width it ends with) is remembered per (text, size, weight, width, min) — see measure.js
   syncTextMemo();
   const key = `f|${weight}|${size}|${maxW}|${min}|${text}`;
   let m = fits.get(key);
@@ -116,7 +115,7 @@ function noteOverflow(text, wMin, maxW, scaled) {
 // Текст в несколько строк (по словам), не больше lines строк; не влезает — мельче
 export function wrapText(text, x, y, size, maxW, lines, color, weight) {
   syncTextMemo();
-  const key = `w|${weight}|${size}|${maxW}|${lines}|${text}`;   // SPEC-040 AC 9: the rows and the size they end with are remembered
+  const key = `w|${weight}|${size}|${maxW}|${lines}|${text}`;   // SPEC-040: the rows and the size they end with are remembered
   let m = fits.get(key);
   if (!m) {
     m = shrinkFit(size, 9, sz => {
@@ -139,7 +138,7 @@ export function wrapText(text, x, y, size, maxW, lines, color, weight) {
 // Подпись с контуром, которая сжимается под ширину (не мельче 11px), а если не влезает — обрезается «…» → { sz, text, w }: что нарисовано
 export function labelFit(text, x, y, size, maxW, color, align = "center", min = 11, how = PLAIN) {
   syncTextMemo();
-  const key = `l|${size}|${maxW}|${min}|${text}`;   // SPEC-040 AC 9: the size, the cut text and the widths are remembered
+  const key = `l|${size}|${maxW}|${min}|${text}`;   // SPEC-040: the size, the cut text and the widths are remembered
   let m = fits.get(key);
   if (!m) {
     let sz = size;
@@ -284,10 +283,10 @@ export function sideFit(text, w, h, gap, share, picW, size, min) {
 }
 // SPEC-031: текст истории не влез в своё место и самым мелким — в textOverflows этого кадра (ширина и высота строк, место)
 /**
- * SPEC-063 AC 8a: where a kid's (online) name goes in a box `maxW` wide. One line at `size` when it fits; else on two lines at `size`, the first word above the rest (the adjective on top in English and Russian,
+ * SPEC-063: where a kid's (online) name goes in a box `maxW` wide. One line at `size` when it fits; else on two lines at `size`, the first word above the rest (the adjective on top in English and Russian,
  * the animal in Spanish and Portuguese, where the game words it that way); only when a word still does not fit is the size lowered, down to `min` — never cut with "…". Measured with LOOK.TEXT_TEST_SCALE
  * (scaledW) in the font the caller DRAWS with: `kind` "slot" (the room's slots: weight 800) or "tag" (a name over a head: `label()`'s font, `hudFont`). The answer is remembered per (kind, size, width, floor, text)
- * like fitText's (SPEC-040 AC 9: a tag is fitted every frame). `fit: false` = a word is wider than the box even at `min` (the caller notes it as an overflow).
+ * like fitText's (a tag is fitted every frame). `fit: false` = a word is wider than the box even at `min` (the caller notes it as an overflow).
  * @param {string} text @param {number} maxW @param {number} size @param {number} min @param {"slot" | "tag"} [kind] @returns {{ rows: string[], sz: number, fit: boolean, w: number, maxW: number }}
  */
 export function nameFit(text, maxW, size, min, kind = "slot") {
@@ -315,7 +314,7 @@ export function nameFit(text, maxW, size, min, kind = "slot") {
 export function noteUnfit(text, b, maxW, maxH) {
   if (ui.textOverflows.length < 50) ui.textOverflows.push({ text, w: Math.round(b.w), maxW: Math.round(maxW), h: Math.round(b.rows.length * b.sz * 1.2), maxH: Math.round(maxH) });
 }
-// SPEC-039 (from win.js): a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…» → { text, sz, w }
+// SPEC-039: a line of text fitted into maxW — measured with LOOK.TEXT_TEST_SCALE, shrunk to min, then cut with «…» → { text, sz, w }
 export function fitLine(text, size, min, maxW) {
   let sz = size;
   ctx.font = hudFont(sz);

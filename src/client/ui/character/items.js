@@ -1,5 +1,5 @@
 // SPEC-011: Character → Items: the four cards (shopCards; their pictures are itemPicture of ui/draw.js) and who wears what, on a phone and a computer. Client
-// module (moved out of index.html in Phase C).
+// module.
 
 import { GLOVES, KISSES, RESCUE_KIT } from "../../../core/config.js";
 import { progress } from "../../../core/economy.js";
@@ -26,7 +26,7 @@ export function itemsPhone(f) {
   const c = cpx, { X0, X1, Y0, Y1, g, B } = f;
   // четыре карточки в ряд: рукавицы, мега-рукавицы, воздушные поцелуи, спасалка (SPEC-007). Сверху картинка, название,
   // описание; снизу (к кнопке) набор и «у вас»; кнопки «Купить» на одной высоте, под ними «не хватает монеток».
-  // Места мало (узкий телефон, широкий шрифт, длинные тексты) — уступаем по шагам, теряя как можно меньше (AC 10):
+  // Места мало (узкий телефон, широкий шрифт, длинные тексты) — уступаем по шагам, теряя как можно меньше:
   // 1) картинка меньше; 2) «у вас» → кружок с числом у картинки; 3) набор коротко («📦 ×3»); 4) описание теряет строки («…»).
   const S = LOOK.PHONE_SHOP, cards = shopCards(), cg = c(8), nC = cards.length, cw = (X1 - X0 - (nC - 1) * cg) / nC, tw = cw - 2 * c(S.side);
   const y0 = Y0 + B + cg, ch = Y1 - B - g - y0, pad = c(S.pad), sp = c(S.sp), bw = Math.min(c(160), cw - c(10)), eps = S.eps;

@@ -1,22 +1,22 @@
-// SPEC-013 AC 14 (client): the prediction of your own hero. He walks at once, with the core's own movement code (movePlayer) on the view game of the same level, from
+// SPEC-013 (client): the prediction of your own hero. He walks at once, with the core's own movement code (movePlayer) on the view game of the same level, from
 // your local controls — one step per game step (CFG.STEP), each step numbered (n counts the steps since the level began: it is the `seq` the Room acknowledges).
 // Every snapshot says where the Room has him (x, y) after how many of your steps it played (ackSeq = steps consumed): the client puts him there, replays the steps
 // after that one, and has where he should be now. The difference from where he was drawn (the error) is not jumped over: it is kept as an offset that fades
-// (CFG.ONLINE.CORRECT_RATE per second), and only a difference over CFG.ONLINE.TELEPORT_PX (the Room sent him home, a rescue, the start) is a jump. SPEC-096 AC 3: a difference under
-// CFG.ONLINE.DEAD_ZONE px is not a correction at all (he stays where he is), and the camera does not follow the drawn, corrected hero: `cam` walks with his own steps and is pulled toward the replay's
-// place at CFG.ONLINE.CAM_PULL per second, so a correction reaches the screen's background slowly. No drawing here.
+// (CFG.ONLINE.CORRECT_RATE per second), and only a difference over CFG.ONLINE.TELEPORT_PX (the Room sent him home, a rescue, the start) is a jump.
+// A difference under CFG.ONLINE.DEAD_ZONE px is no correction at all (SPEC-096), and the camera does not follow the corrected hero: `cam` walks
+// with his own steps and is pulled toward the replay's place at CFG.ONLINE.CAM_PULL per second. No drawing here.
 import { CFG } from "../../core/config.js";
 import { movePlayer, withGame } from "../../core/game.js";
 import { keepOutOf } from "../../core/rules.js";
 
 const KEEP_STEPS = 600;   // the steps kept for a replay (10 s at 60 steps/s; a snapshot is never that late)
-const replayed = /** @type {number[]} */ ([]);   // SPEC-113 AC 10: x, y after each step of a replay, kept until the correction is accepted (the log's own positions are what the next snapshot is compared with)
+const replayed = /** @type {number[]} */ ([]);   // SPEC-113: x, y after each step of a replay, kept until the correction is accepted (the log's own positions are what the next snapshot is compared with)
 export const predictor = {
   n: 0,                                 // the steps taken since the level began
   log: /** @type {Map<number, { mx: number, my: number, tiptoe: boolean, x: number, y: number }>} */ (new Map()),   // per step: the input and where he was after it (step 0: where the level began)
   logic: { x: 0, y: 0 },                // where the replay says he is (the next step starts here)
   off: { x: 0, y: 0 },                  // what the screen still adds to `logic` (a correction on its way out)
-  cam: { x: 0, y: 0 },                  // where the camera looks (SPEC-096 AC 3): his own steps at once, the corrections slowly
+  cam: { x: 0, y: 0 },                  // where the camera looks: his own steps at once, the corrections slowly
   error: 0, maxError: 0, maxWarm: 0, errors: 0, snaps: 0, jumps: 0, replays: 0, skipped: 0   // replays / skipped: the snapshots that replayed the unacknowledged steps / agreed with the prediction and did not (SPEC-113); maxWarm: the largest error after the first 20 snapshots (a second): the start is allowed its settling
 };
 export function resetPredict(x = 0, y = 0) {
@@ -50,7 +50,7 @@ const note = err => {
 /**
  * A snapshot: put the hero where the Room has him, replay the steps it has not played yet, measure the error against where he was, ease it.
  * `server` = { x, y } of his Little One in the snapshot, `ack` = its ackSeq. His state (down, resting…) is already on `hero`: a kid who cannot act does not walk in the replay.
- * SPEC-113 AC 10: when the Room's place at `ack` is within DEAD_ZONE of where the client had him after that step, the prediction was right and there is nothing to replay (the replay would end within about the same
+ * SPEC-113: when the Room's place at `ack` is within DEAD_ZONE of where the client had him after that step, the prediction was right and there is nothing to replay (the replay would end within about the same
  * distance of where he is now, which is no correction); the error is then that one.
  */
 export function reconcile(game, hero, server, ack) {
@@ -61,7 +61,7 @@ export function reconcile(game, hero, server, ack) {
   }
   predictor.replays++;
   const bx = predictor.logic.x, by = predictor.logic.y;
-  // SPEC-062 AC 4: the replay moves the position only — the animation state (the legs' phase, the facing, "is running") belongs to the real steps (predictStep): a replay of the lag's
+  // SPEC-062: the replay moves the position only — the animation state (the legs' phase, the facing, "is running") belongs to the real steps (predictStep): a replay of the lag's
   // 10 steps on every snapshot made the legs run 3–4 times too fast
   const { walk, dir, moving, speedFrac } = hero;
   hero.x = server.x; hero.y = server.y;

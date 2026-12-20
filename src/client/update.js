@@ -1,4 +1,4 @@
-// SPEC-038 AC 5: the "new version is ready" hint. A service worker that took over a page that was already controlled (or one
+// SPEC-038: the "new version is ready" hint. A service worker that took over a page that was already controlled (or one
 // waiting) is only a newer version than the page when its modules differ: index.html is network-first, so the first online launch
 // after a deploy already runs the new modules and the new worker then installs under it. The worker is asked for its SRC_HASH
 // ({ type: "VERSION" } on a MessageChannel) and the note shows when it differs from the page's <meta name="src-hash">

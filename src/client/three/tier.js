@@ -1,4 +1,4 @@
-// SPEC-040 AC 6 / 7: puts a quality tier into the 3D. At once: the shadow map (its size; one soft type for every tier, SPEC-069) and the pixel ratio (fit), the paper grain (syncPaper
+// SPEC-040: puts a quality tier into the 3D. At once: the shadow map (its size; one soft type for every tier, SPEC-069) and the pixel ratio (fit), the paper grain (syncPaper
 // reads the tier each frame). The two changes that freeze a frame — the renderer's MSAA (a new canvas and renderer) and the background decor (the
 // map is built again) — are applied at once only for a choice (the grown-ups page, the tests); a tier the game picked by itself (the start probe,
 // a step down in play) leaves them waiting (Q.pending) for the next level build (startGame, the warm-up behind the level card: applyPendingTier)
@@ -32,13 +32,13 @@ function applyHeavy(rebuild) {
   setPending(false);
   if (next.msaa !== msaaOn()) {
     try { recreateRenderer(next.msaa, onCanvasHook); }
-    catch (e) { ports.logError(e); }                        // SPEC-069 AC 6: no new renderer — the old one goes on (and is not tried again until the next tier change); the error log also writes it to the console
+    catch (e) { ports.logError(e); }                        // SPEC-069: no new renderer — the old one goes on (and is not tried again until the next tier change); the error log also writes it to the console
   }
   if (next.decor !== appliedDecor) { appliedDecor = next.decor; forgetMap(); if (rebuild) rebuild3D(); }
 }
 /** a level is about to be built (startGame, the warm-up's first stage: rebuild false — the build that follows makes the map) or the game is paused (rebuild true) */
 export function applyPendingTier(rebuild) {
-  if (!Q.pending || renderer.getContext().isContextLost()) return;   // SPEC-069 AC 6: a lost context (a pause the loss caused) waits: the restore rebuilds it all
+  if (!Q.pending || renderer.getContext().isContextLost()) return;   // SPEC-069: a lost context (a pause the loss caused) waits: the restore rebuilds it all
   applyHeavy(rebuild);
   fit();
 }

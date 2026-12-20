@@ -1,4 +1,4 @@
-// SPEC-042 AC 5: Park — puddles. 3–5 one-cell puddles on free ground. A kid who crosses one running splashes: a SPLASH pop, water drops, the
+// SPEC-042: Park — puddles. 3–5 one-cell puddles on free ground. A kid who crosses one running splashes: a SPLASH pop, water drops, the
 // sound, and Dad hears him from splashMul × HEAR_RADIUS for splashTime s (a kid who stops right after is still heard: fx.loud, honoured by
 // hearing.js audible). Tiptoeing through is silent. Dad stepping in one only splashes (fx, no effect). Bots and the careful autopilot tiptoe
 // across puddles while Dad is within the splash's hearing (fx.quiet). Core module.

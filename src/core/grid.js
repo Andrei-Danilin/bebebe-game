@@ -1,4 +1,4 @@
-// SPEC-039 (from path.js): the level's grids as the Big One and the Little Ones read them — the cell of a point, A*, the cells the Big
+// SPEC-039: the level's grids as the Big One and the Little Ones read them — the cell of a point, A*, the cells the Big
 // One can reach, the nearest free cell and exit, the walls a lying friend makes for him. Reads the active game's grids (G.blocked,
 // G.blockedBig); no movement and no seeing here (path.js moves along the paths, vision.js is what is seen). Core module.
 import { CELL, CFG, COLS, H, ROWS, W } from "./config.js";
@@ -7,8 +7,8 @@ import { moveSolidAt, moveSolidBigAt, inDangerXY } from "./world.js";
 import { trickDadCells } from "./tricks/query.js";
 import { G } from "./active.js";
 
-// ---------- SPEC-040 AC 10 (RR-51): scratch buffers ----------
-// The searches below used to make four typed arrays a call (A*) and one a BFS; the buffers are now the game's own, made on first use (the game's
+// ---------- SPEC-040 (RR-51): scratch buffers ----------
+// The searches below do not allocate per call: the buffers are the game's own, made on first use (the game's
 // first search, so a run allocates none after its first step) and reused: zeroed at the start of each search. They live on the game (G.scratch),
 // not in the module: games side by side (SPEC-012 instances) never share them. seen: the BFS marks of nearestFree and freeCellNear (never nested);
 // gs / fs / came / closed: A*; grid: bigGrid's copy; reach: the two marks bigReach hands out in turn — learnBlocked reads two results side by side,
@@ -22,24 +22,43 @@ function scratchOf() {
 export function prepareScratch() { return scratchOf(); }   // createGame makes them with the game: no typed array is made while it runs
 // ---------- Поиск пути (A*) ----------
 export function cellIdx(x, y) { return clamp(Math.floor(y / CELL), 0, ROWS - 1) * COLS + clamp(Math.floor(x / CELL), 0, COLS - 1); }
-function nearestFree(idx, grid = G.blocked) {
-  if (!grid[idx]) return idx;
-  const seen = scratchOf().seen.fill(0), q = [idx];
-  seen[idx] = 1;
+// the cell's four and eight neighbours as [dx, dy]; the order decides ties of every search, so each caller keeps it
+export const N4 = Object.freeze([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+export const N8 = Object.freeze([...N4, [1, 1], [1, -1], [-1, 1], [-1, -1]]);
+// the cost of a step of N8: 1 along a side, `diag` across a corner (each search has its own, A* 1.414, the rain √2)
+export const stepCost = (dx, dy, diag) => (dx && dy ? diag : 1);
+const anyCell = () => true;
+// the one grid fill: breadth-first from cell `start` over the four neighbours, marking `seen`. `enter(j, i)`: does the unseen cell j join the fill from cell i; `stop(i)` (optional) is asked of each cell taken
+// from the queue and ends the fill with that cell → its index, else -1
+function flood(start, seen, enter, stop) {
+  const q = [start];
+  seen[start] = 1;
   for (let h = 0; h < q.length; h++) {
     const i = q[h];
-    if (!grid[i]) return i;
+    if (stop && stop(i)) return i;
     const cx = i % COLS, cy = (i / COLS) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [dx, dy] of N4) {
       const nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
       const j = ny * COLS + nx;
-      if (!seen[j]) { seen[j] = 1; q.push(j); }
+      if (!seen[j] && enter(j, i)) { seen[j] = 1; q.push(j); }
     }
   }
-  return idx;
+  return -1;
 }
-const DIRS = Object.freeze([[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]]);
+// the free cells of `grid` that can be walked to from `start` (all zero when start is blocked)
+export function floodFree(start, grid) {
+  const seen = new Uint8Array(COLS * ROWS);
+  if (!grid[start]) flood(start, seen, j => !grid[j]);
+  return seen;
+}
+// is every free cell of `grid` in `seen`
+export const allReached = (grid, seen) => { for (let i = 0; i < COLS * ROWS; i++) if (!grid[i] && !seen[i]) return false; return true; };
+function nearestFree(idx, grid = G.blocked) {
+  if (!grid[idx]) return idx;
+  const i = flood(idx, scratchOf().seen.fill(0), anyCell, c => !grid[c]);
+  return i < 0 ? idx : i;
+}
 export function findPath(sx, sy, gx, gy, extraCost, grid = G.blocked) {   // grid ≠ G.blocked — сетка Большого (G.blockedBig или она + выученные клетки, SPEC-037)
   const s = nearestFree(cellIdx(sx, sy), grid), g = nearestFree(cellIdx(gx, gy), grid);
   const sc = scratchOf(), gs = sc.gs.fill(Infinity), fs = sc.fs.fill(Infinity), came = sc.came.fill(-1), closed = sc.closed.fill(0);
@@ -56,8 +75,8 @@ export function findPath(sx, sy, gx, gy, extraCost, grid = G.blocked) {   // gri
     if (cur === g) break;
     closed[cur] = 1;
     const cx = cur % COLS, cy = (cur / COLS) | 0;
-    for (const [dx, dy, c] of DIRS) {
-      const nx = cx + dx, ny = cy + dy;
+    for (const [dx, dy] of N8) {
+      const c = stepCost(dx, dy, 1.414), nx = cx + dx, ny = cy + dy;
       if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
       const j = ny * COLS + nx;
       if (grid[j] || closed[j]) continue;
@@ -95,19 +114,8 @@ export function housePathLen(doors, grid) {
 // ---------- Ближайшая свободная клетка и выход ----------
 // Ближайшая свободная клетка (не стена и не дом Большого), поиск в ширину
 export function freeCellNear(idx) {
-  const seen = scratchOf().seen.fill(0), q = [idx];
-  seen[idx] = 1;
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], cx = i % COLS, cy = (i / COLS) | 0;
-    if (!G.blocked[i] && G.reachable[i] && !inDangerXY((cx + 0.5) * CELL, (cy + 0.5) * CELL)) return i;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-      const j = ny * COLS + nx;
-      if (!seen[j]) { seen[j] = 1; q.push(j); }
-    }
-  }
-  return idx;
+  const i = flood(idx, scratchOf().seen.fill(0), anyCell, c => !G.blocked[c] && G.reachable[c] && !inDangerXY(((c % COLS) + 0.5) * CELL, (((c / COLS) | 0) + 0.5) * CELL));
+  return i < 0 ? idx : i;
 }
 // Ближайшая точка за дверью дома Большого
 export function nearestExit(p) {
@@ -155,19 +163,13 @@ export function randomFreePoint() {
 // SPEC-037: клетки, куда Большой дойдёт от себя (не стена и не выученная клетка; не рядом с лежащим другом, разве что прочь от него; своя клетка — всегда,
 // даже выученная), и ближайшая из них к точке (x, y) — её центр: цель, которая не достижима, не остаётся. ignoreKids — без лежащих друзей
 export function bigReach(ignoreKids = false) {
-  const sc = scratchOf(), grid = bigGrid(), seen = sc.reach[sc.flip ^= 1].fill(0), q = [cellIdx(G.big.x, G.big.y)];
-  seen[q[0]] = 1;
-  for (let h = 0; h < q.length; h++) {
-    const i = q[h], cx = i % COLS, cy = (i / COLS) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-      const j = ny * COLS + nx;
-      if (seen[j] || grid[j]) continue;
-      const gap = downGap((nx + 0.5) * CELL, (ny + 0.5) * CELL, ignoreKids);
-      if (gap >= 0 || gap > downGap((cx + 0.5) * CELL, (cy + 0.5) * CELL, ignoreKids)) { seen[j] = 1; q.push(j); }   // из «рядом» — только прочь от лежащего
-    }
-  }
+  const sc = scratchOf(), grid = bigGrid(), seen = sc.reach[sc.flip ^= 1].fill(0);
+  const gapAt = i => downGap(((i % COLS) + 0.5) * CELL, (((i / COLS) | 0) + 0.5) * CELL, ignoreKids);
+  flood(cellIdx(G.big.x, G.big.y), seen, (j, from) => {
+    if (grid[j]) return false;
+    const gap = gapAt(j);
+    return gap >= 0 || gap > gapAt(from);
+  });   // из «рядом» — только прочь от лежащего
   return seen;
 }
 export function reachableGoal(x, y, ignoreKids = false) {

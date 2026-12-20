@@ -1,5 +1,5 @@
 // SPEC-011: keyboard, touch sticks, pointer buttons, the name input overlay, gamepads, tiptoe keys, deviceInput and fillInputs
-// (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
+// (SPEC-012: the players' input slots). Client module.
 
 import { CFG } from "../core/config.js";
 import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, retryAfterLoss, shopBackKey, switchShopTab, toMap } from "./menus.js";
@@ -112,7 +112,7 @@ export function toGame(e) {
   const rect = canvas.getBoundingClientRect();
   return { x: (e.clientX - rect.left) * UW / rect.width, y: (e.clientY - rect.top) * UH / rect.height };
 }
-// SPEC-025 AC 7d: this frame's buttons belong to an older screen (a tap, key or pad press changed it since it was drawn: state.js
+// SPEC-025: this frame's buttons belong to an older screen (a tap, key or pad press changed it since it was drawn: state.js
 // screenChanged) — a pointer then does nothing until the next frame draws the screen shown now
 const staleButtons = () => !simMode && ui.buttonsGen !== ui.screenSeq;   // (sim draws nothing: no list is older than the screen)
 const hitButton = p => ui.buttons.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
@@ -124,7 +124,7 @@ const press = hit => { clickSound(hit); hit.act(); };
 let pendingUp = null;   // кнопка, которая срабатывает на отпускании (поле имени: iOS даёт фокус только в pointerup/click)
 
 const endStick = e => sticks.delete(e.pointerId);
-// Геймпады. SPEC-025 AC 7e: by Gamepad.index; padSlots[n] — the pad of player n (players in the order the pads first connected):
+// Геймпады. SPEC-025: by Gamepad.index; padSlots[n] — the pad of player n (players in the order the pads first connected):
 // { index, id, connected, prev, x, y }. A pad that comes back (maybe at another index) takes the free slot it had (same id),
 // else the first free one; its first poll fires no button edges; only pads with the standard mapping press buttons
 const padSlots = [];
@@ -168,10 +168,10 @@ function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x ||
 // a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
   if (mode !== "play" || padSlots[pi].usedIn !== levelToken()) return;
-  if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068 AC 1: an online level asks "Leave the room?" instead
+  if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068: an online level asks "Leave the room?" instead
 }
 function onPadButton(b, pad = 0) {
-  if (nameInput || artHolding()) return;   // SPEC-048 AC 3: nothing while a screen change waits for its pictures
+  if (nameInput || artHolding()) return;   // SPEC-048: nothing while a screen change waits for its pictures
   usePad(pad);
   if (cardOpen()) {                         // SPEC-025: a card over the game — D-pad ←/→ pick its button, A / Start press it, nothing else
     if (cardStep(b)) { /* a D-pad direction: the highlight moves, a long text scrolls */ }
@@ -191,7 +191,7 @@ const TIPTOE_KEYS = [["ShiftLeft", "ShiftRight"], ["ShiftLeft"], ["Slash"]];
 const tiptoeKey = pi => (G.players === 1 ? TIPTOE_KEYS[0] : TIPTOE_KEYS[pi + 1] || []).some(k => keys.has(k));
 // Длина вектора — доля скорости. Геймпад: наклон t < TIPTOE_MAX — на цыпочках (до TIPTOE_MULT), больше — бегом (t); Shift — не быстрее TIPTOE_MULT.
 // Экранный стик (SPEC-093): любой наклон за мёртвой зоной — бегом на полной скорости, на цыпочках — только кнопка 👣. Автопилот — как есть (его длина и есть доля скорости).
-// SPEC-011 AC 3b / SPEC-012 AC 3: ввод игрока l с устройств (клавиши, Shift — на цыпочках; геймпады; джойстики касаний) — в
+// SPEC-011 / SPEC-012: ввод игрока l с устройств (клавиши, Shift — на цыпочках; геймпады; джойстики касаний) — в
 // слот игрока (fillInputs); автопилот добавляет игра
 // the keys of player pi (one player: WASD and the arrows; two: WASD and the arrows each); a test may give a Little One its own l.controls
 const KEYS_ONE = Object.freeze({ up: ["KeyW", "ArrowUp"], down: ["KeyS", "ArrowDown"], left: ["KeyA", "ArrowLeft"], right: ["KeyD", "ArrowRight"] });
@@ -204,7 +204,7 @@ export function deviceInput(l, pi = l.id) {   // SPEC-013: an online hero is pla
   x += (pressed(c.right) ? 1 : 0) - (pressed(c.left) ? 1 : 0);
   y += (pressed(c.down) ? 1 : 0) - (pressed(c.up) ? 1 : 0);
   padSlots.forEach((p, i) => { if (p.connected && (G.players === 1 || i === pi)) { x += p.x; y += p.y; } });
-  const s = activeStick(pi);                   // SPEC-038 AC 1: the newest finger of this player's stack
+  const s = activeStick(pi);                   // SPEC-038: the newest finger of this player's stack
   if (s) {
     const R = stickR(), dx = (s.x - s.ox) / R, dy = (s.y - s.oy) / R, m = Math.hypot(dx, dy);
     if (m > 0.15) { x += dx / m; y += dy / m; }
@@ -218,13 +218,13 @@ export function deviceInput(l, pi = l.id) {   // SPEC-013: an online hero is pla
   }
   return { x, y };
 }
-// SPEC-012 AC 3: the device sticks of every player into the input slots (before each step; the flags stay until the step fires them)
+// SPEC-012: the device sticks of every player into the input slots (before each step; the flags stay until the step fires them)
 export function fillInputs() {
   for (const l of G.littles) {
     if (l.kind !== "player") continue;
     const inp = G.inputs[l.slot] || (G.inputs[l.slot] = newInput()), v = deviceInput(l);
     inp.mx = v.x; inp.my = v.y;
-    inp.tiptoe = !!ui.tiptoe[l.id];          // SPEC-032 AC 1: кнопка 👣 включена — не быстрее TIPTOE_MULT (ядро режет стик), тихо
+    inp.tiptoe = !!ui.tiptoe[l.id];          // SPEC-032: кнопка 👣 включена — не быстрее TIPTOE_MULT (ядро режет стик), тихо
   }
 }
 
@@ -251,7 +251,7 @@ export function initInput() {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     if (e.code === "Slash" && mode === "play") e.preventDefault();   // SPEC-019: «/» — на цыпочках игрока 2 (в Firefox «/» — быстрый поиск)
     initAudio();
-    if (!keys.has(e.code) && (!artHolding() || toggleKeys().includes(e.code))) onKey(e.code);   // SPEC-048 AC 3: a screen change is waiting for its pictures — a key goes to nothing (no double press into the next screen); M / N / L change no screen, so they always work
+    if (!keys.has(e.code) && (!artHolding() || toggleKeys().includes(e.code))) onKey(e.code);   // SPEC-048: a screen change is waiting for its pictures — a key goes to nothing (no double press into the next screen); M / N / L change no screen, so they always work
     keys.add(e.code);
   });
   window.addEventListener("keyup", e => keys.delete(e.code));
@@ -259,11 +259,11 @@ export function initInput() {
   window.addEventListener("contextmenu", e => e.preventDefault());
   canvas.addEventListener("pointerdown", e => {
     e.preventDefault();
-    if (rotateWall()) return;                          // SPEC-038 AC 2: the "turn your device" overlay is on — nothing under it reacts
-    if (artHolding()) return;   // SPEC-048 AC 3: a screen change waits for its pictures — a tap goes to nothing
+    if (rotateWall()) return;                          // SPEC-038: the "turn your device" overlay is on — nothing under it reacts
+    if (artHolding()) return;   // SPEC-048: a screen change waits for its pictures — a tap goes to nothing
     initAudio();
     if (nameInput) { closeNameInput(true); return; }   // тап мимо поля — имя сохраняется
-    // SPEC-025 AC 7d: in the frame that changed the screen the drawn buttons (and the screen-wide taps: next comic page, resume,
+    // SPEC-025: in the frame that changed the screen the drawn buttons (and the screen-wide taps: next comic page, resume,
     // close the card) belong to the old screen — they do nothing; a stick, a swipe or a drag still starts
     const stale = staleButtons(), p = toGame(e);
     const hit = stale ? null : hitButton(p);
@@ -281,7 +281,7 @@ export function initInput() {
     if (mode === "play" && e.pointerType !== "mouse") {
       if (PHONE && p.x > UW * LOOK.STICK_ZONE) return;   // телефон: справа — только кнопки
       const player = G.players === 2 && p.x > UW / 2 ? 1 : 0;
-      const mine = [...sticks].filter(([, q]) => q.player === player);   // SPEC-038 AC 1: the stack grows; only its depth is capped (a lost pointerup must not pile up)
+      const mine = [...sticks].filter(([, q]) => q.player === player);   // SPEC-038: the stack grows; only its depth is capped (a lost pointerup must not pile up)
       for (const [id] of mine.slice(0, Math.max(0, mine.length + 1 - LOOK.STICK_STACK_MAX))) sticks.delete(id);
       sticks.set(e.pointerId, { player, ox: p.x, oy: p.y, x: p.x, y: p.y });
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
@@ -297,10 +297,10 @@ export function initInput() {
     if (d > R * 1.6) { s.ox = s.x - dx / d * R * 1.6; s.oy = s.y - dy / d * R * 1.6; }  // джойстик «едет» за пальцем
   });
   canvas.addEventListener("pointerup", e => {
-    initAudio();                                       // SPEC-025 AC 14: WebKit unlocks audio on the release
+    initAudio();                                       // SPEC-025: WebKit unlocks audio on the release
     endStick(e);
-    if (rotateWall()) { pendingUp = null; ui.mapSwipe = null; return; }   // SPEC-038 AC 2: a release under the overlay presses nothing
-    const stale = staleButtons();                      // SPEC-025 AC 7d: a swipe still works; a button of an older screen does not
+    if (rotateWall()) { pendingUp = null; ui.mapSwipe = null; return; }   // SPEC-038: a release under the overlay presses nothing
+    const stale = staleButtons();                      // SPEC-025: a swipe still works; a button of an older screen does not
     const sw = ui.mapSwipe;
     if (sw && sw.id === e.pointerId) {
       ui.mapSwipe = null;
@@ -317,5 +317,5 @@ export function initInput() {
     pressOnRelease(e, stale);
   });
   canvas.addEventListener("pointercancel", e => { endStick(e); ui.mapSwipe = null; });
-  canvas.addEventListener("lostpointercapture", endStick);   // SPEC-038 AC 1: a pointer the browser no longer follows leaves the stack
+  canvas.addEventListener("lostpointercapture", endStick);   // SPEC-038: a pointer the browser no longer follows leaves the stack
 }

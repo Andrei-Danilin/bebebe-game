@@ -1,4 +1,4 @@
-// SPEC-020 / SPEC-039 (from art.js): the paper of the menu screens — paperUI (every screen but the game is on paper), the panel drawn from
+// SPEC-039: the paper of the menu screens — paperUI (every screen but the game is on paper), the panel drawn from
 // a page of the notebook (cached per size), the tape on its corners. Client module.
 import { art } from "../art.js";
 import { LOOK } from "../look.js";
@@ -34,7 +34,7 @@ function paperPanel(x, y, w, h, r) {
   return true;
 }
 /**
- * SPEC-064 AC 6: a card — the paper (a page of the notebook; without the pictures a plain card in MENU_LOOK.card), recorded for the layout audit (ui.cards) → the card's content box (layout.js cardBox): the only
+ * SPEC-064: a card — the paper (a page of the notebook; without the pictures a plain card in MENU_LOOK.card), recorded for the layout audit (ui.cards) → the card's content box (layout.js cardBox): the only
  * place the card's rows, texts and buttons are laid out in. `bare`: with no paper picture nothing is drawn (the pause / win cards, which then sit on the dimmed world).
  * @param {number} x @param {number} y @param {number} w @param {number} h @param {number} r @param {boolean} [bare]
  */

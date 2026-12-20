@@ -1,4 +1,4 @@
-// SPEC-040 AC 6 / 7 (RR-43, D-4, D-17): the quality tier — which of LOOK.QUALITY's three the game draws with now (high / medium / low), the mode it
+// SPEC-040 (RR-43, D-4, D-17): the quality tier — which of LOOK.QUALITY's three the game draws with now (high / medium / low), the mode it
 // was chosen in (auto, or a tier the grown-ups chose), what the start probe (and its one retry) measured, how many steps down this session. Pure: no DOM, no three.js;
 // pickTier maps the probe's milliseconds to a tier, monitorFrame is the step-down rule fed with each frame's time and the clock (a test drives it
 // with fake times; adaptive.js feeds it the real ones). Client module (a leaf).
@@ -14,7 +14,7 @@ export const Q = { tier: "high", mode: "auto", pinned: false, probeMs: /** @type
 /** @param {string} t */ export const setTier = t => { Q.tier = t; };
 /** @param {string} m @param {boolean} [pinned] */ export const setMode = (m, pinned = Q.pinned) => { Q.mode = m; Q.pinned = pinned; };
 /** @param {number} ms @param {string} tierAt the tier the probe drew at */ export const setProbe = (ms, tierAt) => { Q.probeMs = ms; Q.probeMs2 = null; Q.probeTier = tierAt; };
-/** @param {number} ms the retry's median (SPEC-075 AC 13) */ export const setProbe2 = ms => { Q.probeMs2 = ms; };
+/** @param {number} ms the retry's median */ export const setProbe2 = ms => { Q.probeMs2 = ms; };
 export const noteStepDown = () => { Q.steps++; };
 /** @param {boolean} on */ export const setPending = on => { Q.pending = on; };
 
@@ -27,7 +27,7 @@ const byDevice = (v, touch) => (typeof v === "number" ? v : v[touch ? "touch" : 
 export const dprCap = touch => byDevice(tierOf(Q.tier).dprCap, touch);
 /** the shadow map's size of the tier (touch devices: 0 = no shadow map, SPEC-095) */
 export const shadowSize = touch => byDevice(tierOf(Q.tier).shadow, touch);
-/** the tier for the ms per frame the probe measured at the high tier: high or medium, never low (SPEC-075 AC 12: low comes from a step-down in play or by hand) */
+/** the tier for the ms per frame the probe measured at the high tier: high or medium, never low (SPEC-075: low comes from a step-down in play or by hand) */
 export const pickTier = (/** @type {number} */ ms) => ms <= LOOK.QUALITY.probe.highMs ? "high" : "medium";
 /** SPEC-097: the tier auto starts at — a touch device: LOOK.QUALITY.touchStart with no probe; a computer: high, then the probe */
 export const startTier = (/** @type {boolean} */ touch) => (touch ? LOOK.QUALITY.touchStart : "high");

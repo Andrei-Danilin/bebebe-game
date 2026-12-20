@@ -1,5 +1,5 @@
 // SPEC-011: Character → Wardrobe: locks, Buy, captions, the looks columns and the friends page, the name labels
-// (SPEC-009/017). Client module (moved out of index.html in Phase C).
+// (SPEC-009/017). Client module.
 
 import { progress } from "../../../core/economy.js";
 import { rewardGift } from "../../../core/progress-rules.js";

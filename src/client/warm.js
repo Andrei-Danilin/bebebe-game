@@ -1,20 +1,10 @@
-// SPEC-040 AC 4 (RR-48): the warm-up behind the level card. Opening the card of a level (chooseStop sets ui.warm) is the one moment the game knows
-// which level comes next and has a second or more before it starts, so the work that made the first frames of a level hitch is done then, one
-// stage a frame, while the card is shown:
-//   game   — the showcase game of that level (G.level = the card's level; the menus' backdrop: it takes a copy of the rng stream, so Play still
-//            plays the game it would have played), without building the 3D yet;
-//   map    — the 3D map: parts, geometries, batches (buildMap3D, batch.js);
-//   shaders— the shader variants of the fades, compiled without blocking a frame (compileFadeVariants → renderer.compileAsync);
-//   chars  — the Little Ones' and the Big One's models (a boss in his clothes) — rebuildChars3D;
-//   upload — everything drawn once so the geometries, the instance and vertex buffers and the textures (the ground, the hatch) are on the GPU:
-//            a few top-level parts of the map and of the characters per frame, with a one-pixel scissor, only in a frame that draws the world
-//            anyway (cadence.js: the rest of the canvas is painted by the world frame that follows);
-//   done   — the world is shown again (it was hidden while built) and counted as rebuilt: one cheap world frame.
-// The state: game → map → shaders → compiling → chars → upload → done. Leaving the card by any way (Play, Home, the error card, __bb.mode) ends it:
-// warmBuild clears ui.warm in a frame whose mode is not a card mode, and a warm-up cut short after the game stage builds the 3D of the game it made
-// (stop → rebuild3D), so the world is never shown from two levels. Play before the end cancels it (startGame clears ui.warm): the normal start builds what is missing — never more than it did before — and
-// finds the map (same mapKey) and the models (same looks) already there. A level started any other way (Next, Retry, a practice game,
-// __bb.startGame) is built as before, and the map and the models of the same level and team are reused (rebuild3D). Client module.
+// SPEC-040 (RR-48): the warm-up behind the level card. Opening the card (chooseStop sets ui.warm) is the one moment the game knows which level comes next and has a second or more
+// before it starts, so the work that made the first frames hitch is done then, one stage a frame: game (the showcase game of the level, a copy of the rng stream so Play still plays
+// the game it would have played) → map (buildMap3D, batches) → shaders (compileFadeVariants, async) → chars (rebuildChars3D) → upload (everything drawn once so buffers and textures are on the
+// GPU, a one-pixel scissor, only in a frame that draws the world anyway) → done (the world shown again, one cheap world frame).
+// Leaving the card by any way ends it (warmBuild clears ui.warm in a frame whose mode is not a card mode; a warm-up cut short after the game stage builds the 3D of the game it made, so the
+// world is never shown from two levels). Play before the end cancels it: the normal start builds what is missing and finds the map (same mapKey) and the models (same looks) already there.
+// Client module.
 
 import { G } from "../core/active.js";
 import { noGameRng } from "../core/util.js";

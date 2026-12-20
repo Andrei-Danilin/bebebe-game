@@ -1,5 +1,4 @@
-// SPEC-011: the story screen (chapters, How to play), the comic bubbles (SPEC-026), the story scenes (SPEC-022). Client
-// module (moved out of index.html in Phase C).
+// The story screen (chapters, How to play), the comic bubbles, the story scenes. Client module.
 
 import { BONUS_WORLDS, CFG, WORLDS } from "../../core/config.js";
 import { L, lang } from "../../i18n.js";
@@ -21,7 +20,7 @@ import { menuFrame } from "./menu.js";
 import { fitLine, label, lineAt, noteRows, noteText, noteUnfit, rowsAt, scaledW, shrinkFit, sideFit, storyMin, storyPx, titleRows, wordRows } from "./text.js";
 import { cpx, minPx, px, textFont } from "./layout.js";
 
-// SPEC-032 AC 7: значки правил «Как играть» — картинки по порядку RULE_ICONS (❤ 👀 🤝 ⏱ 🏠 🍌 👣); нет картинки — эмодзи
+// SPEC-032: значки правил «Как играть» — картинки по порядку RULE_ICONS (❤ 👀 🤝 ⏱ 🏠 🍌 👣); нет картинки — эмодзи
 // картинка главы по своему пути c.image (SPEC-020: тем же загрузчиком artFile); нет пути, грузится или ошибка — null
 const storyPicture = c => (c.image ? artFile(c.image) : null);
 const storyLoad = c => !c.image ? "none" : (artImgs.get(c.image) || { state: "loading" }).state;
@@ -91,11 +90,11 @@ export function drawStory() {
   // SPEC-031: сначала текст — кегль × масштаб экрана, мельче до самого мелкого, потом картинка уже (sideFit); картинка — на остальном
   const text = open ? c.text[lang] : WORLDS.includes(c.id) ? lockedText(c.id) : L().endedLocked;
   const mh = by - g - top, size = PHONE ? storyPx(S.phoneText) : S.text, min = storyMin(14);
-  // SPEC-033 AC 4: «Как всё началось» — только клетка 1, крупно (часть MENU_LOOK.scene.panels[0] картинки комикса); ▶ показывает весь комикс
+  // SPEC-033: «Как всё началось» — только клетка 1, крупно (часть MENU_LOOK.scene.panels[0] картинки комикса); ▶ показывает весь комикс
   const one = c.id === "began" && !c.image, cr = one ? M.scene.panels[0] : [0, 0, 1, 1];
   // SPEC-020: картинка главы — свой путь (c.image) или комикс из art/ (STORY_ART); нет — заглушка
   const own = open && c.image ? storyPicture(c) : null, artName = open && !c.image ? STORY_ART[c.id] : null, img = own || (artName && art(artName));
-  const aspect = one && img ? (img.width * cr[2]) / (img.height * cr[3]) : 1.4;   // other chapters: the old width cap (AC 4: unchanged)
+  const aspect = one && img ? (img.width * cr[2]) / (img.height * cr[3]) : 1.4;   // other chapters: the old width cap (unchanged)
   const { pw, tW, b } = sideFit(text, X1 - X0, mh, 2 * g, one ? S.picBig : S.pic, p => Math.min((X1 - X0) * p, mh * aspect), size, min), picShare = pw / (X1 - X0);
   const pic = { x: X0, y: top, w: pw, h: mh };
   let imgRect = null, picBox = pic;
@@ -104,7 +103,7 @@ export function drawStory() {
     imgRect = [r.ix, r.iy, r.iw, r.ih];
     picBox = r.box;   // SPEC-031: с рамкой (и половиной её линии)
   } else storyPlaceholder(pic, !open);
-  // SPEC-026 / SPEC-033: слова папы клетки 1 в её облачке (только буквы, SPEC-032); остальные три облачка — в комиксе по ▶
+  // SPEC-026: слова папы клетки 1 в её облачке (только буквы); остальные три облачка — в комиксе по ▶
   const bubbles = img && artName && c.bubbles ? drawBubbles([{ i: 0, text: c.bubbles[lang][0] }], cr, ...imgRect) : [];
   if (open) {                                                // SPEC-022: ▶ в углу картинки — посмотреть заставку главы ещё раз
     // SPEC-026: в правом нижнем углу картинки (в правом верхнем — облачко второй клетки комикса)
@@ -118,11 +117,11 @@ export function drawStory() {
   // SPEC-031: picBox — картинка с рамкой (или заглушка), fit — весь текст влез в своё место, picShare — доля ширины под картинку
   ui.storyInfo = { chapter: c.id, index: storyCh, locked: !open, page: "chapters", title, text, art: !open ? "locked" : img ? "image" : "placeholder", load: storyLoad(c), pic, bubbles, picBox, fit: b.fit, picShare, crop: img ? cr : null };
 }
-// ---------- SPEC-032 AC 7–8: «Как играть» — слева правила со значками-картинками (~1.6 × кегля; эмодзи — только запасной вид), справа
+// ---------- SPEC-032: «Как играть» — слева правила со значками-картинками (~1.6 × кегля; эмодзи — только запасной вид), справа
 // лист обучения A (tutorial_a, все четыре клетки) в бумажной рамке, как картинки «Истории»; под правилами — управление (телефон —
 // только про палец). Нижний ряд: справа «Картинки» (страницы A1…C4) и «Тренировка» (только игры).
 // SPEC-074: the bottom row of a scene — «Пропустить» (or «◀ Назад» of the pictures viewer) at the left, «Дальше» at the right, each as wide as its words need (the row between them is free room: only the page dots live there);
-// noBack: the last page has no «Пропустить» (SPEC-029: the tutorial's has on every page); grow: a margin for the card's longer word on wider fonts (SPEC-033)
+// noBack: the last page has no «Пропустить» (the tutorial's has on every page); grow: a margin for the card's longer word on wider fonts
 function sceneButtons({ X0, X1, by, B, g, bw }, nextText, viewer, noBack, grow) {
   const M = LOOK.MENU_LOOK, backText = viewer ? "◀ " + L().sceneBack : L().sceneSkip, sw = btnWide(bw, backText, "normal", B), nw = Math.min(X1 - X0 - sw - g, btnWide(bw, nextText, "main", B, grow));
   fitButton(X1 - nw, by, nw, B, nextText, M.ok, sceneNext, "main").id = "scene:next";
@@ -210,10 +209,9 @@ function bubbleRows(text, maxW, maxH, size, min, lines) {
   return { rows, sz: b.sz, w: Math.max(...rows.map(scaledW)), h: rows.length * b.sz * lh, fit: b.fit, lh };
 }
 // list — [{ i, text }] (облачко i = клетка i), cr — какая часть картинки нарисована (доли [x, y, w, h]), ix…ih — где она на экране.
-// SPEC-032 AC 9–10: только буквы — внутри белого нарисованного облачка (без своей заливки и контура поверх картинки): тёмные, жирные,
-// по центру облачка, кегль bubbleScale × прежнего (SPEC-031: × масштаб экрана), мельче — до LOOK.BUBBLE_MIN, до bubbleLines строк;
-// не влезли и самым мелким — всё равно пишутся самым мелким, по центру облачка, до bubbleLines строк (fit = false; пустых облачков
-// не бывает — правило Андрея SPEC-026; SPEC-033: списка исключений больше нет — глава «Как всё началось» показывает одну клетку крупно, всё влезает).
+// SPEC-032: только буквы — внутри белого нарисованного облачка (без своей заливки и контура): тёмные, жирные, по центру,
+// кегль bubbleScale × масштаб экрана, мельче — до LOOK.BUBBLE_MIN, до bubbleLines строк; не влезли и самым мелким — всё равно пишутся
+// самым мелким (fit = false); пустых облачков не бывает — правило Андрея (SPEC-026).
 // → [{ i, text, x, y, w, h (рамка строк), size, rows, fit, box (белое внутри облачка на экране), panel (клетка на экране), img / crop (где картинка) }]
 function drawBubbles(list, cr, ix, iy, iw, ih) {
   const S = LOOK.MENU_LOOK.scene, min = PHONE ? cpx(LOOK.BUBBLE_MIN.phone) : LOOK.BUBBLE_MIN.desk;
@@ -230,7 +228,7 @@ function drawBubbles(list, cr, ix, iy, iw, ih) {
     const into = (c, half, lo, len) => Math.min(Math.max(c, lo + half), lo + len - half);
     const cx = into(box.x + box.w / 2, b.w / 2, panel.x, panel.w), cy = into(box.y + box.h / 2, b.h / 2, panel.y, panel.h);
     const lh = b.sz * b.lh, top = cy - b.h / 2;
-    if (!ui.bubbleTextOff) {                                  // SPEC-032 AC 12: тест сравнивает кадр с буквами и без них
+    if (!ui.bubbleTextOff) {                                  // SPEC-032: тест сравнивает кадр с буквами и без них
       ctx.save();
       ctx.font = textFont(800, b.sz); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = S.bubbleInk;
       b.rows.forEach((r, j) => fillT(r, cx, top + lh * (j + 0.5)));
@@ -253,7 +251,7 @@ function paperPicture(img, cr, pic, name) {
   tape(ix + R.tapeIn * k, iy + 2 * k, -0.7, k * 0.8); tape(ix + iw - R.tapeIn * k, iy + 2 * k, 0.7, k * 0.8);
   return { ix, iy, iw, ih, box: { x: ix - fr - 1.5 * k, y: iy - fr - 1.5 * k, w: iw + 2 * fr + 3 * k, h: ih + 2 * fr + 3 * k } };
 }
-// SPEC-033 AC 2: карточка «Как играть» (после комикса на первом запуске): большое название, строка под ним, картинка howto_card (нет — клетка A1
+// SPEC-033: карточка «Как играть» (после комикса на первом запуске): большое название, строка под ним, картинка howto_card (нет — клетка A1
 // tutorial_a; нет и её — запасная страница) в бумажной рамке. Телефон: картинка слева, текст справа по центру; компьютер: название и строка
 // сверху, картинка под ними. Кнопки («Учимся! ▶», «Пропустить») рисует drawScene.
 function drawIntroCard(area, pg, g, n) {
@@ -296,7 +294,7 @@ function drawIntroCard(area, pg, g, n) {
   ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: img ? "image" : pieces ? "fallback" : "placeholder", artName: img ? name : null,
     caption: pg.text, title: pg.title, crop: img && name === pg.art2 ? pg.crop2 : null, bubble: null, panel, pieces, picBox, fit, picShare: share };
 }
-// the thank-you card after the ending: the cupcake, «Спасибо, что играли!», and SPEC-056 AC 14's «Кто сделал игру» — its title, the idea and the story, who made the game — one under another, centred in `area`
+// the thank-you card after the ending: the cupcake, «Спасибо, что играли!», and SPEC-056's «Кто сделал игру» — its title, the idea and the story, who made the game — one under another, centred in `area`
 function drawThanks(area, g, n) {
   const M = LOOK.MENU_LOOK, S = M.scene, cx = area.x + area.w / 2, cs = area.h * S.cupcake, cy = area.y + cs / 2;
   if (!drawArtFit("icon_cupcake", cx, cy, cs)) drawArtFit("fx_hearts", cx, cy, cs);
@@ -318,7 +316,7 @@ export function drawScene() {
   const before = ui.storyScene.play;                           // перед уровнем: на последней странице «Играть»
   // нижний ряд: «Пропустить» слева (на последней странице длинной заставки её нет), точки страниц, справа «Дальше» / «Играть» / «Готово»
   const by = Y1 - B, bw = PHONE ? Math.min((X1 - X0) * 0.36, Math.max(B * 2.8, cpx(150))) : S.btnW;
-  const viewer = ui.storyScene.back;                           // SPEC-032 AC 8: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
+  const viewer = ui.storyScene.back;                           // SPEC-032: листалка «Картинки» — «◀ Назад» вместо «Пропустить»
   const goOn = !!ui.storyScene.skip && !viewer && ui.storyScene.id !== TUTORIAL_SCENES.at(-1);   // SPEC-029: лист обучения — и на последней «Дальше» (дальше тренировка)
   const nextText = pg.card ? L().tut.introGo + " ▶" : last && !goOn ? (before ? "▶ " + L().play : L().ok) : L().sceneNext + " ▶";   // SPEC-033: карточка «Как играть» — «Учимся! ▶»
   // SPEC-033 (CI): «Учимся! ▶» длиннее «Дальше ▶» — кнопка берёт нужную ширину (надпись × card.btnGrow на запас под более широкие шрифты CI), но не
@@ -362,7 +360,7 @@ export function drawScene() {
   ui.sceneInfo = { id: ui.storyScene.id, page: ui.storyScene.page, pages: n, art: img ? "image" : pieces ? "fallback" : "placeholder", caption: pg.text, crop: pg.crop,
     bubble: bubbles[0] || null, panel, pieces, picBox, fit, picShare };   // SPEC-031: picBox — картинка с рамкой (или её место), fit — подпись влезла, picShare — доля места под картинку (телефон — ширины, компьютер — высоты)   // SPEC-029: pieces — что нарисовано на запасной странице обучения (иначе null)   // SPEC-026: облачко клетки (рамка строк, кегль, своё ли облачко) и где нарисована клетка
 }
-// SPEC-029 AC 6: запасная страница обучения (нет картинки листа): бумажный лист, слева фигурка (кусок картинки истории; нет и её —
+// SPEC-029: запасная страница обучения (нет картинки листа): бумажный лист, слева фигурка (кусок картинки истории; нет и её —
 // карандашные человечки), справа значки вещей и эффектов; → имена нарисованного («figure» — человечки)
 function drawTutorialFallback(r, [fig, ...icons]) {
   const S = LOOK.MENU_LOOK.story, k = px(1), F = CFG.TUTORIAL_LOOK.figures[fig], drawn = [];

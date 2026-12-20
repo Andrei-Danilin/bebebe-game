@@ -1,5 +1,5 @@
 // SPEC-011: the 3D map: mapKey, buildMap3D, the painted ground (paintGround, marker strokes, doodles), fading trees and
-// bushes. Client module (moved out of index.html in Phase C).
+// bushes. Client module.
 
 import * as THREE from "three";
 import { CELL, COLS, H, ROWS, TAU, W, WORLD_SEED } from "../../core/config.js";
@@ -178,9 +178,9 @@ function paintGround(place) {
   groundTex.needsUpdate = true;
 }
 
-// SPEC-069 AC 5: the key is set only after the whole map was built, and the geometry scope always ends; a builder that threw leaves no key, so the next rebuild makes the whole level
+// SPEC-069: the key is set only after the whole map was built, and the geometry scope always ends; a builder that threw leaves no key, so the next rebuild makes the whole level
 export function buildMap3D() {
-  beginGeoScope();                       // SPEC-040 AC 2: one geometry per shape and size while the map is built
+  beginGeoScope();                       // SPEC-040: one geometry per shape and size while the map is built
   try { buildMapBody(); builtKey = mapKey(); }
   catch (e) { forgetMap(); throw e; }
   finally { endGeoScope(); }
@@ -274,7 +274,7 @@ function buildMapBody() {
     if (x > -1.2 && x < COLS + 1.2 && z > -1.2 && z < ROWS + 1.2) continue;
     if (place === "beach" && z > ROWS + 3.5) continue;   // там море
     const fake = { s: 0.9 + rng() * 0.5, v: rng() < 0.6 ? "pine" : "round" };
-    // SPEC-040 AC 6: the tier keeps a share of this decor (medium 3/4, low 1/2) — by its number in the sequence, so every device of a tier draws
+    // SPEC-040: the tier keeps a share of this decor (medium 3/4, low 1/2) — by its number in the sequence, so every device of a tier draws
     // the same decor; the seeded sequence itself is drawn in full (the rest of the decor stays where it was) and nothing of the play area is thinned
     if (!keepDecor(made, tierNumbers().decor)) { if (place === "city" && made % 2) rng(); made++; continue; }
     if (place === "city" && made % 2) {                  // SPEC-016: на улицах за оградой — фонари, гидранты, скамейки, урны
@@ -309,11 +309,11 @@ function buildMapBody() {
     const pm = new THREE.PointsMaterial({ color: "#ffffff", size: 0.14, transparent: true, opacity: 0.9, depthWrite: false }); pm.userData.own = true;
     snow = new THREE.Points(g, pm); snow.frustumCulled = false; mapGroup.add(snow);
   }
-  // SPEC-040 AC 2 / 5: what stands still is drawn instanced; trees and bushes are drawn opaque from the instances until a fade starts (batch.js)
+  // SPEC-040: what stands still is drawn instanced; trees and bushes are drawn opaque from the instances until a fade starts (batch.js)
   const trickAnim = buildTrick3D();                      // SPEC-042: puddles, sprinkler heads (static, batched) and the sprays (animated: left alone)
   batchMap(mapGroup, { skip: new Set([...houseRoofs.map(r => r.g), ...waves, ...trickAnim]), fades: [...fadeTrees, ...fadeBushes] });
 }
-// SPEC-040 AC 4: the warm-up behind the level card compiles the shader variants on its own (compileFadeVariants, without blocking a frame)
+// SPEC-040: the warm-up behind the level card compiles the shader variants on its own (compileFadeVariants, without blocking a frame)
 let compileLater = false;
 export const setCompileLater = on => { compileLater = on; };
 // the transparent drawing of a fading tree, bush or roof is a shader variant the first frame does not use (they start opaque): compile it

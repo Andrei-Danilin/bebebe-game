@@ -1,6 +1,6 @@
 // SPEC-011: the players', the Big One's and the bots' names (stored in bebebe-save by save.js; SPEC-025):
 // cleanName, namesFrom, nameFor, setName, nameOf.
-// Client module (moved out of index.html in Phase C).
+// Client module.
 
 import { CFG } from "../core/config.js";
 import { L } from "../i18n.js";
@@ -45,5 +45,5 @@ export const nameOf = l => l.onlineName || nameFor(slotOf(l));   // SPEC-013: a 
 export const typedNames = () => ({ ...namesTyped, bots: [...namesTyped.bots] });
 export const noNames = () => ({ p1: "", p2: "", big: "", bots: Array.from({ length: BOT_SLOTS }, () => "") });
 
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (other modules change this module's state only through them)
 export function setNamesTyped(v) { namesTyped = v; }

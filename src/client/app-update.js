@@ -1,8 +1,8 @@
-// SPEC-061 AC 4 / 6 / 7 / 8 / 9 / 10: the Android app gets the game's files by itself, like the site, and Google Play's in-app updates. Native only (isNative(): the web does nothing here).
+// SPEC-061: the Android app gets the game's files by itself, like the site, and Google Play's in-app updates. Native only (isNative(): the web does nothing here).
 // On start and on resume — at most once per CFG.APP_UPDATE.CHECK_EVERY — the app GETs the manifest (app-manifest.js: parsed, its url under CFG.APP_UPDATE.BUNDLE_BASE, the ECDSA P-256 signature verified against
 // CFG.APP_UPDATE.PUBLIC_KEY BEFORE anything is downloaded, then the rules: a replay of an older `issued`, hold, minNative, the running version (the plugin's bundle, or the stamp of the built-in files), a version that was
 // rolled back, an older build only as a signed rollback), downloads a newer bundle in the background (the plugin checks the zip's SHA-256, which the signed manifest names, natively). SPEC-097: a bundle is NEVER switched to by
-// itself (SPEC-094's launch step is gone): once it is downloaded and the signed manifest has said "switch" for it, `bundleReady()` is true and the home screen shows the note "a new version is ready — tap to update"
+// itself: once it is downloaded and the signed manifest has said "switch" for it, `bundleReady()` is true and the home screen shows the note "a new version is ready — tap to update"
 // (ui/home.js); the tap is `updateNow`, the one way to switch: the manifest asked once more, the saves written first, `set` (the page reloads, once, because the kid asked). The online refusal screen's Update now is the same call. The built-in files stay the last fallback and the plugin
 // rolls a bundle back when the game does not call notifyAppReady() within CFG.APP_UPDATE.READY_WAIT (capacitor.config.json appReadyTimeout, a test pins the two together).
 // Play in-app updates ride on the same plugin: flexible when Play has a newer app and the bundle is fine, immediate when Play marks it high priority or the online game needs a bundle this app cannot run (Update now).
@@ -236,7 +236,7 @@ export function createUpdater({ adapter, versionCode, get, settled, issued = mem
       if (job) exclusive(job);
     },
     /**
-     * AC 7 / SPEC-097: the kid pressed Update now (the online refusal screen, the home note): the bundle that waits, or one downloaded now. `out` = the screen's state ({ phase, percent, why }), `still()` = the kid is still on the screen that asked. Downloads with progress and reloads into the bundle — unless
+     * SPEC-097: the kid pressed Update now (the online refusal screen, the home note): the bundle that waits, or one downloaded now. `out` = the screen's state ({ phase, percent, why }), `still()` = the kid is still on the screen that asked. Downloads with progress and reloads into the bundle — unless
      * the kid has gone somewhere else meanwhile (a level): then the bundle waits for the next press. A bundle this app cannot run → Google Play's immediate update; anything else → failed.
      */
     async updateNow(out, still = () => false) {

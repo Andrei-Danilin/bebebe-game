@@ -1,4 +1,4 @@
-// SPEC-013 AC 13 / 15 / 16 (client): the online screens, one mode ("online") with these views — entry (Create room · Join), joining (the code typed in the
+// SPEC-013 (client): the online screens, one mode ("online") with these views — entry (Create room · Join), joining (the code typed in the
 // name-input overlay), connecting, lobby (two pages: the big code, five kid slots and your picked name · the host's map with the share of the coins; Lock, Remove, Start, Share behind the
 // parents' gate, Leave), playing (a placeholder until step 5), and the plain screens for an error or being removed, each with "Back to menu".
 // Keyboard, gamepad and touch: every button is reachable — ◀ ▶ ▲ ▼ / the D-pad move a ring over the buttons, Enter / A press the ring (or the main button of the
@@ -35,7 +35,7 @@ const minMain = () => (PHONE ? minPx("main") : O().minMainDesk);
 const minHint = () => (PHONE ? minPx("hint") : O().minHintDesk);   // the smaller text (kid names on the cards, the captions) may go down to the phone hint size
 const st = () => ui.online;
 
-// SPEC-050 AC 7 (called by screens.js over the win screen of a friend while ui.onlineNext is set, online/play.js): the card "{name} started the next level!", the countdown ("Joining in 5…") and the
+// SPEC-050 (called by screens.js over the win screen of a friend while ui.onlineNext is set, online/play.js): the card "{name} started the next level!", the countdown ("Joining in 5…") and the
 // buttons Join (goes in now) and Leave (leaves the room). The win screen below is dimmed and not pressable (the caller empties the buttons)
 // the card's width, padding and the text's size and height (the tests measure a name in it: __bb.nameLayout("next"))
 function nextGeom() {
@@ -73,15 +73,15 @@ let linkCode = /** @type {string | null} */ (null);
 export function initOnline() {
   configureNet();
   hooks.notice = code => { const text = L().onlineNotice[code]; if (text) st().toast = { text, t: ui.T }; };   // a refused choice: the Room's word in the kid's own language
-  hooks.share = m => { st().toast = { text: L().shareChanged(lobby.slotNameText(m.by), m.pct), t: ui.T }; };   // SPEC-046 AC 9: the owner changed the share — everybody is told
-  hooks.roomState = (prev, next) => {   // SPEC-052 AC 4: a kid joined / left the lobby — a quiet sound each (a friend's, so AUDIO.OTHERS)
+  hooks.share = m => { st().toast = { text: L().shareChanged(lobby.slotNameText(m.by), m.pct), t: ui.T }; };   // SPEC-046: the owner changed the share — everybody is told
+  hooks.roomState = (prev, next) => {   // SPEC-052: a kid joined / left the lobby — a quiet sound each (a friend's, so AUDIO.OTHERS)
     lobby.stepFromRoom(prev, next);   // SPEC-063: first, the owner's step (a new owner stands on the step his friends saw; a level that ended puts the room back to step 1; a lost setStep is told again)
     const c = lobby.presenceChanges(prev, next);
     if (c.joined) playSound("join", { other: true });
     if (c.left) playSound("leave", { other: true });
-    if (lobby.friends().length) hideCard("nobodyHere");   // SPEC-063 AC 3: a friend joined while the "Nobody has joined yet" card was open: it closes, the owner stays on step 2 with him in a slot
+    if (lobby.friends().length) hideCard("nobodyHere");   // SPEC-063: a friend joined while the "Nobody has joined yet" card was open: it closes, the owner stays on step 2 with him in a slot
   };
-  hooks.left = () => { freeSlotPics(); hideCard("nobodyHere"); hideCard("leaveRoom"); };   // SPEC-063 AC 8b: the room is left — the heroes' pictures of the slots are let go, and a question about the room is no more
+  hooks.left = () => { freeSlotPics(); hideCard("nobodyHere"); hideCard("leaveRoom"); };   // SPEC-063: the room is left — the heroes' pictures of the slots are let go, and a question about the room is no more
   ui.onlineBack = onlineBack;
   try { const q = new URLSearchParams(location.search).get("room"); linkCode = q ? cleanCode(q) || null : null; } catch (e) { linkCode = null; }
 }
@@ -102,9 +102,9 @@ export function openOnline() {
   lobby.myName();   // a kid who never picked a name gets one now (stored), so the draw below only reads it
   setMode("online");
   if (!serverChoice().url) rejectLocal("unavailable");   // prod has no server yet: say so, connect to nothing
-  else preflight();                                      // SPEC-060 AC 7: one GET /health — the update message comes now, not after a level was picked
+  else preflight();                                      // SPEC-060: one GET /health — the update message comes now, not after a level was picked
 }
-// the shared link: the version check first (SPEC-060 AC 7), then the join
+// the shared link: the version check first, then the join
 export function openOnlineLink(code) {
   openOnline();
   if (net.error) return;
@@ -116,7 +116,7 @@ export function onlineBack() {
   if (ui.onlinePlay && mode === "play") { askLeaveRoom(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
   const v = onlineView();
   if (v === "joining") { st().joining = false; st().focus = null; return; }
-  // SPEC-063 AC 5: in the room Back goes one step back — 2 → 1 → the question "Leave the room?" (a friend has one step: the question)
+  // SPEC-063: in the room Back goes one step back — 2 → 1 → the question "Leave the room?" (a friend has one step: the question)
   if (v === "lobby") { if (lobby.isOwner() && lobby.step() === "waiting") lobby.setStep("choosing"); else askLeaveRoom(); return; }
   if (v !== "entry") leaveRoom();
   setMode("home");
@@ -132,7 +132,7 @@ export function drawOnlineBadge() {
   const t = st().toast;
   if (t && ui.T - t.t < O().toast) {
     const w = c(PHONE ? O().phoneToastW : O().toastW), h = c(PHONE ? O().phoneBadgeH + 8 : O().badgeH + 10), x = (UW - w) / 2, y = c(O().badgeX) + c(PHONE ? 4 : 8);
-    pillAt({ x, y, w: Math.min(w, UW - 2 * c(O().badgeX)), h }, t.text, "online:toast", O().banner);   // SPEC-063 AC 8a: a long toast with a two-word name wraps on two rows instead of shrinking below the floor
+    pillAt({ x, y, w: Math.min(w, UW - 2 * c(O().badgeX)), h }, t.text, "online:toast", O().banner);   // SPEC-063: a long toast with a two-word name wraps on two rows instead of shrinking below the floor
   }
   if (net.ping === null) return;
   const text = L().pingMs(net.ping), sz = c(PHONE ? O().phoneText - 2 : O().badgeSize), w = c(PHONE ? O().phoneBadgeW : O().badgeW), h = c(PHONE ? O().phoneBadgeH : O().badgeH), x = c(O().badgeX), y = c(PHONE ? O().phoneBadgeY : O().badgeY);
@@ -242,7 +242,7 @@ const drawConnecting = () => drawText(L().connecting, "online:connecting");
 // SPEC-014 review fix: on the web (an address the page was fetched from) "The game needs an update" has a way out — the newest version is asked for and the page reloads (index.html is network-first, so the new
 // modules come with the reload). An app from a store has none: the store updates it.
 const webPage = () => /^https?:$/.test(location.protocol);
-// SPEC-060 AC 9 / SPEC-061 AC 7: an installed app (SPEC-054: Capacitor's WebView, which also serves https://localhost) has no web page to reload: its Update now (app-update.js) fetches the newest game files, or
+// SPEC-061: an installed app (Capacitor's WebView, which also serves https://localhost) has no web page to reload: its Update now (app-update.js) fetches the newest game files, or
 // opens Google Play's update when the files need a newer app. `?app=1` is the test door (like ?standalone=1)
 const nativeApp = () => {
   try { return isNative() || new URLSearchParams(debugSearch()).get("app") === "1"; } catch (e) { return false; }
@@ -312,7 +312,7 @@ function pillAt(r, text, id, color, size = c(PHONE ? O().phoneText : O().text - 
   if (PHONE) noteText("main", b.sz);
 }
 function banner(spots) {
-  // SPEC-014 AC 4: a drop while this device is online is the server's (a deploy restarts the Rooms): "The server is updating, back in a moment" — only an offline device says plain "Reconnecting…"
+  // SPEC-014: a drop while this device is online is the server's (a deploy restarts the Rooms): "The server is updating, back in a moment" — only an offline device says plain "Reconnecting…"
   if (net.status === "reconnecting" && spots.banner) pillAt(spots.banner, "📶 " + (navigator.onLine === false ? L().reconnecting : L().serverRestart), "online:banner", O().banner);
   const t = st().toast;
   if (net.status !== "reconnecting" && t && ui.T - t.t < O().toast && spots.toast) pillAt(spots.toast, t.text, "online:toast", O().banner);
@@ -339,7 +339,7 @@ function codeRow(f, y, h, title, big) {
   rect("online:code", f.X0 + capW + g, y, codeW, h, code, { size: cs });
   mk("online:share", f.X1 - shareW, y + (h - B) / 2, shareW, B, shareText, M().friends, () => parentGate(doShare));
 }
-// SPEC-076 AC 7e: a level that hides a sticker has its slot at the chip's end — the sticker this device has found, or its silhouette (the same routine as the level card's) — and the chip is wider by it
+// SPEC-076: a level that hides a sticker has its slot at the chip's end — the sticker this device has found, or its silhouette (the same routine as the level card's) — and the chip is wider by it
 const chipSlot = h => h * R().chipPic + c(R().chipPad);
 const chipWidth = h => { const ch = lobby.chosen(); return c(PHONE ? R().phoneChipW : R().chipW) + (levelFind(ch.world, ch.n) ? chipSlot(h) : 0); };
 // the small card of the level the room will play: its world's picture, "Level 3", the share of the coins (the same for the owner and for his friends)
@@ -391,7 +391,7 @@ function shareRow(r) {
   const text = `${L().shareLabel}: ${pct} %`, px = x + B + g, pw = w - 2 * B - 2 * g, f2 = fitText(text, px + pw / 2, r.y + r.h / 2 + 1, c(PHONE ? O().phoneText + 2 : O().text + 2), pw, "center", M().ink, 900, minMain());
   rect("online:sharePct", px, r.y, pw, r.h, text, { size: f2, pct });
 }
-// SPEC-063 AC 8a (the tests, __bb.nameLayout): where a name goes — in a slot of the waiting screen (the owner's view: the strip for ✕ is kept), over a head in the level (a player's own tag, another kid's), in a toast
+// SPEC-063 (the tests, __bb.nameLayout): where a name goes — in a slot of the waiting screen (the owner's view: the strip for ✕ is kept), over a head in the level (a player's own tag, another kid's), in a toast
 // (the lobby's and the level's). The same functions the drawing calls, on the geometry of this screen size; `fit: false` = it does not fit even at the floor, `min` = that floor, `rows` = how it is written
 export function nameLayout(kind, text) {
   const f = PHONE ? phoneFrameGeom() : menuFrameGeom(), W = f.X1 - f.X0, rows = (b, maxW, max = 2) => ({ rows: b.rows, sz: b.sz, fit: b.fit && b.rows.length <= max, min: minMain(), box: { w: b.w, maxW } });

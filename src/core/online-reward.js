@@ -1,4 +1,4 @@
-// SPEC-046 AC 1-3: the coins of an online level — the split between the host and his friends. Pure and headless (no client imports): the Room computes it, the tests
+// SPEC-046: the coins of an online level — the split between the host and his friends. Pure and headless (no client imports): the Room computes it, the tests
 // check it. The host's reward is the single-play one (computeReward); `levelCoins` is the part that comes from the level itself, and every friend adds a bonus to it.
 import { CFG } from "./config.js";
 import { FULL, applyGain, mapOfProgress, progressOfMap } from "./progress-rules.js";
@@ -6,7 +6,7 @@ import { FULL, applyGain, mapOfProgress, progressOfMap } from "./progress-rules.
 // the reasons of computeReward's parts that come from the level itself (not from one kid's hugs or picked-up stars): the win line, the new stars and the rests
 const LEVEL_REASONS = Object.freeze(["firstWin", "replay", "newStars", "rests"]);
 
-/** SPEC-046 AC 4: the share of the level's coins that goes to the friends — a whole percent 0…100 in steps of CFG.ONLINE.SHARE_STEP (the Room, the protocol, the save and the lobby all ask this one) */
+/** SPEC-046: the share of the level's coins that goes to the friends — a whole percent 0…100 in steps of CFG.ONLINE.SHARE_STEP (the Room, the protocol, the save and the lobby all ask this one) */
 export const validShare = v => Number.isInteger(v) && v >= 0 && v <= 100 && v % CFG.ONLINE.SHARE_STEP === 0;
 
 /**
@@ -19,7 +19,7 @@ export function levelCoinsOf(reward) {
 }
 
 /**
- * AC 1: `bonus = min(friends × FRIEND_BONUS, FRIEND_BONUS_MAX)`, `pool = round(levelCoins × (1 + bonus))`, `friendsPool = floor(pool × share / 100)`,
+ * `bonus = min(friends × FRIEND_BONUS, FRIEND_BONUS_MAX)`, `pool = round(levelCoins × (1 + bonus))`, `friendsPool = floor(pool × share / 100)`,
  * `each = friends ? floor(friendsPool / friends) : 0`, `owner = pool − each × friends` (the rounding stays with the host).
  * @param {{ levelCoins: number, friends: number, share: number }} a
  * @returns {{ pool: number, bonusCoins: number, owner: number, each: number }}

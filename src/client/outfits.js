@@ -1,5 +1,5 @@
 // SPEC-011: the wardrobe state and looks: makeLook, BOSS_LOOKS, skinSel/skinKeep, try-on (tryingOn, endTryOn), buyLook,
-// adoptWorn, fitOutfitsToOwned, botOutfit. Client module (moved out of index.html in Phase C).
+// adoptWorn, fitOutfitsToOwned, botOutfit. Client module.
 
 import { progress, spendCoins } from "../core/economy.js";
 import { clamp, vrand } from "../core/util.js";
@@ -34,15 +34,14 @@ export const BOSS_LOOKS = Object.freeze({
   city: { shirt: "#4d8b3a", pants: "#3b6db5", shoes: "#7c5a33", trim: "#facc15", parts: ["hardhat", "vest", "cone"] },          // оранжевая каска, жилет, конус
   school: { shirt: "#eb3e42", pants: "#3b6db5", shoes: "#5b3a29", trim: "#f8fafc", parts: ["overshirt", "tie", "bag"] }        // рубашка в пятнах поверх футболки, галстук, сумка
 });
-// SPEC-009: skinSel — что показано (на экране нарядов можно примерить купленное и ещё не купленное), skinKeep — последний
-// свой вид (только купленное или бесплатное): его сохраняет bebebe-outfits (форма — индексы, как раньше) и с ним начинается игра
-// SPEC-021: папа; SPEC-078: extra — аксессуар малыша (0 = ничего), dadExtra — аксессуар папы (индекс в DAD_EXTRAS)
+// skinSel — что показано (на экране нарядов можно примерить купленное и ещё не купленное), skinKeep — последний
+// свой вид (только купленное или бесплатное): его сохраняет bebebe-outfits (форма — индексы) и с ним начинается игра
+// папа; extra — аксессуар малыша (0 = ничего), dadExtra — аксессуар папы (индекс в DAD_EXTRAS)
 const DEFAULT_SKINS = { p1: { hair: 0, hat: 1, jacket: 0, pants: 0, extra: 0 }, p2: { hair: 1, hat: 4, jacket: 1, pants: 3, extra: 0 }, big: BIG_SKINS.findIndex(q => q.id === "dad"), dadExtra: 0 };
 export const cloneSkins = o => ({ p1: { ...o.p1 }, p2: { ...o.p2 }, big: o.big, dadExtra: o.dadExtra });
-// SPEC-021: v — версия формы bebebe-outfits (писали 2; SPEC-025: ключ только читается). В сохранении без неё или с v < DAD_SINCE_V (до SPEC-021) big: 0 —
-// почти всегда «не выбирал» (Классика была образом по умолчанию), поэтому такой Большой становится папой (решение координатора,
-// BACKLOG: проверить с Андреем); другие номера остаются. Классика, выбранная после этого, сохраняется с v и остаётся Классикой.
-const DAD_SINCE_V = 2;   // SPEC-025: the old key is only read now (bebebe-save stores ids)
+// SPEC-021: v — версия формы bebebe-outfits. В сохранении без неё или с v < DAD_SINCE_V big: 0 — почти всегда «не выбирал» (Классика была образом по умолчанию),
+// поэтому такой Большой становится папой (решение координатора); другие номера остаются. Классика, выбранная после этого, сохраняется с v и остаётся Классикой.
+const DAD_SINCE_V = 2;
 // чистая функция «сохранение → наряды» (то же при запуске; тесты проверяют формы через __bb.loadOutfits); никогда не бросает
 export function loadOutfits(sv) {
   const out = cloneSkins(DEFAULT_SKINS);
@@ -52,7 +51,7 @@ export function loadOutfits(sv) {
   out.big = (Number(sv.v) || 0) < DAD_SINCE_V && big === 0 ? DEFAULT_SKINS.big : clamp(big | 0, 0, BIG_SKINS.length - 1);
   return out;
 }
-// SPEC-025 AC 3c: in bebebe-save the outfits are stored by item id — { p1: { hair, hat, jacket, pants, extra }, p2: {…}, big, dadExtra } (SPEC-078: `big` stays a plain id, so Dad's accessory is a field of its own) — so a list
+// SPEC-025: in bebebe-save the outfits are stored by item id — { p1: { hair, hat, jacket, pants, extra }, p2: {…}, big, dadExtra } (SPEC-078: `big` stays a plain id, so Dad's accessory is a field of its own) — so a list
 // may change its order; an unknown id (or a broken shape) falls back to that slot's default. Pure, never throw
 const BIG_SLOT = BIG_SKINS;
 export const outfitsToIds = o => ({ p1: Object.fromEntries(Object.keys(SLOTS).map(k => [k, SLOTS[k][o.p1[k]].id])),
@@ -92,7 +91,7 @@ let tryingOn = false;  // на экране нарядов примерено н
 // SPEC-078: an accessory worn that is not earned is a try-on too (lockedItems is what the Buy button sells, and an accessory is never sold: it is not in it)
 const wornUnearned = () => ["p1", "p2"].some(k => !ownsItem("extra", skinSel[k].extra)) || !ownsItem("dadExtra", skinSel.dadExtra);
 const updateTryOn = () => { tryingOn = ["p1", "p2", "big"].some(k => lockedItems(k).length > 0) || wornUnearned(); };
-// SPEC-025 AC 7d: arming or disarming «Купить» makes it another button — the screen changed (setBuyArmed)
+// SPEC-025: arming or disarming «Купить» makes it another button — the screen changed (setBuyArmed)
 function setBuyArmed(v) { if (v !== buyArmed) { buyArmed = v; screenChanged(); } }
 export let buyArmed = null;   // колонка («p1» | «p2» | «big»), где кнопку «Купить» уже нажали раз: второе нажатие покупает
 // примеренные некупленные вещи колонки: [{ slot, idx, id, price }]
@@ -181,6 +180,6 @@ export function adoptWorn() {
   if (changed) saveProgress();
 }
 
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (SPEC-011: other modules change this module's state only through them)
 export function setSkinSel(v) { skinSel = v; }
 export function setSkinKeep(v) { skinKeep = v; }

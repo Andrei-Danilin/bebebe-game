@@ -1,4 +1,4 @@
-// SPEC-014 AC 13: the new site's side of the save move. The old address (GitHub Pages) ends with a farewell page that packs the kids' saves into the URL fragment
+// SPEC-014: the new site's side of the save move. The old address (GitHub Pages) ends with a farewell page that packs the kids' saves into the URL fragment
 // of this site (#move=BB1.<base64url of the JSON>.<checksum>: the parents' code, see save.js; a fragment is never sent to a server) and opens it. Here, once at the start:
 // - the fragment is read and removed from the address bar (history.replaceState) whatever it held;
 // - it is validated by the save module's own reader (readCode: prefix, checksum, root; a newer version is refused) and capped at CFG.MOVE_MAX bytes of JSON — a broken or

@@ -1,4 +1,4 @@
-// SPEC-040 AC 9 (RR-49): text widths and fits are measured once, not on every frame. textW(text) is ctx.measureText(text).width of the screen's
+// SPEC-040 (RR-49): text widths and fits are measured once, not on every frame. textW(text) is ctx.measureText(text).width of the screen's
 // context at its current font, remembered per (font, text): every frame of a menu draws the same texts at the same sizes, so after the first
 // frame nothing is measured. fitText / wrapText / labelFit (text.js) also remember their result per (text, size, weight, width, …) in `fits`.
 // Both memos are cleared when the language changes, when a test changes LOOK.TEXT_TEST_SCALE (the results do not depend on it; cleared all the same), when the screen is refitted (resize, rotation), when a font finishes loading (the metrics

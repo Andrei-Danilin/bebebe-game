@@ -1,5 +1,5 @@
 // SPEC-011: the two canvases, fit() (letterbox / phone full screen, the pixel ratios), UW/UH, isTouch, STANDALONE, PHONE, sim mode
-// (simMode, sim()). Client module (moved out of index.html in Phase C).
+// (simMode, sim()). Client module.
 
 import { H, W } from "../core/config.js";
 import { LOOK } from "./look.js";
@@ -26,7 +26,7 @@ export function isStandalone() {
   } catch (e) { return false; }
 }
 export const STANDALONE = isStandalone();                 // режим отображения не меняется за сессию
-// SPEC-038 AC 4 (RR-34): кнопка «во весь экран» — только где она что-то делает: есть Fullscreen API (обычный или webkit; на iPhone
+// SPEC-038 (RR-34): кнопка «во весь экран» — только где она что-то делает: есть Fullscreen API (обычный или webkit; на iPhone
 // Safari его нет) и это не установленное приложение. Решается при рисовании: HUD (hud.js, phone.js) и сдвиг кнопок рядом
 export const fullscreenShown = () => !STANDALONE && !isNative() && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 // Телефон (SPEC-005): сенсорный экран с короткой стороной ≤ PHONE_MAX_SHORT_SIDE; ?phone=1 / ?phone=0 — принудительно.
@@ -39,7 +39,7 @@ function isPhone() {
   } catch (e) { return false; }
 }
 export const PHONE = isPhone();                           // решается один раз при запуске, как STANDALONE
-// SPEC-038 AC 2 / 3: «поверни устройство» — только на телефоне (PHONE или сенсорный экран с короткой стороной ≤ PHONE_MAX_SHORT_SIDE),
+// SPEC-038: «поверни устройство» — только на телефоне (PHONE или сенсорный экран с короткой стороной ≤ PHONE_MAX_SHORT_SIDE),
 // пока он стоит вертикально. Планшет (в том числе окно iPadOS вдвое уже экрана) и высокое окно компьютера играют в портрете
 // с полями; screen — весь экран устройства, а не окно. Считается каждый раз: окно меняется
 export function rotateWall() {
@@ -59,8 +59,8 @@ function playArea() {
 
 export let afterFit = null;             // SPEC-039: what fit() does last, given the old CSS width (input.js's initInput sets it: the name input)
 export let onFit = null;               // телефон: 3D-камера подстраивается под форму холста (задаётся в разделе 3D)
-export let fitCount = 0;               // SPEC-038 AC 2: сколько раз fit() переделал холсты (для теста: пачка resize — один раз)
-// SPEC-038 AC 2 (RR-72): пачка resize / orientationchange за кадр — один fit() (он пересоздаёт оба холста). Событие только ставит флаг;
+export let fitCount = 0;               // SPEC-038: сколько раз fit() переделал холсты (для теста: пачка resize — один раз)
+// SPEC-038 (RR-72): пачка resize / orientationchange за кадр — один fit() (он пересоздаёт оба холста). Событие только ставит флаг;
 // fit() делает начало следующего кадра игры (runQueuedFit в tick, ДО рисования: кадр не рисуется на старых размерах); rAF — запасной
 // путь, когда цикл кадров не идёт (sim: tick выходит; вкладка скрыта)
 let fitQueued = false, fitFallback = false;
@@ -104,7 +104,7 @@ export function fit() {
   if (afterFit) afterFit(oldCSSW);                           // SPEC-039: devices.js's name input (телефон повернули — имя сохраняем, поле закрываем)
 }
 
-// setters (SPEC-011 AC 5: other modules change this module's state only through them)
+// setters (SPEC-011: other modules change this module's state only through them)
 export function setOnFit(v) { onFit = v; }
 export function setAfterFit(v) { afterFit = v; }
 export function setSimMode(v) { simMode = v; }          // SPEC-039: sim() (debug.js) switches it; it rebuilds the 3D and the art itself

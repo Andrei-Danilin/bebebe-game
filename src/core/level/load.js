@@ -1,4 +1,4 @@
-// SPEC-011 (from build.js): loading a level for the game — the attempt loop of validate.js, the cache of the accepted attempt. Core module.
+// SPEC-011: loading a level for the game — the attempt loop of validate.js, the cache of the accepted attempt. Core module.
 import { CFG } from "../config.js";
 import { applyWorld, generateLevel } from "./build.js";
 import { levelKey, levelType } from "./generate.js";

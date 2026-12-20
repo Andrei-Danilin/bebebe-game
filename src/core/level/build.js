@@ -4,7 +4,7 @@ import { CELL, CFG, COLS, H, ROWS, W } from "../config.js";
 import { mulberry32, noGameRng } from "../util.js";
 import { levelSeed, levelTier, levelType, placeHomes } from "./generate.js";
 import { LAYOUTS, hWallTo, vWallTo } from "./layouts.js";
-import { cellIdx } from "../grid.js";
+import { allReached, cellIdx, floodFree } from "../grid.js";
 import { buildGrids } from "../world.js";
 import { fitTrick, placeTrick, makeTrick } from "../tricks/index.js";
 import { G } from "../active.js";
@@ -84,20 +84,6 @@ export function applyWorld(gen) {
 }
 
 export function connectivity() {
-  const N = COLS * ROWS, seen = new Uint8Array(N);
-  const s = cellIdx(G.spawns.small[0].x, G.spawns.small[0].y);
-  if (G.blocked[s]) return { ok: false, seen };
-  const q = [s]; seen[s] = 1;
-  while (q.length) {
-    const i = q.pop(), cx = i % COLS, cy = (i / COLS) | 0;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
-      const j = ny * COLS + nx;
-      if (!G.blocked[j] && !seen[j]) { seen[j] = 1; q.push(j); }
-    }
-  }
-  let ok = true;
-  for (let i = 0; i < N; i++) if (!G.blocked[i] && !seen[i]) { ok = false; break; }
-  return { ok, seen };
+  const s = cellIdx(G.spawns.small[0].x, G.spawns.small[0].y), seen = floodFree(s, G.blocked);
+  return { ok: !G.blocked[s] && allReached(G.blocked, seen), seen };
 }

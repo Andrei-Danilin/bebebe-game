@@ -1,4 +1,4 @@
-// SPEC-039 (from game.js): the active game's effect queue and event log — emit (an effect for the client), logEvent / logEcon (the
+// SPEC-039: the active game's effect queue and event log — emit (an effect for the client), logEvent / logEcon (the
 // gameplay log) and the practice's hint flags the log feeds. A leaf over the config and the active game, so every rule module can
 // use it without importing the game (game.js imports the rules, not the other way round). Core module.
 import { CFG } from "./config.js";
@@ -6,7 +6,7 @@ import { G } from "./active.js";
 
 /** @import { GameEvent } from "./game.js" */
 
-// SPEC-040 AC 10 (RR-51): the gameplay log is a fixed-size ring (CFG.EVENT_LOG_MAX events) over plain data — g.events, an array, and g.eventsHead,
+// SPEC-040 (RR-51): the gameplay log is a fixed-size ring (CFG.EVENT_LOG_MAX events) over plain data — g.events, an array, and g.eventsHead,
 // the index of the oldest event once the log is full (a game stays plain data: structuredClone keeps the ring whole). Every reader (filter,
 // find, some, map, length, for … of) works as before, in time order, while the log has not wrapped; pushEvent overwrites the oldest event once
 // it is full instead of splicing the whole log down at every event. After a wrap the array is not in time order: orderedEvents(g) is (the
@@ -32,13 +32,13 @@ export function eventsSince(seq, g = G) {
 }
 /** @param {{ events: GameEvent[], eventsHead: number }} [g] */
 export function clearEvents(g = G) { g.events.length = 0; g.eventsHead = 0; }
-// SPEC-012 AC 5: an effect for the client (it plays it as today): sfx { name, slot? } (SPEC-047: a sound of assets/audio or an old beep; slot — who made it:
+// SPEC-012: an effect for the client (it plays it as today): sfx { name, slot? } (SPEC-047: a sound of assets/audio or an old beep; slot — who made it:
 // a Little One's slot or "big" — the client plays the sounds of slots that are not on this device quieter), burst { kind, x, y, n, color }, pop { key, args, x,
 // y, color, meaning } (an I18N key and its arguments — key null: args[0] is the text itself, a number or a sign), shake { t },
 // wave { x, y, r } (a wide push ring), hint { kind: "kit" | "kitOff" | "heard" | "practice", slot, step }, mood { level }
 /** @param {string} type @param {object} [data] */
 export function emit(type, data) { if (G.fx) G.fx.push({ type, ...data }); }
-// SPEC-012 AC 6 / 6b / 10: the events the client acts on — coins (a star), spent (a kiss, a kit, a glove charge), result (a level
+// SPEC-012: the events the client acts on — coins (a star), spent (a kiss, a kit, a glove charge), result (a level
 // won), practiceWin: logged in the gameplay log like any event, and handed to the client in the effect queue ({ type: "game", e })
 // so it applies each exactly once (the economy, the win screen, the next tutorial step)
 /** @param {string} type @param {object} [data] @returns {GameEvent} */
@@ -46,7 +46,7 @@ export function logEcon(type, data) { const e = logEvent(type, data); if (G.fx) 
 /** @param {string} type @param {object} [data] @returns {GameEvent} */
 export function logEvent(type, data) {
   const e = { t: G.stats.time, type, ...data };
-  pushEvent(G, e);                                           // SPEC-040 AC 10: a ring — nothing is moved when the log is full
+  pushEvent(G, e);                                           // SPEC-040: a ring — nothing is moved when the log is full
   if (G.tutorialGame === 2) tutorialNote(e);                 // SPEC-029: подсказки тренировки 2
   return e;
 }
