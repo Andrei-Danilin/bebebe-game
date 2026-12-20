@@ -27,6 +27,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Fixed
 
+- Small fixes (SPEC-107): the win screen no longer skips itself when you are still pressing Space or Enter for kisses; a sleeping gamepad no longer pauses a level you play on the keyboard; turning the phone while a room code is typed no longer joins the room; the menu music comes back after a file error; Winter footprints are drawn once on slow connections; Android: an update never switches over a save that failed to write; "Erase all data" says so when the device kept the save.
 - The arrows on buttons look the same on Android as everywhere else (SPEC-091).
 
 ## [1.0.1] - 2026-12-17

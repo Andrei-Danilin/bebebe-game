@@ -76,7 +76,7 @@ async function boot() {
   // SPEC-011 AC 3b: сторона клиента в порту hooks (Phase C: src/client/main.js) — до загрузки сохранений и до первой игры
   setHooks({ rebuild: rebuild3D });
   // SPEC-025 AC 3b: the save module loads (and migrates, recovers) the save before the first level is built (storage is async)
-  await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin keeps localStorage)
+  await useNativeStorage();                   // SPEC-054 AC 5: in the app the save lives in the native backend (a dead plugin: the game plays from memory, never from localStorage)
   await loadSave();
   initAppUpdate({ settled: savesSettled, issued: { get: acceptedIssued, set: setAcceptedIssued } });   // SPEC-097: the app (only) makes its updater; a game update is never started by itself, the home note's button does it
   // SPEC-014 AC 13: a #move= saved game of the old address — taken now by a device with no progress (before the first level and the first-run screens), else asked on the home screen

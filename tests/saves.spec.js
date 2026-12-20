@@ -404,6 +404,71 @@ test("writes reach an async backend in call order", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+// SPEC-107 (B1): the settle answers for every write of the flush, not for the last one — a native bridge answers in any order
+// a sync backend whose writes of the main key follow window.__plan once the test sets it: [delay ms, stored] per call (else 5 ms, stored); window.__stored = what it holds
+const planBackend = page => page.addInitScript(() => {
+  const store = {};
+  window.__stored = store; window.__plan = [];
+  window.__bbSaveBackend = {
+    sync: true,
+    get: k => Promise.resolve(k in store ? store[k] : null),
+    set: (k, v) => new Promise(r => { const [ms, ok] = (k === "bebebe-save" && window.__plan.shift()) || [5, true]; setTimeout(() => { if (ok) store[k] = v; r(ok); }, ms); }),
+    remove: k => { delete store[k]; return Promise.resolve(true); },
+    keys: () => Promise.resolve(Object.keys(store))
+  };
+});
+
+test("savesSettled waits for every write and says false when one was not stored, whatever the last one answered", async ({ page }) => {
+  await planBackend(page);
+  const errors = await openGame(page, { sim: true });
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    await new Promise(x => setTimeout(x, 300));
+    const ok = await b.save.settled();
+    window.__plan = [[60, false]];                          // the main write is slow and fails; the next key is stored quickly
+    b.progress.coins += 1; b.save.queue(); b.save.flush();
+    b.reportError(new Error("another key, answered at once"));
+    const t0 = performance.now(), bad = await b.save.settled();
+    return { ok, bad, waited: performance.now() - t0 };
+  });
+  expect(r.ok, "all stored").toBe(true);
+  expect(r.bad, "the main key was not stored").toBe(false);
+  expect(r.waited, "it waited for the slow main write").toBeGreaterThan(30);
+  void errors;
+});
+
+test("savesSettled: the newest write of the main key decides, an older one answering last does not clear a failure", async ({ page }) => {
+  // the first write stores slowly, the second fails quickly, every later one fails too: after both answered, the save is not stored
+  await planBackend(page);
+  await openGame(page, { sim: true });
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    await new Promise(x => setTimeout(x, 300));
+    window.__plan = [[150, true], [5, false], [5, false], [5, false]];
+    b.progress.coins += 1; b.save.queue(); b.save.flush();   // slow, stores
+    b.progress.coins += 1; b.save.queue(); b.save.flush();   // fast, fails
+    await new Promise(x => setTimeout(x, 400));              // both have answered, the slow one last
+    return await b.save.settled();
+  });
+  expect(r, "the newest write failed: not settled").toBe(false);
+});
+
+test("savesSettled: after a failed write of the main key it writes the save again, and the answer is the retry's", async ({ page }) => {
+  await planBackend(page);
+  await openGame(page, { sim: true });
+  const r = await page.evaluate(async () => {
+    const b = window.__bb;
+    await new Promise(x => setTimeout(x, 300));
+    window.__plan = [[5, false]];                           // the next write fails, the retry stores
+    b.progress.coins += 7; b.save.queue(); b.save.flush();
+    await new Promise(x => setTimeout(x, 100));
+    const ok = await b.save.settled();
+    return { ok, coins: JSON.parse(window.__stored["bebebe-save"]).progress.coins, now: b.progress.coins };
+  });
+  expect(r.ok, "the retry stored it").toBe(true);
+  expect(r.coins, "and what is stored is the newest save").toBe(r.now);
+});
+
 // ---------- SPEC-066: a hostile or damaged save never stops the game; newer data survives a rollback ----------
 // the four keys that name something an object has already (a text, not an object literal: JSON.parse makes `__proto__` an own key)
 const PROTO = ["constructor", "__proto__", "toString", "hasOwnProperty"];

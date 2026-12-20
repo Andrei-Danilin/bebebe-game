@@ -242,7 +242,6 @@
         "updateItems": 19
       },
       "src/core/snapshot.js": {
-        "decodeTrick": 16,
         "encodeTrick": 20
       },
       "src/core/soundloops.js": {

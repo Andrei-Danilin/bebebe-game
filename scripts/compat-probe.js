@@ -105,7 +105,7 @@ const TRICK_STATES = {
   bell: { ph: 2, rings: 3 }, waves: { up: true, k: 0.5 }, footprints: { prints: [{ x: 1.04, y: 2.06, t: 3.5, id: 4, dir: 1.2, side: 1 }] }
 };
 // the fields a decoder reads: the names after `<param>.` in its source (comments removed) — a new `s.field` read means the Room must send it
-const DECODERS = { decodeLittle: ["s"], decodeBig: ["nb"], decodeItem: ["it"], decodeStar: ["s"], decodeKiss: ["q"], decodeShot: ["q"], decodeRain: ["rs"], decodeTrick: ["ts", "o"], decodeHud: ["hud"] };
+const DECODERS = { decodeLittle: ["s"], decodeBig: ["nb"], decodeItem: ["it"], decodeStar: ["s"], decodeKiss: ["q"], decodeShot: ["q"], decodeRain: ["rs"], decodeTrick: ["ts", "o"], decodeTrail: ["ts", "o"], decodeHud: ["hud"] };
 function decoderFields(core) {
   const out = {};
   for (const [name, params] of Object.entries(DECODERS)) {

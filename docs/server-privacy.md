@@ -28,7 +28,7 @@ picked indices belong is a refused message and appears in no log). The save, the
 | **Stats** Durable Object, storage | Counts only: how many kids each live room has (the room is known by the hash that is its Durable Object id, not by its code), and today's (UTC) number of rooms created, slow steps, protocol errors, refused joins | the room's entry goes when it closes; the day's counts when the day changes. Read by `GET /metrics` (staging and production: only with the secret `METRICS_KEY` header; open only on a local `npm run online:dev`) |
 | Logs | Event names and numbers (`room_created`, `player_joined` with a slot number, `level_end` with counts, `rate_limited_joins`, …) | **Production: Workers Logs are off.** Staging: on, without per-request invocation logs (the request address contains the room code). `wrangler tail` shows the same lines |
 
-The session token a kid gets in `welcome` lives in his browser's memory for the session and in the open socket; it is not written to his device. The server can recognise a
+The session token a kid gets in `welcome` lives in his browser's memory for the session; it is not written to his device, and the server keeps only its SHA-256. The server can recognise a
 returning kid after a deploy or a short drop only by comparing the hash. It is a random value per session, not an identifier of a person or a device.
 
 **Never kept, never logged:** an IP address, a typed name, a room code in a log line, a session token or its raw value, the owner's key, a save, an email, an account, a

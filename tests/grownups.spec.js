@@ -213,7 +213,7 @@ test("every adult action calls the gate", { tag: "@fast" }, () => {
   expect(screen).toMatch(/const adult = fn => hide\(\(\) => parentGate\(fn\)\);/);
   // review fix: erasing everything asks the gate again even on the screen (askGate, not the screen's pass)
   expect(screen).toMatch(/id: ID \+ "erase",[^}]*act: hide\(askErase\)/);
-  expect(src).toMatch(/export const askErase = \(\) => askGate\(confirmErase, false\);/);
+  expect(src).toMatch(/export const askErase = \(\) => askGate\(eraseQuestion, false\);/);
   expect(src, "the screen itself is behind the gate").toMatch(/export function openGrownUps\(\) \{ parentGate\(\(\) => \{[^\n]*setMode\("grownups"\)/);
   expect(src, "on the screen an action passes at once").toMatch(/if \(mode === "grownups"\) \{ onPass\(\); return; \}/);
   expect(fs.readFileSync(path.join(__dirname, "..", "src", "client", "ui", "online.js"), "utf8"), "the Share of a room's link asks the gate too (SPEC-056, docs/store/play-console.md)").toMatch(/mk\("online:share",[^\n]*\(\) => parentGate\(doShare\)\)/);
@@ -340,6 +340,43 @@ test("erase all data: every bebebe-* key goes, the old keys too; the game starts
     keys: Object.keys(localStorage).filter(k => k.startsWith("bebebe-") && k !== "bebebe-save-backup").sort() }));   // the new game's own save (and its backup)
   expect(r).toEqual({ coins: 0, intro: false, name: "Player 1", keys: ["bebebe-save"] });
   expect(errors.filter(e => !e.includes("test: for the log"))).toEqual([]);
+});
+
+// the grown-ups page → Erase all data → the gate answered: the question "Erase?" is up
+async function askErase(page) { await openPage(page); await pageAct(page, "eraseAll"); await answerGate(page); }
+// SPEC-107 (S5): a store that keeps the save after the erase (a silent or failing store) is told, not reloaded as if it were empty
+test("erase all data: a store that keeps the save says so and asks again, with no reload; once the store lets go it reloads", async ({ page }) => {
+  await page.addInitScript(() => {
+    const store = {};
+    window.__stuck = true; sessionStorage.setItem("loads", String((Number(sessionStorage.getItem("loads")) || 0) + 1));
+    window.__bbSaveBackend = {
+      get: k => Promise.resolve(k in store ? store[k] : null),
+      set: (k, v) => { store[k] = v; return Promise.resolve(true); },
+      remove: k => { if (window.__stuck && k === "bebebe-save") return Promise.resolve(false); delete store[k]; return Promise.resolve(true); },
+      keys: () => Promise.resolve(Object.keys(store))
+    };
+  });
+  const errors = await openGame(page);
+  await askErase(page);
+  await pageAct(page, "eraseYes");
+  await page.waitForFunction(() => /Erasing did not work/.test(document.getElementById("grownups")?.textContent || ""));
+  expect(await page.evaluate(() => sessionStorage.getItem("loads")), "no reload").toBe("1");
+  expect(await page.evaluate(() => [...document.querySelectorAll("#grownups button")].map(b => b.dataset.act)), "the question again").toEqual(["eraseYes", "eraseNo"]);
+  await page.evaluate(() => { window.__stuck = false; });
+  await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
+  expect(errors).toEqual([]);
+});
+
+// a store that cannot be read and writes nothing (blocked storage, a dead plugin): there is nothing to keep, so the erase is done and the page reloads, not asks for ever
+test("erase all data: a store that cannot be read, where this session saves nothing, counts as erased", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__bbSaveBackend = { sync: true, get: () => Promise.resolve(undefined), set: () => Promise.resolve(false), remove: () => Promise.resolve(false), keys: () => Promise.resolve([]) };
+  });
+  const errors = await openGame(page);
+  expect(await page.evaluate(() => window.__bb.save.info.saveOff), "saving is off").toBe(true);
+  await askErase(page);
+  await Promise.all([page.waitForEvent("load"), pageAct(page, "eraseYes")]);
+  void errors;
 });
 
 // ---------- AC 6c: the parents' code ----------

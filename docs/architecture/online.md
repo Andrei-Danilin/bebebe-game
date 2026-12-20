@@ -122,7 +122,7 @@ Node only, no dependency. Results and prices: `docs/server-capacity.md`, `docs/r
 ### Room
 
 `online/src/room.js`: one Durable Object per code.
-- **Hibernation API** (`ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose` / `webSocketError`); per-socket `{ slot, token }` in the socket attachment.
+- **Hibernation API** (`ctx.acceptWebSocket`, `webSocketMessage` / `webSocketClose` / `webSocketError`); per-socket `{ slot, nd? }` in the socket attachment (`nd`: the network-debug flag; no token).
 - **SQLite** storage (`new_sqlite_classes` migration in `wrangler.toml`); the lobby is one `lobby` key.
 - **Alarms:** one, at the earliest of
   - a dropped slot's expiry (`REJOIN_TIME`);
@@ -152,7 +152,7 @@ Node only, no dependency. Results and prices: `docs/server-capacity.md`, `docs/r
 - `endPlay` runs `leavePlay` / `touch` / `changed()` in a `finally`; a failure of `gearBack` / the last snapshot / `settle` is logged as `settle_failed` and that level sends no results.
 
 **Tokens.**
-- The session token the kid gets in `welcome` is random per session, lives in the socket attachment and the client's memory, never on the device and never a device id.
+- The session token the kid gets in `welcome` is random per session and lives only in the client's memory (the Room keeps its SHA-256, `tokenHash`, not the token and not in the socket attachment), never on the device and never a device id.
 - The Room stores only its **SHA-256** (`tokenHash`), so a rejoin survives an eviction.
 - `ownerKey`: `POST /rooms` returns a one-time key (kept hashed in the lobby until the first `hello` that presents it). Only that hello becomes the owner; a stranger who guesses the code first is a guest.
 - `remove` bans the kid's token hash for this room (`lobby.banned`, at most 200).

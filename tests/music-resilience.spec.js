@@ -289,3 +289,21 @@ test("SPEC-097 AC 9 / 10: a theme refused three times is asked again after waits
   expect((await errorLines(page)).length, "one line for the whole run of failures").toBe(1);
   expect(errors.filter(e => e.includes("music:"))).toEqual([]);
 });
+
+// SPEC-107 (B4): a track that failed after it played is thrown away with its name as the current one — so the music starts again when the file is back
+test("a theme whose element fails after it played is started again when the file is back (the failed track is no longer the current one)", async ({ page }) => {
+  await spyAudios(page);
+  let broken = false;
+  await page.route("**/assets/audio/theme.mp3", r => (broken ? r.fulfill({ status: 404, body: "no" }) : r.continue()));
+  await openGame(page);
+  await gesture(page);
+  await untilTrack(page, "theme");
+  await advancing(page, 0);
+  broken = true;
+  await page.evaluate(() => { const el = window.__audios.find(e => !e.paused && (e.getAttribute("src") || "").includes("theme")); el.src = el.getAttribute("src"); });   // asked again: a real media error of its own file
+  await page.waitForFunction(() => window.__bb.audio.music.failed === true, null, { timeout: 10_000 });
+  await page.waitForTimeout(1500);                                  // the retry wait passed: the failed track is gone, a new one asks for the file
+  broken = false;
+  await page.waitForFunction(() => window.__bb.audio.music.failed === false && window.__bb.audio.music.playing === 1, null, { timeout: 15_000 });
+  await advancing(page, (await info(page)).time, 8000);
+});

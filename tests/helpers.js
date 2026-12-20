@@ -163,6 +163,23 @@ async function openGameHttp(page, { lang = "en", query = "", clearStorage = true
   return errors;
 }
 
+// SPEC-107: the win screen takes no Space / Enter / Q for LOOK.WIN_KEY_GUARD_MS after it opens: a test that presses a key there waits first
+// a screen change that waits for its picture: the map's background answer is held until the returned release(); the hold cannot end before the test acts, however slow the machine
+// (a fixed delay could run out before openMap on a slow CI runner). `prepare` runs after the game opened
+async function holdMapArt(page, prepare = async () => {}) {
+  let release = () => {};
+  const gate = new Promise(r => { release = r; });
+  await page.route(/\/assets\/map_bg_[a-z]*\.webp$/, async route => { await gate; await route.continue(); });
+  await openGame(page);
+  await prepare();
+  const wait = await page.evaluate(() => window.__bb.CFG.ART_WAIT);
+  await page.evaluate(() => { window.__bb.CFG.ART_WAIT = 30; window.__bb.openMap(); });
+  await page.waitForFunction(() => window.__bb.artInfo.holding === true, null, { polling: 20, timeout: 15000 });
+  return async () => { release(); await page.evaluate(w => { window.__bb.CFG.ART_WAIT = w; }, wait); };
+}
+// the win screen takes no key for CFG.WIN_KEY_GUARD_MS after it opens: wait until its keys work
+const waitWinKeys = page => page.waitForFunction(() => performance.now() - window.__bb.modeAt > window.__bb.CFG.WIN_KEY_GUARD_MS + 50);
+
 // Waits for two animation frames and one draw of the 2D layer, so it has redrawn after a state change.
 // SPEC-023 AC 5: in sim mode the frame loop draws nothing (and plays no logic), so waiting for frames there means the
 // test checks drawing on a page that does not draw — it throws.
@@ -422,4 +439,4 @@ async function playContest(page, spec) {
     Object.assign(g.stats, { hugs: sum(hugs, () => true), playerHugs: sum(hugs, player), playerRescues: sum(rescues, player), lastHugs: last !== null && player(ls[last]) ? 1 : 0 });
   }, spec);
 }
-module.exports = { playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };
+module.exports = { playContest, fakePreferences, firstRunSkips, giveFinds, answerGate, padPress, systemBack, nextController, fakeBridge, stubPads, holdMapArt, COMPAT_VERSION, mockHealth, liftSilenceLimits, startBoss, putOldSave, storedSave, spyWrites, fnv, codeOf, deep, gameSource, textFloor, LANGS, openGame, openSim, openGameHttp, frames, waitWinKeys, nextDraw, step, setupHug, softly, sharedPage, resetGame, seedGame, reloadGame, testSeed, titleSeed, READY_MS, HTTP_BASE, ROOT };

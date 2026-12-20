@@ -5,7 +5,7 @@ const base = require("./pw");   // SPEC-023: @playwright/test + failure screensh
 const { expect } = base;
 const fs = require("fs");
 const path = require("path");
-const { LANGS, openGame, frames, softly, sharedPage, resetGame, ROOT } = require("./helpers");
+const { LANGS, openGame, frames, waitWinKeys, softly, sharedPage, resetGame, ROOT } = require("./helpers");
 
 // one rendered game page for the scene tests (resetGame before each); the fresh-page tests come first in the file
 const shared = sharedPage();
@@ -194,7 +194,7 @@ test("progress.seen: old saves load with every scene unseen, a broken one too", 
 });
 
 // ---------- AC 10, 12: the boss picture before a boss level, the bonus picture before the first bonus level ----------
-const winNow = page => page.evaluate(() => { const b = window.__bb; b.big.hp = 0; b.giveReward(true); b.mode = "win"; });
+const winNow = async page => { await page.evaluate(() => { const b = window.__bb; b.big.hp = 0; b.giveReward(true); b.mode = "win"; }); await waitWinKeys(page); };   // (SPEC-107: the win screen takes no key at first)
 test("a boss level shows its boss picture the first time", { tag: "@fast" }, async ({ desk: page }) => {
   await page.evaluate(() => { const b = window.__bb; b.progress.worlds.park.unlocked = 20; b.world = "park"; b.openMap(); });
   await frames(page);

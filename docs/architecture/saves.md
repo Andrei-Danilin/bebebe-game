@@ -200,7 +200,7 @@ Each copy is stored as `{ at, save }`.
 - `flushSaves()` also runs on hide / `pagehide` (`lifecycle.js`) and before a WebGL reload.
 - Writes are applied in call order: a `sync` backend writes inside the call, any other is chained after the previous write answered (`lastWrite`).
 - Nothing is queued before `loadSave` applied the stored save (`loading`, `loaded`) or after "Erase all data" (`erased`).
-- `savesSettled()` flushes the pending writes and returns the promise of the last one (the app updater waits for it).
+- `savesSettled()` flushes the pending writes and answers when every write has been answered: `true` when each was stored and the main key is not left unstored, else `false` (the app updater waits for it; `false` means "not safe": no bundle switch, no Play install).
 
 ### Failed storage
 
@@ -235,7 +235,7 @@ A failed probe or an unreadable `bebebe-save` also sets `saveInfo.saveOff`: the 
 
 ### Erase all (`eraseAll`)
 
-It waits for the writes already started, writes the marker `bebebe-save-erased` = `{ rev }`, then removes every other `bebebe-*` key (the backend's `keys()` + `SAVE_KEYS` + `OLD_KEYS` + `bebebe-place`, `bebebe-skins`). This is the one place old keys are deleted. The page then reloads as on a new device (the first-launch flow); its start is the first write and clears the marker.
+It waits for the writes already started, writes the marker `bebebe-save-erased` = `{ rev }`, then removes every other `bebebe-*` key (the backend's `keys()` + `SAVE_KEYS` + `OLD_KEYS` + `bebebe-place`, `bebebe-skins`). This is the one place old keys are deleted. It then reads the save key back from the store (and the WebView's `localStorage`): when it is gone, `eraseAll` answers `true` and the page reloads as on a new device (the first-launch flow); its start is the first write and clears the marker. When a store kept it (or cannot be read) it answers `false`, writing resumes, and the grown-ups screen asks the question again with a line on top (`eraseFailed`), without a reload.
 
 If a full storage refuses the marker key first, `eraseAll` removes the other keys, writes the marker, and removes the save last.
 

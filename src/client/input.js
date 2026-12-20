@@ -10,7 +10,7 @@ import { setMode } from "./nav.js";
 import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
-import { canvas, PHONE, rotateWall, setAfterFit, UH, UW } from "./screen.js";
+import { canvas, PHONE, rotateWall, setAfterFit, simMode, UH, UW } from "./screen.js";
 import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./ui/card.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
 import { inWardrobe, mode, ui } from "./state.js";
@@ -37,6 +37,8 @@ const keys = new Set();
 // The screens with a ring (and the home screen) are not in this table: they use RINGS below.
 const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of player n presses for player n (one player: any pad)
 const padPlayer = pad => (G.players === 1 ? 0 : pad);
+// the win screen's keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
+const winKeysOpen = () => performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
 const okTipCard = () => { if (ui.tipPlay) tap(); okTip(); };   // SPEC-048: after Play OK starts the level (the sound is the Play press's)
@@ -75,7 +77,7 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
     { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(padPlayer(pad)) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(padPlayer(pad)) }],
   pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
     { keys: ["KeyP"], pad: [9, 0], act: resumeGame }, { keys: ["KeyQ"], pad: [1], act: () => (G.tutorialGame ? tutorialSkip : toMap)() }],
-  win: [{ keys: OK, pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], pad: [1], act: toMap }],
+  win: [{ keys: OK, when: winKeysOpen, tap: true, act: nextLevel }, { pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }],
 });
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
 const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };
@@ -94,11 +96,13 @@ function fire(list, field, v, pad) {
   for (const a of list) if (a[field]?.includes(v) && (!a.when || a.when(pad))) { if (a.tap) tap(); a.act(v, pad); ran = true; }
   return ran;
 }
+// the ring's buttons are those of the drawn frame: a press never meets the buttons of an older screen
+const pressRing = (press, v) => { if (!staleButtons() && press(v)) tap(); };
 function onKey(code) {
   const actions = actionsOf();
   if (fire(actions["*"], "keys", code)) return;
   const ring = RINGS[inputMode()];
-  if (ring) { if (ring[0](code)) tap(); } else fire(actions[inputMode()] ?? [], "keys", code);
+  if (ring) pressRing(ring[0], code); else fire(actions[inputMode()] ?? [], "keys", code);
 }
 
 export function toGame(e) {
@@ -107,7 +111,7 @@ export function toGame(e) {
 }
 // SPEC-025 AC 7d: this frame's buttons belong to an older screen (a tap, key or pad press changed it since it was drawn: state.js
 // screenChanged) — a pointer then does nothing until the next frame draws the screen shown now
-const staleButtons = () => ui.buttonsGen !== ui.screenSeq;
+const staleButtons = () => !simMode && ui.buttonsGen !== ui.screenSeq;   // (sim draws nothing: no list is older than the screen)
 const hitButton = p => ui.buttons.find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
 export const buttonKey = b => b.id || b.act.name;   // the one name of a button: its id, else its action's (OK, Done have no id) — a press that waits for its release, `__bb.tapButton` and `buttonRects` all use it
 // SPEC-047: a key (Enter, Space, a letter) or the pad's A pressing a menu button sounds like a pointer press
@@ -149,17 +153,23 @@ export function pollPads() {
     const side = Math.sign(Math.round(p.axes[0] || 0));
     if (side && side !== s.side && cardOpen()) moveCardFocus(side);
     s.side = side;
-    s.x = x; s.y = y;
+    steerPad(pi, x, y);
   });
   padSlots.forEach((s, pi) => { if (s.connected && !seen.has(s.index)) { s.connected = false; s.x = 0; s.y = 0; padLost(pi); } });
 }
-// a pad gone during play: pause if a player lost his controller (two players: the pad of player 1 or 2; one player: the last pad)
+// a pad that steers or presses in a level plays in it; an idle one pauses nothing when it goes. The level's number: one per game that is active
+let levelNo = 0, levelGame = null;
+const levelToken = () => { if (G !== levelGame) { levelGame = G; levelNo++; } return levelNo; };
+function usePad(pi) { if (mode === "play") padSlots[pi].usedIn = levelToken(); }
+function steerPad(pi, x, y) { const s = padSlots[pi]; s.x = x; s.y = y; if (x || y) usePad(pi); }
+// a pad gone during play: pause if a player lost the controller he plays with (two players: the pad of player 1 or 2; one player: the last pad)
 function padLost(pi) {
-  if (mode !== "play") return;
+  if (mode !== "play" || padSlots[pi].usedIn !== levelToken()) return;
   if (G.players === 1 ? !padSlots.some(s => s.connected) : pi < G.players) pauseGame();   // SPEC-068 AC 1: an online level asks "Leave the room?" instead
 }
 function onPadButton(b, pad = 0) {
   if (nameInput || artHolding()) return;   // SPEC-048 AC 3: nothing while a screen change waits for its pictures
+  usePad(pad);
   if (cardOpen()) {                         // SPEC-025: a card over the game — D-pad ←/→ pick its button, A / Start press it, nothing else
     if (cardStep(b)) { /* a D-pad direction: the highlight moves, a long text scrolls */ }
     else if (b === 0 || b === 9) pressCard();
@@ -168,7 +178,7 @@ function onPadButton(b, pad = 0) {
   }
   initAudio();
   const ring = RINGS[inputMode()];
-  if (ring) { if (ring[1](b)) tap(); } else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
+  if (ring) pressRing(ring[1], b); else fire(actionsOf()[inputMode()] ?? [], "pad", b, pad);
 }
 
 // SPEC-019: на цыпочках с клавиатуры: один игрок — любой Shift (в подсказке — левый: правый Shift в Windows — залипание);

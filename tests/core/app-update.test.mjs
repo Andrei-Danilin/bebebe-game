@@ -484,7 +484,7 @@ test("Update now after a failure can be tried again", async () => {
 });
 
 test("Update now never switches when the saves are not safely written: too slow or a failed write → no `set`, the bundle stays for the next press (SPEC-097 review)", async () => {
-  for (const [what, settled] of [["a write that never ends", () => new Promise(() => {})], ["a write that failed", async () => { throw new Error("quota"); }]]) {
+  for (const [what, settled] of [["a write that never ends", () => new Promise(() => {})], ["a write that failed", async () => { throw new Error("quota"); }], ["a write the save module answered with false (SPEC-107: it never rejects)", async () => false]]) {
     const r = rig({ settled }), v = { phase: "idle", percent: 0 };
     await r.u.updateNow(v, () => true);
     assert.deepEqual([what, sets(r.log), v.phase, v.why], [what, [], "failed", "later"]);
@@ -587,6 +587,12 @@ test("Play: a flexible update that came down is installed at the next safe momen
   assert.ok(!slow.log.includes("complete"), "a write that did not answer in time: no install (the saves are not safe)");
   slow.u.tick(); await later(); release(); await later();
   assert.ok(slow.log.includes("complete"), "the next safe moment asks again, with the write answered");
+});
+
+test("Play: a save write that answered false (never a throw) is no install either (SPEC-107)", async () => {
+  const failed = playRig({ store: { ...PLAY, downloaded: true }, settled: async () => false });
+  await failed.u.check(); failed.u.tick(); await later();
+  assert.ok(!failed.log.includes("complete"), "the saves are not safe");
 });
 
 test("on the web nothing runs: no updater, the tick is a no-op, and Update now is a plain failure the screen says", async () => {

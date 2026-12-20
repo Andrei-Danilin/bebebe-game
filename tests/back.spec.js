@@ -6,7 +6,7 @@
 // - Yes goes back in history past the guard (the installed app closes); the tests count the leaves with __bb.back.noLeave so nothing
 //   really leaves, and one test leaves for real. With nothing behind the game Yes closes the window; refused, the game steps off its guard.
 const { test, expect } = require("./pw");   // SPEC-023: @playwright/test + failure screenshots
-const { openGame, frames, padPress, stubPads, systemBack } = require("./helpers");
+const { openGame, frames, padPress, stubPads, systemBack, holdMapArt } = require("./helpers");
 
 const dialog = page => page.evaluate(() => {
   const el = document.getElementById("leave");
@@ -113,7 +113,9 @@ test("a Back elsewhere does what Escape does there, one step per Back", async ({
 
 test("a synthetic popstate on the map goes home; one on home asks", async ({ page }) => {
   const errors = await openGame(page);
-  await page.evaluate(() => { window.__bb.openMap(); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await page.evaluate(() => { window.__bb.openMap(); });
+  await frames(page);                                       // (the map's picture is in: a Back before that does nothing, SPEC-107)
+  await page.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
   expect(await mode(page)).toBe("home");
   await page.evaluate(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
   expect(await dialog(page)).not.toBe(null);
@@ -341,4 +343,18 @@ test("Escape closes the top card: a grown-ups card (its ✕), and an Oops card o
   await page.evaluate(() => document.getElementById("oops").remove());
   await page.keyboard.press("Escape");
   expect(await dialog(page), "Escape on the Leave dialog alone is its No").toBe(null);
+});
+
+// SPEC-107 (B11): Escape and the pad drop a press while a screen change waits for its pictures; the system Back did not
+test("a system Back while a screen waits for its picture does nothing (as Escape does), and works once the picture is there", async ({ page }) => {
+  const release = await holdMapArt(page, () => touch(page));
+  try {
+    await page.evaluate(() => { window.__popped = false; window.addEventListener("popstate", () => setTimeout(() => { window.__popped = true; }, 0), { once: true }); history.back(); });
+    await page.waitForFunction(() => window.__popped === true);
+    expect(await page.evaluate(() => [window.__bb.mode, window.__bb.artInfo.holding]), "held: the Back changed no screen").toEqual(["map", true]);
+    expect(await guard(page), "and the guard is back").toBe(true);
+  } finally { await release(); }
+  await frames(page);
+  await systemBack(page);
+  expect(await mode(page), "the picture is there: Back goes home").toBe("home");
 });
