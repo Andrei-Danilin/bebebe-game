@@ -114,6 +114,7 @@ test.describe("the menu and the entry screen", () => {
     await page.keyboard.press("Escape");
     expect(await page.evaluate(() => window.__bb.mode)).toBe("home");
     // the O key opens it from home
+    await frames(page);
     await page.keyboard.press("KeyO");
     expect(await page.evaluate(() => window.__bb.mode)).toBe("online");
     expect(errors).toEqual([]);
