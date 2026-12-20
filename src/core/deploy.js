@@ -52,7 +52,7 @@ export const DEPLOY = {
     CHECK_EVERY: 3600, READY_WAIT: 30, PLAY_HIGH_PRIORITY: 4, FLUSH_WAIT: 3, MANIFEST_WAIT: 15, WIFI_ONLY: true },
   // SPEC-086: who the privacy policy names (Andrei, D-13, 2026-12-03: publisher "BeBeBe Games"; the contact address is Cloudflare Email Routing to the developer's account) and the day the text last changed
   // (raise DATE with every change of privacyText in src/i18n.js: tests/core/privacy.test.mjs pins a hash of the text next to it); URL — the page (scripts/privacy.js writes it into the site, tests pin the path). privacyDoc() of src/i18n.js fills the texts with these
-  PRIVACY: { PUBLISHER: "BeBeBe Games", CONTACT: "support@bebebegames.com", DATE: "2026-12-03", URL: SHARE_BASE + "privacy" },
+  PRIVACY: { PUBLISHER: "BeBeBe Games", CONTACT: "support@bebebegames.com", DATE: "2026-12-20", URL: SHARE_BASE + "privacy" },
   // MOVE_MAX — the biggest saved game the new site takes from the old address (#move=…), in bytes of JSON; more is ignored (SPEC-014 AC 13); FAREWELL_DAYS — how many days the old address
   // (GitHub Pages) keeps the farewell page before the repository goes private (SPEC-014 AC 14)
   MOVE_MAX: 65536,

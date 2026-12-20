@@ -78,7 +78,7 @@ test("every paragraph of the policy has a row in the facts table of docs/store/p
 });
 
 // the date in deploy.js is the day the text last changed: a change of any language's text needs a new DATE, and the hash of the text is pinned beside it (like COMPAT.probe)
-const PIN = { date: "2026-12-03", hash: "41f05efbbe8e4af3" };
+const PIN = { date: "2026-12-20", hash: "7f4f7456cef0fced" };
 test("a change of the privacy text raises DEPLOY.PRIVACY.DATE: the text's hash is pinned next to the date", () => {
   const text = LANGS.map(l => I18N[l].privacyText({ publisher: "P", contact: "C", date: "D" }));
   const hash = createHash("sha256").update(JSON.stringify(text)).digest("hex").slice(0, 16);

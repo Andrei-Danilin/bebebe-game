@@ -59,5 +59,5 @@ The files in `assets/audio/` are MP3 conversions of these sources (`npm run audi
 
 ## Pictures (`assets/*.webp`, made from `art/`)
 
-Not other people's work: the pictures in `art/` (characters, worlds, cards, the icon) were generated with AI tools by Andrei from the kids' own reference drawings, for this game (Andrei, 2026-12-17; Play asks whether content is AI-generated: yes, from our own drawings). `npm run assets` turns them into `assets/*.webp` (`docs/architecture/look-art.md` "Art"); nothing is loaded from another host.
+Not other people's work: the pictures in `art/` (characters, worlds, cards, the icon) were generated with AI tools by Andrei from the kids' own reference drawings, for this game (Andrei, 2026-12-17; Play asks whether content is AI-generated: yes, from our own drawings). The Play feature graphic `art/27_banner_title.webp` (the scene and its comic title lettering) was generated the same way, with Google Gemini on a paid plan (Andrei, 2026-12-20). `npm run assets` turns them into `assets/*.webp` (`docs/architecture/look-art.md` "Art"); nothing is loaded from another host.
 

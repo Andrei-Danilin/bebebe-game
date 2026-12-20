@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.0-b18";
-const SRC_HASH = "5a4d9c8138";
+const SRC_HASH = "ab44e9999b";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -96,8 +96,8 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=acc0c74c13", "./src/client/ui/win.js?v=104e647422", "./src/client/update.js?v=e702121a73",
   "./src/client/warm.js?v=263db69947", "./src/client/within.js?v=7f845bbf49", "./src/core/active.js?v=70aa836ebd",
   "./src/core/autopilot.js?v=8b0b0d900b", "./src/core/big.js?v=be770c50f6", "./src/core/bots.js?v=23b952cd07",
-  "./src/core/build.js?v=876c743f42", "./src/core/compat.js?v=ac50d301dd", "./src/core/config.js?v=f0b6c92a0c",
-  "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=cc3f346a91", "./src/core/difficulty.js?v=88995a1ad7",
+  "./src/core/build.js?v=71e14a64df", "./src/core/compat.js?v=ac50d301dd", "./src/core/config.js?v=f0b6c92a0c",
+  "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=864d012f31", "./src/core/difficulty.js?v=88995a1ad7",
   "./src/core/economy.js?v=bb1ce3aa67", "./src/core/events.js?v=53a9302cd7", "./src/core/finds.js?v=f5ddb3d814",
   "./src/core/game.js?v=ce8779980e", "./src/core/grid.js?v=896dd50e4b", "./src/core/hearing.js?v=f5910b9f9d",
   "./src/core/hooks.js?v=5ceea54c61", "./src/core/index.js?v=d046259488", "./src/core/kindwalk.js?v=53c9bab37b",
@@ -115,7 +115,7 @@ const PRECACHE_SRC = [
   "./src/core/tricks/sprinklers.js?v=d0d67dc091", "./src/core/tricks/truck.js?v=6da8d905c4",
   "./src/core/tricks/waves.js?v=5b1d49c860", "./src/core/util.js?v=875ad301b6", "./src/core/vision.js?v=17866d5575",
   "./src/core/wardrobe.js?v=dd97682e07", "./src/core/world.js?v=7ffe232fac", "./src/core/worlditems.js?v=2376cde951",
-  "./src/i18n.js?v=b0fd69469f", "./src/story.js?v=fbb4e251ff"
+  "./src/i18n.js?v=c318f5a985", "./src/story.js?v=fbb4e251ff"
 ];
 const THREE_VERSION = "r187";
 const PRECACHE_THREE = [
