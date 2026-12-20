@@ -23,6 +23,8 @@ const putStorage = (page, keys) => page.evaluate(k => {
 const rawKey = (page, k) => page.evaluate(n => localStorage.getItem(n), k);
 // a level won the quick way (the economy's own win path): world w, level n
 const winLevel = (page, w, n) => page.evaluate(([w2, n2]) => { const b = window.__bb; b.world = w2; b.level = n2; b.startGame(1); b.giveReward(true); b.mode = "home"; }, [w, n]);
+// a win in another window, and its write stored (the backend answers later than the evaluate on a slow runner)
+const winStored = async (page, w, n) => { await winLevel(page, w, n); await page.evaluate(async () => { await (await import("./src/client/save.js")).savesSettled(); }); };
 
 // ---------- AC 3: migration, fingerprints, stale tabs, newer versions ----------
 test("every save fixture starts the game; the old keys are never written; bebebe-save carries their fingerprints", async ({ page }) => {
@@ -1008,10 +1010,10 @@ test("restore, import and reset act on the newest save: the undo copy is not sta
   const [b] = await secondWindow(page);
   await blockStorageEvents(page);
   const copyStars = async (key, n) => JSON.parse(await rawKey(page, key)).save.progress.worlds.park.stars[n] ?? 0;
-  await winLevel(b, "park", 5);
+  await winStored(b, "park", 5);
   await page.evaluate(async () => { await window.__bb.resetProgress(); });
   expect(await copyStars("bebebe-save-before-reset", "5"), "the reset snapshot holds B's win").toBeGreaterThan(0);
-  await winLevel(b, "park", 6);                                             // A's events are blocked: B does not hear of the reset either, and wins on its own game
+  await winStored(b, "park", 6);                                             // A's events are blocked: B does not hear of the reset either, and wins on its own game
   await page.evaluate(async () => { (await import("./src/client/save.js")).importSave({ version: 1, progress: { coins: 99 }, lang: "en" }); });
   expect(await copyStars("bebebe-save-before-import", "6"), "the import snapshot holds B's newer win").toBeGreaterThan(0);
   await b.close();
