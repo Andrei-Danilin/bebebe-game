@@ -3,7 +3,7 @@
 // never gets a world change. A test server (TEST_HOOKS=1) takes {"type":"_win","hugs":[...],"stars":[...]} to end the level now.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { CFG } from "../../src/core/config.js";
+import { CFG, REWARD } from "../../src/core/config.js";
 import { splitOnlineReward } from "../../src/core/index.js";
 import { HELLO, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
@@ -72,6 +72,7 @@ test("POST /rooms carries the creator's saved share (validated as setShare is; a
 
 test("the result per slot with 0, 1, 2 and 4 friends: the owner's level, bonus and share to the friends; each friend his share; everybody his own hugs; no world for a friend", async () => {
   let lastLevel = null;
+  const H = REWARD.PER_HUG;
   for (const friends of [0, 1, 2, 4]) {
     const r = await room(friends, { share: 30 });
     win(r.a.c, [2, 1, 0, 3, 0]);
@@ -81,21 +82,21 @@ test("the result per slot with 0, 1, 2 and 4 friends: the owner's level, bonus a
     assert.equal(L, lastLevel, "the level's coins are the same every time");
     assert.ok(res.every(m => m.id === 1), "the first result of its room");
     assert.deepEqual([o.owner, o.friends, o.host], [true, friends, 0]);
-    assert.deepEqual(o.coins, { level: L, bonus: want.bonusCoins, toFriends: want.each * friends, hugs: 2, total: want.owner + 2 });
+    assert.deepEqual(o.coins, { level: L, bonus: want.bonusCoins, toFriends: want.each * friends, hugs: 2 * H, total: want.owner + 2 * H });
     assert.equal(o.coins.level + o.coins.bonus - o.coins.toFriends + o.coins.hugs, o.coins.total);
-    assert.deepEqual(o.lines, [{ reason: "onlineLevel", amount: want.owner }, { reason: "hugs", amount: 2 }].filter(l => l.amount > 0), "no negative line, no zero line");
+    assert.deepEqual(o.lines, [{ reason: "onlineLevel", amount: want.owner }, { reason: "hugs", amount: 2 * H }].filter(l => l.amount > 0), "no negative line, no zero line");
     assert.ok(o.gain && o.gain.unlocked === 4 && o.gain.name === "park", "the owner's world change");
     assert.equal(o.opened.n, 4);
     gs.forEach((m, i) => {
-      const hugs = [1, 0, 3, 0][i];
+      const hugs = [1, 0, 3, 0][i] * H, badge = friends === 4 && i === 2 ? REWARD.BADGE : 0;   // SPEC-109: the kid with the most hugs (3) holds the medal; below four friends that kid is a bot, whose medal pays nobody
       assert.deepEqual([m.owner, m.gain, m.friends], [false, null, friends], "a friend gets no world change");
-      assert.deepEqual(m.coins, { share: want.each, hugs, total: want.each + hugs });
-      assert.deepEqual(m.lines, [{ reason: "onlineShare", amount: want.each }, { reason: "hugs", amount: hugs }].filter(l => l.amount > 0));
+      assert.deepEqual(m.coins, { share: want.each, hugs, ...(badge ? { badges: badge } : {}), total: want.each + hugs + badge });
+      assert.deepEqual(m.lines, [{ reason: "onlineShare", amount: want.each }, { reason: "hugs", amount: hugs }, { reason: "badges", amount: badge }].filter(l => l.amount > 0));
       assert.deepEqual([m.reward.newStars, m.reward.first, m.reward.worldOpened], [0, false, null]);
       assert.deepEqual(m.opened, o.opened, "he sees what the host's win opened");
     });
     assert.ok(res.every(m => JSON.stringify(m).length < CFG.ONLINE.MAX_MSG), "a result fits MAX_MSG");
-    assert.equal(o.coins.total - 2 + gs.reduce((s, m) => s + m.coins.share, 0), want.pool, "the host's part and the friends' shares make the pool");
+    assert.equal(o.coins.total - 2 * H + gs.reduce((s, m) => s + m.coins.share, 0), want.pool, "the host's part and the friends' shares make the pool");
     closeAll(r);
   }
 });
@@ -159,7 +160,7 @@ test("the owner away at the finish: the friends get their shares at once, his re
   assert.deepEqual([m.late, m.owner, m.id, m.slot, m.host], [true, true, 1, 0, 0]);
   assert.deepEqual(m.gain, { name: "park", n: 3, stars: m.gain.stars, unlocked: 4 }, "his stars and the next level");
   assert.equal(m.coins.toFriends, rb.coins.share * 2);
-  assert.equal(m.coins.hugs, 3);
+  assert.equal(m.coins.hugs, 3 * REWARD.PER_HUG);
   assert.deepEqual(drain(back.c, "result"), [], "delivered once");
   back.c.close();
   const again = await join(server, r.code, { ip: r.who, hello: { token: a.welcome.token } });   // the same token again: nothing is kept any more

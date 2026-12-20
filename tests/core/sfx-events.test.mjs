@@ -35,10 +35,10 @@ const take = g => { const out = g.fx.filter(e => e.type === "sfx"); g.fx.length 
 test("hug: hug, with mittens (power 2+) hug_mega; every event carries the slot of who made it (a bot's is its own slot)", () => {
   const { g } = scene();
   withGame(g, () => { checkContacts(); });
-  assert.deepEqual(take(g), [{ type: "sfx", name: "hug", slot: "p1", pk: "hug#0" }]);   // SPEC-062: the key of the hug, for the client that began it ahead of the Room
+  assert.deepEqual(take(g), [{ type: "sfx", name: "hug", slot: "p1", pk: "hug#0" }, { type: "sfx", name: "coin", slot: "p1" }]);   // SPEC-062: the key of the hug, for the client that began it ahead of the Room; SPEC-109: the coins pop with the coin sound
   const m = scene();
   withGame(m.g, () => { m.g.stock.gloves.mittens = 3; m.g.littles[0].glove = "mittens"; checkContacts(); });
-  assert.deepEqual(take(m.g).map(e => e.name), ["hug_mega"]);
+  assert.deepEqual(take(m.g).map(e => e.name), ["hug_mega", "coin"]);
   const b = scene({ players: 1 });
   withGame(b.g, () => {
     const bot = b.g.littles[1];

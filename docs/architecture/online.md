@@ -222,7 +222,7 @@ The room's world rules follow the **current owner's** hello entitlement (`hostEn
 | `found` | `id`, `slot` (a kid took the level's sticker; to every kid in the room, sent again to him at a rejoin until his `foundAck`) |
 | `shareChanged` | `by` (slot), `pct` (to everybody in the room when the owner changes the share) |
 | `snapshot` | see [Snapshot](#snapshot) |
-| `result` | the level's facts + `id`, `slot`, `mine`, `owner`, `host`, `friends`, `coins { level, bonus, toFriends, share, hugs, rain?, total }`, `reward`, `lines`, `opened`, `gain`, `late?` (see [Rewards per slot](#rewards-per-slot)). The owner's world change is the field **`gain`** (stars of the level and the next unlock) |
+| `result` | the level's facts + `id`, `slot`, `mine`, `owner`, `host`, `friends`, `coins { level, bonus, toFriends, share, hugs, rescues?, lastHug?, badges?, rain?, total }`, `reward` (with `contest`, SPEC-109), `lines`, `opened`, `gain`, `late?` (see [Rewards per slot](#rewards-per-slot)). The owner's world change is the field **`gain`** (stars of the level and the next unlock) |
 | `removed` | none |
 | `error` | `code`: `roomNotFound`, `roomFull`, `roomLocked`, `rateLimited`, `busy`, `needFull`, `roomClosed`, `tooBig`, `badJson`, `badMessage`, `unknownType`, `needHello`, `notOwner`, `badPhase`, `levelLocked`, `badSlot`, `startFailed`, `serverOlder` (a hello of a newer `compat` than the Room's; the socket closes) |
 | `pong` | `t` echoed |
@@ -272,7 +272,7 @@ Everything else (the Room's rules, numbers, texts, the Big One's and bots' decis
   - Also the data fields of those effects (`pk` among them), and the client messages of `online/src/protocol.js`: the types, the owner-only ones, and the field tree of an all-fields example of **every** `CLIENT_TYPES` entry through the Room's own normaliser.
     A type without an example makes the probe throw, so a new one cannot be skipped; a new message or field moves the probe.
 - **results:** `resultsOf` of `online/src/sim.js` on a fixed won level 20 with an owner, two friends, a bot and coin rain, and on a lost one:
-  the set of line reasons (`lines[].reason`, `reward.parts[].reason`: `onlineLevel`, `onlineBonus`, `onlineToFriends`, `onlineShare`, `hugs`, `rain`) and the key tree of each result, keys only.
+  the set of line reasons (`lines[].reason`, `reward.parts[].reason`: `onlineLevel`, `onlineBonus`, `onlineToFriends`, `onlineShare`, `hugs`, `rescues`, `lastHug`, `badges`, `rain`) and the key tree of each result, keys only.
   The client words them in `ui/win.js` `RW_TEXT`; the lines that go into a save are `ONLINE_LINES` of `core/snapshot.js` (`decodeResult`).
 - **`CFG.ONLINE.PROTOCOL`.**
 
@@ -539,19 +539,20 @@ Tests: `tests/online/smooth.test.mjs`, `lagcomp.test.mjs`, `sim.test.mjs`.
 **The split.**
 - `levelCoins` = the owner's `computeReward` parts `firstWin` / `replay` + `newStars` + `rests` on his pinned map (`levelCoinsOf`).
 - `splitOnlineReward` gives `pool`, `bonusCoins`, `owner` and `each` from `levelCoins`, the number of friends and `lobby.share`.
-- Every result carries `id` (a counter per room), `host` (the owner slot), `friends` and `coins { level, bonus, toFriends, share, hugs, rain?, total }`.
+- Every result carries `id` (a counter per room), `host` (the owner slot), `friends` and `coins { level, bonus, toFriends, share, hugs, rescues?, lastHug?, badges?, rain?, total }`.
+- **The contest (SPEC-109):** the Room reads every kid's counts from the level's event log (`perSlot`: hugs, rescues, last hugs; bots too) and runs `contestOf`. Each kid's result pays only his own actions, the `ACTION_LINES` in order `hugs` (`REWARD.PER_HUG` each), `rescues`, `lastHug`, `badges` (a line only when not 0; `paid` = a slot a kid sits in); `coins` carries the same fields and `reward.parts` the screen's lines. `reward.contest` = `{ rows: [{ slot, paid, hugs, rescues, coins, badges }] }` is the same for everybody (a row for every kid and for each bot with a medal; a bot's coins are 0 and pay nobody); `decodeResult` keeps it only when well formed. A kid's coin pops (`pop` with a `+N` text and the `coin` sound) travel as cosmetic events of the snapshot. `COMPAT.version` 3.
 - **The coin rain:** each kid's own rain coins (`perSlot[slot].rainCoins`, `rainOf`) are the `rain` part of `reward.parts`, a `rain` line of `lines` and `coins.rain` (left out at 0), for the owner and every friend alike.
   `rain` is not in `LEVEL_REASONS` (`online-reward.js`), so it is never in `levelCoins`, the pool or the friends' share, and it is not scaled by `WIN_SCALE` or cut by rests.
 
 **The owner** (`owner: true`):
 - Gets `level`, `bonus`, `toFriends` and his own hugs.
-- `lines` (what the client writes to the coin book) = `onlineLevel` (his part of the pool) and `hugs`.
+- `lines` (what the client writes to the coin book) = `onlineLevel` (his part of the pool), then his action lines (see "The contest").
 - `reward.parts` (the screen's lines) also hold `onlineBonus` and a negative `onlineToFriends`, which are never written to the ledger.
 - `gain` only for a level that was open on the pinned map (`levelOpenOnMap`).
 - `opened` = `{ world, n, by }`: the level or world the win opened.
 
 **A friend** (`owner: false`):
-- Gets `share` (= `each`) and his own hugs (`REWARD.PER_HUG` each); `lines` = `onlineShare` and `hugs`.
+- Gets `share` (= `each`) and his own action lines; `lines` = `onlineShare`, then the action lines.
 - `gain` is null: no stars, no unlocks, even when the level is open in his own save. `reward` still shows the team's stars.
 - `opened` is told to him too ("{name}: level n is open!").
 
@@ -601,7 +602,7 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 - `online/play.js`: `startOnlinePlay` builds the **view game** (`createGame` of the room's world and level with `fx: true`).
   Only your own hero is a `player`; the other humans are drawn as the bot kind with their picked names, Dad with the default skin. `onlineFrame` replaces `runFrame` while it plays.
 - `onResult` puts the result into the save (`applyOnlineResult` in `payout.js`; the message came through `decodeResult` in `net.js` first: a world change that lies, a line of an unknown kind and a huge one are dropped or cut there and logged, SPEC-106) and opens the win screen (`ui/win.js`): the owner's lines Level / Friends bonus / To friends / Hugs / total, a friend's Your share / Hugs / total, and the opened-level note.
-  - The lines are `onlineLevel` / `onlineShare` / `hugs`, positive only, each cut to `CFG.ONLINE.RESULT_LINE_MAX`.
+  - The lines are `onlineLevel` / `onlineShare` / `hugs` / `rescues` / `lastHug` / `badges` / `rain`, positive only, each cut to `CFG.ONLINE.RESULT_LINE_MAX`.
   - A world change that is out of range or names no world is dropped; both are logged. The Room's word is checked where it enters.
   - The owner's world gain goes through `applyWorldGain` = `applyGain` of `progress-rules.js`.
 - `backToRoom` ("Back to map") returns to the lobby on step 1 (`ui.online.step = "choosing"`).

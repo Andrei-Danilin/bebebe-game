@@ -88,6 +88,8 @@
       "names": ["menu_online", null, null, null, null, null, null, null, null, null, null, null, null, null, null] },
     { "src": "43_online_icons.webp", "resident": false, "mode": "sheet", "size": "icon", "small": 8000, "merge": 40, "minArea": 8,
       "names": [null, "ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus", "ui_coin_rain", null, null, null, null, null] },
+    { "src": "56_icons_contest.webp", "resident": false, "mode": "sheet", "size": "icon", "small": 8000, "merge": 40, "minArea": 8,
+      "names": ["badge_hugs", "badge_rescue", null, null, null] },
     { "src": "45_stickers_park_field.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "names": ["sticker_park_3", "sticker_park_6", "sticker_park_9", "sticker_park_12", "sticker_park_15", "sticker_park_18", "sticker_field_3", "sticker_field_6", "sticker_field_9", "sticker_field_12", "sticker_field_15", "sticker_field_18"] },
     { "src": "46_stickers_city_school.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "names": ["sticker_city_3", "sticker_city_6", "sticker_city_9", "sticker_city_12", "sticker_city_15", "sticker_city_18", "sticker_school_3", "sticker_school_6", "sticker_school_9", "sticker_school_12", "sticker_school_15", "sticker_school_18"] },
     { "src": "47_stickers_beach_winter.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "rekey": { "sticker_winter_9": { "coreFrac": 0.4, "distFrac": 0.85, "edge": 3 } }, "names": ["sticker_beach_3", "sticker_beach_6", "sticker_beach_9", "sticker_beach_12", "sticker_beach_15", "sticker_beach_18", "sticker_winter_3", "sticker_winter_6", "sticker_winter_9", "sticker_winter_12", "sticker_winter_15", "sticker_winter_18"] },

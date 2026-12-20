@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, REWARD, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, contestOf, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -214,6 +214,7 @@ export const snapshotOf = encodeSnapshot;
 //  - the star coins every kid picked up are already in his save (paid as picked up) and are not in `coins`. `reward` is what the result screen draws (the team's stars for everybody).
 //  - the owner away or gone: away within REJOIN_TIME → his result is built the same (the Room holds it for his return); gone for good → no owner reward and no level coins for anybody.
 //  - `opened` { world, n, by } is what the win opened for the room (the next level, or the first of the next world); `by` is the owner's slot. Display only: only the owner's `gain` changes a save.
+const ACTION_LINES = Object.freeze(["hugs", "rescues", "lastHug", "badges"]);   // SPEC-109: the lines a kid's own actions pay, in the order of the win screen
 const here = (s, now) => !!s && (s.awayUntil === null || s.awayUntil > now);
 export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash: lobby.owner === null ? null : lobby.slots[lobby.owner]?.tokenHash ?? null, map: lobby.map ?? null, entitlement });
 /**
@@ -222,19 +223,22 @@ export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash
  */
 export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   const r = withGame(game, () => levelResult(game.phase === "won"));
-  const { perSlot, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
+  const { perSlot, contest: _core, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
   const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
   if (!level.win) return { results: slots.map(base), owner: null };
+  // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room (here) are paid, a bot's badge is shown only
+  const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName)), contest = contestOf(perSlot, s => paidSlots.has(s));
+  const badgesOf = i => contest.rows.find(q => q.slot === slotName(i))?.badges.length ?? 0;
   const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
   const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
   const friends = slots.filter(i => i !== ownerSlot && here(lobby.slots[i], now)).length;
-  const statsOf = i => { const m = perSlot[slotName(i)]; return { ...level.stats, playerHugs: m ? m.hugs : 0, starCoins: m ? m.starCoins : 0, rainCoins: m ? m.rainCoins ?? 0 : 0 }; };
+  const statsOf = i => { const m = perSlot[slotName(i)]; return { ...level.stats, playerHugs: m ? m.hugs : 0, playerRescues: m ? m.rescues : 0, lastHugs: m ? m.lastHugs : 0, badges: badgesOf(i), starCoins: m ? m.starCoins : 0, rainCoins: m ? m.rainCoins ?? 0 : 0 }; };
   const rainOf = i => (perSlot[slotName(i)] ? perSlot[slotName(i)].rainCoins ?? 0 : 0);   // SPEC-051: the coin rain's coins each kid collected himself: his own, never in the share
-  const hugsOf = i => (perSlot[slotName(i)] ? perSlot[slotName(i)].hugs : 0) * REWARD.PER_HUG;
-  const team = computeReward(freshProgress(), { ...level, stats: level.stats }, entitlement).reward;   // the team's stars, for the screens of the friends
+  const payOf = i => { const s = statsOf(i); return actionPay({ hugs: s.playerHugs, rescues: s.playerRescues, lastHugs: s.lastHugs, badges: s.badges }); };   // SPEC-109: a kid's coins for his actions, per line
+  const team = computeReward(freshProgress(), { ...level, contest, stats: level.stats }, entitlement).reward;   // the team's stars, for the screens of the friends
   let oc = null, split = null, owner = null;
   if (ownerSlot !== null) {
-    oc = computeReward(progressOfMap(play.map), { ...level, stats: statsOf(ownerSlot) }, entitlement);
+    oc = computeReward(progressOfMap(play.map), { ...level, contest, stats: statsOf(ownerSlot) }, entitlement);
     split = splitOnlineReward({ levelCoins: levelCoinsOf(oc.reward), friends, share: lobby.share ?? CFG.ONLINE.SHARE_DEFAULT });
   }
   const open = ownerSlot !== null && levelOpenOnMap(play.map, level.world, level.n, entitlement), gain = open ? oc.world : null;
@@ -245,21 +249,23 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   }
   if (ownerSlot !== null) owner = { slot: ownerSlot, hash: play.hash, gain, opened, entitlement, split };
   const results = slots.map(i => {
-    const hugs = hugsOf(i), m = base(i), starCoins = statsOf(i).starCoins, line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []);
-    const part = (reason, amount) => (amount ? [{ reason, amount }] : []);
+    const pay = payOf(i), actions = Object.values(pay).reduce((x, y) => x + y, 0), m = base(i), starCoins = statsOf(i).starCoins;
+    const line = (reason, amount) => (amount > 0 ? [{ reason, amount }] : []), part = (reason, amount) => (amount ? [{ reason, amount }] : []);
+    const actionLines = ACTION_LINES.flatMap(r => line(r, pay[r])), actionParts = ACTION_LINES.flatMap(r => part(r, pay[r]));
+    const actionCoins = Object.fromEntries(ACTION_LINES.filter(r => r === "hugs" || pay[r]).map(r => [r, pay[r]]));   // (the hugs always, the others when not 0)
     if (i === ownerSlot) {
-      const rain = rainOf(i), toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, hugs, ...(rain ? { rain } : {}), total: split.owner + hugs + rain };
-      const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...part("hugs", hugs), ...part("rain", rain)];
-      return { ...m, owner: true, host: ownerSlot, friends, coins, lines: [...line("onlineLevel", split.owner), ...line("hugs", hugs), ...line("rain", rain)], opened, gain,
+      const rain = rainOf(i), toFriends = split.each * friends, coins = { level: levelCoinsOf(oc.reward), bonus: split.bonusCoins, toFriends, ...actionCoins, ...(rain ? { rain } : {}), total: split.owner + actions + rain };
+      const parts = [...part("onlineLevel", coins.level), ...part("onlineBonus", coins.bonus), ...part("onlineToFriends", -toFriends), ...actionParts, ...part("rain", rain)];
+      return { ...m, owner: true, host: ownerSlot, friends, coins, lines: [...line("onlineLevel", split.owner), ...actionLines, ...line("rain", rain)], opened, gain,
         reward: { ...oc.reward, parts, coins: coins.total, starCoins } };
     }
-    const rain = rainOf(i), share = split ? split.each : 0, coins = { share, hugs, ...(rain ? { rain } : {}), total: share + hugs + rain };
-    return { ...m, owner: false, host: ownerSlot, friends, coins, lines: [...line("onlineShare", share), ...line("hugs", hugs), ...line("rain", rain)], opened, gain: null,
-      reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...part("hugs", hugs), ...part("rain", rain)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
+    const rain = rainOf(i), share = split ? split.each : 0, coins = { share, ...actionCoins, ...(rain ? { rain } : {}), total: share + actions + rain };
+    return { ...m, owner: false, host: ownerSlot, friends, coins, lines: [...line("onlineShare", share), ...actionLines, ...line("rain", rain)], opened, gain: null,
+      reward: { ...team, coins: coins.total, starCoins, parts: [...part("onlineShare", share), ...actionParts, ...part("rain", rain)], newStars: 0, newBest: false, first: false, bonusUnlocked: false, worldOpened: null } };
   });
   return { results, owner };
 }
-// TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs and stars[i] star pickups for kid i — so a test can check the
+// TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups for kid i, `last`: the kid whose hug took the last heart — so a test can check the
 // rewards without playing a level
 // tests only (TEST_HOOKS, the message _calm): a world that does nothing to the kid in `slot` — no items to pick up, the other kids at rest, Dad stunned for good — so a test can measure what the
 // client predicts against what the Room plays without the Room's own pushes and contacts (those are corrections the client cannot know of, by design)
@@ -291,6 +297,8 @@ export function warpToFind(game, slot) {
 export function forceWin(game, spec = {}) {
   withGame(game, () => {
     (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });
+    (spec.rescues ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; } });
+    if (spec.last !== undefined) { logEvent("hug", { who: spec.last, kind: "player", last: true }); game.stats.hugs++; game.stats.playerHugs++; game.stats.lastHugs++; }   // SPEC-109: kid `last` took the last heart
     (spec.stars ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; } });
     winNow();
     // SPEC-051: a boss level starts its coin rain (the level is over after it): `rain[i]` coins taken by kid i at once, the rain itself plays on (`rainNow`: end it now)

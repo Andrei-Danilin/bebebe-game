@@ -194,12 +194,13 @@ export const EMOJI_ART = { "👥": "ui_friends", "🎲": "ui_dice", "❓": "ui_q
   "⏭": "ui_skip",   // SPEC-049: 42_icons_extra — the practice's Skip (the home screen's music switch draws ui_music_on / ui_music_off itself, home.js)
   // SPEC-052 AC 8: 43_online_icons — the online screens (owner, bot and reconnecting tags, the room's Unlock / Share / Join / Create buttons, the win screen's friends bonus line)
   "👑": "ui_crown", "🤖": "ui_bot", "📶": "ui_reconnect", "🔓": "ui_unlock", "🔗": "ui_link", "🔑": "ui_key", "➕": "ui_plus", "👫": "ui_friends_bonus",
-  "🌧": "ui_coin_rain" };   // SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
+  "🌧": "ui_coin_rain", "🏅": "badge_hugs" };   // SPEC-109: the win screen's "Medals" line draws the hug medal; SPEC-051: the win screen's "Coin rain +N" line (the coin sprite when the picture is missing: ART_FALLBACK)
 // SPEC-052: the online screens' icons (sheet 43, lazy: not resident — the home screen's 25 MB budget): the online screens list them in screenArt, the win screen of an online level lists the two it uses
 export const ONLINE_ART = ["ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus"];
 export const ONLINE_WIN_ART = ["ui_friends_bonus", "ui_unlock"];
 export const SETTINGS_ART = ["ui_crown", "ui_key"];   // SPEC-075 (sheet 43, lazy): the Settings screen's Full game and For grown-ups pictures (its other pictures are resident)
 export const GROWNUPS_ART = ["ui_key"];   // SPEC-075: the grown-ups screen's title
+export const CONTEST_WIN_ART = ["badge_hugs", "badge_rescue"];   // SPEC-109 (sheet 56, lazy): the win screen's contest block draws the two medals
 export const RAIN_WIN_ART = ["ui_coin_rain"];   // SPEC-051 (sheet 43, lazy): the win screen of a boss level lists it when its reward has a coin rain line
 // SPEC-027: новая картинка не загрузилась — прежняя (а нет и её — рисунок кодом или эмодзи, как у всякой картинки SPEC-020)
 export const ART_FALLBACK = { menu_play: "ui_play", menu_story: "ui_story", menu_character: "ui_bag", tab_progress: "star_gold", menu_online: "ui_friends", ui_coin_rain: "item_coin" };   // SPEC-051: the coin rain's icon falls back to the coin sprite

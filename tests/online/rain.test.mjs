@@ -3,7 +3,7 @@
 // Worker (`wrangler dev --local`) with the test hook `_win` ({ rain: [coins per kid], rainNow }).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { CFG, decodeRain, encodeSnapshot, splitOnlineReward, startKindWalk, withGame } from "../../src/core/index.js";
+import { CFG, REWARD, decodeRain, encodeSnapshot, splitOnlineReward, startKindWalk, withGame } from "../../src/core/index.js";
 import { humanGone, makeGame, pinPlay, resultsOf, slotName, stepGame } from "../../online/src/sim.js";
 import { join, newRoom, sleep, startServer, until } from "./harness.mjs";
 
@@ -66,7 +66,7 @@ test("two kids collect separately: each result has his own rain coins, outside t
   assert.ok(!rc.lines.some(l => l.reason === "rain"));
   assert.deepEqual(rb.reward.parts.find(p => p.reason === "rain"), { reason: "rain", amount: 5 });
   assert.equal(ra.coins.total, owner.split.owner + ra.coins.hugs + 3);
-  assert.equal(rb.coins.total, rb.coins.share + rb.coins.hugs + 5);
+  assert.equal(rb.coins.total, rb.coins.share + rb.coins.hugs + (rb.coins.badges ?? 0) + 5);
   // never in the share: the pool and the share are the level's own coins whatever the rain gave
   const again = splitOnlineReward({ levelCoins: ra.coins.level, friends: 2, share: 50 });
   assert.deepEqual([owner.split.each, owner.split.owner], [again.each, again.owner]);
@@ -105,11 +105,11 @@ test("on the Worker: level 20, two kids — the rain starts after the win (Dad i
   const ra = await a.c.recv("result", 20_000), rb = await b.c.recv("result", 20_000);
   assert.equal(ra.coins.rain, 3); assert.equal(rb.coins.rain, 5);
   assert.deepEqual(ra.lines.map(l => l.reason), ["onlineLevel", "hugs", "rain"]);
-  assert.deepEqual(rb.lines, [{ reason: "onlineShare", amount: rb.coins.share }, { reason: "hugs", amount: 2 }, { reason: "rain", amount: 5 }]);
+  assert.deepEqual(rb.lines, [{ reason: "onlineShare", amount: rb.coins.share }, { reason: "hugs", amount: 2 * REWARD.PER_HUG }, { reason: "badges", amount: REWARD.BADGE }, { reason: "rain", amount: 5 }]);
   assert.equal(ra.reward.parts.find(p => p.reason === "rain").amount, 3);
   const pool = splitOnlineReward({ levelCoins: ra.coins.level, friends: 1, share: CFG.ONLINE.SHARE_DEFAULT });
   assert.equal(rb.coins.share, pool.each, "the share is the level's coins only: the rain is nobody's to share");
-  assert.equal(rb.coins.total, rb.coins.share + 2 + 5);
+  assert.equal(rb.coins.total, rb.coins.share + 2 * REWARD.PER_HUG + REWARD.BADGE + 5);
   await sleep(300);
   a.c.close(); b.c.close();
 });

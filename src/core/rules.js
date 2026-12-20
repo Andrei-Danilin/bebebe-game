@@ -1,6 +1,7 @@
 // SPEC-011: the rules — push (and the wide push), hug, win, kisses, items, bonus stars, contacts, the rescue kit, downed,
 // danger, resting. Core module.
-import { CELL, CFG, COLS, GLOVES, levelsPerWorld, ROWS, upgBonus, worldEase } from "./config.js";
+import { CELL, CFG, COLS, GLOVES, levelsPerWorld, REWARD, ROWS, upgBonus, worldEase } from "./config.js";
+import { contestOf } from "./contest.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
 import { emit, logEcon, logEvent } from "./events.js";
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
@@ -82,6 +83,14 @@ function push(t, wide = false) {
 }
 // SPEC-062: how many hearts kid l's hug takes (a glove with charges: 2–3) — the online client reads it for the sound of the hug it shows ahead of the Room
 export const hugPower = l => { const gl = l.kind === "player" ? gloveOf(l.id) : null; return gl ? GLOVES[gl].power : 1; };
+// SPEC-109 (решение детей): the coins a player's action earns pop over his head, one text per amount stacked upward, one coin sound; a bot earns none, a practice game pays and shows nothing
+function coinPop(l, amounts) {
+  if (l.kind !== "player" || G.tutorialGame) return;
+  amounts.forEach((a, i) => emit("pop", { key: null, args: ["+" + a], x: l.x, y: l.y - 46 - i * 24, color: "#fde047" }));
+  emit("sfx", { name: "coin", slot: l.slot });
+}
+const hugCoins = last => (last ? [REWARD.PER_HUG, REWARD.LAST_HUG] : [REWARD.PER_HUG]);   // the hug that takes the last heart earns the extra (a helper: `hug` is at its complexity limit)
+const countPlayer = (l, fields) => { if (l.kind === "player") for (const f of fields) G.stats[f]++; };   // the counts that are paid: only a player's own (a bot's count for the badges, from the log)
 function hug(l, a) {
   let power = 1;
   G.big.blush = 0;                                         // обнимашка заканчивает смущение, дальше обычный шок
@@ -96,12 +105,14 @@ function hug(l, a) {
   l.hugCd = CFG.HUG_CD + CFG.HUG_ANIM; l.hugAnim = CFG.HUG_ANIM;   // запрыгивает на спину
   l.path = [];
   G.stats.hugs++;
-  if (l.kind === "player") G.stats.playerHugs++;
-  logEvent("hug", { power, who: l.id, kind: l.kind });
+  const last = G.big.hp <= 0;
+  countPlayer(l, last ? ["playerHugs", "lastHugs"] : ["playerHugs"]);
+  logEvent("hug", { power, who: l.id, kind: l.kind, last });
   emit("pop", { key: power > 1 ? "megaHug" : "hug", args: power > 1 ? [power] : [], x: G.big.x, y: G.big.y - 70, color: power > 1 ? "#facc15" : "#ff6fa8", meaning: power > 1 ? "mega" : "hug" });
   emit("burst", { kind: "heart", x: G.big.x, y: G.big.y - 30, n: 12 * power, color: "#ff4d8d" });
   if (power > 1) emit("shake", { t: 0.3 });
   emit("sfx", { name: hugSound(power), slot: l.slot, pk: pickKey("hug", l.id) });   // SPEC-062: the key lets the client that began this kid's hug ahead of the Room play the sound once
+  coinPop(l, hugCoins(last));
   if (l.kind === "bot") {
     if (G.attackToken === l) G.attackToken = null;
     l.lurkT = rand(3, 6); l.fleeT = 1.3; l.fleeGoal = null;
@@ -118,24 +129,36 @@ const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
 export const invOf = l => (perKid() ? l : gameInv());
 export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
 // SPEC-012 AC 6: what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
-// reward reads; perSlot: per slot (display only: never paid) hugs, pushes, star coins, kisses / kits / glove charges used, rests
+// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests
 export function levelResult(win) {
-  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats;
+  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts();
+  const paid = slot => G.littles.find(l => l.slot === slot)?.kind === "player", contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
   return { world: G.world, n, time: s.time, win, nobodyOut: s.rests === 0, fast: s.time <= fastTarget(G.world, n),
-    stats: { hugs: s.hugs, playerHugs: s.playerHugs, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 }, perSlot: perSlotCounts() };
+    stats: { hugs: s.hugs, playerHugs: s.playerHugs, playerRescues: s.playerRescues, lastHugs: s.lastHugs, badges: contest ? badgesOf(contest) : 0, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 },
+    perSlot, contest };
+}
+// the badges the paid kids hold (a bot's badge is shown, not paid)
+const badgesOf = contest => contest.rows.reduce((n, r) => n + (r.paid ? r.badges.length : 0), 0);
+// what each logged event adds to its slot's counts
+const USED = Object.freeze({ kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" });
+const COUNTS = Object.freeze({
+  hug: (c, e) => { c.hugs++; if (e.last && e.kind === "player") c.lastHugs++; },
+  rescued: c => { c.rescues++; },
+  push: (c, e) => { if (!e.blocked) c.pushes++; },
+  star: c => { c.starCoins += CFG.STAR_COINS; },
+  rest: c => { c.rests++; },
+  spent: (c, e) => { c[USED[e.kind]]++; } });
+// the slot an event counts for: the one that spent, the helper who rescued (SPEC-109), else the kid it is about
+function eventSlot(e) {
+  if (e.type === "spent") return e.slot;
+  return G.littles[e.type === "rescued" ? e.helper : e.who]?.slot;
 }
 function perSlotCounts() {
-  const out = {}, slotOf = who => G.littles[who] && G.littles[who].slot;
-  for (const l of G.littles) out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
-  const USED = { kiss: "kissesUsed", kit: "kitsUsed", glove: "gloveChargesUsed" };
+  const out = {};
+  for (const l of G.littles) out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rescues: 0, lastHugs: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
   for (const e of G.events) {
-    const c = out[e.type === "spent" ? e.slot : slotOf(e.who)];
-    if (!c) continue;
-    if (e.type === "hug") c.hugs++;
-    else if (e.type === "push" && !e.blocked) c.pushes++;
-    else if (e.type === "star") c.starCoins += CFG.STAR_COINS;
-    else if (e.type === "rest") c.rests++;
-    else if (e.type === "spent") c[USED[e.kind]]++;
+    const c = out[eventSlot(e)];
+    if (c) COUNTS[e.type]?.(c, e);
   }
   return out;
 }
@@ -402,7 +425,9 @@ export function updateDowned(dt) {
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {
       l.state = "ok"; l.invuln = CFG.INVULN_AFTER_RESCUE; l.rescue = 0; l.helped = false;
-      logEvent("rescued", { who: l.id, by: helper.kind });
+      logEvent("rescued", { who: l.id, by: helper.kind, helper: helper.id });
+      countPlayer(helper, ["playerRescues"]);
+      coinPop(helper, [REWARD.PER_RESCUE]);
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });

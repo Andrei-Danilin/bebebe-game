@@ -244,6 +244,7 @@ test("the event log records gameplay and every coin change", async ({ page }) =>
     out.leave = news();
     out.leaveReward = { coins: b.lastReward.coins, parts: b.lastReward.parts, gained: b.progress.coins - coins1 };
     out.tNumber = b.events.every(e => typeof e.t === "number");
+    out.PH = b.REWARD.PER_HUG;
     b.mode = "home";
     return out;
   });
@@ -256,10 +257,10 @@ test("the event log records gameplay and every coin change", async ({ page }) =>
   expect(r.coinsAfterBuys, "mega is not bought with nothing left").toBe(r.coins0 - G.kisses - G.mittens - G.rescues);
   expect(r.start).toBe(0);
   // SPEC-012 AC 6b: a glove charge, a kiss and a kit are spent through a gameplay event (the client applies it to the saves)
-  expect(r.hug).toEqual([{ type: "spent", slot: "p1", kind: "glove", glove: "mittens" }, { type: "hug", power: 2, who: 0, kind: "player" }]);
+  expect(r.hug).toEqual([{ type: "spent", slot: "p1", kind: "glove", glove: "mittens" }, { type: "hug", power: 2, who: 0, kind: "player", last: false }]);   // SPEC-109: `last` = this hug took Dad's last heart
   expect(r.push).toEqual([{ type: "push", who: 1, blocked: false }, { type: "down", who: 1, kind: "player" }]);
   expect(r.shield).toEqual([{ type: "push", who: 2, blocked: true }]);
-  expect(r.rescue).toEqual([{ type: "rescued", who: 1, by: "player" }]);
+  expect(r.rescue).toEqual([{ type: "rescued", who: 1, by: "player", helper: 3 }]);
   expect(r.rest).toEqual([{ type: "rest", who: 4 }, { type: "back", who: 4 }]);
   expect(r.kissHit).toEqual([{ type: "spent", slot: "p1", kind: "kiss" }, { type: "kiss", who: 0, result: "hit", blush: true }]);
   expect(r.kissMiss).toEqual([{ type: "spent", slot: "p1", kind: "kiss" }, { type: "kiss", who: 0, result: "miss" }]);
@@ -280,8 +281,8 @@ test("the event log records gameplay and every coin change", async ({ page }) =>
   expect(r.reward.gained).toBe(r.reward.coins - r.reward.starCoins);
   expect(winCoins.map(e => ({ reason: e.reason, amount: e.amount })), "coins events = the parts without the stars (paid at pickup)")
     .toEqual(r.reward.parts.filter(p => p.reason !== "star"));
-  expect(r.leave).toEqual([{ type: "coins", reason: "hugs", amount: 2 }]);   // SPEC-009: REWARD.PER_HUG 1
-  expect(r.leaveReward).toEqual({ coins: 5, parts: [{ reason: "hugs", amount: 2 }, { reason: "star", amount: 3 }], gained: 2 });
+  expect(r.leave).toEqual([{ type: "coins", reason: "hugs", amount: 2 * r.PH }]);   // SPEC-009: the hugs are paid when the kid leaves
+  expect(r.leaveReward).toEqual({ coins: 2 * r.PH + 3, parts: [{ reason: "hugs", amount: 2 * r.PH }, { reason: "star", amount: 3 }], gained: 2 * r.PH });
   expect(r.tNumber).toBe(true);
 });
 

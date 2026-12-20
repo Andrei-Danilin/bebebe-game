@@ -1713,9 +1713,9 @@ const hostResult = () => ({ type: "result", id: 1, slot: 0, host: 0, friends: 2,
 const friendResult = () => ({ ...hostResult(), slot: 1, owner: false, mine: { hugs: 1 }, coins: { share: 10, hugs: 1, total: 11 }, lines: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], gain: null,
   reward: { win: true, coins: 11, starCoins: 0, stars: 2, nobodyOut: true, fast: false, target: 60, first: false, base: 20, newStars: 0, newBest: false, world: "park", level: 1, worldDone: false,
     parts: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], bonusUnlocked: false, worldOpened: null } });
-async function resultScreen(page, lang, friend, { bonus = false } = {}) {
+async function resultScreen(page, lang, friend, { bonus = false, query = "?phone=1" } = {}) {
   await setUrl(page, MOCK);
-  await openGame(page, { query: "?phone=1", lang });
+  await openGame(page, { query, lang });
   const map = { park: { open: true, reason: "start", unlocked: 2, won: 1, stars: "2" } };
   const state = (phase, n) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n, phase, locked: false, share: 50, map, slots: [human(0, 0), human(1, 1), human(2, 2), BOT, BOT] });
   let sendResult = () => {};
@@ -1744,7 +1744,7 @@ async function resultScreen(page, lang, friend, { bonus = false } = {}) {
   const d = await page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, ui: window.__bb.uiSize, sizes: window.__bb.textSizes, floors: window.__bb.textFloors }));
   const s = d.ui.scale, out = [];
   for (const b of d.buttons) {
-    if (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);
+    if (query && (b.w * s < 44 - 0.05 || b.h * s < 44 - 0.05)) out.push(`${b.id} ${b.w * s}×${b.h * s} CSS px`);   // (a touch target: phones only)
     if (/…/.test(b.text)) out.push(`${b.id} text cut "${b.text}"`);
     if (b.textW > b.w + 0.5) out.push(`${b.id} text wider`);
   }
@@ -1753,6 +1753,30 @@ async function resultScreen(page, lang, friend, { bonus = false } = {}) {
   expect(d.overflows).toEqual([]);
   return d;
 }
+// both notes of an online win (the bonus worlds and an opened level) are on the screen and on nothing else
+async function bothNotesClash(page, lang, query) {
+  const d = await resultScreen(page, lang, false, { bonus: true, query });
+  const note = id => d.hud.find(h => h.id === id);
+  const I = await page.evaluate(l => { const q = window.__bb.I18N[l]; return { bonus: "🎁 " + q.bonusUnlocked, opened: "🔓 " + q.levelOpenNow(2) }; }, lang);
+  expect([note("bonus-note")?.text, note("online-note")?.text]).toEqual([I.bonus, I.opened]);
+  const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
+  const clash = [];
+  for (const n of [note("bonus-note"), note("online-note")]) {
+    for (const h of d.hud) if (h.id !== n.id && overlaps(n, h)) clash.push(`${n.id} on ${h.id}`);
+    for (const b of d.buttons) if (overlaps(n, b)) clash.push(`${n.id} on ${b.id}`);
+    if (n.x < 0 || n.x + n.w > d.ui.w || n.textW > n.w + 0.5) clash.push(`${n.id} outside or cut`);
+  }
+  return clash;
+}
+test.describe("the online result screen on a computer, 960×640", () => {   // SPEC-109: the win sheet is taller
+  test.use({ viewport: { width: 960, height: 640 } });
+  for (const lang of LANGS) {
+    test(`a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ${lang} (960×640)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      expect(await bothNotesClash(page, lang, "")).toEqual([]);
+    });
+  }
+});
 test.describe("the online result screen on a phone, 667×375", () => {
   test.use(PHONE_CTX);
   for (const lang of LANGS) {
@@ -1780,18 +1804,7 @@ test.describe("the online result screen on a phone, 667×375", () => {
     });
     test(`a win that opens the bonus worlds AND a level draws both notes, nothing on anything, in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
-      const d = await resultScreen(page, lang, false, { bonus: true });
-      const note = id => d.hud.find(h => h.id === id);
-      const I = await page.evaluate(l => { const q = window.__bb.I18N[l]; return { bonus: "🎁 " + q.bonusUnlocked, opened: "🔓 " + q.levelOpenNow(2) }; }, lang);
-      expect([note("bonus-note")?.text, note("online-note")?.text]).toEqual([I.bonus, I.opened]);
-      const overlaps = (a, b) => a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01;
-      const clash = [];
-      for (const n of [note("bonus-note"), note("online-note")]) {
-        for (const h of d.hud) if (h.id !== n.id && overlaps(n, h)) clash.push(`${n.id} on ${h.id}`);
-        for (const b of d.buttons) if (overlaps(n, b)) clash.push(`${n.id} on ${b.id}`);
-        if (n.x < 0 || n.x + n.w > d.ui.w || n.textW > n.w + 0.5) clash.push(`${n.id} outside or cut`);
-      }
-      expect(clash).toEqual([]);
+      expect(await bothNotesClash(page, lang, "?phone=1")).toEqual([]);
     });
     test(`a friend's result lines (Your share, Hugs, total) and "{name}: level 2 is open!", no stars saved, in ${lang} (667)`, async ({ page }) => {
       test.setTimeout(90_000);
@@ -2881,8 +2894,11 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       expect(ra.gain).toMatchObject({ name: "park", n: 1, unlocked: 2 });
       expect(rb.gain, "nothing of the world for a friend").toBeNull();
       const sumA = ra.lines.reduce((s, l) => s + l.amount, 0), sumB = rb.lines.reduce((s, l) => s + l.amount, 0);
-      expect(rb.coins.hugs, "his 3 hugs").toBe(3);
-      expect(sumB, "his share of the level's coins and his hugs").toBe(rb.coins.share + 3);
+      const R = await a.evaluate(() => window.__bb.REWARD);
+      expect(rb.coins.hugs, "his 3 hugs").toBe(3 * R.PER_HUG);
+      expect(sumB, "his share of the level's coins, his hugs and the medal of the most hugs (SPEC-109)").toBe(rb.coins.share + 3 * R.PER_HUG + R.BADGE);
+      expect(rb.reward.contest.rows.find(r => r.slot === "p2"), "the contest row the win screen draws").toMatchObject({ hugs: 3, badges: ["hugs"], coins: 3 * R.PER_HUG + R.BADGE });
+      expect(ra.reward.contest, "the same rows for the owner").toEqual(rb.reward.contest);
       await expect.poll(() => a.evaluate(() => window.__bb.progress.worlds.park.unlocked)).toBe(2);
       expect(await a.evaluate(() => window.__bb.progress.worlds.park.stars[1]), "the owner's stars").toBeGreaterThanOrEqual(1);
       expect(await a.evaluate(() => window.__bb.progress.coins) - coinsA, "the owner's coins: the level, his hugs").toBe(sumA);
@@ -3045,9 +3061,10 @@ test.describe("against the real Worker (wrangler dev --local)", () => {
       const [ra, rb, rc] = await Promise.all([a, b, c].map(p => online(p).then(o => o.result)));
       const want = splitOnlineReward({ levelCoins: ra.coins.level, friends: 2, share: 40 });
       expect([ra.owner, rb.owner, rc.owner, ra.friends]).toEqual([true, false, false, 2]);
-      expect(ra.coins).toEqual({ level: ra.coins.level, bonus: want.bonusCoins, toFriends: want.each * 2, hugs: 2, total: want.owner + 2 });
-      expect([rb.coins, rc.coins]).toEqual([{ share: want.each, hugs: 1, total: want.each + 1 }, { share: want.each, hugs: 3, total: want.each + 3 }]);
-      expect(ra.coins.total - 2 + rb.coins.share + rc.coins.share, "the host's part and the friends' shares are the pool").toBe(want.pool);
+      const R = await a.evaluate(() => window.__bb.REWARD), H = R.PER_HUG;   // SPEC-109: C has the most hugs: the medal and its coins are his
+      expect(ra.coins).toEqual({ level: ra.coins.level, bonus: want.bonusCoins, toFriends: want.each * 2, hugs: 2 * H, total: want.owner + 2 * H });
+      expect([rb.coins, rc.coins]).toEqual([{ share: want.each, hugs: H, total: want.each + H }, { share: want.each, hugs: 3 * H, badges: R.BADGE, total: want.each + 3 * H + R.BADGE }]);
+      expect(ra.coins.total - 2 * H + rb.coins.share + rc.coins.share, "the host's part and the friends' shares are the pool").toBe(want.pool);
       // the screens say the same numbers
       const num = (p, id) => p.evaluate(k => window.__bb.hudRects.find(h => h.id === k)?.text, id);
       await a.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "win-num:total"), null, { timeout: 30000 });
