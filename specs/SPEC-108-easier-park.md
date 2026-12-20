@@ -14,7 +14,7 @@ The first world is gentler from level 1, because the next specs bring back a los
 ## Context
 - `src/core/difficulty.js` is the one source of Dad's speeds (`difficulty(world, n)`: chase, search, patrol); `src/core/rules.js` `pushRecover()` is the rest after a push (`PUSH_RECOVER` 2.5 s, kids' rule), also used by the wide push of a boss.
 - Speeds before: Park 1 chase 112 / search 95.2 / patrol 70, Park 20 (boss) chase 139.8; worlds are told apart by `WORLD_DIFFICULTY`.
-- The practice (tutorial) games take Park 1's numbers, so they follow the ease too (their own multipliers stay).
+- The practice (tutorial) games take Park 1's numbers, so they follow the ease too, speeds and the rest after a push (their own multipliers stay).
 
 ## Out of scope
 - A "notice" delay before a chase, `PUSH_STAND`, hearing numbers, the other worlds, coins, hearts.

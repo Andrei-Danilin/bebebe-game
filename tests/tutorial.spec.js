@@ -568,12 +568,12 @@ test("practice game 2: one player, one bot, Dad with 5 hearts, slow and weak (pu
   await game2(page);
   const r = await page.evaluate(() => {
     const b = window.__bb, C = b.CFG, out = { kinds: b.littles.map(l => l.kind), hp: b.big.maxHp, speeds: b.bigSpeeds(), map: b.worldState() };
-    // a push: the cooldown after it is PUSH_RECOVER × pushCooldownMult
+    // a push: the cooldown after it is PUSH_RECOVER × the Park's ease × pushCooldownMult
     const l = b.littles[0];
     Object.assign(b.big, { state: "look", timer: 999, stun: 0, slip: 0, blush: 0, pushCd: 0, noPush: 0, hugCd: 0, x: 400, y: 250, dir: 0 });
     Object.assign(l, { state: "ok", invuln: 0, dizzy: 0, x: 400 + 34, y: 250, fx: { boots: 0, cloak: 0, shield: 0 } });
     b.update(1 / 60);
-    out.pushed = l.state; out.noPush = b.big.noPush; out.want = C.PUSH_RECOVER * C.TUTORIAL.pushCooldownMult;
+    out.pushed = l.state; out.noPush = b.big.noPush; out.want = C.PUSH_RECOVER * C.WORLD_EASE.park.recover * C.TUTORIAL.pushCooldownMult;   // SPEC-108: the practice is in the Park, its rest is eased too
     b.tutorialSkip(); b.openTutorial("map", "game1"); out.map1 = b.worldState(); b.tutorialSkip();
     return out;
   });
