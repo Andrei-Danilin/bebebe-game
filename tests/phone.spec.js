@@ -775,12 +775,18 @@ async function pinMarkers(page) {
 test.describe("phone mini-map", () => {
   test.use(PHONE_CTX);
 
+  // SPEC-112: the mini-map is copied in every frame but painted LOOK.MINIMAP_HZ times a second: the probe after the next paint shows a change just made
+  const minimapPainted = page => page.evaluate(async () => {
+    const b = window.__bb, p0 = b.minimap.paints;
+    for (let i = 0; i < 120 && b.minimap.paints === p0; i++) await new Promise(r => requestAnimationFrame(r));
+    return b.minimap;
+  });
   test("mini-map shows the level and everyone on it", async ({ phonePage: page }) => {
     const errors = await phonePlay(page);
     await placeHero(page, 560, 300);
     await frames(page);
     const ui = await page.evaluate(() => window.__bb.uiSize);
-    let mm = await page.evaluate(() => window.__bb.minimap);
+    let mm = await minimapPainted(page);
     expect(mm).toBeTruthy();
     // top-right, inside the UI (which is inside the safe area), CFG.MINIMAP_W of the width (SPEC-010: 18 %), 3:2
     expect(mm.x + mm.w).toBeLessThanOrEqual(ui.w); expect(mm.x + mm.w).toBeGreaterThan(ui.w - 20);
@@ -795,7 +801,7 @@ test.describe("phone mini-map", () => {
     // a star, an item and a downed bot appear (pinned: random spawns made this flaky on CI)
     await pinMarkers(page);
     await frames(page);
-    mm = await page.evaluate(() => window.__bb.minimap);
+    mm = await minimapPainted(page);
     for (const k of ["star", "item", "downed"]) expect(kindsOf(mm).has(k), k).toBe(true);
     // nothing in the HUD sits on the mini-map
     const rects = await page.evaluate(() => window.__bb.buttonRects);
@@ -844,7 +850,7 @@ test.describe("phone mini-map", () => {
     await placeHero(page, 560, 300);
     await pinMarkers(page);
     await frames(page);
-    const mm = await page.evaluate(() => window.__bb.minimap);
+    const mm = await minimapPainted(page);
     const count = k => mm.markers.filter(m => m.kind === k).length;
     expect([...kindsOf(mm)].sort()).toEqual(["big", "bot", "cone", "downed", "hero", "item", "star", "view"]);
     expect({ cone: count("cone"), view: count("view"), big: count("big"), hero: count("hero"), bot: count("bot"), downed: count("downed") })
