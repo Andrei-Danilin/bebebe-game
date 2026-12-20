@@ -286,7 +286,7 @@ function lose(sock) { if (ws !== sock) return; ws = null; clearInterval(pingTime
 // SPEC-113 AC 5: the acknowledgement of the economy events goes out at most every ACK_GAP_MS (the Room's bucket for messages other than input is 10 a second)
 const ACK_GAP_MS = 250;
 let ackDue = false, ackAt = 0;
-export function econApplied() { ackDue = true; }
+export function econApplied() { ackDue = true; flushAcks(performance.now()); }   // (at once when the gap allows: a hidden tab runs no frames, and the Room sends the whole unacknowledged queue with each new event)
 export function flushAcks(nowMs) {
   if (!ackDue || !welcomed || nowMs - ackAt < ACK_GAP_MS) return;
   ackDue = false; ackAt = nowMs;
