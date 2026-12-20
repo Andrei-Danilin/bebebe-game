@@ -86,6 +86,7 @@ function screensOf(b) {
     ["lose", lose(true), { mode: "lose", id: "retryLevel" }],
     ["lose (no coins)", lose(false), { mode: "lose", id: "retryLevel" }],
     ["win (boss, school)", win("school", 20), { mode: "win", id: "toMap" }],
+    ["lose (a friend started the next level)", () => { lose(true)(); b.setOnlineNext(true); }, { mode: "lose", id: "online:next:join" }],
     ["win (a friend started the next level)", () => { win("park", 3)(); b.setOnlineNext(true); }, { mode: "win", id: "online:next:join" }],
     // SPEC-089: Progress has the Album and Secrets buttons (the longest counts: every sticker and every secret found; the dots: a new find) — the tabs are four, the Album a view the Album button opens
     ["shop progress", () => { openAll(); b.resetMenus(); b.openShop("home", "progress"); }, { mode: "shop", id: "progress:secrets:open" }],

@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, WORLDS, autopilot, createGame, setProgress, step, withGame } from "../../src/core/index.js";
 import { stallDetector } from "./detector.mjs";
+import { withoutRestLimit } from "./restless.mjs";
 
 const DT = CFG.STEP, S = CFG.BALANCE.STALL;
 const worlds = process.env.STALL_WORLDS ? process.env.STALL_WORLDS.split(",") : WORLDS;
@@ -17,15 +18,13 @@ const seedOf = (w, n, style) => 100003 * (WORLDS.indexOf(w) + 1) + 1009 * n + (s
 // (SPEC-110: the guard watches Dad for the whole time, so the game cannot be lost: the rest limit is lifted while it plays)
 export function playGuard(world, n, style, seed = seedOf(world, n, style), seconds = S.GUARD_TIME) {
   setProgress(null);
-  const limit = CFG.REST_LIMIT;
-  CFG.REST_LIMIT = Infinity;
-  try {
+  return withoutRestLimit(() => {
     const g = createGame({ world, n, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
     withGame(g, () => autopilot(true, style));
     const det = stallDetector();
     for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) { step(g, DT); det.observe(g); }
     return det.stalls;
-  } finally { CFG.REST_LIMIT = limit; }
+  });
 }
 
 for (const world of worlds) {

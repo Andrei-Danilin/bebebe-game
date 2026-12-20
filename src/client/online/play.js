@@ -132,6 +132,7 @@ function onFound(m) {
   if (own && own.parts) own.parts["p" + (m.slot + 1)] = "taken";
   send({ type: "foundAck", id: m.id });
 }
+const ONLINE_ECON = new Set(["coins", "spent"]);   // the economy events a Room sends (sim.js drainEvents): nothing else is paid from a snapshot
 function onSnapshot(m) {
   if (!play.active) return;
   pushSnapshot(m, performance.now());
@@ -141,7 +142,7 @@ function onSnapshot(m) {
   if (g.trick && m.trick) decodeTrail(g.trick, m.trick);   // the prints join the trail once, as the snapshot arrives
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
-    if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
+    if (e.type === "game") { if (e.e.slot === mine && ONLINE_ECON.has(e.e.type)) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
     else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
   }

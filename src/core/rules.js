@@ -424,8 +424,9 @@ export const lossOn = () => G.phase === "loseBeat" || G.phase === "lost";
 export const winDecided = () => G.pendingWin > 0;
 const downTimed = () => !G.tutorialGame && !winDecided() && G.phase === "play";   // SPEC-110: a lost level (the beat) counts no more rests either
 const checkLoss = () => { if (G.stats.rests >= CFG.REST_LIMIT && G.phase === "play") loseSoon(); };
+export const timersStopped = () => winDecided() || lossOn();   // nothing that happens to a kid is timed any more (the win is decided, or the level is lost)
 export function updateDowned(dt) {
-  const timed = downTimed();   // SPEC-029: в тренировке лежат без времени — пока не поднимут; SPEC-110: и когда уже проиграли — отдыхов больше не считаем
+  const timed = downTimed;   // SPEC-029: в тренировке лежат без времени — пока не поднимут; SPEC-110: и когда уже проиграли — отдыхов больше не считаем
   for (const l of G.littles) {
     if (l.state !== "down") continue;
     l.botWait = Math.max(0, l.botWait - dt);
@@ -433,7 +434,7 @@ export function updateDowned(dt) {
     const helper = G.littles.find(o => o.kind === "player" && helps(o, l)) || G.littles.find(o => helps(o, l));
     l.helped = !!helper;                                    // SPEC-036: клиент рисует «ему помогают» (зелёное кольцо, свечение)
     // SPEC-036 (решение детей): пока помощник рядом — таймер «домой» стоит; отошёл — идёт дальше с того же места
-    if (timed && !helper) l.downTimer -= dt;
+    if (timed() && !helper) l.downTimer -= dt;
     l.rescueNeed = CFG.RESCUE_TIME * (1 - (helper ? playerBonus(helper, "quickHelp") : 0));
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {
@@ -444,7 +445,7 @@ export function updateDowned(dt) {
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });
-    } else if (timed && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать
+    } else if (timed() && l.downTimer <= 0) {   // (after the 3rd rest of this step nobody else is sent home)   // никто не помог — встаёт и хромает в домик отдыхать
       l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
       l.restSpot = { ...G.spawns.small[l.id] };
       G.stats.rests++;

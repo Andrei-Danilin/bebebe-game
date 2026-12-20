@@ -758,7 +758,7 @@ test("the old flow.js names live in one module each", { tag: "@fast" }, () => {
 // SPEC-110: the lose screen is back (SPEC-106 had removed the unreachable one): its mode, its keys, its texts and its jingle each live in one place
 test("the lose screen is one mode with its table row, texts and jingle", { tag: "@fast" }, () => {
   expect(noComments(readRoot("src/client/state.js")), "MODES").toMatch(/"win", "lose"/);
-  expect(noComments(readRoot("src/client/input.js")), "the key table has a lose row").toMatch(/\blose: \[/);
+  expect(noComments(readRoot("src/client/input.js")), "the key table has a lose row").toMatch(/\blose: endKeys\(/);
   const texts = noComments(readRoot("src/i18n.js"));
   for (const key of ["lose: n =>", "loseSub:", "loseNoCoins:"]) expect(texts.split(key).length - 1, `${key} in each of the four languages`).toBe(4);
   expect(readRoot("scripts/audio.json"), "the jingle is in the audio list").toMatch(/"lose"/);

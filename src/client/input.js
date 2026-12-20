@@ -2,8 +2,8 @@
 // (SPEC-012: the players' input slots). Client module (moved out of index.html in Phase C).
 
 import { CFG } from "../core/config.js";
-import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, shopBackKey, switchShopTab, toMap } from "./menus.js";
-import { pauseGame, pressKiss, pressKit, resumeGame, retryLevel } from "./level.js";
+import { albumTurn, chooseStop, closeCard, closeTip, okTip, closeShop, cycleWorld, mapSelN, moveMapSel, nextLevel, openMapTab, openTip, playCard, retryAfterLoss, shopBackKey, switchShopTab, toMap } from "./menus.js";
+import { pauseGame, pressKiss, pressKit, resumeGame } from "./level.js";
 import { goBack, nextLang, toggleMusic, toggleSound } from "./flow.js";
 import { openStory, sceneNext, scenePrev, sceneSkip, setStoryPage, storyBackKey, storyStep, watchChapter } from "./scenes.js";
 import { setMode } from "./nav.js";
@@ -39,6 +39,8 @@ const padPlays = pad => G.players === 1 || pad < G.players;   // the pad of play
 const padPlayer = pad => (G.players === 1 ? 0 : pad);
 // the win and lose screens' keys are play's kiss and kit keys: a kid still pressing them must not skip the stars
 const winKeysOpen = () => performance.now() - ui.modeAt >= LOOK.WIN_KEY_GUARD_MS;
+// the end screens' keys: OK and the pad's A / Start take `ok`, Q and the pad's B the map
+const endKeys = ok => [{ keys: OK, when: winKeysOpen, tap: true, act: ok }, { pad: [0, 9], tap: true, act: ok }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }];
 const inLooks = () => inWardrobe() && ui.wardrobePage === "looks";
 const mapOk = () => { if (!openMapTab()) chooseStop(mapSelN()); };
 const okTipCard = () => { if (ui.tipPlay) tap(); okTip(); };   // SPEC-048: after Play OK starts the level (the sound is the Play press's)
@@ -77,8 +79,8 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
     { pad: [LOOK.PAD_KISS], when: padPlays, act: (b, pad) => pressKiss(padPlayer(pad)) }, { pad: [LOOK.PAD_KIT], when: padPlays, act: (b, pad) => pressKit(padPlayer(pad)) }],
   pause: [   // P / Start / A — continue, Q / B — the map (in the practice: skip it, SPEC-029)
     { keys: ["KeyP"], pad: [9, 0], act: resumeGame }, { keys: ["KeyQ"], pad: [1], act: () => (G.tutorialGame ? tutorialSkip : toMap)() }],
-  win: [{ keys: OK, when: winKeysOpen, tap: true, act: nextLevel }, { pad: [0, 9], tap: true, act: nextLevel }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }],
-  lose: [{ keys: OK, when: winKeysOpen, tap: true, act: retryLevel }, { pad: [0, 9], tap: true, act: retryLevel }, { keys: ["KeyQ"], when: winKeysOpen, act: toMap }, { pad: [1], act: toMap }],   // SPEC-110: Enter / A — try again (online: back to the room), Q / B — the map
+  win: endKeys(nextLevel),
+  lose: endKeys(retryAfterLoss),   // SPEC-110: Enter / A: try again (online: back to the room), Q / B: the map
 });
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
 const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };

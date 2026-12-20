@@ -59,12 +59,12 @@ test("SPEC-110 AC 2, 3: the 3rd rest of the team stops the game for a beat, then
   expect(again, "leaving the lose screen pays nothing a second time").toEqual([2, "map"]);
 });
 
-test("SPEC-110 AC 1: rests count for the whole team together, players and bots; a rescue kit or a rescue is not a rest", async ({ simPage: page }) => {
+test("SPEC-110 AC 1: rests count for the whole team together, players and bots", async ({ simPage: page }) => {
   await startLevel(page);
   await giveUp(page, [0]);   // the player's own rest counts like a bot's
   expect(await page.evaluate(() => window.__bb.restsUsed)).toBe(1);
-  await page.evaluate(() => { const b = window.__bb; Object.assign(b.littles[2], { state: "down", downTimer: 5, rescue: 0 }); b.littles[2].state = "ok"; b.update(1 / 60); });
-  expect(await page.evaluate(() => [window.__bb.restsUsed, window.__bb.game.phase])).toEqual([1, "play"]);
+  await giveUp(page, [2]);   // a bot's rest is the team's too
+  expect(await page.evaluate(() => [window.__bb.restsUsed, window.__bb.restsLeft, window.__bb.game.phase])).toEqual([2, 1, "play"]);
 });
 
 test("SPEC-110 AC 4: no loss in a practice game, and its HUD has no houses", async ({ simPage: page }) => {

@@ -75,6 +75,16 @@ test("two rests and a kit are no loss", () => {
   assert.deepEqual([g.littles[3].state, g.stats.rests, g.phase], ["ok", 2, "play"]);
 });
 
+test("two kids out in one step with two rests used: the rests stop at 3", () => {
+  const g = scene();
+  timeOut(g, 0); timeOut(g, 1);
+  withGame(g, () => {
+    for (const i of [2, 3]) Object.assign(g.littles[i], { state: "down", downTimer: DT / 2, rescue: 0, helped: false });
+    updateDowned(DT);
+  });
+  assert.deepEqual([g.stats.rests, g.phase, sfx(g, "out")], [3, "loseBeat", 3], "the 4th kid is not sent home: a third out sound only");
+});
+
 test("no loss in practice, in the rain, or after the win is decided", () => {
   const practice = scene({ tutorial: 2 });
   for (let i = 0; i < 3; i++) timeOut(practice, i);

@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CELL, CFG, autopilot, createGame, setProgress, step, withGame, bigReach, reachableGoal, cellIdx, downGap } from "../../src/core/index.js";
 import { stallDetector, stallExempt } from "../stall/detector.mjs";
+import { withoutRestLimit } from "../stall/restless.mjs";
 
 const DT = CFG.STEP, S = CFG.BALANCE.STALL;
 const fakeGame = (over = {}) => ({ big: { x: 100, y: 100, state: "patrol", stun: 0, blush: 0, slip: 0, pushCd: 0, kind: false, hearTurnT: 0, hearLook: 0, goal: null, lastSeen: null, ...over }, stats: { time: 0 }, tutorialGame: 0, tut: { script: false }, phase: "play" });
@@ -36,14 +37,12 @@ test("detector: every allowed way to stand still is exempt", () => {
 // (SPEC-110: these runs watch Dad, not the rests: the rest limit is lifted while they play)
 const play = (world, n, style, seed, seconds) => {
   setProgress(null);
-  const limit = CFG.REST_LIMIT;
-  CFG.REST_LIMIT = Infinity;
-  try {
+  return withoutRestLimit(() => {
     const g = createGame({ world, n, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
     withGame(g, () => autopilot(true, style));
     for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) step(g, DT);
     return g;
-  } finally { CFG.REST_LIMIT = limit; }
+  });
 };
 
 // AC 4: the hangs of the balance report (seeds of its runs) — Dad stood in "search" / "patrol" against a wall or a fallen friend for ever

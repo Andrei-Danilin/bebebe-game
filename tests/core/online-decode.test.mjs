@@ -112,6 +112,7 @@ test("SPEC-110: decodeHud puts the team's rests and the phase on the view game; 
   assert.equal(g.stats.rests, 0, "an older sender's hud has no rests: none");
   decodeHud(g, { t: 1, hugs: 0, rests: -4.7, ph: "play" });
   assert.equal(g.stats.rests, 0, "never below 0");
+  for (const bad of [Infinity, 1e9, "3", NaN]) { decodeHud(g, { t: 1, hugs: 0, rests: bad, ph: "play" }); assert.equal(g.stats.rests, 0, `rests ${bad} is no number of rests`); }
 });
 
 test("SPEC-110: decodeResult keeps a loss: win false, the hugs line, no owner or gain", () => {

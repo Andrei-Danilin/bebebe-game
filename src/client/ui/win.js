@@ -27,9 +27,10 @@ import { textW as measuredW } from "./measure.js";
 //  ЛОГИКА
 // =====================================================================
 // SPEC-022: заголовок экрана победы: «<имя> снова добрый!» — босс уровня по имени босса, иначе набранное имя или «Папа»
-export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
+const dadName = () => (bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
+export const winTitle = () => L().kindAgain(dadName());
 // SPEC-110: the lose screen's title — "<Dad> won this time!": the boss of the level by his name, else the typed name or "Dad" (as winTitle)
-const loseTitle = () => L().lose(bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
+const loseTitle = () => L().lose(dadName());
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
 // SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
 // the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins

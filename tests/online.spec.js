@@ -1783,6 +1783,20 @@ test.describe("the lost online level, 667×375", () => {
   });
 });
 
+// SPEC-110 review: with the "a friend started the next level" card over the lose screen, OK still goes back to the room (Join), as on the win screen — never Leave
+test.describe("the lost online level with the next-level card, 667×375", () => {
+  test.use(PHONE_CTX);
+  test("Enter on the lose screen joins the room while a friend's next level is on offer", async ({ page }) => {
+    test.setTimeout(90_000);
+    await resultScreen(page, "en", true, { lost: true });
+    await page.evaluate(() => window.__bb.setOnlineNext(true));
+    await waitWinKeys(page);
+    await page.keyboard.press("Enter");
+    await waitView(page, "lobby");
+    expect(await page.evaluate(() => window.__bb.mode), "Enter goes back to the room, the room is not left").toBe("online");
+  });
+});
+
 // both notes of an online win (the bonus worlds and an opened level) are on the screen and on nothing else
 async function bothNotesClash(page, lang, query) {
   const d = await resultScreen(page, lang, false, { bonus: true, query });

@@ -273,15 +273,17 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   });
   return { results, owner };
 }
-// TEST HOOK (TEST_HOOKS=1 only; room.js): the team's 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's: hugs[i], rescues[i], stars[i]
+// tests only: what a level's play left behind — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups of kid i, as the events and counts the result reads
+function logCounts(game, spec) {
+  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); };
+  (spec.hugs ?? []).forEach((n, i) => times(n, () => { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; }));
+  (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; }));
+  (spec.stars ?? []).forEach((n, i) => times(n, () => { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; }));
+}
+// TEST HOOK (TEST_HOOKS=1 only; room.js): the team's 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's; only in a level that is being played
 export function forceLoss(game, spec = {}) {
-  withGame(game, () => {
-    (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });
-    (spec.rescues ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; } });
-    (spec.stars ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; } });
-    game.stats.rests = CFG.REST_LIMIT;
-    loseSoon();
-  });
+  if (game.phase !== "play") return;
+  withGame(game, () => { logCounts(game, spec); game.stats.rests = CFG.REST_LIMIT; loseSoon(); });
 }
 // TEST HOOK (TEST_HOOKS=1 only; room.js): end the level now as a win with the given counts — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups for kid i, `last`: the kid whose hug took the last heart — so a test can check the
 // rewards without playing a level
@@ -314,10 +316,8 @@ export function warpToFind(game, slot) {
 }
 export function forceWin(game, spec = {}) {
   withGame(game, () => {
-    (spec.hugs ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; } });
-    (spec.rescues ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; } });
+    logCounts(game, spec);
     if (spec.last !== undefined) { logEvent("hug", { who: spec.last, kind: "player", last: true }); game.stats.hugs++; game.stats.playerHugs++; game.stats.lastHugs++; }   // SPEC-109: kid `last` took the last heart
-    (spec.stars ?? []).forEach((n, i) => { for (let k = 0; k < n; k++) { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; } });
     winNow();
     // SPEC-051: a boss level starts its coin rain (the level is over after it): `rain[i]` coins taken by kid i at once, the rain itself plays on (`rainNow`: end it now)
     if (game.rain) {

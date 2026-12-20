@@ -103,7 +103,7 @@ export function encodeSnapshot(game, tick, events, lost = 0) {
 /** the hud part of a snapshot onto the view game */
 const WIN_PHASES = Object.freeze(["hugEnd", "kindWalk", "rain", "won"]);   // the phases in which the win is decided (a loss is not one: SPEC-110 "loseBeat", "lost")
 export function decodeHud(g, hud) {
-  g.stats.time = hud.t; g.stats.hugs = hud.hugs; g.stats.rests = Math.max(0, Math.floor(hud.rests) || 0); g.phase = hud.ph;
+  g.stats.time = hud.t; g.stats.hugs = hud.hugs; g.stats.rests = wholeOr(hud.rests, 0, CFG.REST_LIMIT, 0); g.phase = hud.ph;
   g.pendingWin = WIN_PHASES.includes(hud.ph) ? 1 : 0;
 }
 
