@@ -18,7 +18,7 @@ Part of the code map: [architecture.md](../architecture.md).
 - Key options per source or per sprite (`rekey`): `coreFrac` / `distFrac`, `edge` (soft unmixed + despilled edge), `holeMin` (keeps enclosed patches of the key colour opaque for that sprite only). Extras: `erase` (circles painted with the colour around them, after keying; also allowed on a `paper` picture), `clear`
   (circles painted with the sheet green before keying, so a part glued to an object keys out), `circles` (the joystick knob).
 - Size classes are caps only, never upscaled: `icon` 256, `button` 512, `logo` 1024, `background` 1600.
-- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 5900 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
+- Every run reports the count, the sizes and the total against the budget (`manifest.budget`: 6000 KB total, at most 250 KB per background; `tests/assets.spec.js` pins it).
 
 ### Sheets and what they map to
 
@@ -34,6 +34,8 @@ Part of the code map: [architecture.md](../architecture.md).
   The small `icon` class is lazy, because the home screen's sprites must stay under the 25 MB decoded budget: `ui_crown`, `ui_bot`, `ui_reconnect`, `ui_unlock`, `ui_link`, `ui_key`, `ui_plus`, `ui_friends_bonus`, `ui_coin_rain`.
   `EMOJI_ART` draws the first eight in place of the crown, robot, signal, unlock, link, key, plus and friends emoji on the online screens (`ui/online.js` `drawTags`: `LOOK.ONLINE_UI.tagPic`, `tagGap`).
 - `12_icons` is two entries: the four cards' icons resident, `icon_pause` and `icon_sound` lazy.
+- `56_icons_contest` (sheet, lazy, `small: 8000`, `merge: 40`, `minArea: 8`) is two entries: the win screen's medals `badge_hugs`, `badge_rescue` (class `icon`; `CONTEST_WIN_ART`) and the HUD's two little houses `ui_house_rest`, `ui_house_free` (class `smallIcon`, 128 px; `REST_ART`, listed with the world's icons at a level start by `levelArt`).
+- `55_lose.webp` -> `lose_scene` (`paper`, class `tip` 1000 px, quality 70, lazy; `LOSE_ART`): Dad flexing, the kids laughing on the bench, drawn on the lose screen.
 - `44_buttons_extra` holds `btn_purple` (the `PAPER_BTN` role `M.friends`) and `btn_blue` (not used yet).
 - `EMOJI_ART` also maps emoji that were still drawn as text to art that already existed: gift `ui_gift`, globe `ui_globe`, sound `ui_sound_on/off`, fullscreen `ui_fullscreen`, sparkles `fx_sparkle`, confetti `fx_confetti`, hearts `fx_hearts`, dizzy `fx_dizzy`, steam `fx_steam_left`, restart `round_restart`, world icons `world_<id>`.
 - The six `map_bg_*` pages show the world houses (86-109 KB each).
@@ -89,14 +91,14 @@ Never edit them by hand; `tests/assets.spec.js` fails when they are stale.
 - Home: the `menu_bg` page (the whole page on a phone too), `logo`, paper buttons with `menu_play` / `menu_story` / `menu_character`, `ui_globe`, `ui_sound_on/off`.
 - Character -> Progress: the `tab_progress` tab, world badges, `stamp_done`, `padlock`, item and upgrade pictures.
 - Map: the `map_bg_<w>` cover with a blue-pen path, `stop_*`, `star_*`, `stamp_done`, `world_*` tabs, `padlock`.
-- Level card, shop, story, rules, win and pause on paper panels; shop item / tab / upgrade icons; wardrobe thumbnails in the 3D preview window; story comics in a paper frame (the placeholder is the fallback); the HUD and phone controls as above.
+- Level card, shop, story, rules, win, lose and pause on paper panels; shop item / tab / upgrade icons; wardrobe thumbnails in the 3D preview window; story comics in a paper frame (the placeholder is the fallback); the HUD and phone controls as above.
 - `story_win` and several other sprites are not shown yet (BACKLOG).
 
 ### Screen changes wait for their pictures
 
 A big picture (the comics, the tutorial sheets, `howto_card`, the map pages, the houses of the level card, the tip sheets and their icons) loads when a screen first draws it. Without a wait, a screen opened before that would draw a fallback and then pop. So `src/client/screen-art.js` lists, per screen, the pictures it shows: `screenArt()` -> `{ sig, now, next }`.
 
-- `now` is what the screen shows; `next` is what the screen after it shows. Examples: "How it began" -> `howto_card` + `tutorial_a`; each tutorial sheet -> the next sheet (the practice game plays in between); the map -> the level card's map page and houses, and the tip's pictures when the tip is due; the level card -> the tip's; the win screen -> the next level's card.
+- `now` is what the screen shows; `next` is what the screen after it shows. Examples: "How it began" -> `howto_card` + `tutorial_a`; each tutorial sheet -> the next sheet (the practice game plays in between); the map -> the level card's map page and houses, and the tip's pictures when the tip is due; the level card -> the tip's; the win screen -> the next level's card; the lose screen -> `lose_scene`, then the level's card, pictures and map page (Try again or Map).
 - `main.js` asks `screenGate(now, fitCount)` every frame before `drawUI`. It `artPrefetch`es both lists (asking every frame keeps them from `artSweep`). When the screen changed (`sig`) to one whose `now` is not `artReady`
   (every picture in memory or failed: a 404 never blocks), it returns `false`: no frame is drawn and the old screen stays on the canvas until `artReady` or `LOOK.ART_WAIT` (0.6 s).
 - Then the new screen shows in one frame with its fallback for a picture still missing (`artLate`), and that picture fades in over `LOOK.ART_FADE` (0.15 s; `artFade(name)`, applied by the `drawArt*` primitives, `paperPicture` and the story / rules pictures through `fadeIn` / `fadeOut`; the map page through a veil of the page colour).
@@ -121,7 +123,7 @@ A big picture (the comics, the tutorial sheets, `howto_card`, the map pages, the
 ### The HUD
 
 - The anger plate ends after the last heart cloud's visible edge (`cloudHalf(size, step)` in `ui/hud.js`: the cloud picture's width and its measured transparent margin, `artInset`) plus the padding the text has on the left (desktop 8, phone `pad`). On a phone the clouds get closer (down to `PHONE_HEART_MIN`) and then the name shorter before the plate reaches the timer's plate.
-- `ui.bigTag` (`__bb.bigTag`) is Dad's name tag as drawn this frame. It goes below his feet when, above his head, it would overlap the team's chips (`deskTeamRect()` on desktop, `teamRect()` + the mini-map on a phone).
+- `ui.bigTag` (`__bb.bigTag`) is Dad's name tag as drawn this frame. It goes below his feet when, above his head, it would overlap the team's chips (`deskTeamRect()` on desktop, `teamRect()` + the mini-map on a phone) or the rests' houses under them (`housesRect()`, while `showRests()`).
 
 ### Tests
 

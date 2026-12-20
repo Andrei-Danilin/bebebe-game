@@ -16,7 +16,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `structuredClone(g)` copies a whole game that plays on exactly like the original (`tests/core/instances.test.mjs`).
 - **The active game** (`src/core/active.js`): the core works on `G`. `useGame(g)` sets it (one assignment), `withGame(g, fn)` runs `fn` on `g` and restores the previous game (also on a throw), `step(g, dt)` = `useGame(g); update(dt)`. Every core and client read goes through `G.<field>`.
   - Allowed module-level state in `src/core/` is exactly: `G`, the hooks, `rngOff` / `strictRng` (test switches), `levelCache` (pure per level key, shared) and `economy.js`'s `progress` / `ledger` (session data), plus constant tables. `tests/modules.spec.js` "no mutable module-level containers in core" lists them.
-- **Phase vs screen**: the game has `G.phase`, set only by the core and never naming `mode`: `"play"` → the last hug `"hugEnd"` → the walk home `"kindWalk"` → `"won"`; on a level 20 `"kindWalk"` → `"rain"` → `"won"`.
+- **Phase vs screen**: the game has `G.phase`, set only by the core and never naming `mode`: `"play"` → the last hug `"hugEnd"` → the walk home `"kindWalk"` → `"won"`; on a level 20 `"kindWalk"` → `"rain"` → `"won"`; the team's 3rd rest `"play"` → `"loseBeat"` → `"lost"` ([States](states.md#game-phase-gphase-set-only-by-the-core)).
   - The screen (`mode`, `setMode`) and the last reward are the client's (`nav.js`, `payout.js`).
   - Pause = the client does not step the game. The 💋 / 🩹 keys and buttons work only on the play screen, and a press still waiting when the screen leaves play is dropped (`setMode`).
 - **Slots**: `createGame({ world, n, seed | rng, mode: "local" | "online-a" | "online-b", slots, stock, practice, fx, replay, keep, finds, findSlots })`.
@@ -33,9 +33,9 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - The `sfx` effect is `{ name, delay?, other? }`: `name` is a sound of `assets/audio`, or an old beep that the new names fall back to.
   - The loops are not events but `wantedLoops()` (`core/soundloops.js`), which `fx.js` asks after every step and `audio/sfx.js` `setLoops` follows.
   - A Node or server game is made with `fx: false` (nothing queued; that also drops the `{ type: "game" }` hand-off, so such a game reads `coins` / `spent` / `result` / `practiceWin` from `g.events` itself) or drains `g.fx` itself.
-- **Result and economy**: the game spends from its stock and logs `spent`, logs star `coins`, and on a win logs `result` (`levelResult`).
+- **Result and economy**: the game spends from its stock and logs `spent`, logs star `coins`, and on a win or a loss logs `result` (`levelResult`).
   - The reward is the pure `computeReward(progress, result, entitlement)` (`progress-rules.js`): `{ reward, lines, world }`.
-  - The client applies the events after the step (`applyGameEvent`): star coins and spent charges go into `progress` and are saved at once (quitting mid-level keeps them); the result goes through `payLevel` (world stars / won / unlocked, then each coin line through `addCoins` and a save), then the win screen.
+  - The client applies the events after the step (`applyGameEvent`): star coins and spent charges go into `progress` and are saved at once (quitting mid-level keeps them); the result goes through `payLevel` (world stars / won / unlocked, then each coin line through `addCoins` and a save), then the win screen (a `result` with `win: false`, the loss: `computeReward`'s loss branch pays what leaving early pays, then the lose screen).
   - When the win comes from the walk home ending early (at the start of a step), the reward's coin lines are logged after that step's other events. `perSlot` counts decide the medals and, online, each kid's coins (SPEC-109).
   - A practice game spends from its own stock and logs no `coins` / `spent` / `result`. See also [Coins economy](core-systems.md#coins-economy).
 - **Practice games**: `createGame({ practice: step | { step, map, hearts, bots, stock, script } })` → `G.practice` (plain data; `script` is an id: `"game1"` is the scripted push of practice 1 in `practice.js`).
@@ -215,7 +215,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 
 - **Shop and stock**: `KISSES = { price: 20, pack: 5 }` (`core/config.js`). `buyKisses()` (`client/shop.js`) takes `KISSES.price` coins (`spendCoins`) and adds `KISSES.pack` to `progress.inv.kisses` (one pool for both players); not enough coins → the `nope` sound.
   - The Items tab of the Character screen draws four cards from one list `shopCards()` (mittens, mega, kisses, rescues; button ids `buy:<kind>`); card text by `fitText` / `wrapText`; texts `kisses`, `kissDesc`, `kissPack(n)`, `kissHave(n)` (ru uses `ruPlural`); pop texts `kissHit`, `noKissHome`, `blush`.
-- **Throw**: `throwKiss(pi)` is fired by the player's 💋 flag at the start of a step (`__bb.throwKiss` is a shim for the play screen). It works only while the game is not won or raining and without `pendingWin`, for a `player` that can act and has `kisses > 0`.
+- **Throw**: `throwKiss(pi)` is fired by the player's 💋 flag at the start of a step (`__bb.throwKiss` is a shim for the play screen). It works only in the `play` phase and without `pendingWin`, for a `player` that can act and has `kisses > 0`.
   - In `safeZone` → pop text `noKissHome`, nothing spent. Then `kissCd` must be 0: one kiss is spent from the game's stock (`spent` event; the client saves it at once), `l.kissCd = CFG.KISS_COOLDOWN` (1 s, counted down in `update`), and a kiss `{ id, owner, x, y, dx, dy, travel }` starts at the player's front along `l.dir`.
   - Inputs: `onKey` → `kissKeyPlayer(code)` (one player: `KeyE` / `Space` → 0; two players: `KeyE` → 0, `Enter` / `NumpadEnter` → 1); gamepad button `LOOK.PAD_KISS` (2 = X / □) in `onPadButton(b, pad)` (with two players pad i throws for player i); touch `kissButton(pi)`.
 - **Flight**: `updateKisses(dt)` (called in `update` after `updateHugAnim`) moves each kiss in steps of `CFG.KISS_STEP` at `CFG.KISS_SPEED`, up to `CFG.KISS_RANGE`. Each step checks, in this order:
@@ -233,12 +233,12 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 
 - **Shop and stock**: `RESCUE_KIT = { price: 50, pack: 3 }`. `buyRescueKit()` (like `buyKisses`) takes the price and adds the pack to `progress.inv.rescues` (one pool for both players); not enough coins → the `nope` sound. `resetProgress` clears it; `loadProgress` forces it to a whole number ≥ 0 (old saves → 0).
   - Shop card `k: "rescues"` in `shopCards()` (texts `kit`, `kitDesc`, `kitPack(n)`, `kitHave(n)`), picture by `itemPicture`.
-- **Who and when**: `KIT_STATES = ["down", "home", "rest"]`. **`canUseKit(l)`** = the game not won or raining (`G.phase`), no `pendingWin`, `l.kind === "player"`, `l.state` in `KIT_STATES`, and kits left in the game's stock. It is one rule for the button, the hint and `useRescueKit`; the play screen's own check is the client's `canKitNow`.
+- **Who and when**: `KIT_STATES = ["down", "home", "rest"]`. **`canUseKit(l)`** = the `play` phase, no `pendingWin`, `l.kind === "player"`, `l.state` in `KIT_STATES`, and kits left in the game's stock. It is one rule for the button, the hint and `useRescueKit`; the play screen's own check is the client's `canKitNow`.
 - **Use**: `useRescueKit(pi)` returns `false` and does nothing unless `canUseKit(littles[pi])`. Otherwise:
   - one kit is spent from the game's stock (`spent` event; the client saves it at once);
   - `state = "ok"` where he is (in the house he just walks out); `invuln = CFG.KIT_INVULN` (2 s); `rescue`, `downTimer`, `restTimer`, `path` reset; `kx` / `ky` (the push slide) zeroed, so he gets up exactly where he lies; `moving`, `botWait`, `fleeT` reset;
   - `kissCd = max(kissCd, CFG.KIT_SLOT_LOCK)`; pop text `kitUsed`, a star burst, sound `kit`; his first-time hint is hidden (`hint { kind: "kitOff" }`).
-  - `stats.rests` is not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays); in `home` / `rest` the rest already counted stays.
+  - `stats.rests` is not touched: a kit while `down` counts no rest (no penalty, the "nobody rested" star stays, no step towards the loss); in `home` / `rest` the rest already counted stays.
 - **Inputs**: `onKey` (play) → `kitKeyPlayer(code)`: `KeyQ` → 0 always, `ShiftRight` → 1 only with two players (one player: Right Shift does nothing). Gamepad: `LOOK.PAD_KIT` (3 = Y / △) in `onPadButton(b, pad)` (with two players pad i acts for player i). Touch: `kitButton(pi, t)` in the kiss slot (see Air kisses): green, pulsing ring, badge with `inv.rescues`;
   on a phone `drawHUDPhone` does the same for player 0.
 - **First-time hint**: `push(t)` for a player while `!kitHintDone` and he has kits sets `kitHintDone` (once per level in total, not per player; the game's) and emits `hint { kind: "kit", slot }`.

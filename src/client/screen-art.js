@@ -6,7 +6,7 @@
 // in (artLate / artFade). The recorder (`__bb.recordFrames` / `__bb.frameLog`) logs per frame the screen shown and the listed pictures it lacked.
 // Logic never waits: the game state changes at once (a test reads it at once); only what is drawn waits. Client module.
 import { G } from "../core/active.js";
-import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, CONTEST_WIN_ART, GROWNUPS_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
+import { artFade, artLate, artPrefetch, artReady, cardArt, levelArt, mapBgArt, ONLINE_ART, ONLINE_WIN_ART, RAIN_WIN_ART, CONTEST_WIN_ART, GROWNUPS_ART, LOSE_ART, RULE_ART, SETTINGS_ART, STORY_ART, tipArt } from "./art.js";
 import { albumArt, albumStartPage, bookPage, levelFindArt, SECRETS_ART, worldFindArt, worldStickerArt } from "./finds.js";
 import { chosen } from "./online/lobby.js";
 import { wardrobeArt } from "./rewards.js";
@@ -40,6 +40,7 @@ function nextStepArt() {
 }
 // the screens whose list is a small function of their state: the level (the practice game's next picture), the home screen (the first launch's comic comes next), the Character screen (the Album tab, SPEC-076), the online room (SPEC-052: every view — entry, lobby tabs, cards — uses the same eight pictures, and the chosen level's sticker comes next)
 const SIMPLE_ART = {
+  lose: () => ({ sig: "lose", now: LOSE_ART, next: [...cardArt(G.world), ...levelArt(G.world), mapBgArt(G.world)] }),   // SPEC-110: Try again opens the level, Map the map
   play: () => ({ sig: "play", now: [], next: G.tutorialGame ? nextStepArt() : [] }),
   home: () => ({ sig: "home", now: [], next: ui.introDue ? ["story_start"] : [] }),
   online: () => ({ sig: "online", now: ONLINE_ART, next: levelFindArt(chosen().world, chosen().n) }),   // SPEC-076 AC 7e: the sticker of the level the room has chosen (the chip's slot) — no screen change when the owner picks another

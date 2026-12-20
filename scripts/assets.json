@@ -1,6 +1,6 @@
 {
   "sizes": { "icon": 256, "button": 512, "buttonSticker": 192, "smallIcon": 128, "logo": 1024, "background": 1600, "tip": 1000 },
-  "budget": { "totalKB": 5900, "backgroundKB": 250 },
+  "budget": { "totalKB": 6000, "backgroundKB": 250 },
   "encode": { "quality": 86, "alphaQuality": 100, "paperQuality": 80, "effort": 4 },
   "pad": 4,
   "sources": [
@@ -18,6 +18,7 @@
     { "src": "32_tutorial_b.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_b" },
     { "src": "33_tutorial_c.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_c" },
     { "src": "54_tutorial_d.webp", "resident": false, "mode": "paper", "size": "background", "name": "tutorial_d" },
+    { "src": "55_lose.webp", "resident": false, "mode": "paper", "size": "tip", "quality": 70, "name": "lose_scene" },
     { "src": "9_1_boss_park.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_park" },
     { "src": "9_2_boss_field.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_field" },
     { "src": "9_3_boss_city.webp", "resident": false, "mode": "paper", "size": "background", "name": "story_city" },
@@ -90,6 +91,8 @@
       "names": [null, "ui_crown", "ui_bot", "ui_reconnect", "ui_unlock", "ui_link", "ui_key", "ui_plus", "ui_friends_bonus", "ui_coin_rain", null, null, null, null, null] },
     { "src": "56_icons_contest.webp", "resident": false, "mode": "sheet", "size": "icon", "small": 8000, "merge": 40, "minArea": 8,
       "names": ["badge_hugs", "badge_rescue", null, null, null] },
+    { "src": "56_icons_contest.webp", "resident": false, "mode": "sheet", "size": "smallIcon", "small": 8000, "merge": 40, "minArea": 8,
+      "names": [null, null, "ui_house_rest", "ui_house_free", null] },
     { "src": "45_stickers_park_field.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "names": ["sticker_park_3", "sticker_park_6", "sticker_park_9", "sticker_park_12", "sticker_park_15", "sticker_park_18", "sticker_field_3", "sticker_field_6", "sticker_field_9", "sticker_field_12", "sticker_field_15", "sticker_field_18"] },
     { "src": "46_stickers_city_school.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "names": ["sticker_city_3", "sticker_city_6", "sticker_city_9", "sticker_city_12", "sticker_city_15", "sticker_city_18", "sticker_school_3", "sticker_school_6", "sticker_school_9", "sticker_school_12", "sticker_school_15", "sticker_school_18"] },
     { "src": "47_stickers_beach_winter.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "rekey": { "sticker_winter_9": { "coreFrac": 0.4, "distFrac": 0.85, "edge": 3 } }, "names": ["sticker_beach_3", "sticker_beach_6", "sticker_beach_9", "sticker_beach_12", "sticker_beach_15", "sticker_beach_18", "sticker_winter_3", "sticker_winter_6", "sticker_winter_9", "sticker_winter_12", "sticker_winter_15", "sticker_winter_18"] },

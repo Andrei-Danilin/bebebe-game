@@ -1713,7 +1713,24 @@ const hostResult = () => ({ type: "result", id: 1, slot: 0, host: 0, friends: 2,
 const friendResult = () => ({ ...hostResult(), slot: 1, owner: false, mine: { hugs: 1 }, coins: { share: 10, hugs: 1, total: 11 }, lines: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], gain: null,
   reward: { win: true, coins: 11, starCoins: 0, stars: 2, nobodyOut: true, fast: false, target: 60, first: false, base: 20, newStars: 0, newBest: false, world: "park", level: 1, worldDone: false,
     parts: [{ reason: "onlineShare", amount: 10 }, { reason: "hugs", amount: 1 }], bonusUnlocked: false, worldOpened: null } });
-async function resultScreen(page, lang, friend, { bonus = false, query = "?phone=1" } = {}) {
+// SPEC-110: the result of a lost level (the team's 3rd rest): paid as leaving early — the kid's hugs, no owner, no gain, nothing opened
+const lostResult = friend => ({ ...(friend ? friendResult() : hostResult()), win: false, owner: false, host: null, friends: 0, opened: null, gain: null, coins: { hugs: 2, total: 2 }, lines: [{ reason: "hugs", amount: 2 }],
+  reward: { win: false, coins: 2, starCoins: 0, parts: [{ reason: "hugs", amount: 2 }], worldOpened: null } });
+function resultOf(friend, lost, bonus) {
+  let r = friend ? friendResult() : hostResult();
+  if (lost) r = lostResult(friend);
+  if (bonus) r.reward.bonusUnlocked = true;
+  return r;
+}
+const SCREEN_OF = { true: ["lose", "lose:title"], false: ["win", "win-num:total"] };   // [the mode, a rect the screen has once drawn] of a lost / won level
+async function waitResultScreen(page, lost) {
+  const [screen, rect] = SCREEN_OF[lost];
+  await page.waitForFunction(m => window.__bb.mode === m, screen, { timeout: 30000 });
+  await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
+  await frames(page);
+  await page.waitForFunction(id => window.__bb.hudRects.some(r => r.id === id), rect, { timeout: 30000 });
+}
+async function resultScreen(page, lang, friend, { bonus = false, query = "?phone=1", lost } = {}) {
   await setUrl(page, MOCK);
   await openGame(page, { query, lang });
   const map = { park: { open: true, reason: "start", unlocked: 2, won: 1, stars: "2" } };
@@ -1727,9 +1744,7 @@ async function resultScreen(page, lang, friend, { bonus = false, query = "?phone
     ws.send(JSON.stringify(state("play", 1)));
     // the result goes out when the test sees the page in the level (a fixed delay raced the slow start of a software-GL page)
     sendResult = () => {
-      const r = friend ? friendResult() : hostResult();
-      if (bonus) r.reward.bonusUnlocked = true;
-      ws.send(JSON.stringify(r));
+      ws.send(JSON.stringify(resultOf(friend, lost, bonus)));
       setTimeout(() => ws.send(JSON.stringify(state("lobby", 2))), 50);   // the Room is a lobby again right after the result, the level the win opened is the chosen one
     };
   }));
@@ -1737,10 +1752,7 @@ async function resultScreen(page, lang, friend, { bonus = false, query = "?phone
   await page.evaluate(() => window.__bb.joinOnline("K7QX2"));
   await page.waitForFunction(() => window.__bb.mode === "play" && window.__bb.online.play.active, null, { timeout: 60000 });
   sendResult();
-  await page.waitForFunction(() => window.__bb.mode === "win", null, { timeout: 30000 });
-  await page.evaluate(() => { window.__bb.CFG.TEXT_TEST_SCALE = 1.15; });
-  await frames(page);
-  await page.waitForFunction(() => window.__bb.hudRects.some(r => r.id === "win-num:total"), null, { timeout: 30000 });
+  await waitResultScreen(page, !!lost);
   const d = await page.evaluate(() => ({ buttons: window.__bb.buttonRects, hud: window.__bb.hudRects, overflows: window.__bb.textOverflows, ui: window.__bb.uiSize, sizes: window.__bb.textSizes, floors: window.__bb.textFloors }));
   const s = d.ui.scale, out = [];
   for (const b of d.buttons) {
@@ -1753,6 +1765,38 @@ async function resultScreen(page, lang, friend, { bonus = false, query = "?phone
   expect(d.overflows).toEqual([]);
   return d;
 }
+// SPEC-110 AC 13: a lost online level opens the lose screen of the room: the Room's lines are paid as they come (the hugs), no stars, no unlock, and the one button goes back to the room
+test.describe("the lost online level, 667×375", () => {
+  test.use(PHONE_CTX);
+  for (const lang of LANGS) test(`the lose screen of a room, paid as leaving early, one way on, in ${lang} (667)`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const d = await resultScreen(page, lang, true, { lost: true });
+    const I = await page.evaluate(l => { const q = window.__bb.I18N[l]; return { back: q.backToRoom }; }, lang);
+    expect(d.buttons.map(b => b.text), "one way on").toEqual(["◀ " + I.back]);
+    expect(d.hud.filter(h => /^win-line:/.test(h.id)).map(h => h.id), "the hugs and the total").toEqual(["win-line:hugs", "win-line:total"]);
+    expect(await page.evaluate(() => [window.__bb.progress.worlds.park.unlocked, window.__bb.progress.worlds.park.stars[1] ?? 0, window.__bb.lastReward.win])).toEqual([1, 0, false]);
+    expect(await page.evaluate(() => window.__bb.ledger().map(e => [e.reason, e.amount])), "the hugs only").toEqual([["hugs", 2]]);
+    await waitWinKeys(page);
+    await page.keyboard.press("Enter");
+    await waitView(page, "lobby");
+    expect(await page.evaluate(() => window.__bb.mode), "Enter goes back to the room").toBe("online");
+  });
+});
+
+// SPEC-110 review: with the "a friend started the next level" card over the lose screen, OK still goes back to the room (Join), as on the win screen — never Leave
+test.describe("the lost online level with the next-level card, 667×375", () => {
+  test.use(PHONE_CTX);
+  test("Enter on the lose screen joins the room while a friend's next level is on offer", async ({ page }) => {
+    test.setTimeout(90_000);
+    await resultScreen(page, "en", true, { lost: true });
+    await page.evaluate(() => window.__bb.setOnlineNext(true));
+    await waitWinKeys(page);
+    await page.keyboard.press("Enter");
+    await waitView(page, "lobby");
+    expect(await page.evaluate(() => window.__bb.mode), "Enter goes back to the room, the room is not left").toBe("online");
+  });
+});
+
 // both notes of an online win (the bonus worlds and an opened level) are on the screen and on nothing else
 async function bothNotesClash(page, lang, query) {
   const d = await resultScreen(page, lang, false, { bonus: true, query });

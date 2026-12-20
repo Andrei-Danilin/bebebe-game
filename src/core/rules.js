@@ -180,7 +180,7 @@ export function finishWin() {
 // ---------- Воздушные поцелуи: летят прямо, полсердечка, Большой краснеет ----------
 export function throwKiss(pi) {
   const l = G.littles[pi];
-  if (G.phase === "won" || G.phase === "rain" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || invOf(l).kisses <= 0) return false;   // SPEC-051: no kisses in the coin rain
+  if (G.phase !== "play" || G.pendingWin > 0 || !l || l.kind !== "player" || !canAct(l) || invOf(l).kisses <= 0) return false;   // SPEC-051: no kisses in the coin rain
   if (inSafe(l)) { emit("pop", { key: "noKissHome", args: [], x: l.x, y: l.y - 40, color: "#fca5a5" }); return false; }   // из домика нельзя
   if (l.kissCd > 0) return false;
   invOf(l).kisses--;
@@ -392,7 +392,7 @@ export function checkContacts() {
 const KIT_STATES = Object.freeze(["down", "home", "rest"]);
 // одно правило для кнопки, подсказки и useRescueKit: идёт игра (победа ещё не наступает), игрок лежит/хромает/отдыхает;
 // пауза — у клиента (SPEC-012: canKitNow, kitNow в level.js)
-export const canUseKit = l => G.phase !== "won" && G.phase !== "rain" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && invOf(l).kits > 0;
+export const canUseKit = l => G.phase === "play" && G.pendingWin <= 0 && !!l && l.kind === "player" && KIT_STATES.includes(l.state) && invOf(l).kits > 0;
 export function useRescueKit(pi) {
   const l = G.littles[pi];
   if (!canUseKit(l)) return false;                       // боты, игрок на ногах, нет спасалок, пауза — ничего
@@ -409,10 +409,24 @@ export function useRescueKit(pi) {
   emit("sfx", { name: "kit", slot: l.slot });
   return true;
 }
+// SPEC-110 (решение детей, 2026-12-19): the 3rd rest of the whole team loses the level. A beat first (the game stands still, the jingle plays: the kids see it), then the result: a loss, paid as leaving early
+export function loseSoon() { G.phase = "loseBeat"; G.loseT = CFG.LOSE_BEAT; emit("sfx", { name: "lose" }); }
+export function updateLoseBeat(dt) {
+  if (G.phase !== "loseBeat") return;   // (a lost game stands)
+  G.loseT -= dt;
+  if (G.loseT > 0) return;
+  G.phase = "lost";
+  logEvent("lose", {}); logEcon("result", levelResult(false));
+}
+// the loss is on: the beat or the lost game (nothing moves, nothing is pressed)
+export const lossOn = () => G.phase === "loseBeat" || G.phase === "lost";
 // SPEC-067: the win is decided (the last hug's end, Dad's kind walk, the coin rain's wait): nothing that happens to a kid is timed any more
 export const winDecided = () => G.pendingWin > 0;
+const downTimed = () => !G.tutorialGame && !winDecided() && G.phase === "play";   // SPEC-110: a lost level (the beat) counts no more rests either
+const checkLoss = () => { if (G.stats.rests >= CFG.REST_LIMIT && G.phase === "play") loseSoon(); };
+export const timersStopped = () => winDecided() || lossOn();   // nothing that happens to a kid is timed any more (the win is decided, or the level is lost)
 export function updateDowned(dt) {
-  const timed = !G.tutorialGame && !winDecided();            // SPEC-029: в тренировке лежат без времени — пока не поднимут
+  const timed = downTimed;   // SPEC-029: в тренировке лежат без времени — пока не поднимут; SPEC-110: и когда уже проиграли — отдыхов больше не считаем
   for (const l of G.littles) {
     if (l.state !== "down") continue;
     l.botWait = Math.max(0, l.botWait - dt);
@@ -420,7 +434,7 @@ export function updateDowned(dt) {
     const helper = G.littles.find(o => o.kind === "player" && helps(o, l)) || G.littles.find(o => helps(o, l));
     l.helped = !!helper;                                    // SPEC-036: клиент рисует «ему помогают» (зелёное кольцо, свечение)
     // SPEC-036 (решение детей): пока помощник рядом — таймер «домой» стоит; отошёл — идёт дальше с того же места
-    if (timed && !helper) l.downTimer -= dt;
+    if (timed() && !helper) l.downTimer -= dt;
     l.rescueNeed = CFG.RESCUE_TIME * (1 - (helper ? playerBonus(helper, "quickHelp") : 0));
     l.rescue = helper ? l.rescue + dt : Math.max(0, l.rescue - CFG.RESCUE_DRAIN * dt);   // отошёл — прогресс тает
     if (l.rescue >= l.rescueNeed) {
@@ -431,7 +445,7 @@ export function updateDowned(dt) {
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });
-    } else if (timed && l.downTimer <= 0) {   // никто не помог — встаёт и хромает в домик отдыхать
+    } else if (timed() && l.downTimer <= 0) {   // (after the 3rd rest of this step nobody else is sent home)   // никто не помог — встаёт и хромает в домик отдыхать
       l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
       l.restSpot = { ...G.spawns.small[l.id] };
       G.stats.rests++;
@@ -439,6 +453,7 @@ export function updateDowned(dt) {
       if (G.attackToken === l) G.attackToken = null;
       emit("pop", { key: "out", args: [], x: l.x, y: l.y - 40, color: "#e5e7eb" });
       emit("sfx", { name: "out", slot: l.slot });
+      checkLoss();
     }
   }
 }

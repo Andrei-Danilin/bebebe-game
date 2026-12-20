@@ -20,13 +20,14 @@ import { DO_ERRORS, TokenBucket, WriteGate, hookThrows, sha256Hex, testNum } fro
 import { log } from "./log.js";
 import { canHost, levelOpenOnMap, levelSignature, mapAfterGain } from "../../src/core/index.js";
 import { INPUT_PREFIX, OWNER_TYPES, PROTOCOL, compatVerdict, errorMsg, parseClientMessage, serverCompat } from "./protocol.js";
-import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceWin, foundEvents, gearBack, humanGone, humanJoined, feedInput, findFreed, findJoined, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame, warpToFind } from "./sim.js";
+import { DadTrail, InputQueue, calmWorld, drainEvents, dropStar, forceLoss, forceWin, foundEvents, gearBack, humanGone, humanJoined, feedInput, findFreed, findJoined, isOver, lagCompensate, makeGame, pinPlay, resultsOf, slotName, snapshotOf, stepGame, warpToFind } from "./sim.js";
 
 const TIMER_MS = 16;                 // the game timer's period; the steps are counted from the elapsed time, so a late timer catches up (up to MAX_CATCHUP steps)
 const MAX_ELAPSED = 0.25;             // one timer call accounts for at most this much real time (a longer stall is dropped)
 const MAX_CATCHUP = Math.ceil(MAX_ELAPSED / CFG.STEP);   // = 15 steps: the stall limit above and the steps per call agree — a Room that stalls 130 ms must not lose the time (its kids' queues would grow and shed steps the clients had already walked: SPEC-013 step 6)
 const SNAP_EVERY = Math.max(1, Math.round(1 / CFG.STEP / CFG.ONLINE.SNAP_HZ));   // steps per snapshot: 60 / 30 = 2
 const STATS_FLUSH_MS = 5000;         // counters for Stats (GET /metrics) are sent in batches this far apart (a test server may shorten it: TEST_STATS_FLUSH_MS)
+const FORCE_END = { _win: forceWin, _lose: forceLoss };   // TEST_HOOKS: the messages that end the level now with given counts (sim.js)
 const REPORT_REFRESH_MS = 5 * 60_000;  // a room that has not reported for this long reports again at its next change (Stats prunes rooms silent for IDLE_ROOM_TTL + EMPTY_ROOM_TTL)
 const ALARM_SLACK_MS = 50;           // an alarm may run a hair before the time it was set for
 const WIPE_RETRY_MS = 60_000;        // a closed room whose rows the platform would not delete asks again this far on (SPEC-072)
@@ -431,7 +432,7 @@ export class Room extends DurableObject {
     else if (!g) return false;
     else if (type === "_stall") this.stopLoop();                                                  // the step loop stops and the level stays: only the alarm can end it (SPEC-072 AC 3)
     else if (type === "_calm") calmWorld(g, slot);
-    else if (type === "_win") { try { forceWin(g, JSON.parse(message)); } catch { /* a bad hook message */ } }
+    else if (FORCE_END[type]) { try { FORCE_END[type](g, JSON.parse(message)); } catch { /* a bad hook message */ } }   // the level ends now: _win, _lose (SPEC-110)
     else if (type === "_star") this.hookStar(ws, g, slot, message);
     else if (type === "_findHere") this.hookFind(ws, g, slot, message);
     else if (type === "_rewind") {                                                                // what the lag compensation would use for this kid now
@@ -664,14 +665,14 @@ export class Room extends DurableObject {
       send(ws, { type, tick, ackSeq: q?.consumed ?? 0, ...(a.nd && q ? { q: [q.depth(), q.takeStarved(), q.target()] } : {}), ...rest });
     }
   }
-  // the level is over (won) or nobody is left: the timer off and the lobby again; a win also sends a last snapshot and makes the results (kept in the lobby for the kids who are away; afterWin moves the owner's
+  // the level is over (won or, SPEC-110, lost) or nobody is left: the timer off and the lobby again; a win or a loss (`over`) also sends a last snapshot and makes the results (kept in the lobby for the kids who are away; afterWin moves the owner's
   // map on) and sends them once the lobby is written
-  async endPlay(won) {
-    const game = this.game, L = this.lobby;
+  async endPlay(over) {
+    const game = this.game, L = this.lobby, won = game?.phase === "won";
     if (!game) return;
     this.stopLoop();
     this.game = null; this.sigFor = null; this.sigValue = "";   // the level's signature goes with it (levelSig caches per game: an ended game must not be held)
-    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped, starved_steps: this.queues.reduce((s, q) => s + q.starvedTotal, 0) + this.metrics.starved, ignored_msgs: this.ignored });
+    log("level_end", { won: won ? 1 : 0, ticks: this.tick, steps: this.metrics.steps, slow_steps: this.metrics.slow, late_steps: this.metrics.late, dropped_steps: this.metrics.dropped, starved_steps: this.queues.reduce((s, q) => s + q.starvedTotal, 0) + this.metrics.starved, ignored_msgs: this.ignored, lost: game.phase === "lost" ? 1 : 0 });
     this.count("slowSteps", this.metrics.slow + this.metrics.late);
     if (!L) return;
     let settled = null;
@@ -679,7 +680,7 @@ export class Room extends DurableObject {
     // SPEC-068 AC 8: whatever fails while the level is settled (gear, last snapshot, results, the map), the room still goes back to the lobby; that level sends no results
     try {
       gearBack(game, L);   // what is left of each kid's kisses, kits and glove charges goes back into his slot
-      if (!won) this.tellFinds(game);
+      if (!over) this.tellFinds(game);
       else {
         this.sendSnapshots(game);
         settled = this.settle(game, L);   // results made and the kept ones stored in the lobby (no sending yet)

@@ -28,7 +28,7 @@ size) and warns about a sound longer than 2.5 s, a music cut of more than 15 s, 
 |---|---|---|---|
 | `sfx` | the one-shots | mono; silence under −50 dBFS trimmed (10 ms kept before, 30 ms after), 20 ms fade-out; peak −3 dBFS + `gain`; with `limit: true` a true-peak limiter (4× oversampled reading, 2 ms lookahead, ceiling −1.3 dBFS so the shipped MP3 stays under −1 dBFS) holds the peak after the gain instead of clipping | 96 kbps, 44.1 kHz |
 | `loop` | `rescue_loop`, `run_steps`, `tiptoe_steps`, `dizzy`, `danger_tick` | mono, not trimmed; a 50 ms equal-power crossfade of the tail into the head is baked in (no click at the seam); peak −3 dBFS + `gain` | 96 kbps |
-| `jingle` | `win`, `boss_sting`, `world_open` | stereo, silence trimmed; longer than `AUDIO.JINGLE_MAX` (5 s) is cut with a 0.5 s fade-out; peak −2 dBFS + `gain` | 112 kbps |
+| `jingle` | `win`, `lose`, `boss_sting`, `world_open` | stereo, silence trimmed; longer than `AUDIO.JINGLE_MAX` (5 s) is cut with a 0.5 s fade-out; peak −2 dBFS + `gain` | 112 kbps |
 | `music` | `theme`, `world_field`, `world_city`, `world_school`, `world_beach`, `world_winter`, `boss`, `story` | stereo; **the ending fade is cut** (in the last 20 s, the first point where the 1 s RMS falls 6 dB under the track's median and stays under); two-pass `loudnorm` to −18 LUFS (+ `gain`), true peak −1.5 dBTP | 112 kbps, 44.1 kHz |
 | `song` | `theme_song` | like `music`, nothing is cut (it plays once, to the end) | 112 kbps |
 
@@ -77,7 +77,7 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | level 20 of any world | `boss` |
 | How to play, the tutorial pictures and both practice games, Story chapters, "How it began", the cards before a boss or a bonus world | `story` |
 | "How it all ended" and the thanks card | `theme_song`, once, to the end; then `theme` (a new visit plays it again) |
-| win screen | the level's track, dipped under the jingle |
+| win screen, lose screen | the level's track, dipped under the jingle |
 
 ### Which sound plays when (Claude's mapping; the core emits `{ type: "sfx", name, slot? }` in `g.fx`, so online play gets the same events)
 
@@ -100,6 +100,7 @@ gain pushes a peak over −0.1 dBFS); for music and the song it moves the loudne
 | thrown out of Dad's house / a player inside it | `thrown_out` / `danger_tick` (loop) | core / `wantedLoops` |
 | a player running / tiptoeing within `HEAR_RADIUS` of Dad | `run_steps` / `tiptoe_steps` (loops) | `wantedLoops` |
 | win | `win` jingle | core |
+| the 3rd rest of the team (the level is lost), at the start of the beat | `lose` jingle | core |
 | the win screen: each star / each coin | `star_1`…`star_3` / `coin` — **in sound only**: the screen shows the numbers at once, so `winCountSounds` schedules them after `AUDIO.WIN_COUNT.start` 0.9 s, a star every 0.45 s, then a coin every 0.07 s (at most 12); leaving the screen cancels the rest | client |
 | a button / back or close / a comic page, a tab, a chapter | `tap` / `back` / `page` (`clickSound`; Enter and the pad's A on a menu button also `tap`) | client |
 | bought / not enough coins or a locked level | `buy` / `nope` | client |

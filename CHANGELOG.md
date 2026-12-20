@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- The loss comes back: the whole team may rest only 3 times in a level — three little houses on the screen count the rests, and the 3rd rest ends the level with "Dad won this time!"; you keep the coins for your hugs and rescues, then Try again or the Map. In an online room the team shares the 3 rests and the loss ends the game for everyone (SPEC-110). Online: older versions must update.
 - Coins for what you do and a contest: a hug gives +2 coins, rescuing a friend +2 and the last hug +3 more, the coins pop up over your head, every kid's hugs and rescues are counted on the win screen, and the kid with the most hugs and the best rescuer each win a medal worth +3 coins (SPEC-109). Online: older versions must update.
 - Dad is slower and gentler in the Park: he walks and runs about 15 % slower and rests longer after a push (SPEC-108).
 - The numeric keypad's Enter works on every screen where Enter does: the Character screen, the win screen and the story chapters too (SPEC-106).

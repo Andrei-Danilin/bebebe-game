@@ -11,7 +11,7 @@ import { L } from "../i18n.js";
 import { closeNameInput } from "./devices.js";
 import { isOpenNow, worldOpenNow } from "./entitlement.js";
 import { bookPage, openAlbum } from "./finds.js";
-import { onlineHolds, playWorld, resetWorld, startGame } from "./level.js";
+import { onlineHolds, playWorld, resetWorld, retryLevel, startGame } from "./level.js";
 import { LOOK } from "./look.js";
 import { setMode } from "./nav.js";
 import { lastReward, leaveLevel, takeUnlockDue } from "./payout.js";
@@ -182,6 +182,8 @@ export function toHome() {
   if (endingDue()) { openScene("ending", toHome); return; }
   resetWorld(G.players); setMode("home"); ui.worldBanner = null;
 }
+// SPEC-110: OK on the lose screen — Try again; the online lose screen goes back to the room (as the win screen's OK: a "next level started" card there is Join, never Leave)
+export function retryAfterLoss() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; } retryLevel(); }
 // the next level of the same world; after the last one the world is complete — the level map. Never past the open level (a stale double tap, a test that set the level) — then the map
 export function nextLevel() { if (ui.onlineResult) { if (ui.onlineDone) ui.onlineDone(); return; }   // the online result screen goes back to the room
   if (G.level >= levelsPerWorld() || G.level + 1 > worldProgress().unlocked) { toMap(); return; } G.level = G.level + 1; withScene(sceneBefore(G.world, G.level), () => startGame(G.players)); }

@@ -8,17 +8,17 @@ import { art } from "../art.js";
 import { drawCard, paperUI } from "./paper.js";
 import { lastReward } from "../payout.js";
 import { nextLevel, shopAfterWin, toHome, toMap } from "../menus.js";
-import { resumeGame } from "../level.js";
+import { resumeGame, retryLevel } from "../level.js";
 import { LOOK } from "../look.js";
 import { nameFor, nameOf } from "../names.js";
 import { ctx, OUT, PHONE, UH, UW } from "../screen.js";
-import { ui } from "../state.js";
+import { mode, ui } from "../state.js";
 import { restartTutorialGame, tutorialSkip } from "../tutorial.js";
 import { rowButtons } from "./btnlayout.js";
 import { drawArtFit } from "./artdraw.js";
 import { coinIcon, drawStarArt, fillStroke, rr } from "./draw.js";
 import { phoneFrame } from "./menu.js";
-import { fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, titleRows } from "./text.js";
+import { clipRows, fitLine, fitText, fmtTime, label, labelFit, lineRect, noteText, pDraw, pLabel, pRows, titleRows } from "./text.js";
 import { cpx, px } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW as measuredW } from "./measure.js";
@@ -27,7 +27,10 @@ import { textW as measuredW } from "./measure.js";
 //  ЛОГИКА
 // =====================================================================
 // SPEC-022: заголовок экрана победы: «<имя> снова добрый!» — босс уровня по имени босса, иначе набранное имя или «Папа»
-export const winTitle = () => L().kindAgain(bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
+const dadName = () => (bossFor(G.world, G.level) ? L().bossNames[G.world] : nameFor("big"));
+export const winTitle = () => L().kindAgain(dadName());
+// SPEC-110: the lose screen's title — "<Dad> won this time!": the boss of the level by his name, else the typed name or "Dad" (as winTitle)
+const loseTitle = () => L().lose(dadName());
 // Ширина текста меряется с LOOK.TEXT_TEST_SCALE (тесты изображают более широкие шрифты CI и iPhone): плашка всегда шире текста
 // SPEC-046: a win can say two things — the bonus worlds opened (SPEC-016) and, in an online room, what it opened for the room ("Level 4 is open!"): both are drawn (a phone has no room beside each other:
 // the pills are lower (WIN_NOTES_TWO of the height) and stacked: on a phone the pair ends where the single note ends, on a computer it begins where the single note begins
@@ -129,6 +132,7 @@ function drawContest(rw, { x, y, w, h }, { size, min, rowMax }) {
 function endActions() {
   const M = LOOK.MENU_LOOK, map = ["🗺 " + L().map, M.back, toMap];
   if (ui.onlineResult) return [["◀ " + L().backToRoom, M.ok, () => { if (ui.onlineDone) ui.onlineDone(); }]];   // SPEC-013: an online level ends back in the room
+  if (mode === "lose") return [["🔁 " + L().again, M.ok, retryLevel], map];   // SPEC-110: Try again (the same level) · Map
   const shop = ["🎒 " + L().character, M.shop, shopAfterWin];   // SPEC-032 AC 17: «Персонаж» (значок menu_character), не «Магазин»
   if (G.level >= levelsPerWorld()) return [["🗺 " + L().map, M.ok, toMap], shop];   // мир пройден: дальше — карта
   return [[L().next(G.level + 1), M.ok, nextLevel], map, shop];
@@ -180,6 +184,51 @@ export function endPhone() {
   drawBonusNote(UW / 2, noteY, X1 - X0 - 2 * g, c(28), 15);
   const acts = endActions().map((a, i) => [...a, c([200, 150, 150][i])]);
   endRow(X0, X1 - X0, Y1 - bh, bh, acts, true);
+}
+
+// SPEC-110: the lose screen's picture (Dad flexing, the kids laughing on the bench; assets/lose_scene.webp) — or, without it, two big emoji — in a `side` px square centred at (cx, cy)
+function drawLoseScene(cx, cy, side) {
+  if (drawArtFit("lose_scene", cx, cy, side)) return;
+  label("💪", cx - side * 0.2, cy, side * 0.45, "#fff"); label("😆", cx + side * 0.22, cy + side * 0.1, side * 0.35, "#fff");
+}
+// SPEC-110: what the lost level paid (exactly what leaving early pays: the hugs, the rescues, the star coins) as the reward lines, or "No coins this time"; `box` { x, y, w, h }: the room it has, `T` the sizes of drawRewardLines
+function drawLoseCoins(box, T) {
+  const rw = lastReward;
+  if (rw && rw.parts.length) { drawRewardLines(rw, box.x, box.y, box.w, { rowH: T.row, maxH: box.h }, T.size, T.min, T.big, T.bigMin); return; }
+  const t = fitLine(L().loseNoCoins, T.size, T.min, box.w);
+  label(t.text, box.x + box.w / 2, box.y + t.sz * 0.7, t.sz, endInk("off", "#cbd5e1"), "center");
+  if (PHONE) noteText("main", t.sz);
+  ui.hudRects.push({ id: "lose:nocoins", x: box.x + (box.w - t.w) / 2, y: box.y + t.sz * 0.1, w: t.w, h: t.sz * 1.2, text: t.text, size: t.sz });
+}
+// SPEC-110: the lose screen on a phone: left — the title, the line and what was earned, right — the picture; the buttons at the bottom
+export function losePhone() {
+  const c = cpx, P = LOOK.LOSE_PHONE, onPaper = paperUI() && !!art("menu_bg"), { X0, X1, Y0, Y1, g } = phoneFrame(onPaper), lx = X0 + (X1 - X0) * 0.27, colW = (X1 - X0) * 0.44, bh = c(56);
+  const ty0 = Y0 + c(4), min = cpx(LOOK.PHONE_TEXT.title);
+  const tb = clipRows(pRows(loseTitle(), "title", P.title, colW, 2, 900), 2);
+  tb.rows.forEach((r, i) => label(r, lx, ty0 + tb.lh * (i + 0.5), tb.sz, "#ffcf33"));
+  noteText("title", tb.sz);
+  ui.hudRects.push({ id: "lose:title", x: lx - tb.w / 2, y: ty0, w: tb.w, h: tb.h, text: tb.rows.join(" "), size: tb.sz });
+  const sub = pRows(L().loseSub, "main", P.sub, colW, 2, 900), sy = ty0 + tb.h + Math.max(c(2), LOOK.WIN_GAP * sub.sz);
+  pDraw(sub, lx, sy, endInk("text", "#fff"));
+  ui.hudRects.push({ id: "lose:sub", x: lx - sub.w / 2, y: sy, w: sub.w, h: sub.h, text: sub.rows.join(" "), size: sub.sz });
+  const top = sy + sub.h + c(P.linesGap), bottom = Y1 - bh - g - c(4);
+  drawLoseCoins({ x: lx - colW / 2, y: top, w: colW, h: bottom - top }, { row: c(24), size: c(16), min: cpx(LOOK.PHONE_TEXT.main), big: c(22), bigMin: min });
+  const side = Math.min((X1 - X0) * P.picSide, bottom - Y0);
+  drawLoseScene(X0 + (X1 - X0) * 0.72, (Y0 + bottom) / 2, side);
+  endRow(X0, X1 - X0, Y1 - bh, bh, endActions().map((a, i) => [...a, c([200, 150][i] ?? 150)]), true);
+}
+// SPEC-110: the lose screen on a computer: the title and the line over the picture (left) and the earned lines (right)
+export function loseDesktop() {
+  const f = endPaper(LOOK.PAPER.loseBox), D = LOOK.LOSE_DESK, T = LOOK.WIN_TITLE_DESK, maxW = f.w - 60;
+  const tr = titleRows(loseTitle(), T.size, T.min, maxW, 2), lh = tr.sz * 1.2, top = f.y + D.titleY;
+  tr.rows.forEach((r, i) => label(r, UW / 2, top + lh * (i + 0.5), tr.sz, "#ffcf33"));
+  ui.hudRects.push({ id: "lose:title", x: UW / 2 - tr.w / 2, y: top, w: tr.w, h: tr.rows.length * lh, text: tr.rows.join(" "), size: tr.sz });
+  const sy = top + tr.rows.length * lh + D.subGap, sub = lineRect("lose:sub", labelFit(L().loseSub, UW / 2, sy + 12, 22, maxW, endInk("text", "#fff"), "center", 14), UW / 2, sy + 12);
+  const y0 = sy + sub.size + D.subGap, bottom = f.y + f.h - D.buttonsH - 14, side = Math.min(D.pic, bottom - y0);
+  drawLoseScene(UW / 2 - D.pic / 2 - 10, (y0 + bottom) / 2, side);
+  drawLoseCoins({ x: UW / 2 + 40, y: y0, w: D.linesW, h: bottom - y0 }, { row: 30, size: 19, min: 12, big: 26, bigMin: 16 });
+  const acts = endActions(), widths = acts.length === 1 ? [340] : [260, 200];
+  endRow(f.x, f.w, f.y + f.h - D.buttonsH, D.buttonsH, acts.map((a, i) => [...a, widths[i]]));
 }
 
 // SPEC-020: на бумаге надписи итогов — чернилами (LOOK.PAPER.ink[key]), без картинок — светлые, как раньше (dark)

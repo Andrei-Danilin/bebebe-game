@@ -10,10 +10,10 @@ import { setLang } from "./progress.js";
 import { answerLang, setSoundSetting } from "./save.js";
 import { resetStory, sceneSkip, storyBackKey } from "./scenes.js";
 import { playSound } from "./sound.js";
-import { mode, ringReset, ui } from "./state.js";
+import { mode, onEndScreen, ringReset, ui } from "./state.js";
 import { clearTutorial } from "./tutorial-data.js";
 
-// today's Escape per screen: play → pause, pause → play, a menu → its parent, win → the map; the home screen: the Leave dialog
+// today's Escape per screen: play → pause, pause → play, a menu → its parent, win and lose → the map; the home screen: the Leave dialog
 const BACK_TO = { map: "home", settings: "home", grownups: "settings" };   // the screens whose back is one fixed screen
 export function goBack() {
   if (mode !== "play" && mode !== "home") playSound("back");   // a menu goes back, and so does leaving the pause (playing the level is not a back, the home screen opens the Leave dialog)
@@ -24,7 +24,7 @@ export function goBack() {
   else if (mode === "shop") shopBackKey();
   else if (mode === "play") pauseGame();
   else if (mode === "pause") resumeGame();
-  else if (mode === "win") toMap();
+  else if (onEndScreen()) toMap();
   else if (mode === "home") { if (ui.homeBack) ui.homeBack(); }   // "Leave the game?" (back.js)
   else if (mode === "online") { if (ui.onlineBack) ui.onlineBack(); }   // the online screens go back one step (ui/online.js)
   else if (mode === "lang") { answerLang(); setMode("home"); }   // Escape on the language screen keeps English (the default) — answered

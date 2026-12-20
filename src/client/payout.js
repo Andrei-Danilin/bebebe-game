@@ -1,5 +1,5 @@
 // What a level pays: the game's events into the saves (`applyGameEvent`: star coins, spent charges, found stickers and secrets, the result), the reward of a level
-// (`payLevel` by `computeReward`), leaving a level early, a win settled when the app is hidden, and an online result (`applyOnlineResult`). `lastReward` is what the win screen shows
+// (`payLevel` by `computeReward`), leaving a level early, a win settled when the app is hidden, and an online result (`applyOnlineResult`). `lastReward` is what the win and lose screens show
 // Client module.
 
 import { G } from "../core/active.js";
@@ -48,6 +48,7 @@ export function applyGameEvent(e) {
   else if (e.type === "secret") foundSecret(e);   // a joke secret is in the save at once
   else if (e.type === "spent") { const k = e.kind === "glove" ? e.glove : INV_KEY[e.kind]; progress.inv[k] = Math.max(0, (progress.inv[k] ?? 0) - 1); saveProgress(); }   // never below 0 (an online level: a Room's count may differ from this save's)
   else if (e.type === "result" && settledGame === G) { payRainLate(e); setMode("win"); }   // paid when the app was hidden — not again (but the coins the rain gave since are)
+  else if (e.type === "result" && !e.win) { lastReward = payLevel(e); setMode("lose"); }   // SPEC-110: a lost level (the team's 3rd rest) pays as leaving early (computeReward's loss branch) and opens the lose screen
   else if (e.type === "result") { lastReward = payLevel(e); setMode("win"); noteOpenedWorld(lastReward); winCountSounds(lastReward); }
 }
 // the kid leaves a running level before the win (pause → Menu, restart or another level): the hugs and the rescues are paid.

@@ -376,7 +376,8 @@ test("the CI sample has two levels in every world", { tag: "@fast" }, () => {
 });
 for (const [world, n] of BAL.CI_LEVELS) {
   test(`balance sample: ${world} ${n} is won in time and nothing gets stuck`, async ({ page }) => {
-    const r = await page.evaluate(runLevel, { world, n, style: "careful", seed: 2026 });
+    const limit = await page.evaluate(() => { const was = window.__bb.CFG.REST_LIMIT; window.__bb.CFG.REST_LIMIT = Infinity; return was; });   // SPEC-110: this sample watches the time and the stalls, not the rests; the loss rate is the balance report's ("Lost (3 rests)")
+    const r = await page.evaluate(runLevel, { world, n, style: "careful", seed: 2026 }).finally(() => page.evaluate(was => { window.__bb.CFG.REST_LIMIT = was; }, limit));
     expect(r.win, `${world} ${n}: won (ended ${r.ended}, ${Math.round(r.time)} s)`).toBe(true);
     expect(r.time).toBeLessThanOrEqual(BAL.TIME_LIMIT);
     expect(r.maxGap, "the longest stretch without any event").toBeLessThan(120);

@@ -202,6 +202,8 @@
  "resetPads": "function",
  "resetProgress": "function",
  "resetWorld": "function",
+ "restsLeft": "getter",
+ "restsUsed": "getter",
  "rngDraws": "getter",
  "rotateShown": "getter",
  "rotateWall": "function",

@@ -4,7 +4,7 @@
 import { L } from "../../i18n.js";
 import { LOOK } from "../look.js";
 import { ctx, fullscreenShown, OUT, UH, UW } from "../screen.js";
-import { mode, ui } from "../state.js";
+import { mode, onEndScreen, ui } from "../state.js";
 import { tutorialSkip } from "../tutorial.js";
 import { tutorialHintOn, tutorialHintText } from "../tutorial-data.js";
 import { circle, drawSticks, fillStroke, hpHeart, iconButton, itemPicture, rr, toggleFullscreen } from "./draw.js";
@@ -12,6 +12,7 @@ import { fitButton } from "./btnlayout.js";
 import { angerLabel, cloudHalf, chipFill, chipInk, chipText, drawBellHud, drawFreeze, noteChip, drawHeardHint, drawKitHint, heardHintOn, heartFill, hintPlate, kissButton, kitButton, kitHintOn, restText, timerText, tiptoeBtnRect, tiptoeButton } from "./hud.js";
 import { drawEdgeArrows, drawMinimap } from "./minimap.js";
 import { fitText, fz, labelFit, noteText, scaledW } from "./text.js";
+import { drawHouses } from "./houses.js";
 import { cpx, hudFont, minimapRect, minPx, showMinimap, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { canKitNow, gloveLeft, myHeroes, pauseGame } from "../level.js";
@@ -19,10 +20,23 @@ import { gloveOf, invOf } from "../../core/rules.js";
 import { textW } from "./measure.js";
 import { drawRainPlate } from "./rain.js";
 
+// кружки команды под мини-картой (SPEC-110: под ними — три домика отдыха)
+function teamPlate(plate, hint) {
+  const tr = teamRect();
+  plate("team", tr.x, tr.y, tr.w, tr.h);
+  G.littles.forEach((l, i) => {
+    const cx = tr.x + cpx(5) + i * tr.cw + tr.cw / 2, cy = tr.y + tr.h / 2;
+    ctx.globalAlpha = l.state === "home" || l.state === "rest" ? 0.45 : 1;
+    circle(cx, cy, tr.cd / 2); fillStroke(chipFill(l), 2.5); noteChip(l);
+    ctx.globalAlpha = 1;
+    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint).sz);
+  });
+  drawHouses();
+}
 // верхняя полоса телефона: слева имя Большого и сердечки, дальше уровень/время, пауза, «во весь экран»;
 // справа сверху мини-карта, под ней кружки команды; внизу справа 💋 и рядом рукавицы
 export function drawHUDPhone(t) {
-  if (mode === "win") return;   // итоги — свой экран
+  if (onEndScreen()) return;   // итоги — свой экран
   const m = cpx(8), gap = cpx(LOOK.BTN.gap), bh = cpx(LOOK.PHONE_BTN_MIN), top = cpx(6), pad = cpx(10);
   const mm = minimapRect(), main = minPx("main"), hint = minPx("hint"), fsOn = fullscreenShown();   // SPEC-038 AC 4
   const plate = (id, x, y, w, h) => { rr(x, y, w, h, cpx(14)); fillStroke("rgba(255,255,255,.85)", 3); ui.hudRects.push({ id, x, y, w, h }); };
@@ -62,16 +76,7 @@ export function drawHUDPhone(t) {
   if (fsOn) iconButton("ui_fullscreen", gx + tw + gap + bh + gap, top, bh, bh, "⛶", "#64748b", toggleFullscreen, fz(main, "main")).onUp = true;   // SPEC-025 AC 7c: на отпускании (жест)
   // SPEC-029: в тренировке — кнопка ⏭ «Пропустить» (обучение целиком; то же со словом — в паузе) в ряду кнопок, после «во весь экран»
   if (G.tutorialGame && mode === "play") fitButton(gx + tw + gap + (fsOn ? 2 : 1) * (bh + gap), top, bh, bh, "⏭", LOOK.MENU_LOOK.back, tutorialSkip, "small").id = "tutorial:skip";
-  // кружки команды под мини-картой
-  const tr = teamRect();
-  plate("team", tr.x, tr.y, tr.w, tr.h);
-  G.littles.forEach((l, i) => {
-    const cx = tr.x + cpx(5) + i * tr.cw + tr.cw / 2, cy = tr.y + tr.h / 2;
-    ctx.globalAlpha = l.state === "home" || l.state === "rest" ? 0.45 : 1;
-    circle(cx, cy, tr.cd / 2); fillStroke(chipFill(l), 2.5); noteChip(l);
-    ctx.globalAlpha = 1;
-    noteText("hint", labelFit(chipText(l), cx, cy, hint, tr.cd - cpx(4), chipInk(l), "center", hint).sz);
-  });
+  teamPlate(plate, hint);   // кружки команды под мини-картой и домики отдыха под ними
   // внизу справа: 💋 (или 🩹, пока герой лежит, хромает домой или отдыхает — SPEC-007) и рукавицы рядом
   const hero = myHeroes()[0], pi = hero ? hero.id : 0;   // SPEC-013 H3: online the one hero is not littles[0]
   const kitOn = !!hero && canKitNow(hero), kissOn = !!hero && mode === "play" && !kitOn && invOf(hero).kisses > 0;

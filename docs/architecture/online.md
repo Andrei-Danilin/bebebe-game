@@ -56,7 +56,7 @@ so a refusal storm is one Stats call a minute, not one per refusal.
 
 **Logging.** `log(event, numbers)` only: never an IP, a name, a token or a code (a log spy test checks it). What the server keeps and logs: `docs/server-privacy.md`. Events:
 - Rooms and kids: `room_created`, `room_closed`, `player_joined` / `_rejoined` / `_left` / `_removed` (slot numbers), `room_degraded` (a write or an alarm the platform refused; logged once, the Room goes on from memory).
-- Levels: `level_start`, `level_end` (fields `won`, `ticks`, `steps`, `slow_steps` = steps over `SLOW_STEP_MS`, `dropped_steps` = game time the Room dropped after a stall, `ignored_msgs`, `starved_steps`), `play_timeout` (field `cap`: 1 = `PLAY_MAX`, 0 = idle), `start_failed`, `sim_error`.
+- Levels: `level_start`, `level_end` (fields `won`, `lost` (1 when the team's 3rd rest ended the level), `ticks`, `steps`, `slow_steps` = steps over `SLOW_STEP_MS`, `dropped_steps` = game time the Room dropped after a stall, `ignored_msgs`, `starved_steps`), `play_timeout` (field `cap`: 1 = `PLAY_MAX`, 0 = idle), `start_failed`, `sim_error`.
 - `settle_failed` (field `won`): something threw while the level was settled; the room went back to the lobby and that level sent no results.
 - Refusals: `origin_refused`, `host_refused`, `rate_limited_rooms` / `_joins`, `msg_rate_close` (field `ignored`), `msg_too_big`, `hello_timeout`.
 - Versions: `core_mismatch`, `compat_old`, `compat_new`, `level_mismatch`.
@@ -369,8 +369,9 @@ A deploy never ends a running level with an update error when `COMPAT.version` i
 - Pure; a field is added in one place, and `tests/online/snapshot.test.mjs` round-trips every field the client draws.
 - The two other messages the client reads are decoded in the same file, once, in `online/net.js` (SPEC-106): `decodeRoomState(m)` and `decodeResult(m, problems)` return the checked shape or `null` (a message that is no object, or has no world or slots, is dropped); a wrong field is left out or put back to its default, a number is range-checked, a result line of an unknown kind is dropped (`problems` gets `line`), a huge one is cut (`amount`), a world change out of range is dropped (`gain`); `net.js` logs each problem as `online result: <what>`. `lobby.js`, `play.js`, `payout.js applyOnlineResult` and the win screen read only the decoded shape. Nothing changed on the wire (`tests/core/online-decode.test.mjs`). A kid's `look` must be four whole numbers inside the wardrobe's lists (`lookOf`, which the Room's own message check in `online/src/protocol.js` uses too, as it does `mapWorld` for a world of the owner's map: one check, two ends), else it is `null`. **A new field of `roomState` or `result` must also be added to its decoder, or the client never sees it** (the decoder keeps only the fields it names; `tests/online/compat.test.mjs` checks that a real Room's roomState passes `decodeRoomState` unchanged, `tests/online/sim.test.mjs` the same for the results).
 
-Shape: `{ type, tick, ackSeq, q?, littles[], big, items[], stars[], kisses[], shots[], hud { t, hugs, hp, mhp, ph }, trick?, rain?, events[], lost? }`.
+Shape: `{ type, tick, ackSeq, q?, littles[], big, items[], stars[], kisses[], shots[], hud { t, hugs, rests, hp, mhp, ph }, trick?, rain?, events[], lost? }`.
 - `ackSeq` is per client, added by the Room.
+- `hud.rests` is the team's rests so far (`G.stats.rests`; the houses of the HUD). `decodeHud` (`core/snapshot.js`) puts `hud.t`, `hugs`, `rests` and `ph` on the view game and sets `pendingWin` only for the phases in which the win is decided (`hugEnd`, `kindWalk`, `rain`, `won`), so a `loseBeat` / `lost` view game has none.
 - `q` = `[queue depth, starved steps since the last snapshot, target]` for this kid only, only when his hello said `netdebug`.
 - **`rain`** (only in the coin rain): `{ t, ov, n, c, g }`: the rain's clock, over, the coins it rained, the coins still lying `[id, x, y, land]` (a taken coin is simply gone), each slot's collected worth in slot order.
   `big.in` = Dad is inside his house (`big.inside`). The client's view game gets `g.rain` of the same shape as the core's (`decodeRain`; a coin has no owner there).
@@ -530,7 +531,7 @@ Tests: `tests/online/smooth.test.mjs`, `lagcomp.test.mjs`, `sim.test.mjs`.
 
 ## Rewards per slot
 
-`resultsOf` in `online/src/sim.js`, on a win only; the pure parts are in `src/core/online-reward.js`.
+`resultsOf` in `online/src/sim.js`; the pure parts are in `src/core/online-reward.js`. The split below is for a win; a lost level has its own result (see "A lost level").
 
 **Who is who.**
 - The **owner** is the pinned `L.play` kid (same slot and token hash, here or within `REJOIN_TIME`).
@@ -540,7 +541,8 @@ Tests: `tests/online/smooth.test.mjs`, `lagcomp.test.mjs`, `sim.test.mjs`.
 - `levelCoins` = the owner's `computeReward` parts `firstWin` / `replay` + `newStars` + `rests` on his pinned map (`levelCoinsOf`).
 - `splitOnlineReward` gives `pool`, `bonusCoins`, `owner` and `each` from `levelCoins`, the number of friends and `lobby.share`.
 - Every result carries `id` (a counter per room), `host` (the owner slot), `friends` and `coins { level, bonus, toFriends, share, hugs, rescues?, lastHug?, badges?, rain?, total }`.
-- **The contest (SPEC-109):** the Room reads every kid's counts from the level's event log (`perSlot`: hugs, rescues, last hugs; bots too) and runs `contestOf`. Each kid's result pays only his own actions, the `ACTION_LINES` in order `hugs` (`REWARD.PER_HUG` each), `rescues`, `lastHug`, `badges` (a line only when not 0; `paid` = a slot a kid sits in); `coins` carries the same fields and `reward.parts` the screen's lines. `reward.contest` = `{ rows: [{ slot, paid, hugs, rescues, coins, badges }] }` is the same for everybody (a row for every kid and for each bot with a medal; a bot's coins are 0 and pay nobody); `decodeResult` keeps it only when well formed. A kid's coin pops (`pop` with a `+N` text and the `coin` sound) travel as cosmetic events of the snapshot. `COMPAT.version` 3.
+- **The contest (SPEC-109):** the Room reads every kid's counts from the level's event log (`perSlot`: hugs, rescues, last hugs; bots too) and runs `contestOf`. Each kid's result pays only his own actions, the `ACTION_LINES` in order `hugs` (`REWARD.PER_HUG` each), `rescues`, `lastHug`, `badges` (a line only when not 0; `paid` = a slot a kid sits in); `coins` carries the same fields and `reward.parts` the screen's lines. `reward.contest` = `{ rows: [{ slot, paid, hugs, rescues, coins, badges }] }` is the same for everybody (a row for every kid and for each bot with a medal; a bot's coins are 0 and pay nobody); `decodeResult` keeps it only when well formed. A kid's coin pops (`pop` with a `+N` text and the `coin` sound) travel as cosmetic events of the snapshot.
+- **A lost level (the room's 3rd rest):** `isOver(game)` is true for `won` and for `lost`, so the Room's `endPlay(over)` settles a lost level too. `resultsOf` then gives every slot a `lostResult`: `win: false`, no `owner` / `host` / friends, no `gain`, `opened: null`, and the lines of leaving early (the kid's own `hugs` and `rescues` counts through `computeReward`'s loss branch; the star coins were paid when picked up). Nothing moves on anybody's map. The client opens the lose screen with one button back to the room; the coins are applied once by `applyOnlineResult`. `level_end` logs `lost`.
 - **The coin rain:** each kid's own rain coins (`perSlot[slot].rainCoins`, `rainOf`) are the `rain` part of `reward.parts`, a `rain` line of `lines` and `coins.rain` (left out at 0), for the owner and every friend alike.
   `rain` is not in `LEVEL_REASONS` (`online-reward.js`), so it is never in `levelCoins`, the pool or the friends' share, and it is not scaled by `WIN_SCALE` or cut by rests.
 
@@ -601,14 +603,14 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 - `online/lobby.js`: what the lobby shows, the host's map and the share control.
 - `online/play.js`: `startOnlinePlay` builds the **view game** (`createGame` of the room's world and level with `fx: true`).
   Only your own hero is a `player`; the other humans are drawn as the bot kind with their picked names, Dad with the default skin. `onlineFrame` replaces `runFrame` while it plays.
-- `onResult` puts the result into the save (`applyOnlineResult` in `payout.js`; the message came through `decodeResult` in `net.js` first: a world change that lies, a line of an unknown kind and a huge one are dropped or cut there and logged, SPEC-106) and opens the win screen (`ui/win.js`): the owner's lines Level / Friends bonus / To friends / Hugs / total, a friend's Your share / Hugs / total, and the opened-level note.
+- `onResult` puts the result into the save (`applyOnlineResult` in `payout.js`; the message came through `decodeResult` in `net.js` first: a world change that lies, a line of an unknown kind and a huge one are dropped or cut there and logged, SPEC-106) and opens the win screen (`ui/win.js`): the owner's lines Level / Friends bonus / To friends / Hugs / total, a friend's Your share / Hugs / total, and the opened-level note. A result with `win: false` opens the lose screen instead (`setMode("lose")`, one button back to the room).
   - The lines are `onlineLevel` / `onlineShare` / `hugs` / `rescues` / `lastHug` / `badges` / `rain`, positive only, each cut to `CFG.ONLINE.RESULT_LINE_MAX`.
   - A world change that is out of range or names no world is dropped; both are logged. The Room's word is checked where it enters.
   - The owner's world gain goes through `applyWorldGain` = `applyGain` of `progress-rules.js`.
 - `backToRoom` ("Back to map") returns to the lobby on step 1 (`ui.online.step = "choosing"`).
 - **Results.** `hooks.result` is installed once for the session (`initOnlinePlay`, called by `main.js`), so every result is handled wherever the kid is.
   - A result id is applied once (`applied` of `net.js`: the set of `"<code>#<id>"`, in memory, cleared in `fresh()` = leaving or a new room).
-  - A result of the level on screen shows the win screen.
+  - A result of the level on screen shows the win screen (or the lose screen, for a loss).
   - A **late** result (`late: true`, or the kid is not playing that level) is applied at once; then, if the Room is running a level, a toast "From the level you missed: +N coins" shows and the next frame starts that level (`roomState.round`), else the result screen opens.
 - **No flash before the win screen.** The Room sends the lobby `roomState` and the live result right after it, so `onlineTick` does not end the level on a lobby phase at once: it stamps `play.lobbyAt` and keeps the level on screen.
   The result ends it itself; only after `CFG.ONLINE.RESULT_WAIT` (2 s) with no result does the tick end it. A lost connection, `net.error`, `removed` or an idle socket still end it at once.
@@ -635,7 +637,7 @@ Guards while `ui.onlinePlay`: `lifecycle.js` does not pause on hide (the Room do
 The Room and the Worker honour them **only when `TEST_HOOKS=1`** (passed by `tests/online/harness.mjs`).
 `wrangler.toml` declares no `TEST_` var, no `DEV` and no `IP_SALT`; `tests/online/hooks-off.test.mjs` checks that, and that a server started with `TEST_HOOKS=0` ignores them.
 
-- **Messages:** `_win` (end the level now as a win with given hugs and stars), `_failSettle` (the next settle throws once; with `"map"` the next afterWin does), `_storageFail` (every write and alarm of this Room is refused; `"off"` ends it),
+- **Messages:** `_win` (end the level now as a win with given hugs and stars), `_lose` (the team's 3rd rest now: the loss beat starts and the level is lost after `CFG.LOSE_BEAT`; the same counts; `forceLoss` in `sim.js`, both through `FORCE_END` of `room.js`), `_failSettle` (the next settle throws once; with `"map"` the next afterWin does), `_storageFail` (every write and alarm of this Room is refused; `"off"` ends it),
   `_stall` (the step loop stops, only the alarm can end the level), `_calm` (a world that does nothing to the kid: no items, the others at rest, Dad stunned), `_star` (a star `dx`, `dy` px from the kid),
   `_rewind` (what the lag compensation would use for this kid now), `_findHere` (see "Found stickers online").
 - **Per-request:** `?_ip=` (a fake client address for the limiter), `?_codes=` (the codes to try, in order), `?_throw=limiter,room,stats` with `&_msg=cap|daily` (a Durable Object call fails as the platform's refusals do).

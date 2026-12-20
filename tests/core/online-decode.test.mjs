@@ -2,7 +2,7 @@
 // reads); a malformed one is dropped (null), a field of the wrong kind is left out or put back to its default, a number is clamped or the line dropped, and what lied is told in `problems`.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, decodeResult, decodeRoomState } from "../../src/core/index.js";
+import { CFG, decodeHud, decodeResult, decodeRoomState } from "../../src/core/index.js";
 
 const human = (i, extra = {}) => ({ kind: "human", name: { adj: i, animal: 3 }, look: { hair: i, hat: 0, jacket: 1, pants: 2 }, connected: true, ...extra });
 const state = (extra = {}) => ({ type: "roomState", code: "K7QX2", owner: 0, world: "park", n: 2, phase: "lobby", round: 1, locked: false, share: 50, step: "choosing", map: null,
@@ -100,4 +100,25 @@ test("SPEC-109: decodeResult keeps the contest rows (slot, counts, coins, medals
   const odd = decodeResult(result({ reward: { ...result().reward, contest: { rows: [{ slot: "x9", hugs: 1 }, { slot: "p2", paid: "yes", hugs: -5, rescues: 1.5, coins: "9", badges: ["hugs", "gold", "hugs"] }, null] } } })).reward.contest;
   assert.deepEqual(odd, { rows: [{ slot: "p2", paid: false, hugs: 0, rescues: 0, coins: 0, badges: ["hugs"] }] });
   for (const none of [undefined, null, {}, { rows: [] }, { rows: "p1" }]) assert.ok(!("contest" in decodeResult(result({ reward: { ...result().reward, contest: none } })).reward), JSON.stringify(none));
+});
+
+test("SPEC-110: decodeHud puts the team's rests and the phase on the view game; a lost game is not a decided win", () => {
+  const g = { stats: { time: 0, hugs: 0, rests: 0 }, phase: "play", pendingWin: 0 };
+  for (const [ph, win] of [["play", 0], ["hugEnd", 1], ["kindWalk", 1], ["rain", 1], ["won", 1], ["loseBeat", 0], ["lost", 0]]) {
+    decodeHud(g, { t: 12.5, hugs: 2, rests: 3, hp: 1, mhp: 5, ph });
+    assert.deepEqual([g.phase, g.pendingWin, g.stats.rests, g.stats.hugs, g.stats.time], [ph, win, 3, 2, 12.5], ph);
+  }
+  decodeHud(g, { t: 1, hugs: 0, ph: "play" });
+  assert.equal(g.stats.rests, 0, "an older sender's hud has no rests: none");
+  decodeHud(g, { t: 1, hugs: 0, rests: -4.7, ph: "play" });
+  assert.equal(g.stats.rests, 0, "never below 0");
+  for (const bad of [Infinity, 1e9, "3", NaN]) { decodeHud(g, { t: 1, hugs: 0, rests: bad, ph: "play" }); assert.equal(g.stats.rests, 0, `rests ${bad} is no number of rests`); }
+});
+
+test("SPEC-110: decodeResult keeps a loss: win false, the hugs line, no owner or gain", () => {
+  const lost = result({ win: false, owner: false, host: null, friends: 0, opened: null, gain: null, coins: { hugs: 2, total: 2 }, lines: [{ reason: "hugs", amount: 2 }],
+    reward: { win: false, coins: 2, starCoins: 0, parts: [{ reason: "hugs", amount: 2 }], worldOpened: null } });
+  const problems = [], d = decodeResult(JSON.parse(JSON.stringify(lost)), problems);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([d.win, d.owner, d.gain, d.opened, d.lines, d.coins], [false, false, null, null, [{ reason: "hugs", amount: 2 }], { hugs: 2, total: 2 }]);
 });

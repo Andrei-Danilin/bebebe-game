@@ -993,7 +993,8 @@ function playLevel(wd, lv) {
   }
   const bots = L.filter(l => l.kind === "bot"), moved = bots.map(() => 0), last = bots.map(l => ({ x: l.x, y: l.y }));
   let bigMoved = 0, bigLast = { x: big.x, y: big.y }, bigInSafe = 0, thrown = 0, downed = null;
-  const seq = [];
+  const seq = [], restLimit = b.CFG.REST_LIMIT;
+  b.CFG.REST_LIMIT = Infinity;   // SPEC-110: this test watches a downed bot walk home and rest, not the team's rests: the level cannot be lost
   for (let f = 0; f < 60 * 60; f++) {
     if (f === 600) { downed = bots[0]; Object.assign(downed, { x: far.x, y: far.y, state: "down", downTimer: 18, botWait: 0, rescue: 0, invuln: 0, path: [] }); seq.push("down"); }
     b.update(1 / 60);
@@ -1003,6 +1004,7 @@ function playLevel(wd, lv) {
     if (downed && seq[seq.length - 1] !== downed.state) seq.push(downed.state);
     if (b.mode !== "play") { b.mode = "play"; b.world = wd; b.level = lv; }   // a win would end the level: keep playing
   }
+  b.CFG.REST_LIMIT = restLimit;
   return { ...out, bigMoved: Math.round(bigMoved), bigInSafe, botMoved: moved.map(Math.round), thrown, seq: seq.join(">"), far };
 }
 

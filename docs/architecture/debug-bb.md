@@ -59,7 +59,7 @@ the real site cannot put a child on staging or in a test mode. Only `?room=CODE`
 
 ### Game state and flow
 
-- `game` (the active game, plain data), `littles`, `big`, `stats`, `items`, `stars` (the bonus stars), `texts` (pop texts), `kisses` (the flying list), `shots` (the launched world items), `banner` (`{ text, t }` or null) and `bannerAlpha()`, `dangerZone`, `safeZone`, `acc` (the game-time
+- `game` (the active game, plain data), `restsUsed` (the team's rests this level, `G.stats.rests`) and `restsLeft` (`CFG.REST_LIMIT` minus that, at least 0; both getters), `littles`, `big`, `stats`, `items`, `stars` (the bonus stars), `texts` (pop texts), `kisses` (the flying list), `shots` (the launched world items), `banner` (`{ text, t }` or null) and `bannerAlpha()`, `dangerZone`, `safeZone`, `acc` (the game-time
   accumulator of live play, seconds, read-only, below `CFG.STEP` between frames).
 - `mode` (get/set): the set accepts only `MODES` values, and **never `"grownups"`**, which only the parents' question opens (`grownUps.open`). `MODES`, `toMap()`, `toHome()`, `resetMenus()` (as at the start), `openMap()`, `openShop`, `openFriends`, `openStory(id?, back?)`, `openSettings(pick?)`
   (`"picture"` puts the ring on the quality row), `showCard(n)` (= `openLevelCard`; the level card), `closeShop()`, `shopAfterWin()`, `goBack()`, `nextLevel()`, `chooseStop`, `tapWorldTab`, `selectWorld(w)`, `cycleWorld(d)`, `openNameInput(slot)`.

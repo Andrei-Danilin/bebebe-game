@@ -179,13 +179,13 @@ the camera frame from `camRect()` (white line on a faint dark shade), the border
 `drawHUD` → **`drawHUDPhone(t)`** (`ui/phone.js`). Its parts:
 
 - the top bar: Big One name + hearts plate, timer plate, pause, fullscreen when `fullscreenShown()`;
-- team chips in **`teamRect()`** under the mini-map;
+- team chips in **`teamRect()`** under the mini-map, and under them the three little houses of the rests (`drawHouses` of `ui/houses.js`, called by `teamPlate`; `housesRect()` and `showRests()` of `ui/layout.js`; `LOOK.HOUSES`): `ui_house_rest` for each rest used, `ui_house_free` for each left (`CFG.REST_LIMIT`, `G.stats.rests`), a code-drawn house without the pictures; shown in `play` and `pause`, never in a practice game; the computer HUD draws them under its chips the same way;
 - the 💋 button bottom-right (`kissBtnRect`, `CFG.PHONE_KISS_BTN`; the 🩹 `kitButton` takes its place while `canUseKit`);
 - the 👣 `tiptoeButton` left of it (`tiptoeBtnRect`, there even without 💋) with the mittens plate next to it;
 - touch hint, rest bars, the `kitHint` plate (above the rest bars) and the `heardHint` plate (above those) at the bottom left of those buttons;
 - then the mini-map and the arrows.
 
-Plates are recorded in `hudRects` `{ id, x, y, w, h }`. `phoneTopBar()` / `teamRect()` / `phoneOccluders()` are shared by the HUD, the camera and the arrows; the top-right corner they hide starts at `Math.min(mm.x, tr.x)` (the 5-chip plate is wider than the small mini-map), in `phoneOccluders` and in `followGoal`.
+Plates are recorded in `hudRects` `{ id, x, y, w, h }`. `phoneTopBar()` / `teamRect()` / `phoneOccluders()` are shared by the HUD, the camera and the arrows; the top-right corner they hide starts at `Math.min(mm.x, tr.x)` (the 5-chip plate is wider than the small mini-map) and ends at `cornerBottom()` (the chips, or the houses when they show), in `phoneOccluders` and in `followGoal`.
 
 **Team chips**: `chipDiameter()` is at least 30 CSS px and wide enough for the widest possible label (me / bot chip / digits / z / !) at the smallest hint size × `CFG.PHONE_CHIP_FONT` 1.3 (room for wider fonts; a constant, not `TEXT_TEST_SCALE`, so the camera and the level banner keep their room while a test widens fonts); cached per language and UI size; used by `teamRect()`.
 
@@ -238,7 +238,7 @@ On a phone a touch in play that is not on a button starts a stick only if `x ≤
 
 ### Modes
 
-`MODES` (`state.js`, frozen) = `home`, `map`, `levelCard`, `story`, `shop`, `play`, `pause`, `win`, `scene`, `lang`, `online`, `settings`, `grownups`. `MENU_MODES` is the menu ones (`inMenus()`): all but `play`, `pause`, `win`. `__bb.mode` accepts only a value of `MODES`.
+`MODES` (`state.js`, frozen) = `home`, `map`, `levelCard`, `story`, `shop`, `play`, `pause`, `win`, `lose`, `scene`, `lang`, `online`, `settings`, `grownups`. `MENU_MODES` is the menu ones (`inMenus()`): all but `play`, `pause`, `win`, `lose`. `onEndScreen()` is true on `win` and `lose`: the code that treats a level's end the same asks it (the Escape move, the HUD, the online result, the music). `__bb.mode` accepts only a value of `MODES`.
 
 The game starts on `home`. Start order on the very first launch:
 
@@ -287,10 +287,11 @@ Functions of `nav.js`, `level.js`, `payout.js`, `scenes.js`, `menus.js`, `flow.j
 
 **Shop.** OK / Enter / Space / Esc → `closeShop()` → `shopBack` (`"map"` after a win, with `ui.mapSel = null`; else `home`); a sticker shown big closes first. Esc / pad B on the friends page → `backToWardrobe()`.
 
-**Pause, win.** (There is no lose screen: the game has no game over, SPEC-106.)
+**Pause, win, lose.**
 
 - Pause: `resumeGame()`, **`toMap()`**, **`toHome()`** (both = `leaveLevel()` + `clearTutorial()` + `resetWorld(G.players)` (the showcase) + the mode; `toMap` also sets `mapSel = null`, so the ring is back on the bouncing next level; Q / pad B → map).
 - Win: `nextLevel()` (after level 20 → `toMap()`; it never goes past `unlocked`: then the map), `toMap()`, `shopAfterWin()` (level + 1 clamped to `unlocked`, `resetWorld`, `openShop("map")`).
+- Lose (the team's 3rd rest; the core's `result` with `win: false`): `applyGameEvent` pays it through `payLevel` (as leaving early) and `setMode("lose")`. The screen is `losePhone()` / `loseDesktop()` of `ui/win.js` (picked by `END_PHONE` / `END_DESK` of `ui/screens.js`): the title `L().lose(name)` (`loseTitle`: the boss's name on level 20, else the typed name of Dad), the picture `lose_scene` (`LOSE_ART`; two emoji without it), the line `loseSub`, the earned lines (`drawLoseCoins`: the reward lines, or `loseNoCoins`), and `endActions()`: **Try again** (`retryLevel`) and **Map**; online one button back to the room. `LOOK.LOSE_DESK`, `LOOK.LOSE_PHONE`, `LOOK.PAPER.loseBox` are its numbers. Keys: the `lose` entry of `ACTIONS` in `input.js` (Enter / Space / pad A / Start = Try again, Q / pad B = the map; Escape = the map through `goBack`). The music is the level's track (as on the win screen); the `lose` jingle already played in the beat.
 
 ### State
 
@@ -600,7 +601,7 @@ The texts are inline in en / es / pt / ru (language: the save, then `bebebe-lang
 
 `goBack()` (`flow.js`; the moves it calls are in `menus.js`, `scenes.js`, `level.js`) is the one "back": Escape, the back buttons, the system Back (`back.js`) and `__bb.goBack()` call it.
 
-- map → home; level card → map (a tip card closes first); story → its back (`storyBackKey`); scene → skip; shop → friends page back / close; play → pause; pause → play; win → map.
+- map → home; level card → map (a tip card closes first); story → its back (`storyBackKey`); scene → skip; shop → friends page back / close; play → pause; pause → play; win and lose → map.
 - home → the "Leave the game?" dialog (`ui.homeBack`, `back.js`; decision D-14). Online screens go back one step (`ui.onlineBack`). The language screen: Escape keeps English (`answerLang`) and goes home.
 
 ### Gamepads

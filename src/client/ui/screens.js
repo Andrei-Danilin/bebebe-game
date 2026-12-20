@@ -32,12 +32,15 @@ import { menuFrame, phoneFrame } from "./menu.js";
 import { drawScene, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
 import { btnGap, cpx } from "./layout.js";
-import { endPhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
+import { endPhone, loseDesktop, losePhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
 const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
 
 // the screens that are one call, on a computer and on a phone alike (SPEC-032: lang; SPEC-013: online; SPEC-075: settings, grownups)
+// SPEC-110: the screens a level ends on (win, lose), by device; SPEC-050 AC 7: over a friend's end screen the card "{name} started the next level!"
+const END_PHONE = { win: endPhone, lose: losePhone }, END_DESK = { win: winDesktop, lose: loseDesktop };
+function endScreen(draw) { draw(); if (ui.onlineNext) overCard(drawNextStarted); }
 const ONE_CALL = { home: () => { drawHome(); drawNewDot("home:shop", albumDot() || rewardDot()); },   // (SPEC-076: a new sticker's red dot on the Character button; SPEC-078: and a new accessory's)
    lang: drawLangScreen, online: drawOnline, settings: drawSettings, grownups: drawGrownups, story: drawStory, scene: drawScene };
 
@@ -63,7 +66,7 @@ function drawOverlayPhone() {
     page();
     characterDots();
   } else if (mode === "pause") pausePhone();
-  else if (mode === "win") { endPhone(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7: the card over a friend's win screen
+  else if (END_PHONE[mode]) endScreen(END_PHONE[mode]);
 }
 
 function drawOverlay() {
@@ -92,7 +95,7 @@ function drawOverlay() {
       fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
   } else if (mode === "pause") pauseDesktop();
-  else if (mode === "win") { winDesktop(); if (ui.onlineNext) overCard(drawNextStarted); }   // SPEC-050 AC 7
+  else if (END_DESK[mode]) endScreen(END_DESK[mode]);
 }
 
 // SPEC-074 AC 5: every screen but the game (the menus, pause, win) that does not fit at the role sizes is drawn again with every role stepped down together (btnlayout.js layoutPass; what a pass draws is read-only: the

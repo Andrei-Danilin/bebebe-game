@@ -130,7 +130,7 @@
       },
       "src/client/ui/draw.js": {
         "drawFx": 14,
-        "drawMarkers": 57,
+        "drawMarkers": 55,
         "drawMood": 19
       },
       "src/client/ui/home.js": {
@@ -164,7 +164,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 14,
-        "drawOverlay": 18
+        "drawOverlay": 17
       },
       "src/client/ui/stop.js": {
         "paintCell": 13,
@@ -188,7 +188,7 @@
       },
       "src/core/game.js": {
         "buildGame": 14,
-        "update": 19
+        "update": 17
       },
       "src/core/grid.js": {
         "findPath": 27
@@ -237,8 +237,6 @@
         "hug": 14,
         "spawnItem": 15,
         "starSpotOk": 13,
-        "throwKiss": 13,
-        "updateDowned": 13,
         "updateItems": 19
       },
       "src/core/snapshot.js": {
@@ -550,7 +548,7 @@
         "drawMarkers": 86
       },
       "src/client/ui/phone.js": {
-        "drawHUDPhone": 82
+        "drawHUDPhone": 74
       },
       "src/core/big.js": {
         "updateBig": 89
@@ -819,7 +817,7 @@
         "lookBuy": 1
       },
       "src/client/ui/draw.js": {
-        "drawMarkers": 2,
+        "drawMarkers": 1,
         "drawMood": 1,
         "hpHeart": 1
       },
@@ -1086,7 +1084,7 @@
       },
       "src/client/ui/draw.js": {
         "drawFx": 25,
-        "drawMarkers": 130,
+        "drawMarkers": 125,
         "drawMood": 20
       },
       "src/client/ui/home.js": {
@@ -1118,7 +1116,7 @@
       },
       "src/client/ui/screens.js": {
         "drawFrame": 17,
-        "drawOverlay": 26
+        "drawOverlay": 24
       },
       "src/client/ui/stop.js": {
         "paintCell": 16,
@@ -1141,7 +1139,7 @@
         "updateBots": 92
       },
       "src/core/game.js": {
-        "update": 33
+        "update": 29
       },
       "src/core/grid.js": {
         "findPath": 35
@@ -1185,7 +1183,7 @@
         "checkContacts": 17,
         "hug": 16,
         "spawnItem": 16,
-        "updateDowned": 18,
+        "updateDowned": 17,
         "updateItems": 34
       },
       "src/core/snapshot.js": {

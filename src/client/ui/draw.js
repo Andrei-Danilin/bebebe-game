@@ -4,7 +4,7 @@
 
 import { BOSSES, CELL, CFG, GLOVES, TAU } from "../../core/config.js";
 import { audible, bigListens, bigMark, SLIP_MARKS } from "../../core/hearing.js";
-import { winDecided } from "../../core/rules.js";
+import { timersStopped } from "../../core/rules.js";
 import { inBush } from "../../core/vision.js";
 import { L } from "../../i18n.js";
 import { art, FX_ART, HEART_ART, ITEM_ART, PAPER_BTN, POP_ART } from "../art.js";
@@ -24,7 +24,7 @@ import { circleOn, ellipseOn, fillStrokeOn, rrOn } from "./canvas.js";
 import { paperUI } from "./paper.js";
 import { drawSticker } from "./sticker.js";
 import { fitText, fmtTime, fz, label, labelInk, labelPicture, labelStroke, nameFit, noteText, scaledW } from "./text.js";
-import { cpx, deskTeamRect, hudFont, minimapRect, minPx, px, showMinimap, teamRect } from "./layout.js";
+import { cpx, deskTeamRect, housesRect, hudFont, minimapRect, minPx, px, showMinimap, showRests, teamRect } from "./layout.js";
 import { G } from "../../core/active.js";
 import { textW } from "./measure.js";
 
@@ -216,6 +216,13 @@ export function drawMood(t) {
   }
   if (mood === "kind" || mood === "happy") moodSprite("fx_hearts", x, y - c * (ML.heartsY + Math.sin(t * 3) * ML.bob), c * ML.hearts);
 }
+// the HUD plates in the top right corner that Dad's name tag keeps out from under: the mini-map and the team's chips on a phone, the chips on a computer, and the rests' houses (SPEC-110)
+function cornerBlocks() {
+  const blocks = [];
+  if (!PHONE) blocks.push(deskTeamRect()); else if (showMinimap()) blocks.push(minimapRect(), teamRect());
+  if (showRests()) blocks.push(housesRect());
+  return blocks;
+}
 export function drawMarkers(t) {
   drawTapLines();
   if (G.safeZone) {
@@ -247,7 +254,7 @@ export function drawMarkers(t) {
       } else nameLabel(name, hd.x, hd.y - 4, fz(11, "hint"), "#ffffff", "hint");
       ctx.restore();
       const ic = (l.fx.boots > 0 ? "👟" : "") + (l.fx.cloak > 0 ? "👻" : "") + (l.fx.shield > 0 ? "🛡" : "");
-      if (!winDecided() && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN) {   // в доме Большого: большой отсчёт 3, 2, 1 (выше значков предметов); SPEC-067: часы стоят, пока победа решена
+      if (!timersStopped() && l.dangerT > CFG.DANGER_TIME - LOOK.DANGER_WARN) {   // в доме Большого: большой отсчёт 3, 2, 1 (выше значков предметов); SPEC-067: часы стоят, пока победа решена
         const n = Math.ceil(CFG.DANGER_TIME - l.dangerT), ph = (CFG.DANGER_TIME - l.dangerT) % 1;
         label(String(n), hd.x, hd.y - (isPlayer ? 46 : 36) - (ic ? 24 : 0), 34 + ph * 12, n <= 1 ? "#ff3b30" : "#fb923c");
       }
@@ -282,7 +289,7 @@ export function drawMarkers(t) {
     const nm = nameFor("big"), sz = fz(14, "main");
     ctx.font = hudFont(sz);
     const w = textW(nm) + 2 * labelStroke(sz), h = sz * LOOK.NAME_TAG.box;
-    const blocks = PHONE ? (showMinimap() ? [minimapRect(), teamRect()] : []) : [deskTeamRect()];
+    const blocks = cornerBlocks();
     const hits = (x, y) => blocks.find(b => x - w / 2 < b.x + b.w && b.x < x + w / 2 && y - h / 2 < b.y + b.h && b.y < y + h / 2);
     const feet = toScreen(G.big.x, G.big.y, 0), above = { x: bh.x, y: bh.y - 34 }, beneath = { x: feet.x, y: feet.y + sz * LOOK.NAME_TAG.below };
     let at = above, under = false;

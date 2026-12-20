@@ -4,6 +4,7 @@
 // and the 3D previews (they sit in the menu boxes) read it, and so do the 2D screens that draw into the same boxes — one source, no
 // import of the UI by the 3D. Client module.
 import { G } from "../../core/active.js";
+import { CFG } from "../../core/config.js";
 import { L, lang } from "../../i18n.js";
 import { LOOK } from "../look.js";
 import { ctx, PHONE, UH, UW, CSS_W } from "../screen.js";
@@ -47,6 +48,20 @@ export function teamRect() {
   return { x: mm.x + mm.w - w, y: mm.y + mm.h + btnGap(), w, h, cd, cw };
 }
 
+// SPEC-110: the three little houses of the rests — under the team's chips, right-aligned with them. Shown in a level (not in a practice game): the game's `rests` of `CFG.REST_LIMIT`
+export const showRests = () => !G.tutorialGame && (mode === "play" || mode === "pause");
+export function housesRect() {
+  const H = LOOK.HOUSES, n = CFG.REST_LIMIT;
+  if (PHONE) {
+    const tr = teamRect(), cell = cpx(H.phone.cell), w = n * cell + 2 * cpx(H.pad);
+    return { x: tr.x + tr.w - w, y: tr.y + tr.h + btnGap(), w, h: cpx(H.phone.h), cell };
+  }
+  const tr = deskTeamRect(), w = n * H.desk.cell + 2 * H.pad;
+  return { x: tr.x + tr.w - w, y: tr.y + tr.h + H.desk.gap, w, h: H.desk.h, cell: H.desk.cell };
+}
+// the bottom of the top right corner of the phone screen (the chips, and the houses when they show): the camera and the edge arrows keep the hero out from under it
+export const cornerBottom = () => { const tr = teamRect(), h = housesRect(); return showRests() ? h.y + h.h : tr.y + tr.h; };
+
 // SPEC-048 AC 8: the team's chips plate of the desktop HUD (top right): the chips are CHIP_W wide, 7 px of plate on each side
 export function deskTeamRect() {
   const w = G.littles.length * LOOK.HUD_PLATE.chipW + 14;
@@ -55,10 +70,10 @@ export function deskTeamRect() {
 // места экрана, где героя не видно: верхняя полоса и угол мини-карты с кружками (pad — запас);
 // sides — ещё полосы у левого и правого края (для камеры: герой с именем целиком на экране)
 export function phoneOccluders(pad = 0, sides = 0) {
-  const mm = minimapRect(), tr = teamRect(), top = phoneTopBar();
+  const mm = minimapRect(), tr = teamRect(), top = phoneTopBar(), bottom = cornerBottom();
   // ways — куда камере уводить героя из-под этого места, по порядку: сначала первый, второй — когда первый упёрся
   const r = [{ x: -1e4, y: -1e4, w: 2e4, h: 1e4 + top + pad, ways: ["down"] },
-    { x: Math.min(mm.x, tr.x) - pad, y: -1e4, w: 2e4, h: 1e4 + tr.y + tr.h + pad, ways: ["down", "left"] }];   // SPEC-010: кружки шире маленькой мини-карты
+    { x: Math.min(mm.x, tr.x) - pad, y: -1e4, w: 2e4, h: 1e4 + bottom + pad, ways: ["down", "left"] }];   // SPEC-010: кружки шире маленькой мини-карты
   if (sides) r.push({ x: -1e4, y: -1e4, w: 1e4 + sides, h: 2e4, ways: ["right"] }, { x: UW - sides, y: -1e4, w: 2e4, h: 2e4, ways: ["left"] });
   return r;
 }

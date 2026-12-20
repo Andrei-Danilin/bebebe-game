@@ -27,6 +27,7 @@ import { gloveOf, invOf } from "../../core/rules.js";
 import { bellPhase } from "../../core/tricks/bell.js";
 import { textW } from "./measure.js";
 import { drawRainPlate } from "./rain.js";
+import { drawHouses } from "./houses.js";
 
 // Сердечко i в полоске: 1 — целое, 0.5 — половинка, 0 — пустое
 export const heartFill = (i, hp) => clamp(hp - i, 0, 1);
@@ -75,6 +76,7 @@ export function drawHUD(t) {
     label(chipText(l), cx, cy, down ? 11 : zz ? 12 : l.kind === "player" && G.players === 1 ? 8 : 10, chipInk(l));
   });
 
+  drawHouses();   // SPEC-110: the team's rests under the chips
   const mine = myHeroes(), hero = mine[0];
   const gls = mine.map(l => gloveOf(l.id)).filter(Boolean);
   const inv = hero ? invOf(hero) : { kisses: 0, kits: 0 }, kinds = [...new Set(gls)], showKiss = !isTouch && inv.kisses > 0, showKit = !isTouch && inv.kits > 0;

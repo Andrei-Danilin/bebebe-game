@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { CFG, REWARD } from "../../src/core/config.js";
 import { checkContacts, computeReward, decodeResult, levelResult, moveSolidAt, progressOfMap, splitOnlineReward, withGame } from "../../src/core/index.js";
-import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
+import { DadTrail, InputQueue, applyControls, calmWorld, drainEvents, dropStar, feedInput, forceLoss, forceWin, humanGone, humanJoined, isOver, makeGame, pinPlay, resultsOf, rewindMs, slotName, snapshotOf, stepGame } from "../../online/src/sim.js";
 
 const human = (i, extra = {}) => ({ name: { adj: i, animal: 15 - i }, look: { hair: i, hat: 1, jacket: 1, pants: 1 }, gear: { glove: "mittens", gloveCharges: 3, kisses: 2, kits: 1, upgrades: { fastFeet: 1 } },
   entitlement: "full", joined: i + 1, tokenHash: "h" + i, awayUntil: null, ...extra });
@@ -175,8 +175,7 @@ test("rewards per slot (AC 12, SPEC-046): the owner gets the level's coins with 
   // the team's stars show on everybody's screen (they are only saved for the owner)
   assert.equal(a.reward.stars, o.reward.stars);
   const lost = resultsOf(makeGame(lob, { seed: 12 }), lob).results[0];
-  assert.equal(lost.reward, undefined, "a level not won pays nothing through this path");
-  assert.equal(lost.coins, undefined);
+  assert.deepEqual([lost.win, lost.owner, lost.gain, lost.opened, lost.lines, lost.coins.total], [false, false, null, null, [], 0], "SPEC-110: a level not won pays as leaving early (nothing here: no hugs), opens nothing");
 });
 
 test("SPEC-109 AC 11: the coins a kid earns pop over his head in the snapshot's events — every client sees a friend's \"+2\", and the coin sound names his slot", () => {
@@ -445,4 +444,28 @@ test("the Room's results pass decodeResult as they are (no problem told)", () =>
     assert.deepEqual(problems, []);
     for (const k of ["id", "slot", "world", "n", "win", "owner", "host", "friends", "coins", "lines", "opened", "gain", "reward", "mine", "stats"]) assert.deepEqual(d[k], r[k] ?? { lines: [], coins: {}, host: null, opened: null, gain: null, reward: null }[k], `${k} of slot ${r.slot}`);
   }
+});
+
+test("SPEC-110 AC 12: the team's 3rd rest ends the Room's game as lost — isOver after the beat, each kid's result is paid as leaving early with his own counts", () => {
+  const lob = { ...lobby([human(0), human(1)]), n: 3, owner: 0, map: { park: { open: true, reason: "start", unlocked: 3, won: 0b11, stars: "31" } } };
+  lob.play = pinPlay(lob);
+  const g = makeGame(lob, { seed: 11 });
+  forceLoss(g, { hugs: [2, 1], rescues: [1, 0], stars: [0, 1] });
+  assert.equal(g.phase, "loseBeat");
+  assert.equal(isOver(g), false, "the beat is on: the level is not over yet");
+  for (let i = 0; i < Math.ceil((CFG.LOSE_BEAT + 0.2) / CFG.STEP); i++) stepGame(g);
+  assert.equal(isOver(g), true);
+  const { results, owner } = resultsOf(g, lob, { id: 3 });
+  assert.equal(owner, null, "a loss changes no map");
+  const [a, b] = results;
+  assert.deepEqual([a.win, a.owner, a.gain, a.opened], [false, false, null, null]);
+  assert.deepEqual(a.lines.map(l => l.reason), ["hugs", "rescues"]);
+  assert.deepEqual(b.lines.map(l => l.reason), ["hugs"]);
+  assert.equal(a.coins.total, a.lines.reduce((s, l) => s + l.amount, 0));
+  assert.equal(b.reward.starCoins, CFG.STAR_COINS);
+  const problems = [], d = decodeResult(JSON.parse(JSON.stringify(a)), problems);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([d.win, d.lines], [false, a.lines]);
+  const snap = snapshotOf(g, 1, []);
+  assert.equal(snap.hud.rests, CFG.REST_LIMIT);
 });

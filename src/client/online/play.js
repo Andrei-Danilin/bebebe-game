@@ -26,7 +26,7 @@ import { closeOnlineLevel, openOnlineLevel } from "../level.js";
 import { setMode } from "../nav.js";
 import { deviceInput } from "../input.js";
 import { botOutfit, makeLook, netDadExtra, netLook } from "../outfits.js";
-import { mode, ui } from "../state.js";
+import { mode, onEndScreen, ui } from "../state.js";
 import { applied, hooks, leaveRoom, levelMismatch, net, send, sendPing, watchSilence } from "./net.js";
 import { readNetStats, resetNetStats, statsFrame, statsSnapshot } from "./netstats.js";
 import { hideNetPanel, updateNetPanel } from "../ui/netpanel.js";
@@ -113,7 +113,7 @@ export function onlineTick(dt) {
 // SPEC-050 AC 7: a friend still on his win screen when the host starts the next level: the card "{name} started the next level!" (ui/online.js) counts CFG.ONLINE.JOIN_COUNTDOWN s down, then he goes
 // in (Join: at once); Leave leaves the room. The win screen is the one of an online level (ui.onlineResult) with the Room running a level — his own level is over, so it is a new one
 function nextOffer() {
-  const on = mode === "win" && ui.onlineResult && !play.active && !!net.state && net.state.phase === "play" && net.status === "open" && !net.error && !net.removed;
+  const on = onEndScreen() && ui.onlineResult && !play.active && !!net.state && net.state.phase === "play" && net.status === "open" && !net.error && !net.removed;
   if (!on) { ui.onlineNext = null; return; }
   if (!ui.onlineNext) ui.onlineNext = { at: performance.now(), join: backToRoom, leave: leaveNext };
   else if (performance.now() - ui.onlineNext.at >= CFG.ONLINE.JOIN_COUNTDOWN * 1000) backToRoom();   // → the online screen with the Room playing: the next frame starts his level (onlineTick)
@@ -132,6 +132,7 @@ function onFound(m) {
   if (own && own.parts) own.parts["p" + (m.slot + 1)] = "taken";
   send({ type: "foundAck", id: m.id });
 }
+const ONLINE_ECON = new Set(["coins", "spent"]);   // the economy events a Room sends (sim.js drainEvents): nothing else is paid from a snapshot
 function onSnapshot(m) {
   if (!play.active) return;
   pushSnapshot(m, performance.now());
@@ -141,7 +142,7 @@ function onSnapshot(m) {
   if (g.trick && m.trick) decodeTrail(g.trick, m.trick);   // the prints join the trail once, as the snapshot arrives
   if (!g.fx) return;
   for (const e of filterEvents(m.events, mine, performance.now(), confirmMs(net.ping))) {   // (SPEC-062: what this device already played ahead of the Room — his pickups and hug — is not played twice)
-    if (e.type === "game") { if (e.e.slot === mine) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
+    if (e.type === "game") { if (e.e.slot === mine && ONLINE_ECON.has(e.e.type)) g.fx.push({ type: "game", e: { t: 0, ...e.e } }); }   // the economy of YOUR kid only
     else if (e.type === "hint" && e.slot !== undefined && e.slot !== mine) continue;   // a hint (🩹, heard) is for the kid it names: this device shows only its own
     else g.fx.push(e);
   }
@@ -161,7 +162,7 @@ const showResult = m => {
   ui.onlineNote = openedNote(m);
   setLastReward({ ...m.reward, slot: m.slot });   // SPEC-109: the win screen's contest block puts this kid's row first
   ui.onlineResult = true;
-  setMode("win");
+  setMode(m.win ? "win" : "lose");   // SPEC-110: a lost level (the team's 3rd rest) has the lose screen, paid as leaving early
 };
 // every result of the Room comes here (hooks.result stays installed). A level of this kid is on screen: today's way — its win screen, the lobby follows. Otherwise (the kid sits on an older win
 // screen, or the result was kept for him while he was away: `late`) the coins and the world change are applied at ONCE, never waiting for a level; then: the Room is running a level → a toast with
@@ -179,7 +180,7 @@ function onResult(m) {
     return;
   }
   applyOnlineResult(m);
-  if (net.state && net.state.phase === "play" && mode !== "win") {
+  if (net.state && net.state.phase === "play" && !onEndScreen()) {
     if (m.coins.total > 0) ui.online.toast = { text: L().lateCoins(m.coins.total), t: ui.T };
     return;
   }

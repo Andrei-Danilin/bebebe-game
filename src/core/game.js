@@ -17,7 +17,7 @@ import { moveEntity } from "./path.js";
 import { applyTutorialMap, practiceOf, stockOf, tutorialSetup, updateTutorial } from "./practice.js";
 import { updateRain } from "./rain.js";
 import { initSecrets, updateSecrets } from "./secrets.js";
-import { checkContacts, finishWin, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
+import { checkContacts, finishWin, lossOn, moveSpeed, separate, throwKiss, updateDanger, updateDowned, updateHugAnim, updateItems, updateKisses, updateLoseBeat, updateResting, updateStars, useRescueKit, winDecided, winNow } from "./rules.js";
 import { calmTrick, initTrick, stepTrick } from "./tricks/index.js";
 import { updateShots } from "./worlditems.js";
 import { canAct } from "./world.js";
@@ -54,11 +54,12 @@ export function newGame(opts = {}) {
     inputs: {},
     // SPEC-012 AC 1c: the game's phase, set only by the core: "play" → (the last hug) "hugEnd" (CFG.HUG_ANIM) → "kindWalk" → "won"
     // SPEC-051: on a boss level (level 20) "kindWalk" → "rain" (CFG.RAIN.TIME of coin rain) → "won"
+    // SPEC-110: the 3rd rest of the team: "play" → "loseBeat" (CFG.LOSE_BEAT, the game stands still) → "lost"
     phase: "play",
     replay: !!opts.replay,                                   // SPEC-051: the level was won before (a replay's coin rain is half) — the creator says so (the client from its progress, the Room from the host's map)
     rain: null,                                              // SPEC-051: the coin rain's state (rain.js startRain): { t, over, count, coins, got, radius, seq }, null before it
     littles: [], big: null, botAttackCd: 0, prevToken: null, attackToken: null,
-    stats: { hugs: 0, time: 0 }, items: [], itemCd: 5, itemSeq: 0, pendingWin: 0,
+    stats: { hugs: 0, time: 0 }, items: [], itemCd: 5, itemSeq: 0, pendingWin: 0, loseT: 0,   // SPEC-110: loseT — seconds left of the beat after the 3rd rest
     shots: [], shotSeq: 0,                                   // SPEC-043: the launched world items (football, plane, snowball): { id, kind, x, y, dx, dy, left, bounces, t, by, seen }
     // SPEC-008: журнал событий игры { t (сек игры), type, …данные } — для тестов, отчёта баланса и счёта монеток (SPEC-009).
     // Только простые данные; не длиннее CFG.EVENT_LOG_MAX (старые выпадают); очищается в начале уровня (startGame).
@@ -251,7 +252,7 @@ export function movePlayer(l, inp, ap, dt) {
   }
 }
 // SPEC-062: would this step of the core move the players from their controls? (update() below: the coin rain and a normal level do; Dad's walk home, the win, do not)
-const playersMove = () => G.phase === "rain" || (!G.big.kind && G.phase !== "won");
+const playersMove = () => G.phase === "rain" || (!G.big.kind && G.phase !== "won" && !lossOn());
 /**
  * SPEC-062: one EXTRA step of player i's own walking (movePlayer, position and legs only) before the game step — the online Room plays a backlog of a kid's inputs down with it (online/src/sim.js
  * feedInput), moving him as the client's replay moves him. It does nothing unless the core would move the players this step; the autopilot's stick is added as updatePlayers adds it. → true when he moved
@@ -270,8 +271,8 @@ function updatePlayers(dt) {
 }
 
 /** @param {number} dt */
-export function update(dt) {
-  if (!G.big.kind) G.stats.time += dt;                         // SPEC-022: пока подобревший папа идёт домой, часы уровня стоят
+// the timers of every Little One run down; a knocked one slides on (his push) and stops
+function coolLittles(dt) {
   for (const l of G.littles) {
     l.invuln = Math.max(0, l.invuln - dt);
     l.hugCd = Math.max(0, l.hugCd - dt);
@@ -282,6 +283,11 @@ export function update(dt) {
       const f = Math.exp(-7 * dt); l.kx *= f; l.ky *= f;
     } else { l.kx = 0; l.ky = 0; }
   }
+}
+export function update(dt) {
+  if (lossOn()) { updateLoseBeat(dt); return; }                // SPEC-110: the beat after the 3rd rest (then the lost level) — the game stands still
+  if (!G.big.kind) G.stats.time += dt;                         // SPEC-022: пока подобревший папа идёт домой, часы уровня стоят
+  coolLittles(dt);
   if (G.phase === "rain") {                                  // SPEC-051: the coin rain — Dad is inside; players walk and collect; bots stand and cheer; no hugs, pushes, items, rests
     readInputs(dt); updatePlayers(dt);
     for (const l of G.littles) if (l.kind !== "player") { l.moving = false; l.speedFrac = 0; }
@@ -315,6 +321,6 @@ export function update(dt) {
 // stepFn — один шаг (по умолчанию update; клиент даёт свой stepGame: ввод, эффекты и их таймеры — как в игре)
 export function simRun(seconds, dt = CFG.STEP, stepFn = update) {
   const n = Math.round(seconds / dt);
-  for (let i = 0; G.phase !== "won" && (i < n || G.pendingWin > 0 || G.phase === "rain"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
-  return { ended: G.phase === "won", win: G.phase === "won" && !G.tutorialGame, time: G.stats.time };   // SPEC-029: a practice game ends without a win screen
+  for (let i = 0; G.phase !== "won" && G.phase !== "lost" && (i < n || G.pendingWin > 0 || G.phase === "rain" || G.phase === "loseBeat"); i++) stepFn(dt);   // SPEC-022: начатая победа (обнимашка, дорога домой) доигрывается; SPEC-051: и монетный дождь
+  return { ended: G.phase === "won" || G.phase === "lost", win: G.phase === "won" && !G.tutorialGame, lost: G.phase === "lost", time: G.stats.time };   // SPEC-110: a lost game ends too   // SPEC-029: a practice game ends without a win screen
 }
