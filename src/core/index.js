@@ -33,6 +33,7 @@ export * from "./worlditems.js";
 export * from "./pickup.js";
 export * from "./finds.js";
 export * from "./secrets.js";
+export * from "./snake.js";
 export * from "./rules.js";
 export * from "./bots.js";
 export * from "./big.js";

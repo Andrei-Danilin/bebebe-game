@@ -56,12 +56,14 @@ export function hearNoise(dt) {
 }
 const SLIP_MARK = Object.freeze({ banana: "🍌💫", melon: "🍉💫", ball: "💫", eat: "🧁💗", freeze: "🧊" });   // SPEC-043
 export const SLIP_MARKS = Object.freeze(Object.values(SLIP_MARK));   // every mark of the things that lay him down (draw.js puts them all at the same spot)
+// SPEC-111: scared by the snake (😱), not shy (💗)
+const blushMark = () => (G.big.blushBy < 0 ? "😱" : "💗");
 // значок над Большим (тот же порядок, что рисуется): 🍌💫, ?!, 💗, ❓ (обернулся на топот), 👂 (слышит), 💦, !
 export function bigMark() {
   if (G.big.kind) return "💗";                               // SPEC-022: подобрел — не «!» и не «👂»
   if (G.big.slip > 0) return SLIP_MARK[G.big.slipKind] || "🍌💫";   // SPEC-043: the mark follows what laid him down
   if (G.big.stun > 0) return "?!";
-  if (G.big.blush > 0) return "💗";
+  if (G.big.blush > 0) return blushMark();
   if (trickMark()) return trickMark();                     // SPEC-042: the school bell holds him: 🔔
   if (G.big.watch > 0) return "✈";                          // SPEC-043: watching the paper plane
   if (G.big.cake > 0) return "🧁";                          // SPEC-043: walking to a cupcake

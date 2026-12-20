@@ -29,9 +29,9 @@ export function decodeLittle(l, s) {
 
 // ---------- Dad ----------
 export const encodeBig = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,
-  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}), ...(b.hugCd > 0 ? { hc: r2(b.hugCd) } : {}) });   // SPEC-062: hc — Dad's hug cooldown (the client's predicted hug asks it), left out at 0   // SPEC-051: in — inside his house during the coin rain
+  bl: r1(b.blush), kd: b.kind ? 1 : 0, fl: r1(b.flash), ...(b.inside ? { in: 1 } : {}), ...(b.hugCd > 0 ? { hc: r2(b.hugCd) } : {}), ...(b.blush > 0 && b.blushBy < 0 ? { sc: 1 } : {}) });   // SPEC-062: hc — Dad's hug cooldown (the client's predicted hug asks it), left out at 0   // SPEC-051: in — inside his house during the coin rain
 export function decodeBig(B, nb) {
-  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in; B.hugCd = nb.hc ?? 0;
+  B.hp = nb.hp; B.maxHp = nb.mhp; B.state = nb.st; B.moving = !!nb.mv; B.stun = nb.stun; B.slip = nb.slip; B.slipKind = nb.sk; B.blush = nb.bl; B.kind = !!nb.kd; B.flash = nb.fl; B.inside = !!nb.in; B.hugCd = nb.hc ?? 0; B.blushBy = nb.sc ? -1 : 0;   // SPEC-111: sc — the blush is a fright (the snake's), not a kiss's
 }
 
 // ---------- things on the ground and in the air ----------
@@ -91,6 +91,19 @@ export function decodeTrail(T, ts) {
   while (list.length > max || (list.length && ts.t - list[0].t > life)) list.shift();
 }
 
+// ---------- the banana snake (SPEC-111) ----------
+// u — how many times she has popped, s — 1 while she is out, t — the seconds she stays out (only then). Her place is not sent (the client's own build of the level makes it); a level without her, or she before her first pop,
+// sends nothing (the snapshot is tight: a field at its zero is left out)
+// What arrives is checked: a state that is no 0 / 1 is hidden, the seconds are held to 0…CFG.SNAKE.out, the count to 0…CFG.SNAKE.uses
+export const encodeSnake = s => ({ ...(s.state === "out" ? { s: 1, t: r1(s.t) } : {}), u: s.uses });
+export function decodeSnake(g, o) {
+  const s = g.snake;
+  if (!s || !isObj(o)) return;
+  s.state = o.s === 1 ? "out" : "hidden";
+  s.t = Number.isFinite(o.t) ? Math.min(Math.max(o.t, 0), CFG.SNAKE.out) : 0;
+  s.uses = wholeOr(o.u, 0, CFG.SNAKE.uses, 0);
+}
+
 // ---------- the whole picture ----------
 /** the common part of a snapshot (the Room adds each client's ackSeq); events are made by the Room (online/sim.js drainEvents) */
 export function encodeSnapshot(game, tick, events, lost = 0) {
@@ -98,7 +111,7 @@ export function encodeSnapshot(game, tick, events, lost = 0) {
   return { type: "snapshot", tick, littles: game.littles.map(encodeLittle), big: encodeBig(game.big), items: game.items.map(encodeItem), stars: game.bonusStars.map(encodeStar),
     kisses: game.kisses.map(encodeKiss), shots: game.shots.map(encodeShot),
     hud: { t: r1(s.time), hugs: s.hugs, rests: s.rests, hp: game.big.hp, mhp: game.big.maxHp, ph: game.phase },   // SPEC-110: rests — the team's rests so far (the houses of the HUD)
-    ...(game.trick ? { trick: encodeTrick(game.trick) } : {}), ...(game.rain ? { rain: encodeRain(game.rain, game) } : {}), events, ...(lost ? { lost } : {}) };
+    ...(game.trick ? { trick: encodeTrick(game.trick) } : {}), ...(game.snake?.uses ? { snake: encodeSnake(game.snake) } : {}), ...(game.rain ? { rain: encodeRain(game.rain, game) } : {}), events, ...(lost ? { lost } : {}) };
 }
 /** the hud part of a snapshot onto the view game */
 const WIN_PHASES = Object.freeze(["hugEnd", "kindWalk", "rain", "won"]);   // the phases in which the win is decided (a loss is not one: SPEC-110 "loseBeat", "lost")

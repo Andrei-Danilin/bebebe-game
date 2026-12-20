@@ -16,7 +16,7 @@ import { L } from "../../i18n.js";
 import { progress } from "../../core/economy.js";
 import { createGame } from "../../core/game.js";
 import { foundFind, ownedFindIds } from "../finds.js";
-import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
+import { decodeBig, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
 import { frameSteps, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
@@ -216,6 +216,7 @@ function applySample(s, dt) {
   decodeHud(g, near.hud);
   decodeRain(g, near.rain);                                // SPEC-051: the coin rain's clock, coins and each kid's count (none outside it)
   if (g.trick && near.trick) decodeTrick(g.trick, near.trick);
+  decodeSnake(g, near.snake);                              // SPEC-111: out or hidden, and how often she has popped (none: a level without her)
 }
 
 // ---------- the frame ----------

@@ -106,4 +106,5 @@ export const TRICK_SEEN_IDS = Object.freeze(WORLDS.map(w => "trick_" + w));
 // SPEC-049 AC 1: seen.tutorialPending — the first-launch tutorial was left before its end: the step it stopped at (one of TUTORIAL_STOPS, a string) — absent when there is none. Stops are only ever added (a save with a stop this build does not know loads without one).
 // The one `seen` entry that is not a boolean; the next launch asks "Shall we finish learning how to play?" once (tutorial.js)
 export const TUTORIAL_STOPS = Object.freeze(["intro", "a", "game1", "b", "c", "d", "game2"]);
-export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, "tutorial", "tutorialPending"]);
+// SPEC-111: snake — the banana snake's tip card (the comic before the first level 5 a player starts) has been shown; a field added, SAVE_VERSION stays
+export const SEEN_IDS = Object.freeze([...SCENE_IDS, ...TRICK_SEEN_IDS, "snake", "tutorial", "tutorialPending"]);
