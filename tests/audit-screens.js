@@ -67,10 +67,12 @@ function screensOf(b) {
     if (!b.buttonRects.find(q => q.id === "buy-look:p1")?.text.startsWith("✔")) throw new Error("the Buy button is not armed");   // (never silently "Not enough coins")
   };
   // SPEC-119: the wardrobe opened with the page of `world` (null: the twelve secrets of the Book) full a minute ago: the badge "★ New: <item>" on the accessory rows, the newest tried on; `fits`: the badge's text fits its room
-  const wardrobeNew = world => () => {
+  const wardrobeNew = (world, after) => () => {
     const at = new Date(Date.now() - 60_000).toISOString();
-    openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.filter(f => f.world === world).map(f => [f.id, at])); b.progress.secrets = Object.fromEntries(b.CFG.SECRETS.list.filter(() => !world).map(q => [q.id, at]));
-    b.resetMenus(); b.openShop("home", "wardrobe");
+    openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.filter(f => f.world === world).map(f => [f.id, at])); b.progress.secrets = world ? {} : Object.fromEntries(b.CFG.SECRETS.list.map(q => [q.id, at]));
+    b.resetMenus(); b.openShop("home", "wardrobe"); b.drawNow();
+    if (!b.hudRects.some(q => q.id.startsWith("new-item:"))) throw new Error("no badge is drawn");   // (never silently an empty wardrobe)
+    if (after) after();
   };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -109,6 +111,7 @@ function screensOf(b) {
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
     // SPEC-078: the Extra rows — a locked accessory tried on (the plate says what earns it; the Football field's page is the longest), owned ones worn, a world the Full game opens (🎁)
     ...b.WORLDS.map(w => [`shop wardrobe (a new accessory: the badges, the ${w} page)`, wardrobeNew(w), { mode: "shop", id: "closeShop", fits: "★" }]),
+    ["shop wardrobe (a new accessory: the badge and the name of another item)", wardrobeNew("beach", () => b.cycleOutfit("p1", "extra", 1)), { mode: "shop", id: "closeShop", fits: "★" }],
     ["shop wardrobe (a new accessory: the badges, twelve secrets)", wardrobeNew(null), { mode: "shop", id: "closeShop", fits: "★" }],
     ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],

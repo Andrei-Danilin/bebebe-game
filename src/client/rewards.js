@@ -1,5 +1,5 @@
 // SPEC-078: the accessories' rewards on the client — what the album's and the Book's strips show (`rewardItems` of the core, the art names of their pictures), the red dot of a new reward (the same mechanism as the album's: a date
-// text in the save, seen.wardrobeAt, against the date the newest reward was earned: the core's `newestReward`), and "Try it on" (wear the item, open the wardrobe on its row). Client module.
+// text in the save, seen.wardrobeAt, against the dates the rewards were earned: the core's `rewardsSince`), and "Try it on" (wear the item, open the wardrobe on its row). Client module.
 import { progress } from "../core/economy.js";
 import { rewardEarned, rewardGift, rewardsSince, rewardUsable } from "../core/progress-rules.js";
 import { DAD_EXTRAS, EXTRA_SLOTS, EXTRAS, rewardItems } from "../core/wardrobe.js";
@@ -32,8 +32,10 @@ export function openedWardrobe() {
   wearExtra(newest.slot, newest.idx);
   markSeen("wardrobeAt", Math.max(Date.now(), newest.at));
 }
+/** the newest new accessory ({ slot, idx, at }) of a wardrobe column ("p1", "p2", "big"), undefined when it has none */
+export const newItemOf = key => ui.newItems.find(n => n.slot === (key === "big" ? "dadExtra" : "extra"));
 /** the badge text of a wardrobe column ("p1", "p2", "big"): "★ New: <the newest new accessory of its kind>", null when it has none */
 export function newBadge(key) {
-  const slot = key === "big" ? "dadExtra" : "extra", q = ui.newItems.find(n => n.slot === slot);
-  return q ? L().wardrobeNew(EXTRA_SLOTS[slot][q.idx].name[lang]) : null;
+  const q = newItemOf(key);
+  return q ? L().wardrobeNew(EXTRA_SLOTS[q.slot][q.idx].name[lang]) : null;
 }

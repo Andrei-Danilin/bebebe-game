@@ -1,8 +1,10 @@
 // SPEC-078 AC 4: the accessories a progress has earned — from its finds (a full album page) and its secrets (4, 8, 12) — are worked out from the state, never from an event; the load grants them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, DAD_EXTRAS, EXTRAS, FREE, FULL, WORLDS, freshProgress, grantRewards, loadProgress, newestReward, pageFull, rewardEarned, rewardGift, rewardItems, rewardUsable, rewardsOwed, rewardsSince } from "../../src/core/index.js";
+import { CFG, DAD_EXTRAS, EXTRAS, FREE, FULL, WORLDS, freshProgress, grantRewards, loadProgress, pageFull, rewardEarned, rewardGift, rewardItems, rewardUsable, rewardsOwed, rewardsSince } from "../../src/core/index.js";
 
+// the date of the newest reward the device can wear (0: none)
+const newestReward = (p, entitlement) => rewardsSince(p, 0, entitlement)[0]?.at ?? 0;
 const AT = "2026-12-01T10:00:00.000Z";
 const stickersOf = w => CFG.FINDS.list.filter(f => f.world === w).map(f => f.id);
 const withFinds = (...worlds) => Object.assign(freshProgress(), { finds: Object.fromEntries(worlds.flatMap(stickersOf).map(id => [id, AT])) });
@@ -164,5 +166,4 @@ test("rewardsSince: the wearable rewards earned after the time, the newest first
   assert.deepEqual(ids(rewardsSince(p, 0, FREE)), ["starshades", "partyhat"], "the Football field's page is not wearable on a free device");
   assert.deepEqual(rewardsSince(freshProgress(), 0), []);
   assert.deepEqual(rewardsSince(null, 0), []);
-  assert.equal(newestReward(p), rewardsSince(p, 0)[0].at, "the red dot's date is the newest of them");
 });

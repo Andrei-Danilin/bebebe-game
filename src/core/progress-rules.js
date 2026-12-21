@@ -184,8 +184,6 @@ export function rewardsSince(p, since, entitlement = FULL) {
   }
   return out.sort((x, y) => y.at - x.at);
 }
-/** SPEC-078: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt; SPEC-083: only the accessories this entitlement can wear count */
-export const newestReward = (p, entitlement = FULL) => rewardsSince(p, 0, entitlement)[0]?.at ?? 0;
 /** SPEC-078: puts the earned accessories missing from p.owned into it (never takes one away) */
 export function grantRewards(p) {
   for (const [slot, ids] of Object.entries(rewardsOwed(p))) for (const id of ids) if (!p.owned[slot].includes(id)) p.owned[slot].push(id);

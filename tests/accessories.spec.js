@@ -534,3 +534,12 @@ test("no new accessory: the wardrobe has no badge and the caption of the row as 
   expect([await badges(page), await page.evaluate(() => window.__bb.newItems), (await worn(page)).shown], "seen: nothing new, nothing tried on").toEqual([{}, [], [0, 0]]);
   expect(errors).toEqual([]);
 });
+
+test("the album's Try it on wears its own item, not the newest new one, when the wardrobe has never been opened", async ({ page }) => {
+  const errors = await openGame(page);
+  await load(page, [...PARK.map(id => [id, ago(5)]), ...["field-3", "field-6", "field-9", "field-12", "field-15", "field-18"].map(id => [id, ago(1)])], []);
+  await open(page, "album", 0);
+  await page.evaluate(() => window.__bb.tapButton("album:try")); await frames(page);
+  expect((await worn(page)).shown[0], "the Park's star sunglasses (1), not the Field's face paint (2), which is the newest").toBe(1);
+  expect(errors).toEqual([]);
+});
