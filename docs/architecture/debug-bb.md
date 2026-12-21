@@ -130,7 +130,7 @@ the real site cannot put a child on staging or in a test mode. Only `?room=CODE`
 - Quality: `quality` (`{ tier, mode, probeMs, probeMs2, probeTier, steps, pending, retryDue, simplified }`), `setQuality("auto" | "high" | "medium" | "low")`, `qualityFrame(realS, mode, nowMs)`, `resetQualityNote()`, `warm` (`{ key, phase: "" | game | map | chars | upload | done, done }` of the
   warm-up behind the level card).
 - Tips: `tipCard` (`{ open, play, info }` of the world's "New here!" card; `open` is `"snake"` for the banana snake's, SPEC-111), `openTip`, `closeTip`, `okTip`, `playCard`, `tipDue(world)`, `snakeTipDue(level)`, `openSnakeTip(players)`.
-- The banana snake (SPEC-111): `snake` (get: a copy of `G.snake` `{ cell, x, y, state: "hidden" | "out", t, cd, uses }`, `null` in a level without her), `dadScared` (get: Dad is scared of her, `scared(G.big)`), `snakeMeshes()` (drawn: `{ cover, snake, picture }`, which of her two pictures is up and whether the world's picture, not the code's, paints it).
+- The banana snake (SPEC-111): `snake` (get: a copy of `G.snake` `{ cell, x, y, state: "hidden" | "out", t, cd, uses }`, `null` in a level without her), `dadScared` (get: Dad is scared of her, `scared(G.big)`), `snakeMeshes()` (drawn: `{ cover, snake, paints: { cover, snake }, tex }`: which of her two quads is up, `paints` the picture name each quad is painted from now (`null` = drawn by code), `tex` the texture side in px).
 
 ### Albums, finds and secrets
 

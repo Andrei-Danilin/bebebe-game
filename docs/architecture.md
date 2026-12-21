@@ -141,7 +141,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/three/characters.js` | the Little Ones' and the Big One's models, faces, hair, the cloak: `buildCharacters`, `rebuild3D`, `buildLittleModel`, `buildBigModel`, `rebuildMap3D`, `rebuildChars3D` | `charGroup`, `charsBuilt`, `deferred` |
 | `src/client/three/housekit.js` | what a house is made of: `houseRect`, `houseDoors`, fading roofs, wall colours, decals, the kids' door, Dad's mess | — |
 | `src/client/three/finds3d.js` | the level's sticker in 3D: `syncFind`, `findMeshes` | `built` |
-| `src/client/three/snake3d.js` | the level's snake in 3D: `syncSnake` (the cover / the springing-up snake, code-drawn without the picture), `snakeMeshes` | `built` |
+| `src/client/three/snake3d.js` | the level's snake in 3D: `syncSnake` (the cover / the springing-up snake: each quad has its own picture, `snake_cover_<world>` and `snake_<world>`, and is code-drawn without it), `snakeMeshes` | `built` |
 | `src/client/three/extras.js` | the accessories in 3D: `addKidExtra`, `addDadExtra` (plain shapes merged into the head / body) | — |
 | `src/client/three/secrets3d.js` | the secrets' 3D parts over the poses: `syncSecrets3D` (yawn, snow cap, stars, cone, surfboard), `secretMeshes` | — |
 | `src/client/three/houses-worlds.js` | the builders of every world's pair of houses: `KIDS_WORLD`, `DAD_WORLD` (named by `HOUSE_LOOK[world]`) | — |
@@ -201,7 +201,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/map.js` | the level map (world tabs, 20 stops) and the level card (preview, type, stars, buttons); keep-out areas for the houses (`keepRects`, `stopRects`) | — |
 | `src/client/ui/measure.js` | `textW` (a memoised `measureText`) and `fits` (memo of fit results), emptied on a language change, refit, font load | `memoLang`, `memoFit`, `memoScale` |
 | `src/client/ui/menu.js` | menu building blocks: `menuFrame`, `phoneFrame`, `dialogGeom` / `dialogCard`, `worldPicture` | — |
-| `src/client/ui/minimap.js` | the phone mini-map (a canvas of its own, painted `LOOK.MINIMAP_HZ` times a second, SPEC-112) and the edge arrows; `paintMapBase(g, map, th, px)` (the level card's preview uses it) | `mmBase`, `mmKey`, `mmDraws`, `mmPaints`, `mmCount`, `mmAlpha` |
+| `src/client/ui/minimap.js` | the phone mini-map (a canvas of its own, painted `LOOK.MINIMAP_HZ` times a second, SPEC-112) and the edge arrows (the dots: stars, items, the snake's place, kids, Dad); `paintMapBase(g, map, th, px)` (the level card's preview uses it) | `mmBase`, `mmKey`, `mmDraws`, `mmPaints`, `mmCount`, `mmAlpha` |
 | `src/client/ui/phone.js` | the phone HUD: team chips and the rests' houses (`teamPlate`), `drawHUDPhone` (geometry in `ui/layout.js`) | — |
 | `src/client/ui/rain.js` | the coin rain's HUD: `drawRainBanner` (countdown, "Coin rain!"), `drawRainPlate`, `rainOn` | — |
 | `src/client/ui/screens.js` | the 2D pass of a frame (`drawUI`) and the per-mode dispatch (`drawOverlay`, `drawOverlayPhone`, `ONE_CALL`) | — |
