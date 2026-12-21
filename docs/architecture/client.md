@@ -299,7 +299,7 @@ Functions of `nav.js`, `level.js`, `payout.js`, `scenes.js`, `menus.js`, `flow.j
 
 All reset by **`resetMenus()`** (`tests/helpers.js` `resetGame()` calls it; an open name input is closed without saving):
 
-- `shopTab` (`items`), `wardrobePage` (`looks` | `friends`), `newItems` (empty), `shopBack` (`home`);
+- `shopTab` (`items`), `wardrobePage` (`looks` | `friends`), `newItems` (empty: the wardrobe's card is closed), `shopBack` (`home`);
 - `mapSel` (`{ world, n }`, the ringed stop for keys / pad; `null` = the next level), `cardLevel` (1);
 - `toast` (`{ text, t }`, `MENU_LOOK.map.toastTime` s, counted down in `frame()`, cleared by `selectWorld` and by `drawUI` outside the map);
 - `mapSwipe` (the pointer pressed on the map or a story chapter), `storyCh` (0), `storyBack` (`home` | `levelCard`), `storyPage` (`chapters` | `rules`).
@@ -385,7 +385,7 @@ Rows shrink to fit (never below the smallest text). There is no reset here (it i
 `wardrobeDesktop()` / `wardrobePhone(f)` (`ui/character/wardrobe.js`). `wardrobePage === "looks"`: columns `p1`, `p2`, `big` on desktop (`SKIN_KEYS`, previews from `skinPanels()`), `p1` + `big` on a phone (`phoneSkinCols`), rows from `lookRows(key)` with `cycleButtons`
 (ids `cycle:<key>:<slot>:±1`), `nameLabel`s, `lookBuy` / `previewNote`. `"friends"`: the four bot names. See [Coins economy](core-systems.md#coins-economy) for the buy flow and the shop's top bar.
 
-**New accessories.** `openedWardrobe()` (`rewards.js`, called by `menus.js` `setShopTab` / `openShop` when the Wardrobe tab opens) takes `rewardsSince(progress, seenAt("wardrobeAt"), entitlement())` (the core, the newest first; what this device cannot wear is no news) into `ui.newItems` (`{ slot, idx, at }`), puts the newest on with `wearExtra` (the same call as the album's "Try it on") and only then marks `wardrobeAt` seen, so the red dot (`rewardDot`) goes out at once while the badges stay. `newItemOf(key)` is the newest new item of a column (`"p1"` / `"p2"` take the `extra` slot, `"big"` the `dadExtra` slot); `newBadge(key)` is its text, `L().wardrobeNew(name)` ("★ New: <name>" in four languages), or null. `newBadgeAt(key, r, opts)` of `wardrobe.js` draws it as a `textPlate` (`LOOK.MENU_LOOK.wardrobe.badge`: `ink`, `fill`, `deskW` / `deskH`, `deskMin`, `bigFrom`; `new-item:<key>` in `hudRects`): on a computer on the Extra row's caption of each column; on a phone under the kid's accessory arrows (in place of the item's name when the worn one is the new one) and over the foot of the Big One's preview. `ui.newItems` is emptied by `resetShopAndMap` and when the mode leaves `shop` (`nav.js`), so a tab or page switch keeps the badges and closing the Character screen drops them. An album "Try it on" opens the tab first, then wears its own item, so that one wins.
+**New accessories.** `openedWardrobe()` (`rewards.js`, called by `menus.js` `setShopTab` / `openShop` when the Wardrobe tab opens) takes `rewardsSince(progress, seenAt("wardrobeAt"), entitlement())` (the core, the newest first; what this device cannot wear is no news) into `ui.newItems` (`{ slot, idx, at }`) and marks `wardrobeAt` seen at once, so the red dot (`rewardDot`) goes out and the same items never come again. While `ui.newItems` holds any, the "New in the wardrobe!" card is open: `wardrobeCard()` of `ui/screens.js` (last of the shop screen, on a computer and on a phone, through `overCard`) calls `drawNewItemsCard` (`ui/new-items.js`), a `dialogCard` over the dimmed Wardrobe built like the "New here!" card (`ui/tip.js`): `dialogGeom` gives `bodyMax` (the height the screen leaves a body) and `cardH(bodyH)` (the card round it). One row per item, the newest first, at most `LOOK.NEW_ITEMS_LOOK.max` (`row` = its height in title rows, `pic`, `name` / `owner` and the phone sizes; the row shrinks to the room): the item's picture (`drawExtraPicture`), its name and whose it is (`L().rewardFor.kid|dad`); the rest is the line `L().rewardMore(k)`. Buttons (`rowButtons`, role `main`): `new-items:try` = `tryNewItems()` (puts the newest on with `wearExtra`, the same call as the album's "Try it on", and closes the card) and `new-items:ok` = `closeNewItems()` (empties `ui.newItems`, `screenChanged()`; nothing worn changes); other `hudRects` ids: `new-items:close|title|pic:<i>|name:<i>|owner:<i>|more`. The same close is the ✕, `closeShop()` (Back, Escape, pad B close the card first) and a tap beside the card (`cardBack()` of `input.js`). `inputMode()` answers `newItems` while the card is open: Enter / A / Start / B close it, `T` / X try it on, nothing else acts. `ui.newItems` is emptied by `setShopTab`, `openShop` and `resetShopAndMap`. An album "Try it on" wears its own item first and then opens the tab.
 
 ### `CFG.MENU_LOOK`
 
@@ -424,7 +424,7 @@ A card (the paper of a menu frame, the level and tip cards, the pause / win card
 
 - Rows, texts and buttons are laid out only inside that box; a screen never computes its own inset.
 - A screen made of boxes on one card (Settings, the grown-ups screen) takes its title row, boxes and headings from `ui/panel.js` (`LOOK.PANEL`), not a copy.
-- A card drawn over another screen empties `ui.buttons`, `ui.hudRects` and `ui.cards` first (`overCard` in `ui/screens.js`).
+- A card drawn over another screen empties `ui.buttons`, `ui.hudRects`, `ui.cards` and `ui.textOverflows` first (`overCard` in `ui/screens.js`).
 
 ### 3. Rows and roles
 
@@ -470,7 +470,7 @@ The paint layer (`ui/draw.js`: `addButton`, `regButton`, `label`) only draws wha
 - Text that is not a button is fitted by `ui/text.js` (`fitText`, `noteRows`, `rowsAt`, `nameFit`). One fitted line is drawn and recorded by `lineAt` / `lineRect`; one word wrap is `wordRows`, one shrink is `shrinkFit`.
 - A picture with a code-drawn fallback is `art()` / `drawArtFit` (`ui/artdraw.js`): one way, no flash. Also `emojiAt` / `artOr` (an emoji or a picture), `itemPicture` (an item's picture or its code-drawn fallback), `paperPicture` (every picture in a paper frame), `iconGroup` (a picture beside a label), `coverSrc` (a cover crop), and `px()` = `PHONE ? cpx(n) : n` for the phone / computer size rule.
 - A kid's hero in a slot is drawn in `heroBox` (`ui/online-slots.js`): the flat figure and the 3D picture cover the same box.
-- **Note rows.** `noteRows` wraps normally and breaks a word at its hyphen only when the word alone is wider than the row; a word still too wide, or rows more than the box holds (`noteUnfit`, called by the wardrobe's `textPlate`), is a misfit recorded in `textOverflows` (the layout audit's `fits` line option reads it: `true` for every one, a text such as `"★"` for the ones that contain it; "book (full)" and the wardrobe's badge screens have it).
+- **Note rows.** `noteRows` wraps normally and breaks a word at its hyphen only when the word alone is wider than the row; a word still too wide, or rows more than the box holds (`noteUnfit`), is a misfit recorded in `textOverflows` (the layout audit's `fits: true` line option fails on every one; "book (full)" and the Wardrobe's card screens have it).
 
 ### 5. Audit
 
@@ -481,7 +481,7 @@ In four languages and five sizes (640×360, 667×375 also at pixel ratio 2, 844�
 - that the label has no "…" and is on one line, and that its size is its role's (`LOOK.BTN.text`, ±0.25 px);
 - that `__bb.layoutShrunk` is null (else it lists the culprits: the texts to shorten);
 - the content box of the card that holds the button, overlaps, and the label floor;
-- a screen line's own `fits` option: `true` fails on every text in `textOverflows`, a string only on the texts that contain it. The Wardrobe's badge screens (`wardrobeNew` in `audit-screens.js`: one per world page, one with another item worn, one for the twelve secrets; each fails when no `new-item:` rect is drawn) use `fits: "★"`.
+- a screen line's own `fits: true` option fails on every text in `textOverflows`. The Wardrobe's card screens (`wardrobeNew` in `audit-screens.js`: one item, a Dad's item first, four items with "+1 more"; each fails when the card's `new-items:ok` button is not drawn) use it.
 
 `tests/btnlayout.spec.js` covers the row layout and the safety net and greps that no screen measures a label for a button. The grown-ups screen and Settings are canvas and in the audit; the DOM cards over the grown-ups screen (the code, the copies, the log, the questions) and the network panel's Copy are outside `btnlayout.js` and the audit (`tests/grownups.spec.js`, the network panel's tests).
 

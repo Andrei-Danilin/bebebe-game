@@ -119,7 +119,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/outfits.js` | the wardrobe state and looks: `makeLook`, `BOSS_LOOKS`, try-on (`tryingOn`), `buyLook`, `adoptWorn`, `fitOutfitsToOwned`, `botOutfit`, `wearExtra`, `cycleBig`, `bigSkin`, `netLook` | `skinSel`, `skinKeep`, `tryingOn`, `buyArmed` |
 | `src/client/perf.js` | the perf hook: `noteFrame`, `perfReport` (`__bb.perf()`), `initPerf` (the `?perf=1` overlay) | — |
 | `src/client/progress.js` | the game's save calls (queue the whole save in `save.js`): `setLang`, `saveProgress`, `writeOutfits`, `writeNames`, `seenAt`, `markSeen` | — |
-| `src/client/rewards.js` | the accessories' rewards on the client: `rewardOf`, `wardrobeArt`, the red dot (`rewardDot`) and the wardrobe's new-item badges (`openedWardrobe`, `newItemOf`, `newBadge`) | — |
+| `src/client/rewards.js` | the accessories' rewards on the client: `rewardOf`, `wardrobeArt`, the red dot (`rewardDot`) and the wardrobe's "New in the wardrobe!" card (`openedWardrobe`, `closeNewItems`, `tryNewItems`) | — |
 | `src/client/resume.js` | the card after a first-launch tutorial left before its end: `tutorialResume`, `tutorialResumeYes`, `tutorialResumeLater` | — |
 | `src/client/reset.js` | the progress reset: `armReset`, `confirmReset`, `resetProgress` (keeps a `before-reset` copy), `progressReplaced` | `armedAt` |
 | `src/client/ports.js` | calls a low module makes up the stack, bound by `main.js` first in `boot()` (`setPorts`): `redress`, `queueSave`, `openFullCard`, `logError`, `entitlement` | — |
@@ -166,7 +166,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/character/progress.js` | Character → Progress: `progressPage` (read-only; the reset is on the grown-ups screen) | — |
 | `src/client/ui/character/tabs.js` | the Character screen's tabs and top bar: `shopTabs`, `phoneShopBar` | — |
 | `src/client/ui/character/upgrades.js` | Character → Upgrades: the upgrade cards | — |
-| `src/client/ui/character/wardrobe.js` | Character → Wardrobe: locks, Buy, captions, the looks columns, the friends page, name labels, the Extra row (`lookRows`, `extraLock`, `extraPlate`), the "★ New" badge (`newBadgeAt`) | — |
+| `src/client/ui/character/wardrobe.js` | Character → Wardrobe: locks, Buy, captions, the looks columns, the friends page, name labels, the Extra row (`lookRows`, `extraLock`, `extraPlate`) | — |
 | `src/client/ui/draw.js` | 2D drawing helpers: shapes (`rr`, `circle`), `addButton`, `iconButton`, `itemPicture`, hearts, coins, kisses, name tags (`nameLabel`), plates and discs as pictures (`platePicture`, `discPicture`, SPEC-112), tap lines, the Big One's mood | `tapLines`, `glow` |
 | `src/client/ui/canvas.js` | path helpers that take the 2D context as an argument (`rrOn`, `circleOn`, `ellipseOn`, `fillStrokeOn`) | — |
 | `src/client/ui/artdraw.js` | art on the canvas: `drawArt`, `drawArtFit`, `fitImage`, `drawArtCover`, nine-piece paper buttons (`drawArt9`), emoji-as-picture text (`fillT`, `strokeT`), silhouettes | — |
@@ -200,7 +200,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/level-preview.js` | the level card's picture: `levelPreviewOf` (paints the map once on an offscreen canvas), `drawLevelPreview` | — |
 | `src/client/ui/map.js` | the level map (world tabs, 20 stops) and the level card (preview, type, stars, buttons); keep-out areas for the houses (`keepRects`, `stopRects`) | — |
 | `src/client/ui/measure.js` | `textW` (a memoised `measureText`) and `fits` (memo of fit results), emptied on a language change, refit, font load | `memoLang`, `memoFit`, `memoScale` |
-| `src/client/ui/menu.js` | menu building blocks: `menuFrame`, `phoneFrame`, `dialogGeom` / `dialogCard`, `worldPicture` | — |
+| `src/client/ui/menu.js` | menu building blocks: `menuFrame`, `phoneFrame`, `dialogGeom` (with `bodyMax`, `cardH`) / `dialogCard`, `worldPicture` | — |
 | `src/client/ui/minimap.js` | the phone mini-map (a canvas of its own, painted `LOOK.MINIMAP_HZ` times a second, SPEC-112) and the edge arrows (the dots: stars, items, the snake's place, kids, Dad); `paintMapBase(g, map, th, px)` (the level card's preview uses it) | `mmBase`, `mmKey`, `mmDraws`, `mmPaints`, `mmCount`, `mmAlpha` |
 | `src/client/ui/phone.js` | the phone HUD: team chips and the rests' houses (`teamPlate`), `drawHUDPhone` (geometry in `ui/layout.js`) | — |
 | `src/client/ui/rain.js` | the coin rain's HUD: `drawRainBanner` (countdown, "Coin rain!"), `drawRainPlate`, `rainOn` | — |
