@@ -131,6 +131,7 @@ function paintPickups() {
   for (const s of G.bonusStars) dot("star", s, D.star, "#facc15");
   if (G.rain) for (const k of G.rain.coins) if (!k.by && !G.rain.over && G.rain.t >= k.land) dot("star", k, D.star, "#facc15");   // SPEC-051: the coins of the rain, like the bonus stars
   for (const it of G.items) dot("item", it, D.item, "#fb923c");
+  if (G.snake) dot("snake", G.snake, D.snake, LOOK.MINIMAP_LOOK.snakeFill, LOOK.MINIMAP_LOOK.snakeRing);   // SPEC-118: where she hides
 }
 function paintKids(blink) {
   const { c, A } = S, L = LOOK.MINIMAP_LOOK, hero = camHero();

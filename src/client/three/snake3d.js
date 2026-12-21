@@ -1,27 +1,27 @@
-// SPEC-111: the banana snake in 3D — one standing sticker on the ground at her place, tilted to the camera like the hidden sticker: while she is hidden only the cover of her world (the lower part of
-// the world's picture `snake_<world>`: bush, haystack, bin, backpack, sand, snowdrift), when she is out the whole picture springs up and sinks back (G.snake.state / .t). Two quads, one drawn at a time:
-// one draw call. Without the picture both are drawn by code (a mound of the world's colour and a yellow snake). One snake per game; a Retry keeps the meshes. Client module.
+// SPEC-111: the banana snake in 3D — one standing sticker on the ground at her place, tilted to the camera like the hidden sticker: while she is hidden only the cover of her world (SPEC-118: its own whole picture
+// `snake_cover_<world>`: bush, haystack, bin, backpack, sand, snowdrift, with the tip of her tail), when she is out her whole picture `snake_<world>` springs up and sinks back (G.snake.state / .t). Two quads, one drawn at a time:
+// one draw call. Without a picture its quad is drawn by code (a mound of the world's colour and a yellow snake). One snake per game; a Retry keeps the meshes. Client module.
 import * as THREE from "three";
 import { CFG } from "../../core/config.js";
 import { G } from "../../core/active.js";
-import { art, snakeName } from "../art.js";
+import { art, snakeCoverName, snakeName } from "../art.js";
 import { LOOK } from "../look.js";
 import { inMenus } from "../state.js";
-import { canvasTex, quad } from "./finds3d.js";
+import { quad, repaint } from "./finds3d.js";
 import { disposeTree } from "./materials.js";
 import { P, scene } from "./setup.js";
 
-const TEX = 128;
-/** @type {null | { world: string, cell: { x: number, y: number }, group: any, cover: any, snake: any, pic: boolean }} */
+/** @type {null | { world: string, cell: { x: number, y: number }, group: any, cover: any, snake: any, paints: { cover: string | null, snake: string | null } }} */
 let built = null;
-// the picture fitted into the square texture, standing on its bottom edge; from the fraction `from` of its height down (the cover alone) or all of it
-function drawPicture(c, img, from) {
-  const sc = TEX / Math.max(img.width, img.height), w = img.width * sc, top = img.height * from;
-  c.drawImage(img, 0, top, img.width, img.height - top, (TEX - w) / 2, TEX - (img.height - top) * sc, w, (img.height - top) * sc);
+// the picture, whole, fitted into the square texture and standing on its bottom edge
+function drawPicture(c, img) {
+  const T = LOOK.SNAKE_LOOK.tex, sc = T / Math.max(img.width, img.height), w = img.width * sc, h = img.height * sc;
+  c.drawImage(img, (T - w) / 2, T - h, w, h);
 }
 // no picture: a mound of the world's colour; with the snake: a yellow body, a round head, eyes and a tongue
 function drawCode(c, world, full) {
-  const L = LOOK.SNAKE_LOOK, m = TEX / 2;
+  const L = LOOK.SNAKE_LOOK, m = L.grid / 2, k = L.tex / L.grid;
+  c.scale(k, k);   // (drawn on a grid of L.grid px, whatever the texture)
   c.lineWidth = L.inkW; c.strokeStyle = L.ink;
   if (full) {
     c.fillStyle = L.body;
@@ -36,10 +36,13 @@ function drawCode(c, world, full) {
   c.fillStyle = L.mound[world];
   c.beginPath(); c.ellipse(m, 100, 52, 26, 0, Math.PI, 0); c.lineTo(m + 52, 112); c.lineTo(m - 52, 112); c.closePath(); c.fill(); c.stroke();
 }
-const painter = (world, full) => c => { const img = art(snakeName(world)); if (img) drawPicture(c, img, full ? 0 : LOOK.SNAKE_LOOK.cover[world]); else drawCode(c, world, full); };
+const pictureName = (world, full) => (full ? snakeName : snakeCoverName)(world);
+const painter = (world, full) => c => { const img = art(pictureName(world, full)); if (img) drawPicture(c, img); else drawCode(c, world, full); };
+// the name of the picture a quad is painted from now (null: by code) — asking for it is what loads it
+const paintedFrom = (world, full) => { const n = pictureName(world, full); return art(n) ? n : null; };
 // a standing quad: its origin is its bottom edge (it turns and squashes from the ground)
 function standing(draw) {
-  const L = LOOK.SNAKE_LOOK, q = quad(draw, L.size);
+  const L = LOOK.SNAKE_LOOK, q = quad(draw, L.size, L.tex);
   q.geometry.translate(0, L.size / 2, 0);
   return q;
 }
@@ -50,14 +53,17 @@ function build() {
   group.add(cover, snake);
   group.position.set(P(G.snake.x), L.lift, P(G.snake.y));
   scene.add(group);
-  return { world, cell: { x: c.x, y: c.y }, group, cover, snake, pic: !!art(snakeName(world)) };
+  return { world, cell: { x: c.x, y: c.y }, group, cover, snake, paints: { cover: paintedFrom(world, false), snake: paintedFrom(world, true) } };
 }
 const sameSnake = b => !!G.snake && b.world === G.world && b.cell.x === G.snake.cell.x && b.cell.y === G.snake.cell.y;
 function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
-// the picture comes in later (lazy): the textures painted without it are painted again
+// a picture comes in later (lazy): the quad painted without it is painted again
 function repaintWhenPictured() {
-  if (built.pic || !(built.pic = !!art(snakeName(built.world)))) return;   // (asking for the picture is what loads it)
-  for (const [mesh, full] of [[built.cover, false], [built.snake, true]]) { const old = mesh.material.map; mesh.material.map = canvasTex(painter(built.world, full)); mesh.material.needsUpdate = true; old.dispose(); }
+  for (const key of /** @type {const} */ (["cover", "snake"])) {
+    const full = key === "snake";
+    if (built.paints[key] || !(built.paints[key] = paintedFrom(built.world, full))) continue;
+    repaint(built[key], painter(built.world, full), LOOK.SNAKE_LOOK.tex);
+  }
 }
 const springOut = k => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);   // 0 → 1 with a little overshoot
 /** every frame (three/sync.js syncScene): t — seconds */
@@ -75,4 +81,4 @@ export function syncSnake(t) {
   built.snake.rotation.z = Math.sin(t * L.wobbleSpeed) * L.wobble;
 }
 /** the probe of the tests (__bb.snakeMeshes): what is drawn now */
-export const snakeMeshes = () => ({ cover: !!built && built.group.visible && built.cover.visible, snake: !!built && built.group.visible && built.snake.visible, picture: !!built && built.pic });
+export const snakeMeshes = () => ({ cover: !!built && built.group.visible && built.cover.visible, snake: !!built && built.group.visible && built.snake.visible, paints: built ? { ...built.paints } : { cover: null, snake: null }, tex: built ? built.cover.material.map.image.width : 0 });
