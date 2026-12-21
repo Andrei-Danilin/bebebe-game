@@ -193,7 +193,7 @@ test("assets fit the budget @fast", async () => {
   }
   expect(over).toEqual([]);
   expect(total).toBeLessThanOrEqual(manifest.budget.totalKB * 1024);
-  expect(manifest.budget).toEqual({ totalKB: 6100, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB); SPEC-110: → 6000 (the lose scene at quality 70 and 1000 px, 90 KB, and the two HUD houses, 12 KB: 5893 → 5995 KB) SPEC-111: → 6100 (the banana snake: six 128 px sprites, 36 KB, and the 800 px comic, 48 KB, both at quality 70: 5995 → 6079 KB)
+  expect(manifest.budget).toEqual({ totalKB: 6250, backgroundKB: 250 });   // SPEC-076: 5120 → 5500 (36 stickers, 6 album icons and the album page: 0.56 MB); SPEC-077: → 5700 (twelve secret cards at quality 70: 5470 → 5644 KB); SPEC-078: → 5750 (sixteen accessories at 128 px, quality 70: 5626 → 5706 KB); SPEC-088: → 5900 (the tutorial sheet D, 152 KB: 5706 → 5858 KB); SPEC-110: → 6000 (the lose scene at quality 70 and 1000 px, 90 KB, and the two HUD houses, 12 KB: 5893 → 5995 KB) SPEC-111: → 6100 (the banana snake: six 128 px sprites, 36 KB, and the 800 px comic, 48 KB, both at quality 70: 5995 → 6079 KB); SPEC-118: → 6250 (the snake's sprites at 256 px, 36 → 87 KB, and the six covers, 68 KB: 6079 → 6198 KB)
   // never upscaled: sprites stay within their size class
   const tooBig = [];
   for (const s of manifest.sources) {
@@ -204,6 +204,23 @@ test("assets fit the budget @fast", async () => {
     }
   }
   expect(tooBig).toEqual([]);
+});
+
+// SPEC-118 AC 1: the snake's six hiding places (sheet 59) are their own sprites, whole, about 256 px on the long side, tail tip included; the popping-out pictures are as big
+test("SPEC-118: the six snake covers and the six snakes are 256 px sprites, listed for the game and the offline cache @fast", async () => {
+  const worlds = ["park", "field", "city", "school", "beach", "winter"];
+  const want = [...worlds.map(w => "snake_cover_" + w), ...worlds.map(w => "snake_" + w)];
+  const entry = manifest.sources.find(s => s.src === "59_snake_covers.webp");
+  expect(entry.names, "sheet order: two rows of three").toEqual(worlds.map(w => "snake_cover_" + w));
+  expect(want.filter(n => !names.includes(n)), "named in scripts/assets.json").toEqual([]);
+  const small = [];
+  for (const n of want) {
+    const m = await sharp(path.join(ASSETS, n + ".webp")).metadata();
+    if (Math.max(m.width, m.height) < 240) small.push(`${n}: ${m.width}×${m.height}`);
+  }
+  expect(small, "the long side is about 256 px").toEqual([]);
+  expect(fs.readFileSync(ART_FILE, "utf8"), "art-names.js").toContain("snake_cover_winter");
+  expect(fs.readFileSync(SW, "utf8"), "sw.js").toContain("assets/snake_cover_park.webp");
 });
 
 test("the pipeline is deterministic (two runs → identical files)", async () => {
