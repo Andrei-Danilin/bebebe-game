@@ -505,19 +505,14 @@ for (const [name, query] of [["desktop", ""], ["phone 667", "?phone=1"]]) {
     expect(errors).toEqual([]);
   });
 }
-test("a Dad's item alone: the card names the item and says it is Dad's", async ({ page }) => {
-  const errors = await openGame(page);
-  await wardrobeAfter(page, [], SECRET_IDS.slice(0, 8).map((id, i) => [id, ago(20 - i)]));
-  const lines = await cardLines(page);
-  expect([lines["name:0"], lines["owner:0"]], "the eight secrets: Dad's curlers are the newest").toEqual(["Hair curlers", "For Dad"]);
-  expect(errors).toEqual([]);
-});
 test("Try it on wears the newest item (Dad's included) and closes the card", async ({ page }) => {
   const errors = await openGame(page);
   await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
   await tap(page, "new-items:try");
   expect([await cardOpen(page), await worn(page)], "the kid's sunglasses, the newest, are on, saved; the card is closed").toEqual([false, { shown: [1, 0], saved: [1, 0] }]);
   await wardrobeAfter(page, [], SECRET_IDS.slice(0, 8).map((id, i) => [id, ago(20 - i)]));
+  const lines = await cardLines(page);
+  expect([lines["name:0"], lines["owner:0"]], "the eight secrets: Dad's curlers are the newest, and the card says they are Dad's").toEqual(["Hair curlers", "For Dad"]);
   await tap(page, "new-items:try");
   expect((await worn(page)).shown[1], "Dad's curlers").toBe(7);
   expect(errors).toEqual([]);

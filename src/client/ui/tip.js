@@ -7,7 +7,7 @@ import { L } from "../../i18n.js";
 import { itemEmoji, SNAKE_TIP_ART, TIP_ART, tipPics, TRICK_EMOJI } from "../art.js";   // (the pictures it draws come from tipPics: the one definition screen-art.js lists too)
 import { closeTip, okTip, SNAKE_TIP } from "../menus.js";
 import { LOOK } from "../look.js";
-import { ctx, OUT, PHONE, UH } from "../screen.js";
+import { ctx, OUT, PHONE } from "../screen.js";
 import { ui } from "../state.js";
 import { fitButton } from "./btnlayout.js";
 import { dialogCard, dialogGeom } from "./menu.js";
@@ -37,16 +37,16 @@ function drawTipPicture(world, x, y, w, h) {
   return { x: pr.x, y: pr.y, w: pr.w, h: pr.h, fallback: true };
 }
 export function drawTipCard() {
-  const M = LOOK.MENU_LOOK, TL = LOOK.TIP_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minHint } = d, world = ui.tip, trick = CFG.WORLD_TRICK[world], title = L().newIn(world);
+  const M = LOOK.MENU_LOOK, TL = LOOK.TIP_LOOK, d = dialogGeom(), { B, g, BH, pad, cw, minHint, bodyMax } = d, world = ui.tip, trick = CFG.WORLD_TRICK[world], title = L().newIn(world);
   // the picture takes its share of the width but never more height than the screen leaves; the two lines share the rest of the column
-  const bodyMax = UH - 8 * k - 2 * pad - B - 2 * g - BH, pw = Math.min(cw * (PHONE ? TL.phoneFrac : TL.deskFrac), (bodyMax - 2 * TL.frame) / TL.ratio), ph = pw * TL.ratio;
+  const pw = Math.min(cw * (PHONE ? TL.phoneFrac : TL.deskFrac), (bodyMax - 2 * TL.frame) / TL.ratio), ph = pw * TL.ratio;
   const tw = cw - 3 * pad - pw, ic = Math.min(B * TL.iconBox, tw * 0.2), textW = tw - ic - g, each = (bodyMax - g) / 2;
   const size = PHONE ? cpx(15) : 18;
   const lines = [[L().tipTrick[world], "tip:trick", tipPics(world).trick, TRICK_EMOJI[trick]], [L().tipItem[world], "tip:item", tipPics(world).item, itemEmoji(world)]];
   const blocks = lines.map(([text]) => noteRows(text, size, minHint, textW, TL.lines, { maxH: each }));
   const heights = blocks.map(b => b.rows.length * b.sz * 1.2), used = heights[0] + heights[1] + g;
   const bodyH = Math.min(bodyMax, Math.max(ph + 2 * TL.frame, used));
-  const ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
+  const ch = d.cardH(bodyH), { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
   const pic = drawTipPicture(world, x + pad, body + (bodyH - ph) / 2, pw, ph);
   ui.hudRects.push({ id: "tip:picture", x: pic.x - TL.frame, y: pic.y - TL.frame, w: pic.w + 2 * TL.frame, h: pic.h + 2 * TL.frame });
   const tx = x + 2 * pad + pw;
@@ -65,11 +65,11 @@ export function drawTipCard() {
 
 // SPEC-111: the banana snake's card (ui.tip = "snake"): the comic of assets/snake_tip.webp (without it a big 🐍) over one line of text, OK. The picture takes the width the screen leaves it after the text
 export function drawSnakeTip() {
-  const M = LOOK.MENU_LOOK, TL = LOOK.TIP_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minHint } = d, title = L().snakeTitle;
-  const bodyMax = UH - 8 * k - 2 * pad - B - 2 * g - BH, size = PHONE ? cpx(15) : 18, textW = cw - 2 * pad;
+  const M = LOOK.MENU_LOOK, TL = LOOK.TIP_LOOK, d = dialogGeom(), { g, BH, pad, cw, minHint, bodyMax } = d, title = L().snakeTitle;
+  const size = PHONE ? cpx(15) : 18, textW = cw - 2 * pad;
   const text = noteRows(L().snakeTip, size, minHint, textW, TL.lines, { maxH: bodyMax * TL.snakeTextFrac }), th = text.rows.length * text.sz * 1.2;
   const ph = Math.min(bodyMax - th - g - 2 * TL.frame, (textW - 2 * TL.frame) * TL.snakeRatio), pw = ph / TL.snakeRatio;
-  const bodyH = ph + 2 * TL.frame + g + th, ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
+  const bodyH = ph + 2 * TL.frame + g + th, ch = d.cardH(bodyH), { x, y, body } = dialogCard(d, ch, title, ["tip:close", "tip:title"], closeTip);
   const px = x + cw / 2 - pw / 2, py = body + TL.frame, shown = framedArt(px, py, pw, ph, () => drawArtCover(SNAKE_TIP_ART[0], px, py, pw, ph));
   if (!shown) label("🐍", px + pw / 2, py + ph / 2, ph * 0.6, "#fff");
   ui.hudRects.push({ id: "tip:picture", x: px - TL.frame, y: py - TL.frame, w: pw + 2 * TL.frame, h: ph + 2 * TL.frame });

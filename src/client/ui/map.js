@@ -275,7 +275,7 @@ function starsRow(tx, yy, sr, stars, row) {
 // Играть (компьютер — 1 или 2 игрока), ✕ в углу. Высота — по тексту; вся по центру экрана
 export function drawLevelCard() {
   if (ui.tip) { (ui.tip === SNAKE_TIP ? drawSnakeTip : drawTipCard)(); return; }   // SPEC-042: the "New here!" card (SPEC-111: or the snake's) stands in its place
-  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, B, g, BH, pad, cw, minMain, minHint } = d, n = ui.cardLevel, sr = A.cardStar * k;
+  const M = LOOK.MENU_LOOK, A = M.map, PV = LOOK.LEVEL_PREVIEW_LOOK, d = dialogGeom(), { k, g, BH, pad, cw, minMain, minHint } = d, n = ui.cardLevel, sr = A.cardStar * k;
   const title = `${L().worlds[G.world]} · ${L().level} ${n}`, type = L().types[levelType(G.world, n)];
   // SPEC-022: строка босса — только у мира с боссом (у бонусных миров босса нет — обычная строка типа)
   const boss = n >= levelsPerWorld() && !!L().bossLine[G.world], locked = n > worldProgress().unlocked;
@@ -286,7 +286,7 @@ export function drawLevelCard() {
   const lb = noteRows(line, PHONE ? cpx(16) : 18, minHint, tw, PV.lines), lineH = lb.rows.length * lb.sz * 1.2;
   const find = levelFind(G.world, n), slot = find ? LOOK.FINDS_LOOK.cardSlot * sr : 0, row = { find, slot, h: Math.max(2 * sr, slot) };   // SPEC-076: the sticker's slot beside the stars (none on a level that hides nothing)
   const textH = f2.sz * 1.2 + g + lineH + g + row.h, bodyH = Math.max(ph + 2 * PV.frame, textH);
-  const ch = pad + B + g + bodyH + g + BH + pad, { x, y, body } = dialogCard(d, ch, title, ["card:close", "card:title"], goBack), tx = x + 2 * pad + pw + tw / 2;
+  const ch = d.cardH(bodyH), { x, y, body } = dialogCard(d, ch, title, ["card:close", "card:title"], goBack), tx = x + 2 * pad + pw + tw / 2;
   const pr = drawLevelPreview(G.world, n, x + pad, body + (bodyH - ph) / 2, pw, { boss, locked });
   ui.hudRects.push({ id: "card:preview", x: pr.x - PV.frame, y: pr.y - PV.frame, w: pr.w + 2 * PV.frame, h: pr.h + 2 * PV.frame });
   let yy = body + (bodyH - textH) / 2 + f2.sz * 0.6;

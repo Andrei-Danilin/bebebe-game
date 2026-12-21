@@ -23,10 +23,13 @@ export function phoneFrame(card = true) {
   if (card) drawCard(m, m, UW - 2 * m, UH - 2 * m, cpx(22));
   return phoneFrameGeom();
 }
-// SPEC-064: the shell the level card and the "New here!" card share. dialogGeom: what their body is measured with → { k (CSS px per UI px on a phone), B (the ✕ and the title row), g, BH (the bottom buttons), pad, cw, minMain, minHint }
+// SPEC-064: the shell the level card and the "New here!" card share. dialogGeom: what their body is measured with → { k (CSS px per UI px on a phone), B (the ✕ and the title row), g, BH (the bottom buttons), pad, cw, minMain, minHint, bodyMax, cardH }
 export function dialogGeom() {
   const A = LOOK.MENU_LOOK.map, k = px(1), B = PHONE ? cpx(LOOK.PHONE_BTN_MIN) : A.cardB;
-  return { k, B, g: btnGap(), BH: PHONE ? B + 6 * k : A.cardBtn, pad: cardInset(), cw: Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), minMain: PHONE ? minPx("main") : 13, minHint: PHONE ? minPx("hint") : 12 };
+  const g = btnGap(), BH = PHONE ? B + 6 * k : A.cardBtn, pad = cardInset();
+  // bodyMax: the height the screen leaves a card's body; cardH(bodyH): the card's height round a body of bodyH
+  return { k, B, g, BH, pad, cw: Math.min(UW - 40 * k, (PHONE ? A.phoneCardW : A.cardW) * k), minMain: PHONE ? minPx("main") : 13, minHint: PHONE ? minPx("hint") : 12,
+    bodyMax: UH - 8 * k - 2 * pad - B - 2 * g - BH, cardH: bodyH => pad + B + g + bodyH + g + BH + pad };
 }
 // dialogCard: the dim, the card of height ch in the middle, the ✕ (ids[0], does `onClose`) and the title (ids[1]) in its top row → { x, y, body: where the body starts }; `d.center` (SPEC-089): the title in the middle of the card, with the ✕'s room on both sides
 export function dialogCard(d, ch, title, ids, onClose) {

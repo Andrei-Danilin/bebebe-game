@@ -34,6 +34,7 @@ export function closeNewItems() { ui.newItems = []; screenChanged(); }
 /** the card's "Try it on": the newest item is put on (as the album's button does) and the card closes */
 export function tryNewItems() {
   const [newest] = ui.newItems;
+  if (!newest) return;
   closeNewItems();
   wearExtra(newest.slot, newest.idx);
 }

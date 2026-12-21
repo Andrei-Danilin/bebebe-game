@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "2db54ccdd7";
+const SRC_HASH = "f465bcd00e";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -44,7 +44,7 @@ const PRECACHE_SRC = [
   "./src/client/devices.js?v=5efe47b683", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=e7246354db",
   "./src/client/fx.js?v=ad0a2148c4", "./src/client/input.js?v=64b4f089ed", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=fb4bce075b",
+  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=518083fcf8",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=572681557a", "./src/client/move.js?v=bd44f7d105",
   "./src/client/names.js?v=2246d7c92a", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -54,7 +54,7 @@ const PRECACHE_SRC = [
   "./src/client/outfits.js?v=9d56581e53", "./src/client/payout.js?v=321a7f0b0d", "./src/client/perf.js?v=f6e32fb8a7",
   "./src/client/ports.js?v=9517df1630", "./src/client/preview-data.js?v=be1f617a6a",
   "./src/client/progress.js?v=a11e12b8d7", "./src/client/quality.js?v=24babeff8e",
-  "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=b6fd383649", "./src/client/rewards.js?v=e726ffee92",
+  "./src/client/reset.js?v=82cc3e9c45", "./src/client/resume.js?v=b6fd383649", "./src/client/rewards.js?v=7e5d75ab73",
   "./src/client/save.js?v=5c845af330", "./src/client/scenes.js?v=4b6fa1f37a",
   "./src/client/screen-art.js?v=5fa4a51706", "./src/client/screen.js?v=f934672a00",
   "./src/client/secrets.js?v=e5f597c849", "./src/client/shop.js?v=ca05cf2eb9", "./src/client/sound.js?v=534f9cdc67",
@@ -82,10 +82,10 @@ const PRECACHE_SRC = [
   "./src/client/ui/grownups.js?v=2f7a49a143", "./src/client/ui/home.js?v=efc2b0dae9",
   "./src/client/ui/houses.js?v=7b56406aea", "./src/client/ui/hud.js?v=99ab9834d1",
   "./src/client/ui/lang.js?v=fc02475f95", "./src/client/ui/layout.js?v=0f8ce2fe74",
-  "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=601c3b6cee",
-  "./src/client/ui/measure.js?v=ee43adb3cd", "./src/client/ui/menu.js?v=f7a326c9e3",
+  "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=7cb800cafc",
+  "./src/client/ui/measure.js?v=ee43adb3cd", "./src/client/ui/menu.js?v=4c1d56709c",
   "./src/client/ui/minimap.js?v=857106e802", "./src/client/ui/netpanel.js?v=c4b6e7a352",
-  "./src/client/ui/new-items.js?v=cb37c7a6ff", "./src/client/ui/online-map.js?v=0645f607a9",
+  "./src/client/ui/new-items.js?v=d0cbd7830a", "./src/client/ui/online-map.js?v=0645f607a9",
   "./src/client/ui/online-slots.js?v=075901f779", "./src/client/ui/online.js?v=3d81463347",
   "./src/client/ui/panel.js?v=e4eff313c7", "./src/client/ui/paper.js?v=be30613fc2",
   "./src/client/ui/phone.js?v=c1e955eea7", "./src/client/ui/picture.js?v=deb3f8caca",
@@ -93,7 +93,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/screens.js?v=fd60121062", "./src/client/ui/secrets-draw.js?v=cefaf90bf8",
   "./src/client/ui/settings.js?v=32a3b1a82e", "./src/client/ui/sticker.js?v=c74e70a97b",
   "./src/client/ui/stop.js?v=172924d623", "./src/client/ui/story.js?v=8b97650501",
-  "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=8eb3cd5eb9", "./src/client/ui/win.js?v=fd25f1e6ef",
+  "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=fd25f1e6ef",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=5423c654aa", "./src/core/big.js?v=01d7b2c962",
   "./src/core/bots.js?v=23b952cd07", "./src/core/build.js?v=08e016a841", "./src/core/compat.js?v=34c7b05b7a",
