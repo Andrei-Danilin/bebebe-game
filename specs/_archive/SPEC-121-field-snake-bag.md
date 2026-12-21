@@ -1,6 +1,6 @@
 # SPEC-121 — On the football field the snake hides in a sports bag
 
-Status: ready
+Status: done (merged by "Merge SPEC-121", see git log)
 Complexity: S
 Branch: SPEC-121-field-snake-bag
 Decided by: Andrei, 2026-12-21. His words: "I do not like the haystack for the snake on the football field — let her hide in a sports bag". He generated both pictures (Gemini, the same paid plan as the other art) and approved them. Claude decided how the two pictures are cut and lined up.
