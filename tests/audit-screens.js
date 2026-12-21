@@ -70,9 +70,10 @@ function screensOf(b) {
   const wardrobeNew = (world, after) => () => {
     const at = new Date(Date.now() - 60_000).toISOString();
     openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.filter(f => f.world === world).map(f => [f.id, at])); b.progress.secrets = world ? {} : Object.fromEntries(b.CFG.SECRETS.list.map(q => [q.id, at]));
-    b.resetMenus(); b.openShop("home", "wardrobe"); b.drawNow();
-    if (!b.hudRects.some(q => q.id.startsWith("new-item:"))) throw new Error("no badge is drawn");   // (never silently an empty wardrobe)
+    b.resetMenus(); b.openShop("home", "wardrobe");
     if (after) after();
+    b.drawNow();
+    if (!b.hudRects.some(q => q.id.startsWith("new-item:"))) throw new Error("no badge is drawn");   // (never silently an empty wardrobe)
   };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -111,7 +112,7 @@ function screensOf(b) {
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
     // SPEC-078: the Extra rows — a locked accessory tried on (the plate says what earns it; the Football field's page is the longest), owned ones worn, a world the Full game opens (🎁)
     ...b.WORLDS.map(w => [`shop wardrobe (a new accessory: the badges, the ${w} page)`, wardrobeNew(w), { mode: "shop", id: "closeShop", fits: "★" }]),
-    ["shop wardrobe (a new accessory: the badge and the name of another item)", wardrobeNew("beach", () => b.cycleOutfit("p1", "extra", 1)), { mode: "shop", id: "closeShop", fits: "★" }],
+    ["shop wardrobe (a new accessory: the badge and the name of another item)", wardrobeNew("beach", () => b.cycleOutfit("p1", "extra", -b.outfits.shown.p1.extra)), { mode: "shop", id: "closeShop", fits: "★" }],
     ["shop wardrobe (a new accessory: the badges, twelve secrets)", wardrobeNew(null), { mode: "shop", id: "closeShop", fits: "★" }],
     ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],
