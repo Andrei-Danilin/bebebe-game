@@ -483,55 +483,95 @@ test("enforce off: no accessory is locked by the purchase — usable is earned",
   expect(errors).toEqual([]);
 });
 
-// SPEC-119: the wardrobe shows which accessory is new — a badge "★ New: <name>" on the column's accessory row, the newest tried on, kept while the shop is open, gone with it
-const badges = page => page.evaluate(() => Object.fromEntries(window.__bb.hudRects.filter(r => r.id.startsWith("new-item:")).map(r => [r.id.slice(9), r.text])));
+// SPEC-120: the first time the wardrobe opens after a reward, a "New in the wardrobe!" card lists the new items (the newest three, "+K more"), seen at once; "Try it on" wears the newest, OK / a tap beside / Back close it
+const cardLines = page => page.evaluate(() => Object.fromEntries(window.__bb.hudRects.filter(r => r.id.startsWith("new-items:") && r.text !== undefined).map(r => [r.id.slice(10), r.text])));
+const cardOpen = page => page.evaluate(() => window.__bb.newItems.length > 0 && window.__bb.cardRect !== null);
 const wardrobeAfter = async (page, finds, secrets) => { await load(page, finds, secrets); await open(page, "wardrobe"); };
+const BEACH_SECRETS = SECRET_IDS.slice(0, 12).map((id, i) => [id, ago(20 - i)]);   // all twelve: the 4, 8 and 12 rewards (three items for the kids, Dad's two) at once
 for (const [name, query] of [["desktop", ""], ["phone 667", "?phone=1"]]) {
-  test(`a new accessory: its badge on the column's row, the newest tried on, the dot gone (${name})`, async ({ page }) => {
+  test(`a new accessory opens the card: its name and owner, the dot gone, nothing put on (${name})`, async ({ page }) => {
     if (query) await page.setViewportSize({ width: 667, height: 375 });
     const errors = await openGame(page, { query });
     await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
-    expect(await badges(page), "the Park's page: the kid's and Dad's (the phone has no second kid)").toEqual({ p1: "★ New: Star sunglasses", ...(query ? {} : { p2: "★ New: Star sunglasses" }), big: "★ New: Party hat" });
-    expect(await worn(page), "the newest (the kid's, first of two at one time) is on, as the album's Try it on").toEqual({ shown: [1, 0], saved: [1, 0] });
+    expect(await cardOpen(page), "the card is open").toBe(true);
+    expect(await cardLines(page), "the Park's page: the kids' sunglasses and Dad's party hat (the kid's first, at one time)").toMatchObject({ "name:0": "Star sunglasses", "owner:0": "For the kids", "name:1": "Party hat", "owner:1": "For Dad", title: "New in the wardrobe!" });
+    expect(await page.evaluate(() => window.__bb.buttonRects.map(r => r.id).filter(i => i.startsWith("new-items:")).sort()), "its buttons: close, Try it on, OK; no button of the wardrobe under it").toEqual(["new-items:close", "new-items:ok", "new-items:try"]);
+    expect(await worn(page), "nothing is put on").toEqual({ shown: [0, 0], saved: [0, 0] });
     expect((await info(page)).dots, "the dot is gone").toEqual([]);
     await page.evaluate(() => { window.__bb.setLang("ru"); }); await frames(page);
-    expect((await badges(page)).big, "four languages: the name comes from the item's name object").toBe("★ Новое: Праздничный колпак");
+    expect(await cardLines(page), "four languages").toMatchObject({ "name:1": "Праздничный колпак", "owner:1": "Для папы", "owner:0": "Для малышей" });
     await page.evaluate(() => { window.__bb.setLang("es"); }); await frames(page);
-    expect((await badges(page)).p1).toBe("★ Nuevo: Anteojos de estrellas");
-    await wardrobeAfter(page, [], SECRET_IDS.slice(0, 8).map((id, i) => [id, ago(20 - i)]));
-    expect((await badges(page)).big, "a Dad's item is the newest: his curlers").toBe("★ Nuevo: Rulos");
-    expect((await worn(page)).shown[1], "tried on in his column").toBe(7);
+    expect((await cardLines(page))["name:0"]).toBe("Anteojos de estrellas");
     expect(errors).toEqual([]);
   });
 }
-
-test("the badge stays across a redraw and a tab switch while the shop is open; closing the shop takes it away and a later visit has none", async ({ page }) => {
+test("a Dad's item alone: the card names the item and says it is Dad's", async ({ page }) => {
   const errors = await openGame(page);
-  await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
-  const was = await badges(page);
-  expect(Object.keys(was).sort(), "badges up").toEqual(["big", "p1", "p2"]);
-  await page.evaluate(() => { window.__bb.wardrobePage = "friends"; }); await frames(page);
-  await page.evaluate(() => { window.__bb.wardrobePage = "looks"; }); await frames(page);
-  expect(await badges(page), "the friends' page and back").toEqual(was);
-  await page.evaluate(() => { window.__bb.shopTab = "items"; }); await frames(page);
-  expect(await badges(page), "no badge on another tab").toEqual({});
-  await page.evaluate(() => { window.__bb.shopTab = "wardrobe"; }); await frames(page);
-  expect(await badges(page), "back on the tab, the same badges (nothing is new any more, the list is kept)").toEqual(was);
-  expect((await info(page)).dots).toEqual([]);
-  await page.evaluate(() => window.__bb.closeShop()); await frames(page);
-  expect(await page.evaluate(() => window.__bb.newItems), "the shop is closed").toEqual([]);
-  await page.evaluate(() => window.__bb.openShop("home", "wardrobe")); await frames(page);
-  expect([await badges(page), (await info(page)).dots], "a later visit: no badge, no dot").toEqual([{}, []]);
+  await wardrobeAfter(page, [], SECRET_IDS.slice(0, 8).map((id, i) => [id, ago(20 - i)]));
+  const lines = await cardLines(page);
+  expect([lines["name:0"], lines["owner:0"]], "the eight secrets: Dad's curlers are the newest").toEqual(["Hair curlers", "For Dad"]);
   expect(errors).toEqual([]);
 });
-
-test("no new accessory: the wardrobe has no badge and the caption of the row as before", async ({ page }) => {
+test("Try it on wears the newest item (Dad's included) and closes the card", async ({ page }) => {
+  const errors = await openGame(page);
+  await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
+  await tap(page, "new-items:try");
+  expect([await cardOpen(page), await worn(page)], "the kid's sunglasses, the newest, are on, saved; the card is closed").toEqual([false, { shown: [1, 0], saved: [1, 0] }]);
+  await wardrobeAfter(page, [], SECRET_IDS.slice(0, 8).map((id, i) => [id, ago(20 - i)]));
+  await tap(page, "new-items:try");
+  expect((await worn(page)).shown[1], "Dad's curlers").toBe(7);
+  expect(errors).toEqual([]);
+});
+test("OK, the ✕, a tap beside the card and Back close it and leave what is worn alone; the card never comes back for the same items", async ({ page }) => {
+  const errors = await openGame(page);
+  const box = await page.locator("#game").boundingBox();
+  const closers = {
+    ok: () => tap(page, "new-items:ok"), close: () => tap(page, "new-items:close"), back: async () => { await page.evaluate(() => window.__bb.goBack()); await frames(page); },
+    beside: async () => { await page.mouse.click(box.x + 4, box.y + 4); await frames(page); }, enter: async () => { await page.keyboard.press("Enter"); await frames(page); },
+  };
+  for (const [how, close] of Object.entries(closers)) {
+    await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
+    expect(await cardOpen(page), `${how}: open`).toBe(true);
+    await close();
+    expect([how, await cardOpen(page), await worn(page), await page.evaluate(() => [window.__bb.mode, window.__bb.shopTab])], `${how}: closed, nothing put on, still in the wardrobe`).toEqual([how, false, { shown: [0, 0], saved: [0, 0] }, ["shop", "wardrobe"]]);
+  }
+  await page.evaluate(() => window.__bb.shopTab = "items"); await frames(page);
+  await page.evaluate(() => window.__bb.shopTab = "wardrobe"); await frames(page);
+  expect(await cardOpen(page), "the tab again: seen, no card").toBe(false);
+  await page.evaluate(() => window.__bb.closeShop()); await frames(page);
+  await page.evaluate(() => window.__bb.openShop("home", "wardrobe")); await frames(page);
+  expect([await cardOpen(page), (await info(page)).dots], "a later visit: no card, no dot").toEqual([false, []]);
+  expect(errors).toEqual([]);
+});
+test("nothing under the card reacts: the tabs, the arrows and the keys of the wardrobe", async ({ page }) => {
+  const errors = await openGame(page);
+  await wardrobeAfter(page, PARK.map(id => [id, ago(1)]), []);
+  expect(await page.evaluate(() => window.__bb.tapButton("tab:items")), "the tabs under the card are not there").toBe(false);
+  expect(await page.evaluate(() => window.__bb.tapButton("cycle:p1:extra:1")), "nor the arrows").toBe(false);
+  await page.keyboard.press("ArrowRight"); await frames(page);
+  expect(await page.evaluate(() => [window.__bb.shopTab, window.__bb.newItems.length > 0]), "an arrow key does not turn the tab").toEqual(["wardrobe", true]);
+  await page.keyboard.press("KeyT"); await frames(page);
+  expect([await cardOpen(page), await worn(page)], "T: try it on").toEqual([false, { shown: [1, 0], saved: [1, 0] }]);
+  expect(errors).toEqual([]);
+});
+test("more than three new items: the newest three and the line '+K more'", async ({ page }) => {
+  const errors = await openGame(page);
+  await wardrobeAfter(page, PARK.map(id => [id, ago(30)]), BEACH_SECRETS);
+  const n = await page.evaluate(() => window.__bb.newItems.length), lines = await cardLines(page);
+  expect(n, "the Park's two and the three of the Book of secrets and the four more").toBeGreaterThan(3);
+  expect(Object.keys(lines).filter(q => q.startsWith("name:")).sort(), "three rows").toEqual(["name:0", "name:1", "name:2"]);
+  expect(lines.more, "the rest").toBe(`+${n - 3} more`);
+  await page.evaluate(() => { window.__bb.setLang("ru"); }); await frames(page);
+  expect((await cardLines(page)).more, "four languages").toBe(`+${n - 3} ещё`);
+  expect(errors).toEqual([]);
+});
+test("no new accessory: no card and the wardrobe as before", async ({ page }) => {
   const errors = await openGame(page);
   await WARDROBE(page); await frames(page);
-  expect([await badges(page), await page.evaluate(() => window.__bb.newItems)]).toEqual([{}, []]);
+  expect([await cardOpen(page), await page.evaluate(() => window.__bb.newItems)]).toEqual([false, []]);
   await load(page, PARK.map(id => [id, ago(1)]), [], { wardrobeAt: ago(0) });   // earned, but the wardrobe was seen after it
   await open(page, "wardrobe");
-  expect([await badges(page), await page.evaluate(() => window.__bb.newItems), (await worn(page)).shown], "seen: nothing new, nothing tried on").toEqual([{}, [], [0, 0]]);
+  expect([await cardOpen(page), (await worn(page)).shown], "seen: no card, nothing tried on").toEqual([false, [0, 0]]);
   expect(errors).toEqual([]);
 });
 
@@ -541,5 +581,8 @@ test("the album's Try it on wears its own item, not the newest new one, when the
   await open(page, "album", 0);
   await page.evaluate(() => window.__bb.tapButton("album:try")); await frames(page);
   expect((await worn(page)).shown[0], "the Park's star sunglasses (1), not the Field's face paint (2), which is the newest").toBe(1);
+  expect(await cardOpen(page), "the wardrobe opens with its card (the Field's page is new); OK leaves the sunglasses on").toBe(true);
+  await tap(page, "new-items:ok");
+  expect((await worn(page)).shown[0]).toBe(1);
   expect(errors).toEqual([]);
 });

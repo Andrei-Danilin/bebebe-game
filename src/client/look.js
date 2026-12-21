@@ -199,6 +199,8 @@ export const LOOK = {
       tips_bonus: [[0.0112, 0.029, 0.4784, 0.94], [0.5103, 0.029, 0.4793, 0.94]] },
     frame: 5, corner: 0.05, ratio: 0.73, deskFrac: 0.5, phoneFrac: 0.44, iconBox: 0.8, iconFrac: 0.34, lines: 6,
     snakeRatio: 0.5625, snakeTextFrac: 0.4 },   // SPEC-111: the snake's card — the comic's height / width (assets/snake_tip.webp is 800×450), the share of the body its line may take
+  // SPEC-120 (придумал Claude, проверить с детьми): the "New in the wardrobe!" card — max: how many new items it lists (the newest first; the rest is "+K more"), row: a row's height in the card's title row heights (the picture is a square of it), name / owner: the two lines beside the picture (UI px; a phone: CSS px), the picture's share of the row: pic
+  NEW_ITEMS_LOOK: { max: 3, row: 1.5, pic: 0.9, name: 20, owner: 15, phoneName: 17, phoneOwner: 14 },
   // SPEC-042: the school bell's HUD: colours, plates (warning / ring), swing (rad) and speed (rad/s), banner time (s)
   BELL_LOOK: { gold: "#facc15", clapper: "#b45309", plateWarn: "rgba(255,244,200,.92)", plateRing: "rgba(255,214,230,.95)", inkRing: "#d6336c", warnSwing: 0.35, warnHz: 34, ringSwing: 0.42, ringHz: 16, freezeTime: 1.8, freezeFade: 0.3, freezePlate: "rgba(255,250,235,.95)", freezeInk: "#ff6fa8" },
   // SPEC-043: the world items' 3D: scale, colours, flight, and how Dad looks under them (ice tint, shiver, arms, held cupcake)
@@ -278,8 +280,7 @@ export const LOOK = {
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82, exitW: 134 },
     // SPEC-078: computer rows — deskPanelH — 3D window height, plateH — plate saying what earns a locked accessory; phone: bigK — Big One's window
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46, deskPanelH: 110, plateH: 44, rowTop: 310, rowPitch: 46, bigK: 0.8,
-      plate: { fill: "#f8fafc", line: 3, radius: 12, pad: 4, size: 13, min: 11, rows: 6 },
-      badge: { fill: "#fde047", ink: "#7c2d12", deskW: 224, deskH: 20, deskMin: 10, bigFrom: 0.7 } },   // SPEC-119 (придумал Claude): the "★ New: <item>" badge, a plate like the one above: on a computer a line over the accessory row (deskW, deskH, deskMin: UI px); on a phone the kid's under his name and the Big One's over the foot of his preview, from bigFrom of its width on (his room beside it is narrower than a long name)
+      plate: { fill: "#f8fafc", line: 3, radius: 12, pad: 4, size: 13, min: 11, rows: 6 } },
     // SPEC-026: страница «Прогресс» (раскладка — Claude, проверить с детьми). Компьютер UI px: left — вид и имя, mid, pv — окошко 3D, *H — высоты строк; phone — CSS px
     progress: { bottom: 528, left: 192, gap: 12, mid: 0.595, pv: 190, frame: 4, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.36,
       phone: { left: 108, gap: 8, mid: 0.5, pv: 104, frame: 4, nameH: 24, sumH: 24, rowH: 30, titleH: 17, cellH: 27, text: 15, title: 15 } },

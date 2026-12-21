@@ -2,13 +2,12 @@
 // text in the save, seen.wardrobeAt, against the dates the rewards were earned: the core's `rewardsSince`), and "Try it on" (wear the item, open the wardrobe on its row). Client module.
 import { progress } from "../core/economy.js";
 import { rewardEarned, rewardGift, rewardsSince, rewardUsable } from "../core/progress-rules.js";
-import { DAD_EXTRAS, EXTRA_SLOTS, EXTRAS, rewardItems } from "../core/wardrobe.js";
-import { L, lang } from "../i18n.js";
+import { DAD_EXTRAS, EXTRAS, rewardItems } from "../core/wardrobe.js";
 import { skinSel, wearExtra } from "./outfits.js";
 import { extraArtName } from "./art.js";
 import { entitlement } from "./entitlement.js";
 import { markSeen, seenAt } from "./progress.js";
-import { ui } from "./state.js";
+import { screenChanged, ui } from "./state.js";
 
 /** the items a reward `from` ("page:<world>" | "secrets:<n>") gives; `earned`: this progress has earned it (from its finds and secrets: the same state the grant works from); `usable`: this device may wear it
  * (SPEC-083: not an accessory of a paid world without the Full game); `gift`: only the Full game opens it, earned or not (the strips draw 🎁, as the wardrobe does) */
@@ -22,20 +21,19 @@ export const wardrobeArt = () => [...["p1", "p2"].map(k => EXTRAS[skinSel[k].ext
 const newlyEarned = () => rewardsSince(progress, seenAt("wardrobeAt"), entitlement());
 /** an accessory has been earned since the wardrobe was last opened (the red dot on the Character button and the Wardrobe tab) */
 export const rewardDot = () => newlyEarned().length > 0;
-/** the wardrobe opens (menus.js setShopTab / openShop): the new rewards are listed for the badges (SPEC-119), the newest is tried on as the album's "Try it on" does, and all are seen (saved) — at the latest date of them,
- * so a find dated ahead by a fast clock cannot keep the dot alive; a later opening of the tab while the shop stays open finds nothing new and leaves the list */
+/** the wardrobe opens (menus.js setShopTab / openShop): the new rewards are listed for the "New in the wardrobe!" card (SPEC-120: `ui.newItems`, the newest first, the card is open while it holds any) and all are seen (saved) — at the
+ * latest date of them, so a find dated ahead by a fast clock cannot keep the dot alive; a later opening of the tab finds nothing new */
 export function openedWardrobe() {
   const fresh = newlyEarned();
   if (!fresh.length) return;
-  const [newest] = fresh;
   ui.newItems = fresh;
-  wearExtra(newest.slot, newest.idx);
-  markSeen("wardrobeAt", Math.max(Date.now(), newest.at));
+  markSeen("wardrobeAt", Math.max(Date.now(), fresh[0].at));
 }
-/** the newest new accessory ({ slot, idx, at }) of a wardrobe column ("p1", "p2", "big"), undefined when it has none */
-export const newItemOf = key => ui.newItems.find(n => n.slot === (key === "big" ? "dadExtra" : "extra"));
-/** the badge text of a wardrobe column ("p1", "p2", "big"): "★ New: <the newest new accessory of its kind>", null when it has none */
-export function newBadge(key) {
-  const q = newItemOf(key);
-  return q ? L().wardrobeNew(EXTRA_SLOTS[q.slot][q.idx].name[lang]) : null;
+/** the card's OK, ✕, Back and a tap beside it: it closes, what is worn stays */
+export function closeNewItems() { ui.newItems = []; screenChanged(); }
+/** the card's "Try it on": the newest item is put on (as the album's button does) and the card closes */
+export function tryNewItems() {
+  const [newest] = ui.newItems;
+  closeNewItems();
+  wearExtra(newest.slot, newest.idx);
 }

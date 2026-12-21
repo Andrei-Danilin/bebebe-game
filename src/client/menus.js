@@ -18,7 +18,7 @@ import { lastReward, leaveLevel, takeUnlockDue } from "./payout.js";
 import { ports } from "./ports.js";
 import { saveProgress } from "./progress.js";
 import { clearTutorial } from "./tutorial-data.js";
-import { openedWardrobe } from "./rewards.js";
+import { closeNewItems, openedWardrobe } from "./rewards.js";
 import { setLastWorld } from "./save.js";
 import { openScene, sceneBefore, withScene } from "./scenes.js";
 import { playSound } from "./sound.js";
@@ -150,7 +150,7 @@ export const rowTab = () => (ui.shopTab === "album" ? "progress" : ui.shopTab); 
 let shopBack = "home";
 export function setShopTab(k) {
   if (!SHOP_TABS.includes(k)) return;
-  closeNameInput(true); screenChanged(); ui.shopTab = k; ui.wardrobePage = "looks"; ui.resetArmed = false; ui.album.big = null;
+  closeNameInput(true); screenChanged(); ui.shopTab = k; ui.wardrobePage = "looks"; ui.resetArmed = false; ui.album.big = null; ui.newItems = [];
   if (k === "album") openAlbum(); else if (k === "wardrobe") openedWardrobe();   // (a new reward is seen)
 }
 // the album's page turns by d (one page per world): → false at the first / last page (a key then moves on to the next tab)
@@ -165,8 +165,9 @@ export const switchShopTab = (d = 1) => setShopTab(SHOP_TABS[(SHOP_TABS.indexOf(
 // the Album at the Book of secrets (the "Secrets" button of Progress)
 export function openSecretsBook() { setShopTab("album"); ui.album.page = bookPage(); }
 // `tab`: the home button's "Character" opens Progress; from everywhere else (a win) the screen opens on Items
-export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; if (ui.shopTab === "album") openAlbum(); else if (ui.shopTab === "wardrobe") openedWardrobe(); }
+export function openShop(back = "home", tab = "items") { setMode("shop"); ui.shopTab = SHOP_TABS.includes(tab) ? tab : "items"; ui.wardrobePage = "looks"; shopBack = back; ui.resetArmed = false; ui.album.big = null; ui.newItems = []; if (ui.shopTab === "album") openAlbum(); else if (ui.shopTab === "wardrobe") openedWardrobe(); }
 export function closeShop() { if (ui.album.big !== null) { ui.album.big = null; screenChanged(); return; }   // (a sticker shown big closes first: Back, Escape, B)
+  if (ui.newItems.length) { closeNewItems(); return; }   // (SPEC-120: so does the wardrobe's "New in the wardrobe!" card)
   closeNameInput(true); if (shopBack === "map") { ui.mapSel = null; setMode("map"); showOpenedWorld(); } else setMode("home"); }
 // Back / B / Escape on the Character screen: the friends' names go back to the wardrobe, anything else is done
 export const shopBackKey = () => (inWardrobe() && ui.wardrobePage === "friends" ? backToWardrobe() : closeShop());

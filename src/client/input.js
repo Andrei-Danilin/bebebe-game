@@ -10,6 +10,7 @@ import { setMode } from "./nav.js";
 import { LOOK } from "./look.js";
 import { activeStick, closeNameInput, nameInput, stickR, sticks, afterFit } from "./devices.js";
 import { randomOutfit } from "./outfits.js";
+import { closeNewItems, tryNewItems } from "./rewards.js";
 import { canvas, PHONE, rotateWall, setAfterFit, simMode, UH, UW } from "./screen.js";
 import { cardCancel, cardOpen, cardStep, moveCardFocus, pressCard } from "./ui/card.js";
 import { clickSound, initAudio, playSound } from "./sound.js";
@@ -61,6 +62,8 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
     { keys: ["KeyS"], pad: [3], act: () => openStory(G.world, "levelCard") }, { keys: ["KeyH"], pad: [LOOK.PAD_TIP], act: openTip }, { pad: [1], act: closeCard }],
   tip: [   // SPEC-042: the "New here!" card stands in the level card's place: OK closes it, B goes back; nothing else acts under it
     { keys: [...OK, "KeyH"], pad: [0, 9, LOOK.PAD_TIP], act: okTipCard }, { pad: [1], act: closeTip }],
+  newItems: [   // SPEC-120: the wardrobe's "New in the wardrobe!" card: Enter / A / Start / B close it, T / X put the newest on; nothing else acts under it
+    { keys: OK, pad: [0, 9], tap: true, act: closeNewItems }, { keys: ["KeyT"], pad: [2], tap: true, act: tryNewItems }, { pad: [1], act: closeNewItems }],
   story: [   // SPEC-017 / 022: ←/→ the chapters, V / X — watch the chapter's scene, Y — How to play
     { keys: ["ArrowLeft"], pad: [14, LOOK.PAD_PREV_WORLD], act: () => storyStep(-1) }, { keys: ["ArrowRight", ...OK], pad: [15, LOOK.PAD_NEXT_WORLD, 0], act: () => storyStep(1) },
     { keys: ["KeyV"], pad: [2], act: watchChapter }, { pad: [1], act: storyBackKey }, { pad: [3], act: () => setStoryPage("rules") }],
@@ -84,11 +87,16 @@ const actionsOf = () => ({   // (built at each press: the pad numbers are read f
 });
 // the screens that have a ring (ui/ring.js: the arrows move it, Enter / Space press it) and the home screen: [keys, pad] — each answers true when it pressed something
 const RINGS = { home: [homeKey, homePad], online: [onlineKey, onlinePad], settings: [settingsKey, settingsPad], grownups: [grownupsKey, grownupsPad], album: [albumKey, albumPad] };
-// the table's name of the screen: the Album is a screen of its own for the keys and the pad (←/→ turn its pages) and for a swipe (SPEC-076); the "New here!" card and How to play too
+// the table's name of the screen: the Album is a screen of its own for the keys and the pad (←/→ turn its pages) and for a swipe (SPEC-076); the "New here!" card, the wardrobe's "New" card and How to play too
 function inputMode() {
+  if (mode === "shop" && ui.newItems.length) return "newItems";
   if (mode === "shop" && ui.shopTab === "album") return "album";
   if (mode === "levelCard" && ui.tip) return "tip";
   return mode === "story" && ui.storyPage === "rules" ? "storyRules" : mode;
+}
+function cardBack() {   // what a tap beside the card on screen closes (null: no card)
+  if (mode === "levelCard") return ui.tip ? closeTip : closeCard;
+  return inputMode() === "newItems" ? closeNewItems : null;
 }
 const SWIPE = { map: cycleWorld, story: storyStep, shop: albumTurn };
 const swipes = () => mode === "map" || mode === "story" && ui.storyPage === "chapters" || inputMode() === "album";
@@ -274,7 +282,7 @@ export function initInput() {
       return;
     }
     if (stale && mode !== "play") return;
-    if (mode === "levelCard" && !hit && ui.cardRect && !(p.x >= ui.cardRect.x && p.x <= ui.cardRect.x + ui.cardRect.w && p.y >= ui.cardRect.y && p.y <= ui.cardRect.y + ui.cardRect.h)) { if (ui.tip) closeTip(); else closeCard(); return; }   // SPEC-042: a tap beside the "New here!" card closes only it
+    if (!hit && ui.cardRect && !(p.x >= ui.cardRect.x && p.x <= ui.cardRect.x + ui.cardRect.w && p.y >= ui.cardRect.y && p.y <= ui.cardRect.y + ui.cardRect.h)) { const close = cardBack(); if (close) { close(); return; } }   // SPEC-042: a tap beside the "New here!" card closes only it (SPEC-120: and the wardrobe's)
     if (hit && hit.onUp) { pendingUp = { id: buttonKey(hit), pointerId: e.pointerId }; return; }
     if (hit) { press(hit); return; }
     if (mode === "scene") { sceneNext(); return; }      // SPEC-022: тап по заставке — дальше

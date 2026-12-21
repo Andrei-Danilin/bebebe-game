@@ -99,7 +99,7 @@ export const playSound = (name, opts = {}) => playSfx(name, opts, () => synthFor
 // SPEC-047: the sound of pressing a button — by what it is: "back" (the back / close buttons; goBack plays its own), "page" (comic chapters,
 // tabs, the world tabs), "tap" for the rest; nothing for the buttons that have sounds of their own (buy, upgrades, 💋 / 🩹, the comic's own
 // pages). `hit` = a registered button { id, act }. Called by input.js on a press (and the tapButton shim of the tests).
-const OWN_SOUND = /^(buy:|buy-look:|upg:|kiss:|kit:|scene:)/, BACK_ACT = /^(closeShop|closeCard|closeTip|backToWardrobe|storyBackKey|toMap|toHome)$/, PAGE_ID = /^(story:(prev|next)|tab:|maptab:)/;
+const OWN_SOUND = /^(buy:|buy-look:|upg:|kiss:|kit:|scene:)/, BACK_ACT = /^(closeShop|closeCard|closeTip|closeNewItems|backToWardrobe|storyBackKey|toMap|toHome)$/, PAGE_ID = /^(story:(prev|next)|tab:|maptab:)/;
 export function clickSound(hit) {
   const id = hit.id || "", fn = hit.act ? hit.act.name : "";
   if (OWN_SOUND.test(id) || fn === "goBack") return false;
