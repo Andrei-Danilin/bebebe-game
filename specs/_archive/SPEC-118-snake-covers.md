@@ -1,6 +1,6 @@
 # SPEC-118 — The snake's hiding places get their own pictures, sharper
 
-Status: in progress
+Status: done (merged by "Merge SPEC-118", see git log)
 Complexity: S
 Branch: SPEC-118-snake-covers
 Decided by: Andrei, 2026-12-21 (the size and the minimap dot, ACs 7 and 8, the same day). His words: "the bush with the snake looks crooked and unclear"; "the tail is cut and the picture is small"; "59_snake_covers.webp — I like it, use them". He drew the picture with Gemini, the same paid plan as the other art. Claude decided the sizes and how the picture is cut.
