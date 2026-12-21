@@ -15,18 +15,18 @@ import { P, scene } from "./setup.js";
 const TEX = 128;
 /** @type {null | { id: string, cell: { x: number, y: number }, group: any, spin: any, sticker: any, sparkle: any, pic: boolean }} */
 let built = null;
-export function canvasTex(draw) {
-  const cv = document.createElement("canvas"); cv.width = cv.height = TEX;
+function canvasTex(draw, tex = TEX) {   // tex: the side of the canvas (px)
+  const cv = document.createElement("canvas"); cv.width = cv.height = tex;
   draw(cv.getContext("2d"));
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 const paintSticker = cx => drawSticker(cx, G.find.id, TEX / 2, TEX / 2, TEX * 0.96);
 // the sticker's picture is lazy: when it comes in, the texture that was painted without it (the paper disc) is painted again
-function repaint(mesh, draw) { const old = mesh.material.map; mesh.material.map = canvasTex(draw); mesh.material.needsUpdate = true; old.dispose(); }
+export function repaint(mesh, draw, tex = TEX) { const old = mesh.material.map; mesh.material.map = canvasTex(draw, tex); mesh.material.needsUpdate = true; old.dispose(); }
 function repaintWhenPictured() { if (!built.pic && (built.pic = !!art(stickerName(G.find.id)))) repaint(built.sticker, paintSticker); }   // (asking for the picture is what loads it)
-export function quad(draw, size) {
-  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
+export function quad(draw, size, tex = TEX) {
+  const mat = new THREE.MeshBasicMaterial({ map: canvasTex(draw, tex), transparent: true, alphaTest: 0.05, side: THREE.DoubleSide, depthWrite: false }); mat.userData.own = true;   // its own: freed with the mesh
   return new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
 }
 // the sparkle: the picture fx_sparkle, else a four-pointed star

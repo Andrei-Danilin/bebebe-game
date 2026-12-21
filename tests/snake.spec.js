@@ -164,36 +164,84 @@ const popNow = page => page.evaluate(() => {
   return true;
 });
 
+const PICS = { cover: "snake_cover_park", snake: "snake_park" };
+const NONE = { cover: null, snake: null };
 test("hiding she is the cover alone, out she is the whole picture (the world's, not the code's), and back under cover; none before level 5", async ({ page }) => {
   const errors = await openGame(page);
   expect(await startPark(page, 4), "none on level 4").toBeNull();
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "nothing drawn").toEqual({ cover: false, snake: false, picture: false });
+  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "nothing drawn").toEqual({ cover: false, snake: false, paints: NONE, tex: 0 });
   await startPark(page, 5);
   await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 15000 }).catch(() => {});
   await frames(page);
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "hiding: the cover").toEqual({ cover: true, snake: false, picture: true });
+  // SPEC-118: each quad paints its own whole picture — the cover quad the world's cover sprite, the snake quad the popping-out one
+  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "hiding: the cover").toEqual({ cover: true, snake: false, paints: PICS, tex: 256 });
   await popNow(page);
   await step(page, 0.3);
   await frames(page);
   expect(await page.evaluate(() => window.__bb.snake.state), "she popped").toBe("out");
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "out: the snake").toEqual({ cover: false, snake: true, picture: true });
+  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "out: the snake").toEqual({ cover: false, snake: true, paints: PICS, tex: 256 });
   await step(page, 2);
   await frames(page);
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "under cover again").toEqual({ cover: true, snake: false, picture: true });
+  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "under cover again").toEqual({ cover: true, snake: false, paints: PICS, tex: 256 });
   expect(errors).toEqual([]);
 });
 
-test("without her picture the code draws a mound and a snake", async ({ page }) => {
-  await page.route(/assets\/snake_(park|tip)\.webp/, r => r.abort());
+test("SPEC-118: the textures are 256 px from LOOK, the snake is big, and nothing cuts a picture any more", async ({ page }) => {
+  const errors = await openGame(page);
+  const L = await page.evaluate(() => { const l = window.__bb.CFG.SNAKE_LOOK; return { tex: l.tex, cover: l.cover, size: l.size }; });
+  expect(L.tex).toBe(256);
+  expect(L.cover, "no cut fractions").toBeUndefined();
+  expect(L.size, "bigger than the 1.7 of SPEC-111, as Andrei asked").toBeGreaterThanOrEqual(2.2);
+  expect(L.size).toBeLessThanOrEqual(2.6);
+  expect(errors).toEqual([]);
+});
+
+test("without the pictures the code draws a mound and a snake; when they arrive both quads are painted again", async ({ page }) => {
+  const held = [];
+  let hold = true;
+  await page.route(/assets\/snake_(cover_)?park\.webp/, r => (hold ? held.push(r) : r.continue()));
   const errors = await openGame(page);
   await startPark(page, 5);
   await frames(page);
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "the mound").toEqual({ cover: true, snake: false, picture: false });
+  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "the mound").toEqual({ cover: true, snake: false, paints: NONE, tex: 256 });
   await popNow(page);
   await step(page, 0.3);
+  // (two frames and the look in one go: she is out for 1.8 s of game time, and a slow frame loop plays on while the test waits)
+  const out = await page.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r)); return window.__bb.snakeMeshes(); });
+  expect(out, "the code's snake").toEqual({ cover: false, snake: true, paints: NONE, tex: 256 });
+  hold = false;
+  await expect.poll(() => held.length, "both pictures were asked for").toBe(2);
+  for (const r of held) await r.continue();
+  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 15000 });
   await frames(page);
-  expect((await page.evaluate(() => window.__bb.snakeMeshes())).snake, "the snake").toBe(true);
-  expect(errors.filter(e => !/snake_|Failed to load resource|ERR_FAILED/.test(e))).toEqual([]);
+  expect((await page.evaluate(() => window.__bb.snakeMeshes())).paints, "both quads repainted").toEqual(PICS);
+  expect(errors).toEqual([]);
+});
+
+// SPEC-118 AC 8: her place is its own dot on the mini-map (phone), only on a level that has a snake, of the size and colour of LOOK, larger than an item dot
+test.describe("phone 667×375", () => {
+  test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+  test("SPEC-118: the mini-map marks the snake's place, yellow and outlined, only while the level has a snake", async ({ page }) => {
+    const errors = await openGame(page, { query: "?phone=1" });
+    const mm = () => page.evaluate(async () => {
+      const b = window.__bb, p0 = b.minimap.paints;
+      for (let i = 0; i < 120 && b.minimap.paints === p0; i++) await new Promise(r => requestAnimationFrame(r));
+      const d = b.CFG.MINIMAP_LOOK.dots;
+      return { markers: b.minimap.markers.filter(m => m.kind === "snake").map(m => ({ x: m.x, y: m.y, r: m.r })), rect: { x: b.minimap.x, y: b.minimap.y, w: b.minimap.w, h: b.minimap.h }, snake: b.snake && { x: b.snake.x, y: b.snake.y }, W: b.grid.COLS * b.grid.CELL, H: b.grid.ROWS * b.grid.CELL, dots: d };
+    });
+    await startPark(page, 4);
+    await frames(page);
+    expect((await mm()).markers, "no snake on level 4: no dot").toEqual([]);
+    await startPark(page, 5);
+    await frames(page);
+    const d = await mm();
+    expect(d.markers.length, "one dot").toBe(1);
+    expect(d.dots.snake, "a number of LOOK, a bit larger than an item dot").toBeGreaterThan(d.dots.item);
+    expect(d.markers[0].r).toBe(d.dots.snake);
+    expect(Math.abs(d.markers[0].x - (d.rect.x + d.snake.x * d.rect.w / d.W)), "at her place").toBeLessThan(1);
+    expect(Math.abs(d.markers[0].y - (d.rect.y + d.snake.y * d.rect.h / d.H))).toBeLessThan(1);
+    expect(errors).toEqual([]);
+  });
 });
 
 test("a scared Dad: the fright and its drawn pose are on for the scare time and off after it", async ({ page }) => {

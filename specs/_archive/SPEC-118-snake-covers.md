@@ -1,9 +1,9 @@
 # SPEC-118 — The snake's hiding places get their own pictures, sharper
 
-Status: in progress
+Status: done (merged by "Merge SPEC-118", see git log)
 Complexity: S
 Branch: SPEC-118-snake-covers
-Decided by: Andrei, 2026-12-21. His words: "the bush with the snake looks crooked and unclear"; "the tail is cut and the picture is small"; "59_snake_covers.webp — I like it, use them". He drew the picture with Gemini, the same paid plan as the other art. Claude decided the sizes and how the picture is cut.
+Decided by: Andrei, 2026-12-21 (the size and the minimap dot, ACs 7 and 8, the same day). His words: "the bush with the snake looks crooked and unclear"; "the tail is cut and the picture is small"; "59_snake_covers.webp — I like it, use them". He drew the picture with Gemini, the same paid plan as the other art. Claude decided the sizes and how the picture is cut.
 
 ## Description
 While the banana snake hides (SPEC-111), the game draws her hiding place. Today that hiding place is the bottom part of her "popping out" picture (`snake_<world>`, cut at `LOOK.SNAKE_LOOK.cover[world]`). The cut shows a straight-edged piece of her neck, which looks like a chopped tail. The pictures are also small: `smallIcon`, 115×128, on a 128 px texture.
@@ -44,7 +44,9 @@ From now on:
 3. **Sharper.** The snake textures are 256 px (a `LOOK` number, not a magic one). The snake sprites are made bigger than `smallIcon`; use the closest existing size class or add one in `scripts/assets.json` sizes. → test.
 4. **Fallback.** Without the pictures (art not loaded) the code-drawn mound and snake are drawn as before. When the pictures arrive, both quads repaint. → the existing test, updated.
 5. **Budget.** The sprite budget printed by `npm run assets` stays within its limit. Say in the report how many KB the new sprites add.
-6. **Docs.** `docs/architecture/look-art.md` (the snake's art), a CHANGELOG line. Credit Andrei's picture where the art list is kept.
+6. **Docs.** `docs/architecture/look-art.md` (the snake's art), `game-design.md` (the big hiding place and the minimap dot), a CHANGELOG line. Credit Andrei's picture where the art list is kept.
+7. **Bigger.** Andrei, 2026-12-21: "she should be bigger, stand out, so the kids can lead Dad to her on purpose". `LOOK.SNAKE_LOOK.size` goes from 1.7 to 2.6 cells (checked by eye on a rendered page at 1280×720 and 667×375, between 2.2 and 2.6: the cover reads clearly and does not hide a Little One next to it or the Big One). `CFG.SNAKE` stays: gameplay is unchanged. -> test: `LOOK` numbers.
+8. **On the minimap.** The snake's place shows as its own marker (`snake`): a yellow dot with a green ring, larger than an item dot (`LOOK.MINIMAP_LOOK.dots.snake`, `snakeFill`, `snakeRing`), drawn only while the level has a snake (`G.snake`). -> test: phone 667×375, level 4 none, level 5 one dot at her place.
 
 ## Implementation steps
 1. Copy the art. Add the `scripts/assets.json` entry: `"src": "59_snake_covers.webp"`, mode sheet, `names` in sheet order `snake_cover_park, snake_cover_field, snake_cover_city, snake_cover_school, snake_cover_beach, snake_cover_winter`. Raise the size of the `57_snake.webp` entry too.

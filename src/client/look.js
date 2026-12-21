@@ -51,8 +51,8 @@ export const LOOK = {
   MINIMAP_FADE_TIME: 0.2,    // сек — от полной до бледной (и обратно)
   // UI px и доли: цвета и прозрачность слоёв, dots — точки героев, ringW / frame / border — кольцо и рамки
   MINIMAP_LOOK: { dark: 0.65, zone: 0.18, zoneLine: 1, bush: 0.3, tree: 0.45, outline: 1, dot: 3, rest: 0.5, cone: 0.35, coneCalm: 0.25,
-    dots: { star: 3.5, item: 3, downed: 4.5, bot: 3.6, big: 5, hero: 4.5 },
-    ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
+    dots: { star: 3.5, item: 3, downed: 4.5, bot: 3.6, big: 5, hero: 4.5, snake: 4.2 },   // SPEC-118: snake — her place, a yellow dot (snakeFill) a bit larger than an item, with a green ring (snakeRing)
+    snakeFill: "#fde047", snakeRing: "#15803d", ringW: 1.5, frame: 0.6, frameW: 1, frameShade: 0.25, frameShadeW: 3, border: 0.35, borderW: 1, radius: 8 },
   ARROW_D: 30,               // CSS px — кружок стрелки у края экрана (диаметр)
   PHONE_KISS_BTN: 80,        // CSS px — кнопка 💋 на телефоне
   // SPEC-032 (придумал Claude): кнопка 👣 — диаметр phone (CSS px) / desk (px), gap — от 💋, glow* и pulse* — свечение
@@ -324,10 +324,10 @@ export const LOOK = {
   FINDS_LOOK: { showR: 3, glintR: 6, glintEvery: 2.5, glintOn: 0.7, size: 1.3, y: 0.85, bob: 0.06, spin: 1.1, tilt: -0.6, edge: 0.07, sparkle: 0.8, bannerTime: 2, flyTime: 1, flySize: [64, 36], flyHeight: 20, flyEdge: 12, flyFade: 0.3, cardSlot: 4.2, cardGap: 1.6, corner: 0.72, cornerSize: 0.35,
     colors: { park: "#86efac", field: "#fcd34d", city: "#93c5fd", school: "#fda4af", beach: "#fdba74", winter: "#bae6fd" }, ink: "#7c2d12", paper: "#fff", outline: "#1f2937", outlineW: 0.04, letter: 0.55, letterDrop: 0.04,
     glow: "#fff7c2", glowLine: "#f59e0b", sparkleTilt: -0.95, sparklePulse: [0.8, 0.2, 9], bobSpeed: 3, tapeFit: 1.4, tapeThick: 0.2, tapeStrip: 0.24, tapeColor: "rgba(226,205,150,.85)" },
-  // SPEC-111 (придумал Claude): банановая змейка в 3D — картинка мира (snake_<мир>) стоит на земле, наклонена к камере; size — сторона (клеток), tilt — наклон, cover — с какой доли высоты картинки (сверху) начинается укрытие без змейки
-  // (пока она спрятана рисуется только оно), pop / hide — сек, за которые она выскакивает с «пружинкой» и прячется; jump — высота прыжка папы (единицы модели); mound — запасной рисунок кодом: цвет укрытия мира, ink — контур, body / belly — змейка
-  SNAKE_LOOK: { size: 1.7, tilt: -0.6, lift: 0.02, pop: 0.25, hide: 0.25, wobble: 0.06, wobbleSpeed: 9, jump: 0.45, jumpSpeed: 9,
-    cover: { park: 0.42, field: 0.42, city: 0.45, school: 0.4, beach: 0.55, winter: 0.6 },
+  // SPEC-111 (придумал Claude): банановая змейка в 3D — две картинки мира стоят на земле, наклонены к камере: укрытие (snake_cover_<мир>, пока она спрятана) и она сама (snake_<мир>, когда выскочила);
+  // size — сторона квадрата (клеток; SPEC-118, Андрей: крупно, чтобы дети водили папу к ней; на глаз на 1280×720 и 667×375: читается и не закрывает малыша рядом), tex — сторона текстуры (px), grid — клетка, в которой нарисован запасной рисунок кодом,
+  // tilt — наклон, pop / hide — сек, за которые она выскакивает с «пружинкой» и прячется; jump — высота прыжка папы (единицы модели); mound — запасной рисунок кодом: цвет укрытия мира, ink — контур, body / belly — змейка
+  SNAKE_LOOK: { size: 2.6, tex: 256, grid: 128, tilt: -0.6, lift: 0.02, pop: 0.25, hide: 0.25, wobble: 0.06, wobbleSpeed: 9, jump: 0.45, jumpSpeed: 9,
     mound: { park: "#4d9a4d", field: "#e3c35a", city: "#9aa3ab", school: "#d9534f", beach: "#ead9a0", winter: "#f4f8ff" }, ink: "#1f2937", inkW: 3, body: "#facc15", tongue: "#ef4444" },
   // SPEC-077: joke secrets (secrets.js, jokeFx, ui/secrets-draw.js, three/secrets3d.js): note* — the "New secret!" plate; jokes — per secret id: at (big / kid / net), up (px), time (s), sfx (name in assets/audio; none → silent), keep (cone / cap: till the level end);
   // yawn* / cloud / eyes / drip / cap / cone / board — Dad's poses and props (model units)
