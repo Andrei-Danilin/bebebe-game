@@ -12,7 +12,7 @@
 //              a count mismatch stops the run with the boxes found (use --debug to write the entry).
 //   "boxes"  — explicit boxes [x, y, w, h] (source px): a green sheet keyed ("key": "green") or a paper sheet whose
 //              paper around the drawing is made transparent ("key": "paper", flood fill from the box edge), or no key;
-//              "dropLines": drop thin frame / ruled-line leftovers.
+//              "dropLines": drop thin frame / ruled-line leftovers; "paperSeeds": [[x, y], …] (source px) also key the paper enclosed by the drawing that each point lies in.
 // Key options (per source, or per sprite through "rekey": { name: {…} }): "coreFrac"/"distFrac" (how close to the
 // sheet colour a pixel must be to count as background), "edge" (px of soft, unmixed, despilled edge; wide for a glow
 // or translucent tape over the green), "holeMin" (enclosed key-colour patches smaller than this stay opaque).
@@ -140,6 +140,7 @@ function keyPaper(rgb, W, H, box, opt = {}) {
   const push = (x, y) => { const j = y * bw + x; if (isPaper[j] && !seen[j]) { seen[j] = 1; stack.push(j); } };
   for (let x = 0; x < bw; x++) { push(x, 0); push(x, bh - 1); }
   for (let y = 0; y < bh; y++) { push(0, y); push(bw - 1, y); }
+  for (const [sx, sy] of opt.paperSeeds || []) push(sx - bx, sy - by);   // paper enclosed by the drawing (the loops of a bag's handles): a seed inside it floods it too
   while (stack.length) {
     const j = stack.pop(), x = j % bw, y = (j - x) / bw;
     if (x > 0) push(x - 1, y); if (x < bw - 1) push(x + 1, y);

@@ -30,21 +30,21 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "e83dddd115";
+const SRC_HASH = "87748e011b";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
 ];
 const PRECACHE_SRC = [
   "./src/client/adaptive.js?v=84506ab569", "./src/client/app-manifest.js?v=da95a3063c",
-  "./src/client/app-update.js?v=caac5ad83a", "./src/client/art-names.js?v=5e5691f9ba",
+  "./src/client/app-update.js?v=caac5ad83a", "./src/client/art-names.js?v=3588be2900",
   "./src/client/art.js?v=94682ad0df", "./src/client/audio/engine.js?v=a807fbc5dd",
   "./src/client/audio/music.js?v=ddef310443", "./src/client/audio/sfx.js?v=89c6f7d415",
   "./src/client/back.js?v=287c0ec873", "./src/client/cadence.js?v=9b2f2dd197", "./src/client/debug.js?v=75f0b170a2",
   "./src/client/devices.js?v=5efe47b683", "./src/client/entitlement.js?v=882beb7023",
   "./src/client/errors.js?v=3a869409cf", "./src/client/finds.js?v=baeac0ef13", "./src/client/flow.js?v=e7246354db",
   "./src/client/fx.js?v=ad0a2148c4", "./src/client/input.js?v=87c82392af", "./src/client/inset.js?v=601de0a18f",
-  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=981cb8fd3b",
+  "./src/client/level.js?v=8ed93904be", "./src/client/lifecycle.js?v=df47ed5ecc", "./src/client/look.js?v=195931f812",
   "./src/client/main.js?v=d8b75fb4a6", "./src/client/menus.js?v=594228ea86", "./src/client/move.js?v=bd44f7d105",
   "./src/client/names.js?v=2246d7c92a", "./src/client/native.js?v=5091e9d31f", "./src/client/nav.js?v=08a90c5aca",
   "./src/client/online/delay.js?v=19ea2f9b98", "./src/client/online/interp.js?v=2bcc3b9050",
@@ -68,7 +68,7 @@ const PRECACHE_SRC = [
   "./src/client/three/mapstate.js?v=9754564ef1", "./src/client/three/materials.js?v=9463fdb1ae",
   "./src/client/three/pools.js?v=9a2ddf4a4a", "./src/client/three/previews.js?v=d622738c64",
   "./src/client/three/rain3d.js?v=cf07bcddff", "./src/client/three/secrets3d.js?v=275719657b",
-  "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=f73c18757c",
+  "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=0cfcf12fad",
   "./src/client/three/sync.js?v=605fabbafc", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=0d537da3de",
@@ -96,7 +96,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/tip.js?v=8eb3cd5eb9", "./src/client/ui/win.js?v=fd25f1e6ef", "./src/client/update.js?v=a96c7e6a50",
   "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49", "./src/core/active.js?v=32f9ef8fd6",
   "./src/core/autopilot.js?v=5423c654aa", "./src/core/big.js?v=01d7b2c962", "./src/core/bots.js?v=23b952cd07",
-  "./src/core/build.js?v=ba72c6ddbe", "./src/core/compat.js?v=34c7b05b7a", "./src/core/config.js?v=73c08d8de3",
+  "./src/core/build.js?v=95f524f72a", "./src/core/compat.js?v=34c7b05b7a", "./src/core/config.js?v=8b6a3955c7",
   "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=2c1c4fbd2e", "./src/core/difficulty.js?v=88995a1ad7",
   "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=2ec6c3a272", "./src/core/finds.js?v=b3c108a684",
   "./src/core/game.js?v=ff3fa26258", "./src/core/grid.js?v=1c2c18a577", "./src/core/hearing.js?v=47d83b2c7e",
@@ -107,7 +107,7 @@ const PRECACHE_SRC = [
   "./src/core/mood.js?v=65a5548f9d", "./src/core/online-reward.js?v=fcff2983d5", "./src/core/path.js?v=3b439f4444",
   "./src/core/pickup.js?v=ba7e0246bc", "./src/core/practice.js?v=661ded7b93",
   "./src/core/progress-rules.js?v=2725a78774", "./src/core/rain.js?v=e9612dbc08", "./src/core/rules.js?v=2199f95d52",
-  "./src/core/secrets.js?v=89d1f20043", "./src/core/snake.js?v=c294638d1e", "./src/core/snapshot.js?v=a1e7232dfc",
+  "./src/core/secrets.js?v=89d1f20043", "./src/core/snake.js?v=1791476ff3", "./src/core/snapshot.js?v=a1e7232dfc",
   "./src/core/soundloops.js?v=49a8482ac0", "./src/core/tricks/aware.js?v=d70aa68ca3",
   "./src/core/tricks/bell.js?v=2c8f48f350", "./src/core/tricks/footprints.js?v=c59a923788",
   "./src/core/tricks/index.js?v=53909b2680", "./src/core/tricks/kit.js?v=f31ec951b7",
@@ -124,7 +124,7 @@ const PRECACHE_THREE = [
 // precache:end
 // SPEC-020: written by npm run assets (scripts/assets.js) — do not edit by hand
 // assets:start
-const ASSETS_HASH = "1eeb5b74650a";
+const ASSETS_HASH = "0fac9264c685";
 const PRECACHE_ASSETS = [
   "./assets/main_tile.webp", "./assets/menu_bg.webp", "./assets/map_bg_park.webp", "./assets/map_bg_field.webp",
   "./assets/map_bg_city.webp", "./assets/map_bg_school.webp", "./assets/map_bg_beach.webp",
@@ -204,14 +204,14 @@ const PRECACHE_ASSETS = [
   "./assets/extra_lei.webp", "./assets/extra_earmuffs.webp", "./assets/extra_curlers.webp",
   "./assets/extra_cupcakecrown.webp", "./assets/ui_album.webp", "./assets/ui_magnifier.webp",
   "./assets/ui_secrets.webp", "./assets/stamp_complete.webp", "./assets/sticker_tape.webp",
-  "./assets/secret_unknown.webp", "./assets/album_page.webp", "./assets/snake_park.webp", "./assets/snake_field.webp",
-  "./assets/snake_city.webp", "./assets/snake_school.webp", "./assets/snake_beach.webp", "./assets/snake_winter.webp",
-  "./assets/snake_cover_park.webp", "./assets/snake_cover_field.webp", "./assets/snake_cover_city.webp",
-  "./assets/snake_cover_school.webp", "./assets/snake_cover_beach.webp", "./assets/snake_cover_winter.webp",
-  "./assets/snake_tip.webp", "./assets/item_boots.webp", "./assets/item_cape.webp", "./assets/item_banana.webp",
-  "./assets/item_mittens.webp", "./assets/item_mega_mittens.webp", "./assets/item_kiss.webp",
-  "./assets/item_star.webp", "./assets/item_coin.webp", "./assets/heart_full.webp", "./assets/heart_half.webp",
-  "./assets/heart_empty.webp"
+  "./assets/secret_unknown.webp", "./assets/album_page.webp", "./assets/snake_park.webp", "./assets/snake_city.webp",
+  "./assets/snake_school.webp", "./assets/snake_beach.webp", "./assets/snake_winter.webp",
+  "./assets/snake_cover_park.webp", "./assets/snake_cover_city.webp", "./assets/snake_cover_school.webp",
+  "./assets/snake_cover_beach.webp", "./assets/snake_cover_winter.webp", "./assets/snake_cover_field.webp",
+  "./assets/snake_field.webp", "./assets/snake_tip.webp", "./assets/item_boots.webp", "./assets/item_cape.webp",
+  "./assets/item_banana.webp", "./assets/item_mittens.webp", "./assets/item_mega_mittens.webp",
+  "./assets/item_kiss.webp", "./assets/item_star.webp", "./assets/item_coin.webp", "./assets/heart_full.webp",
+  "./assets/heart_half.webp", "./assets/heart_empty.webp"
 ];
 // assets:end
 // SPEC-047: written by npm run audio (scripts/audio.js) — do not edit by hand

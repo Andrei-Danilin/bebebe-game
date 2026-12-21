@@ -1,4 +1,4 @@
-// SPEC-111: the banana snake. One per level from CFG.SNAKE.fromLevel of every world (never in the tutorial or a practice game): she sits hidden in her cover (a bush, a haystack, a bin, a backpack,
+// SPEC-111: the banana snake. One per level from CFG.SNAKE.fromLevel of every world (never in the tutorial or a practice game): she sits hidden in her cover (a bush, a sports bag, a bin, a backpack,
 // sand, a snowdrift — the client draws it) and, when Dad comes within CFG.SNAKE.radius cells, pops out and scares HIM — only him, no kid is ever touched. A scared Dad is the blushing Dad
 // of SPEC-022 (`blush` > 0: he stands, sees and pushes nobody, bots do not flee, he can be hugged) with `blushBy` −1 = no thrower: when it runs out he looks around instead of chasing
 // the one who threw a kiss. The spot is picked from the READY level with its own seeded stream, like the hidden sticker (finds.js), so the map and every "same seed, same game" stay as they were. Core module.

@@ -104,9 +104,11 @@
     { "src": "48_album_icons.webp", "resident": false, "mode": "sheet", "size": "icon", "names": [null, "ui_secrets", null, "stamp_complete", "sticker_tape", "secret_unknown"] },
     { "src": "52_album_page.webp", "resident": false, "mode": "paper", "size": "background", "name": "album_page" },
     { "src": "57_snake.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "quality": 70, "names": [
-      "snake_park", null, null, "snake_field", "snake_city", "snake_school", "snake_beach", "snake_winter", null] },
+      "snake_park", null, null, null, "snake_city", "snake_school", "snake_beach", "snake_winter", null] },
     { "src": "59_snake_covers.webp", "resident": false, "mode": "sheet", "size": "icon", "edge": 3, "quality": 70, "names": [
-      "snake_cover_park", "snake_cover_field", "snake_cover_city", "snake_cover_school", "snake_cover_beach", "snake_cover_winter"] },
+      "snake_cover_park", null, "snake_cover_city", "snake_cover_school", "snake_cover_beach", "snake_cover_winter"] },
+    { "src": "60_snake_field_bag.webp", "resident": false, "mode": "boxes", "key": "paper", "size": "icon", "edge": 3, "paperSeeds": [[570, 252], [464, 265], [676, 278]], "boxes": { "snake_cover_field": [0, 0, 1152, 864] } },
+    { "src": "61_snake_field_out.webp", "resident": false, "mode": "boxes", "key": "paper", "size": "icon", "edge": 3, "paperSeeds": [[570, 252], [464, 265], [676, 278]], "boxes": { "snake_field": [0, 0, 1152, 864] } },
     { "src": "58_snake_tip.webp", "resident": false, "mode": "paper", "size": "comic", "quality": 70, "name": "snake_tip" },
     { "src": "30_items.webp", "resident": true, "mode": "sheet", "size": "icon",
       "clear": [[492, 140, 4], [500, 145, 7], [506, 160, 9], [500, 175, 9], [488, 188, 9], [475, 200, 9], [472, 213, 9], [482, 223, 9], [497, 225, 8]],

@@ -157,7 +157,8 @@ test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip ico
 // SPEC-076: an alpha under 8 of 255 is not seen — the resampling leaves such a trace round secret_unknown (every other sprite counts every alpha)
 const FAINT = n => (n === "secret_unknown" ? 8 : 1);
 // SPEC-111: the snake of the Park sits in a green bush — up to 6 % of its edge is green on purpose (the picture was checked by eye); a fringe of the key colour is the whole edge
-const GREEN_SHARE = n => (n === "snake_park" ? 0.06 : 0.01);
+// SPEC-121: so do the field's green sports bag and its grass — up to 3 % (checked by eye on a green and a grey ground)
+const GREEN_SHARE = n => ({ snake_park: 0.06, snake_cover_field: 0.03, snake_field: 0.03 })[n] ?? 0.01;
 test("no green left at sprite edges @fast", async () => {
   const bad = [];
   for (const n of keyed) {
@@ -211,7 +212,7 @@ test("SPEC-118: the six snake covers and the six snakes are 256 px sprites, list
   const worlds = ["park", "field", "city", "school", "beach", "winter"];
   const want = [...worlds.map(w => "snake_cover_" + w), ...worlds.map(w => "snake_" + w)];
   const entry = manifest.sources.find(s => s.src === "59_snake_covers.webp");
-  expect(entry.names, "sheet order: two rows of three").toEqual(worlds.map(w => "snake_cover_" + w));
+  expect(entry.names, "sheet order: two rows of three; the field's cell is skipped (SPEC-121)").toEqual(worlds.map(w => (w === "field" ? null : "snake_cover_" + w)));
   expect(want.filter(n => !names.includes(n)), "named in scripts/assets.json").toEqual([]);
   const small = [];
   for (const n of want) {
@@ -221,6 +222,41 @@ test("SPEC-118: the six snake covers and the six snakes are 256 px sprites, list
   expect(small, "the long side is about 256 px").toEqual([]);
   expect(fs.readFileSync(ART_FILE, "utf8"), "art-names.js").toContain("snake_cover_winter");
   expect(fs.readFileSync(SW, "utf8"), "sw.js").toContain("assets/snake_cover_park.webp");
+});
+
+// SPEC-121 AC 1, 2: the field's snake hides in Andrei's sports bag: two whole pictures of one bag, keyed from white paper (the loops of the handles too), the same width, so the bag stays put when she pops out
+const read = async n => { const { data, info } = await sharp(path.join(ASSETS, n + ".webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, W: info.width, H: info.height }; };
+// transparent pixels connected to `start`: marks them in `seen`, returns how many
+function flood(start, ok, seen, W, H) {
+  const stack = [start]; let n = 0; seen[start] = 1;
+  while (stack.length) {
+    const i = stack.pop(), x = i % W; n++;
+    for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && ok(k) && !seen[k]) { seen[k] = 1; stack.push(k); }
+  }
+  return n;
+}
+// holes of at least 100 px that the outside does not reach (the paper inside the handles); the outside is every transparent pixel of the border
+function holesOf({ data, W, H }) {
+  const ok = i => data[i * 4 + 3] < 64, seen = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) if ((i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1) && ok(i) && !seen[i]) flood(i, ok, seen, W, H);
+  let holes = 0;
+  for (let i = 0; i < W * H; i++) if (ok(i) && !seen[i] && flood(i, ok, seen, W, H) >= 100) holes++;
+  return holes;
+}
+// [first, last] column that is not transparent
+function span({ data, W, H }) {
+  const cols = [];
+  for (let i = 0; i < W * H; i++) if (data[i * 4 + 3] >= 64) cols.push(i % W);
+  return [Math.min(...cols), Math.max(...cols)];
+}
+test("SPEC-121: the field's bag and the snake in it are keyed whole, the handle loops are clear, and they span the same width @fast", async () => {
+  const entryOf = src => manifest.sources.find(s => s.src === src);
+  expect(Object.keys(entryOf("60_snake_field_bag.webp").boxes), "hidden").toEqual(["snake_cover_field"]);
+  expect(Object.keys(entryOf("61_snake_field_out.webp").boxes), "out").toEqual(["snake_field"]);
+  expect(entryOf("57_snake.webp").names, "not from the old sheet").not.toContain("snake_field");
+  const [hidden, out] = [await read("snake_cover_field"), await read("snake_field")];
+  expect([holesOf(hidden), holesOf(out)], "the paper inside the three handle loops is transparent").toEqual([3, 3]);
+  expect([hidden.W, ...span(hidden)], "both sprites span the same width: the bag does not jump").toEqual([out.W, ...span(out)]);
 });
 
 test("the pipeline is deterministic (two runs → identical files)", async () => {
