@@ -7,6 +7,7 @@ import { BIG_SKINS, DAD_EXTRAS, EXTRA_SLOTS, SLOTS } from "../../../core/wardrob
 import { L, lang } from "../../../i18n.js";
 import { art, WARDROBE_ART } from "../../art.js";
 import { entitlement } from "../../entitlement.js";
+import { newBadge } from "../../rewards.js";
 import { paperUI } from "../paper.js";
 import { openNameInput } from "../../devices.js";
 import { LOOK } from "../../look.js";
@@ -85,15 +86,27 @@ function lookBuy(key, r, note) {
   const n = buyNote(key);
   if (n) previewNote(key, note, n.text, n.color);
 }
+// a rounded plate with the text in up to `rows` rows, in the box r (`snug`: as high as its text only); id: its hudRects id
+function textPlate(id, r, text, { ink, fill = LOOK.MENU_LOOK.wardrobe.plate.fill, rows = LOOK.MENU_LOOK.wardrobe.plate.rows, snug = false, deskMin = LOOK.MENU_LOOK.wardrobe.plate.min }) {
+  const P = LOOK.MENU_LOOK.wardrobe.plate, pad = PHONE ? cpx(P.pad) : P.pad, min = PHONE ? cpx(LOOK.PHONE_TEXT.hint) : deskMin;
+  const b = noteRows(text, PHONE ? min : P.size, min, r.w - 2 * pad, rows, { maxH: r.h - pad });
+  const textH = b.rows.length * b.sz * 1.2, h = snug ? textH + 2 * pad : r.h, y = r.y + r.h - h;   // (snug: only as high as its text, standing on the box's bottom edge)
+  rr(r.x, y, r.w, h, P.radius); fillStroke(fill, P.line);
+  if (PHONE) noteText("hint", b.sz);
+  rowsAt(id, b, r.x + r.w / 2, y + (h - textH) / 2, ink, 800, text);
+}
 // SPEC-078: instead of the name label (the Big One on a phone: beside his preview) — a plate that says what earns the accessory that is tried on, in the box r (no buy button: it is only earned) → true when drawn
 function extraPlate(key, r) {
-  const ex = lockedExtra(key), P = LOOK.MENU_LOOK.wardrobe.plate;
+  const ex = lockedExtra(key);
   if (!ex) return false;
-  const pad = PHONE ? cpx(P.pad) : P.pad, min = PHONE ? cpx(LOOK.PHONE_TEXT.hint) : P.min, text = `${ex.mark} ${ex.text}`;
-  const b = noteRows(text, PHONE ? min : P.size, min, r.w - 2 * pad, P.rows, { maxH: r.h - pad });
-  rr(r.x, r.y, r.w, r.h, P.radius); fillStroke(P.fill, P.line);
-  if (PHONE) noteText("hint", b.sz);
-  rowsAt("extra-lock:" + key, b, r.x + r.w / 2, r.y + (r.h - b.rows.length * b.sz * 1.2) / 2, LOOK.MENU_LOOK.lockNote, 800, text);
+  textPlate("extra-lock:" + key, r, `${ex.mark} ${ex.text}`, { ink: LOOK.MENU_LOOK.lockNote });
+  return true;
+}
+// SPEC-119: the "★ New: <item>" badge of a column that has a new accessory, a gold plate in the box r, in up to `rows` rows (`snug`: see textPlate) → true when drawn
+function newBadgeAt(key, r, rows = 1, snug = false) {
+  const text = newBadge(key), B = LOOK.MENU_LOOK.wardrobe.badge;
+  if (!text) return false;
+  textPlate("new-item:" + key, r, text, { ink: B.ink, fill: B.fill, rows, snug, deskMin: B.deskMin });
   return true;
 }
 // ---------- SPEC-017: вкладка «Гардероб» магазина — бывший экран нарядов (SPEC-003/009) и имена друзей ----------
@@ -147,7 +160,8 @@ export function wardrobeDesktop() {
     else if (!extraPlate(key, { ...nr, h: W.plateH })) nameLabel(nr, key, color);
     lookRows(key).forEach(([sl, list, sel, act], r) => {
       const y = W.rowTop + r * W.rowPitch, lock = rowLock(sl, list, sel), ex = extraLock(sl, sel);
-      fitText(slotText(sl, lock, ex), cx, y, 12, 200, "center", lock || ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
+      const B = W.badge;   // (the new accessory's badge takes the place of the row's caption)
+      if (!(EXTRA_SLOTS[sl] && newBadgeAt(key, { x: cx - B.deskW / 2, y: y - B.deskH / 2, w: B.deskW, h: B.deskH }))) fitText(slotText(sl, lock, ex), cx, y, 12, 200, "center", lock || ex ? LOOK.MENU_LOOK.lockNote : LOOK.MENU_LOOK.nav, 800);
       cycleButtons(key, sl, act, cx - 108, y + 10, 40, 34, cx + 68);
       fitText(list[sel].name[lang], cx, y + 28, 15, 130, "center", OUT, 900);
     });
@@ -170,19 +184,22 @@ function phoneBigColumn(K) {
   if (lockedItems("big").length) lookBuy("big", nr, { x: R.x, y: R.y, w: R.w, lines: 4 }); else nameLabel(nr, "big", color);
   const noted = !!buyNote("big");
   lookRows("big").forEach((r, i) => phoneRow(K, col.x, ny + (i + 1) * (B + g), col.w, r));
-  if (!noted && !extraPlate("big", R)) pWrap(L().tapToRename, R.x + R.w / 2, R.y + c(4), "hint", 13, R.w, 4, LOOK.MENU_LOOK.note, 700);
+  const bx = pnl.x + pnl.w * LOOK.MENU_LOOK.wardrobe.badge.bigFrom;   // (the badge is wider than his room beside the preview: it stands on the foot of the preview's right side)
+  if (!noted && !extraPlate("big", R) && !newBadgeAt("big", { x: bx, y: pnl.y, w: col.x + col.w - bx, h: pnl.h }, 4, true)) pWrap(L().tapToRename, R.x + R.w / 2, R.y + c(4), "hint", 13, R.w, 4, LOOK.MENU_LOOK.note, 700);
 }
 // player 1: the right column has the name with the dice and the four rows of clothes; the Extra row has no room there — it stands under the preview: its label, the two arrows, and below them its name, or what earns it
 function phoneKidColumn(K) {
   const { col, pnl, B, g, Y1, color } = K, c = cpx, x = pnl.x + pnl.w + c(12), w = col.x + col.w - x, nr = { x, y: pnl.y, w: w - B - g, h: B };
-  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), by = ey + (ex ? 0 : c(15));   // (a locked one: no label above the arrows, SPEC-081)
+  const [sl, list, sel, act] = lookRows("p1")[4], ex = extraLock(sl, sel), cx = pnl.x + pnl.w / 2, ey = pnl.y + pnl.h + g, noted = !!buyNote("p1"), labelled = !ex && !newBadge("p1"), by = ey + (labelled ? c(15) : 0);   // (a locked one: no label above the arrows, SPEC-081; nor with the badge below, which needs the room)
   const area = { x: pnl.x, y: by + B + g / 2, w: pnl.w, h: Y1 - (by + B + g / 2) - c(2) };
   phoneDice(K, x + w - B, pnl.y, "p1");
   if (lockedItems("p1").length) lookBuy("p1", nr, { x: area.x, y: area.y, w: area.w, lines: 3 }); else nameLabel(nr, "p1", color);
   lookRows("p1").slice(0, 4).forEach((r, i) => phoneRow(K, x, pnl.y + (i + 1) * (B + g), w, r));
-  if (!ex) pText(slotName(sl), cx, ey + c(7), "hint", 13, pnl.w, "center", LOOK.MENU_LOOK.nav, 800);
+  if (labelled) pText(slotName(sl), cx, ey + c(7), "hint", 13, pnl.w, "center", LOOK.MENU_LOOK.nav, 800);
   cycleButtons("p1", sl, act, pnl.x, by, B, B, pnl.x + pnl.w - B);
-  if (!noted && !extraPlate("p1", area)) pWrap(list[sel].name[lang], cx, area.y + c(2), "main", 15, pnl.w, 2, OUT, 900);
+  if (noted || extraPlate("p1", area)) return;
+  const nameH = c(2) + pWrap(list[sel].name[lang], cx, area.y + c(2), "main", 15, pnl.w, 2, OUT, 900);
+  newBadgeAt("p1", { ...area, y: area.y + nameH, h: area.h - nameH }, 3);
 }
 // телефон: под верхней полосой — колонка игрока 1 (превью, под ним имя или «Купить» или что даёт аксессуар, 🎲; справа 5 строк нарядов)
 // и колонка Большого (превью, справа имя и 🎲; под ним строки «Вид» и «Аксессуар», под ними что даёт аксессуар или подсказка); SPEC-078; на странице друзей — четыре имени в два столбца

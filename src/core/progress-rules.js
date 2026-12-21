@@ -173,11 +173,19 @@ export function rewardGift(from, entitlement = FULL) {
   if (kind === "page") return shutByPurchase(what, entitlement);
   return kind === "secrets" && Number(what) > openSecrets(entitlement).length;
 }
+/** SPEC-119: the accessories this entitlement can wear that the progress p earned after `since` (ms): [{ slot, idx, at }], the newest first (the same time keeps the kid's before Dad's) */
+export function rewardsSince(p, since, entitlement = FULL) {
+  const out = [];
+  for (const [slot, list] of Object.entries(EXTRA_SLOTS)) {
+    list.forEach((q, idx) => {
+      const at = rewardUsable(p, q.from, entitlement) ? earnedAt(p, q.from, entitlement) : null;
+      if (at !== null && at > since) out.push({ slot, idx, at });
+    });
+  }
+  return out.sort((x, y) => y.at - x.at);
+}
 /** SPEC-078: when the newest accessory the progress p has earned was earned (ms; 0 when none) — the red dot shows while it is later than seen.wardrobeAt; SPEC-083: only the accessories this entitlement can wear count */
-export const newestReward = (p, entitlement = FULL) => {
-  const worn = Object.values(EXTRA_SLOTS).flat().filter(q => rewardUsable(p, q.from, entitlement));
-  return Math.max(0, ...worn.map(q => earnedAt(p, q.from, entitlement)).filter(t => t !== null));
-};
+export const newestReward = (p, entitlement = FULL) => rewardsSince(p, 0, entitlement)[0]?.at ?? 0;
 /** SPEC-078: puts the earned accessories missing from p.owned into it (never takes one away) */
 export function grantRewards(p) {
   for (const [slot, ids] of Object.entries(rewardsOwed(p))) for (const id of ids) if (!p.owned[slot].includes(id)) p.owned[slot].push(id);

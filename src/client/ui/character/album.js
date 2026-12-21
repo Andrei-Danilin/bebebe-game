@@ -81,7 +81,7 @@ function rewardPictures(reward, x, cy, pic) {
 const tryWidth = h => btnWide(0, L().rewardTry, "small", h);
 // "Try it on": wears the first item (the kid's if there is one) and opens the wardrobe on its row; `icon`: only the wardrobe's picture (the Book's three slots, when their words do not all fit)
 function tryButton(items, box, id, icon = false) {
-  const [it] = items, act = off(() => { wearExtra(it.slot, it.idx); setShopTab("wardrobe"); });
+  const [it] = items, act = off(() => { setShopTab("wardrobe"); wearExtra(it.slot, it.idx); });   // (the tab first: opening it tries on the newest new item, this one wins)
   if (icon) return iconOnlyButton(box.x, box.y, box.w, box.h, "shop_wardrobe", "👕", M().friends, act, "small", id);
   return Object.assign(fitButton(box.x, box.y, box.w, box.h, L().rewardTry, M().friends, act, "small"), { id });
 }
