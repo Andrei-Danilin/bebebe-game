@@ -35,7 +35,7 @@ import { btnGap, cpx } from "./layout.js";
 import { endPhone, loseDesktop, losePhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
-const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
+const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; ui.textOverflows.length = 0; draw(); };
 
 // SPEC-120: the wardrobe's "New in the wardrobe!" card, last of the shop screen: under it nothing is pressable
 function wardrobeCard() { if (ui.newItems.length) overCard(drawNewItemsCard); }
