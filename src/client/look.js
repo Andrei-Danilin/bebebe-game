@@ -278,7 +278,8 @@ export const LOOK = {
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82, exitW: 134 },
     // SPEC-078: computer rows — deskPanelH — 3D window height, plateH — plate saying what earns a locked accessory; phone: bigK — Big One's window
     wardrobe: { preview: 110, colBottom: 548, rowY: 554, rowH: 46, deskPanelH: 110, plateH: 44, rowTop: 310, rowPitch: 46, bigK: 0.8,
-      plate: { fill: "#f8fafc", line: 3, radius: 12, pad: 4, size: 13, min: 11, rows: 6 } },
+      plate: { fill: "#f8fafc", line: 3, radius: 12, pad: 4, size: 13, min: 11, rows: 6 },
+      badge: { fill: "#fde047", ink: "#7c2d12", deskW: 224, deskH: 20, deskMin: 10, bigFrom: 0.7 } },   // SPEC-119 (придумал Claude): the "★ New: <item>" badge, a plate like the one above: on a computer a line over the accessory row (deskW, deskH, deskMin: UI px); on a phone the kid's under his name and the Big One's over the foot of his preview, from bigFrom of its width on (his room beside it is narrower than a long name)
     // SPEC-026: страница «Прогресс» (раскладка — Claude, проверить с детьми). Компьютер UI px: left — вид и имя, mid, pv — окошко 3D, *H — высоты строк; phone — CSS px
     progress: { bottom: 528, left: 192, gap: 12, mid: 0.595, pv: 190, frame: 4, nameH: 32, sumH: 34, rowH: 46, titleH: 30, cellH: 46, text: 19, title: 19, min: 12, name: 0.36,
       phone: { left: 108, gap: 8, mid: 0.5, pv: 104, frame: 4, nameH: 24, sumH: 24, rowH: 30, titleH: 17, cellH: 27, text: 15, title: 15 } },

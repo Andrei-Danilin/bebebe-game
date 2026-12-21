@@ -1,8 +1,10 @@
 // SPEC-078 AC 4: the accessories a progress has earned — from its finds (a full album page) and its secrets (4, 8, 12) — are worked out from the state, never from an event; the load grants them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CFG, DAD_EXTRAS, EXTRAS, FREE, FULL, WORLDS, freshProgress, grantRewards, loadProgress, newestReward, pageFull, rewardEarned, rewardGift, rewardItems, rewardUsable, rewardsOwed } from "../../src/core/index.js";
+import { CFG, DAD_EXTRAS, EXTRAS, FREE, FULL, WORLDS, freshProgress, grantRewards, loadProgress, pageFull, rewardEarned, rewardGift, rewardItems, rewardUsable, rewardsOwed, rewardsSince } from "../../src/core/index.js";
 
+// the date of the newest reward the device can wear (0: none)
+const newestReward = (p, entitlement) => rewardsSince(p, 0, entitlement)[0]?.at ?? 0;
 const AT = "2026-12-01T10:00:00.000Z";
 const stickersOf = w => CFG.FINDS.list.filter(f => f.world === w).map(f => f.id);
 const withFinds = (...worlds) => Object.assign(freshProgress(), { finds: Object.fromEntries(worlds.flatMap(stickersOf).map(id => [id, AT])) });
@@ -150,4 +152,18 @@ test("the new-reward date of a secrets reward is the n-th of the secrets that co
   const p = Object.assign(freshProgress(), { secrets: Object.fromEntries([...at(["goal", "icecream", "statues"], 1), ...at(["sleepy", "dizzy", "grouphug", "doublekiss"], 2)]) });
   assert.equal(newestReward(p, FULL), Date.parse("2026-12-02T01:00:00.000Z"), "all seven count: the 4th is the first free one");
   assert.equal(newestReward(p, FREE), Date.parse("2026-12-02T04:00:00.000Z"), "only the four free ones count: the 4th of them");
+});
+
+// SPEC-119 AC 1: the wearable rewards earned after a time — the wardrobe's badge list
+test("rewardsSince: the wearable rewards earned after the time, the newest first, the kid's before Dad's at one time; a device lists only what it can wear", () => {
+  const park = Date.parse(AT), field = Date.parse("2026-12-02T10:00:00.000Z");
+  const p = Object.assign(withFinds("park", "field"), { finds: { ...withFinds("park").finds, ...Object.fromEntries(stickersOf("field").map(id => [id, "2026-12-02T10:00:00.000Z"])) } });
+  const ids = list => list.map(q => (q.slot === "extra" ? EXTRAS : DAD_EXTRAS)[q.idx].id);
+  assert.deepEqual(rewardsSince(p, 0).map(q => q.at), [field, field, park, park]);
+  assert.deepEqual(ids(rewardsSince(p, 0)), ["facepaint", "sweatband", "starshades", "partyhat"]);
+  assert.deepEqual(ids(rewardsSince(p, park)), ["facepaint", "sweatband"], "after, not at: the time it was seen is not new");
+  assert.deepEqual(rewardsSince(p, field), []);
+  assert.deepEqual(ids(rewardsSince(p, 0, FREE)), ["starshades", "partyhat"], "the Football field's page is not wearable on a free device");
+  assert.deepEqual(rewardsSince(freshProgress(), 0), []);
+  assert.deepEqual(rewardsSince(null, 0), []);
 });

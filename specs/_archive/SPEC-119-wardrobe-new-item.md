@@ -1,6 +1,6 @@
 # SPEC-119 — The wardrobe shows which item is new
 
-Status: in progress
+Status: done (merged by "Merge SPEC-119", see git log)
 Complexity: S
 Branch: SPEC-119-wardrobe-new-item
 Decided by: Andrei, 2026-12-21. He tested on a Samsung A20 with the app. His words: "the Wardrobe showed red, but it is unclear what was added; it must be shown explicitly". The look and the words were designed by Claude; check them with the kids.

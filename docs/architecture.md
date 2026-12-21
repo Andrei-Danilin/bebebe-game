@@ -61,7 +61,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/core/grid.js` | the level's grids: `cellIdx`, `N4` / `N8` / `stepCost`, the one fill (`flood` → `floodFree`, `allReached`), A* `findPath` (scratch `G.scratch`), `freeCellNear`, `nearestExit`, `bigReach`, `reachableGoal`, `randomFreePoint`, lying friends as walls | — |
 | `src/core/vision.js` | what the Big One sees: `bigCalm`, `visionPoly`, `inCone`, `inBush`, `canSee` | — |
 | `src/core/practice.js` | the tutorial's practice games: map, scripted bot and Big One, hints; `stockOf`, `practiceOf`; state `G.tutorialGame`, `G.tut`, `G.tutorialInv` | — |
-| `src/core/progress-rules.js` | the save shape: `freshProgress`, `loadProgress`, `clean*` (caps `SAVE_MAX_*`, dated maps `cleanDated`), `badProgressFields`, `computeReward`, `applyGain`, accessory rules `OWNED_LISTS`, `pageFull`, `rewardEarned`, `rewardsOwed`, `rewardUsable` | — |
+| `src/core/progress-rules.js` | the save shape: `freshProgress`, `loadProgress`, `clean*` (caps `SAVE_MAX_*`; `cleanDated`), `badProgressFields`, `computeReward`, `applyGain`, accessory rules `OWNED_LISTS`, `pageFull`, `rewardEarned`, `rewardsOwed`, `rewardUsable`, `rewardsSince` | — |
 | `src/core/online-reward.js` | the coins of an online level, pure: `levelCoinsOf`, `splitOnlineReward` (friend bonus, share split), `validShare`, `mapAfterGain` | — |
 | `src/core/rules.js` | push / wide push, hug, `winNow` (`result` / `practiceWin` events), `levelResult`, the loss (`loseSoon`, `updateLoseBeat`, `lossOn`), stock (`gameInv`, `gloveOf`), kisses, items, bonus stars, contacts, rescue kit, danger, resting | — |
 | `src/core/snapshot.js` | the online messages, one module for both ends: snapshot `encode*` / `decode*`, `decodeRoomState` / `decodeResult` / `decodeEcon` (a checked shape), `mapWorld` and `lookOf` (the Room's message check shares them); pure, no state | — |
@@ -119,7 +119,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/outfits.js` | the wardrobe state and looks: `makeLook`, `BOSS_LOOKS`, try-on (`tryingOn`), `buyLook`, `adoptWorn`, `fitOutfitsToOwned`, `botOutfit`, `wearExtra`, `cycleBig`, `bigSkin`, `netLook` | `skinSel`, `skinKeep`, `tryingOn`, `buyArmed` |
 | `src/client/perf.js` | the perf hook: `noteFrame`, `perfReport` (`__bb.perf()`), `initPerf` (the `?perf=1` overlay) | — |
 | `src/client/progress.js` | the game's save calls (queue the whole save in `save.js`): `setLang`, `saveProgress`, `writeOutfits`, `writeNames`, `seenAt`, `markSeen` | — |
-| `src/client/rewards.js` | the accessories' rewards on the client: `rewardOf`, `wardrobeArt`, the red dot (`rewardDot`, `openedWardrobe`) | — |
+| `src/client/rewards.js` | the accessories' rewards on the client: `rewardOf`, `wardrobeArt`, the red dot (`rewardDot`) and the wardrobe's new-item badges (`openedWardrobe`, `newItemOf`, `newBadge`) | — |
 | `src/client/resume.js` | the card after a first-launch tutorial left before its end: `tutorialResume`, `tutorialResumeYes`, `tutorialResumeLater` | — |
 | `src/client/reset.js` | the progress reset: `armReset`, `confirmReset`, `resetProgress` (keeps a `before-reset` copy), `progressReplaced` | `armedAt` |
 | `src/client/ports.js` | calls a low module makes up the stack, bound by `main.js` first in `boot()` (`setPorts`): `redress`, `queueSave`, `openFullCard`, `logError`, `entitlement` | — |
@@ -166,7 +166,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/client/ui/character/progress.js` | Character → Progress: `progressPage` (read-only; the reset is on the grown-ups screen) | — |
 | `src/client/ui/character/tabs.js` | the Character screen's tabs and top bar: `shopTabs`, `phoneShopBar` | — |
 | `src/client/ui/character/upgrades.js` | Character → Upgrades: the upgrade cards | — |
-| `src/client/ui/character/wardrobe.js` | Character → Wardrobe: locks, Buy, captions, the looks columns, the friends page, name labels, the Extra row (`lookRows`, `extraLock`, `extraPlate`) | — |
+| `src/client/ui/character/wardrobe.js` | Character → Wardrobe: locks, Buy, captions, the looks columns, the friends page, name labels, the Extra row (`lookRows`, `extraLock`, `extraPlate`), the "★ New" badge (`newBadgeAt`) | — |
 | `src/client/ui/draw.js` | 2D drawing helpers: shapes (`rr`, `circle`), `addButton`, `iconButton`, `itemPicture`, hearts, coins, kisses, name tags (`nameLabel`), plates and discs as pictures (`platePicture`, `discPicture`, SPEC-112), tap lines, the Big One's mood | `tapLines`, `glow` |
 | `src/client/ui/canvas.js` | path helpers that take the 2D context as an argument (`rrOn`, `circleOn`, `ellipseOn`, `fillStrokeOn`) | — |
 | `src/client/ui/artdraw.js` | art on the canvas: `drawArt`, `drawArtFit`, `fitImage`, `drawArtCover`, nine-piece paper buttons (`drawArt9`), emoji-as-picture text (`fillT`, `strokeT`), silhouettes | — |

@@ -173,7 +173,7 @@ export const shopBackKey = () => (inWardrobe() && ui.wardrobePage === "friends" 
 export function openFriends() { closeNameInput(true); ui.wardrobePage = "friends"; screenChanged(); }
 export function backToWardrobe() { closeNameInput(true); ui.wardrobePage = "looks"; screenChanged(); }
 // the menus start again as at launch (tests: resetGame)
-export function resetShopAndMap() { ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; shopBack = "home"; ui.mapSel = null; ui.toast = null; ui.cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null; }
+export function resetShopAndMap() { ui.tip = null; ui.tipPlay = null; ui.shopTab = "items"; ui.wardrobePage = "looks"; ui.newItems = []; shopBack = "home"; ui.mapSel = null; ui.toast = null; ui.cardLevel = 1; ui.mapSwipe = null; ui.openedWorld = null; ui.worldBanner = null; }
 
 // ---------- to the map, to the home screen, to the next level ----------
 // the ending: after the first win of level 20 of the School (the win screen, or leaving through the pause that counted the win) — "How it all ended" and "Thanks" before the map, the home screen or the Character screen

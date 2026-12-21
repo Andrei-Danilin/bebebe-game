@@ -62,6 +62,7 @@ export const ui = {
   shopTab: "items",
   upgSpark: /** @type {null | { k: string, t0: number }} */ (null),   // SPEC-041: sparks on upgrade card k, bought at ui.T = t0
   wardrobePage: "looks",
+  newItems: /** @type {{ slot: string, idx: number, at: number }[]} */ ([]),   // SPEC-119: the accessories new when the wardrobe opened, the newest first; the badges show while the shop is open
   // ---------- SPEC-017: карта уровней ----------
   // мир карты — G.world (selectWorld); mapSel — остановка с кольцом { world, n }, null — следующий уровень; cardLevel — уровень открытой карточки; mapSwipe — смена мира на отпускании
   toast: null,

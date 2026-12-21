@@ -15,7 +15,7 @@ export function setMode(v) {
   if (v !== "play") sticks.clear();                         // a finger of the level (a lost pointerup too) never steers the next one
   setModeValue(v);
   screenChanged();
-  if (mode !== "shop") { ui.shopTab = "items"; ui.wardrobePage = "looks"; }
+  if (mode !== "shop") { ui.shopTab = "items"; ui.wardrobePage = "looks"; ui.newItems = []; }
   if (mode !== "map") ui.toast = null;   // the map's hint lives only while the map is on screen
   if (mode === "levelCard") previewDataOf(G.world, ui.cardLevel);   // the card's map is made here (logic), drawing only paints it
   if (mode !== "map" && mode !== "levelCard") ui.mapBgCache = null;   // the world page's background is not kept outside the map
