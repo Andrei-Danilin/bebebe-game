@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "79f8fa86fd";
+const SRC_HASH = "bb75abb4ad";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -68,7 +68,7 @@ const PRECACHE_SRC = [
   "./src/client/three/mapstate.js?v=9754564ef1", "./src/client/three/materials.js?v=9463fdb1ae",
   "./src/client/three/pools.js?v=9a2ddf4a4a", "./src/client/three/previews.js?v=d622738c64",
   "./src/client/three/rain3d.js?v=cf07bcddff", "./src/client/three/secrets3d.js?v=275719657b",
-  "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=8c7a36e88b",
+  "./src/client/three/setup.js?v=9130e550ee", "./src/client/three/snake3d.js?v=f73c18757c",
   "./src/client/three/sync.js?v=605fabbafc", "./src/client/three/themes.js?v=cb74dd66e0",
   "./src/client/three/tier.js?v=b91a1850db", "./src/client/three/tricks3d.js?v=de4707be70",
   "./src/client/three/worlditems3d.js?v=835df12333", "./src/client/tutorial-data.js?v=0d537da3de",
@@ -84,7 +84,7 @@ const PRECACHE_SRC = [
   "./src/client/ui/lang.js?v=fc02475f95", "./src/client/ui/layout.js?v=0f8ce2fe74",
   "./src/client/ui/level-preview.js?v=0aa1eba1c1", "./src/client/ui/map.js?v=601c3b6cee",
   "./src/client/ui/measure.js?v=ee43adb3cd", "./src/client/ui/menu.js?v=f7a326c9e3",
-  "./src/client/ui/minimap.js?v=57d12b09d5", "./src/client/ui/netpanel.js?v=c4b6e7a352",
+  "./src/client/ui/minimap.js?v=857106e802", "./src/client/ui/netpanel.js?v=c4b6e7a352",
   "./src/client/ui/online-map.js?v=0645f607a9", "./src/client/ui/online-slots.js?v=075901f779",
   "./src/client/ui/online.js?v=3d81463347", "./src/client/ui/panel.js?v=e4eff313c7",
   "./src/client/ui/paper.js?v=be30613fc2", "./src/client/ui/phone.js?v=c1e955eea7",

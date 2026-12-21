@@ -36,10 +36,10 @@ function drawCode(c, world, full) {
   c.fillStyle = L.mound[world];
   c.beginPath(); c.ellipse(m, 100, 52, 26, 0, Math.PI, 0); c.lineTo(m + 52, 112); c.lineTo(m - 52, 112); c.closePath(); c.fill(); c.stroke();
 }
-const pictureName = (world, full) => (full ? snakeName : snakeCoverName)(world);
-const painter = (world, full) => c => { const img = art(pictureName(world, full)); if (img) drawPicture(c, img); else drawCode(c, world, full); };
+const PIC = { cover: snakeCoverName, snake: snakeName };   // the picture of each quad
+const painter = (world, key) => c => { const img = art(PIC[key](world)); if (img) drawPicture(c, img); else drawCode(c, world, key === "snake"); };
 // the name of the picture a quad is painted from now (null: by code) — asking for it is what loads it
-const paintedFrom = (world, full) => { const n = pictureName(world, full); return art(n) ? n : null; };
+const paintedFrom = (world, key) => { const n = PIC[key](world); return art(n) ? n : null; };
 // a standing quad: its origin is its bottom edge (it turns and squashes from the ground)
 function standing(draw) {
   const L = LOOK.SNAKE_LOOK, q = quad(draw, L.size, L.tex);
@@ -48,21 +48,20 @@ function standing(draw) {
 }
 function build() {
   const L = LOOK.SNAKE_LOOK, c = G.snake.cell, group = new THREE.Group(), world = G.world;
-  const cover = standing(painter(world, false)), snake = standing(painter(world, true));
+  const cover = standing(painter(world, "cover")), snake = standing(painter(world, "snake"));
   cover.rotation.x = snake.rotation.x = L.tilt;
   group.add(cover, snake);
   group.position.set(P(G.snake.x), L.lift, P(G.snake.y));
   scene.add(group);
-  return { world, cell: { x: c.x, y: c.y }, group, cover, snake, paints: { cover: paintedFrom(world, false), snake: paintedFrom(world, true) } };
+  return { world, cell: { x: c.x, y: c.y }, group, cover, snake, paints: { cover: paintedFrom(world, "cover"), snake: paintedFrom(world, "snake") } };
 }
 const sameSnake = b => !!G.snake && b.world === G.world && b.cell.x === G.snake.cell.x && b.cell.y === G.snake.cell.y;
 function drop() { if (!built) return; scene.remove(built.group); disposeTree(built.group); built = null; }
 // a picture comes in later (lazy): the quad painted without it is painted again
 function repaintWhenPictured() {
   for (const key of /** @type {const} */ (["cover", "snake"])) {
-    const full = key === "snake";
-    if (built.paints[key] || !(built.paints[key] = paintedFrom(built.world, full))) continue;
-    repaint(built[key], painter(built.world, full), LOOK.SNAKE_LOOK.tex);
+    if (built.paints[key] || !(built.paints[key] = paintedFrom(built.world, key))) continue;
+    repaint(built[key], painter(built.world, key), LOOK.SNAKE_LOOK.tex);
   }
 }
 const springOut = k => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);   // 0 → 1 with a little overshoot
