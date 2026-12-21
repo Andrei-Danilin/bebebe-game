@@ -140,7 +140,7 @@ function keyPaper(rgb, W, H, box, opt = {}) {
   const push = (x, y) => { const j = y * bw + x; if (isPaper[j] && !seen[j]) { seen[j] = 1; stack.push(j); } };
   for (let x = 0; x < bw; x++) { push(x, 0); push(x, bh - 1); }
   for (let y = 0; y < bh; y++) { push(0, y); push(bw - 1, y); }
-  for (const [sx, sy] of opt.paperSeeds || []) push(sx - bx, sy - by);   // paper enclosed by the drawing (the loops of a bag's handles): a seed inside it floods it too
+  for (const [sx, sy] of opt.paperSeeds || []) if (sx >= bx && sx < bx + bw && sy >= by && sy < by + bh) push(sx - bx, sy - by);   // paper enclosed by the drawing (the loops of a bag's handles): a seed inside it floods it too
   while (stack.length) {
     const j = stack.pop(), x = j % bw, y = (j - x) / bw;
     if (x > 0) push(x - 1, y); if (x < bw - 1) push(x + 1, y);

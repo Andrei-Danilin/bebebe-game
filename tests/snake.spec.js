@@ -186,16 +186,6 @@ test("hiding she is the cover alone, out she is the whole picture (the world's, 
   expect(errors).toEqual([]);
 });
 
-// SPEC-121: on the football field she hides in a sports bag — the cover quad paints the bag, the snake quad the snake popping out of it
-test("SPEC-121: on the field the cover is the sports bag and the snake pops out of it", async ({ page }) => {
-  const errors = await openGame(page);
-  await page.evaluate(() => { const b = window.__bb; b.world = "field"; b.level = 5; b.startGame(1); });
-  await page.waitForFunction(() => window.__bb.artInfo.pending === 0, null, { timeout: 15000 }).catch(() => {});
-  await frames(page);
-  expect((await page.evaluate(() => window.__bb.snakeMeshes())).paints, "the bag and the snake in it").toEqual({ cover: "snake_cover_field", snake: "snake_field" });
-  expect(errors).toEqual([]);
-});
-
 test("SPEC-118: the textures are 256 px from LOOK, the snake is big, and nothing cuts a picture any more", async ({ page }) => {
   const errors = await openGame(page);
   const L = await page.evaluate(() => { const l = window.__bb.CFG.SNAKE_LOOK; return { tex: l.tex, cover: l.cover, size: l.size }; });

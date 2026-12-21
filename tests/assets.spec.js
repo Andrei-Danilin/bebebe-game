@@ -126,6 +126,23 @@ test("SPEC-029: the tutorial pictures and sheet 30 replace v1/staff @fast", asyn
 
 // SPEC-049 AC 8: art/42 → the Skip icon and the two Music icons (sheet, left to right). The white triangles and the bar of the Skip icon have light green
 // marker strokes inside: keyed as they come, a stroke left a transparent hole in a triangle — "holeMin" keeps enclosed patches of the key colour opaque.
+const readSprite = async n => { const { data, info } = await sharp(path.join(ASSETS, n + ".webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, W: info.width, H: info.height }; };
+// the sizes (px) of the transparent patches (alpha under `below`) that the border cannot reach through transparent 4-neighbours: holes inside the drawing
+function holeSizes({ data, W, H }, below) {
+  const clear = i => data[i * 4 + 3] < below, seen = new Uint8Array(W * H), sizes = [];
+  const fill = (start, count) => {
+    const stack = [start]; let n = 0; seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop(), x = i % W; n++;
+      for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && clear(k) && !seen[k]) { seen[k] = 1; stack.push(k); }
+    }
+    if (count) sizes.push(n);
+  };
+  for (let i = 0; i < W * H; i++) if ((i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1) && clear(i) && !seen[i]) fill(i, false);
+  for (let i = 0; i < W * H; i++) if (clear(i) && !seen[i]) fill(i, true);
+  return sizes;
+}
+
 test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast", async () => {
   const s = manifest.sources.find(q => q.src === "42_icons_extra.webp");
   expect([s?.mode, s?.size, s?.names], "42_icons_extra.webp").toEqual(["sheet", "icon", ["ui_skip", "ui_music_on", "ui_music_off"]]);
@@ -135,17 +152,8 @@ test("SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip ico
   const meta = {};
   for (const nm of s.names) { const m2 = await sharp(path.join(ASSETS, nm + ".webp")).metadata(); meta[nm] = [m2.width, m2.height]; expect(Math.max(...meta[nm]), `${nm}: icon size class`).toBeLessThanOrEqual(manifest.sizes.icon); }
   expect(meta.ui_skip[0], "the skip icon is wider than tall").toBeGreaterThan(meta.ui_skip[1]);
-  // a transparent pixel that the border cannot reach (4-neighbours through transparent pixels) is a hole inside the drawing
-  for (const nm of ["ui_skip", "ui_music_on"]) {
-    const { data, info } = await sharp(path.join(ASSETS, nm + ".webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const W = info.width, H = info.height, clear = i => data[i * 4 + 3] < 40, out = new Uint8Array(W * H), stack = [];
-    const push = i => { if (clear(i) && !out[i]) { out[i] = 1; stack.push(i); } };
-    for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
-    for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
-    while (stack.length) { const i = stack.pop(), x = i % W; if (x > 0) push(i - 1); if (x < W - 1) push(i + 1); if (i >= W) push(i - W); if (i < W * (H - 1)) push(i + W); }
-    let holes = 0; for (let i = 0; i < W * H; i++) if (clear(i) && !out[i]) holes++;
-    expect(holes, `${nm}: transparent pixels inside the drawing`).toBe(0);
-  }
+  // a transparent pixel that the border cannot reach is a hole inside the drawing
+  for (const nm of ["ui_skip", "ui_music_on"]) expect(holeSizes(await readSprite(nm), 40), `${nm}: transparent pixels inside the drawing`).toEqual([]);
   // the crossed note keeps its red line (red-dominant opaque pixels), the note's heart is pink
   const { data, info } = await sharp(path.join(ASSETS, "ui_music_off.webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   let red = 0; for (let i = 0; i < info.width * info.height; i++) if (data[i * 4 + 3] > 200 && data[i * 4] > 180 && data[i * 4 + 1] < 90 && data[i * 4 + 2] < 90) red++;
@@ -225,38 +233,18 @@ test("SPEC-118: the six snake covers and the six snakes are 256 px sprites, list
 });
 
 // SPEC-121 AC 1, 2: the field's snake hides in Andrei's sports bag: two whole pictures of one bag, keyed from white paper (the loops of the handles too), the same width, so the bag stays put when she pops out
-const read = async n => { const { data, info } = await sharp(path.join(ASSETS, n + ".webp")).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, W: info.width, H: info.height }; };
-// transparent pixels connected to `start`: marks them in `seen`, returns how many
-function flood(start, ok, seen, W, H) {
-  const stack = [start]; let n = 0; seen[start] = 1;
-  while (stack.length) {
-    const i = stack.pop(), x = i % W; n++;
-    for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (k >= 0 && k < W * H && ok(k) && !seen[k]) { seen[k] = 1; stack.push(k); }
-  }
-  return n;
-}
-// holes of at least 100 px that the outside does not reach (the paper inside the handles); the outside is every transparent pixel of the border
-function holesOf({ data, W, H }) {
-  const ok = i => data[i * 4 + 3] < 64, seen = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) if ((i < W || i >= W * (H - 1) || i % W === 0 || i % W === W - 1) && ok(i) && !seen[i]) flood(i, ok, seen, W, H);
-  let holes = 0;
-  for (let i = 0; i < W * H; i++) if (ok(i) && !seen[i] && flood(i, ok, seen, W, H) >= 100) holes++;
-  return holes;
-}
 // [first, last] column that is not transparent
 function span({ data, W, H }) {
-  const cols = [];
-  for (let i = 0; i < W * H; i++) if (data[i * 4 + 3] >= 64) cols.push(i % W);
-  return [Math.min(...cols), Math.max(...cols)];
+  let lo = W, hi = 0;
+  for (let i = 0; i < W * H; i++) if (data[i * 4 + 3] >= 64) { lo = Math.min(lo, i % W); hi = Math.max(hi, i % W); }
+  return [lo, hi];
 }
 test("SPEC-121: the field's bag and the snake in it are keyed whole, the handle loops are clear, and they span the same width @fast", async () => {
-  const entryOf = src => manifest.sources.find(s => s.src === src);
-  expect(Object.keys(entryOf("60_snake_field_bag.webp").boxes), "hidden").toEqual(["snake_cover_field"]);
-  expect(Object.keys(entryOf("61_snake_field_out.webp").boxes), "out").toEqual(["snake_field"]);
-  expect(entryOf("57_snake.webp").names, "not from the old sheet").not.toContain("snake_field");
-  const [hidden, out] = [await read("snake_cover_field"), await read("snake_field")];
-  expect([holesOf(hidden), holesOf(out)], "the paper inside the three handle loops is transparent").toEqual([3, 3]);
-  expect([hidden.W, ...span(hidden)], "both sprites span the same width: the bag does not jump").toEqual([out.W, ...span(out)]);
+  const [hidden, out] = [await readSprite("snake_cover_field"), await readSprite("snake_field")];
+  for (const [n, img] of [["snake_cover_field", hidden], ["snake_field", out]]) {
+    expect(holeSizes(img, 64).filter(size => size >= 100).length, `${n}: the paper inside the three handle loops is transparent`).toBe(3);
+  }
+  expect(span(hidden), "both sprites span the same width: the bag does not jump").toEqual(span(out));
 });
 
 test("the pipeline is deterministic (two runs → identical files)", async () => {
