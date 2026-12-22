@@ -1,5 +1,5 @@
 // SPEC-111: the banana snake in 3D — one standing sticker on the ground at her place, tilted to the camera like the hidden sticker: while she is hidden only the cover of her world (SPEC-118: its own whole picture
-// `snake_cover_<world>`: bush, haystack, bin, backpack, sand, snowdrift, with the tip of her tail), when she is out her whole picture `snake_<world>` springs up and sinks back (G.snake.state / .t). Two quads, one drawn at a time:
+// `snake_cover_<world>`: bush, sports bag, bin, backpack, sand, snowdrift, with the tip of her tail), when she is out her whole picture `snake_<world>` springs up and sinks back (G.snake.state / .t). Two quads, one drawn at a time:
 // one draw call. Without a picture its quad is drawn by code (a mound of the world's colour and a yellow snake). One snake per game; a Retry keeps the meshes. Client module.
 import * as THREE from "three";
 import { CFG } from "../../core/config.js";

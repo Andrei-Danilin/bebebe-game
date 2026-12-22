@@ -40,11 +40,11 @@ export const ART_NAMES = [
   "extra_starshades", "extra_facepaint", "extra_moustache", "extra_noseglasses", "extra_snorkel", "extra_scarf",
   "extra_clownnose", "extra_cupcakehat", "extra_partyhat", "extra_sweatband", "extra_chefhat", "extra_gradcap",
   "extra_lei", "extra_earmuffs", "extra_curlers", "extra_cupcakecrown", "ui_album", "ui_magnifier", "ui_secrets",
-  "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "snake_park", "snake_field", "snake_city",
-  "snake_school", "snake_beach", "snake_winter", "snake_cover_park", "snake_cover_field", "snake_cover_city",
-  "snake_cover_school", "snake_cover_beach", "snake_cover_winter", "snake_tip", "item_boots", "item_cape",
-  "item_banana", "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full",
-  "heart_half", "heart_empty"
+  "stamp_complete", "sticker_tape", "secret_unknown", "album_page", "snake_park", "snake_city", "snake_school",
+  "snake_beach", "snake_winter", "snake_cover_park", "snake_cover_city", "snake_cover_school", "snake_cover_beach",
+  "snake_cover_winter", "snake_cover_field", "snake_field", "snake_tip", "item_boots", "item_cape", "item_banana",
+  "item_mittens", "item_mega_mittens", "item_kiss", "item_star", "item_coin", "heart_full", "heart_half",
+  "heart_empty"
 ];
 // SPEC-040: the sprites loaded at start and kept; the others load when a screen draws them and are released when it stops
 export const ART_RESIDENT = [
