@@ -260,7 +260,7 @@ test("the sixteen sprites are lazy: none resident, all named, and the album page
   await load(page, PARK.map(id => [id, ago(1)]), []);
   await open(page, "album");
   await page.waitForFunction(() => window.__bb.artUse.extra_starshades > 0 && window.__bb.artUse.extra_partyhat > 0, null, { timeout: 20000 });
-  await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("moustache"); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 2); });   // (opening it tries on the newest: the star sunglasses, 1; two on is the moustache)
+  await page.evaluate(() => { const b = window.__bb; b.progress.owned.extra.push("moustache"); b.resetMenus(); b.openShop("home", "wardrobe"); b.cycleOutfit("p1", "extra", 3); });   // (nothing is on when it opens: three on is the moustache; the new items' card stands over the wardrobe, which is still drawn)
   await page.waitForFunction(() => window.__bb.artUse.extra_moustache > 0, null, { timeout: 20000 });
   expect(errors).toEqual([]);
 });
