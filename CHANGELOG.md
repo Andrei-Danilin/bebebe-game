@@ -12,7 +12,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - Nothing new to play: the Android app's own self-test no longer fails by chance on its Back button step, the level grid is searched by one shared piece of code, and the code comments no longer carry spec numbers (SPEC-115).
 - Only the kids' rests count toward the loss now: a bot that goes to rest no longer uses up one of the three little houses, so a level is never lost because of a bot; each rest still takes coins off the win and still costs the "nobody went to rest" star (SPEC-116).
 - The banana snake's hiding places have their own bigger pictures, and the snake is bigger and shows as a yellow dot on the mini-map, so the kids can lead Dad to her (SPEC-118).
-- The Wardrobe now shows which accessory is new: a "★ New: <name>" badge on the accessory row, and the newest one is tried on, so a red dot is never a puzzle (SPEC-119).
+- Opening the Wardrobe after you earn a new accessory shows a "New in the wardrobe!" card with its picture, its name and whose it is, and a "Try it on" button, so a red dot is never a puzzle (SPEC-119, SPEC-120).
 - On the football field the banana snake now hides in a green sports bag with a football on it instead of a haystack (SPEC-121).
 
 ## [1.1.0] - 2026-12-20

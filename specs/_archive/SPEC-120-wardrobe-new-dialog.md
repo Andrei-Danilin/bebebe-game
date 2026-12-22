@@ -1,6 +1,6 @@
 # SPEC-120 — A "New in the wardrobe" card instead of the badges
 
-Status: ready
+Status: done (merged by "Merge SPEC-120", see git log)
 Complexity: S
 Branch: SPEC-120-wardrobe-new-dialog
 Decided by: Andrei, 2026-12-21. He saw the SPEC-119 badges and said: "no, that doesn't fit, let it be a dialog instead". The look and the words of the card were designed by Claude; check them with the kids.

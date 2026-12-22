@@ -38,7 +38,7 @@
         "goBack": 17
       },
       "src/client/input.js": {
-        "initInput > canvas.addEventListener(\"pointerdown\")": 31,
+        "initInput > canvas.addEventListener(\"pointerdown\")": 30,
         "initInput > window.addEventListener(\"keydown\")": 15,
         "pollPads > list.forEach": 22
       },
@@ -981,7 +981,7 @@
         "goBack": 20
       },
       "src/client/input.js": {
-        "initInput > canvas.addEventListener(\"pointerdown\")": 34,
+        "initInput > canvas.addEventListener(\"pointerdown\")": 33,
         "initInput > canvas.addEventListener(\"pointerup\")": 16,
         "initInput > window.addEventListener(\"keydown\")": 16,
         "pollPads > list.forEach": 17

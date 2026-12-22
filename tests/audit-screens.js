@@ -16,8 +16,6 @@ function screensOf(b) {
     b.setProgress(null); b.CFG.MONETIZATION.enforce = false; b.entitlement.set("free", "test");   // (SPEC-083: a language's later screens must not inherit the Full game the "owned" screen bought in the first)
     delete window.__bbProbeMs; delete window.Capacitor; b.setAppUpdateWaiting(null); b.setAppUpdateHome("idle");
     if (b.quality.mode !== "high" || b.quality.tier !== "high") b.setQuality("high");
-    for (const k of ["p1", "p2"]) b.cycleOutfit(k, "extra", -b.outfits.shown[k].extra);   // (SPEC-119: the wardrobe tries on a new accessory by itself: no screen inherits one)
-    b.cycleBig(-b.outfits.shown.dadExtra, "dadExtra");
   };
   const win = (world, n, played) => () => { fresh(); b.progress.seen.ending = true; b.world = world; b.progress.worlds[world].unlocked = 20; b.level = n; b.startGame(1); played?.(); b.big.hp = 0; b.giveReward(true); b.mode = "win"; };
   // SPEC-110: the lose screen after the team's 3rd rest — with the coins of 5 hugs, 3 rescues and 3 star coins paid as leaving early, or with none
@@ -66,14 +64,12 @@ function screensOf(b) {
     b.drawNow(); b.tapButton("buy-look:p1"); b.drawNow();
     if (!b.buttonRects.find(q => q.id === "buy-look:p1")?.text.startsWith("✔")) throw new Error("the Buy button is not armed");   // (never silently "Not enough coins")
   };
-  // SPEC-119: the wardrobe opened with the page of `world` (null: the twelve secrets of the Book) full a minute ago: the badge "★ New: <item>" on the accessory rows, the newest tried on; `fits`: the badge's text fits its room
-  const wardrobeNew = (world, after) => () => {
-    const at = new Date(Date.now() - 60_000).toISOString();
-    openAll(); b.progress.finds = Object.fromEntries(b.CFG.FINDS.list.filter(f => f.world === world).map(f => [f.id, at])); b.progress.secrets = world ? {} : Object.fromEntries(b.CFG.SECRETS.list.map(q => [q.id, at]));
-    b.resetMenus(); b.openShop("home", "wardrobe");
-    if (after) after();
-    b.drawNow();
-    if (!b.hudRects.some(q => q.id.startsWith("new-item:"))) throw new Error("no badge is drawn");   // (never silently an empty wardrobe)
+  // SPEC-120: the wardrobe opened with the first `n` secrets of the Book found (one a minute, the last a minute ago; 4: the clown nose, 8: Dad's curlers too, 12: the cupcakes): its "New in the wardrobe!" card
+  const wardrobeNew = n => () => {
+    const now = Date.now();
+    openAll(); b.progress.finds = {}; b.progress.secrets = Object.fromEntries(b.CFG.SECRETS.list.slice(0, n).map((q, i) => [q.id, new Date(now - (n - i) * 60_000).toISOString()]));
+    b.resetMenus(); b.openShop("home", "wardrobe"); b.drawNow();
+    if (!b.newItems.length || !b.buttonRects.some(q => q.id === "new-items:ok")) throw new Error("no card is drawn");   // (never silently an empty wardrobe)
   };
   const SCREENS = [
     ["home", () => { fresh(); b.resetMenus(); b.mode = "home"; }, { mode: "home", id: "home:play", cardless: true }],
@@ -110,10 +106,10 @@ function screensOf(b) {
     ["shop upgrades", () => { openAll(); b.resetMenus(); b.openShop("home", "upgrades"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); }, { mode: "shop", id: "closeShop" }],
     ["shop wardrobe friends", () => { openAll(); b.resetMenus(); b.openShop("home", "wardrobe"); b.wardrobePage = "friends"; }, { mode: "shop", id: "backToWardrobe" }],
+    ["shop wardrobe (new: one item)", wardrobeNew(4), { mode: "shop", id: "new-items:ok", fits: true }],
+    ["shop wardrobe (new: Dad's item first)", wardrobeNew(8), { mode: "shop", id: "new-items:ok", fits: true }],
+    ["shop wardrobe (new: four items, +1 more)", wardrobeNew(12), { mode: "shop", id: "new-items:ok", fits: true }],
     // SPEC-078: the Extra rows — a locked accessory tried on (the plate says what earns it; the Football field's page is the longest), owned ones worn, a world the Full game opens (🎁)
-    ...b.WORLDS.map(w => [`shop wardrobe (a new accessory: the badges, the ${w} page)`, wardrobeNew(w), { mode: "shop", id: "closeShop", fits: "★" }]),
-    ["shop wardrobe (a new accessory: the badge and the name of another item)", wardrobeNew("beach", () => b.cycleOutfit("p1", "extra", -b.outfits.shown.p1.extra)), { mode: "shop", id: "closeShop", fits: "★" }],
-    ["shop wardrobe (a new accessory: the badges, twelve secrets)", wardrobeNew(null), { mode: "shop", id: "closeShop", fits: "★" }],
     ["shop wardrobe (extras locked)", wardrobeExtras(false, 2), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras worn)", wardrobeExtras(true, 1), { mode: "shop", id: "closeShop" }],
     ["shop wardrobe (extras: a world the Full game opens)", wardrobeExtras(false, 2, () => { b.CFG.MONETIZATION.enforce = true; }), { mode: "shop", id: "closeShop" }],

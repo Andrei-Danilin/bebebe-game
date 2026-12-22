@@ -28,13 +28,17 @@ import { drawHUDPhone } from "./phone.js";
 import { drawRainBanner } from "./rain.js";
 import { drawLevelCard, drawMap } from "./map.js";
 import { menuFrame, phoneFrame } from "./menu.js";
+import { drawNewItemsCard } from "./new-items.js";
 import { drawScene, drawStory } from "./story.js";
 import { fitText, label, pWrap } from "./text.js";
 import { btnGap, cpx } from "./layout.js";
 import { endPhone, loseDesktop, losePhone, pauseDesktop, pausePhone, winDesktop } from "./win.js";
 
 // a card drawn over a screen: what is under it is not pressable and not checked (the layout audit)
-const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; draw(); };
+const overCard = draw => { ui.buttons = []; ui.hudRects = []; ui.cards.length = 0; ui.textOverflows.length = 0; draw(); };
+
+// SPEC-120: the wardrobe's "New in the wardrobe!" card, last of the shop screen: under it nothing is pressable
+function wardrobeCard() { if (ui.newItems.length) overCard(drawNewItemsCard); }
 
 // the screens that are one call, on a computer and on a phone alike (lang, online, settings, grownups)
 // SPEC-110: the screens a level ends on (win, lose), by device; over a friend's end screen the card "{name} started the next level!"
@@ -64,6 +68,7 @@ function drawOverlayPhone() {
     const page = { progress: progressWithAlbum, album: albumView, upgrades: () => upgradeCardsPhone(X0, X1, Y0 + B + c(8), Y1), wardrobe: () => wardrobePhone(f) }[ui.shopTab] ?? (() => itemsPhone(f));
     page();
     characterDots();
+    wardrobeCard();
   } else if (mode === "pause") pausePhone();
   else if (END_PHONE[mode]) endScreen(END_PHONE[mode]);
 }
@@ -93,6 +98,7 @@ function drawOverlay() {
     } else if (ui.album.big === null) {   // (a sticker shown big of the Album view is a card over it: no OK under the card)
       fitButton(UW / 2 - 100, 540, 200, 50, L().ok, LOOK.MENU_LOOK.ok, closeShop, "normal");
     }
+    wardrobeCard();
   } else if (mode === "pause") pauseDesktop();
   else if (END_DESK[mode]) endScreen(END_DESK[mode]);
 }

@@ -162,7 +162,7 @@ export function installDebug() {
     get modeAt() { return ui.modeAt; }, get mode() { return mode; }, set mode(v) { if (v !== "grownups" && MODES.includes(v)) setMode(v); },   // SPEC-017: только экраны из MODES; SPEC-087: не «grownups» — на него ведёт только родительский вопрос (grownUps.open)
     // SPEC-017: экраны меню; wardrobePage — «looks» (наряды) или «friends» (имена друзей) во вкладке «Гардероб»; resetMenus — как при запуске
     MODES, toMap, toHome, resetMenus, shopAfterWin, closeShop, get muted() { return !ui.sfx; },   // SPEC-030: и магазин после победы → «Готово»
-    get wardrobePage() { return ui.wardrobePage; }, set wardrobePage(v) { if (v === "looks" || v === "friends") ui.wardrobePage = v; }, get newItems() { return ui.newItems.map(q => ({ ...q })); },   // SPEC-119: the wardrobe's new accessories ({ slot, idx, at }, the newest first)
+    get wardrobePage() { return ui.wardrobePage; }, set wardrobePage(v) { if (v === "looks" || v === "friends") ui.wardrobePage = v; }, get newItems() { return ui.newItems.map(q => ({ ...q })); },   // SPEC-120: the new accessories the wardrobe's card lists ({ slot, idx, at }, the newest first; empty: no card)
     get littles() { return G.littles; }, get big() { return G.big; }, get stats() { return G.stats; },
     get level() { return G.level; }, set level(v) { G.level = clamp(Math.floor(v) || 1, 1, levelsPerWorld()); },
     // SPEC-006: world — мир идущего/выбранного уровня (не мир — игнорируется), level — номер в мире

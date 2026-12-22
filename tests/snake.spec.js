@@ -262,6 +262,7 @@ test("a scared Dad: the fright and its drawn pose are on for the scare time and 
   await frames(page);
   const after = await page.evaluate(() => { const b = window.__bb; return { scared: b.dadScared, state: b.game.big.state }; });
   expect(after.scared, "the fright is over").toBe(false);
+  await page.waitForFunction(() => !window.__bb.dadPose.armsUp, null, { timeout: 10000 });   // (the arms come down over some drawn frames: on CI's software GL a few frames are not enough — run 50935835470)
   expect(await page.evaluate(() => window.__bb.dadPose), "and the pose with it").toMatchObject({ cheeks: false, armsUp: false });
   expect(errors).toEqual([]);
 });
