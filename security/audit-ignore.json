@@ -1,4 +1,10 @@
 {
   "_about": "SPEC-053 AC 2: the only way to accept an npm advisory of high or critical severity (scripts/audit.js). Each entry: id (a GHSA id or the npm advisory number), reason (why it does not hurt us), expires (YYYY-MM-DD, at most 90 days from today; an expired or too-distant entry fails the job). docs/process/maintenance.md.",
-  "ignore": []
+  "ignore": [
+    {
+      "id": "GHSA-rwwr-mcmf-whxp",
+      "reason": "plist (binary property-list parser, uncontrolled recursion) is reached only through @capacitor/cli (native-run, xcode), a dev-only tool that parses our own Xcode/Android project files on a developer machine; it is not in the site, the app bundle or the online Worker, and no untrusted plist is ever read. No fixed @capacitor/cli exists (npm audit proposes 0.0.113). Revisit when Capacitor updates plist.",
+      "expires": "2027-01-20"
+    }
+  ]
 }

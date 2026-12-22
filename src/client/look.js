@@ -330,7 +330,7 @@ export const LOOK = {
   // size — сторона квадрата (клеток; SPEC-118, Андрей: крупно, чтобы дети водили папу к ней; на глаз на 1280×720 и 667×375: читается и не закрывает малыша рядом), tex — сторона текстуры (px), grid — клетка, в которой нарисован запасной рисунок кодом,
   // tilt — наклон, pop / hide — сек, за которые она выскакивает с «пружинкой» и прячется; jump — высота прыжка папы (единицы модели); mound — запасной рисунок кодом: цвет укрытия мира, ink — контур, body / belly — змейка
   SNAKE_LOOK: { size: 2.6, tex: 256, grid: 128, tilt: -0.6, lift: 0.02, pop: 0.25, hide: 0.25, wobble: 0.06, wobbleSpeed: 9, jump: 0.45, jumpSpeed: 9,
-    mound: { park: "#4d9a4d", field: "#e3c35a", city: "#9aa3ab", school: "#d9534f", beach: "#ead9a0", winter: "#f4f8ff" }, ink: "#1f2937", inkW: 3, body: "#facc15", tongue: "#ef4444" },
+    mound: { park: "#4d9a4d", field: "#3f9d5a", city: "#9aa3ab", school: "#d9534f", beach: "#ead9a0", winter: "#f4f8ff" }, ink: "#1f2937", inkW: 3, body: "#facc15", tongue: "#ef4444" },
   // SPEC-077: joke secrets (secrets.js, jokeFx, ui/secrets-draw.js, three/secrets3d.js): note* — the "New secret!" plate; jokes — per secret id: at (big / kid / net), up (px), time (s), sfx (name in assets/audio; none → silent), keep (cone / cap: till the level end);
   // yawn* / cloud / eyes / drip / cap / cone / board — Dad's poses and props (model units)
   SECRET_LOOK: {

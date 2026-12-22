@@ -278,7 +278,7 @@
         "test.describe(\"SPEC-059 AC 9 ${…}\") > test(\"Play, Story, Character and Online all draw a painted button of the same height and left edge (${…})\")": 13
       },
       "tests/assets.spec.js": {
-        "test(\"SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast\")": 26,
+        "test(\"SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast\")": 16,
         "test(\"no green left at sprite edges @fast\")": 18
       },
       "tests/core/dad-unstuck.test.mjs": {
@@ -1200,7 +1200,6 @@
         "test.describe > test(\"home buttons: icon at the left, label centred, no overlap, every language (${…})\")": 34
       },
       "tests/assets.spec.js": {
-        "test(\"SPEC-049: art/42 gives ui_skip, ui_music_on and ui_music_off; the skip icon has no hole inside @fast\")": 35,
         "test(\"no green left at sprite edges @fast\")": 30
       },
       "tests/core/dad-unstuck.test.mjs": {

@@ -497,7 +497,7 @@ node scripts/soak.js   # a 30-minute autopilot play session on the phone profile
 
 1. Put the picture into `art/` (WebP; a sheet of stickers on a solid green background, or a picture on paper).
 2. Add or change its entry in [`scripts/assets.json`](scripts/assets.json): `"mode"` (`paper` = use the whole picture,
-   `whole` = a green sheet kept as one picture, `sheet` = cut a green sheet into sprites, `boxes` = cut by boxes;
+   `whole` = a green sheet kept as one picture, `sheet` = cut a green sheet into sprites, `boxes` = cut by boxes (`"paperSeeds"` frees paper enclosed by the drawing);
    `"erase"` paints circles over stray bits — on a sheet or, since SPEC-029, on a `paper` picture; `"clear"` (SPEC-029)
    paints circles with the sheet green before keying, to drop a part glued to an object),
    `"size"` (`icon`, `button`, `logo`, `background`) and the sprite names (`"names"` in reading order, `null` skips a
