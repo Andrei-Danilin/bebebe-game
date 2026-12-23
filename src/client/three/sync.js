@@ -333,13 +333,38 @@ function syncBig(b, t) {
 }
 // SPEC-040: a tree or bush is the opaque instanced drawing until its fade starts; while it fades (and while it stays faded) it is drawn
 // from its own transparent materials; once fully back (a within FADE_SETTLED of 1, nothing behind it) it snaps to 1 and is instanced again
-function fadeStep(f, goal) {
+// k — the share of the way to the goal this frame goes; returns true while it is still moving
+function fadeStep(f, goal, k) {
+  const moving = Math.abs(goal - f.a) > LOOK.FADE_SETTLED;
+  f.a += (goal - f.a) * k;
   const solid = goal === 1 && 1 - f.a < LOOK.FADE_SETTLED;
   if (solid) f.a = 1;
   setFading(f, !solid);
   if (!solid) for (const mt of f.mats) { mt.opacity = f.a; mt.userData.outline.opacity = f.a; mt.depthWrite = f.a > 0.95; }
+  return moving;
 }
-let lastSyncT = 0;
+let lastSyncT = 0, lastFadeS = 0;
+// SPEC-123: the fades go by the real clock, not the view's (ui.T stands still past VIEW_DT_MAX a frame): the same time at any frame rate
+function fadeDt() {
+  const now = performance.now() / 1000, dt = Math.min(LOOK.FADE_DT_MAX, Math.max(0, now - lastFadeS));
+  lastFadeS = now;
+  return dt;
+}
+// a tree or a bush fades while somebody is behind it or in it
+function fadeFoliage(dt) {
+  const k = 1 - Math.exp(-LOOK.FOLIAGE_FADE_RATE * dt);
+  let moving = false;
+  for (const ft of fadeTrees) {
+    const o = ft.o;
+    const behind = G.littles.some(l => l.y < o.y + 4 && l.y > o.y - 80 && Math.abs(l.x - o.x) < 30) || (G.big.y < o.y + 4 && G.big.y > o.y - 90 && Math.abs(G.big.x - o.x) < 40);
+    moving = fadeStep(ft, behind ? 0.35 : 1, k) || moving;
+  }
+  for (const fb of fadeBushes) {
+    const inside = G.littles.some(l => l.kind === "player" && Math.hypot(l.x - fb.b.x, l.y - fb.b.y) < fb.b.r + 4);
+    moving = fadeStep(fb, inside ? 0.45 : 1, k) || moving;
+  }
+  return moving;
+}
 // returns true while a fade (roof, tree, bush) is still moving: a frozen scene (the pause menu) is drawn again until it has settled
 function syncScene(t) {
   const dt = Math.min(0.05, Math.max(0, t - lastSyncT)); lastSyncT = t;
@@ -364,22 +389,9 @@ function syncScene(t) {
   backPivot.visible = G.big.stun <= 0 && G.big.slip <= 0 && !inMenus() && !G.big.inside;
   coneMesh.visible = !G.big.inside;                      // SPEC-051: Dad is inside his house during the coin rain
   backMat.opacity = 0.3 + Math.sin(t * 5) * 0.1;
-  let moving = fadeRoofs(dt, t);          // SPEC-021: крыша не прячет тех, кто в доме; у безопасного — зелёный свет
-  for (const ft of fadeTrees) {
-    const o = ft.o;
-    const behind = G.littles.some(l => l.y < o.y + 4 && l.y > o.y - 80 && Math.abs(l.x - o.x) < 30) || (G.big.y < o.y + 4 && G.big.y > o.y - 90 && Math.abs(G.big.x - o.x) < 40);
-    const goal = behind ? 0.35 : 1;
-    if (Math.abs(goal - ft.a) > LOOK.FADE_SETTLED) moving = true;
-    ft.a += (goal - ft.a) * 0.2;
-    fadeStep(ft, goal);
-  }
-  for (const fb of fadeBushes) {
-    const inside = G.littles.some(l => l.kind === "player" && Math.hypot(l.x - fb.b.x, l.y - fb.b.y) < fb.b.r + 4);
-    const goal = inside ? 0.45 : 1;
-    if (Math.abs(goal - fb.a) > LOOK.FADE_SETTLED) moving = true;
-    fb.a += (goal - fb.a) * 0.2;
-    fadeStep(fb, goal);
-  }
+  const sinceFade = fadeDt();
+  let moving = fadeRoofs(sinceFade, t);          // SPEC-021: крыша не прячет тех, кто в доме; у безопасного — зелёный свет
+  moving = fadeFoliage(sinceFade) || moving;
   for (const [i, wv] of waves.entries()) wv.position.y = (wv.userData.baseY ?? 0.04) + Math.sin(t * 2 + i) * 0.01, wv.rotation.z = Math.sin(t + i) * 0.3;
   syncTrick3D(t);                                        // SPEC-042: the sprinklers' sprays
   if (snow) {

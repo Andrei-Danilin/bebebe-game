@@ -116,11 +116,12 @@ function roofInside(hr) {
 // returns true while a roof is still fading (SPEC-040: a frozen scene is drawn again until it has settled)
 export function fadeRoofs(dt, t) {
   const H = LOOK.HOUSE_LOOK;
+  const k = 1 - Math.exp(-H.fadeRate * dt);
   let moving = false;
   for (const hr of houseRoofs) {
     const target = roofInside(hr) ? H.faded : 1;
     if (Math.abs(target - hr.a) > LOOK.FADE_SETTLED) moving = true;
-    hr.a += (target - hr.a) * Math.min(1, dt / H.fade);
+    hr.a += (target - hr.a) * k;
     // SPEC-040: opaque until a fade starts, transparent while fading, opaque again once fully back (a snaps to 1 within FADE_SETTLED)
     const solid = target === 1 && 1 - hr.a < LOOK.FADE_SETTLED;
     if (solid) hr.a = 1;
