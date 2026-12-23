@@ -106,7 +106,7 @@ test("every sfx event name the core emits has a manifest entry or a synth fallba
   }
   assert.ok(emitted.size >= 15, "found the emits: " + [...emitted]);
   const sound = fs.readFileSync(path.join(ROOT, "src", "client", "sound.js"), "utf8");
-  const synth = new Set([...sound.slice(sound.indexOf("export const SFX")).matchAll(/^ {2}([a-z_0-9]+):/gm)].map(m => m[1]));
+  const synth = new Set([...sound.slice(sound.indexOf("const SFX = {")).matchAll(/^ {2}([a-z_0-9]+):/gm)].map(m => m[1]));
   assert.ok(synth.has("hug") && synth.has("item"), "read the SFX table of sound.js");
   const missing = [...emitted].filter(n => !byName.has(n) && !synth.has(n));
   assert.deepEqual(missing, []);
