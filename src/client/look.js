@@ -237,7 +237,7 @@ export const LOOK = {
     robot: { top: 0.42, band: { y: 0.32, rx: 0.47, rz: 0.43 }, ears: 0.46 },
     captain: { top: 0.8, band: { y: 0.33, rx: 0.4, rz: 0.4 } },
     bear: { hat: 0.8 } },
-  // SPEC-021: домики (art/15_houses). Крыша домика маленьких светится зелёным (glow, glowK), пока не погасла; faded / hide / fade / behind / near — «кто-то внутри»;
+  // SPEC-021: домики (art/15_houses). Крыша домика маленьких светится зелёным (glow, glowK), пока не погасла; faded / hide / fadeRate / behind / near — «кто-то внутри»;
   // kid — домик маленьких, big — грязный домик папы; park … winter — дома каждого мира (SPEC-044)
   HOUSE_LOOK: { roofH: 1.3, eave: 0.2, side: 0.72, snowN: 9, faded: 0.1, hide: 0.13, fadeRate: 4.14, behind: 1.5, near: 1.5,
     kid: { glow: "#4ade80", glowK: 0.35, roof: "#3f86d1", plank: "#2f6db0", planks: 7, chimney: "#9fd3f5", door: "#4a90d9", leafW: 0.9, leafH: 0.66, heart: "#ff7eb3", heartS: 0.11, heartY: 0.42, mat: 0.22, flowers: ["#f472b6", "#facc15", "#ffffff", "#c084fc"], flowerN: 6, leaf: "#3f8a24" },

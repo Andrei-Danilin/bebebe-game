@@ -738,8 +738,8 @@ test("SPEC-123: tree, bush and roof fades take the same time at 15 and 60 fps", 
     const after = fps => {
       away(); draw(60, 4);
       const tree = fades().trees[0], bush = fades().bushes[0], z = b.safeZone;
-      Object.assign(b.littles[0], { x: tree.x, y: tree.y - 20 });
-      Object.assign(b.littles[1], { x: bush.x, y: bush.y });
+      Object.assign(b.littles[0], { x: bush.x, y: bush.y });                 // (a player: a bot does not fade a bush)
+      Object.assign(b.littles[1], { x: tree.x, y: tree.y - 20 });
       Object.assign(b.littles[2], { x: z.x + z.w / 2, y: z.y + z.h / 2 });
       draw(fps, 0.4);
       const f = fades();
