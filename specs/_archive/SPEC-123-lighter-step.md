@@ -1,6 +1,6 @@
 # SPEC-123 — A lighter game step, a phone that remembers it is weak
 
-Status: ready
+Status: done (merged by "Merge SPEC-123", see git log)
 Complexity: M
 Branch: SPEC-123-lighter-step
 Decided by: Andrei (2026-12-23, the second Fable review). Numbers and shape are Claude's. The game plays exactly as before.
