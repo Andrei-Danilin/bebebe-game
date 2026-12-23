@@ -9,7 +9,6 @@ import { waveAt } from "./tricks/waves.js";
 import { canAct, inDanger } from "./world.js";
 import { G } from "./active.js";
 
-const NONE = Object.freeze([]);
 const kidState = (S, l) => (S.kids[l.slot] ??= { dangerT: 0, spin: null, puddles: {}, truckT: 0, still: true, streak: 0, waveSeen: 0, waves: 0 });
 // true the first time for `key` in this level
 function once(S, key) {
@@ -31,7 +30,7 @@ export function initSecrets() {
 export function updateSecrets(dt) {
   const S = G.secrets;
   if (!S) return;
-  const events = S.seq === G.eventSeq ? NONE : eventsSince(S.seq);   // most steps log nothing: the ring is not read
+  const events = eventsSince(S.seq);
   S.seq = G.eventSeq;
   if (G.phase !== "play" || G.big.kind) return;
   for (const e of events) ON_EVENT[e.type]?.(S, e);
