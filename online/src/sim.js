@@ -304,7 +304,7 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
 }
 // tests only: what a level's play left behind — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups of kid i, as the events and counts the result reads
 function logCounts(game, spec) {
-  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); }, kind = i => game.littles[i]?.kind;
+  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); }, kind = i => (game.littles[i]?.kid === undefined ? "bot" : "player");   // (a kid's counts are his, away or not)
   (spec.hugs ?? []).forEach((n, i) => times(n, () => { logEvent("hug", { who: i, kind: kind(i) }); game.stats.hugs++; game.stats.playerHugs++; }));
   (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: kind(i), helper: i }); game.stats.playerRescues++; }));
   (spec.stars ?? []).forEach((n, i) => times(n, () => { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; }));

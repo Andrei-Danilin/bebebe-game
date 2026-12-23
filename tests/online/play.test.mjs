@@ -128,12 +128,12 @@ test("the same token takes the slot back; the level goes on with the kid in it",
   a.c.close(); back.close(); stranger.close();
 });
 
-test("nobody left in a level: it ends at once, the timer stops, the kid finds a lobby when he is back", async () => {
+test("nobody left in a level and no slot to wait for: it ends at once, the timer stops, the next kid finds a lobby", async () => {
   const who = ip(), code = await newRoom(server, who);
   const a = await join(server, code, { ip: who });
   a.c.send({ type: "start" });
   await until(a.c, "roomState", m => m.phase === "play");
-  a.c.close();
+  a.c.send({ type: "leave" });                                  // (a drop is waited for: robust.test.mjs)
   await sleep(500);
   const back = connect(server, code, { ip: who });
   await back.opened;
