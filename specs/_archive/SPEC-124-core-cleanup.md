@@ -1,6 +1,6 @@
 # SPEC-124 — One name per core rule, dead code out
 
-Status: ready
+Status: done (merged by "Merge SPEC-124", see git log)
 Complexity: M
 Branch: SPEC-124-core-cleanup
 Decided by: Andrei (2026-12-23, the second Fable review: the safe part of the simplification now, the rest after the closed test). No behaviour change.
