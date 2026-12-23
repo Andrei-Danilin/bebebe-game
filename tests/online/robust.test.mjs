@@ -268,3 +268,14 @@ test("SPEC-122 AC 8: a star of the tick in which the kid's line dropped is in hi
   assert.deepEqual((await back.c.recv("econ", 3000)).events.map(e => [e.e.type, e.e.amount]), [["coins", CFG.STAR_COINS]]);
   back.c.close(); b.c.close();
 });
+
+test("SPEC-122 AC 6: a refused alarm cannot keep a waiting level alive — the loop frees the expired slot itself and the level ends", async () => {
+  const room = await playing(quick);
+  room.a.c.send({ type: "_storageFail" });                    // no write and no new alarm from here on
+  await sleep(200);
+  room.a.c.close();
+  await sleep(3500);                                          // REJOIN_TIME is 2 s here
+  const other = await join(quick, room.code, { ip: room.who });
+  assert.deepEqual([other.welcome.slot, other.state.phase], [0, "lobby"]);
+  other.c.close();
+});

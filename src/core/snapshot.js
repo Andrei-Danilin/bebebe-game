@@ -33,7 +33,12 @@ export function decodeLittle(l, s) {
 const up = v => Math.ceil(Math.max(0, v) * 10) / 10;
 function marks(b) {
   const o = {};
-  opt(o, "np", up(b.noPush)); opt(o, "wt", up(b.watch)); opt(o, "ck", b.cake); opt(o, "ns", Math.floor(b.noise * 100) / 100); opt(o, "ht", up(b.hearTurnT)); opt(o, "hl", up(b.hearLook));
+  opt(o, "np", up(b.noPush));
+  opt(o, "wt", up(b.watch));
+  opt(o, "ck", b.cake);
+  opt(o, "ns", Math.floor(b.noise * 100) / 100);
+  opt(o, "ht", up(b.hearTurnT));
+  opt(o, "hl", up(b.hearLook));
   return o;
 }
 export const encodeBig = b => ({ x: r1(b.x), y: r1(b.y), d: r2(b.dir), hp: b.hp, mhp: b.maxHp, st: b.state, mv: b.moving ? 1 : 0, w: r1(b.walk), stun: r1(b.stun), slip: r1(b.slip), sk: b.slipKind,

@@ -221,8 +221,8 @@ export class Room extends DurableObject {
     const L = this.lobby;
     if (!L) return this.wipe();
     const now = Date.now() + ALARM_SLACK_MS;
-    const freed = this.expireSlots(now);
-    this.refuseSilentSockets(now);
+    const freed = await this.expireSlots(now);
+    await this.refuseSilentSockets(now);
     if (this.connected() === 0 && L.emptySince && now >= L.emptySince + this.t.empty * 1000) return this.closeRoom("empty");
     if (L.phase !== "play" && now >= L.lastAction + this.t.idle * 1000) return this.closeRoom("idle");
     if (now >= this.leaseDue(L)) this.renewLease(L);
@@ -232,16 +232,16 @@ export class Room extends DurableObject {
     if (!(await this.schedule())) throw new Error("alarm");   // not set: the platform runs this alarm again
   }
   // the slots whose kid's time ran out are freed → true when one was
-  expireSlots(now) {
+  async expireSlots(now) {
     let freed = false;
     this.lobby.slots.forEach((s, i) => { if (s && s.awayUntil !== null && s.awayUntil <= now) { this.freeSlot(i); freed = true; } });
-    if (freed) this.awaitKids();
+    if (freed) await this.awaitKids();
     return freed;
   }
-  refuseSilentSockets(now) {
+  async refuseSilentSockets(now) {
     for (const ws of this.ctx.getWebSockets()) {
       const a = this.att(ws);
-      if (a.slot === null && !a.closed && !this.helloing.has(ws) && a.at && now >= a.at + this.t.hello * 1000) { log("hello_timeout"); this.refuse(ws, "badMessage", 1008); }
+      if (a.slot === null && !a.closed && !this.helloing.has(ws) && a.at && now >= a.at + this.t.hello * 1000) { log("hello_timeout"); await this.refuse(ws, "badMessage", 1008); }
     }
   }
   // a level nobody plays (or one that reached PLAY_MAX) ends without results: the kids are back in the lobby (SPEC-072)
@@ -307,7 +307,7 @@ export class Room extends DurableObject {
   refuse(ws, code, closeCode = 1008) { return this.cut(ws, closeCode, code, errorMsg(code)); }
 
   // a join the Room turns away (full, locked, needs the Full game, gone): counted for GET /metrics, answered as before
-  rejectJoin(ws, code) { this.count("rejectedJoins"); this.refuse(ws, code); }
+  rejectJoin(ws, code) { this.count("rejectedJoins"); return this.refuse(ws, code); }
 
   async hello(ws, me, msg) {
     // SPEC-060: only the shared online game must agree (COMPAT.version, core/compat.js), not the whole core: an older client is told to update, a NEWER one (the site was deployed before this
@@ -316,8 +316,8 @@ export class Room extends DurableObject {
     if (verdict !== "ok") {
       log(verdict === "old" ? "compat_old" : "compat_new");
       this.count(verdict === "old" ? "compatOld" : "compatNew");
-      if (verdict === "old") this.cut(ws, 1008, "updateRequired", { type: "updateRequired", protocol: PROTOCOL });
-      else this.refuse(ws, "serverOlder");
+      if (verdict === "old") await this.cut(ws, 1008, "updateRequired", { type: "updateRequired", protocol: PROTOCOL });
+      else await this.refuse(ws, "serverOlder");
       return;
     }
     if (me.slot !== null || this.helloing.has(ws)) return send(ws, errorMsg("badMessage"));   // a second hello on the same socket (also one that arrives while the first is hashing)
@@ -456,7 +456,7 @@ export class Room extends DurableObject {
     }
     if (this.connected() === 0) {
       L.emptySince = Date.now();
-      this.awaitKids();
+      await this.awaitKids();
     }
     this.touch();
     log("player_left", { slot: i, leave: why === "leave" ? 1 : 0, quick: quick ? 1 : 0 });
@@ -469,7 +469,7 @@ export class Room extends DurableObject {
     if (!this.lobby.slots.some(Boolean)) return this.endPlay(false);
     this.waitFrom ||= Date.now();
   }
-  // a kid is in the room again: the wait was no game time (no steps owed, no idle time), while the snapshots' clock (tick) ran on, as the kids' clocks did
+  // a kid is in the room again: the wait was no game time (no steps owed, no idle time), while the snapshots' clock (tick) ran on, as the kids' clocks did; PLAY_MAX still counts the wait
   resume() {
     if (!this.waitFrom) return;
     const now = Date.now(), waited = now - this.waitFrom;
@@ -484,7 +484,7 @@ export class Room extends DurableObject {
     let b = this.buckets.get(ws);
     if (!b) this.buckets.set(ws, b = { input: new TokenBucket(CFG.ONLINE.INPUT_RATE, CFG.ONLINE.INPUT_BURST), other: new TokenBucket(CFG.ONLINE.MSG_RATE, CFG.ONLINE.MSG_BURST) });
     const verdict = (claimsInput ? b.input : b.other).take();
-    if (verdict === "flood") { log("msg_rate_close", { ignored: this.ignored }); this.cut(ws, 1008, "rate"); }
+    if (verdict === "flood") { log("msg_rate_close", { ignored: this.ignored }); this.cut(ws, 1008, "rate").catch(() => log("sim_error")); }
     else if (verdict === "ignore") this.ignored++;
     return verdict === "ok";
   }
@@ -527,8 +527,8 @@ export class Room extends DurableObject {
     const parsed = parseClientMessage(message);
     if (!parsed.ok) {
       this.count("protocolErrors");
-      if (parsed.error === "updateRequired") this.cut(ws, 1008, "updateRequired", { type: "updateRequired", protocol: PROTOCOL });
-      else if (parsed.error === "tooBig") { this.refuse(ws, "tooBig", 1009); log("msg_too_big"); }
+      if (parsed.error === "updateRequired") await this.cut(ws, 1008, "updateRequired", { type: "updateRequired", protocol: PROTOCOL });
+      else if (parsed.error === "tooBig") { log("msg_too_big"); await this.refuse(ws, "tooBig", 1009); }
       else send(ws, errorMsg(parsed.error));
       return;
     }
@@ -637,8 +637,10 @@ export class Room extends DurableObject {
   startLoop() {
     this.stopLoop();
     this.last = Date.now();
-    this.loop = setInterval(() => { try { if (!this.waitFrom) this.onTimer(); } catch { log("sim_error"); this.endPlay(false).catch(() => {}); } }, TIMER_MS);
+    this.loop = setInterval(() => { try { if (this.waitFrom) this.waitTimer(); else this.onTimer(); } catch { log("sim_error"); this.endPlay(false).catch(() => {}); } }, TIMER_MS);
   }
+  // the wait's own backstop: an alarm the platform refuses must not keep the Room alive — the loop frees the slots whose time ran out (whoever comes first, the alarm or this, frees them: the other finds none)
+  waitTimer() { this.expireSlots(Date.now()).then(freed => freed && this.changed()).catch(() => log("sim_error")); }
   stopLoop() { this.waitFrom = 0; if (this.loop !== null) { clearInterval(this.loop); this.loop = null; } }
   // SPEC-072: a kid's input is activity when it differs from his last one in the stick or a press (`seq` grows with every message and says nothing)
   noteInput(slot, m) {

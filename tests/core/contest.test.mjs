@@ -129,12 +129,12 @@ test("a kid's counts leave out what a bot did in his slot and what was done ther
   const slot = l0.slot, counts = isKid => withGame(g, () => levelResult(true, isKid)).perSlot[slot];
   hugNow(g);                                                       // the bot's hug
   assert.equal(counts().hugs, 1, "a bot's slot counts the bot's own");
-  assert.equal(counts(l => l.slot === slot).hugs, 0, "a kid's slot does not count the bot's hug");
+  assert.equal(counts(s => s === slot).hugs, 0, "a kid's slot does not count the bot's hug");
   withGame(g, () => logEvent("hug", { who: l0.id, kind: "player" }));
-  assert.equal(counts(l => l.slot === slot).hugs, 1, "his own hug counts, whoever plays the slot now");
+  assert.equal(counts(s => s === slot).hugs, 1, "his own hug counts, whoever plays the slot now");
   l0.countFrom = g.eventSeq;                                       // another kid takes the slot
   withGame(g, () => { logEvent("star", { who: l0.id }); logEvent("rescued", { who: 1, by: "player", helper: l0.id }); });
-  const c = counts(l => l.slot === slot);
+  const c = counts(s => s === slot);
   assert.deepEqual([c.hugs, c.rescues, c.starCoins], [0, 1, CFG.STAR_COINS]);
 });
 

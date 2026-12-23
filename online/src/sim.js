@@ -3,7 +3,7 @@
 // Compactness (snapshot size): positions are rounded to a tenth of a pixel, every key is short, and only what a client draws is sent — the level
 // itself is not (a client builds it from world + n with its own core, the same deterministic generator) and neither are the world trick's
 // pieces (static: the same generator); the trick's moving state is a later step's decision (measure it first).
-import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, contestOf, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
+import { CELL, CFG, FULL, clamp, freeFind, joinFind, catchUpStep, moveSolidAt, spawnStar, actionPay, encodeSnapshot, r1, computeReward, createGame, freshProgress, levelCoinsOf, levelOpenOnMap, levelResult, logEvent, loseSoon, progressOfMap, setSlotKind, splitOnlineReward, step, winNow, withGame } from "../../src/core/index.js";
 
 export const slotName = i => "p" + (i + 1);
 
@@ -259,12 +259,11 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
   const count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
   // the kids of the room (here): their counts are their own actions, and they are paid
   const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName));
-  const r = withGame(game, () => levelResult(game.phase === "won", l => paidSlots.has(l.slot)));   // (a game that ends is won or lost: SPEC-110)
-  const { perSlot, contest: _core, ...level } = r;
+  const r = withGame(game, () => levelResult(game.phase === "won", slot => paidSlots.has(slot)));   // (a game that ends is won or lost: SPEC-110)
+  const { perSlot, contest, ...level } = r;
   const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
   if (!level.win) return { results: slots.map(i => lostResult(base(i), level)), owner: null };   // SPEC-110: a lost level pays every kid as leaving early; it opens nothing
   // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room are paid, a bot's badge is shown only
-  const contest = contestOf(perSlot, s => paidSlots.has(s));
   const badgesOf = i => contest.rows.find(q => q.slot === slotName(i))?.badges.length ?? 0;
   const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
   const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
@@ -304,7 +303,8 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
 }
 // tests only: what a level's play left behind — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups of kid i, as the events and counts the result reads
 function logCounts(game, spec) {
-  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); }, kind = i => (game.littles[i]?.kid === undefined ? "bot" : "player");   // (a kid's counts are his, away or not)
+  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); };
+  const kind = i => (game.littles[i]?.kid === undefined ? "bot" : "player");   // (a kid's counts are his, away or not)
   (spec.hugs ?? []).forEach((n, i) => times(n, () => { logEvent("hug", { who: i, kind: kind(i) }); game.stats.hugs++; game.stats.playerHugs++; }));
   (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: kind(i), helper: i }); game.stats.playerRescues++; }));
   (spec.stars ?? []).forEach((n, i) => times(n, () => { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; }));

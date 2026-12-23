@@ -30,7 +30,7 @@ const NET_TIMEOUT_MS = 4000;             // weak signal: after this long, a cach
 const SW_BUILD = 18;
 const SW_STRATEGY = "9486860dbb";
 const SW_VERSION = "bebebe-1.1.1-dev-b18";
-const SRC_HASH = "bc8b9a17df";
+const SRC_HASH = "2c5c3fea69";
 const PRECACHE_LOCAL = [
   "./", "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512-maskable.png",
   "./icons/icon-512.png", "./icons/icon.svg", "./index.html", "./manifest.webmanifest"
@@ -96,9 +96,9 @@ const PRECACHE_SRC = [
   "./src/client/ui/text.js?v=3ffdf99a05", "./src/client/ui/tip.js?v=72624f0df4", "./src/client/ui/win.js?v=fd25f1e6ef",
   "./src/client/update.js?v=a96c7e6a50", "./src/client/warm.js?v=fc2b63e03c", "./src/client/within.js?v=7f845bbf49",
   "./src/core/active.js?v=32f9ef8fd6", "./src/core/autopilot.js?v=07d136d1cb", "./src/core/big.js?v=01d7b2c962",
-  "./src/core/bots.js?v=23b952cd07", "./src/core/build.js?v=4bd0fa9280", "./src/core/compat.js?v=70fa585def",
-  "./src/core/config.js?v=8b6a3955c7", "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=e5c216a986",
-  "./src/core/difficulty.js?v=88995a1ad7", "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=2ec6c3a272",
+  "./src/core/bots.js?v=23b952cd07", "./src/core/build.js?v=0533f7ba01", "./src/core/compat.js?v=70fa585def",
+  "./src/core/config.js?v=904555c703", "./src/core/contest.js?v=b35d9d34bc", "./src/core/deploy.js?v=e5c216a986",
+  "./src/core/difficulty.js?v=88995a1ad7", "./src/core/economy.js?v=739ad55c2c", "./src/core/events.js?v=52509e7394",
   "./src/core/finds.js?v=b3c108a684", "./src/core/game.js?v=ff3fa26258", "./src/core/grid.js?v=1c2c18a577",
   "./src/core/hearing.js?v=47d83b2c7e", "./src/core/hooks.js?v=71e799e0ef", "./src/core/index.js?v=6dce1ffb09",
   "./src/core/kindwalk.js?v=db2bc17b62", "./src/core/level/build.js?v=0e09e3652f",
@@ -107,8 +107,8 @@ const PRECACHE_SRC = [
   "./src/core/level/validate.js?v=37887e3ebc", "./src/core/mood.js?v=65a5548f9d",
   "./src/core/online-reward.js?v=fcff2983d5", "./src/core/path.js?v=3b439f4444", "./src/core/pickup.js?v=ba7e0246bc",
   "./src/core/practice.js?v=661ded7b93", "./src/core/progress-rules.js?v=2725a78774",
-  "./src/core/rain.js?v=e9612dbc08", "./src/core/rules.js?v=86cc1d2b3e", "./src/core/secrets.js?v=89d1f20043",
-  "./src/core/snake.js?v=1791476ff3", "./src/core/snapshot.js?v=e8d649b34b", "./src/core/soundloops.js?v=49a8482ac0",
+  "./src/core/rain.js?v=e9612dbc08", "./src/core/rules.js?v=12dd1739ed", "./src/core/secrets.js?v=89d1f20043",
+  "./src/core/snake.js?v=1791476ff3", "./src/core/snapshot.js?v=c99610532d", "./src/core/soundloops.js?v=49a8482ac0",
   "./src/core/tricks/aware.js?v=d70aa68ca3", "./src/core/tricks/bell.js?v=2c8f48f350",
   "./src/core/tricks/footprints.js?v=c59a923788", "./src/core/tricks/index.js?v=53909b2680",
   "./src/core/tricks/kit.js?v=f31ec951b7", "./src/core/tricks/puddles.js?v=b269263735",

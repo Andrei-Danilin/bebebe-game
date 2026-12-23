@@ -3,7 +3,7 @@
 import { CELL, CFG, COLS, GLOVES, levelsPerWorld, REWARD, ROWS, upgBonus, worldEase } from "./config.js";
 import { contestOf } from "./contest.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
-import { emit, logEcon, logEvent, orderedEvents } from "./events.js";
+import { emit, eventsSince, logEcon, logEvent } from "./events.js";
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { bigMood, bossPower } from "./mood.js";
 import { resolveWalls, steerTo } from "./path.js";
@@ -129,11 +129,12 @@ const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
 export const invOf = l => (perKid() ? l : gameInv());
 export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
 // what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
-// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests. isKid(l): the slot is a
+// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests. paid(slot): the slot is a
 // kid's (the Room: a kid who is away too, though a bot plays for him) — his counts hold his own actions, a bot's slot the bot's
-export function levelResult(win, isKid = l => l.kind === "player") {
-  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts(isKid);
-  const paid = slot => G.littles.some(l => l.slot === slot && isKid(l)), contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
+const playerSlot = slot => G.littles.some(l => l.slot === slot && l.kind === "player");
+export function levelResult(win, paid = playerSlot) {
+  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts(paid);
+  const contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
   return { world: G.world, n, time: s.time, win, nobodyOut: s.rests === 0, fast: s.time <= fastTarget(G.world, n),
     stats: { hugs: s.hugs, playerHugs: s.playerHugs, playerRescues: s.playerRescues, lastHugs: s.lastHugs, badges: contest ? badgesOf(contest) : 0, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 },
     perSlot, contest };
@@ -156,17 +157,15 @@ function eventSlot(e) {
   if (e.type === "spent") return e.slot;
   return G.littles[e.type === "rescued" ? e.helper : e.who]?.slot;
 }
-function perSlotCounts(isKid) {
-  const out = {}, whose = {};
+function perSlotCounts(paid) {
+  const out = {};
   for (const l of G.littles) {
-    out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rescues: 0, lastHugs: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
-    whose[l.slot] = { actor: isKid(l) ? "player" : "bot", from: l.countFrom ?? 0 };   // countFrom: the events logged before the slot's kid took it are not his
+    const c = out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rescues: 0, lastHugs: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
+    const kid = paid(l.slot), actor = kid ? "player" : "bot";
+    for (const e of eventsSince(kid ? l.countFrom ?? 0 : 0)) {   // countFrom: the events logged before the slot's kid took it are not his
+      if (eventSlot(e) === l.slot && (!ACTOR[e.type] || e[ACTOR[e.type]] === actor)) COUNTS[e.type]?.(c, e);
+    }
   }
-  const events = orderedEvents(), before = (G.eventSeq ?? 0) - events.length;
-  events.forEach((e, i) => {
-    const slot = eventSlot(e), who = whose[slot];
-    if (who && before + i + 1 > who.from && (!ACTOR[e.type] || e[ACTOR[e.type]] === who.actor)) COUNTS[e.type]?.(out[slot], e);
-  });
   return out;
 }
 export function winNow() {
@@ -460,7 +459,7 @@ function sendHome(l) {
   l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
   l.restSpot = { ...G.spawns.small[l.id] };
   G.stats.rests++;
-  countPlayer({ kind: l.fellAs ?? l.kind }, ["playerRests"]);   // by who fell: the slot may have changed hands
+  if ((l.fellAs ?? l.kind) === "player") G.stats.playerRests++;   // by who fell: the slot may have changed hands
   logEvent("rest", { who: l.id });
   if (G.attackToken === l) G.attackToken = null;
   emit("pop", { key: "out", args: [], x: l.x, y: l.y - 40, color: "#e5e7eb" });
