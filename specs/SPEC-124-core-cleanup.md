@@ -6,7 +6,7 @@ Branch: SPEC-124-core-cleanup
 Decided by: Andrei (2026-12-23, the second Fable review: the safe part of the simplification now, the rest after the closed test). No behaviour change.
 
 ## Goal
-Rules that are written several times in the core have one name, unused code and texts are gone, about 90 lines fewer; every game is the same game.
+Rules that are written several times in the core have one name, unused code and texts are gone, and every game is the same game; what came out: 25 lines more in `src/` and 5 fewer in `online/src/` (not the 90 fewer expected), `updateBig`'s complexity 71 -> 59, `checkContacts`' 21 -> 17 and `clearTo` out of the quality baseline.
 
 ## Out of scope
 - "A player walks Dad" (`big.player`, `inputs.big`): kept, SPEC-015 needs it.

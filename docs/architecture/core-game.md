@@ -66,7 +66,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   Determinism is tested at the fixed step (`tests/core/run.test.mjs`, `tests/core/step.test.mjs`).
 - **One name per rule** (use these, never a second copy):
   - "Dad can push now": `bigCanPush()` (`vision.js`).
-  - A level has ended, won or lost: `gameOver()` (`rules.js`; the Room's `isOver` is this).
+  - A level has ended, won or lost: `gameOver()` (`rules.js`; the Room asks it too).
   - The centre of a cell: `cellCenter(x, y)` / `centerOf(i)`; where a kid put out of Dad's house lands: `exitSpot(l)` (`grid.js`).
   - Where a hugging kid hangs: `hugSpot(big, l)` (`rules.js`; the online client's own hero too).
   - A player's or seat's slot id: `slotName(i)`; a shuffle: `shuffle(rnd, a)`; one rng stream from a seed: `mulberry32` (`util.js`).

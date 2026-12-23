@@ -30,6 +30,7 @@
 | timers | `dt`-based, in the owning module's tick (never frame counts or `setInterval` in game code) |
 | a piece of the 2D layer that is the same on most frames (plate, disc, stable text) | `ui/picture.js` (`platePicture`, `discPicture`, `labelPicture`, `fitText` / `labelFit` with `STABLE`; SPEC-112) |
 | texts | `I18N` + `L()` (`src/i18n.js`), four languages |
+| a game rule or formula of the core (can Dad push, a cell's centre, a slot's name, the game is over) | one name each: `docs/architecture/core-game.md` "One name per rule" |
 
 ## 3. Small, flat, readable
 - **A function does one thing.**
