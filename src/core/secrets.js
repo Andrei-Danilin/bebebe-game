@@ -107,7 +107,6 @@ function watchCloseCall(S, l) {
   k.dangerT = l.dangerT;
   if (before > CFG.DANGER_TIME - CFG.SECRETS.closecall.lastSecond && l.state === "ok" && canAct(l) && !inDanger(l)) fire("closecall", l.slot);
 }
-// the distance from the point to the rect (0: inside it)
 // a football a player kicked comes to the goal (the field's ponds are its goals): once per kick
 function watchGoal(S) {
   if (G.world !== "field") return;
