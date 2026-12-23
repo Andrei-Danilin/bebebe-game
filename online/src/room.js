@@ -29,6 +29,7 @@ const LOOP_HOOKS = { _stall: "stopLoop", _resume: "startLoop" };
 const REPORT_REFRESH_MS = 5 * 60_000;  // a room that has not reported for this long reports again at its next change (Stats prunes rooms silent for IDLE_ROOM_TTL + EMPTY_ROOM_TTL)
 const ALARM_SLACK_MS = 50;           // an alarm may run a hair before the time it was set for
 const WIPE_RETRY_MS = 60_000;        // a closed room whose rows the platform would not delete asks again this far on (SPEC-072)
+const PLAY_TYPES = ["input", "econAck", "resultAck", "foundAck", "netdebug"];   // sent by a playing kid, many times a second: they change no lobby choice (takePlay)
 
 // a random string of crypto bytes in URL-safe base64 (24 bytes = 32 characters): tokens, owner keys
 function randomString() {
@@ -545,13 +546,11 @@ export class Room extends DurableObject {
     if (!mine) return send(ws, errorMsg("needHello"));
     if (msg.type !== "leave") mine.acted = true;                      // he did something beyond hello and ping: his slot is not a hello-then-drop (see drop)
     if (OWNER_TYPES.includes(msg.type) && me.slot !== L.owner) return send(ws, errorMsg("notOwner"));
+    // input and the acks come many times a second and change no lobby choice: handled before the "before" text below is built
+    if (PLAY_TYPES.includes(msg.type)) return this.takePlay(ws, me, mine, msg);
     // a lobby message that changes nothing writes nothing and tells nobody: the lobby's choices before and after
     const before = JSON.stringify([mine.look, mine.name, mine.gear, L.map, L.mapFor, L.nextMap, L.world, L.n, L.locked, L.step]);
     switch (msg.type) {
-      case "input": return this.takeInput(me.slot, msg);
-      case "econAck": case "resultAck": return this.ack(me.slot, mine, msg);
-      case "netdebug": this.atts.set(ws, { ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
-      case "foundAck": return this.ackFind(mine, msg.id);            // SPEC-076: his save has it: no more resending
       case "setLook": mine.look = msg.look; break;
       case "setName": mine.name = { adj: msg.adj, animal: msg.animal }; break;
       case "setGear": this.takeGear(me.slot, mine, msg); break;
@@ -592,6 +591,16 @@ export class Room extends DurableObject {
     this.touch();
     if (this.game && (msg.type === "setLook" || msg.type === "setName")) humanJoined(this.game, me.slot, mine);   // the game carries the look and name
     await this.changed({ gated: true });
+  }
+
+  // the PLAY_TYPES of a joined kid
+  takePlay(ws, me, mine, msg) {
+    switch (msg.type) {
+      case "input": return this.takeInput(me.slot, msg);
+      case "netdebug": this.atts.set(ws, { ...me, nd: msg.on ? 1 : 0 }); return;   // SPEC-062: the network panel was switched on or off while connected
+      case "foundAck": return this.ackFind(mine, msg.id);            // SPEC-076: his save has it: no more resending
+      default: return this.ack(me.slot, mine, msg);                   // econAck, resultAck
+    }
   }
 
   // the HOST's entitlement (the owner's hello): the Full game's rules apply to the room through him, a joiner's never counts; everything is open unless enforced
