@@ -3,7 +3,7 @@
 import { CELL, CFG, COLS, GLOVES, levelsPerWorld, REWARD, ROWS, upgBonus, worldEase } from "./config.js";
 import { contestOf } from "./contest.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
-import { emit, logEcon, logEvent } from "./events.js";
+import { emit, logEcon, logEvent, orderedEvents } from "./events.js";
 import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
 import { bigMood, bossPower } from "./mood.js";
 import { resolveWalls, steerTo } from "./path.js";
@@ -64,7 +64,7 @@ function push(t, wide = false) {
     emit("sfx", { name: "shield", slot: t.slot });
     return;
   }
-  t.state = "down"; t.downTimer = CFG.DOWN_TIME; t.rescue = 0; t.helped = false; t.path = []; t.dangerT = 0;
+  t.state = "down"; t.fellAs = t.kind; t.downTimer = CFG.DOWN_TIME; t.rescue = 0; t.helped = false; t.path = []; t.dangerT = 0;
   logEvent("push", { who: t.id, blocked: false }); logEvent("down", { who: t.id, kind: t.kind });
   t.botWait = rand(CFG.BOT_RESCUE_DELAY[0], CFG.BOT_RESCUE_DELAY[1]);   // боты пойдут спасать чуть позже
   t.kx = Math.cos(a) * 360; t.ky = Math.sin(a) * 360;
@@ -123,16 +123,17 @@ function winSoon() { G.pendingWin = CFG.HUG_ANIM; G.big.stun = 99; G.phase = "hu
 // the game is won (phase "won"): the result event (the client pays the reward and shows the win screen)
 // the stock the game spends from — a practice game's own, else the game's (local play: the shared pool the client
 // keeps equal to the saves); the glove of player pi (his slot's, while the stock has its charges; none in practice)
-export const gameInv = () => (G.tutorialGame ? G.tutorialInv : G.stock);
+const gameInv = () => (G.tutorialGame ? G.tutorialInv : G.stock);
 // SPEC-013: an online game spends per kid — his own kisses, kits and glove charges are fields of his Little One (the slot's gear); every other game has the one shared stock
 const perKid = () => G.net.startsWith("online") && !G.tutorialGame;
 export const invOf = l => (perKid() ? l : gameInv());
 export const gloveOf = pi => { const l = G.littles[pi], g = l && l.glove; return !G.tutorialGame && g && g !== "none" && (perKid() ? l.gloveCharges : G.stock.gloves[g]) > 0 ? g : null; };
 // what a level ended with — plain data for the client and computeReward (progress-rules.js). stats: the counts the
-// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests
-export function levelResult(win) {
-  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts();
-  const paid = slot => G.littles.find(l => l.slot === slot)?.kind === "player", contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
+// reward reads; perSlot: per slot hugs, pushes, star coins, kisses / kits / glove charges used, rests. isKid(l): the slot is a
+// kid's (the Room: a kid who is away too, though a bot plays for him) — his counts hold his own actions, a bot's slot the bot's
+export function levelResult(win, isKid = l => l.kind === "player") {
+  const n = clamp(G.level, 1, levelsPerWorld()), s = G.stats, perSlot = perSlotCounts(isKid);
+  const paid = slot => G.littles.some(l => l.slot === slot && isKid(l)), contest = win ? contestOf(perSlot, paid) : null;   // SPEC-109: badges only on a win
   return { world: G.world, n, time: s.time, win, nobodyOut: s.rests === 0, fast: s.time <= fastTarget(G.world, n),
     stats: { hugs: s.hugs, playerHugs: s.playerHugs, playerRescues: s.playerRescues, lastHugs: s.lastHugs, badges: contest ? badgesOf(contest) : 0, rests: s.rests, starCoins: s.starCoins, rainCoins: s.rainCoins ?? 0 },
     perSlot, contest };
@@ -148,18 +149,24 @@ const COUNTS = Object.freeze({
   star: c => { c.starCoins += CFG.STAR_COINS; },
   rest: c => { c.rests++; },
   spent: (c, e) => { c[USED[e.kind]]++; } });
+// the field of an event that says who acted, "player" or "bot"
+const ACTOR = Object.freeze({ hug: "kind", rescued: "by" });
 // the slot an event counts for: the one that spent, the helper who rescued (SPEC-109), else the kid it is about
 function eventSlot(e) {
   if (e.type === "spent") return e.slot;
   return G.littles[e.type === "rescued" ? e.helper : e.who]?.slot;
 }
-function perSlotCounts() {
-  const out = {};
-  for (const l of G.littles) out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rescues: 0, lastHugs: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
-  for (const e of G.events) {
-    const c = out[eventSlot(e)];
-    if (c) COUNTS[e.type]?.(c, e);
+function perSlotCounts(isKid) {
+  const out = {}, whose = {};
+  for (const l of G.littles) {
+    out[l.slot] = { hugs: 0, pushes: 0, starCoins: 0, kissesUsed: 0, kitsUsed: 0, gloveChargesUsed: 0, rests: 0, rescues: 0, lastHugs: 0, rainCoins: (G.rain && G.rain.got[l.slot]) || 0 };   // SPEC-051: the rain's coins per slot are paid (the Room), so they come from the rain itself, not the ring log
+    whose[l.slot] = { actor: isKid(l) ? "player" : "bot", from: l.countFrom ?? 0 };   // countFrom: the events logged before the slot's kid took it are not his
   }
+  const events = orderedEvents(), before = (G.eventSeq ?? 0) - events.length;
+  events.forEach((e, i) => {
+    const slot = eventSlot(e), who = whose[slot];
+    if (who && before + i + 1 > who.from && (!ACTOR[e.type] || e[ACTOR[e.type]] === who.actor)) COUNTS[e.type]?.(out[slot], e);
+  });
   return out;
 }
 export function winNow() {
@@ -445,18 +452,20 @@ export function updateDowned(dt) {
       emit("pop", { key: "saved", args: [], x: l.x, y: l.y - 40, color: "#7CFC9A" });
       emit("burst", { kind: "star", x: l.x, y: l.y - 10, n: 10, color: "#7CFC9A" });
       emit("sfx", { name: "rescue", slot: helper.slot });
-    } else if (timed() && l.downTimer <= 0) {   // (after the 3rd rest of this step nobody else is sent home)   // никто не помог — встаёт и хромает в домик отдыхать
-      l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
-      l.restSpot = { ...G.spawns.small[l.id] };
-      G.stats.rests++;
-      countPlayer(l, ["playerRests"]);
-      logEvent("rest", { who: l.id });
-      if (G.attackToken === l) G.attackToken = null;
-      emit("pop", { key: "out", args: [], x: l.x, y: l.y - 40, color: "#e5e7eb" });
-      emit("sfx", { name: "out", slot: l.slot });
-      checkLoss();
-    }
+    } else if (timed() && l.downTimer <= 0) sendHome(l);   // никто не помог (after the 3rd rest of this step nobody else is sent home)
   }
+}
+// nobody helped in time: he gets up and limps to the kids' house to rest
+function sendHome(l) {
+  l.state = "home"; l.path = []; l.rescue = 0; l.helped = false;
+  l.restSpot = { ...G.spawns.small[l.id] };
+  G.stats.rests++;
+  countPlayer({ kind: l.fellAs ?? l.kind }, ["playerRests"]);   // by who fell: the slot may have changed hands
+  logEvent("rest", { who: l.id });
+  if (G.attackToken === l) G.attackToken = null;
+  emit("pop", { key: "out", args: [], x: l.x, y: l.y - 40, color: "#e5e7eb" });
+  emit("sfx", { name: "out", slot: l.slot });
+  checkLoss();
 }
 // Дом Большого: кто в состоянии ok простоял внутри DANGER_TIME — вылетает за дверь, голова кружится (нога цела)
 export function updateDanger(dt) {

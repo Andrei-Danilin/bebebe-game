@@ -23,6 +23,7 @@ export function makeGame(lobby, { seed, auto = false, map = null } = {}) {
   // SPEC-076: the kids who said in their hello what stickers they own (and are here now) each get their own copy of the level's find
   const findSlots = Object.fromEntries(lobby.slots.flatMap((s, i) => (s && s.awayUntil === null && s.finds ? [[slotName(i), s.finds]] : [])));
   const game = createGame({ world: lobby.world, n: lobby.n, seed, mode: "online-a", slots, replay, findSlots });
+  lobby.slots.forEach((s, i) => { if (s) game.littles[i].kid = s.joined; });   // whose counts the slot holds (takeSlot)
   if (auto) game.autoOn = true;   // tests only (TEST_AUTO): the core's autopilot plays the human slots
   return game;
 }
@@ -31,7 +32,16 @@ const nameOf = s => (s.name ? `${s.name.adj}.${s.name.animal}` : null);   // the
 // a slot changes hands in a running game; `gear` (a join, or the first setGear of a kid who has none yet) puts his kisses, kits and glove into his Little One — a look or name
 // change never touches his stock
 const putGear = (l, g) => Object.assign(l, gearFields(g));
+// a slot passes to another kid than the one whose counts it holds: his start here; the last one's rain coins and the events still to be sent are not his
+function takeSlot(game, i, s) {
+  const l = game.littles[i];
+  if (l.kid === s.joined) return;
+  Object.assign(l, { kid: s.joined, countFrom: game.eventSeq ?? 0 });
+  if (game.rain) game.rain.got[l.slot] = 0;
+  if (game.fx) game.fx = game.fx.filter(e => !(e.type === "game" && e.e.slot === l.slot));
+}
 export const humanJoined = (game, i, s, { gear = false } = {}) => withGame(game, () => {
+  takeSlot(game, i, s);
   const changed = setSlotKind(game, i, "player", { look: s.look, name: nameOf(s), upgrades: s.gear?.upgrades });
   if (gear) putGear(game.littles[i], s.gear ?? {});
   return changed;
@@ -105,7 +115,11 @@ export class InputQueue {
     this.noteArrival();
     this.q.push({ mx: m.mx, my: m.my, tiptoe: m.tiptoe, kiss: m.kiss, kit: m.kit, n: steps });
     let queued = this.q.reduce((x, e) => x + e.n, 0) + this.rem;
-    while (queued > this.max && this.q.length > 1) { const e = this.q.shift(); this.consumed += e.n; queued -= e.n; }
+    while (queued > this.max && this.q.length > 1) {
+      const e = this.q.shift(), next = this.q[0];
+      this.consumed += e.n; queued -= e.n;
+      next.kiss ||= e.kiss; next.kit ||= e.kit;   // a press is not lost with its steps
+    }
     return true;
   }
   /** a step with no input to play: counted (per snapshot for the panel, per level for the log); he does not move (never walks on a stale stick). null before his first input (the level has only begun) */
@@ -242,12 +256,15 @@ export const pinPlay = (lobby, entitlement = FULL) => ({ slot: lobby.owner, hash
  * @returns {{ results: any[], owner: null | { slot: number, hash: string, gain: any, opened: any, entitlement: string, split: any } }} results[i] is slot i's message (the Room sends the ones of kids in the room)
  */
 export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
-  const r = withGame(game, () => levelResult(game.phase === "won"));   // (a game that ends is won or lost: SPEC-110)
-  const { perSlot, contest: _core, ...level } = r, count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
+  const count = lobby.slots.length, slots = Array.from({ length: count }, (_, i) => i);
+  // the kids of the room (here): their counts are their own actions, and they are paid
+  const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName));
+  const r = withGame(game, () => levelResult(game.phase === "won", l => paidSlots.has(l.slot)));   // (a game that ends is won or lost: SPEC-110)
+  const { perSlot, contest: _core, ...level } = r;
   const base = i => ({ type: "result", id, slot: i, ...level, mine: perSlot[slotName(i)] ?? null });
   if (!level.win) return { results: slots.map(i => lostResult(base(i), level)), owner: null };   // SPEC-110: a lost level pays every kid as leaving early; it opens nothing
-  // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room (here) are paid, a bot's badge is shown only
-  const paidSlots = new Set(slots.filter(i => here(lobby.slots[i], now)).map(slotName)), contest = contestOf(perSlot, s => paidSlots.has(s));
+  // SPEC-109: the contest — every kid of the level takes part (the bots too); the kids of the room are paid, a bot's badge is shown only
+  const contest = contestOf(perSlot, s => paidSlots.has(s));
   const badgesOf = i => contest.rows.find(q => q.slot === slotName(i))?.badges.length ?? 0;
   const play = lobby.play ?? null, entitlement = play?.entitlement ?? FULL;
   const ownerSlot = play && play.hash !== null && here(lobby.slots[play.slot], now) && lobby.slots[play.slot].tokenHash === play.hash ? play.slot : null;
@@ -287,9 +304,9 @@ export function resultsOf(game, lobby, { id = 0, now = Date.now() } = {}) {
 }
 // tests only: what a level's play left behind — hugs[i] hugs, rescues[i] rescues, stars[i] star pickups of kid i, as the events and counts the result reads
 function logCounts(game, spec) {
-  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); };
-  (spec.hugs ?? []).forEach((n, i) => times(n, () => { logEvent("hug", { who: i }); game.stats.hugs++; game.stats.playerHugs++; }));
-  (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: "player", helper: i }); game.stats.playerRescues++; }));
+  const times = (n, fn) => { for (let k = 0; k < Math.min(n, CFG.ONLINE.RESULT_LINE_MAX); k++) fn(); }, kind = i => game.littles[i]?.kind;
+  (spec.hugs ?? []).forEach((n, i) => times(n, () => { logEvent("hug", { who: i, kind: kind(i) }); game.stats.hugs++; game.stats.playerHugs++; }));
+  (spec.rescues ?? []).forEach((n, i) => times(n, () => { logEvent("rescued", { who: i, by: kind(i), helper: i }); game.stats.playerRescues++; }));
   (spec.stars ?? []).forEach((n, i) => times(n, () => { logEvent("star", { who: i }); game.stats.starCoins += CFG.STAR_COINS; }));
 }
 // TEST HOOK (TEST_HOOKS=1 only; room.js): the players' 3rd rest now — the loss beat starts, the level is lost after CFG.LOSE_BEAT s (SPEC-110); `spec` as forceWin's; only in a level that is being played
