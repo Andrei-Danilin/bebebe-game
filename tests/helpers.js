@@ -441,7 +441,7 @@ const nextController = page => page.evaluate(() => new Promise((res, rej) => {
 // SPEC-109: the events and counts of a contest in the running game (the win screen's rows read the event log, the reward reads the stats): hugs[i] / rescues[i] of Little One i, `last` = the kid whose hug took the last heart
 async function playContest(page, spec) {
   await page.evaluate(({ hugs = [], rescues = [], last = null }) => {
-    const g = window.__bb.game, push = (type, d) => g.events.push({ t: 1, type, ...d }), ls = g.littles, sum = (list, pick) => list.reduce((s, n, i) => s + (pick(ls[i]) ? n : 0), 0);
+    const g = window.__bb.game, push = (type, d) => { g.events.push({ t: 1, type, ...d }); g.eventSeq = (g.eventSeq ?? 0) + 1; }, ls = g.littles, sum = (list, pick) => list.reduce((s, n, i) => s + (pick(ls[i]) ? n : 0), 0);
     hugs.forEach((n, i) => { for (let k = 0; k < n; k++) push("hug", { who: i, kind: ls[i].kind, last: last === i && k === n - 1 }); });
     rescues.forEach((n, i) => { for (let k = 0; k < n; k++) push("rescued", { who: (i + 1) % ls.length, by: ls[i].kind, helper: i }); });
     const player = l => l.kind === "player";
