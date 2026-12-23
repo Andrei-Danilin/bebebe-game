@@ -1,6 +1,6 @@
 # SPEC-122 — Bugs of the second Fable review
 
-Status: ready
+Status: done (merged by "Merge SPEC-122", see git log)
 Complexity: M
 Branch: SPEC-122-review-bugs
 Decided by: Andrei (2026-12-23): run the fixes of the second whole-code review; and "yes, we wait 60 seconds": an online level whose last connected kid drops waits for him (AC 6). The technical shape is Claude's. No kids' rule changes.
