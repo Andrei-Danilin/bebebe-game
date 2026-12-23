@@ -25,7 +25,7 @@ import { BIG_SKINS, DAD_EXTRAS, SLOTS } from "../core/wardrobe.js";
 import { detectLang, HTML_LANG, lang, LANGS, setCurrentLang } from "../i18n.js";
 import { SEEN_IDS } from "../story.js";
 import { BOT_SLOTS, namesFrom, noNames, setNamesTyped, typedNames } from "./names.js";
-import { MODES } from "./quality.js";
+import { MODES, TIERS } from "./quality.js";
 import { ports } from "./ports.js";
 import { inMenus, ui } from "./state.js";
 import { adoptWorn, cloneSkins, fitOutfitsToOwned, loadOutfits, outfitsFromIds, outfitsToIds, setSkinKeep, setSkinSel, skinKeep } from "./outfits.js";
@@ -40,7 +40,7 @@ import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } fro
  * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, extra?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id
  * @typedef {{ version: number, progress: Progress,
  *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string, dadExtra?: string }, names: { p1: string, p2: string, big: string, bots: string[] },
- *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
+ *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, qualityAuto?: { tier: string, starts: number }, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
 // the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt; 3: SPEC-077 progress.secrets — the parents' code carries them, so a build that knows only 1 refuses it ("update the game")
@@ -50,7 +50,7 @@ export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-sa
   migration: "bebebe-save-before-migration", reset: "bebebe-save-before-reset", reset2: "bebebe-save-before-reset-2", import: "bebebe-save-before-import", restore: "bebebe-save-before-restore", marker: "bebebe-save-erased", errors: "bebebe-errors", probe: "bebebe-probe" });
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);
 export const COPY_NAMES = Object.freeze(["backup", "session", "migration", "reset", "reset2", "import", "restore"]);   // backup → session → snapshots (newest first)
-const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "settings", "entitlement", "online", "rev"];
+const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "qualityAuto", "settings", "entitlement", "online", "rev"];
 const WORLD_FIELDS = ["unlocked", "stars", "won"];
 
 let backend = localBackend;
@@ -74,6 +74,8 @@ let langAsked = null;
 // SPEC-040: the picture quality a grown-up chose on the grown-ups page — "auto" | "high" | "medium" | "low"; null: no field (never chosen: auto).
 // A device's setting: a code or an import does not carry it, a restore keeps this device's
 let qualityPref = null;
+// SPEC-123: the tier auto stepped down to in play on a touch device — { tier: "medium" | "low", starts: the starts begun at it since }; null: nothing remembered. A device's setting like the quality
+let qualityAuto = null;
 // SPEC-047: the Music and Sounds switches — { music, sfx, … } (default on; null: no field yet, every switch on). A device's setting like the quality: a code or an import
 // does not carry it, a restore keeps this device's. An old save with `muted: true` (and no settings) turns both off; its `muted` stays as it was written. ui.music / ui.sfx follow it
 let settings = null;
@@ -98,9 +100,11 @@ export function fingerprint(t) {
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(16).padStart(8, "0");
 }
+// a stored qualityAuto this build can follow (a step down never leads to the first tier), else null
+const validAuto = v => (plainObj(v) && TIERS.indexOf(v.tier) > 0 && Number.isInteger(v.starts) && v.starts >= 0 ? { ...v } : null);
 // the root of a save: a plain object with a whole version ≥ 1 and a progress object (else broken)
 export const validSave = s => plainObj(s) && Number.isInteger(s.version) && s.version >= 1 && plainObj(s.progress);
-const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), settings: plainObj, entitlement: plainObj, online: plainObj, rev: () => true };   // rev is never held: writeMain stamps it
+const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), qualityAuto: v => !!validAuto(v), settings: plainObj, entitlement: plainObj, online: plainObj, rev: () => true };   // rev is never held: writeMain stamps it
 const navLangs = () => (navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]);
 function applyLang(l) { setCurrentLang(l); document.documentElement.lang = HTML_LANG[l] || l; }
 const PLAYERS = ["p1", "p2"];
@@ -206,6 +210,7 @@ function saveObject() {
   if (persist) out.persist = { ...persist };
   if (langAsked !== null) out.langAsked = langAsked;
   if (qualityPref !== null) out.quality = qualityPref;
+  if (qualityAuto !== null) out.qualityAuto = { ...qualityAuto };
   if (settings !== null) out.settings = { ...settings };
   if (entitlementRaw !== null) out.entitlement = { ...entitlementRaw };
   if (onlineRaw !== null) out.online = { ...onlineRaw };
@@ -353,6 +358,7 @@ function useSave(s) {
   persist = plainObj(s.persist) ? { ...s.persist } : null;
   langAsked = typeof s.langAsked === "boolean" ? s.langAsked : null;
   qualityPref = MODES.includes(s.quality) ? s.quality : null;
+  qualityAuto = validAuto(s.qualityAuto);
   settings = settingsOf(s);
   // a record that is an object is kept whole (its unknown fields too); anything else of this version (7, "full") is no record — free, and not written back, like a quality that is no tier;
   // a NEWER version's invalid one is held unchanged by holdSave (TOP_VALID)
@@ -373,6 +379,7 @@ function migrateOld(old, gifts, first = false) {
   future = false; futureVersion = SAVE_VERSION; persist = null;
   langAsked = first ? false : null;           // SPEC-032: nothing stored at all → the language screen asks (until answered)
   qualityPref = null;
+  qualityAuto = null;
   settings = null; applySettings();
   entitlementRaw = null;
   onlineRaw = null;
@@ -516,7 +523,10 @@ export const persistState = () => (persist ? { ...persist } : null);
 export const langPending = () => langAsked === false;
 // SPEC-040: the grown-ups' choice of picture quality (null: never chosen = auto); written through the save queue like everything else
 export const qualityChoice = () => qualityPref;
-export function setQualityChoice(m) { if (MODES.includes(m) && qualityPref !== m) { qualityPref = m; queueSave(); } }
+export function setQualityChoice(m) { if (MODES.includes(m) && (qualityPref !== m || qualityAuto)) { qualityPref = m; qualityAuto = null; queueSave(); } }   // a choice by hand forgets the step down
+// SPEC-123: what a touch device remembers of an automatic step down (a copy; null: nothing) and its writer (adaptive.js)
+export const qualityAutoField = () => validAuto(qualityAuto);
+export function setQualityAutoField(v) { qualityAuto = validAuto(v); queueSave(); }
 // SPEC-047: the switches of a stored save: settings.music / settings.sfx (anything but false is on); no settings and `muted: true` (an old save): both off
 const settingsOf = s => (plainObj(s.settings) ? { ...s.settings, music: s.settings.music !== false, sfx: s.settings.sfx !== false } : s.muted === true ? { music: false, sfx: false } : null);
 const applySettings = () => { ui.music = settings ? settings.music !== false : true; ui.sfx = settings ? settings.sfx !== false : true; };
@@ -573,12 +583,12 @@ function takeSave(s, before = saveObject()) {
 // SPEC-066: when the loader throws on it, saving stays on and → false
 function replaceWith(s, key) {
   flushSaves(); checkStored();             // SPEC-071: the newest save of another window first — the snapshot and the replaced game are not stale memory
-  const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepSettings = settings, keepEntitlement = entitlementRaw;
+  const keepMigrated = migrated, keepPersist = persist, keepAsked = langAsked, keepQuality = qualityPref, keepAuto = qualityAuto, keepSettings = settings, keepEntitlement = entitlementRaw;
   let before, snapshot;
   try { before = saveObject(); snapshot = wrapCopy(JSON.stringify(before)); } catch (e) { ports.logError(e); return false; }   // before anything is replaced: a throw here leaves no flag set
   const ok = takeSave(s, before);
   if (ok) write(key, snapshot);
-  migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
+  migrated = keepMigrated; persist = keepPersist; langAsked = keepAsked; qualityPref = keepQuality; qualityAuto = keepAuto; settings = keepSettings; entitlementRaw = keepEntitlement; applySettings();
   return ok;
 }
 // a grown-up restored or reset: the broken copy is no longer needed
@@ -661,7 +671,7 @@ const unb64url = s => { const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/")
 export function saveCode() {
   flushSaves();
   const s = saveObject();
-  delete s.migrated; delete s.persist; delete s.langAsked; delete s.quality; delete s.settings; delete s.entitlement;
+  delete s.migrated; delete s.persist; delete s.langAsked; delete s.quality; delete s.qualityAuto; delete s.settings; delete s.entitlement;
   const json = JSON.stringify(s);
   return `BB1.${b64url(json)}.${fingerprint(json)}`;
 }

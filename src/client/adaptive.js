@@ -6,13 +6,14 @@
 //  - Play: in auto mode a p95 of the frame times above p95Ms (D-17) over windowS seconds, for afterS seconds, drops one tier (a pause, a menu, a level just built or a hidden tab do not count); never up
 //    during a run. The shadow map and the pixel ratio change at once; the MSAA and the decor at the next level build or pause.
 //  - A touch device is never probed: auto starts at LOOK.QUALITY.touchStart (SPEC-097), no retry, no note; the note (once per session, SPEC-075) comes only below that tier.
+//  - SPEC-123: a touch device remembers a step down: the next LOOK.QUALITY.retryStarts starts begin at that tier, then touchStart is tried again.
 //  - The Settings screen and the grown-ups page: Auto / High / Medium / Low (setQualityMode), saved and applied at once.
 // Client module.
 
 import { LOOK } from "./look.js";
 import { watchGl } from "./lifecycle.js";
 import { MODES, monitorFrame, newMonitor, noteStepDown, pickTier, lowerTier, Q, setMode, setProbe, setProbe2, setTier, simplified, startTier } from "./quality.js";
-import { qualityChoice, setQualityChoice } from "./save.js";
+import { qualityAutoField, qualityChoice, setQualityAutoField, setQualityChoice } from "./save.js";
 import { CSS_H, CSS_W, isTouch } from "./screen.js";
 import { camera, renderer, scene } from "./three/setup.js";
 import { applyPendingTier, applyTier3D, setCanvasHook } from "./three/tier.js";
@@ -21,14 +22,25 @@ const monitor = newMonitor();
 let lastMode = "";
 let noteDone = false;   // the quality note: shown this session already (the player left the home screen while it was drawn, or chose a tier by hand)
 let noteDrawn = false;  // the home screen drew the note in the frame(s) since the home screen was entered (a phone shows one note: the new version's, ui/home.js, may hide this one)
+/** @type {string | null} */ let remembered = null;   // the tier this start takes from an earlier step down (a touch device in auto)
 /** @type {number | null} */ let retryIdleS = null;   // seconds of the home screen since the start, while the one retry of the start probe is waiting; null: none waits
 
+// one start at the remembered tier, counted; after retryStarts of them it is forgotten and the device's own start tier is tried again (by starts, not days: a phone
+// that is not played learns nothing new), so one hot day does not pin a good phone for ever
+function useRemembered() {
+  const r = qualityAutoField();
+  if (!r) return null;
+  const again = r.starts >= LOOK.QUALITY.retryStarts;
+  setQualityAutoField(again ? null : { ...r, starts: r.starts + 1 });
+  return again ? null : r.tier;
+}
 // before the renderer exists (main.js, after the save is read): the tier the renderer is made with — MSAA is part of it
 export function earlyQuality() {
   const pin = typeof window !== "undefined" ? window.__bbQuality : null;
   const m = MODES.includes(pin) ? pin : (MODES.includes(qualityChoice()) ? qualityChoice() : "auto");
   setMode(m, MODES.includes(pin));
-  setTier(m === "auto" ? "high" : m);
+  remembered = m === "auto" && isTouch && !Q.pinned ? useRemembered() : null;
+  setTier(m === "auto" ? remembered ?? "high" : m);
 }
 // the start probe: ms per frame of the home scene at the high tier (median after the shader-compiling frames), the GPU waited for
 function probe(second) {
@@ -60,7 +72,7 @@ export function initQuality() {
 }
 // the game picks the tier by itself (the start; "Auto" chosen again: defer false): a touch device is never probed (SPEC-097: no measuring of the shader compiling, no retry, no note), the others probe
 function autoStart(defer) {
-  if (isTouch) { applyTier3D(startTier(true), defer); return; }
+  if (isTouch) { applyTier3D(remembered ?? startTier(true), defer); return; }
   pick(defer);
   if (defer) retryIdleS = Q.tier === "high" ? null : 0;   // a medium start gets one more probe on the idle home screen
 }
@@ -69,6 +81,7 @@ export function setQualityMode(m) {
   if (!MODES.includes(m)) return;
   setMode(m);
   if (!Q.pinned) setQualityChoice(m);
+  remembered = null;
   retryIdleS = null;                                   // a choice by hand, or a re-pick, is never overridden by the start's retry
   noteDone = true;                                     // ... and the player who chose is not told about the picture
   if (m === "auto") autoStart(false); else applyTier3D(m);
@@ -82,6 +95,12 @@ function retryProbe(realS, mode) {
   retryIdleS = null;
   if (Q.mode === "auto" && !Q.steps) pick(true, true);   // (a step-down in play came first: it stands)
 }
+// one tier down in play; a touch device keeps it for its next starts
+function stepDown() {
+  noteStepDown();
+  applyTier3D(lowerTier(Q.tier), true);
+  if (isTouch && !Q.pinned) setQualityAutoField({ tier: Q.tier, starts: 0 });
+}
 // once a frame (main.js): the step-down rule
 export function qualityFrame(realS, mode, nowMs) {
   if (mode !== lastMode) {
@@ -91,7 +110,7 @@ export function qualityFrame(realS, mode, nowMs) {
   if (retryIdleS !== null) retryProbe(realS, mode);
   if (mode === "pause" && Q.pending) applyPendingTier(true);   // the MSAA and the decor of a step down: now that no frame of play is lost
   if (Q.mode !== "auto" || mode !== "play" || Q.tier === "low") return;
-  if (monitorFrame(monitor, realS * 1000, nowMs)) { noteStepDown(); applyTier3D(lowerTier(Q.tier), true); }
+  if (monitorFrame(monitor, realS * 1000, nowMs)) stepDown();
 }
 /** the home screen shows the note "Picture simplified for smooth play · Change": auto runs below the device's start tier (high on a computer, touchStart on a touch device: SPEC-097; and the start's retry may not bring high any more), once per session */
 const qualitySimplified = () => simplified(Q.mode, Q.tier, isTouch);
