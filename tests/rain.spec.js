@@ -293,7 +293,7 @@ test("SPEC-112 AC 6: the coins of the rain are four draw calls of coins, whateve
   expect(a.drawn).toBe(4);
   expect(a.counts.sort((x, y) => x - y), "an instance per coin for the edge, the glint and the ring, two for the faces").toEqual([a.field, a.field, a.field, 2 * a.field]);
   // twice the coins: the same objects, the same geometries
-  await page.evaluate(() => { const r = window.__bb.game.rain; r.coins.push(...r.coins.map(c => ({ ...c, id: c.id + 1000 }))); });
+  await page.evaluate(() => { const r = window.__bb.game.rain; r.coins.push(...r.coins.map(c => ({ ...c, id: c.id + 1000 }))); window.__bb.mode = "play"; window.__bb.mode = "pause"; });   // a paused scene that has settled is drawn again only for a new screen
   await frames(page); await frames(page);
   const d = await probe();
   expect(d.coins).toBe(2 * a.field);
