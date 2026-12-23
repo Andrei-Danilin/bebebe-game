@@ -48,6 +48,8 @@ export const LOOK = {
   WARM_START_MS: 4000,       // SPEC-099: ms — the longest the start waits for shader compile behind the splash
   TEXT_MEMO_MAX: 6000,       // entries of the text-width / text-fit memos before they are emptied
   FADE_SETTLED: 0.01,        // roof / tree / bush fade closer than this to its goal is settled (a frozen scene is not redrawn)
+  FOLIAGE_FADE_RATE: 13.4,   // 1/s — a tree or bush goes 1 − e^(−rate·dt) of the way to its goal (SPEC-123; a fifth of it in a frame at 60 fps)
+  FADE_DT_MAX: 0.25,         // s — the longest gap between two drawn frames a roof / tree / bush fade counts
   MINIMAP_FADE_TIME: 0.2,    // сек — от полной до бледной (и обратно)
   // UI px и доли: цвета и прозрачность слоёв, dots — точки героев, ringW / frame / border — кольцо и рамки
   MINIMAP_LOOK: { dark: 0.65, zone: 0.18, zoneLine: 1, bush: 0.3, tree: 0.45, outline: 1, dot: 3, rest: 0.5, cone: 0.35, coneCalm: 0.25,
@@ -160,6 +162,7 @@ export const LOOK = {
     medium: { dprCap: 1.5,                         msaa: true,  shadow: { desktop: 1024, touch: 0 }, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: { desktop: 512,  touch: 0 }, grain: false, decor: 0.5 },
     touchStart: "medium",   // SPEC-097: the tier auto starts at on a touch device, with no probe
+    retryStarts: 10,        // SPEC-123: the starts a touch device begins at the tier it stepped down to, before touchStart is tried again
     probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500, slowMs: 25, slowShare: 0.25 }
   },
@@ -236,7 +239,7 @@ export const LOOK = {
     bear: { hat: 0.8 } },
   // SPEC-021: домики (art/15_houses). Крыша домика маленьких светится зелёным (glow, glowK), пока не погасла; faded / hide / fade / behind / near — «кто-то внутри»;
   // kid — домик маленьких, big — грязный домик папы; park … winter — дома каждого мира (SPEC-044)
-  HOUSE_LOOK: { roofH: 1.3, eave: 0.2, side: 0.72, snowN: 9, faded: 0.1, hide: 0.13, fade: 0.25, behind: 1.5, near: 1.5,
+  HOUSE_LOOK: { roofH: 1.3, eave: 0.2, side: 0.72, snowN: 9, faded: 0.1, hide: 0.13, fadeRate: 4.14, behind: 1.5, near: 1.5,
     kid: { glow: "#4ade80", glowK: 0.35, roof: "#3f86d1", plank: "#2f6db0", planks: 7, chimney: "#9fd3f5", door: "#4a90d9", leafW: 0.9, leafH: 0.66, heart: "#ff7eb3", heartS: 0.11, heartY: 0.42, mat: 0.22, flowers: ["#f472b6", "#facc15", "#ffffff", "#c084fc"], flowerN: 6, leaf: "#3f8a24" },
     big: { roof: "#7b5b49", crook: 0.08, patches: ["#8fa3b8", "#5e4434", "#9a8a62"], stitch: "#2b1d14", chimney: "#b5483a", mud: "#6b4a2b", stains: 4, sock: "#e5e7eb", sockToe: "#9ca3af",
       shirt: "#cbd5e1", line: "#5b4636", bin: "#8a939b", trash: ["#65a30d", "#a16207", "#64748b", "#f59e0b", "#ef4444"], stink: "#6f9a45", stinkN: 3,
