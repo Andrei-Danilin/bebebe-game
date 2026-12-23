@@ -170,12 +170,15 @@ test("the card draws the comic when it is loaded, a 🐍 when it is not", async 
 });
 
 // ---------- the snake in 3D and Dad's fright ----------
-const startPark = (page, level = 5) => page.evaluate(n => { const b = window.__bb; b.world = "park"; b.level = n; b.startGame(1); return b.game.snake && { ...b.game.snake.cell }; }, level);
-const popNow = page => page.evaluate(() => {
-  const g = window.__bb.game, s = g.snake;
+const startPark = (page, level = 5) => page.evaluate(n => { const b = window.__bb; b.world = "park"; b.level = n; b.startGame(1); Object.assign(b.game.big, { state: "look", timer: 1e9 }); return b.game.snake && { ...b.game.snake.cell }; }, level);   // (Dad stays at home: he would find her by himself on a slow machine)
+// Dad comes near, she pops, two frames draw her, and the look at her — in one go: she is out for 1.8 s of game time, and a slow frame loop plays on between two evaluates
+const popOut = page => page.evaluate(async () => {
+  const b = window.__bb, g = b.game, s = g.snake;
   Object.assign(g.big, { x: s.x + 40, y: s.y, state: "look", timer: 99 });
   Object.assign(g.littles[0], { x: s.x + 220, y: s.y });
-  return true;
+  for (let i = 0; i < 18; i++) b.update(b.CFG.STEP);
+  for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r));
+  return { state: s.state, meshes: b.snakeMeshes() };
 });
 
 const PICS = { cover: "snake_cover_park", snake: "snake_park" };
@@ -189,11 +192,9 @@ test("hiding she is the cover alone, out she is the whole picture (the world's, 
   await frames(page);
   // SPEC-118: each quad paints its own whole picture — the cover quad the world's cover sprite, the snake quad the popping-out one
   expect(await page.evaluate(() => window.__bb.snakeMeshes()), "hiding: the cover").toEqual({ cover: true, snake: false, paints: PICS, tex: 256 });
-  await popNow(page);
-  await step(page, 0.3);
-  await frames(page);
-  expect(await page.evaluate(() => window.__bb.snake.state), "she popped").toBe("out");
-  expect(await page.evaluate(() => window.__bb.snakeMeshes()), "out: the snake").toEqual({ cover: false, snake: true, paints: PICS, tex: 256 });
+  const out = await popOut(page);
+  expect(out.state, "she popped").toBe("out");
+  expect(out.meshes, "out: the snake").toEqual({ cover: false, snake: true, paints: PICS, tex: 256 });
   await step(page, 2);
   await frames(page);
   expect(await page.evaluate(() => window.__bb.snakeMeshes()), "under cover again").toEqual({ cover: true, snake: false, paints: PICS, tex: 256 });
@@ -218,11 +219,8 @@ test("without the pictures the code draws a mound and a snake; when they arrive 
   await startPark(page, 5);
   await frames(page);
   expect(await page.evaluate(() => window.__bb.snakeMeshes()), "the mound").toEqual({ cover: true, snake: false, paints: NONE, tex: 256 });
-  await popNow(page);
-  await step(page, 0.3);
-  // (two frames and the look in one go: she is out for 1.8 s of game time, and a slow frame loop plays on while the test waits)
-  const out = await page.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r)); return window.__bb.snakeMeshes(); });
-  expect(out, "the code's snake").toEqual({ cover: false, snake: true, paints: NONE, tex: 256 });
+  const out = await popOut(page);
+  expect(out.meshes, "the code's snake").toEqual({ cover: false, snake: true, paints: NONE, tex: 256 });
   hold = false;
   await expect.poll(() => held.length, "both pictures were asked for").toBe(2);
   for (const r of held) await r.continue();
@@ -261,8 +259,7 @@ test.describe("phone 667×375", () => {
 test("a scared Dad: the fright and its drawn pose are on for the scare time and off after it", async ({ page }) => {
   const errors = await openGame(page);
   await startPark(page, 5);
-  await popNow(page);
-  await step(page, 0.3);
+  await popOut(page);
   await frames(page);
   const during = await page.evaluate(() => { const b = window.__bb; return { scared: b.dadScared, blush: b.game.big.blush, by: b.game.big.blushBy, state: b.game.big.state }; });
   expect(during).toMatchObject({ scared: true, by: -1 });
