@@ -655,34 +655,50 @@ test.describe("a touch device remembers its automatic tier (SPEC-123)", () => {
     await reloadGame(page);
   };
 
+  const today = page => page.evaluate(() => Math.floor(Date.now() / 86400000));
+  const written = page => page.evaluate(() => { window.__bb.save.flush(); return [JSON.parse(localStorage.getItem("bebebe-save")).rev, localStorage.getItem("bebebe-save-backup")]; });
+
   test("a step down in play is stored, and the next start begins there: nothing waits, nothing changes mid-play, the note and Settings say so", async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await openGame(page, { quality: null });
     expect(await remembered(page), "nothing until a step down").toBeUndefined();
     await stepDown(page);
-    expect(await remembered(page)).toEqual({ tier: "low", starts: 0 });
+    const stored = { tier: "low", day: await today(page) };
+    expect(await remembered(page)).toEqual(stored);
     await reloadGame(page);
     expect(await quality(page)).toMatchObject({ mode: "auto", tier: "low", steps: 0, pending: false, simplified: true });
     expect(await look(page), "the renderer was made without MSAA").toMatchObject({ msaa: false, pixelRatio: 1, canvases: 1 });
-    expect(await remembered(page)).toEqual({ tier: "low", starts: 1 });
+    expect(await remembered(page)).toEqual(stored);
     expect(errors).toEqual([]);
   });
 
-  test("after retryStarts starts the start tier is tried again", async ({ page }) => {
+  test("a start at the remembered tier writes nothing: rev and the backup stay", async ({ page }) => {
     test.setTimeout(150_000);
     await openGame(page, { quality: null });
-    const n = await page.evaluate(() => window.__bb.CFG.QUALITY.retryStarts);
-    await startWith(page, { qualityAuto: { tier: "low", starts: n - 1 } });
-    expect((await quality(page)).tier, "the last remembered start").toBe("low");
+    await startWith(page, { qualityAuto: { tier: "low", day: await today(page) } });
+    const before = await written(page);
     await reloadGame(page);
-    expect(await quality(page)).toMatchObject({ mode: "auto", tier: "medium", simplified: false });
-    expect(await remembered(page)).toBeUndefined();
+    expect((await quality(page)).tier).toBe("low");
+    expect(await written(page)).toEqual(before);
+  });
+
+  test("after retryDays, or with a day ahead of the clock, the start tier is tried again", async ({ page }) => {
+    test.setTimeout(150_000);
+    await openGame(page, { quality: null });
+    const n = await page.evaluate(() => window.__bb.CFG.QUALITY.retryDays), now = await today(page);
+    await startWith(page, { qualityAuto: { tier: "low", day: now - n + 1 } });
+    expect((await quality(page)).tier, "the last remembered day").toBe("low");
+    for (const day of [now - n, now + 2]) {
+      await startWith(page, { qualityAuto: { tier: "low", day } });
+      expect(await quality(page), String(day - now)).toMatchObject({ mode: "auto", tier: "medium", simplified: false });
+      expect(await remembered(page), String(day - now)).toBeUndefined();
+    }
   });
 
   test("a choice by hand forgets it, auto chosen again too", async ({ page }) => {
     test.setTimeout(150_000);
     await openGame(page, { quality: null });
-    await startWith(page, { qualityAuto: { tier: "low", starts: 0 } });
+    await startWith(page, { qualityAuto: { tier: "low", day: await today(page) } });
     await page.evaluate(() => { window.__bb.setQuality("auto"); });
     expect(await quality(page)).toMatchObject({ mode: "auto", tier: "medium" });
     expect(await remembered(page)).toBeUndefined();
@@ -691,12 +707,13 @@ test.describe("a touch device remembers its automatic tier (SPEC-123)", () => {
   test("the parents' code does not carry it, an import and junk leave it as this device has it", async ({ page }) => {
     test.setTimeout(150_000);
     await openGame(page, { quality: null });
-    await startWith(page, { qualityAuto: { tier: "low", starts: 2 } });
+    const now = await today(page), mine = { tier: "low", day: now };
+    await startWith(page, { qualityAuto: mine });
     const json = await page.evaluate(() => atob(window.__bb.save.code().split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
     expect(json).not.toContain("qualityAuto");
-    await page.evaluate(async () => { window.__bb.save.flush(); (await import("./src/client/save.js")).importSave({ ...JSON.parse(localStorage.getItem("bebebe-save")), qualityAuto: { tier: "medium", starts: 0 } }); });
-    expect(await remembered(page), "the import keeps this device's").toEqual({ tier: "low", starts: 3 });
-    for (const junk of ["low", { tier: "high", starts: 0 }, { tier: "low", starts: -1 }, { tier: "low" }]) {
+    await page.evaluate(async day => { window.__bb.save.flush(); (await import("./src/client/save.js")).importSave({ ...JSON.parse(localStorage.getItem("bebebe-save")), qualityAuto: { tier: "medium", day } }); }, now);
+    expect(await remembered(page), "the import keeps this device's").toEqual(mine);
+    for (const junk of ["low", ["low", now], { tier: "high", day: now }, { tier: "low", day: -1 }, { tier: "low", day: 1e308 }, { tier: "low", day: [now] }, { tier: "low" }]) {
       await startWith(page, { qualityAuto: junk });
       expect((await quality(page)).tier, JSON.stringify(junk)).toBe("medium");
       await page.evaluate(() => { window.__bb.save.queue(); });             // the next write drops it

@@ -25,14 +25,16 @@ let noteDrawn = false;  // the home screen drew the note in the frame(s) since t
 /** @type {string | null} */ let remembered = null;   // the tier this start takes from an earlier step down (a touch device in auto)
 /** @type {number | null} */ let retryIdleS = null;   // seconds of the home screen since the start, while the one retry of the start probe is waiting; null: none waits
 
-// one start at the remembered tier, counted; after retryStarts of them it is forgotten and the device's own start tier is tried again (by starts, not days: a phone
-// that is not played learns nothing new), so one hot day does not pin a good phone for ever
+const today = () => Math.floor(Date.now() / 86_400_000);   // whole days since the epoch
+// an earlier step down holds for retryDays, then the device's own start tier is tried again, so one hot day does not pin a good phone for ever; a day ahead of
+// the clock (it was set back) is forgotten too. A start that keeps it writes nothing
 function useRemembered() {
   const r = qualityAutoField();
   if (!r) return null;
-  const again = r.starts >= LOOK.QUALITY.retryStarts;
-  setQualityAutoField(again ? null : { ...r, starts: r.starts + 1 });
-  return again ? null : r.tier;
+  const age = today() - r.day;
+  if (age >= 0 && age < LOOK.QUALITY.retryDays) return r.tier;
+  setQualityAutoField(null);
+  return null;
 }
 // before the renderer exists (main.js, after the save is read): the tier the renderer is made with — MSAA is part of it
 export function earlyQuality() {
@@ -99,7 +101,7 @@ function retryProbe(realS, mode) {
 function stepDown() {
   noteStepDown();
   applyTier3D(lowerTier(Q.tier), true);
-  if (isTouch && !Q.pinned) setQualityAutoField({ tier: Q.tier, starts: 0 });
+  if (isTouch && !Q.pinned) setQualityAutoField({ tier: Q.tier, day: today() });
 }
 // once a frame (main.js): the step-down rule
 export function qualityFrame(realS, mode, nowMs) {

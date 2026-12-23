@@ -40,7 +40,7 @@ import { localBackend, moveSave, nativeBackend, silentBackend, wrapBackend } fro
  * @typedef {{ hair?: string, hat?: string, jacket?: string, pants?: string, extra?: string, [slot: string]: any }} OutfitIds   one Little One's outfit by item id
  * @typedef {{ version: number, progress: Progress,
  *   outfits: { p1: OutfitIds, p2: OutfitIds, big: string, dadExtra?: string }, names: { p1: string, p2: string, big: string, bots: string[] },
- *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, qualityAuto?: { tier: string, starts: number }, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
+ *   lang: string, migrated: Record<string, string | null>, persist?: { asked: boolean, granted: boolean }, langAsked?: boolean, quality?: string, qualityAuto?: { tier: string, day: number }, entitlement?: { value: string, source: string, at: number }, online?: { name?: { adj: number, animal: number }, share?: number },
  *   [field: string]: any }} Save   bebebe-save
  */
 // the shape of bebebe-save (a schema id, not a tunable number). 2: SPEC-076 progress.finds / seen.albumAt; 3: SPEC-077 progress.secrets — the parents' code carries them, so a build that knows only 1 refuses it ("update the game")
@@ -101,7 +101,7 @@ export function fingerprint(t) {
   return h.toString(16).padStart(8, "0");
 }
 // a stored qualityAuto this build can follow (a step down never leads to the first tier), else null
-const validAuto = v => (plainObj(v) && TIERS.indexOf(v.tier) > 0 && Number.isInteger(v.starts) && v.starts >= 0 ? { ...v } : null);
+const validAuto = v => (plainObj(v) && TIERS.indexOf(v.tier) > 0 && Number.isSafeInteger(v.day) && v.day >= 0 ? { ...v } : null);
 // the root of a save: a plain object with a whole version ≥ 1 and a progress object (else broken)
 export const validSave = s => plainObj(s) && Number.isInteger(s.version) && s.version >= 1 && plainObj(s.progress);
 const TOP_VALID = { version: v => Number.isInteger(v) && v >= 1, progress: plainObj, outfits: plainObj, names: plainObj, lang: v => LANGS.includes(v), migrated: plainObj, persist: plainObj, langAsked: v => typeof v === "boolean", quality: v => MODES.includes(v), qualityAuto: v => !!validAuto(v), settings: plainObj, entitlement: plainObj, online: plainObj, rev: () => true };   // rev is never held: writeMain stamps it
@@ -212,7 +212,11 @@ function saveObject() {
   return out;
 }
 // the optional fields that have something to keep (null: no field), a record as a copy
-const fieldsKept = fields => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null).map(([k, v]) => [k, isObj(v) ? { ...v } : v]));
+function fieldsKept(fields) {
+  const kept = Object.entries(fields).filter(([, v]) => v !== null);
+  const copied = kept.map(([k, v]) => [k, isObj(v) ? { ...v } : v]);
+  return Object.fromEntries(copied);
+}
 const wrapCopy = text => `{"at":${Date.now()},"save":${text}}`;
 function storageFailed() {
   if (saveInfo.noSave) return;
@@ -519,10 +523,16 @@ export const persistState = () => (persist ? { ...persist } : null);
 export const langPending = () => langAsked === false;
 // SPEC-040: the grown-ups' choice of picture quality (null: never chosen = auto); written through the save queue like everything else
 export const qualityChoice = () => qualityPref;
-export function setQualityChoice(m) { if (MODES.includes(m) && (qualityPref !== m || qualityAuto)) { qualityPref = m; qualityAuto = null; queueSave(); } }   // a choice by hand forgets the step down
+export function setQualityChoice(m) {
+  if (!MODES.includes(m)) return;
+  if (qualityPref === m && !qualityAuto) return;
+  qualityPref = m;
+  qualityAuto = null;                                  // a choice by hand forgets the step down
+  queueSave();
+}
 // SPEC-123: what a touch device remembers of an automatic step down (a copy; null: nothing) and its writer (adaptive.js)
-export const qualityAutoField = () => validAuto(qualityAuto);
-export function setQualityAutoField(v) { qualityAuto = validAuto(v); queueSave(); }
+export const qualityAutoField = () => qualityAuto && { ...qualityAuto };
+export function setQualityAutoField(v) { qualityAuto = v; queueSave(); }
 // SPEC-047: the switches of a stored save: settings.music / settings.sfx (anything but false is on); no settings and `muted: true` (an old save): both off
 const settingsOf = s => (plainObj(s.settings) ? { ...s.settings, music: s.settings.music !== false, sfx: s.settings.sfx !== false } : s.muted === true ? { music: false, sfx: false } : null);
 const applySettings = () => { ui.music = settings ? settings.music !== false : true; ui.sfx = settings ? settings.sfx !== false : true; };
