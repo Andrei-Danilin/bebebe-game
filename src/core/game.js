@@ -123,7 +123,7 @@ export const newInput = () => ({ mx: 0, my: 0, kiss: false, kit: false, act: fal
 // SPEC-012: the Little One slots of a game — the given ones (players and bots, in their order; at most teamSize()), then
 // bots up to teamSize(): { slot: "bot<k>", kind: "bot" }. A slot without kind is a player.
 /** @param {Slot[]} slots @returns {Slot[]} */
-export function fillSlots(slots) {
+function fillSlots(slots) {
   const team = teamSize(), out = slots.filter(s => s.slot !== "big").slice(0, team).map(s => ({ kind: "player", ...s }));
   let k = out.filter(s => s.kind === "bot").length;
   while (out.length < team) out.push({ slot: "bot" + ++k, kind: "bot" });
@@ -160,7 +160,7 @@ export function setSlotKind(g, i, kind, data = {}) {
 // только носит. Не чистая: тянет игровой rng() (те же вызовы в том же порядке, что раньше). Тренировка (tutorialGame) строит свою
 // карту и сценарий. В конце — hooks.rebuild (клиент строит 3D)
 /** @param {string} world @param {number} n @param {Slot[]} slots */
-export function buildGame(world, n, slots) {
+function buildGame(world, n, slots) {
   G.world = world; G.level = n; G.phase = "play";
   if (G.tutorialGame) applyTutorialMap(); else loadLevel(world, n);   // SPEC-029: тренировка — своя карта
   G.littles = [];

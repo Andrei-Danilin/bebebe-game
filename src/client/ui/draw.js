@@ -90,7 +90,7 @@ export function drawStar(x, y, r, filled) {
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr2 = k % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
   ctx.closePath(); fillStroke(filled ? "#facc15" : "rgba(255,255,255,.35)", Math.max(2, r / 7));
 }
-export function drawMitten(x, y, s, kind) {
+function drawMitten(x, y, s, kind) {
   const g = GLOVES[kind];
   ctx.save(); ctx.translate(x, y); ctx.scale(s / 40, s / 40);
   rr(-14, -18, 28, 34, 13); fillStroke(g.color, 3);                       // ладошка
@@ -161,7 +161,7 @@ export function tagFit(name, size, cat, prefix = "") {
   ctx.font = hudFont(size);
   return nameFit(name, tagMaxW() - (prefix ? scaledW(prefix) : 0), size, Math.min(size, PHONE ? minPx(cat) : LOOK.NAME_TAG.minDesk), "tag");
 }
-export function nameLabel(name, x, y, size, color, cat, prefix = "") {
+function nameLabel(name, x, y, size, color, cat, prefix = "") {
   const b = tagFit(name, size, cat, prefix), lh = b.sz * LOOK.NAME_TAG.lineK;
   b.rows.forEach((r, i) => labelPicture(i === 0 ? prefix + r : r, x, y - (b.rows.length - 1 - i) * lh, b.sz, color));
   if (!b.fit && ui.textOverflows.length < 50) ui.textOverflows.push({ text: prefix + name, w: Math.round(b.w), maxW: Math.round(tagMaxW()) });

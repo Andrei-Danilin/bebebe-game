@@ -109,7 +109,7 @@ export function filterEvents(events, mine, now = 0, win = confirmMs(null)) {
 
 // ---------- the hug ----------
 /** is the hero touching Dad's back on his screen (`shownBig`: the Dad that is drawn) and may he hug by the core's rule? Runs under the view game (the active game) */
-export const hugTouch = (hero, pos, shownBig) => predicted.hugCd <= 0 && at(hero, pos, () => hugReady(hero) && hugContact(hero, shownBig));
+const hugTouch = (hero, pos, shownBig) => predicted.hugCd <= 0 && at(hero, pos, () => hugReady(hero) && hugContact(hero, shownBig));
 /**
  * Every frame (the view game is the active game): the hero's hug begins on his screen at once when he meets the drawn Dad from behind; it stops again when the Room has not confirmed it in time
  * (`win`: confirmMs). → true while a predicted hug the Room has not confirmed yet is showing (play.js keeps the hero on Dad's back meanwhile)

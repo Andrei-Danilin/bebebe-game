@@ -49,7 +49,7 @@ export const SAVE_VERSION = 3;
 export const SAVE_KEYS = Object.freeze({ save: "bebebe-save", backup: "bebebe-save-backup", broken: "bebebe-save-broken", session: "bebebe-save-session",
   migration: "bebebe-save-before-migration", reset: "bebebe-save-before-reset", reset2: "bebebe-save-before-reset-2", import: "bebebe-save-before-import", restore: "bebebe-save-before-restore", marker: "bebebe-save-erased", errors: "bebebe-errors", probe: "bebebe-probe" });
 export const OLD_KEYS = Object.freeze(["bebebe-progress", "bebebe-outfits", "bebebe-names", "bebebe-lang"]);
-export const COPY_NAMES = Object.freeze(["backup", "session", "migration", "reset", "reset2", "import", "restore"]);   // backup → session → snapshots (newest first)
+const COPY_NAMES = Object.freeze(["backup", "session", "migration", "reset", "reset2", "import", "restore"]);   // backup → session → snapshots (newest first)
 const KNOWN_TOP = ["version", "progress", "outfits", "names", "lang", "migrated", "persist", "langAsked", "quality", "qualityAuto", "settings", "entitlement", "online", "rev"];
 const WORLD_FIELDS = ["unlocked", "stars", "won"];
 
@@ -518,7 +518,7 @@ function requestPersist() {
     else ask();
   } catch (e) { /* no storage manager */ }
 }
-export const persistState = () => (persist ? { ...persist } : null);
+const persistState = () => (persist ? { ...persist } : null);
 // SPEC-032: the language screen is due while the save says asked-but-not-answered; answered → saved at once
 export const langPending = () => langAsked === false;
 // SPEC-040: the grown-ups' choice of picture quality (null: never chosen = auto); written through the save queue like everything else

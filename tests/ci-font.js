@@ -51,4 +51,4 @@ async function ciFontReady(page) {
   if (ciFont) await page.evaluate(() => window.__bbCiFont);
 }
 
-module.exports = { ciFont, installCiFont, ciFontReady, FAMILY, DIR };
+module.exports = { ciFont, installCiFont, ciFontReady, DIR };

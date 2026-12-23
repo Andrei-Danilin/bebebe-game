@@ -35,7 +35,8 @@ import { gloveOf, timersStopped } from "../../core/rules.js";
 const shakeV = new THREE.Vector3();   // SPEC-040: the camera shake offset, one scratch vector
 const bigFacing = () => G.big.dir + (inMenus() ? ui.menuSpin : 0);
 // ---------- Конус обзора и «зона обнимашек» ----------
-export const CONE_N = 48, coneBuf = [];
+const CONE_N = 48;
+export const coneBuf = [];
 /** the probe of the tests (__bb.dadPose): what Dad's model shows now (SPEC-111: the fright pose) */
 export const dadPose = b => { const m = modelOf(b); return { sweat: m.sweat.visible, cheeks: m.cheeks.visible, armsUp: m.arms[0].rotation.x < -2 && m.arms[1].rotation.x < -2 }; };
 const coneGeo = new THREE.BufferGeometry();

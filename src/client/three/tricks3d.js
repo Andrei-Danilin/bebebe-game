@@ -12,13 +12,13 @@ import { mapGroup } from "./mapstate.js";
 import { part, toon } from "./materials.js";
 
 /** the sprays of the built map: { g (group), disc (wet ground), pts (the drops), p (the piece) } — rebuilt with the map */
-export const sprays = [];
+const sprays = [];
 /** the ice-cream trucks (one): { g (group), rot (the angle it is drawn at), t (the frame time of that angle) } */
-export const trucks = [];
+const trucks = [];
 /** the waves: { g (group at the strip's edge line), water, foam, p (the piece) } — one per shore strip, the water scaled by the wave's k */
-export const waveMeshes = [];
+const waveMeshes = [];
 /** Winter's footprints: one pooled InstancedMesh with room for CFG.TRICKS.footprints.max prints, made with the map (so the warm-up has it), shown count prints at a time */
-export const prints3d = { im: null };
+const prints3d = { im: null };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _from = new THREE.Color(), _to = new THREE.Color();
 // a code-built ice-cream truck, 2 cells long along +x, 1 across: cream body, a pink cabin at the front, a striped roof, a cone and a scoop on top, four wheels
 function makeTruck(L) {

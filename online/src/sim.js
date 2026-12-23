@@ -65,7 +65,7 @@ export const findFreed = (game, i) => withGame(game, () => freeFind(slotName(i))
 // snapshot). So the Room moves the kid by acknowledged steps ONLY: when the queue runs dry (a client with slow frames sends its steps in bursts) he stands still — a stick
 // held on the Room past what the client has stepped would be movement the client cannot replay (a 250 ms frame gap made a 30 px error: SPEC-013 step 6). A queue longer than
 // MAX_QUEUE steps (half a second: a long network burst) drops its oldest steps, which count as consumed (a runaway client does not build a delay for ever).
-export const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
+const INPUT_MAX_STEPS = 8, INPUT_MAX_QUEUE = 30;
 export class InputQueue {
   constructor(maxQueue = INPUT_MAX_QUEUE) {
     this.max = maxQueue; this.q = []; this.cur = null; this.rem = 0; this.first = false; this.last = 0; this.consumed = 0; this.starved = 0; this.starvedTotal = 0; this.played = 0;

@@ -35,7 +35,7 @@ let logged = false;                // one error line for an audio failure in mus
 
 const fileOf = name => A.dir + name + ".mp3";
 // the Music switch (the home screen, key N, the grown-ups page; saved as settings.music)
-export const musicOn = () => ui.music;
+const musicOn = () => ui.music;
 
 // the manifest's lengths: loop points come from the shipped file, not from what a browser says; also which tracks exist (levelTrack)
 export function setMusicInfo(files) { for (const f of files) if (f.kind === "music" || f.kind === "song") lengths.set(f.name, f.dur); }
@@ -46,7 +46,7 @@ const levelTrack = () => {
   if (G.level === levelsPerWorld() && exists("boss")) return "boss";
   return G.world !== "park" && exists("world_" + G.world) ? "world_" + G.world : "theme";   // a world without a track of its own plays theme
 };
-export function wantedTrack() {
+function wantedTrack() {
   if (mode === "scene") {                                     // the cards: "How it began", the tutorial pictures, the boss / bonus cards → story; the ending → its song, once
     const id = ui.storyScene && ui.storyScene.id;
     return id === "ending" ? (songFor === ui.storyScene ? "theme" : "theme_song") : "story";

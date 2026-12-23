@@ -39,7 +39,7 @@ function previewModel(key, build) {
 const SKIN_KEYS = ["p1", "p2", "big"];   // компьютер; телефон — phoneSkinCols() (SPEC-017: вкладка «Гардероб» магазина)
 export const skinCx = i => UW / 2 - (SKIN_KEYS.length - 1) * 125 + i * 250;   // центр колонки
 // SPEC-026: на странице «Прогресс» — одно окошко: игрок 1
-export const progressTab = () => mode === "shop" && ui.shopTab === "progress";
+const progressTab = () => mode === "shop" && ui.shopTab === "progress";
 // SPEC-040: the previews are on screen (the wardrobe's looks page, the Progress page)
 export const previewsShown = () => (inWardrobe() && ui.wardrobePage === "looks") || progressTab();
 export const skinPanels = () => progressTab() ? [{ key: "p1", ...progressGeom().preview }]

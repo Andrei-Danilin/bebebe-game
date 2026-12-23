@@ -32,13 +32,13 @@ export function serverCompat(env) {
 export const compatVerdict = (client, server = COMPAT.version) => (client === server ? "ok" : client < server ? "old" : "new");
 /** the compat field of a hello or a POST /rooms body: a whole number 1…9999; absent → 0 (an old client); anything else → undefined (refused) @param {unknown} v */
 export const compatOf = v => (v === undefined ? 0 : whole(v, 1, 9999));
-export const PLATFORMS = Object.freeze(["web", "ios", "android"]);
+const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
 // the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
 export const PHASES = Object.freeze(["lobby", "play"]);
 // SPEC-063: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
-export const STEPS = Object.freeze(["choosing", "waiting"]);
-export const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each
+const STEPS = Object.freeze(["choosing", "waiting"]);
+const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each
 const MAX_SEQ = 2 ** 31 - 1;
 export const ROUND_MAX = 1_000_000;   // SPEC-113: the room's level counter (roomState.round) in an input, an econ ack: a room does not live to play more levels
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/;

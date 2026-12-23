@@ -112,7 +112,7 @@ export function openOnlineLink(code) {
   preflight(() => joinRoom(code));
 }
 // Escape / pad B / the back buttons: where "back" leads from this view
-export function onlineBack() {
+function onlineBack() {
   if (ui.onlinePlay && mode === "play") { askLeaveRoom(); return; }   // an online level does not pause: Escape, P, the pause button ask whether to leave
   const v = onlineView();
   if (v === "joining") { closeNameInput(false); st().joining = false; st().focus = null; return; }

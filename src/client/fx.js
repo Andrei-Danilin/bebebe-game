@@ -31,7 +31,7 @@ export function burst(x, y, kind, color, n) {
   }
 }
 // летящие надписи, частицы, тряска (каждый кадр: в игре и в меню)
-export function clientFx(dt) {
+function clientFx(dt) {
   for (const t of ui.texts) { t.t += dt; t.y -= 30 * dt; }
   ui.texts = ui.texts.filter(t => t.t < 1.2);
   for (const p of ui.particles) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; }

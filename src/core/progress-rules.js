@@ -114,7 +114,7 @@ export function badProgressFields(pv) {
   for (const k of ["upgrades", "seen", "finds", "secrets"]) if (has(k) && !plainObj(pv[k])) bad.push(k);   // SPEC-076: + finds, SPEC-077: + secrets
   return bad;
 }
-export const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocked" in pv || "stars" in pv);
+const hasFlatProgress = pv => !!pv && typeof pv === "object" && ("unlocked" in pv || "stars" in pv);
 /** @param {any} pv @returns {Progress} */
 export function loadProgress(pv) {
   const p = freshProgress();

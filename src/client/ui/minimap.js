@@ -19,7 +19,8 @@ import { G } from "../../core/active.js";
 
 // ---------- Мини-карта и стрелки у края (SPEC-005, только телефон) ----------
 // mmState — один объект на все кадры; маркеры — переиспользуемые объекты (mmCount штук нарисовано в этом кадре)
-export let mmBase = null, mmKey = "", mmDraws = 0;
+export let mmBase = null, mmDraws = 0;
+let mmKey = "";
 export const mmState = { x: 0, y: 0, w: 0, h: 0, alpha: 1, markers: [] };
 export let mmCount = 0;
 // смесь двух цветов "#rrggbb" (f = доля второго)

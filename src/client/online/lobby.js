@@ -103,7 +103,7 @@ export function presenceChanges(prev, next, me = net.slot) {
 // everybody sees the OWNER's map (the Room's roomState.map: the one he sent, with his wins applied at once); the owner taps a level of it and then Start. Before the owner's map has come (or
 // when the Room has none) the owner sees his own progress and a guest a fresh one (the Park, level 1). The Room checks every choice again with the core's rule (levelOpenOnMap)
 const myMap = () => mapOfProgress(progress, entitlement());
-export const hostMap = () => (net.state && net.state.map) || (isOwner() ? myMap() : mapOfProgress(freshProgress()));
+const hostMap = () => (net.state && net.state.map) || (isOwner() ? myMap() : mapOfProgress(freshProgress()));
 export const chosen = () => ({ world: net.state ? net.state.world : WORLDS[0], n: net.state ? net.state.n : 1 });
 // the map and the core's progress of it, made ONCE per draw (or per tap): the core decides what is open (levelOpenOnMap), the map only brings the reason of a shut world
 export const mapView = (map = hostMap()) => ({ map, p: progressOfMap(map) });

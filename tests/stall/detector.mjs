@@ -14,7 +14,7 @@ export function stallExempt(g) {
     b.hearTurnT > 0 || b.hearLook > 0 || (g.tutorialGame === 1 && g.tut.script) || g.phase === "won";
 }
 // the long check's own exemptions: only the states where he cannot walk at all (and the stands that end by themselves)
-export function longExempt(g) {
+function longExempt(g) {
   const b = g.big;
   return !(b.state === "patrol" || b.state === "search" || b.state === "look") || b.stun > 0 || b.blush > 0 || b.slip > 0 || !!b.kind ||
     (g.tutorialGame === 1 && g.tut.script) || g.phase === "won";

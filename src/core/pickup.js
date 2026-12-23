@@ -16,7 +16,7 @@ export const pickupKind = kind => kind !== "banana" && !WORLD_KINDS.includes(kin
 /** does kid l pick up the item it (of a pickupKind) */
 export const touchesItem = (l, it) => l.state === "ok" && l.hugAnim <= 0 && dist(l, it) < l.r + CFG.ITEM_PICK;
 /** the sound of picking up an item (the shield is a plain pickup) */
-export const pickupSound = kind => (kind === "boots" ? "boots" : kind === "cloak" ? "cloak" : "pickup");
+const pickupSound = kind => (kind === "boots" ? "boots" : kind === "cloak" ? "cloak" : "pickup");
 /**
  * The effects of a pickup, ONE definition for the core's steps (rules.js, rain.js: emitPickup) and the online client's prediction (predicted.js): [[type, data], …] — the text, the burst and
  * the sound, all carrying the pickup's key. kind "star" | "coin" | "item"; o the thing; l the kid (his place is where an item's effects appear)

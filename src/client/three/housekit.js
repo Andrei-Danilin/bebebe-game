@@ -206,10 +206,10 @@ export function decal(face, t, y, w, h, color, thick = 0.03) {
   return m;
 }
 // a point is free (inside the map, not on an item of the level): where a prop may stand
-export const isFree = q => q.x > 0.3 && q.z > 0.3 && q.x < COLS - 0.3 && q.z < ROWS - 0.3 && !G.obstacles.some(o => o.shape === "circle"
+const isFree = q => q.x > 0.3 && q.z > 0.3 && q.x < COLS - 0.3 && q.z < ROWS - 0.3 && !G.obstacles.some(o => o.shape === "circle"
   ? Math.hypot(o.x - q.x * CELL, o.y - q.z * CELL) < (o.r || 0) + 8 : q.x * CELL > o.x - 6 && q.x * CELL < o.x + o.w + 6 && q.z * CELL > o.y - 6 && q.z * CELL < o.y + o.h + 6);
 // the point `off` cells along a door and `out` cells outwards
-export const doorAt = (d, off, out) => ({ x: d.x + d.tx * off + d.nx * out, z: d.z + d.tz * off + d.nz * out });
+const doorAt = (d, off, out) => ({ x: d.x + d.tx * off + d.nx * out, z: d.z + d.tz * off + d.nz * out });
 
 // ---------- the kids' door: leaves open to the wall with a heart on each, a heart mat in front ----------
 // returns the hearts: [{ x, y, z }] (cells, y high) for look3D and the pixel test

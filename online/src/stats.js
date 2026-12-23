@@ -9,7 +9,7 @@ import { CFG } from "../../src/core/config.js";
 import { WriteGate, dayKey } from "./limits.js";
 import { entryOf, pruneRooms, totals } from "./stats-rooms.js";
 
-export const COUNTERS = Object.freeze(["roomsCreated", "slowSteps", "protocolErrors", "rejectedJoins", "compatOld", "compatNew", "levelMismatches"]);
+const COUNTERS = Object.freeze(["roomsCreated", "slowSteps", "protocolErrors", "rejectedJoins", "compatOld", "compatNew", "levelMismatches"]);
 const emptyDay = day => ({ day, roomsCreated: 0, slowSteps: 0, protocolErrors: 0, rejectedJoins: 0, compatOld: 0, compatNew: 0, levelMismatches: 0 });
 
 export class Stats extends DurableObject {

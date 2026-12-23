@@ -9,12 +9,12 @@ import { validShare } from "./online-reward.js";
 import { DAD_EXTRAS, EXTRAS, HAIRS, HATS, JACKETS, PANTS } from "./wardrobe.js";
 
 export const r1 = v => Math.round(v * 10) / 10;
-export const r2 = v => Math.round(v * 100) / 100;
+const r2 = v => Math.round(v * 100) / 100;
 // a number that is usually 0: left out when it is
 const opt = (o, k, v) => { if (v) o[k] = v; };
 
 // ---------- the kids ----------
-export function encodeLittle(l) {
+function encodeLittle(l) {
   const o = { i: l.id, x: r1(l.x), y: r1(l.y), d: r2(l.dir), st: l.state, k: l.kind === "player" ? 1 : 0, mv: l.moving ? 1 : 0, sp: r2(l.speedFrac), w: r1(l.walk),
     dn: r1(l.downTimer), rs: r2(l.rescue), dz: r1(l.dizzy), ha: r2(l.hugAnim), iv: l.invuln > 0 ? 1 : 0, fx: [r1(l.fx.boots), r1(l.fx.cloak), r1(l.fx.shield)], ks: l.kisses, kt: l.kits, gc: l.gloveCharges };
   opt(o, "rt", r1(l.restTimer ?? 0)); opt(o, "dg", r2(l.dangerT)); opt(o, "kc", r2(l.kissCd)); opt(o, "he", l.helped ? 1 : 0);
@@ -49,19 +49,19 @@ export function decodeBig(B, nb) {
 }
 
 // ---------- things on the ground and in the air ----------
-export const encodeItem = it => ({ id: it.id, k: it.kind, x: r1(it.x), y: r1(it.y), t: r1(it.t), lf: r1(it.life) });
+const encodeItem = it => ({ id: it.id, k: it.kind, x: r1(it.x), y: r1(it.y), t: r1(it.t), lf: r1(it.life) });
 export const decodeItem = it => ({ id: it.id, kind: it.k, x: it.x, y: it.y, t: it.t, life: it.lf });
-export const encodeStar = s => ({ id: s.id, x: r1(s.x), y: r1(s.y), t: r1(s.t), lf: r1(s.life) });
+const encodeStar = s => ({ id: s.id, x: r1(s.x), y: r1(s.y), t: r1(s.t), lf: r1(s.life) });
 export const decodeStar = s => ({ id: s.id, x: s.x, y: s.y, t: s.t, life: s.lf });
-export const encodeKiss = k => ({ id: k.id, o: k.owner, x: r1(k.x), y: r1(k.y), dx: r2(k.dx), dy: r2(k.dy) });
+const encodeKiss = k => ({ id: k.id, o: k.owner, x: r1(k.x), y: r1(k.y), dx: r2(k.dx), dy: r2(k.dy) });
 export const decodeKiss = q => ({ id: q.id, owner: q.o, x: q.x, y: q.y, dx: q.dx, dy: q.dy, travel: 0 });
-export const encodeShot = s => ({ id: s.id, k: s.kind, x: r1(s.x), y: r1(s.y), dx: r2(s.dx), dy: r2(s.dy), by: s.by });
+const encodeShot = s => ({ id: s.id, k: s.kind, x: r1(s.x), y: r1(s.y), dx: r2(s.dx), dy: r2(s.dy), by: s.by });
 export const decodeShot = q => ({ id: q.id, kind: q.k, x: q.x, y: q.y, dx: q.dx, dy: q.dy, by: q.by, t: 0, left: 0, bounces: 0, seen: true });
 
 // ---------- the coin rain (SPEC-051) ----------
 // t — seconds into the rain, ov — over, n — the coins it rained, c — the coins still lying [id, x, y, land second] (a taken coin is simply gone), g — each slot's collected worth in slot order.
 // A snapshot of a level that is not in its rain has none. The client's view game gets `g.rain` of the same shape as the core's (coins have no owner there: nothing reads it)
-export const encodeRain = (rain, game) => ({ t: r2(rain.t), ov: rain.over ? 1 : 0, n: rain.count, c: rain.coins.filter(c => !c.by).map(c => [c.id, r1(c.x), r1(c.y), r2(c.land)]), g: game.littles.map(l => rain.got[l.slot] ?? 0) });
+const encodeRain = (rain, game) => ({ t: r2(rain.t), ov: rain.over ? 1 : 0, n: rain.count, c: rain.coins.filter(c => !c.by).map(c => [c.id, r1(c.x), r1(c.y), r2(c.land)]), g: game.littles.map(l => rain.got[l.slot] ?? 0) });
 export function decodeRain(g, rs) {
   if (!rs) { g.rain = null; return; }
   const got = {};
