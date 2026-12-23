@@ -64,6 +64,13 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
   - `__bb.frame(seconds)` feeds `runFrame` a simulated frame time (the same level at 30 / 60 / 120 / 144 Hz gives the same game, `tests/fixedstep.spec.js`). `__bb.acc` is the accumulator (read-only, below `CFG.STEP` between frames). `__bb.update(dt)` is one step of the caller's `dt` (`stepGame`: devices, one core step, one view tick) that does not touch the accumulator.
 - **Step modes**: `step(g, dt)` takes the `dt` the caller passes, and every caller passes `CFG.STEP` (1/60 s): live play (through the accumulator), sim mode, `simRun`, the autopilot, `npm run balance`, `npm run test:core`, `npm run bench:core` and the server. So the same inputs give the same game on any screen, and the balance report measures the game players get.
   Determinism is tested at the fixed step (`tests/core/run.test.mjs`, `tests/core/step.test.mjs`).
+- **One name per rule** (use these, never a second copy):
+  - "Dad can push now": `bigCanPush()` (`vision.js`).
+  - A level has ended, won or lost: `gameOver()` (`rules.js`; the Room's `isOver` is this).
+  - The centre of a cell: `cellCenter(x, y)` / `centerOf(i)`; where a kid put out of Dad's house lands: `exitSpot(l)` (`grid.js`).
+  - Where a hugging kid hangs: `hugSpot(big, l)` (`rules.js`; the online client's own hero too).
+  - A player's or seat's slot id: `slotName(i)`; a shuffle: `shuffle(rnd, a)`; one rng stream from a seed: `mulberry32` (`util.js`).
+  - The sum of an `actionPay`: `paySum` (`contest.js`).
 - **Speed** (`npm run bench:core`, `scripts/bench-core.js`): 100 games side by side, 60 game-seconds at 60 steps/s (1 autopilot player + 4 bots each; a won room stops). The target is p95 ≤ 1 ms per game step; on a laptop it measured a median ~0.03 ms and p95 ~0.12 ms, and about 3 ms to build a game. Not a gate.
 - **What keeps a step cheap.**
   - `resolveWalls` (`src/core/path.js`) reads the move-blocking walls as a flat numeric array, cached in a `WeakMap` by obstacle list and built again when the list grows.
@@ -196,7 +203,7 @@ the server uses `createGame`, `useGame`, `withGame`, `step`, `simRun`, `newInput
 - `placeHomes` builds the Big One's house through `bigHouse()` on every level type, so every type has the danger zone.
 - `applyWorld` turns the item into **`dangerZone`** `{ x, y, w, h, exits: [{ x, y }] }` (pixels; exits are the spot centres). `inDanger(p)` / `inDangerXY(x, y)` test it. `reachable` (from `connectivity()` in `loadLevel`) marks the cells the Little Ones can reach from their house.
 - `updateDanger(dt)`: a Little One in state `ok` inside the zone gets `dangerT += dt`; outside it, or in any other state, it is reset to 0. It is paused while `hugAnim` > 0, and the whole update does not run once the win is decided (`winDecided()`), so nobody is thrown out and nobody is timed after that.
-  - At `CFG.DANGER_TIME` (5 s) → `throwOut(l)`: he is placed at `nearestExit(l)` (or `freeCellNear` it: not blocked, reachable, not in the zone), `dizzy = CFG.DIZZY_TIME`, pop text `thrownOut`, sound `thrown_out`.
+  - At `CFG.DANGER_TIME` (5 s) → `throwOut(l)`: he is placed at `exitSpot(l)` (`nearestExit(l)`, or the free cell next to it: not blocked, reachable, not in the zone), `dizzy = CFG.DIZZY_TIME`, pop text `thrownOut`, sound `thrown_out`.
 - Bots: `steerTo` adds `CFG.BOT_DANGER_COST` per danger cell to their A* cost (not for the Big One); `fleePoint` and `lurkPoint` never pick a point in the zone; a bot with `dangerT > CFG.BOT_DANGER_LEAVE` gets task `leave` and walks to `nearestExit`.
 
 ## Bonus stars
