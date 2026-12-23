@@ -277,7 +277,7 @@ export const LOOK = {
     frame: { w: 880, y: 26, h: 590, r: 30, B: 50, edge: 20, coinsW: 96 },   // SPEC-074: на компьютере вкладки магазина — от edge слева до плашки монеток (coinsW) у правого edge
     tabRow: { y: 41, h: 46 },   // SPEC-089: tab row of the Character screen on a computer (UI px): top and height; the page under it starts a button gap below
     home: { w: 660, y: 40, h: 560, r: 30, titleSize: 54, pad: 14, gap: 12, col: 0.4, colW: 320, top: 24, logoGap: 26, btnGap: 14, logoW: 1.4, logoBand: 0.5,
-      playH: 84, subH: 62, iconW: 56, langW: 100, exitW: 152, musicIcon: { glyph: 0.62, line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
+      playH: 84, subH: 62, iconW: 56, langW: 100, exitW: 152, musicIcon: { line: 0.09, lineMin: 3, ink: "#dc2626", x0: 0.2, y0: 0.84, x1: 0.8, y1: 0.16, disc: 1.05, discLine: 0.045, discLineMin: 1.5, noteK: 0.8 }, iconH: 44, iconPad: 16,
       btnIconGap: 0.3, btnIcon: 0.77, btnLabelGap: 0.1 },   // SPEC-032 (придумал Claude): значок — от левого края кнопки на btnIconGap × высоты, размер btnIcon × высоты; надпись не ближе btnLabelGap
     phoneHome: { col: 0.4, colMax: 300, titleSize: 30, pad: 12, logoGap: 10, logoMin: 56, playH: 64, subH: 52, langW: 82, exitW: 134 },
     // SPEC-078: computer rows — deskPanelH — 3D window height, plateH — plate saying what earns a locked accessory; phone: bigK — Big One's window

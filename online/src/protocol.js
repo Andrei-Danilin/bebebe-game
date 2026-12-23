@@ -34,8 +34,6 @@ export const compatVerdict = (client, server = COMPAT.version) => (client === se
 export const compatOf = v => (v === undefined ? 0 : whole(v, 1, 9999));
 const PLATFORMS = Object.freeze(["web", "ios", "android"]);
 export const ENTITLEMENTS = Object.freeze(["free", "full"]);
-// the Room is a lobby again as soon as the level's `result` is sent: there is no "result" phase (decided during the run; the client shows its result screen on the message)
-export const PHASES = Object.freeze(["lobby", "play"]);
 // SPEC-063: the room's steps the owner's screen is on — only these two exist (the Room keeps no other client state); the friends' screen says "choosing a level…" or "waiting for … to start"
 const STEPS = Object.freeze(["choosing", "waiting"]);
 const NAME_PARTS = CFG.ONLINE.NAME_PARTS;   // I18N.onlineAdj / I18N.onlineAnimal: 16 each

@@ -143,9 +143,9 @@ function callText(src, open) {
 }
 const literals = expr => [...expr.matchAll(/"([^"]*)"/g)].map(m => m[1]);
 // SPEC-062 moved the pickup and hug effects into functions both ends call (core/pickup.js), so the scan below cannot read their names off an `emit("sfx", { name: "star" })`. These are the producers it
-// knows by name: the sound functions are asked for every kind they know, and `emitPickup`'s `emit(type, data)` is covered by asking `pickupEffects` for each kind of pickup. A new function of this
+// knows by name: the hug sound function is asked for every kind it knows, and `emitPickup`'s `emit(type, data)` is covered by asking `pickupEffects` for each kind of pickup. A new function of this
 // kind shows as a `dynamicEmits` count (the probe moves), and gets a line here
-const SOUND_PRODUCERS = { hugSound: core => [1, 2].map(core.hugSound), pickupSound: core => ["boots", "cloak", "shield"].map(core.pickupSound) };
+const SOUND_PRODUCERS = { hugSound: core => [1, 2].map(core.hugSound) };
 const COVERED_EMITS = new Set(["emit(type, data)"]);   // core/pickup.js emitPickup: for (const [type, data] of pickupEffects(...)) emit(type, data)
 function producedEffects(core) {
   const out = [], o = { id: 1, x: 10, y: 10, kind: "boots" }, l = { x: 10, y: 10, slot: "p1" };

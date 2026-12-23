@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { INPUT } from "./harness.mjs";
 import { CFG, WORLDS, levelsPerWorld } from "../../src/core/config.js";
-import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PHASES, PROTOCOL, ROUND_MAX, clampVector, parseClientMessage } from "../../online/src/protocol.js";
+import { CLIENT_TYPES, INPUT_PREFIX, OWNER_TYPES, PROTOCOL, ROUND_MAX, clampVector, parseClientMessage } from "../../online/src/protocol.js";
 import { SlidingLimit, TokenBucket, dayKey, ipKey, ipNetwork, normaliseCode, originAllowed, originsFor, randomCode, validCode } from "../../online/src/limits.js";
 // the allowed hosts are read from the config (src/core/deploy.js), not repeated here
 const SITE_ORIGIN = new URL(CFG.ONLINE.SHARE_BASE).origin, PAGES_ORIGIN = CFG.ONLINE.ORIGINS[0];
@@ -30,7 +30,6 @@ test("every client message type of AC 4 has a validator, and only the owner ones
   assert.deepEqual([...CLIENT_TYPES].sort(), ["econAck", "foundAck", "hello", "input", "leave", "lock", "mismatch", "netdebug", "ping", "remove", "resultAck", "setGear", "setLevel", "setLook", "setName", "setProgress", "setShare", "setStep", "start"].sort());
   assert.deepEqual([...OWNER_TYPES].sort(), ["lock", "remove", "setLevel", "setProgress", "setShare", "setStep", "start"]);
   assert.equal(PROTOCOL, 1);
-  assert.deepEqual([...PHASES], ["lobby", "play"], "no result phase: the Room is a lobby again once the result is sent");
 });
 
 test("hello: valid, token optional, unknown fields dropped", () => {
