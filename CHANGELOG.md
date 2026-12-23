@@ -14,6 +14,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 - The banana snake's hiding places have their own bigger pictures, and the snake is bigger and shows as a yellow dot on the mini-map, so the kids can lead Dad to her (SPEC-118).
 - Opening the Wardrobe after you earn a new accessory shows a "New in the wardrobe!" card with its picture, its name and whose it is, and a "Try it on" button, so a red dot is never a puzzle (SPEC-119, SPEC-120).
 - On the football field the banana snake now hides in a green sports bag with a football on it instead of a haystack (SPEC-121).
+- Online, Dad's marks show as in a normal game, your own name is always blue, a kid is paid only for what he did, and a level waits a minute for a lone player whose connection drops; a finger still on the stick no longer skips the win or lose screen, and a few small bugs are fixed (SPEC-122).
 
 ## [1.1.0] - 2026-12-20
 
