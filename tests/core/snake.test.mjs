@@ -2,7 +2,8 @@
 // One per level from level 5 of every world, never in a practice game. Plain Node: npm run test:core.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CELL, CFG, COLS, WORLDS, bigMark, createGame, findPath, findSpot, levelsPerWorld, pathFromKids, scared, snakeSpot, update, withGame } from "../../src/core/index.js";
+import { CELL, CFG, COLS, ROWS, WORLDS, bigMark, createGame, findPath, findSpot, keepOut, levelsPerWorld, openNeighbours, pathFromKids, scared, snakeSpot, update, withGame } from "../../src/core/index.js";
+import { LOOK } from "../../src/client/look.js";
 import { decodeBig, decodeSnake, encodeBig, encodeSnake } from "../../src/core/snapshot.js";
 
 const DT = CFG.STEP, S = CFG.SNAKE;
@@ -13,12 +14,12 @@ const sfx = (g, name) => g.fx.filter(e => e.type === "sfx" && e.name === name).l
 function near(g, dx = 60) {
   const s = g.snake;
   Object.assign(g.big, { x: s.x + dx, y: s.y, state: "look", timer: 1e9, stun: 0, slip: 0, blush: 0, noPush: 0, pushCd: 0, hugCd: 0 });
-  g.littles.forEach(l => Object.assign(l, { x: 100, y: 330 }));
+  g.littles.forEach((l, i) => Object.assign(l, g.spawns.small[i]));   // at home: nowhere near her
   g.fx.length = 0;
 }
 
 test("the numbers of the snake", () => {
-  assert.deepEqual(S, { fromLevel: 5, uses: 2, radius: 2.5, scare: 4, out: 1.8, cooldown: 10, minFromKids: 6, openMin: 3 });
+  assert.deepEqual(S, { fromLevel: 5, uses: 2, radius: 2.5, scare: 4, out: 1.8, cooldown: 10, minFromKids: 6, openMin: 3, cover: 2.6, crown: 1.2, room: 1 });
 });
 
 test("one snake on levels 5…20 of every world (boss level too), none on 1…4, none in a practice game", () => {
@@ -68,8 +69,10 @@ test("Dad within the radius: she pops, he is scared — stands, no push, no sigh
   const kid = g.littles[0]; Object.assign(kid, { x: g.big.x + 2 * CELL, y: g.big.y, invuln: 0 });
   tick(g, DT * 5);
   assert.notEqual(kid.state, "down", "a scared Dad pushes nobody, even one right next to him");
-  tick(g, 1);
-  assert.ok(!scared(g.big) && g.big.state !== "chase", "afterwards he looks around, he does not chase");
+  g.littles.forEach((l, i) => Object.assign(l, g.spawns.small[i]));   // home again: what Dad sees once the fright is over is not a kid at his side
+  tick(g, 0.5);
+  assert.ok(!scared(g.big), "the fright is over");
+  assert.equal(g.big.state, "look", "afterwards he looks around, he does not chase");
 });
 
 test("a scared Dad sees nobody (no chase) and can be hugged: the hug takes a heart and ends the fright", () => {
@@ -154,4 +157,63 @@ test("the mark over a scared Dad is 😱, over a shy one 💗; not for a kind Da
   assert.equal(kind.snake.uses, 0, "the kind walk home and the coin rain: nobody is scared");
   const player = game("park", 6); near(player); player.inputs.big = { x: 0, y: 0 }; tick(player, DT * 5);
   assert.equal(player.snake.uses, 0, "a Dad a player moves is not scared (no frozen player)");
+});
+
+// ---------- SPEC-125: her cover stands on free ground ----------
+test("the footprint of the cover is not smaller than its picture", () => {
+  assert.ok(S.cover >= LOOK.SNAKE_LOOK.size, `CFG.SNAKE.cover ${S.cover}, the picture ${LOOK.SNAKE_LOOK.size}`);
+});
+
+// why the cell i, j cannot lie under a cover ("" = it can)
+function cellUnder(g, out, i, j) {
+  if (i < 0 || j < 0 || i >= COLS || j >= ROWS) return "outside";
+  const k = j * COLS + i;
+  if (g.blocked[k]) return "blocked";
+  return out[k] ? "house, door apron or trick piece" : "";
+}
+// what stands on the cover's ground at cell c of the game g (`behind` rows longer up the screen, `beside` cells wider on each side, `fence` cells more off the side fences): blocked or kept-out
+// cells, bushes, tree crowns
+function onTheCover(g, c, [behind, beside, fence] = [0, 0, 0]) {
+  const out = withGame(g, keepOut), bad = [], half = LOOK.SNAKE_LOOK.size / 2, x = (c.x + 0.5) * CELL, y = (c.y + 0.5) * CELL;
+  for (let j = c.y - 1 - behind; j <= c.y + 1; j++) for (let i = c.x - 1 - beside; i <= c.x + 1 + beside; i++) {
+    const why = cellUnder(g, out, i, j);
+    if (why) bad.push(`${why} ${i},${j}`);
+  }
+  const reaches = (o, r) => Math.hypot(Math.max(0, Math.abs(o.x - x) - (half + beside) * CELL), Math.max(0, y - (half + behind) * CELL - o.y, o.y - y - half * CELL)) < r;
+  for (const b of g.bushes) if (reaches(b, b.r)) bad.push(`bush at ${b.x},${b.y}`);
+  for (const t of g.trees) if (reaches(t, S.crown * t.s * CELL)) bad.push(`tree crown at ${t.x},${t.y}`);
+  if (c.x < 1 + fence || c.x > COLS - 2 - fence) bad.push("by a side fence");
+  return bad;
+}
+const allSnakeLevels = () => WORLDS.flatMap(w => Array.from({ length: levelsPerWorld() - S.fromLevel + 1 }, (_, k) => [w, k + S.fromLevel]));
+
+test("all 96 levels: a snake, nothing stands on her cover's ground, nothing lies there from the start", () => {
+  const bad = [], levels = allSnakeLevels();
+  assert.equal(levels.length, 96);
+  for (const [w, n] of levels) {
+    const g = game(w, n, { fx: false });
+    if (!g.snake) { bad.push(`${w} ${n}: no snake`); continue; }
+    assert.deepEqual([g.items, g.shots, g.bonusStars], [[], [], []], `${w} ${n}: nothing on the map at the start`);
+    bad.push(...onTheCover(g, g.snake.cell).map(p => `${w} ${n}: ${p}`));
+  }
+  assert.deepEqual(bad, []);
+});
+
+// the camera looks down at an angle: a tall picture rises up the screen and leans out from its middle, so the cover keeps room round it
+test("room round the picture (beside and twice that behind) wherever a level has such a place, else less room behind, else its ground alone", () => {
+  const r = S.room, tiers = [[2 * r, r, r], [2 * r, 0, r], [r, 0, r], [0, 0, r], [0, 0, 0]], got = tiers.map(() => []);
+  for (const [w, n] of allSnakeLevels()) {
+    const g = game(w, n, { fx: false });
+    got[tiers.findIndex(want => !onTheCover(g, g.snake.cell, want).length)].push(`${w} ${n}`);
+  }
+  assert.deepEqual(got.map(l => l.length), [77, 14, 1, 2, 2]);   // facts of today's levels: fewer with room = the rule or the generator changed
+});
+
+test("a level too crowded for any free place still has her, by today's rule", () => {
+  const g = game("park", 9, { fx: false });
+  g.bushes = [];
+  for (let y = 0; y < ROWS; y += 2) for (let x = 0; x < COLS; x += 2) g.bushes.push({ x: (x + 1) * CELL, y: (y + 1) * CELL, r: 30 });
+  const c = withGame(g, snakeSpot), i = c.y * COLS + c.x;
+  assert.ok(onTheCover(g, c).length > 0, "no free place in this level");
+  assert.ok(!g.blocked[i] && withGame(g, pathFromKids)[i] >= S.minFromKids && !withGame(g, keepOut)[i] && withGame(g, () => openNeighbours(i)).length >= S.openMin, "still a fit cell");
 });

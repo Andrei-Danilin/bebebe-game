@@ -9,6 +9,7 @@ The version is `package.json` `version` (shown on the Settings screen and the gr
 
 ### Changed
 
+- The banana snake's hiding place now stands on free ground: it no longer lies over a hedge, a wall, a tree, a bush or other parts of the level (SPEC-125). Online: older versions must update.
 - Nothing new to play: the Android app's own self-test no longer fails by chance on its Back button step, the level grid is searched by one shared piece of code, and the code comments no longer carry spec numbers (SPEC-115).
 - Only the kids' rests count toward the loss now: a bot that goes to rest no longer uses up one of the three little houses, so a level is never lost because of a bot; each rest still takes coins off the win and still costs the "nobody went to rest" star (SPEC-116).
 - The banana snake's hiding places have their own bigger pictures, and the snake is bigger and shows as a yellow dot on the mini-map, so the kids can lead Dad to her (SPEC-118).

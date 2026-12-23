@@ -78,7 +78,7 @@ What is true about the 3D / 2D split (checked by the import tests, not by taste)
 | `src/core/tricks/footprints.js` | Winter: prints a running kid leaves; Dad follows the freshest one | — |
 | `src/core/worlditems.js` | the world items: `touchWorldItem` (football, plane, snowball, watermelon, cupcake), `dadDown`, `bigStepItem`, `launcherGoal`; shots `G.shots` | — |
 | `src/core/finds.js` | the hidden stickers (`CFG.FINDS`): `findSeed`, `findOf`, `findById`, `findSpot`, `placeFind`; none in practice games | — |
-| `src/core/snake.js` | the banana snake (`CFG.SNAKE`, SPEC-111): `snakeSpot`, `placeSnake`, `updateSnake`, `G.snake`; her pop scares only Dad (the blush state with `blushBy = -1`); none in the tutorial, below level 5 and in the coin rain | — |
+| `src/core/snake.js` | the banana snake (`CFG.SNAKE`): `snakeSpot` (free ground), `placeSnake`, `updateSnake`, `G.snake`; scares only Dad; none in tutorial, levels 1-4, coin rain | — |
 | `src/core/secrets.js` | the twelve joke secrets: `initSecrets`, `updateSecrets`; emits the economy event `secret`; no rule reads it | — |
 | `src/core/util.js` | `dist`, `clamp`, angles, `mulberry32`, `frameSteps`, `newFrameLock`, the game's rng (`rng`, `seedRandom`, `newRng`, `noGameRng`) and the visual `vrand` | `rngOff`, `strictRng` |
 | `src/core/wardrobe.js` | clothes and looks data (`HAIRS`, `HATS`, `JACKETS`, `PANTS`, `BIG_SKINS`, `Nm`), accessories `EXTRAS` / `DAD_EXTRAS`, `rewardItems`, `isFree`, `indexOfId` | — |

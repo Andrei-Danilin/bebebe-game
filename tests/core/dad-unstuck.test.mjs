@@ -35,22 +35,25 @@ test("detector: every allowed way to stand still is exempt", () => {
 });
 
 // (SPEC-110: these runs watch Dad, not the rests: the rest limit is lifted while they play)
-const play = (world, n, style, seed, seconds) => {
+const play = (world, n, style, seed, { seconds, watched }) => {
   setProgress(null);
   return withoutRestLimit(() => {
     const g = createGame({ world, n, seed, fx: false, slots: [{ slot: "p1", kind: "player" }] });
     withGame(g, () => autopilot(true, style));
-    for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) step(g, DT);
+    for (let i = 0, N = Math.round(seconds / DT); i < N && g.phase !== "won"; i++) { step(g, DT); watched(g); }
     return g;
   });
 };
 
 // AC 4: the hangs of the balance report (seeds of its runs) — Dad stood in "search" / "patrol" against a wall or a fallen friend for ever
 // (these seeds were the hangs of the balance report in the game before the SPEC-100 bots; in the current game they no longer press against a friend — the real guard against Dad standing still is tests/stall)
-test("the balance hangs are gone: School 20 reckless, Field 17 careful, Beach 19 careful are won within the time limit", () => {
+test("the balance hangs are gone: School 20 reckless, Field 17 careful, Beach 19 careful are won without a stall", () => {
+  // (won = the last heart and all that follows it: the last hug's end, the kind walk home and, on a boss level, the coin rain — a hang there fails too.
+  //  The limit has headroom over the balance one: School 20 takes its last heart right at it)
   for (const [world, n, style, seed] of [["school", 20, "reckless", 220187], ["field", 17, "careful", 517176], ["beach", 19, "careful", 319188]]) {
-    const g = play(world, n, style, seed, CFG.BALANCE.TIME_LIMIT);
-    assert.equal(g.phase, "won", `${world} ${n} ${style} seed ${seed} was won (time ${g.stats.time.toFixed(0)} s)`);
+    const detector = stallDetector(), g = play(world, n, style, seed, { seconds: 1.25 * CFG.BALANCE.TIME_LIMIT, watched: q => detector.observe(q) }), at = `${world} ${n} ${style} seed ${seed}`;
+    assert.deepEqual(detector.stalls, [], at);
+    assert.equal(g.phase, "won", `${at} was won (time ${g.stats.time.toFixed(0)} s)`);
   }
 });
 

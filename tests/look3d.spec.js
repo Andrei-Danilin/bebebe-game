@@ -736,7 +736,7 @@ test("SPEC-123: tree, bush and roof fades take the same time at 15 and 60 fps", 
     const draw = (fps, sec) => { for (let i = 0; i < Math.round(sec * fps); i++) { now += 1000 / fps; render3D(now / 1000); } };
     const away = () => { b.littles.forEach((l, k) => { l.x = 15 * 32 + k * 40; l.y = 10 * 32; }); Object.assign(b.big, { x: 20 * 32, y: 12 * 32 }); };
     const after = fps => {
-      away(); draw(60, 4);
+      away(); draw(0.25, 4);                                                 // one frame 4 s on: every fade is settled (hundreds of frames would keep software GL busy long after the test)
       const tree = fades().trees[0], bush = fades().bushes[0], z = b.safeZone;
       Object.assign(b.littles[0], { x: bush.x, y: bush.y });                 // (a player: a bot does not fade a bush)
       Object.assign(b.littles[1], { x: tree.x, y: tree.y - 20 });
