@@ -346,7 +346,7 @@ function fadeStep(f, goal, k) {
 let lastSyncT = 0, lastFadeS = 0;
 // SPEC-123: the fades go by the real clock, not the view's (ui.T stands still past VIEW_DT_MAX a frame): the same time at any frame rate
 function fadeDt() {
-  const now = performance.now() / 1000, dt = Math.min(LOOK.FADE_DT_MAX, Math.max(0, now - lastFadeS));
+  const now = performance.now() / 1000, dt = now - lastFadeS;
   lastFadeS = now;
   return dt;
 }

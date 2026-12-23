@@ -49,7 +49,6 @@ export const LOOK = {
   TEXT_MEMO_MAX: 6000,       // entries of the text-width / text-fit memos before they are emptied
   FADE_SETTLED: 0.01,        // roof / tree / bush fade closer than this to its goal is settled (a frozen scene is not redrawn)
   FOLIAGE_FADE_RATE: 13.4,   // 1/s — a tree or bush goes 1 − e^(−rate·dt) of the way to its goal (SPEC-123; a fifth of it in a frame at 60 fps)
-  FADE_DT_MAX: 0.25,         // s — the longest gap between two drawn frames a roof / tree / bush fade counts
   MINIMAP_FADE_TIME: 0.2,    // сек — от полной до бледной (и обратно)
   // UI px и доли: цвета и прозрачность слоёв, dots — точки героев, ringW / frame / border — кольцо и рамки
   MINIMAP_LOOK: { dark: 0.65, zone: 0.18, zoneLine: 1, bush: 0.3, tree: 0.45, outline: 1, dot: 3, rest: 0.5, cone: 0.35, coneCalm: 0.25,
@@ -162,7 +161,7 @@ export const LOOK = {
     medium: { dprCap: 1.5,                         msaa: true,  shadow: { desktop: 1024, touch: 0 }, grain: true,  decor: 0.75 },
     low:    { dprCap: 1,                           msaa: false, shadow: { desktop: 512,  touch: 0 }, grain: false, decor: 0.5 },
     touchStart: "medium",   // SPEC-097: the tier auto starts at on a touch device, with no probe
-    retryStarts: 10,        // SPEC-123: the starts a touch device begins at the tier it stepped down to, before touchStart is tried again
+    retryDays: 7,           // SPEC-123: the days a touch device begins at the tier it stepped down to, before touchStart is tried again
     probe: { frames: 8, skip: 2, maxMs: 600, highMs: 10, retryIdleS: 1, retryHitchMs: 500 },
     stepDown: { p95Ms: 45, afterS: 5, windowS: 3, minFrames: 20, ignoreMs: 500, slowMs: 25, slowShare: 0.25 }
   },
