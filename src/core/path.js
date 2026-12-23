@@ -9,36 +9,44 @@ import { inDangerXY, losWide, moveSolidAt, moveSolidBigAt } from "./world.js";
 import { G } from "./active.js";
 
 // ---------- Движение ----------
+// the walls that block movement, as plain numbers for the hottest loop of a step: WALL = [shape, x, y, w or r, h]. Cached per obstacle
+// list; a replaced or grown list is read again (a wall already in a list is never moved or swapped)
+const RECT = 0, CIRCLE = 1, WALL = 5;
+const wallCache = new WeakMap();
+function wallsOf(list) {
+  let walls = wallCache.get(list);
+  if (walls && walls.count === list.length) return walls;
+  const solid = list.filter(o => o.move), a = new Float64Array(solid.length * WALL);
+  solid.forEach((o, i) => a.set(o.shape === "rect" ? [RECT, o.x, o.y, o.w, o.h] : [CIRCLE, o.x, o.y, o.r, 0], i * WALL));
+  walls = { a, count: list.length };
+  wallCache.set(list, walls);
+  return walls;
+}
+// the point resolveWalls is pushing out of the walls: its own x, y, so the entity is written once
+const at = new Float64Array(2);
+function pushOutRect(r, ox, oy, w, h) {
+  const x = at[0], y = at[1], nx = clamp(x, ox, ox + w), ny = clamp(y, oy, oy + h);
+  const dx = x - nx, dy = y - ny, d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return;
+  if (d2 > 1e-6) { const d = Math.sqrt(d2); at[0] = x + dx / d * (r - d); at[1] = y + dy / d * (r - d); return; }
+  const left = x - ox, right = ox + w - x, top = y - oy, bottom = oy + h - y, m = Math.min(left, right, top, bottom);
+  if (m === left) at[0] = ox - r; else if (m === right) at[0] = ox + w + r; else if (m === top) at[1] = oy - r; else at[1] = oy + h + r;
+}
+function pushOutCircle(r, ox, oy, or) {
+  const dx = at[0] - ox, dy = at[1] - oy, d = Math.hypot(dx, dy) || 0.01, min = r + or;
+  if (d < min) { at[0] += dx / d * (min - d); at[1] += dy / d * (min - d); }
+}
 export function resolveWalls(e) {
-  for (const o of G.obstacles) {
-    if (!o.move) continue;
-    if (o.shape === "rect") {
-      const nx = clamp(e.x, o.x, o.x + o.w), ny = clamp(e.y, o.y, o.y + o.h);
-      const dx = e.x - nx, dy = e.y - ny, d2 = dx * dx + dy * dy;
-      if (d2 >= e.r * e.r) continue;
-      if (d2 > 1e-6) { const d = Math.sqrt(d2); e.x += dx / d * (e.r - d); e.y += dy / d * (e.r - d); }
-      else {
-        const l = e.x - o.x, r = o.x + o.w - e.x, t = e.y - o.y, b = o.y + o.h - e.y, m = Math.min(l, r, t, b);
-        if (m === l) e.x = o.x - e.r; else if (m === r) e.x = o.x + o.w + e.r; else if (m === t) e.y = o.y - e.r; else e.y = o.y + o.h + e.r;
-      }
-    } else {
-      const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy) || 0.01, min = e.r + o.r;
-      if (d < min) { e.x += dx / d * (min - d); e.y += dy / d * (min - d); }
-    }
+  const { a } = wallsOf(G.obstacles), r = e.r;
+  at[0] = e.x; at[1] = e.y;
+  for (let k = 0; k < a.length; k += WALL) {
+    if (a[k] === RECT) pushOutRect(r, a[k + 1], a[k + 2], a[k + 3], a[k + 4]);
+    else pushOutCircle(r, a[k + 1], a[k + 2], a[k + 3]);
   }
-  if (e.isBig && G.safeZone) {
-    const o = G.safeZone, nx = clamp(e.x, o.x, o.x + o.w), ny = clamp(e.y, o.y, o.y + o.h);
-    const dx = e.x - nx, dy = e.y - ny, d2 = dx * dx + dy * dy;
-    if (d2 < e.r * e.r) {
-      if (d2 > 1e-6) { const d = Math.sqrt(d2); e.x += dx / d * (e.r - d); e.y += dy / d * (e.r - d); }
-      else {
-        const l = e.x - o.x, r = o.x + o.w - e.x, t = e.y - o.y, b = o.y + o.h - e.y, m = Math.min(l, r, t, b);
-        if (m === l) e.x = o.x - e.r; else if (m === r) e.x = o.x + o.w + e.r; else if (m === t) e.y = o.y - e.r; else e.y = o.y + o.h + e.r;
-      }
-    }
-  }
-  e.x = clamp(e.x, e.r, W - e.r);
-  e.y = clamp(e.y, e.r, H - e.r);
+  const zone = e.isBig && G.safeZone;
+  if (zone) pushOutRect(r, zone.x, zone.y, zone.w, zone.h);
+  e.x = clamp(at[0], r, W - r);
+  e.y = clamp(at[1], r, H - r);
 }
 export function moveEntity(e, vx, vy, dt) { e.x += vx * dt; e.y += vy * dt; resolveWalls(e); }
 
