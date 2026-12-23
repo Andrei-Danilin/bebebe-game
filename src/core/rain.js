@@ -2,12 +2,12 @@
 // The win on level 20 of any world (the Boss stop of the map): Dad is already kind and home; every kid stands up where he is, coins fall
 // around the players, the players collect for CFG.RAIN.TIME s (bots never do), then the result is final and the win screen shows the line.
 import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config.js";
-import { cellIdx, freeCellNear, N8, nearestExit, stepCost } from "./grid.js";
+import { cellCenter, exitSpot, N8, stepCost } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
 import { mulberry32, shuffle } from "./util.js";
 import { emitPickup, touchesStar } from "./pickup.js";
-import { inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
+import { inDanger, inDangerXY, inSafe } from "./world.js";
 import { G } from "./active.js";
 
 // the rain falls after the win on level 20 of a world, never in a practice game
@@ -47,14 +47,14 @@ export function walkDistances(l) {
 }
 // the free cells within `radius` cells of WALKING from kid l (dist: his walkDistances), not in `taken`; → [{ x, y, c }] in cell order
 const freeCell = (cx, cy) => {
-  const i = cy * COLS + cx, p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+  const i = cy * COLS + cx, p = cellCenter(cx, cy);
   return !G.blocked[i] && !inSafe(p) && !inDanger(p);   // not a wall, a tree or water; not inside either house
 };
 function cellsAround(dist, radius, taken) {
   const out = [];
   for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) {
     if (dist[cy * COLS + cx] > radius || taken.has(cy * COLS + cx) || !freeCell(cx, cy)) continue;
-    out.push({ x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL, c: cy * COLS + cx });
+    out.push({ ...cellCenter(cx, cy), c: cy * COLS + cx });
   }
   return out;
 }
@@ -79,8 +79,7 @@ function placeFor(l, quota, placed, rnd, rain) {
 }
 // a kid standing inside Dad's house goes out of the door where he is nearest to it (as throwOut does) — Dad is about to go in, and the coins are placed on what a kid can walk
 function leaveDadsHouse(l) {
-  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
-  const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  const p = exitSpot(l);
   l.x = p.x; l.y = p.y;
 }
 // the rain starts (winNow calls it): Dad goes inside, every kid stands up and is safe, the map is cleared, the coins are placed

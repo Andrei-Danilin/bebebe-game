@@ -88,7 +88,7 @@ export function findPath(sx, sy, gx, gy, extraCost, grid = G.blocked) {   // gri
   if (g !== s && came[g] === -1) return [];
   const pts = [];
   let c = g;
-  while (c !== s && c !== -1) { pts.push({ x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL }); c = came[c]; }
+  while (c !== s && c !== -1) { pts.push(centerOf(c)); c = came[c]; }
   pts.reverse();
   if (pts.length && !(grid !== G.blocked ? moveSolidBigAt : moveSolidAt)(gx, gy)) pts[pts.length - 1] = { x: gx, y: gy };
   return pts;
@@ -111,6 +111,11 @@ export function housePathLen(doors, grid) {
   return isFinite(best) ? Math.round(best * 10) / 10 : -1;
 }
 
+// ---------- the centre of a cell ----------
+/** the centre of cell (x, y), px */
+export const cellCenter = (x, y) => ({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
+/** the centre of the cell with index i, px */
+export const centerOf = i => cellCenter(i % COLS, (i / COLS) | 0);
 // ---------- Ближайшая свободная клетка и выход ----------
 // Ближайшая свободная клетка (не стена и не дом Большого), поиск в ширину
 export function freeCellNear(idx) {
@@ -123,7 +128,12 @@ export function nearestExit(p) {
   for (const e of (G.dangerZone ? G.dangerZone.exits : [])) { const d = dist(p, e); if (d < bd) { bd = d; best = e; } }
   if (best) return best;
   const c = freeCellNear(cellIdx(p.x, p.y));             // дверей не знаем — ближайшая свободная клетка снаружи
-  return { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  return centerOf(c);
+}
+// where kid l lands when he is put out of Dad's house: the door nearest to him, or the free cell next to it when something stands there
+export function exitSpot(l) {
+  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
+  return c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : centerOf(c);
 }
 
 // ---------- Большой и лежащие друзья (SPEC-037) ----------

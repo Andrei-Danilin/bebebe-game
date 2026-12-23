@@ -1,8 +1,8 @@
 // SPEC-011: the bots — rescue, flee, sneak up one at a time, wait nearby. Core module.
-import { CELL, CFG, COLS, H, W } from "./config.js";
+import { CELL, CFG, H, W } from "./config.js";
 import { angDiff, clamp, dist, rand, turnToward } from "./util.js";
 import { bossPower } from "./mood.js";
-import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
+import { cellIdx, centerOf, freeCellNear, nearestExit } from "./grid.js";
 import { resolveWalls, steerTo } from "./path.js";
 import { trickFreeze } from "./tricks/aware.js";
 import { trickHideSpot, trickKidCost, trickQuiet } from "./tricks/query.js";
@@ -155,6 +155,5 @@ function giveWay(b, team, dt) {
 function freePointNear(p) {
   const i = cellIdx(p.x, p.y);
   if (!G.blocked[i] && G.reachable[i] && !moveSolidAt(p.x, p.y)) return p;
-  const c = freeCellNear(i);
-  return { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  return centerOf(freeCellNear(i));
 }

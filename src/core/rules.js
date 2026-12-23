@@ -4,13 +4,13 @@ import { CELL, CFG, COLS, GLOVES, levelsPerWorld, REWARD, ROWS, upgBonus, worldE
 import { contestOf } from "./contest.js";
 import { angDiff, clamp, dist, normAng, rand, rng, turnToward } from "./util.js";
 import { emit, eventsSince, logEcon, logEvent } from "./events.js";
-import { cellIdx, freeCellNear, nearestExit } from "./grid.js";
+import { cellCenter, cellIdx, exitSpot } from "./grid.js";
 import { bigMood, bossPower } from "./mood.js";
 import { resolveWalls, steerTo } from "./path.js";
 import { fastTarget } from "./progress-rules.js";
 import { isRainLevel, startRain } from "./rain.js";
 import { trickKeepsDadOut, trickSpeedMul } from "./tricks/query.js";
-import { canAct, inDanger, inSafe, los, moveSolidAt, seeSolidAt } from "./world.js";
+import { canAct, inDanger, inSafe, los, seeSolidAt } from "./world.js";
 import { dadDown, itemLife, touchWorldItem, worldItemKind } from "./worlditems.js";
 import { emitPickup, hugContact, hugReady, hugSound, pickKey, pickupKind, touchesItem, touchesStar } from "./pickup.js";
 import { bigCanPush } from "./vision.js";
@@ -259,7 +259,7 @@ export function spawnItem() {
   for (let k = 0; k < 80; k++) {
     const cx = 1 + Math.floor(rng() * (COLS - 2)), cy = 1 + Math.floor(rng() * (ROWS - 2));
     if (G.blocked[cy * COLS + cx] || (G.tutorialGame && !G.reachable[cy * COLS + cx])) continue;   // SPEC-029: не за изгородь тренировки
-    const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+    const p = cellCenter(cx, cy);
     if (inSafe(p) || dist(p, G.big) < 90 || G.littles.some(l => dist(l, p) < 50) || G.items.some(it => dist(it, p) < 64) || trickKeepsDadOut(p.x, p.y)) continue;   // SPEC-043: not where a spray or a wave keeps Dad out
     G.items.push({ id: (G.itemSeq = G.itemSeq + 1), kind, x: p.x, y: p.y, t: 0, life: itemLife(kind) });
     return;
@@ -269,7 +269,7 @@ export function spawnItem() {
 function starSpotOk(cx, cy) {
   const i = cy * COLS + cx;
   if (G.blocked[i] || !G.reachable[i]) return false;
-  const p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+  const p = cellCenter(cx, cy);
   if (inSafe(p) || inDanger(p)) return false;
   if (G.dangerZone) {                                      // и не в стенах/дверях дома Большого, и не прямо перед ними
     const m = CFG.STAR_HOUSE_MARGIN * CELL, z = G.dangerZone;
@@ -289,7 +289,7 @@ export function spawnStar(x, y) {
     for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) if (starSpotOk(cx, cy)) spots.push([cx, cy]);
     if (!spots.length) return null;
     const [cx, cy] = spots[Math.floor(rng() * spots.length)];
-    p = { x: (cx + 0.5) * CELL, y: (cy + 0.5) * CELL };
+    p = cellCenter(cx, cy);
   }
   const s = { id: (G.starSeq = G.starSeq + 1), x: p.x, y: p.y, t: 0, life: CFG.STAR_LIFE };
   G.bonusStars.push(s);
@@ -477,8 +477,7 @@ export function updateDanger(dt) {
   }
 }
 function throwOut(l) {
-  const ex = nearestExit(l), c = freeCellNear(cellIdx(ex.x, ex.y));
-  const p = c === cellIdx(ex.x, ex.y) && !moveSolidAt(ex.x, ex.y) ? ex : { x: (c % COLS + 0.5) * CELL, y: (((c / COLS) | 0) + 0.5) * CELL };
+  const p = exitSpot(l);
   l.x = p.x; l.y = p.y; l.kx = 0; l.ky = 0; l.path = []; l.fleeGoal = null;
   l.dangerT = 0; l.dizzy = CFG.DIZZY_TIME; l.moving = false;
   logEvent("thrownOut", { who: l.id });

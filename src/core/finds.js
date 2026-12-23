@@ -3,7 +3,7 @@
 // his feet who touches the spot takes it (the event "found", which the client writes into the save at once); bots never go for it. Core module.
 import { CELL, CFG, COLS, ROWS } from "./config.js";
 import { emit, logEcon } from "./events.js";
-import { N4 } from "./grid.js";
+import { cellCenter, centerOf, N4 } from "./grid.js";
 import { levelSeed } from "./level/generate.js";
 import { cellsOf } from "./tricks/kit.js";
 import { dist, mulberry32, noGameRng } from "./util.js";
@@ -15,7 +15,6 @@ export const findSeed = (world, level) => levelSeed(world, level) * 4721 + 97;
 /** the find of a level (CFG.FINDS.list entry) or null */
 export const findOf = (world, level) => CFG.FINDS.list.find(f => f.world === world && f.level === level) ?? null;
 
-export const cellCenter = (x, y) => ({ x: (x + 0.5) * CELL, y: (y + 0.5) * CELL });
 const cellIn = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
 // marks the cells of the zone (px rect) widened by `pad` cells
 function markZone(mark, z, pad) {
@@ -23,7 +22,7 @@ function markZone(mark, z, pad) {
   const x0 = Math.floor(z.x / CELL) - pad, y0 = Math.floor(z.y / CELL) - pad, x1 = Math.ceil((z.x + z.w) / CELL) + pad, y1 = Math.ceil((z.y + z.h) / CELL) + pad;
   for (let y = Math.max(0, y0); y < Math.min(ROWS, y1); y++) for (let x = Math.max(0, x0); x < Math.min(COLS, x1); x++) mark[y * COLS + x] = 1;
 }
-const insideKidsHouse = i => inSafe(cellCenter(i % COLS, (i / COLS) | 0));
+const insideKidsHouse = i => inSafe(centerOf(i));
 // the cells next to cell i that the kids can walk on
 export function openNeighbours(i) {
   const x = i % COLS, y = (i / COLS) | 0;
@@ -57,7 +56,7 @@ function score(x, y, fronts) {
 export function findSpot() {
   return noGameRng("findSpot", () => {
     const path = pathFromKids(), out = keepOut(), rng = mulberry32(findSeed(G.world, G.level)), cells = [], fronts = [];
-    path.forEach((d, i) => { if (d === 1) fronts.push(cellCenter(i % COLS, (i / COLS) | 0)); });
+    path.forEach((d, i) => { if (d === 1) fronts.push(centerOf(i)); });
     path.forEach((d, i) => { if (d >= CFG.FINDS.spot.minFromKids && !out[i]) cells.push({ x: i % COLS, y: (i / COLS) | 0, d }); });
     if (!cells.length) return null;
     for (const c of cells) c.score = score(c.x, c.y, fronts);
