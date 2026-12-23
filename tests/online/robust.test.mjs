@@ -1,14 +1,15 @@
 // SPEC-113 on the real Worker (wrangler dev --local): the input's round and the seq ceiling (AC 1), the crown that waits for a dropped owner (AC 2, 3), the economy events and the results that are
-// kept until acknowledged (AC 5), a socket the Room closed (AC 6), the Limiter's minute that survives a restart (AC 7). `quick` has REJOIN_TIME 2 s.
+// kept until acknowledged (AC 5), a socket the Room closed (AC 6), the Limiter's minute that survives a restart (AC 7). `quick` has REJOIN_TIME 2 s. SPEC-122: a socket the Room
+// closes (AC 5), the level that waits for its last kid (AC 6, `idle`: PLAY_IDLE_TTL 3 s), the coins of the tick of a drop (AC 8).
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { CFG } from "../../src/core/config.js";
-import { INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
+import { HELLO, INPUT, connect, drain, join, newRoom, sleep, startServer, until } from "./harness.mjs";
 import { randomCode } from "../../online/src/limits.js";
 
-let server, quick;
-before(async () => { [server, quick] = await Promise.all([startServer(), startServer({ vars: { TEST_REJOIN_TIME: "2" } })]); }, { timeout: 180_000 });
-after(async () => { await Promise.all([server?.stop(), quick?.stop()]); });
+let server, quick, idle;
+before(async () => { [server, quick, idle] = await Promise.all([startServer(), startServer({ vars: { TEST_REJOIN_TIME: "2" } }), startServer({ vars: { TEST_REJOIN_TIME: "8", TEST_PLAY_IDLE_TTL: "3" } })]); }, { timeout: 180_000 });
+after(async () => { await Promise.all([server?.stop(), quick?.stop(), idle?.stop()]); });
 
 let n = 1;
 const ip = () => `10.13.${(n >> 8) & 255}.${n++ & 255}`;
@@ -165,4 +166,105 @@ test("SPEC-113 AC 7: the join limit's minute survives a restart of the server (t
   await kid.opened;
   assert.equal((await kid.recv("error")).code, "roomNotFound");
   kid.close();
+});
+
+// SPEC-122
+const playing = async (srv, guests = 0) => {
+  const who = ip(), code = await newRoom(srv, who);
+  const a = await join(srv, code, { ip: who }), more = [];
+  for (let i = 0; i < guests; i++) more.push(await join(srv, code, { ip: who }));
+  a.c.send({ type: "start" });
+  await until(a.c, "roomState", m => m.phase === "play");
+  return { who, code, a, more, rejoin: k => join(srv, code, { ip: who, hello: { token: k.welcome.token } }) };
+};
+const lastHud = async (c, ms = 500) => { await sleep(ms); return drain(c, "snapshot").at(-1)?.hud; };
+
+test("SPEC-122 AC 5: a socket the Room closes (flood, too big, a bad second hello) goes the way of a dropped one: away at once, a bot after REJOIN_TIME, the crown passes", async () => {
+  const closes = {
+    flood: c => { for (let i = 0; i < CFG.ONLINE.MSG_BURST * (CFG.ONLINE.FLOOD_FACTOR + 2); i++) c.send({ type: "ping" }); },
+    tooBig: c => c.send("x".repeat(CFG.ONLINE.MAX_MSG + 1)),
+    secondHello: c => c.send({ ...HELLO, compat: HELLO.compat + 1 })
+  };
+  for (const [what, close] of Object.entries(closes)) {
+    const { a, more: [b] } = await playing(quick, 1);
+    close(a.c);
+    await a.c.closed;
+    const away = await until(b.c, "roomState", m => m.slots[0].connected === false);
+    assert.deepEqual([away.owner, away.phase], [0, "play"], what + ": away, the crown waits, the level goes on");
+    const gone = await until(b.c, "roomState", m => m.slots[0].kind === "bot", 6000);
+    assert.equal(gone.owner, 1, what + ": freed after REJOIN_TIME, the crown passed");
+    b.c.close();
+  }
+});
+
+test("SPEC-122 AC 6: the last kid drops — the level stands still, and goes on from there when he is back (no burst of steps)", async () => {
+  const room = await playing(quick);
+  const before = await lastHud(room.a.c, 800);
+  room.a.c.close();
+  await sleep(1500);
+  const back = await room.rejoin(room.a);
+  assert.deepEqual([back.state.phase, back.state.round, back.welcome.slot], ["play", 1, 0]);
+  const first = await back.c.recv("snapshot"), tick = first.tick;
+  assert.ok(first.hud.t - before.t < 0.5, `the level stood: ${before.t} then ${first.hud.t}`);
+  assert.deepEqual([first.hud.hugs, first.hud.hp], [before.hugs, before.hp]);
+  const after = await lastHud(back.c, 1000);
+  assert.ok(after.t > first.hud.t + 0.5 && after.t < first.hud.t + 1.6, `and goes on in real time: ${first.hud.t} then ${after.t}`);
+  assert.ok(tick >= 1.5 / CFG.STEP, "the snapshots' clock ran on: " + tick);
+  back.c.close();
+});
+
+test("SPEC-122 AC 6: the wait is no idle time of the level; a new kid with the code ends the wait too", async () => {
+  const room = await playing(idle);
+  await sleep(1000);
+  room.a.c.close();
+  await sleep(3500);                                          // longer than PLAY_IDLE_TTL (3 s)
+  const back = await room.rejoin(room.a);
+  await sleep(500);
+  assert.equal(drain(back.c, "roomState").some(m => m.phase === "lobby"), false, "still playing");
+  back.c.close();
+  await sleep(500);
+  const other = await join(idle, room.code, { ip: room.who });
+  assert.equal(other.state.phase, "play");
+  assert.ok(await other.c.recv("snapshot"), "he plays: the level goes on");
+  other.c.close();
+});
+
+test("SPEC-122 AC 6: the last waiting slot is freed with nobody connected — the level ends without results", async () => {
+  const room = await playing(quick, 1), [b] = room.more;
+  room.a.c.close();
+  await until(b.c, "roomState", m => m.slots[0].connected === false);
+  b.c.close();
+  await sleep(2700);                                          // REJOIN_TIME is 2 s here
+  const late = await room.rejoin(b);
+  assert.equal(late.state.phase, "lobby");
+  await sleep(300);
+  assert.deepEqual(drain(late.c, "result"), []);
+  late.c.close();
+});
+
+test("SPEC-122 AC 6: the last connected kid leaves while another one's slot waits — the level waits for that one", async () => {
+  const room = await playing(quick, 1), [b] = room.more;
+  b.c.close();
+  await until(room.a.c, "roomState", m => m.slots[1].connected === false);
+  room.a.c.send({ type: "leave" });
+  await sleep(500);
+  const back = await room.rejoin(b);
+  assert.deepEqual([back.state.phase, back.state.round, back.state.owner], ["play", 1, 1]);
+  assert.ok(await back.c.recv("snapshot"));
+  back.c.close();
+});
+
+test("SPEC-122 AC 8: a star of the tick in which the kid's line dropped is in his economy queue when he is back", async () => {
+  const room = await playing(server, 1), [b] = room.more;
+  b.c.send({ type: "_stall" });                               // the loop stands, so no snapshot takes the event before the drop
+  await sleep(200);
+  room.a.c.send({ type: "_star", dx: 0, dy: 0, step: true });
+  await sleep(200);
+  room.a.c.close();
+  await until(b.c, "roomState", m => m.slots[0].connected === false);
+  b.c.send({ type: "_resume" });
+  await sleep(500);
+  const back = await room.rejoin(room.a);
+  assert.deepEqual((await back.c.recv("econ", 3000)).events.map(e => [e.e.type, e.e.amount]), [["coins", CFG.STAR_COINS]]);
+  back.c.close(); b.c.close();
 });
