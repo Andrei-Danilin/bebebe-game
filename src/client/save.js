@@ -207,16 +207,12 @@ function saveObject() {
   for (const pk of PLAYERS) outfits[pk] = { ...xo[pk], ...outfits[pk] };
   const out = /** @type {Save} */ ({ ...held.top, version: future ? futureVersion : SAVE_VERSION, progress: p, outfits: { ...xo, ...outfits },
     names: { ...xn, ...names, bots: [...names.bots, ...xn.bots] }, lang, migrated: { ...migrated } });
-  if (persist) out.persist = { ...persist };
-  if (langAsked !== null) out.langAsked = langAsked;
-  if (qualityPref !== null) out.quality = qualityPref;
-  if (qualityAuto !== null) out.qualityAuto = { ...qualityAuto };
-  if (settings !== null) out.settings = { ...settings };
-  if (entitlementRaw !== null) out.entitlement = { ...entitlementRaw };
-  if (onlineRaw !== null) out.online = { ...onlineRaw };
+  Object.assign(out, fieldsKept({ persist, langAsked, quality: qualityPref, qualityAuto, settings, entitlement: entitlementRaw, online: onlineRaw }));
   if (future) for (const k of KNOWN_TOP) if (Object.hasOwn(held.top, k)) out[k] = held.top[k];
   return out;
 }
+// the optional fields that have something to keep (null: no field), a record as a copy
+const fieldsKept = fields => Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null).map(([k, v]) => [k, isObj(v) ? { ...v } : v]));
 const wrapCopy = text => `{"at":${Date.now()},"save":${text}}`;
 function storageFailed() {
   if (saveInfo.noSave) return;

@@ -74,10 +74,15 @@ test("dizzy: five turns in 6 s on the move → stars; slower, or standing still,
 
 test("dizzy fires at the same steps for an uneven spin that stops, turns back and speeds up", () => {
   const g = scene("park", 3), fired = [];
+  const rateAt = t => {
+    if (t % 17 < 9) return 7 + 2 * Math.sin(t);
+    if (t % 17 < 11) return -9;
+    return -6.5 - Math.cos(t * 3);
+  };
   let a = 0, seen = 0;
   for (let i = 0; i < 60 / DT; i++) {
-    const t = i * DT, rate = t % 17 < 9 ? 7 + 2 * Math.sin(t) : t % 17 < 11 ? -9 : -6.5 - Math.cos(t * 3);
-    a += rate * DT;
+    const t = i * DT;
+    a += rateAt(t) * DT;
     Object.assign(g.inputs.p1, t % 23 < 21 ? { mx: Math.cos(a), my: Math.sin(a) } : { mx: 0, my: 0 });
     step(g, DT);
     if (found(g, "dizzy").length > seen) { seen++; fired.push(i); }
