@@ -231,13 +231,17 @@ export function updateKisses(dt) {
   }
   G.kisses = G.kisses.filter(k => !k.done);
 }
+// where a hugging kid l hangs: on Dad's back (`back` — the way out of it)
+export function hugSpot(big, l) {
+  const back = big.dir + Math.PI;
+  return { x: big.x + Math.cos(back) * (big.r + l.r + 2), y: big.y + Math.sin(back) * (big.r + l.r + 2), back };
+}
 export function updateHugAnim(dt) {
   for (const l of G.littles) {
     if (l.hugAnim <= 0) continue;
     l.hugAnim -= dt;
-    const back = G.big.dir + Math.PI;
-    l.x = G.big.x + Math.cos(back) * (G.big.r + l.r + 2);
-    l.y = G.big.y + Math.sin(back) * (G.big.r + l.r + 2);
+    const { x, y, back } = hugSpot(G.big, l);
+    l.x = x; l.y = y;
     l.dir = G.big.dir; l.moving = false;
     if (l.hugAnim <= 0) {                  // спрыгивает назад
       l.hugAnim = 0;

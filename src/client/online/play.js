@@ -18,6 +18,7 @@ import { createGame } from "../../core/game.js";
 import { foundFind, ownedFindIds } from "../finds.js";
 import { decodeBig, decodeEcon, decodeHud, decodeItem, decodeKiss, decodeLittle, decodeRain, decodeShot, decodeSnake, decodeStar, decodeTrail, decodeTrick } from "../../core/snapshot.js";
 import { canAct } from "../../core/world.js";
+import { hugSpot } from "../../core/rules.js";
 import { frameSteps, vrand } from "../../core/util.js";
 import { BIG_SKINS } from "../../core/wardrobe.js";
 import { bannerTick, burst, drainEvents, hintTick, viewTick } from "../fx.js";
@@ -300,9 +301,9 @@ export function onlineFrame(frameTime) {
   const now = performance.now();
   const win = confirmMs(net.ping);
   applyPickups(g, hero, predictor.logic, now, { win, latest: latestKeys(play.latest) });
-  if (applyHug(g, hero, predictor.logic, now, dt, win) && predicted.serverHug <= 0) {   // on Dad's back, as the core puts a hugging kid (rules.js updateHugAnim)
-    const B = g.big, back = B.dir + Math.PI;
-    hero.x = B.x + Math.cos(back) * (B.r + hero.r + 2); hero.y = B.y + Math.sin(back) * (B.r + hero.r + 2); hero.dir = B.dir; hero.moving = false;
+  if (applyHug(g, hero, predictor.logic, now, dt, win) && predicted.serverHug <= 0) {   // on Dad's back, as the core puts a hugging kid
+    const spot = hugSpot(g.big, hero);
+    hero.x = spot.x; hero.y = spot.y; hero.dir = g.big.dir; hero.moving = false;
     hero.focusX = hero.x; hero.focusY = hero.y;
   }
   g.littles.forEach((l, i) => { if (l.hugAnim > 0 && i !== play.slot && vrand() < dt * 6) burst(g.big.x, g.big.y - 20, "heart", "#ff4d8d", 1); });
