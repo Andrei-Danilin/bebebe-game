@@ -10,7 +10,7 @@
 // DOM (class bb-card like the other cards: keys and pad reach it, not the game). Client module.
 
 import { CFG, WORLDS } from "../../core/config.js";
-import { vrand } from "../../core/util.js";
+import { shuffle, vrand } from "../../core/util.js";
 import { L, lang, privacyDoc } from "../../i18n.js";
 import { worldArt } from "../art.js";
 import { fullOwned } from "../entitlement.js";
@@ -31,7 +31,7 @@ function newQuestion() {
   const a = randInt(CFG.GATE_MIN, CFG.GATE_MAX), b = randInt(CFG.GATE_MIN, CFG.GATE_MAX), right = a * b, answers = [right];
   const near = [a * (b + 1), a * (b - 1), (a + 1) * b, (a - 1) * b, right + 10, right - 10, right + 2, right - 2];
   for (const v of near) if (answers.length < CFG.GATE_ANSWERS && v > 0 && !answers.includes(v)) answers.push(v);
-  for (let i = answers.length - 1; i > 0; i--) { const j = Math.floor(vrand() * (i + 1)); [answers[i], answers[j]] = [answers[j], answers[i]]; }
+  shuffle(vrand, answers);
   return { a, b, answers };
 }
 // the grown-ups screen is open → an adult action on it passes at once (the screen itself was gated); else the question card

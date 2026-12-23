@@ -69,6 +69,8 @@ export const newRng = n => ({ s: seedOf(n), draws: 0 });
 export function seedRandom(n, st = G.rng) { st.s = seedOf(n); }
 export const rand = (a, b) => a + rng() * (b - a);
 export const vrand = (a = 0, b = 1) => a + Math.random() * (b - a);
+/** Fisher–Yates in place; draws rnd() a.length - 1 times @template T @param {() => number} rnd @param {T[]} a @returns {T[]} */
+export const shuffle = (rnd, a) => { for (let k = a.length - 1; k > 0; k--) { const r = Math.floor(rnd() * (k + 1)); [a[k], a[r]] = [a[r], a[k]]; } return a; };
 export const normAng = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 export const angDiff = (a, b) => Math.abs(normAng(b - a));
 export const turnToward = (cur, target, step) => { const d = normAng(target - cur); return Math.abs(d) <= step ? target : cur + Math.sign(d) * step; };

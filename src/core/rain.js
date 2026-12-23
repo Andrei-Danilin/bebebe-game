@@ -5,7 +5,7 @@ import { CELL, CFG, COLS, ROWS, levelsPerWorld, worldDifficulty } from "./config
 import { cellIdx, freeCellNear, N8, nearestExit, stepCost } from "./grid.js";
 import { emit, logEvent } from "./events.js";
 import { levelSeed } from "./level/generate.js";
-import { mulberry32 } from "./util.js";
+import { mulberry32, shuffle } from "./util.js";
 import { emitPickup, touchesStar } from "./pickup.js";
 import { inDanger, inDangerXY, inSafe, moveSolidAt } from "./world.js";
 import { G } from "./active.js";
@@ -65,7 +65,7 @@ function placeFor(l, quota, placed, rnd, rain) {
   let radius = R.RADIUS, picked;
   for (;; radius += R.RADIUS_GROW) {
     const cells = cellsAround(walk, radius, new Set(placed.map(q => q.c)));
-    for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    shuffle(rnd, cells);
     picked = [];
     for (const c of cells) {
       if (picked.length >= quota) break;
