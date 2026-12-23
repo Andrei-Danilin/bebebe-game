@@ -146,7 +146,6 @@ export function downGap(x, y, ignore = false) {
   if (!ignore && wallOn()) for (const l of G.littles) if (l.state === "down") m = Math.min(m, Math.hypot(x - l.x, y - l.y) - (G.big.r + l.r + CELL / 2));
   return m;
 }
-export const nearDown = (x, y) => downGap(x, y) < 0;
 // сетка Большого для A* и bigReach: уровень + клетки, до которых он не дошёл (G.bigLearned; только гуляя и ища)
 export function bigGrid() {
   const trick = trickDadCells(), learned = wallOn() && G.bigLearned.some(v => v);   // SPEC-042: + the cells a spray / a wave keeps him out of (any state)

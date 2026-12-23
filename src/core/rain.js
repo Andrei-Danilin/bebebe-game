@@ -123,5 +123,3 @@ export function updateRain(dt) {
   if (rain.t >= R.TIME) { rain.t = R.TIME; rain.over = true; return true; }
   return false;
 }
-// the seconds left, for the countdown (a whole number up: 5 … 1)
-export const rainLeft = () => (G.rain ? Math.max(0, CFG.RAIN.TIME - G.rain.t) : 0);
