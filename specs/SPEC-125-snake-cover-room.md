@@ -10,7 +10,7 @@ The banana snake's hiding place (bush, sports bag, bin, backpack, sand, snowdrif
 
 ## Context
 - `src/core/snake.js` `snakeSpot()` asks for one free cell with three open neighbours. The cover is drawn `LOOK.SNAKE_LOOK.size` = 2.6 cells wide (SPEC-118), so it reaches over the neighbour cells.
-- Measured on master `4244fe0f`, 96 levels (5-20 of six worlds): 42 covers stand over a blocked neighbour. With all eight neighbours free and no bush under the picture, every level still has at least 8 places, so no level loses her.
+- Measured on master `4244fe0f`, 96 levels (5-20 of six worlds): 42 covers stand over a blocked neighbour. With the final rule's free ground (the eight cells around free and inside the map, no bush or tree crown under the picture) every level still has at least 4 places (Field 18), so no level loses her.
 
 ## Out of scope
 Her size, pictures and behaviour (`CFG.SNAKE` radius, uses, times), the level generator, the hidden sticker's place.

@@ -793,3 +793,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-123) The fade goals and distances in `fadeFoliage` (`three/sync.js`: 0.35, 0.45, 80, 90, 30, 40) belong in `LOOK`.
 - (SPEC-123) `tests/look3d.spec.js` SPEC-112 AC 7: the geometry count depends on timing on a slow machine (Dad's house roof comes back into view); it happens on master too.
 - (SPEC-123) `playersOf()` (`src/core/secrets.js`) allocates a filtered list each step.
+- (SPEC-125) Dad stands for a few seconds in patrol (a short stall): Beach 18 seed 1, 133-139 s, at (501, 598); on master too on Beach 20 seed 2, at (490, 598), careful autopilot. Not caused by the snake.
