@@ -788,3 +788,4 @@ Source: `docs/reviews/2026-12-prerelease.md` (the row id is in brackets) and `do
 - (SPEC-122, review P3) Overdraw of the map's outer ground plane; needs a phone's number first (`docs/reviews/2026-12-fable-2.md`).
 - (SPEC-122, review P8) Sizes of the resident sprites: 20.7 MB decoded, many drawn small (`docs/reviews/2026-12-fable-2.md`).
 - (SPEC-122, review, after the closed test) One place for entering and leaving a level (`menus.js`, `level.js`, `payout.js`), the phone / desktop twins of `ui/`, splitting the longest functions when a spec touches them (`docs/reviews/2026-12-fable-2.md`).
+- (SPEC-123 AC 3, review B16) `steerPoint` (`src/core/path.js`) runs A* again every step while the path is empty (654 of 13 751 A* runs in 36 autopilot games, 171 of them to another cell); waiting for `repath` after an empty result changes the games (other signature), so it was left.
